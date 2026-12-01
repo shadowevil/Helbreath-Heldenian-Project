@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-11-30T13:52:09Z",
+  "updated": "2026-12-01T02:42:39Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -28,6 +28,43 @@
       "author": "client",
       "at": "2026-11-30T13:50:47Z",
       "body": "Fixed (bak 6c0be8d0), for review: body_height moved from effect_add.cpp to the new effect_body_height.h (entity_visual) and used by the three reads in aura_renderer.cpp; the three reads in effect_add.cpp use it too. Client.vcxproj and its filters do not list the new header yet (outside the write area). Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not seen live."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:37Z",
+          "done": "2026-12-01T02:42:37Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:38Z",
+          "done": "2026-12-01T02:42:38Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:38Z",
+          "done": "2026-12-01T02:42:39Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

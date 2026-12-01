@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-11-30T06:41:07Z",
+  "updated": "2026-12-01T02:40:35Z",
   "links": {
     "commits": [
       "d9cf0550"
@@ -33,6 +33,43 @@
       "author": "client",
       "at": "2026-11-30T04:31:36Z",
       "body": "2026-11-29 (client editor), after the review (PASS WITH FIXES), bak 6ba34aed, uncommitted.\nFixed: (1,7) check_local_chat_command dropped, send_chat_message calls ChatCommandManager::get().process_command directly, so chat_command_manager.h/.cpp are back to HEAD; (2,3) docs of send_chat_message and check_ex_id rewritten to what the code does; (4) three comments restored to HEAD text (client_skills.cpp, menu_character_draw.cpp, sprite_residency.cpp); (5) deploy.py comment; (6) network_messages_quest.cpp includes network_message_manager.h; (8) dialog_box_city_hall_menu.h and dialog_box_npc_talk.h dropped from game.cpp (overlay_log_res_msg.h stays: Overlay_LogResMsg is used there). A comment-by-comment script over all 19 definitions now finds no comment difference to HEAD.\nCORRECTION of my earlier count: \"22 functions\" was wrong. Measured by script (definitions in HEAD game.cpp that are gone now): 19 = 18 CGame members + the static CalcHumanEquipment; with check_local_chat_command dropped (not moved) that is 17 CGame members + CalcHumanEquipment = 18 moved functions, plus the struct MenuCharEquipment. What my earlier \"PASS\" lines were: a whitespace-stripped comparison of each function's HEAD text against its new text after applying the same declared substitutions to the HEAD text; it listed 19 functions (I mis-added). It was partly circular for comments, because the prefix substitution was applied to both sides, which is how three edited comments passed; the comment-by-comment check above closes that gap.\nCORRECTION of my build claim: I said no other client build ran during my final builds. I had only checked the process list at the start of a build, not during it. A client Linux build of another editor was running when I started one Windows build; that result is not used. Current state: Windows Debug client verified (no client build running before or after, 0 source files changed during it, 0 errors). Linux client: unverified under the rule: two attempts, and in both the dialog_box*, ccontrols and shared files changed during the build (21 and 30 files; first attempt also failed to link on another editor's IDialogBox::draw_mouse_hint). In the second attempt every object of my files compiled and linked with 0 errors, but it does not count."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:34Z",
+          "done": "2026-12-01T02:40:34Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:34Z",
+          "done": "2026-12-01T02:40:35Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:35Z",
+          "done": "2026-12-01T02:40:35Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:52Z",
-  "updated": "2026-11-30T19:04:01Z",
+  "updated": "2026-12-01T02:43:13Z",
   "links": {
     "commits": [
       "93e334ba",
@@ -29,6 +29,43 @@
       "author": "server",
       "at": "2026-11-30T15:31:00Z",
       "body": "The client's \"walks nearer\" for a bow click out of range was confirmed by the user on 2026-11-30 (\"That sounds solid to me\"). A single click stops at the first tile that has the target in cast range."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:11Z",
+          "done": "2026-12-01T02:43:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:12Z",
+          "done": "2026-12-01T02:43:12Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:13Z",
+          "done": "2026-12-01T02:43:13Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

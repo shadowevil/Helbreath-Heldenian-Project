@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:48Z",
-  "updated": "2026-11-30T19:18:33Z",
+  "updated": "2026-12-01T02:43:05Z",
   "links": {
     "commits": [
       "e03d9292"
@@ -43,6 +43,43 @@
       "author": "server",
       "at": "2026-11-30T18:37:51Z",
       "body": "HH-0476 layer 2 (server editor, uncommitted; guard 24842635): scanned files now ten: build_flags.h, both project files, layout.props, schemata.props, the two CMakeLists, ccontrols/CMakeLists.txt, versioning.cmake, layout.cmake (the header and the missing-file rule as before). The header regex also takes the digraph %: for #; a file holding a NUL byte is refused (it cannot be scanned). TEST and PROD generated headers now include build_flags.h and carry #ifdef TESTER_ONLY / #error before the namespace, so the compiler refuses what a script missed (version.cpp is compiled by the client and the server, both with shared/ on the include path, Windows and CMake); the DEV header is byte for byte the old one (harness compares against the previous template). Harness: 98 cases, 0 failures, including g++ -fsyntax-only on a TEST header with the real flag on (error), flag off (clean) and -DTESTER_ONLY (error). No TEST or PROD build was made; no seed read. Rule added to .claude/docs/versioning/environments.md (gate 6). Windows DEV Debug and Release of a snapshot built.\nHH-0454: the pool at 0 or below refusal in level_up_settings_handler now uses refuse_level_up_settings too (player_progression.cpp, guard 24842635)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:04Z",
+          "done": "2026-12-01T02:43:04Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:04Z",
+          "done": "2026-12-01T02:43:05Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:05Z",
+          "done": "2026-12-01T02:43:05Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

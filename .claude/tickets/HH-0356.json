@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:13Z",
-  "updated": "2026-11-30T13:38:09Z",
+  "updated": "2026-12-01T02:40:47Z",
   "links": {
     "commits": [
       "1eb772b4",
@@ -53,6 +53,43 @@
       "author": "server",
       "at": "2026-11-30T12:35:51Z",
       "body": "send_notify_msg cut: layer A (guard f8af47da) split it in game.cpp into four family members send_{stats,items,world,social}_notify (84 case groups, 118 labels, no case body touched: interior line multiset equal, per-family order kept, every label routed to the family holding it, head/default/ret tail equal); layer B (guard cc1873e5, proof3 passed) moved the four into hb::server::notify_sender; layer C (guard ffbf45dd) regrouped the dispatcher labels by family (4 calls instead of 48; label multiset asserted equal). The bodies had no return and no goto, so no break/return changes (script-counted 0). CGame::send_notify_msg signature unchanged; its default arm (warn once per unmapped id) and ret tail stay in game.cpp. First layer of the delivery: client_common_handler.h gets <cstddef>, the .cpp <cstdio>, drops the duplicate common_types.h include and the duplicate dispatch summary; visible text change: the tester notice now reads \"Teleport failed - map not found.\" (ASCII hyphen). No-TESTER_ONLY syntax check (scratch copy of build_flags.h first on the include path, #error probe passed, control with the real header hit the #error) of client_common_handler.cpp, msg_dispatch.cpp and game.cpp: no errors, at HEAD or in the working tree. Windows and Linux server Debug exit 0."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:45Z",
+          "done": "2026-12-01T02:40:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:46Z",
+          "done": "2026-12-01T02:40:46Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:46Z",
+          "done": "2026-12-01T02:40:47Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

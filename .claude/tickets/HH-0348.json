@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-11-30T06:41:06Z",
+  "updated": "2026-12-01T02:40:34Z",
   "links": {
     "commits": [
       "4d45c70d",
@@ -34,6 +34,43 @@
       "author": "client",
       "at": "2026-11-30T04:57:24Z",
       "body": "2026-11-29 (client editor), uncommitted, bak checkpoint 655c835b. Pure moves done, no forwarding left, every caller updated:\n- C2 get_level_exp -> hb::client::get_level_exp(CGame*, int) in player.h/.cpp.\n- C7 start_bgm -> hb::client::start_bgm(CGame*) in audio_manager.h/.cpp (audio_manager has no game pointer, so a free function there).\n- C8 load_text_dlg_contents, load_text_dlg_contents2, load_game_msg_text_contents -> dialog_text_content.h/.cpp (new, hb::client, take CGame*).\n- C10 is_item_on_hand -> inventory_manager::is_item_on_hand().\n- C11 check_active_aura, check_active_aura2, has_hero_set -> aura_renderer.h/.cpp (new, hb::client free functions taking CGame*; callers npc_renderer.cpp 15, player_renderer.cpp 19, map_data.cpp 2).\n- C5 handle_key_up/handle_key_down STAYS in CGame, PM ruling: thin screen dispatchers, not hotkeys.\nProof (measured, script proof_b.py): 9 of 9 moves PASS code compare (HEAD body with the declared substitutions applied vs new body, whitespace-normalised) and PASS separate comment compare (doc and inline comments identical, no substitution). Identifier audit lists every bare name per body; none is rebound (no hb::client or class member of the same name; no #define of any of them; DEF_CLAUDE_TESTING absent; using-directives of game.cpp are not needed by any moved body; EquipPos resolves to the same type through inventory_manager.cpp's using-declaration). The one lambda [this] became [game].\nWindows Debug build verified. After this, C5 aside, the ticket's waves are done: needs review and commit."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:32Z",
+          "done": "2026-12-01T02:40:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:33Z",
+          "done": "2026-12-01T02:40:33Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:33Z",
+          "done": "2026-12-01T02:40:34Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

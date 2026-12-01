@@ -15,6 +15,7 @@ _Built in a snapshot, 2026-11-30 (server editor), after d-119 with the user's "T
 
 **2. A forced logout** (`hb::server::forced_logout::begin`, instead of `delete_client`). The character becomes a body when it is loaded, alive, no GM, and was damaged under 10 s ago by **any** cause (a new `m_last_hurt_time`: poison, fields, spikes and curses too; `m_last_damage_taken_time` knows swings and spells only and feeds the motion refund and the recall, so it stays). It stands until that damage is 10 s old. **Nothing cancels, ends or extends that time**: no hit, no move, no login. Only its death and the server's own stop come before it. Otherwise it leaves at once, with section 5.
 - Exchange, fishing, skill and the cast in progress end. `m_connection_id` becomes 0, so late messages drop: it cannot move. Teleports, forced recall, gifts and trades skip it.
+- Pretend Corpse (skill 19) is kept: a body cannot get up, and cleared it would lie on the tile's dead layer as nobody.
 - The socket is closed and *discards* (`ASIOSocket::discard_sends`): `m_socket` cannot become null (158 direct sends, measured), and a failed send makes the caller delete the client.
 - Nothing is announced; attackers see it stand, then leave through `delete_client`, with HH-0505's park and HH-0514's group save.
 
@@ -29,23 +30,23 @@ _Built in a snapshot, 2026-11-30 (server editor), after d-119 with the user's "T
 | A forced login to a session that fights or is held, paralysed or poisoned | its own call | mortal body; with an effect but no damage it stands 10 s from then. A calm session is taken over as today |
 | GM disconnect, server fault, failed init | its own call | gone at once, no lock |
 
-Killed, crashed and closed cannot be told apart. The error event alone does not tell a lost line (Windows reports some as a local abort), so the silence of `m_time` decides. Error codes on real hardware are unverified.
+Killed, crashed and closed cannot be told apart. Nor do the error events, so `m_time` decides. Error codes on real hardware are unverified.
 
-**Accepted limit:** a full send queue stays mortal, though a really lost line in a crowd can fill it first. It can be forged by not reading, so it must not give immunity. The handlers' own failed-send branches are unchanged; with the asynchronous sends a player with an open socket does not reach them.
+**Accepted limits:** a system that gives up a dead line before 15 s makes an honest loss mortal (live test: a pulled cable on the production system). A full send queue stays mortal, though a really lost line in a crowd can fill it first. It can be forged by not reading, so it must not give immunity. The handlers' failed-send branches are unchanged: with asynchronous sends an open socket does not reach them.
 
-An **immune** body has no summons, is hunted by nothing, and neither regenerates nor loses to poison. A **mortal** one keeps its summons, regeneration and ticks; its death gives the usual kill and drops, and it then leaves without a lock.
+An **immune** body has no summons, is hunted by nothing, and neither regenerates nor loses to poison. A **mortal** one keeps its summons, regeneration and ticks; its death gives the usual kill and drops (its own PK kills jail it as usual), and it then leaves without a lock.
 
 **4. The one predicate, `is_untouchable`** (an immune body, or anyone while the server stops).
-- **HP has one door**: no server code writes a player's `m_hp` outside `action/health.cpp` (measured). A loss there does nothing and emits no hit. `client_killed_handler` returns at once, as some callers kill without asking for HP.
-- **Effects**: read at all 36 write sites, every harmful one first passes `check_resisting_magic`, `_ice` or `_poison_success`, which now resist for the untouchable. The exceptions are guarded directly: weapon paralysis, Inhibition, Polymorph. Buffs are not blocked. A site added later that skips the resist roll is not covered.
-- **Fields** skip the untouchable (they end a hold on their own damage roll, not on what was dealt). **Commands** made for GMs but opened below GM level do nothing while the server stops: none moves or heals.
+- **HP has one door**: only `action/health.cpp` writes a player's `m_hp` (measured). A loss there does nothing and emits no hit. `client_killed_handler` returns at once, as some callers kill without asking for HP.
+- **Effects**: every harmful one passes `check_resisting_magic`, `_ice` or `_poison_success`, which resist for the untouchable; weapon paralysis, Inhibition and Polymorph are guarded directly. **Sites that end or reschedule one** (walked twice): Cancellation, the poison cure, detect invisibility (spell, NPC spell, detector), fields and the crusade meteor are guarded. Buffs and heals are not blocked. A later site that skips the resist roll is not covered.
+- **Commands** made for GMs but opened below GM level do nothing while the server stops: none moves or heals.
 - **The rest** (wear, SP and MP drains, knockback, the attacker's gains): the GM-mode target tests become the predicate.
 
-**5. Effects when a character leaves.** They end; *that character's* login is refused for what remained, counted from **when it leaves** (effects can land on a mortal body, so the disconnect is too early): the longer of the hold (its MagicRelease event's due time: hold, paralysis, weapon paralysis) and poison. Poison has no end: each tick may cure it with (skill 23 - 10 + resistance)%, at least 10%. The same rolls are made, capped at 60 s (uncapped at 10%: mean 120 s, one in 20 over 336 s, derived). A hold without a release event locks for 50 s. A second RequestInitData no longer removes the events. Kept in memory, pruned on the tick, cleared by character deletion.
+**5. Effects when a character leaves.** They end; *that character's* login is refused for what remained, counted from **when it leaves** (effects can land on a mortal body, so the disconnect is too early): the longer of the hold (its MagicRelease event's due time: hold, paralysis, weapon paralysis) and poison. Poison has no end: each tick may cure it with (skill 23 - 10 + resistance)%, at least 10%. The same rolls are made, capped at 60 s. A hold without a release event locks for 50 s. A second RequestInitData no longer removes the events. Kept in memory, pruned on the tick, cleared by character deletion.
 - *Told:* with protocol 6 the existing "The server could not finish this. Try again later."; with the protocol 7 patch "Still held or poisoned. Try again in N s." (`PacketLogEnterRefused`, reason 12).
 
-**6. Coming back.** A login to any character of the account, the body's own included, waits until the body has left, then loads from the database as any login; then the lock refuses the one character. Nothing is taken over and no effect is carried.
-- The enter-game request is held (`held_login`) after the password check, and handled again when the body has left. It expires after 60 s and with a changed password; a newer one of the account replaces it. Its password is in memory for that time. The client shows its waiting box, with Esc from 7 s on.
+**6. Coming back.** A login to any character of the account, the body's own included, waits until the body has left, then loads from the database as any login; then the lock refuses the one character.
+- The enter-game request is held (`held_login`) after the password check, and handled again when the body has left. It expires after 60 s and with a changed password; a newer one of the account replaces it; each is answered before it is closed. Its password is in memory for that time. The client shows its waiting box, with Esc from 7 s on.
 - A forced login against a connected session that fights or is affected makes that a body and waits. Without force the player is asked first, as today.
 - RequestInitPlayer refuses a connection whose account has such a session or whose character is locked, and never touches that session. A connection is bound once: a second RequestInitPlayer does nothing. RequestInitPlayer and RequestInitData change nothing before their size is checked.
 
@@ -81,5 +82,5 @@ Server: new `forced_logout.*`; `player_session.*`, `client.h`, `game.h`, `game_t
 3. An immune body against every damage cause, effect, drain, knockback, teleport, NPC, summon and kill path: HP, MP, SP, wear, effects and place unchanged, nothing credited.
 4. A mortal body: hit, held and killed; its time unchanged by hits.
 5. Locks: each effect, poison rolls, dead, other character, deletion, park.
-6. Coming back: own and other character, with and without force, client closing while it waits, password change, 60 s; calm session. Run in `t_f1f2.cpp`, a hand-made client on the real server objects without a server: two RequestInitPlayer, header-only RequestInitData, events, every damage cause, the wait, the lock.
+6. Coming back, as section 6. Run in `t_f1f2.cpp`, a hand-made client on the real server objects without a server; `mutants.py` beside it.
 7. 200 bodies then 200 logins (slot reuse). Windows and Linux.

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:21:21Z",
-  "updated": "2026-12-01T01:58:13Z",
+  "updated": "2026-12-01T02:44:05Z",
   "links": {
     "commits": [
       "3540af4b"
@@ -28,6 +28,43 @@
       "author": "client",
       "at": "2026-11-30T23:44:26Z",
       "body": "Delivered for review (guard a4ea5491 and the new item_slot_ref.h), free files only. By reading; Linux and play not verified.\n\n- item_slot_ref: a slot and the item it held, compared by address only. take / holds / clear.\n- Drop question, sell or repair confirm: on_enable refuses an empty slot; on_update closes when the slot no longer holds the item; on_draw draws nothing and on_click closes until then. A close unlocks only the item it took.\n- Sell list: a lost entry is taken off and the later ones move up. A click on an empty row read m_item_list[-1]; gone.\n- NPC menu lows: on_enable unlocks nothing; on_disable unlocks only its own item, so no dialog id is used as a slot; a refilled slot closes the menu; enable_with_target closes an open menu first, so mode, slot and fields change together.\n- Bank drop: the selected index is range checked.\n\nWaits on HH-0517 (guard 18391d6d):\n- dialog_box_item_drop_amount.{h,cpp}: add `hb::client::item_slot_ref m_item;`. on_enable: after the is_enabled test, `if (!m_item.take(player(), slot)) return false;`. New on_update: `if (!m_item.holds(player())) disable_this_dialog();`. Replace HH-0517's null test in on_draw with `if (!m_item.holds(player())) return;`. submit: `item_there` uses m_item.holds. on_disable: unlock only when m_item.holds. The close must not be in on_draw: draw_all iterates the order vectors that closing erases from.\n- screen_on_game.cpp:335 and 340 (HEAD) are gone with HH-0517's submit; nothing else to do there.\n- network_messages_items.cpp HandleSellItemPrice, HandleRepairItemPrice: write m_secondary_price and m_item_count only when the confirm was closed before and is_enabled() after. A second quote today overwrites the prices of an open confirm about another item."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:04Z",
+          "done": "2026-12-01T02:44:04Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:04Z",
+          "done": "2026-12-01T02:44:05Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:05Z",
+          "done": "2026-12-01T02:44:05Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

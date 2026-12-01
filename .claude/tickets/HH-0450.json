@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:46Z",
-  "updated": "2026-11-30T18:23:59Z",
+  "updated": "2026-12-01T02:42:59Z",
   "links": {
     "commits": [
       "50716c6b"
@@ -28,6 +28,43 @@
       "author": "server",
       "at": "2026-11-30T16:49:37Z",
       "body": "Layer 7dde05d0: mining needs the mineral within 2 tiles (an axe critical's reach, any swing type); a fish is engaged only within the client's draw extent (14 columns, 11 rows). The plan's \"1-2 tiles\" for fishing is not what the honest client does: it has no rod distance, nor do 2.20 and 3.82.\n\nLeft open, in item_manager.cpp (held by HH-0494/0445/0495): a forged far cast that hits water still gives an ordinary Fish and 1-2 exp, because calculate_use_skill_item_effect gives it whenever check_fish returns 0. The same extent test belongs there."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:58Z",
+          "done": "2026-12-01T02:42:58Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:58Z",
+          "done": "2026-12-01T02:42:58Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:59Z",
+          "done": "2026-12-01T02:42:59Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:24Z",
-  "updated": "2026-12-01T01:57:48Z",
+  "updated": "2026-12-01T02:45:01Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -24,5 +24,42 @@
       "HH-0509"
     ]
   },
-  "body": "`flag` is set only when the loop meets a Heldenian map, and read for every map before that. With an indeterminate true it also reads `short_cut_index` uninitialised as an array index. The shortcut walk sends one entry per map slot, so only as many players as there are map slots after the Heldenian map get the count.\n\n**Done when:** every player on the Heldenian map gets the count, nothing uninitialised is read, built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Edited 2026-11-30 (guard 13b21c4c).** One walk over the client shortcuts, as 3.82 (g382.cpp:64716), sends the count to every player on btfield; nothing uninitialised is read. Not copied: 3.82 sends only in a type 1 war and shows flags where ours shows deaths (HH-0509). Windows Debug only; not seen live (HH-0549).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n"
+  "body": "`flag` is set only when the loop meets a Heldenian map, and read for every map before that. With an indeterminate true it also reads `short_cut_index` uninitialised as an array index. The shortcut walk sends one entry per map slot, so only as many players as there are map slots after the Heldenian map get the count.\n\n**Done when:** every player on the Heldenian map gets the count, nothing uninitialised is read, built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Edited 2026-11-30 (guard 13b21c4c).** One walk over the client shortcuts, as 3.82 (g382.cpp:64716), sends the count to every player on btfield; nothing uninitialised is read. Not copied: 3.82 sends only in a type 1 war and shows flags where ours shows deaths (HH-0509). Windows Debug only; not seen live (HH-0549).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:59Z",
+          "done": "2026-12-01T02:44:59Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:45:00Z",
+          "done": "2026-12-01T02:45:00Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:45:01Z",
+          "done": "2026-12-01T02:45:01Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

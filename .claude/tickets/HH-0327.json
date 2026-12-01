@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:55:25Z",
-  "updated": "2026-11-30T00:56:33Z",
+  "updated": "2026-12-01T02:40:16Z",
   "links": {
     "commits": [
       "ecc14808"
@@ -22,5 +22,42 @@
       "HH-0287"
     ]
   },
-  "body": "The fishing dialog names every fish \"Unknown Item\" (live round 30, 2026-11-29: a Crucian Carp, item 573, shown as Unknown Item). Cause (verified by code read): CGame::find_item_id_by_name (client game.cpp ~3633) memcmp-ed 41 bytes, but the fishing dialog passes m_fish_name, a 32-byte buffer (dialog_box_fishing.h:16). The bytes past the name are not zero (the next members), so no config name ever matched, and the read ran past the buffer. Fix: strncmp, which stops at the terminator. The dialog is the only caller.\n\n**Done when:** the fishing dialog shows the fish name and icon, checked live.\n\nSource: live round 30, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** ecc14808. Review PASS: strncmp stops at the NUL, only caller is the fishing dialog; live check pending.\n"
+  "body": "The fishing dialog names every fish \"Unknown Item\" (live round 30, 2026-11-29: a Crucian Carp, item 573, shown as Unknown Item). Cause (verified by code read): CGame::find_item_id_by_name (client game.cpp ~3633) memcmp-ed 41 bytes, but the fishing dialog passes m_fish_name, a 32-byte buffer (dialog_box_fishing.h:16). The bytes past the name are not zero (the next members), so no config name ever matched, and the read ran past the buffer. Fix: strncmp, which stops at the terminator. The dialog is the only caller.\n\n**Done when:** the fishing dialog shows the fish name and icon, checked live.\n\nSource: live round 30, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** ecc14808. Review PASS: strncmp stops at the NUL, only caller is the fishing dialog; live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:40:16Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

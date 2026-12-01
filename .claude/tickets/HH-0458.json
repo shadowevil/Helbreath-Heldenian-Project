@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:50Z",
-  "updated": "2026-11-30T19:03:50Z",
+  "updated": "2026-12-01T02:43:07Z",
   "links": {
     "commits": [
       "8c2b91b9",
@@ -35,6 +35,43 @@
       "author": "client",
       "at": "2026-11-30T17:20:43Z",
       "body": "Layer 2 delivered for review (guard b71f2b78, 15 files, no server .cpp, no wire layout change).\n\n- Bank, dragged item and item tooltip use the palette; a missing colour draws uncoloured, and the tooltip name falls through to UIItemName_Special or UIWhite. The stopgap operator[] is gone; set has its summary (nothing clears a row: HH-0457).\n- item_color is std::uint8_t in item_instance_data.h; the exchange slot's v4 (-1) is now uint8_t item_color (0; v1 is the emptiness marker).\n- Value change, accepted: for ids 128-255 the server now sends and saves 128-255 where it sent and saved -128 to -1: the int16 ground item event, the int16 ItemColorChange, and the database bind. Old negative rows load as the same id. In ItemColorChange the client reads -1 as a refusal; id 255 used to arrive as -1 and be read so, and now is read as 255. The refusal is still the literal -1.\n- Hair colour 0 draws uncoloured (R2 not fixed).\n- Measured: 23 site fragments, 23,552 colour-present cases, 0 unlike the old code; 18 mutants caught; 256 ids through the readers and writers, 0 failures. Windows Debug and Release, client and server, exit 0 (live tree at d163e79d, other edits included).\n- Not verified: Linux (the PM's joint build), live client. color_palette.h in Client.vcxproj: HH-0500 editor."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:06Z",
+          "done": "2026-12-01T02:43:06Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:06Z",
+          "done": "2026-12-01T02:43:07Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:07Z",
+          "done": "2026-12-01T02:43:07Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

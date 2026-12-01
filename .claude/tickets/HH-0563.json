@@ -1,7 +1,7 @@
 {
   "id": "HH-0563",
   "summary": "Login plays the previous map's music",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:03:47Z",
-  "updated": "2026-12-01T02:03:47Z",
+  "updated": "2026-12-01T02:45:21Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,42 @@
       "HH-0561"
     ]
   },
-  "body": "At login the music of the previous map starts: `start_bgm` runs in Screen_OnGame::on_initialize:235 with the old `m_cur_location`, and InitData restarts it only in snow. By reading, 2026-11-30.\n\n**Done when:** music starts once the new location is known, and map changes keep the original behaviour.\n\nSource: HH-0561 research.\n"
+  "body": "At login the music of the previous map starts: `start_bgm` runs in Screen_OnGame::on_initialize:235 with the old `m_cur_location`, and InitData restarts it only in snow. By reading, 2026-11-30.\n\n**Done when:** music starts once the new location is known, and map changes keep the original behaviour.\n\nSource: HH-0561 research.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:45:21Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

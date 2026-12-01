@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:51Z",
-  "updated": "2026-11-30T20:12:43Z",
+  "updated": "2026-12-01T02:43:09Z",
   "links": {
     "commits": [
       "cc88c047"
@@ -28,6 +28,43 @@
       "author": "client",
       "at": "2026-11-30T18:29:28Z",
       "body": "Server, seen while reading, not changed (PM decision): a custom-made item's maximum durability takes the Strong or Ancient prefix again at each load, because restore_loaded_item_durability sets it to special_effect_value1 and adjust_rare_item_value then adds the prefix; a newly crafted one has no prefix in its maximum until its first load. After a Merien upgrade on such an item, value1 already holds the prefix and the next load adds it again. All 97 recipes have attribute 0, so crafting does not produce one today; the tester item creator can."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:08Z",
+          "done": "2026-12-01T02:43:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:08Z",
+          "done": "2026-12-01T02:43:09Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:09Z",
+          "done": "2026-12-01T02:43:09Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

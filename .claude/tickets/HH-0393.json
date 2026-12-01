@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:22:54Z",
-  "updated": "2026-11-30T10:00:29Z",
+  "updated": "2026-12-01T02:41:49Z",
   "links": {
     "commits": [
       "840d49e0"
@@ -28,6 +28,43 @@
       "author": "client",
       "at": "2026-11-30T08:28:15Z",
       "body": "2026-11-30 (editor, checkpoint 45fa6f21, layered over d276fee4):\n- open_map_data_file reads the whole tile block before touching m_tile; a short file returns false with the old sizes kept. Every staged .amd is exactly its header's size (measured).\n- MoveConfirm dir: shift_map_data returns on a dir outside 1..8 (it would have cleared the window without moving the pivot). Not clamped to south as map blocks are: that would shift the window the wrong way. reconcile.cpp needed no edit (the wire byte is uint8, and the cast gives no valid dir for 9..255).\n- agent_bridge.cpp: the item row uses get_item_config.\n- map_data.h: summaries of open_map_data_file and shift_map_data.\nNot done: the 7000 palette page constant (needs sources/server).\nWindows client Debug built with HH-0392, 0 errors, no compiler warnings. Linux unverified, not run in a client."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:47Z",
+          "done": "2026-12-01T02:41:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:48Z",
+          "done": "2026-12-01T02:41:48Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:49Z",
+          "done": "2026-12-01T02:41:49Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:45:20Z",
-  "updated": "2026-11-30T14:41:44Z",
+  "updated": "2026-12-01T02:42:10Z",
   "links": {
     "commits": [
       "fbb92f39",
@@ -40,6 +40,43 @@
       "author": "client",
       "at": "2026-11-30T14:39:56Z",
       "body": "Part 3 (effect_draw) applied, bak 16f08f76, for review; with it every file of wave A is done.\n\nProof: inline-back against 5602b9e0, 129 labels / 86 groups, same order, 0 differing. Stub harness (g++): old and new logs identical (41,193 rand, 222,012 draws, 9,720 thunder strands), clean under the address and undefined-behaviour sanitizers. 669 compiling mutants: the proof catches all, the harness 655; the other 14 change nothing reachable (listed in the editor's report). Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not seen live."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:09Z",
+          "done": "2026-12-01T02:42:09Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:10Z",
+          "done": "2026-12-01T02:42:10Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:10Z",
+          "done": "2026-12-01T02:42:10Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

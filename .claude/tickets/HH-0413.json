@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:49:11Z",
-  "updated": "2026-11-30T12:53:17Z",
+  "updated": "2026-12-01T02:42:15Z",
   "links": {
     "commits": [
       "874f394e"
@@ -25,5 +25,42 @@
       "HH-0337"
     ]
   },
-  "body": "The raw const char* text left in the client after HH-0337's first delivery, listed in HH-0337's comment of 2026-11-30: the enable_dialog_box / enable / toggle / on_enable chain (about 60 files; only fishing passes text and null means none), literal tables and file paths, and small parameters and returns (get_npc_config_name_by_id, TargetObjectInfo::m_name, draw_object_name, menu_tab_kit, sys menu, item creator, agent_bridge keys, map_data reasons, guild put, noticement). Binary data stays.\n\n**Done when:** these take std::string_view or std::string (file paths may stay std::string where an API needs a terminator), built on both platforms, reviewed.\n\n## Work (bak 7b66d9c5, 117 client files, script with --dry-run / --verify / --apply)\n\n- Enable chain: `std::string_view string = {}`, empty = none. Only fishing_manager passes text and only DialogBox_Fishing reads it. A null reached no text assignment before (a drag release enables only the open dialog under the mouse, and Fishing returns early when enabled), so no caller tells empty from null. Five calls passed 0/nullptr as the text (magic, crafting, items, hotkeys, shop); dropped. --verify parses every enable/toggle call: none left.\n- set_name cuts at the first NUL. Small parameters, returns and name tables are string_view. get_char_kind no longer reads past its text. is_party_member takes string_view. teleport_manager's two get_map_name overloads are one const one.\n- Two reads are bounded now: the shutdown message (char[128]) and CItem::m_name.\n\nStored views and their sources:\n- Literals / static tables: hud ToggleButtonInfo::tooltip, character row::label, item creator attr_option::name, tester action_entry::label, agent_control_name::name, baked_button::label, login label_spec / help_lines, quit line_spec, owner_outcome::reason, cropNames, circle names, help tables and their spans.\n- TargetObjectInfo::m_name: view of m_entity_state.m_name, for the test_object call; test_object copies it.\n- Select character's account lines: views of a local array of strings that outlives the draw.\n\nLeft as const char*: file paths and API terminators (audio, config, fonts, sprites, caches); ccontrols tooltips (add_aa_row's hint, which the control stores as a pointer, its two constants, active_tooltip); label construction builds a std::string for ccontrols; benchmark.h (printf); binary data; equip_poi_status and mantleOrder (byte tables); ScreenTypeId (identity pointer); journal_fields::add's const char* overload (keeps literals off the bool one).\n\n**Committed, 2026-11-30 (pm):** 874f394e, 117 files. Opus review PASS, every hunk read; 495 calls parsed, no null reaches a view. Windows and Linux client Debug by the editor with HH-0405 edits in the tree; clean build and live checks pending. The migration script was not kept, so its dry run was not reviewed; the diff was.\n"
+  "body": "The raw const char* text left in the client after HH-0337's first delivery, listed in HH-0337's comment of 2026-11-30: the enable_dialog_box / enable / toggle / on_enable chain (about 60 files; only fishing passes text and null means none), literal tables and file paths, and small parameters and returns (get_npc_config_name_by_id, TargetObjectInfo::m_name, draw_object_name, menu_tab_kit, sys menu, item creator, agent_bridge keys, map_data reasons, guild put, noticement). Binary data stays.\n\n**Done when:** these take std::string_view or std::string (file paths may stay std::string where an API needs a terminator), built on both platforms, reviewed.\n\n## Work (bak 7b66d9c5, 117 client files, script with --dry-run / --verify / --apply)\n\n- Enable chain: `std::string_view string = {}`, empty = none. Only fishing_manager passes text and only DialogBox_Fishing reads it. A null reached no text assignment before (a drag release enables only the open dialog under the mouse, and Fishing returns early when enabled), so no caller tells empty from null. Five calls passed 0/nullptr as the text (magic, crafting, items, hotkeys, shop); dropped. --verify parses every enable/toggle call: none left.\n- set_name cuts at the first NUL. Small parameters, returns and name tables are string_view. get_char_kind no longer reads past its text. is_party_member takes string_view. teleport_manager's two get_map_name overloads are one const one.\n- Two reads are bounded now: the shutdown message (char[128]) and CItem::m_name.\n\nStored views and their sources:\n- Literals / static tables: hud ToggleButtonInfo::tooltip, character row::label, item creator attr_option::name, tester action_entry::label, agent_control_name::name, baked_button::label, login label_spec / help_lines, quit line_spec, owner_outcome::reason, cropNames, circle names, help tables and their spans.\n- TargetObjectInfo::m_name: view of m_entity_state.m_name, for the test_object call; test_object copies it.\n- Select character's account lines: views of a local array of strings that outlives the draw.\n\nLeft as const char*: file paths and API terminators (audio, config, fonts, sprites, caches); ccontrols tooltips (add_aa_row's hint, which the control stores as a pointer, its two constants, active_tooltip); label construction builds a std::string for ccontrols; benchmark.h (printf); binary data; equip_poi_status and mantleOrder (byte tables); ScreenTypeId (identity pointer); journal_fields::add's const char* overload (keeps literals off the bool one).\n\n**Committed, 2026-11-30 (pm):** 874f394e, 117 files. Opus review PASS, every hunk read; 495 calls parsed, no null reaches a view. Windows and Linux client Debug by the editor with HH-0405 edits in the tree; clean build and live checks pending. The migration script was not kept, so its dry run was not reviewed; the diff was.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:13Z",
+          "done": "2026-12-01T02:42:13Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:14Z",
+          "done": "2026-12-01T02:42:14Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:14Z",
+          "done": "2026-12-01T02:42:15Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

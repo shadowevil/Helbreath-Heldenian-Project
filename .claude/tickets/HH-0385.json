@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:03:15Z",
-  "updated": "2026-11-30T08:21:09Z",
+  "updated": "2026-12-01T02:41:34Z",
   "links": {
     "commits": [
       "91717750"
@@ -22,5 +22,42 @@
       "HH-0351"
     ]
   },
-  "body": "game.cpp:1234 calls set_top_msg on a config reload with no screen check, and set_top_msg dereferences on_game(), which is null unless Screen_OnGame is active (HH-0351 review, by reading; the same before the move). HandleServerConfigUpdate is guarded by m_player. Fix: return early when on_game() is null.\n\n**Done when:** a config reload outside the game screen cannot crash the client; built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak e10cf655):** set_top_msg returns when on_game() is null; its text parameter is std::string_view. Built: Windows client Debug, 0 errors, no client or shared file changed during it (measured). Linux and live: unverified. Not deployed.\n\n**Committed, 2026-11-30 (pm):** 91717750. Opus review PASS, low notes only (read against 2.20 for HH-0378). Windows client Debug built by the editor; Linux pending; the review's nine live checks are not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 99b44fd3 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n"
+  "body": "game.cpp:1234 calls set_top_msg on a config reload with no screen check, and set_top_msg dereferences on_game(), which is null unless Screen_OnGame is active (HH-0351 review, by reading; the same before the move). HandleServerConfigUpdate is guarded by m_player. Fix: return early when on_game() is null.\n\n**Done when:** a config reload outside the game screen cannot crash the client; built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak e10cf655):** set_top_msg returns when on_game() is null; its text parameter is std::string_view. Built: Windows client Debug, 0 errors, no client or shared file changed during it (measured). Linux and live: unverified. Not deployed.\n\n**Committed, 2026-11-30 (pm):** 91717750. Opus review PASS, low notes only (read against 2.20 for HH-0378). Windows client Debug built by the editor; Linux pending; the review's nine live checks are not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 99b44fd3 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:32Z",
+          "done": "2026-12-01T02:41:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:33Z",
+          "done": "2026-12-01T02:41:33Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:33Z",
+          "done": "2026-12-01T02:41:34Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

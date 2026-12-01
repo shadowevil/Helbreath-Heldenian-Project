@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:23Z",
-  "updated": "2026-12-01T01:57:47Z",
+  "updated": "2026-12-01T02:44:58Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -25,5 +25,42 @@
       "HH-0542"
     ]
   },
-  "body": "`m_heldenian_type` is set false at boot and nowhere else; the live value is `m_heldenian_mode_type`. Four functions read it: request_heldenian_teleport, check_heldenian_map, check_heldenian_result_calculation and set_occupy_flag. The result check therefore never pays. If the type were set, it would pay and zero the player's Heldenian GUID on the first exp tick of the war, because it does not test that the war is over; the zeroed GUID would then grant the start points again (HH-0490). Change both together.\n\n**Done when:** the four functions read the live type, the result is paid only once and only after the war, compared with 3.82 (g382.cpp:64664), built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Edited 2026-11-30 (guard 3b357c3c).** The four functions read `m_heldenian_mode_type`. Reading what becomes reachable found more, fixed with it because a started war would hit it:\n\n- **Reward:** the old code gave the winner his whole experience again on top of the reward, tested for no war end, and counted a side-0 player as the winner of a draw. Now 3.82's (g382.cpp:64664): once, after the war, to a player told of the end, with contribution: contribution capped, plus (200 - level) x 100 (2000 from level 180), x 3 for the winning side, x 1 for the other, none in a draw; into the exp stock. 3.82's victory screen message is not in our protocol and is left out. **For the user (HH-0509 B):** this takes 3.82's reward.\n- **Winner:** `var_88C` is never set, so no war ever set a winner. The end now decides by towers, then deaths, then the last winner (type 1, our rule as it was), or by flag, else the defenders (type 2). The /endheldenian winner is used as given. The saved winner is the one decided.\n- **End state:** `m_heldenian_initiated` false and `m_var` 0, as 3.82. set_occupy_flag's test relied on the wrong value; it now requires a running war.\n- The waypoint list passed when towers and gates are made was uninitialised.\n\n**Left, with reasons:** flag placing, the godh exception to the +1/3 damage and the tie rule (HH-0509 B); set_occupy_flag's handling of a failed flag record; `m_heldenian_type` and `var_88C` members and their boot lines (game.h, game_boot.cpp held or in review). teleport_handler's last branch zeroes the contribution of a player whose crusade id differs, so one who changes map in the 10 s between the end and the reward can lose it (by reading; held file). A restart during a war leaves the previous winner, so HH-0548 must not pay after such a restart.\n\nWindows Debug only; not seen live.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n"
+  "body": "`m_heldenian_type` is set false at boot and nowhere else; the live value is `m_heldenian_mode_type`. Four functions read it: request_heldenian_teleport, check_heldenian_map, check_heldenian_result_calculation and set_occupy_flag. The result check therefore never pays. If the type were set, it would pay and zero the player's Heldenian GUID on the first exp tick of the war, because it does not test that the war is over; the zeroed GUID would then grant the start points again (HH-0490). Change both together.\n\n**Done when:** the four functions read the live type, the result is paid only once and only after the war, compared with 3.82 (g382.cpp:64664), built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Edited 2026-11-30 (guard 3b357c3c).** The four functions read `m_heldenian_mode_type`. Reading what becomes reachable found more, fixed with it because a started war would hit it:\n\n- **Reward:** the old code gave the winner his whole experience again on top of the reward, tested for no war end, and counted a side-0 player as the winner of a draw. Now 3.82's (g382.cpp:64664): once, after the war, to a player told of the end, with contribution: contribution capped, plus (200 - level) x 100 (2000 from level 180), x 3 for the winning side, x 1 for the other, none in a draw; into the exp stock. 3.82's victory screen message is not in our protocol and is left out. **For the user (HH-0509 B):** this takes 3.82's reward.\n- **Winner:** `var_88C` is never set, so no war ever set a winner. The end now decides by towers, then deaths, then the last winner (type 1, our rule as it was), or by flag, else the defenders (type 2). The /endheldenian winner is used as given. The saved winner is the one decided.\n- **End state:** `m_heldenian_initiated` false and `m_var` 0, as 3.82. set_occupy_flag's test relied on the wrong value; it now requires a running war.\n- The waypoint list passed when towers and gates are made was uninitialised.\n\n**Left, with reasons:** flag placing, the godh exception to the +1/3 damage and the tie rule (HH-0509 B); set_occupy_flag's handling of a failed flag record; `m_heldenian_type` and `var_88C` members and their boot lines (game.h, game_boot.cpp held or in review). teleport_handler's last branch zeroes the contribution of a player whose crusade id differs, so one who changes map in the 10 s between the end and the reward can lose it (by reading; held file). A restart during a war leaves the previous winner, so HH-0548 must not pay after such a restart.\n\nWindows Debug only; not seen live.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:55Z",
+          "done": "2026-12-01T02:44:56Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:56Z",
+          "done": "2026-12-01T02:44:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:57Z",
+          "done": "2026-12-01T02:44:58Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

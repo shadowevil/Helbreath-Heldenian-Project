@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T23:52:30Z",
-  "updated": "2026-11-30T02:22:13Z",
+  "updated": "2026-12-01T02:40:13Z",
   "links": {
     "commits": [
       "7ec59054",
@@ -23,5 +23,42 @@
       "HH-0313"
     ]
   },
-  "body": "The town fish points of elvine (23 of 27) and aresden (25 of 29) sit on the city ponds, tile 367, which the server does not count as water (only tile 19, as 2.20; the points come from the old server data, made for 2.20-sized maps). The nearest tile-19 water is far from the towns (elvine up to 183 tiles, aresden up to 243), so moving the points there was rejected.\n\n**Question for you:** (a) treat the pond tile 367 as water for fishing (server map.cpp water check, and check that the client lets a player fish there), so the town ponds get fish; (b) move the town points to the far water; or (c) drop the town points.\n\n**Done when:** your choice is applied and fish spawn where you chose, checked live.\n\nSource: HH-0313 relocation dry run, 2026-11-29 (.claude/tools/scripts/fix_fish_points.py).\n\n**Applied, 2026-11-29 (d-084):** .claude/tools/scripts/remove_dry_fish_points.py removed 25 aresden and 23 elvine points (4 kept on each), renumbered 0..n-1; --verify OK on all six maps. 0001 regenerates once the server is stopped.\n\n**Done, 2026-11-29 (pm):** 7ec59054. remove_dry_fish_points.py --verify OK on all six maps; 0001 regenerated.\n\n**Reopened, 2026-11-29 (pm):** the late review found the script looser than the ruling: it kept a point when any tile of its 3x3 area is water. Five kept points have a center that is not fishing water: arefarm 4 and 9, elvfarm 4, 5 and 8 (elvfarm 8 is in the x<14 edge band). Also unchecked live. The ruling is literal, so the keep test becomes the center tile.\n\n**Correction, 2026-11-29 (pm):** all five points sit on tile 19 (water); is_water is False only because they lie in the edge band (x<14 or x>=sx-16). With the keep test on the point's own tile the dry run removes nothing and --verify is OK on all 69 points (measured), so the data in 7ec59054 already follows the ruling. The stricter test is in the working copy of remove_dry_fish_points.py, not yet reviewed or committed. No live check in aresden or elvine town. Late review otherwise: loader, renumbering, seed match, 3.82 prices and crafting rename verified.\n\n**Script tightened, 2026-11-29 (pm):** committed e53da8d5. The keep test is now the point own tile (d-084) plus spawnable; review PASS: 69 kept points, none off water (measured from raw .amd bytes), dry run removes 0. Two low notes left as they are: no bounds check on water[], and the spawnable half is redundant on this data. Town points still not checked live.\n"
+  "body": "The town fish points of elvine (23 of 27) and aresden (25 of 29) sit on the city ponds, tile 367, which the server does not count as water (only tile 19, as 2.20; the points come from the old server data, made for 2.20-sized maps). The nearest tile-19 water is far from the towns (elvine up to 183 tiles, aresden up to 243), so moving the points there was rejected.\n\n**Question for you:** (a) treat the pond tile 367 as water for fishing (server map.cpp water check, and check that the client lets a player fish there), so the town ponds get fish; (b) move the town points to the far water; or (c) drop the town points.\n\n**Done when:** your choice is applied and fish spawn where you chose, checked live.\n\nSource: HH-0313 relocation dry run, 2026-11-29 (.claude/tools/scripts/fix_fish_points.py).\n\n**Applied, 2026-11-29 (d-084):** .claude/tools/scripts/remove_dry_fish_points.py removed 25 aresden and 23 elvine points (4 kept on each), renumbered 0..n-1; --verify OK on all six maps. 0001 regenerates once the server is stopped.\n\n**Done, 2026-11-29 (pm):** 7ec59054. remove_dry_fish_points.py --verify OK on all six maps; 0001 regenerated.\n\n**Reopened, 2026-11-29 (pm):** the late review found the script looser than the ruling: it kept a point when any tile of its 3x3 area is water. Five kept points have a center that is not fishing water: arefarm 4 and 9, elvfarm 4, 5 and 8 (elvfarm 8 is in the x<14 edge band). Also unchecked live. The ruling is literal, so the keep test becomes the center tile.\n\n**Correction, 2026-11-29 (pm):** all five points sit on tile 19 (water); is_water is False only because they lie in the edge band (x<14 or x>=sx-16). With the keep test on the point's own tile the dry run removes nothing and --verify is OK on all 69 points (measured), so the data in 7ec59054 already follows the ruling. The stricter test is in the working copy of remove_dry_fish_points.py, not yet reviewed or committed. No live check in aresden or elvine town. Late review otherwise: loader, renumbering, seed match, 3.82 prices and crafting rename verified.\n\n**Script tightened, 2026-11-29 (pm):** committed e53da8d5. The keep test is now the point own tile (d-084) plus spawnable; review PASS: 69 kept points, none off water (measured from raw .amd bytes), dry run removes 0. Two low notes left as they are: no bounds check on water[], and the spawnable half is redundant on this data. Town points still not checked live.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:12Z",
+          "done": "2026-12-01T02:40:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:12Z",
+          "done": "2026-12-01T02:40:12Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:12Z",
+          "done": "2026-12-01T02:40:13Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

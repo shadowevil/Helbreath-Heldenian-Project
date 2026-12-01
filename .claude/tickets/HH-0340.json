@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:47Z",
-  "updated": "2026-11-30T04:51:02Z",
+  "updated": "2026-12-01T02:40:31Z",
   "links": {
     "commits": [
       "3bbcd76f",
@@ -23,5 +23,42 @@
       "HH-0332"
     ]
   },
-  "body": "W7 of HH-0332 (d-089). 6-8 files, Mode 1. Exempt: packed records; convert at the boundary.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n2026-11-29 W7 server DB layer (d-089). bak ids e2114939 (content_reader, map_loaders, world_loaders), ec0304d4 (player_database, player_store), 8f83051e (player_schema.cpp).\nDone: content_reader, player_database, player_store, map_loaders, world_loaders, player_schema.cpp, new db/text_copy.h (copy_text bounded copy into legacy char fields). bind_text/prepare/exec_logged/last_error and all store/loader name parameters take std::string_view or return std::string; no strcpy/snprintf/strtok/atoi/memset left in these files; sql constants are constexpr string_view; ParseWaypointList uses string_view + from_chars; timestamps via std::format; resolve_character_to_account gained an std::optional<std::string> form.\nDeferred: row-struct char fields in player_store.h (account_record, character_record, character_summary, character_state; used by login_server.cpp, game.cpp, game_cmd_*.cpp, W8/W9); column_text() and player_copy_text() kept for outside callers (game.cpp, operator_store.cpp, teleport_list_manager.cpp); legacy char* resolve_character_to_account overload for cmd_set_admin.cpp, game_cmd_block.cpp, game_cmd_come.cpp, game_cmd_goto.cpp; time_utils.h format_timestamp still snprintf (login_server.cpp callers). Excluded files database_set/war_state/world_content.cpp: untouched, no W7 sites found in them by grep.\nNeeds live check: create character, save, reload, every map loads, login with each account.\n\n2026-11-29 review fixes (bak 7e94307a): nullptr guards restored (no empty check added; update_account_password had a nullptr check at HEAD, dropped as unreachable for views), NULL-bind guard, atoi-like waypoint tokens, copy_text span overload cutting at NUL, std::string format_timestamp overload in time_utils.h. Windows and Linux builds pass.\n\n2026-11-29 final lows (bak 6176a0c5): format_timestamp char* overload uses a bounded std::string copy (no snprintf); unused <algorithm> removed from player_store.cpp and player_database.cpp. Windows and Linux server builds pass.\n\n**Committed, 2026-11-29 (pm):** 3bbcd76f (code) and 04301d83 (project files, text_copy.h only). Review PASS (three rounds); the editor reports Windows and Linux server builds pass (working tree). Live checks pending: character create, save and reload, login, block list, /come and /goto, every map loading.\n\n**Clean HEAD build, 2026-11-29 (pm):** c36ed8cf, an export of HEAD alone, builds and links on Linux (server and client, Debug), 0 errors and 0 warnings. This covers the isolated Linux build owed here.\n"
+  "body": "W7 of HH-0332 (d-089). 6-8 files, Mode 1. Exempt: packed records; convert at the boundary.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n2026-11-29 W7 server DB layer (d-089). bak ids e2114939 (content_reader, map_loaders, world_loaders), ec0304d4 (player_database, player_store), 8f83051e (player_schema.cpp).\nDone: content_reader, player_database, player_store, map_loaders, world_loaders, player_schema.cpp, new db/text_copy.h (copy_text bounded copy into legacy char fields). bind_text/prepare/exec_logged/last_error and all store/loader name parameters take std::string_view or return std::string; no strcpy/snprintf/strtok/atoi/memset left in these files; sql constants are constexpr string_view; ParseWaypointList uses string_view + from_chars; timestamps via std::format; resolve_character_to_account gained an std::optional<std::string> form.\nDeferred: row-struct char fields in player_store.h (account_record, character_record, character_summary, character_state; used by login_server.cpp, game.cpp, game_cmd_*.cpp, W8/W9); column_text() and player_copy_text() kept for outside callers (game.cpp, operator_store.cpp, teleport_list_manager.cpp); legacy char* resolve_character_to_account overload for cmd_set_admin.cpp, game_cmd_block.cpp, game_cmd_come.cpp, game_cmd_goto.cpp; time_utils.h format_timestamp still snprintf (login_server.cpp callers). Excluded files database_set/war_state/world_content.cpp: untouched, no W7 sites found in them by grep.\nNeeds live check: create character, save, reload, every map loads, login with each account.\n\n2026-11-29 review fixes (bak 7e94307a): nullptr guards restored (no empty check added; update_account_password had a nullptr check at HEAD, dropped as unreachable for views), NULL-bind guard, atoi-like waypoint tokens, copy_text span overload cutting at NUL, std::string format_timestamp overload in time_utils.h. Windows and Linux builds pass.\n\n2026-11-29 final lows (bak 6176a0c5): format_timestamp char* overload uses a bounded std::string copy (no snprintf); unused <algorithm> removed from player_store.cpp and player_database.cpp. Windows and Linux server builds pass.\n\n**Committed, 2026-11-29 (pm):** 3bbcd76f (code) and 04301d83 (project files, text_copy.h only). Review PASS (three rounds); the editor reports Windows and Linux server builds pass (working tree). Live checks pending: character create, save and reload, login, block list, /come and /goto, every map loading.\n\n**Clean HEAD build, 2026-11-29 (pm):** c36ed8cf, an export of HEAD alone, builds and links on Linux (server and client, Debug), 0 errors and 0 warnings. This covers the isolated Linux build owed here.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:30Z",
+          "done": "2026-12-01T02:40:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:30Z",
+          "done": "2026-12-01T02:40:31Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:31Z",
+          "done": "2026-12-01T02:40:31Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

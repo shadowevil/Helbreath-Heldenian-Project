@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:45:23Z",
-  "updated": "2026-11-30T19:04:01Z",
+  "updated": "2026-12-01T02:42:12Z",
   "links": {
     "commits": [
       "954d89bf",
@@ -47,6 +47,43 @@
       "author": "client",
       "at": "2026-11-30T15:44:45Z",
       "body": "Fourth delivery (bak e5ae83d0 and 54cca6dd, plus the new crusade_dialog.h and .cpp): the review lows. Commander, constructor and soldier derive from crusade_dialog (draw_map_readout, draw_button, open_help, draw_mana_stone; the second test of type 42 is gone). City hall: 34 sites on draw_line, draw_yes_no (5), draw_ok (2), mouse_on_button and mouse_on_ok for the click pages, one draw_menu_link for the play mode link. Part 3's lows: Allman braces in party (20, whitespace only), quest_giver without temp. Proof by inlining against HEAD: 72 functions equal, 18 of 18 mutants caught, the play mode link's truth table equal in 8 rows; quest_giver checked by reading. Windows Debug and Release, Linux Debug on a snapshot of HEAD 93a8d245 plus these 12 sources: exit 0. Part 5 (npc_action_query) follows."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:11Z",
+          "done": "2026-12-01T02:42:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:12Z",
+          "done": "2026-12-01T02:42:12Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:12Z",
+          "done": "2026-12-01T02:42:12Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

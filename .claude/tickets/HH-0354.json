@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:12Z",
-  "updated": "2026-11-30T07:25:19Z",
+  "updated": "2026-12-01T02:40:43Z",
   "links": {
     "commits": [
       "bd33bb8c"
@@ -28,6 +28,43 @@
       "author": "server",
       "at": "2026-11-30T06:50:26Z",
       "body": "S17-S22 + register_map moved out of server game.cpp (uncommitted, bak ids 3c08e23e includes, 47c9aebb S15b, d8490b89 S18, 8244c007 S21, e80e23af S19, 019f5308 S17, 71cf62fe S20, b399106d S22). Script proof passed; Windows Debug and Linux Debug server builds verified, sources unchanged during builds. Skipped: LoginClient::~LoginClient, apply/adopt/reload_server_config (needs ruling), writable position tables. One deviation: G_errorQueue block-scope extern in accept_from_async now global in login_server.cpp (GCC binds block-scope extern to the namespace)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:42Z",
+          "done": "2026-12-01T02:40:42Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:42Z",
+          "done": "2026-12-01T02:40:43Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:43Z",
+          "done": "2026-12-01T02:40:43Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

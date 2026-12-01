@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:53:22Z",
-  "updated": "2026-12-01T01:58:15Z",
+  "updated": "2026-12-01T02:44:28Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -29,6 +29,43 @@
       "author": "server",
       "at": "2026-11-30T23:43:45Z",
       "body": "Not built: the user's call under d-055 (read 2026-11-30, by reading). 2.20's upgrade handler has no pendant route and its local source and item config name no angelic pendant. 3.82's has one (\"Angel Code\", category 46, `g382.cpp` about 59875), used only when the player holds no Xelima or Merien stone: with a stone it refuses every item above id 1010. Our route 46 exists but needs sub type 5; the pendants are 14 (angelic), so the data is right and the route test is what misses them.\n\nOur dead route also differs from 3.82: cost 10 to 55 points per step (3.82: 2 to 20), owner only (3.82: check commented out), no stone test, refusal reasons 3 where 3.82 sends 1 (at +10) and 2 (failed roll). Both: 70% success, 1 point on a failed roll, +10 at most.\n\n**User questions:** build it? With 3.82's costs or ours? Owner only?"
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:26Z",
+          "done": "2026-12-01T02:44:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:27Z",
+          "done": "2026-12-01T02:44:28Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:28Z",
+          "done": "2026-12-01T02:44:28Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

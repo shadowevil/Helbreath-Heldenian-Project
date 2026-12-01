@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:51:33Z",
-  "updated": "2026-11-30T20:00:55Z",
+  "updated": "2026-12-01T02:44:01Z",
   "links": {
     "commits": [
       "8b136329"
@@ -33,6 +33,43 @@
       "author": "server",
       "at": "2026-11-30T19:05:01Z",
       "body": "Implemented on guard 64ec06d5 (`item_manager.cpp`, `item_manager.h`); builds running, not reviewed.\n\n**Upgrade at the cap.** 2.20 and 3.82 both roll before testing the cap, so the early refusal (ItemUpgradeFail reason 1, which the dialog shows) comes from d-106, not from them. Caps are the same in all three: custom weapon 10, other weapon 7, wand 7, shield and armour 10. A failed roll at the cap takes the stone and the item in all three.\n\n**Hero capes (400, 401).** No original has our cape upgrade: no read code turns 400 or 401 into 427 or 428.\n- 2.20: `case 13` is commented out and names 715 and 733, not capes; the live `default` answers with an unchanged ItemAttributeChange. Which category 2.20 gives a hero cape was not read (no item config at hand), so it may take the armour case instead.\n- 3.82: refuses 400 and 401 with reason 2 in both the stone branch and the gizon branch; with no stone, no oil and no points it refuses with reason 2 before either.\n- Ours now: above +0, or without a Merien stone, reason 2, before anything is charged.\n\n**The cape branch is not reached with the current content.** In the 0001 seed, 400, 401, 402, 427 and 428 are `item_sub_type` 4 (armor), and the handler tests armor (route 6) before the Back slot (route 13). A hero cape is upgraded as armour with a Merien stone: +N, no contribution or kills. 3.82 forbids that; `is_merien_upgradable` does not. Whether capes should take route 13, be refused, or stay as they are is a decision.\n\n**Majestic replacements.** The replacement is made before points are charged; a failure keeps the item and answers reason 2. 703, 709 and 892 have no row in the seed, so those three replacements could never succeed (703 and 709 can not be owned from this content either). The +15 wand branches (746, 892) could not be reached and are gone.\n\nLeft as is: route 13 items other than 400 and 401 still get no answer (none are known to take route 13)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:44:01Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

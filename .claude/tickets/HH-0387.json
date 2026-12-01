@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:10:36Z",
-  "updated": "2026-11-30T12:34:04Z",
+  "updated": "2026-12-01T02:41:37Z",
   "links": {
     "commits": [
       "39c2c920"
@@ -29,6 +29,43 @@
       "author": "client",
       "at": "2026-11-30T11:03:05Z",
       "body": "**Proposed wire values (editor, 2026-11-30; not made):** `login_fail_reason` gets `no_such_character` = 9 (the account does not own the character) and `wrong_world` = 10. The byte already exists in `PacketLogResult`, and a client without the values shows no reason line for them, so no protocol bump is needed. Server: send `no_such_character` for an unowned character and `server_error` for delete_character's two silent database failures, all after the password check; move the world check after the password check before sending `wrong_world`. Wrong password and unknown account stay alike with reason none, so there is no account oracle. Client: one line per value in `reason_text`; with a reason shown, the password line is left out.\n\n**Also found, by reading:** on a server change (network_messages_system.cpp:120) the enter-game request is resent with Screen_OnGame active, which has no on_net_response. A refusal there is logged as unhandled and the link closed, with no message to the player."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:36Z",
+          "done": "2026-12-01T02:41:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:37Z",
+          "done": "2026-12-01T02:41:37Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:37Z",
+          "done": "2026-12-01T02:41:37Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

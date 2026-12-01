@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:51Z",
-  "updated": "2026-11-30T21:06:35Z",
+  "updated": "2026-12-01T02:43:11Z",
   "links": {
     "commits": [
       "3e60b10f"
@@ -33,6 +33,43 @@
       "author": "client",
       "at": "2026-11-30T20:24:16Z",
       "body": "Delivered (guard da68de94, 15 client files, re-review passed; afterwards only the unused item_name_formatter.h include in dialog_box_fishing.cpp was removed).\n\n- An item without a config draws the null sprite instead of display id 0 (a full helm) in the exchange, fishing, sell, repair and manufacture dialogs. Its name is \"Item <id>\"; fishing shows the name the server sent. Bank details and upgrade show the name without a picture.\n- In the bag it is drawn as that text and can be moved, dragged, dropped and used as a pointing target. A stack of it asks for the amount. The drop requests, the amount dialog and Kennedy no longer need a config; the give, sell and deposit menus still refuse it.\n- Known items change in one way: a full sell list or full bank no longer locks the item.\n- Worn layers stay as they are (PM decision). Ground items without a config are still not drawn, and an equipped one still cannot be released.\n- Compared: the 2.20 server source and the 3.82 client source. No 2.20 client source was read.\n- Not verified: Linux, live client (the text's look and height)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:10Z",
+          "done": "2026-12-01T02:43:10Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:10Z",
+          "done": "2026-12-01T02:43:10Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:11Z",
+          "done": "2026-12-01T02:43:11Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

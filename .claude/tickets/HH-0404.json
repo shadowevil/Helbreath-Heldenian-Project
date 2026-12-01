@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:19:59Z",
-  "updated": "2026-11-30T12:34:06Z",
+  "updated": "2026-12-01T02:42:09Z",
   "links": {
     "commits": [
       "f4ea6657"
@@ -22,5 +22,42 @@
       "HH-0401"
     ]
   },
-  "body": "From HH-0401 and its review (by reading, 2026-11-30): Screen_OnGame shows no overlay while the game link connects, and net_link.cpp:163-169 retries a failed connect forever, relying on the Connecting overlay's Escape, which is not there. When the login port answers but the game port is blocked or down, the player sees an empty world for good. System Menu, Log Out and closing the window should still work (not run). Overlay_WaitInitData, Connection Lost and Log Out also leave m_is_server_changing set; clearing it in Screen_OnGame::on_initialize covers every exit.\n\n**Done when:** Connecting is shown from on_initialize until the link is up, the flag is cleared there, built on both platforms, reviewed, seen live with the game port closed.\n\n**Coded, 2026-11-30 (editor, bak 3046f12f):** Screen_OnGame::on_initialize clears m_is_server_changing and shows Connecting just before it opens the game link. connection_establish_handler replaces it with WaitingResponse as before; Escape after 7 s goes to the main menu (HH-0401).\n\nBy reading: the overlay is set while the screen is fully black, and the link's connected event is handled before the update and render of a frame, so a connect done by the next frame shows nothing of it; a slower one shows it through the fade-in until the link is up. The config cache does not matter: the overlay-clearing calls need init data, which needs the link. A refused link (closed event) still shows Connection Lost.\n\nWindows and Linux client Debug: exit 0 with no source changed during either (measured; Linux on a rerun, the first was mixed by another edit). Live: unverified; needs the game port closed with the login port open.\n\n**Committed, 2026-11-30 (pm):** f4ea6657. Opus review PASS by reading. Correction to the editor's note: a refused game port stays on Connecting and is retried; Connection Lost comes only from a bad address or a drop after connecting. System Menu and Log Out by mouse are not usable while Connecting shows; Escape after 7 s and closing the window are. Both client Debug builds by the editor on different states of HH-0337's edits; clean build and live check pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n"
+  "body": "From HH-0401 and its review (by reading, 2026-11-30): Screen_OnGame shows no overlay while the game link connects, and net_link.cpp:163-169 retries a failed connect forever, relying on the Connecting overlay's Escape, which is not there. When the login port answers but the game port is blocked or down, the player sees an empty world for good. System Menu, Log Out and closing the window should still work (not run). Overlay_WaitInitData, Connection Lost and Log Out also leave m_is_server_changing set; clearing it in Screen_OnGame::on_initialize covers every exit.\n\n**Done when:** Connecting is shown from on_initialize until the link is up, the flag is cleared there, built on both platforms, reviewed, seen live with the game port closed.\n\n**Coded, 2026-11-30 (editor, bak 3046f12f):** Screen_OnGame::on_initialize clears m_is_server_changing and shows Connecting just before it opens the game link. connection_establish_handler replaces it with WaitingResponse as before; Escape after 7 s goes to the main menu (HH-0401).\n\nBy reading: the overlay is set while the screen is fully black, and the link's connected event is handled before the update and render of a frame, so a connect done by the next frame shows nothing of it; a slower one shows it through the fade-in until the link is up. The config cache does not matter: the overlay-clearing calls need init data, which needs the link. A refused link (closed event) still shows Connection Lost.\n\nWindows and Linux client Debug: exit 0 with no source changed during either (measured; Linux on a rerun, the first was mixed by another edit). Live: unverified; needs the game port closed with the login port open.\n\n**Committed, 2026-11-30 (pm):** f4ea6657. Opus review PASS by reading. Correction to the editor's note: a refused game port stays on Connecting and is retried; Connection Lost comes only from a bad address or a drop after connecting. System Menu and Log Out by mouse are not usable while Connecting shows; Escape after 7 s and closing the window are. Both client Debug builds by the editor on different states of HH-0337's edits; clean build and live check pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:07Z",
+          "done": "2026-12-01T02:42:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:08Z",
+          "done": "2026-12-01T02:42:08Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:08Z",
+          "done": "2026-12-01T02:42:09Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

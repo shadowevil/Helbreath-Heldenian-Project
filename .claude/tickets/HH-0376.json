@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:11:31Z",
-  "updated": "2026-11-30T07:25:20Z",
+  "updated": "2026-12-01T02:41:20Z",
   "links": {
     "commits": [
       "9f6ce023"
@@ -22,5 +22,42 @@
       "HH-0328"
     ]
   },
-  "body": "Left out of HH-0328 and needed for d-082: (1) about 165 direct draw_text_aligned callers bypass the framework draw_aligned (phase 1 routed the ones its sweep found too wide; the rest are unchecked); (2) minimap.cpp (about 120-131) replaces the clip instead of intersecting it, so a minimap inside a clipped dialog escapes; (3) panel_kit.cpp clipped_text ignores the open-edge rule.\n\n**Done when:** the callers are measured and routed where they cut, minimap and clipped_text intersect the current clip, both platforms build, reviewed, seen live.\n\nSource: HH-0323 and HH-0328 reviews, 2026-11-29.\n\n**Editor, 2026-11-30 (checkpoint 5c80cd8e; framework part dc1b67d0, uncommitted):** (1) swept draw_text_aligned, draw_text, put_aligned_string and put_string in every dialog: 398 fixed and 180 runtime calls. Fixed texts were measured (SFML) except Bitmap1 ones and 11 whose position the script could not evaluate; none passes its own content area except the \"====\" separators. Runtime-text direct callers in shop, item upgrade, city hall, tester menu (map names), item creator (create label) and chat history are routed; fixed direct callers fit and are left. Overlays and screens: not dialogs, widest fixed line 279 of 284 (version notice), unchanged. (2) minimap intersects the clip in force. (3) clipped_text unchanged: it already intersects, and the open-edge rule was removed from the renderer in 9a395d5a. Its dropdown text is still cut without a mark (the long resolution line).\n\nNot changed (file taken): dialog_box_inventory's count label draws directly. Windows Debug built (verified); Linux and live: unverified.\n\n**Corrections to the editor note, 2026-11-30:** 14 fixed calls (not 11) had positions the script could not evaluate, and Bitmap1 texts were not measured for fit. The fixed check used 16..238 for every dialog, while scrollbar dialogs end at 233; the over-limit hits in the crusade dialogs, exchange, magic shop, manufacture and slates were judged by reading against their own frames. So \"none passes its own content area\" holds only for what was measured. clipped_text's missing mark is now added (below).\n\n**Review fixes (checkpoint c7e82c38; framework 529d0bd8, uncommitted):** item creator's search rows and the tester menu's level line go through the helpers; the server notice's message wraps, and one longer than the rows above the button ends in a \"...\" row with the whole message in the hint; panel_kit clipped_text marks cut text with \"...\". kit_dialog::field is unchanged: its only caller passes no value.\n\n**Build of the review fixes, 2026-11-30:** Windows client Debug verified (0 errors, no client-side source changed during it). The All target could not pass: another editor's server files (login_server, action_pipeline, action_handlers) did not compile. Linux and live: unverified.\n\n**Committed, 2026-11-30 (pm):** 9f6ce023. First Opus review FAIL (a repair cost's last digit), fixed; re-review PASS, low notes only. Windows client built by the editor; Linux pending; not run live. For the user's eye once deployed: the ... and tooltip look, sell list effects only in the tooltip, the upgrade name over its slot, the notice's ... row, repair rows shortened a little earlier.\n\n**Clean build, 2026-11-30 (pm):** HEAD 45f172cd exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n"
+  "body": "Left out of HH-0328 and needed for d-082: (1) about 165 direct draw_text_aligned callers bypass the framework draw_aligned (phase 1 routed the ones its sweep found too wide; the rest are unchecked); (2) minimap.cpp (about 120-131) replaces the clip instead of intersecting it, so a minimap inside a clipped dialog escapes; (3) panel_kit.cpp clipped_text ignores the open-edge rule.\n\n**Done when:** the callers are measured and routed where they cut, minimap and clipped_text intersect the current clip, both platforms build, reviewed, seen live.\n\nSource: HH-0323 and HH-0328 reviews, 2026-11-29.\n\n**Editor, 2026-11-30 (checkpoint 5c80cd8e; framework part dc1b67d0, uncommitted):** (1) swept draw_text_aligned, draw_text, put_aligned_string and put_string in every dialog: 398 fixed and 180 runtime calls. Fixed texts were measured (SFML) except Bitmap1 ones and 11 whose position the script could not evaluate; none passes its own content area except the \"====\" separators. Runtime-text direct callers in shop, item upgrade, city hall, tester menu (map names), item creator (create label) and chat history are routed; fixed direct callers fit and are left. Overlays and screens: not dialogs, widest fixed line 279 of 284 (version notice), unchanged. (2) minimap intersects the clip in force. (3) clipped_text unchanged: it already intersects, and the open-edge rule was removed from the renderer in 9a395d5a. Its dropdown text is still cut without a mark (the long resolution line).\n\nNot changed (file taken): dialog_box_inventory's count label draws directly. Windows Debug built (verified); Linux and live: unverified.\n\n**Corrections to the editor note, 2026-11-30:** 14 fixed calls (not 11) had positions the script could not evaluate, and Bitmap1 texts were not measured for fit. The fixed check used 16..238 for every dialog, while scrollbar dialogs end at 233; the over-limit hits in the crusade dialogs, exchange, magic shop, manufacture and slates were judged by reading against their own frames. So \"none passes its own content area\" holds only for what was measured. clipped_text's missing mark is now added (below).\n\n**Review fixes (checkpoint c7e82c38; framework 529d0bd8, uncommitted):** item creator's search rows and the tester menu's level line go through the helpers; the server notice's message wraps, and one longer than the rows above the button ends in a \"...\" row with the whole message in the hint; panel_kit clipped_text marks cut text with \"...\". kit_dialog::field is unchanged: its only caller passes no value.\n\n**Build of the review fixes, 2026-11-30:** Windows client Debug verified (0 errors, no client-side source changed during it). The All target could not pass: another editor's server files (login_server, action_pipeline, action_handlers) did not compile. Linux and live: unverified.\n\n**Committed, 2026-11-30 (pm):** 9f6ce023. First Opus review FAIL (a repair cost's last digit), fixed; re-review PASS, low notes only. Windows client built by the editor; Linux pending; not run live. For the user's eye once deployed: the ... and tooltip look, sell list effects only in the tooltip, the upgrade name over its slot, the notice's ... row, repair rows shortened a little earlier.\n\n**Clean build, 2026-11-30 (pm):** HEAD 45f172cd exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:18Z",
+          "done": "2026-12-01T02:41:18Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:19Z",
+          "done": "2026-12-01T02:41:19Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:19Z",
+          "done": "2026-12-01T02:41:20Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

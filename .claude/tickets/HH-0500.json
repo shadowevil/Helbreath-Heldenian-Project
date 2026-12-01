@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T16:59:14Z",
-  "updated": "2026-11-30T20:11:06Z",
+  "updated": "2026-12-01T02:43:45Z",
   "links": {
     "commits": [
       "f3418ebb"
@@ -23,5 +23,42 @@
       "HH-0206"
     ]
   },
-  "body": "Ruled by the user, 2026-11-30, on the comparison page (d-105, amended): \"It appears that nearest half px over is the best call - and using AA on the UI will improve - so lets go with that and the new kit\"; asked for the scope: \"Kit and action bar\" (painted menu screens stay smooth); asked for the UI anti-aliasing: \"0% = pure nearest\".\n\n- All panel kit and HUD kit art is sampled nearest, upper-left pixel, on whole window pixels, at every UI scale, up and down.\n- UI Anti-Aliasing covers this art where it is enlarged: 0% pure nearest, 100% a one-pixel seam, steps between (Helbreath-SDL's UI law). Art drawn smaller than it is stays pure nearest at every setting.\n- Text, painted screens, the cursor, map and item sprites keep today's filtering.\n\nOpen design points: tiles, 9-slices, stretched rules, gauges clipped to a fraction and flourishes must not gain seams, gaps or uneven repeats at fractional scales (edges between whole pixels, adjoining pieces share an edge).\n\n**Done when:** both kits draw that way at 1x, 1.25x, 1.5x, 1.8x, 2x, 2.4x, 3x and 3.6x with no gap or overlap, the sampling is proved against the reference, UI AA 0/50/100 checked, built on both platforms, reviewed, seen live.\n\n**2026-11-30, editor (checkpoint 9f4fa2e8, uncommitted):** both kits draw through a new `kit_art` (client): every edge on a whole window pixel, art baked on the CPU at its drawn size, nearest upper-left, drawn 1:1; UI Anti-Aliasing is a linear box on enlarged axes only. Tiles repeat at one fixed pixel size. The smooth sheets, the HH-0497 bake and draw_texture_pixels are gone; the renderer has ui_pixel_grid. compose.py draws the same. The GPU proof of kit_art.cpp at ten scales and AA 0, 50, 100 is in .claude/scratch/editor/hh0500/proof.py. Live look and Linux pending.\n\n**2026-11-30:** delivered (9f4fa2e8, kit_art new), Windows Debug and Release exit 0; in review, Linux client build started. PM accepts tiles at one fixed pixel size.\n\n**Review, 2026-11-30: FAIL.** hud_kit region adds the source offset twice (right tube caps, hunger fill, bottom hunger cap drawn in the wrong place); five lows. The proof drove kit_art only and missed it; it now has to drive whole compositions. Fix layer started.\n\nFix layer after the review (checkpoint 95a6a782: panel_kit.cpp, hud_kit.cpp, kit_art.cpp, kit_art.h): the HUD `region` no longer adds the source offset twice (tube caps, hunger fill, bottom cap); failed bakes retry per key; eviction past 96 MB or 4096 entries takes only bakes not drawn for 2 s (soft cap); opaque strips keep at least 1 px, translucent ones that round to nothing are skipped; `put` ignores an empty or negative source; helpers are in `hb::client`. `compose_proof.py` drives the live hud_kit and panel_kit against d95a3617's recorded draws. Windows snapshot builds, Debug and Release, return 0. Not checked in a live client.\n\n**Committed, 2026-11-30 (pm):** f3418ebb. Re-review PASS. Proofs 0 wrong pixels (kit_art, compositions 1x to 3.6x, tiles in compositions at 1x only). Windows Debug and Release exit 0, joint Linux client exit 0. Live look by the user pending.\n"
+  "body": "Ruled by the user, 2026-11-30, on the comparison page (d-105, amended): \"It appears that nearest half px over is the best call - and using AA on the UI will improve - so lets go with that and the new kit\"; asked for the scope: \"Kit and action bar\" (painted menu screens stay smooth); asked for the UI anti-aliasing: \"0% = pure nearest\".\n\n- All panel kit and HUD kit art is sampled nearest, upper-left pixel, on whole window pixels, at every UI scale, up and down.\n- UI Anti-Aliasing covers this art where it is enlarged: 0% pure nearest, 100% a one-pixel seam, steps between (Helbreath-SDL's UI law). Art drawn smaller than it is stays pure nearest at every setting.\n- Text, painted screens, the cursor, map and item sprites keep today's filtering.\n\nOpen design points: tiles, 9-slices, stretched rules, gauges clipped to a fraction and flourishes must not gain seams, gaps or uneven repeats at fractional scales (edges between whole pixels, adjoining pieces share an edge).\n\n**Done when:** both kits draw that way at 1x, 1.25x, 1.5x, 1.8x, 2x, 2.4x, 3x and 3.6x with no gap or overlap, the sampling is proved against the reference, UI AA 0/50/100 checked, built on both platforms, reviewed, seen live.\n\n**2026-11-30, editor (checkpoint 9f4fa2e8, uncommitted):** both kits draw through a new `kit_art` (client): every edge on a whole window pixel, art baked on the CPU at its drawn size, nearest upper-left, drawn 1:1; UI Anti-Aliasing is a linear box on enlarged axes only. Tiles repeat at one fixed pixel size. The smooth sheets, the HH-0497 bake and draw_texture_pixels are gone; the renderer has ui_pixel_grid. compose.py draws the same. The GPU proof of kit_art.cpp at ten scales and AA 0, 50, 100 is in .claude/scratch/editor/hh0500/proof.py. Live look and Linux pending.\n\n**2026-11-30:** delivered (9f4fa2e8, kit_art new), Windows Debug and Release exit 0; in review, Linux client build started. PM accepts tiles at one fixed pixel size.\n\n**Review, 2026-11-30: FAIL.** hud_kit region adds the source offset twice (right tube caps, hunger fill, bottom hunger cap drawn in the wrong place); five lows. The proof drove kit_art only and missed it; it now has to drive whole compositions. Fix layer started.\n\nFix layer after the review (checkpoint 95a6a782: panel_kit.cpp, hud_kit.cpp, kit_art.cpp, kit_art.h): the HUD `region` no longer adds the source offset twice (tube caps, hunger fill, bottom cap); failed bakes retry per key; eviction past 96 MB or 4096 entries takes only bakes not drawn for 2 s (soft cap); opaque strips keep at least 1 px, translucent ones that round to nothing are skipped; `put` ignores an empty or negative source; helpers are in `hb::client`. `compose_proof.py` drives the live hud_kit and panel_kit against d95a3617's recorded draws. Windows snapshot builds, Debug and Release, return 0. Not checked in a live client.\n\n**Committed, 2026-11-30 (pm):** f3418ebb. Re-review PASS. Proofs 0 wrong pixels (kit_art, compositions 1x to 3.6x, tiles in compositions at 1x only). Windows Debug and Release exit 0, joint Linux client exit 0. Live look by the user pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:44Z",
+          "done": "2026-12-01T02:43:44Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:44Z",
+          "done": "2026-12-01T02:43:45Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:45Z",
+          "done": "2026-12-01T02:43:45Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

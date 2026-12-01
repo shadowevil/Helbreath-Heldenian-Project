@@ -11,7 +11,7 @@
   ],
   "author": "user",
   "created": "2026-11-30T20:11:55Z",
-  "updated": "2026-12-01T01:58:14Z",
+  "updated": "2026-12-01T02:44:14Z",
   "links": {
     "commits": [
       "3540af4b"
@@ -22,5 +22,42 @@
       "HH-0521"
     ]
   },
-  "body": "User, 2026-11-30 (d-110): \"We want to try and live with the 2 button sizes we have. Large and regular\". The kit's sizes are small (regular) 74x20 and wide (large) 176x24; the HH-0521 renders show buttons of other widths (menu tabs, Cancel, Release, New Account).\n\n**Done when:** every button is listed with its size, each one that is neither large nor regular is moved to one of the two or shown to the user with why it cannot, built on both platforms, reviewed, seen by the user.\n\n**Inventory, 2026-11-30 (by reading, researcher):** about 52 push button call sites are 74x20. Others: Create Account 78x20 (3); System Menu tabs, Log Out, Restart and Debug Menu tabs 84x22; Debug Menu < and > 32x18, Reload and Release 68x18; Select Character 207x28 (5, the 176x24 face scaled by the inset, derived); Create Character about 152.6x35.4 art px (5, derived). Login and Main Menu are painted plates, not kit buttons. Text-only clickable labels have no frame.\n\n**Plan (pm):** first set after HH-0521: Create Account, System Menu and Debug Menu to 74x20 (the debug arrows stay small controls). **Needs the user:** Select Character and Create Character scale with their painted screens; large 176x24 and regular 74x20 there mean moving the boxes and the baked backdrop.\n\n**User, 2026-11-30, on the mockup:** \"The size today is perfect using Bold\" (Select Character, 373x50 at 1920x1080): it keeps its size. Create Character keeps its size too (pm, shown on the same page, not objected to). Left: Create Account, System Menu and Debug Menu to 74x20.\n\n**User, 2026-11-30, on the mockup's exact-size Create and Cancel (74x20, bold):** \"This is the regular\". Corrects the line above: Create Character's five buttons become 74x20, centred where they are; the Select Character size is the large one.\n\n**User, 2026-11-30, on the Select Character mockup (373x50 at 1.8x, real bold serif):** \"This is the large\". The large size is 207x28 UI units (373x50 at 1.8x, derived); regular is 74x20. The kit's 176x24 has no user left: panel_kit.json's wide size and the frame table follow.\n\n**User, 2026-11-30 (d-116):** small button labels are Tahoma regular 11, own spacing, smooth, no Strong (\"Do 11, smooth\"). The painted 81x54 button faces are in the kit.\n\n**User, 2026-11-30:** \"we have fixed the ui issues\": the look of trial 6 (small labels regular 11 smooth, button faces, action bar) is settled (pm).\n\n**Implemented (editor, 2026-11-30):** regular 74x20 and large 207x28 everywhere the plan names; checkpoint 0884fb26. Debug caf0b975 (build/trial_hh0522) and Release c2dcef4c rc 0 from HEAD 3de21b34 plus this set. Only Select Character uses the large size and it already drew 207x28. The Debug Menu is 2 units taller so its last row still fits. Not run in the client by the editor; awaiting review.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n"
+  "body": "User, 2026-11-30 (d-110): \"We want to try and live with the 2 button sizes we have. Large and regular\". The kit's sizes are small (regular) 74x20 and wide (large) 176x24; the HH-0521 renders show buttons of other widths (menu tabs, Cancel, Release, New Account).\n\n**Done when:** every button is listed with its size, each one that is neither large nor regular is moved to one of the two or shown to the user with why it cannot, built on both platforms, reviewed, seen by the user.\n\n**Inventory, 2026-11-30 (by reading, researcher):** about 52 push button call sites are 74x20. Others: Create Account 78x20 (3); System Menu tabs, Log Out, Restart and Debug Menu tabs 84x22; Debug Menu < and > 32x18, Reload and Release 68x18; Select Character 207x28 (5, the 176x24 face scaled by the inset, derived); Create Character about 152.6x35.4 art px (5, derived). Login and Main Menu are painted plates, not kit buttons. Text-only clickable labels have no frame.\n\n**Plan (pm):** first set after HH-0521: Create Account, System Menu and Debug Menu to 74x20 (the debug arrows stay small controls). **Needs the user:** Select Character and Create Character scale with their painted screens; large 176x24 and regular 74x20 there mean moving the boxes and the baked backdrop.\n\n**User, 2026-11-30, on the mockup:** \"The size today is perfect using Bold\" (Select Character, 373x50 at 1920x1080): it keeps its size. Create Character keeps its size too (pm, shown on the same page, not objected to). Left: Create Account, System Menu and Debug Menu to 74x20.\n\n**User, 2026-11-30, on the mockup's exact-size Create and Cancel (74x20, bold):** \"This is the regular\". Corrects the line above: Create Character's five buttons become 74x20, centred where they are; the Select Character size is the large one.\n\n**User, 2026-11-30, on the Select Character mockup (373x50 at 1.8x, real bold serif):** \"This is the large\". The large size is 207x28 UI units (373x50 at 1.8x, derived); regular is 74x20. The kit's 176x24 has no user left: panel_kit.json's wide size and the frame table follow.\n\n**User, 2026-11-30 (d-116):** small button labels are Tahoma regular 11, own spacing, smooth, no Strong (\"Do 11, smooth\"). The painted 81x54 button faces are in the kit.\n\n**User, 2026-11-30:** \"we have fixed the ui issues\": the look of trial 6 (small labels regular 11 smooth, button faces, action bar) is settled (pm).\n\n**Implemented (editor, 2026-11-30):** regular 74x20 and large 207x28 everywhere the plan names; checkpoint 0884fb26. Debug caf0b975 (build/trial_hh0522) and Release c2dcef4c rc 0 from HEAD 3de21b34 plus this set. Only Select Character uses the large size and it already drew 207x28. The Debug Menu is 2 units taller so its last row still fits. Not run in the client by the editor; awaiting review.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:13Z",
+          "done": "2026-12-01T02:44:13Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:14Z",
+          "done": "2026-12-01T02:44:14Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:14Z",
+          "done": "2026-12-01T02:44:14Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

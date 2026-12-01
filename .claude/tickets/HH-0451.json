@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:46Z",
-  "updated": "2026-12-01T00:47:22Z",
+  "updated": "2026-12-01T02:43:01Z",
   "links": {
     "commits": [
       "8bcd0172"
@@ -38,6 +38,43 @@
       "author": "server",
       "at": "2026-11-30T23:07:54Z",
       "body": "HH-0451 review fixes (server editor, uncommitted; guard bfcc0ad0 on top of 3c280ffe; client files were free, not under another guard).\nF1: a Yes with no open offer returns and does nothing (no log line, no disconnect); the old hack disconnect is gone. S2: a Yes after 60 s answers NoticeMsg \"The resurrection offer has expired.\" (nothing new on the wire); a Yes from a player who is alive again returns silently. S1: client_killed_handler (combat_manager.cpp) clears m_is_being_resurrected beside m_is_killed = true, so an offer is bound to its death whatever raised the player. L1: the redundant second clear in request_resurrect_player is removed. L2: magic_manager.cpp player_magic_delayed tests c.owner_type == Player before it reads m_client_list[c.owner_h]: a one-token reorder of one condition. Safe: an NPC corpse index (up to 15000) was indexed into the client list (MaxClients) and its side compared, so an NPC corpse could abort the cast by accident; now it skips the block like the common case, the Player path is the same code in the same order. Client half: DialogBoxManager::disable_npc_dialogs (run by init data) also closes the Resurrect dialog, and HandleHP closes it when HP goes from 0 to above 0. Debug builds of a snapshot (HEAD plus the HH-0451 files and these): server and client, 0 errors, no new warning in the touched client files. Not tested live: Restart then Yes on a dialog that stayed open, Yes after 60 s, two casters, Yes and Restart together."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:00Z",
+          "done": "2026-12-01T02:43:00Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:00Z",
+          "done": "2026-12-01T02:43:00Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:01Z",
+          "done": "2026-12-01T02:43:01Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

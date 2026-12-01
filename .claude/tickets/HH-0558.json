@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-12-01T01:45:44Z",
-  "updated": "2026-12-01T01:45:44Z",
+  "updated": "2026-12-01T02:45:18Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,42 @@
       "HH-0556"
     ]
   },
-  "body": "The item config hash the server keeps never matches what a client caches, so every login downloads the whole item config.\n\nEvidence, read 2026-11-30: `compute_config_hashes` (`sources/server/config_distribution.cpp:189`) builds the item entries without `armorClass`; `send_client_item_configs` (`sources/server/item_manager.cpp:126`) sends it, and the client hashes what it received (`local_cache_manager.cpp`). Items with a non-zero armor_class make the two hashes differ.\n\n**Done when:** one builder makes the item config packets for both the hash and the send; a second login reuses the cache (seen in the log); reviewed.\n\nSource: HH-0556.\n"
+  "body": "The item config hash the server keeps never matches what a client caches, so every login downloads the whole item config.\n\nEvidence, read 2026-11-30: `compute_config_hashes` (`sources/server/config_distribution.cpp:189`) builds the item entries without `armorClass`; `send_client_item_configs` (`sources/server/item_manager.cpp:126`) sends it, and the client hashes what it received (`local_cache_manager.cpp`). Items with a non-zero armor_class make the two hashes differ.\n\n**Done when:** one builder makes the item config packets for both the hash and the send; a second login reuses the cache (seen in the log); reviewed.\n\nSource: HH-0556.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:45:18Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:21:07Z",
-  "updated": "2026-11-30T18:24:03Z",
+  "updated": "2026-12-01T02:42:46Z",
   "links": {
     "commits": [
       "cb5a7775",
@@ -36,6 +36,43 @@
       "author": "server",
       "at": "2026-11-30T18:06:18Z",
       "body": "HH-0443 lows fixed in wmain.cpp (uncommitted): the guard comment no longer claims exceptions (an exception nobody catches ends the process without running it); the guard is hb::server::lifecycle::finished_guard; SIGHUP is queried with sigaction and the handler installed only when it is not SIG_IGN (no set-then-restore window).\nLimits for the record: (1) a save past 4.5 s is cut off when the window is closed; (2) a stop during startup is honoured after the databases open or after init, and the auto-reboot reload path also runs before a stop is looked at; (3) the formula-failure getline in game_boot.cpp does not return on a stop; (4) logoff/shutdown events may never reach a console process, and never a USER32 one (Debug imports USER32 through the debug CRT; Release does not)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:44Z",
+          "done": "2026-12-01T02:42:45Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:45Z",
+          "done": "2026-12-01T02:42:45Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:46Z",
+          "done": "2026-12-01T02:42:46Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

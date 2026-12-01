@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-11-30T13:52:09Z",
+  "updated": "2026-12-01T02:42:37Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -28,6 +28,43 @@
       "author": "client",
       "at": "2026-11-30T13:50:46Z",
       "body": "Fixed in effect_update.cpp (bak ce86419e), for review: the target is measured before the sound, and dist belongs to the step instead of the loop. Stub harness: of the single-effect cases only type 147 (64 of 64) differs from the base. Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not heard live."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:36Z",
+          "done": "2026-12-01T02:42:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:36Z",
+          "done": "2026-12-01T02:42:36Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:36Z",
+          "done": "2026-12-01T02:42:37Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

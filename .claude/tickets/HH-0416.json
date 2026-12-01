@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:03:01Z",
-  "updated": "2026-12-01T01:57:39Z",
+  "updated": "2026-12-01T02:42:20Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -22,5 +22,42 @@
       "HH-0356"
     ]
   },
-  "body": "From HH-0356's client_common_handler review (by reading, 2026-11-30; reachability not verified): the tester functions use m_client_list[client_h] again after calls that can send (add_client_item_list, validate_equipped_items and others); some item_manager paths call delete_client when a send fails, so the pointer is then null. Only tester_set_level tests again. The same pattern elsewhere in the server is not swept.\n\n**Done when:** each tester function re-tests after a call that can delete the client (or the delete is deferred), other handlers are swept for the pattern, built on both platforms, reviewed.\n\n**Tester functions (2026-11-30, by reading): no reachable fault found, so no edit.** Of the calls they make, only `gm_teleport_to` and `packet_or_refuse` can delete the client, and both are tested already. `add_client_item_list`, `send_item_notify_msg` and `send_notify_msg` do not delete; no delete_client call is in validate_equipped_items's release path, player_stats, health or entity_stream.\n\n**Sweep.** Every delete_client caller listed; callers followed in the free files. Edited (guard 33a05afc):\n- action/action_handlers.cpp, the directional bow walk reads the shooter again after each tile's attack. The attack deletes an attacker for a dash with an unmastered weapon or a two-hand slot that names no item. Neither is reached from the walk today (a dash is always a plain swing, and the walk requires the item), so this is a safeguard, not a live fault.\n- connection_monitor.cpp: after the war-location recall (the Heldenian test) and after the middleland recall (the recall-impossible test).\n- force_recall.cpp: after each of the two crusade recalls.\n\nAlready safe: init_data and msg_dispatch config sends, config_reload, chat_handler, skill_manager's train response, player_progression's civil right, crafting_manager (nothing after the delete), teleport_list_manager, motion_reply.\n\n**Not swept (held or frozen):** item_manager.cpp (purchase, give, retrieve, sell, repair, mantle, slate, angel), magic_manager.cpp, combat_manager.cpp (callers of attack_hit_chance's delete inside the attack), loot_manager.cpp, quest_manager.cpp, teleport_handler.cpp, player_session.cpp, login_server.cpp, player_persistence.cpp, server_command.cpp, war_manager.cpp. connection_monitor's older `break`s after a delete skip the rest of the players for that tick; left as they are. Linux unverified.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Two lines remain (wmain.cpp, world_loaders.cpp). Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n"
+  "body": "From HH-0356's client_common_handler review (by reading, 2026-11-30; reachability not verified): the tester functions use m_client_list[client_h] again after calls that can send (add_client_item_list, validate_equipped_items and others); some item_manager paths call delete_client when a send fails, so the pointer is then null. Only tester_set_level tests again. The same pattern elsewhere in the server is not swept.\n\n**Done when:** each tester function re-tests after a call that can delete the client (or the delete is deferred), other handlers are swept for the pattern, built on both platforms, reviewed.\n\n**Tester functions (2026-11-30, by reading): no reachable fault found, so no edit.** Of the calls they make, only `gm_teleport_to` and `packet_or_refuse` can delete the client, and both are tested already. `add_client_item_list`, `send_item_notify_msg` and `send_notify_msg` do not delete; no delete_client call is in validate_equipped_items's release path, player_stats, health or entity_stream.\n\n**Sweep.** Every delete_client caller listed; callers followed in the free files. Edited (guard 33a05afc):\n- action/action_handlers.cpp, the directional bow walk reads the shooter again after each tile's attack. The attack deletes an attacker for a dash with an unmastered weapon or a two-hand slot that names no item. Neither is reached from the walk today (a dash is always a plain swing, and the walk requires the item), so this is a safeguard, not a live fault.\n- connection_monitor.cpp: after the war-location recall (the Heldenian test) and after the middleland recall (the recall-impossible test).\n- force_recall.cpp: after each of the two crusade recalls.\n\nAlready safe: init_data and msg_dispatch config sends, config_reload, chat_handler, skill_manager's train response, player_progression's civil right, crafting_manager (nothing after the delete), teleport_list_manager, motion_reply.\n\n**Not swept (held or frozen):** item_manager.cpp (purchase, give, retrieve, sell, repair, mantle, slate, angel), magic_manager.cpp, combat_manager.cpp (callers of attack_hit_chance's delete inside the attack), loot_manager.cpp, quest_manager.cpp, teleport_handler.cpp, player_session.cpp, login_server.cpp, player_persistence.cpp, server_command.cpp, war_manager.cpp. connection_monitor's older `break`s after a delete skip the rest of the players for that tick; left as they are. Linux unverified.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Two lines remain (wmain.cpp, world_loaders.cpp). Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:42:20Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

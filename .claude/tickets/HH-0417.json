@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:28:11Z",
-  "updated": "2026-11-30T13:15:59Z",
+  "updated": "2026-12-01T02:42:23Z",
   "links": {
     "commits": [
       "941b5d1a"
@@ -28,6 +28,43 @@
       "author": "client",
       "at": "2026-11-30T13:12:54Z",
       "body": "Fixed in effect_add.cpp (bak d9e9026c), for review: body_height() bounds all three reads of the height table (arrow, normal hit, footprint); the footprint skips the rand when half the height is 0. Owner types 0, 1-6 and 10-91 give identical logs before and after in the stub harness; 7, 8, 9, 92, 500 and -1 run clean under the address and undefined-behaviour sanitizers, where the old code stops with a division by zero. Windows Debug and Release and Linux Debug exit 0. Not checked live.\n\nNot in this write area: aura_renderer.cpp:24, 27 and 51 read the same table unbounded with owner_type."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:21Z",
+          "done": "2026-12-01T02:42:21Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:21Z",
+          "done": "2026-12-01T02:42:22Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:22Z",
+          "done": "2026-12-01T02:42:23Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }
