@@ -18,6 +18,7 @@
 - d-132 LLF is dropped. Before changing 290, 291, 292 or level requirements.
 - d-133 Absorption: 80 per body part, 90 for armour and shield together, a landed hit does at least 1. Before changing absorption or damage taken.
 - d-137 Item weights that differ from 3.82 are decided case by case. Before changing an item's weight.
+- d-138 Item stat requirements as six stat-id and value pairs, apart from the weight. Before changing item requirements or weights.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -124,3 +125,11 @@
 - Quote: on six weights that are not ten times 3.82's: "Would be a case by case basis and how the weights compare to other similar items."
 - Decided: no weight follows 3.82 wholesale; each item is judged against similar items.
 - Recorded in: HH-0590.
+
+## d-138 Item requirements: six pairs of stat id and value, weight apart
+
+- Date: 2026-12-01.
+- Quote: on separate requirement columns per stat, with the weight kept: "Instead of giving explicit columns for each stat, incase they change, we can do 6 column pairs one stat id and one stat value - that way it's not hard coded to a specific set of stats. I would say the weight is fine as well".
+- Decided: an item's requirements are up to six pairs of stat id and value; the weight stays its own column and no longer decides the strength needed.
+- Open: whether Light lowers the strength requirement too, and whether pendant stats count toward every requirement.
+- Recorded in: the item requirements ticket.
