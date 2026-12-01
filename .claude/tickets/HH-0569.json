@@ -1,7 +1,7 @@
 {
   "id": "HH-0569",
   "summary": "Wrong account text on Select Character; crusade-ended notice after every login",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:08:29Z",
-  "updated": "2026-12-01T04:54:33Z",
+  "updated": "2026-12-01T05:15:14Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "978bca24"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "The select-character screen shows \"It is not a registered account.\" in its info box for a valid account (tester screenshot, 2026-11-30, .claude/scratch/tester/deploy_1130_r1/shots/s2.jpg). And after each login a modal \"The battle that you have participated is already finished...\" appears; the first click on it walked the character. Cause unknown.\n\n**Done when:** the text shown is the true one, the crusade notice appears only when a crusade the player joined ended since, and a click on a modal never reaches the world.\n\nSource: live test of deploy 2026-11-30.\n\n**Review, 2026-11-30:** client and server PASS; fixes sent back: button held through a teleport or through world-ready, drag on a refused tile. The cause of the first-click walk is not established (needs the click position or a live reproduction).\n\n**User, 2026-11-30:** \"Yes leave it empty\" (account box on Select Character).\n\n**Delta review, 2026-11-30:** FAIL, one HIGH: the new drag cancel also fires when no teleport request will be sent, so a dead player on a teleport tile could not click any dialog. Sent back.\n\n**Tester, 2026-11-30:** the first-click walk was the tester: a window-space position passed as logical, so the click fell outside the dialog on the world. By design, not a fault. The latch stays as an improvement.\n",
+  "body": "The select-character screen shows \"It is not a registered account.\" in its info box for a valid account (tester screenshot, 2026-11-30, .claude/scratch/tester/deploy_1130_r1/shots/s2.jpg). And after each login a modal \"The battle that you have participated is already finished...\" appears; the first click on it walked the character. Cause unknown.\n\n**Done when:** the text shown is the true one, the crusade notice appears only when a crusade the player joined ended since, and a click on a modal never reaches the world.\n\nSource: live test of deploy 2026-11-30.\n\n**Review, 2026-11-30:** client and server PASS; fixes sent back: button held through a teleport or through world-ready, drag on a refused tile. The cause of the first-click walk is not established (needs the click position or a live reproduction).\n\n**User, 2026-11-30:** \"Yes leave it empty\" (account box on Select Character).\n\n**Delta review, 2026-11-30:** FAIL, one HIGH: the new drag cancel also fires when no teleport request will be sent, so a dead player on a teleport tile could not click any dialog. Sent back.\n\n**Tester, 2026-11-30:** the first-click walk was the tester: a window-space position passed as logical, so the click fell outside the dialog on the world. By design, not a fault. The latch stays as an improvement.\n\n**2026-11-30:** second fix ready: headless test exit 0, 40 of 40 mutants killed, client Debug exit 0. Server half (init_data.cpp) applied. Second delta in review; the first-click walk was explained as a click outside the dialog.\n\n**Committed, 2026-11-30 (pm):** 978bca24. Client half. Reviews PASS. Windows Debug exit 0, Linux client exit 0 (files equal). The server half (init_data.cpp, guard 9cecec27) goes with the next server round. Live check pending.\n",
   "goals": [
     {
       "id": "G1",
@@ -111,9 +113,9 @@
         {
           "id": "S5",
           "title": "Second review fix: a dead or locked player on a teleport tile can click dialogs",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T04:39:45Z",
-          "done": null
+          "done": "2026-12-01T05:06:01Z"
         }
       ]
     }
