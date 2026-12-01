@@ -131,5 +131,6 @@
 - Date: 2026-12-01.
 - Quote: on separate requirement columns per stat, with the weight kept: "Instead of giving explicit columns for each stat, incase they change, we can do 6 column pairs one stat id and one stat value - that way it's not hard coded to a specific set of stats. I would say the weight is fine as well".
 - Decided: an item's requirements are up to six pairs of stat id and value; the weight stays its own column and no longer decides the strength needed.
+- Added 2026-12-01: "Level will never go away - gender would just be a 1 or 2 or 0 or 1. And for stat value would be whatever is under the configured base would be represented as nothing. 10 or above would show up as real requirements". Decided: level and gender keep their own columns; a stat value below the configured base stat (10) is no requirement and is not shown, from the base up it is one and is shown.
 - Open: whether Light lowers the strength requirement too, and whether pendant stats count toward every requirement.
 - Recorded in: the item requirements ticket.
