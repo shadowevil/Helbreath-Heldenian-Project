@@ -35,4 +35,6 @@
 - Added 2026-12-01, contents: lay them out in the trial: "Yes, contents"; "contents can be in general as well".
 - Added 2026-12-01: the game messages, crusade and help texts are in the localization; recipes and quest texts come from the server as cache (quotes: d-139).
 - Added 2026-12-01: "animations can sit under config or something"; "Which we can move any config jsons into".
+- Added 2026-12-01, archives: "So we should have 7 hba files" (general, items, user_interface, world, effects, entities, equipment); "the manifest.json in the base folder can go into general"; "we can call it master.json or something". `.hba` is used "the same way blizzard uses MPQ files".
+- Added 2026-12-01: "Then 7 is fine and zstd is what we use - I just thought zlib"; "We will use level 9 of zstd". Replaces "let zlib handle the compression" above.
 - Recorded in: the asset layout ticket.

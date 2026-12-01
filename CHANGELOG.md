@@ -770,3 +770,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: a character save writes only the bag, bank, position, equip, magic and skill rows that changed, instead of deleting and inserting all of them (HH-0554).
 - Server: the rows a session remembers are trusted only while nothing else has written to `player.db`. The last save of a session always compares with the database and logs a warning if it had to repair something; statements on the player connection are kept prepared (HH-0554).
 - **HH-0609:** the font licences are in `licensing/` in the client folder instead of `fonts/`.
+- **HH-0609:** tools/hba/hba_pack.py packs the asset trial into seven .hba archives and verifies them.
