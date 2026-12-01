@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:05:43Z",
-  "updated": "2026-12-01T06:04:00Z",
+  "updated": "2026-12-01T06:04:02Z",
   "links": {
     "commits": [
       "751a2814"
@@ -46,9 +46,9 @@
         {
           "id": "S3",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T06:04:02Z",
+          "done": "2026-12-01T06:04:02Z"
         },
         {
           "id": "S4",

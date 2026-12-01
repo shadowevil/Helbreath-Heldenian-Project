@@ -1,7 +1,7 @@
 {
   "id": "HH-0567",
   "summary": "Crafting recipes 22-25 name four items the game does not have",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T03:31:23Z",
-  "updated": "2026-12-01T04:36:03Z",
+  "updated": "2026-12-01T06:04:04Z",
   "links": {
     "commits": [],
     "files": [],
@@ -62,9 +62,9 @@
         {
           "id": "S5",
           "title": "Tooltip states each gem's effect with its real numbers",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T04:24:28Z",
-          "done": null
+          "done": "2026-12-01T06:04:04Z"
         }
       ]
     }
