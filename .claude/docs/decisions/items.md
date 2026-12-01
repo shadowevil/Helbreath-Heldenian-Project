@@ -46,7 +46,9 @@
 - Date: 2026-11-30.
 - Quote: "Items should not be baked with +N values - they should be derived by data and a data value on the instanced item data".
 - Decided: no item row carries a +N of its own (Dagger +1, Long Sword +2); the +N comes from data and a value on the item instance. The rows that have one today are moved.
-- Recorded in: the ticket that relates to HH-0534.
+- Added 2026-11-30, where the level, durability and price of each +N go (a separate table was proposed): "Why not stick it on the gamedata item table, holds all item information".
+- Added 2026-11-30, "That is fine" to each: 3.82's chance of level/3 that a failed stone destroys the item; a stone stops at 7 in total; a +N the item is made with adds no magic damage; fishing's Dagger +2 becomes a Dagger with +2. Flameberge +3 (LLF) included: "Yes, but we also need to know what LLF means".
+- Recorded in: HH-0550, HH-0534.
 
 ## d-118 Berserk wands give +25% spell damage
 
@@ -61,6 +63,7 @@
 - Quote: "I am not sure why Dark Mage Magic Staff has a (W) variant - weapons are not gender specific. We should drop the W, drop the +1 melee on 732 and remove 714".
 - Decided: 732 is "Dark Mage Magic Staff" without its +1 melee bonus; 714 is removed and becomes 732 where a player has one.
 - Added 2026-11-30: "Drop the +1 melee on 738 increase mana save to 30%" (Dark Mage Magic Wand, 28% before).
+- Added 2026-11-30: 732 and 738 keep their +20% spell damage ("Yes"); 732 takes over 714's upgrade to 738 at +11 ("Yes").
 - Recorded in: HH-0540, HH-0533.
 
 ## d-123 Angelic pendant upgrades

@@ -12,6 +12,7 @@
 - Date: 2026-11-30.
 - Quotes, by question. Which damage keeps you in the world: "All damage." Does a new hit restart the 10 seconds: "It cancels it". Logging in to another character of the account meanwhile: "Your recommended. `The login waits until the first character has left the world.`" Hold, paralysis and poison: "Unable to logout while these status effects hold you. A disconnect or client forced logout clears it, but unable to login for the remaining duration of the status effect." Telling the attackers: "They should only see the character leave the world".
 - Added 2026-11-30, to whether a hit cancels a logout and what it does once the connection is gone: "Any hit cancels a logout, similar to moving. If we are being forced to log out we should be immobilized and immune until logged out".
+- Added 2026-11-30: "The forced logout cannot be canceled". Who is immune: "This is fine" to only players who did not end it themselves (a server shutdown or restart, a line that went silent); a closed client or a kick the player caused leaves a body that cannot move for 10 s but can be hit.
 - Recorded in: HH-0465.
 
 ## d-120 Linked saves
