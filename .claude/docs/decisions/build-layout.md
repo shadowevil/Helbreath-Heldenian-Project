@@ -75,4 +75,6 @@
 - Added 2026-12-01: "Your recreations are perfect - lets drop the baked UI panels, build it during runtime and then we can drop a few screens and save some storage, screens in question will be main menu, loading screen and create new account screen"; "Exit screen as well can be converted to using the new setup"; the login screen likewise (its blank picture was given). "icon.png" and "logo.png" "should be used on the screens with the darker brown background"; "Our goal is to position everything as it is now".
 - Added 2026-12-01, minimaps: "Or well minimaps can join world it's not as big as I thought" (replaces "minimaps should be their own file").
 - Added 2026-12-01, effects: "Lets do effects and we will want to name them intelligently as previously the naming was not that great".
+- Added 2026-12-01, effects: one sheet per spell, or per thing that is not a spell: "Ideally we should create an effect sheet per spell or effect frames"; "Might end up with duplicate assets but still"; asked whether the generic parts (ground light, particles, casting circle, twinkle, cast sparkle) are shared: "Yes, share generics".
+- Added 2026-12-01, Energy Ball (the soccer ball): "Not really used anymore so archived is fine".
 - Recorded in: the asset layout ticket.
