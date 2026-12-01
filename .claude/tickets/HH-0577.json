@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T05:45:39Z",
-  "updated": "2026-12-01T08:48:00Z",
+  "updated": "2026-12-01T08:48:15Z",
   "links": {
     "commits": [
       "ce87161d"
@@ -24,7 +24,7 @@
     {
       "id": "G1",
       "title": "Release the naming value",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -43,16 +43,16 @@
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T08:14:32Z",
-          "done": null
+          "done": "2026-12-01T08:48:13Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T08:48:13Z",
+          "done": "2026-12-01T08:48:13Z"
         }
       ]
     }
