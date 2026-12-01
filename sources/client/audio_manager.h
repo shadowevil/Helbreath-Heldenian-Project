@@ -59,7 +59,7 @@ public:
 	void stop_sound(sound_type type, int index);
 	void stop_all_sounds();
 
-	/// <summary>Streams music/&lt;trackName&gt;.wav on a loop, replacing the current track; does nothing for the track already playing or while music is disabled.</summary>
+	/// <summary>Streams data/general/music/&lt;trackName&gt;.wav on a loop, replacing the current track; does nothing for the track already playing or while music is disabled.</summary>
 	/// <tags>music</tags>
 	void play_music(const char* trackName);
 	void stop_music();

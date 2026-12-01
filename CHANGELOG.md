@@ -771,3 +771,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: the rows a session remembers are trusted only while nothing else has written to `player.db`. The last save of a session always compares with the database and logs a warning if it had to repair something; statements on the player connection are kept prepared (HH-0554).
 - **HH-0609:** the font licences are in `licensing/` in the client folder instead of `fonts/`.
 - **HH-0609:** tools/hba/hba_pack.py packs the asset trial into seven .hba archives and verifies them.
+- **HH-0615:** client fonts, music, animations.json and item_sprite_metadata.json load from `data/general/`; unused Liberation Serif italics and carol0-2 are gone.

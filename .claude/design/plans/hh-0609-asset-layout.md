@@ -19,7 +19,7 @@ Tags: (d) decided by the user, (t) built in the trial and checked by hash or pix
 
 ## Where things are
 
-- `staged/client/data_trial/` is the trial: 3240 files, 584.5 MB, untracked; **no code reads it**. Deploy copies all of `staged/client`, so move it out of `staged` before any deploy.
+- `staged/client/data/` is the real tree: wave by wave the packs arrive there and the old folders go (HH-0615 first: fonts, music, config). `staged/client/data_trial/` is the trial: 3240 files, 584.5 MB, untracked; **no code reads it**. Deploy copies all of `staged/client`, so move it out of `staged` before any deploy.
 - `working/archive/data_trial/archive/` holds what nothing uses; `working/archive/data_trial/_dev/` maps every new name to today's file and holds the server text draft (d). Neither is in git.
 - `tools/hba/hba_pack.py` packs and verifies; its output is `build/hba_trial/`.
 - The scripts that built the trial are in `.claude/scratch/pm/` (gitignored). Each move into `staged` has to be repeatable by a tracked tool (p).
@@ -30,13 +30,13 @@ Tags: (d) decided by the user, (t) built in the trial and checked by hash or pix
 data_trial/
   general/         master.json, manifest.json
     fonts/  music/  sounds/<group>/  sounds/<kind>/<entity>/{walk,attack,hurt,death}.wav
-    localization/client.jsonl   config/animations.json
+    localization/client.jsonl   config/{animations,effects,item_sprite_metadata}.json
   world/           tiles/ rooms/ objects/ minimaps/
-  items/           ItemSpriteMetadata.json, item_atlas/
+  items/           atlas/
   equipment/       <item>/
   user_interface/  user_interface.json, buttons/ crafting/ crusade/ cursors/ doll/ hud/ inventory/ magic/
                    map_kit/ panel_kit/ screens/ slates/
-  effects/         effects.json, <group>/<sheet>.png
+  effects/         <group>/<sheet>.png
   entities/        <kind>/<entity>/<action>.png + entity.json
 ```
 
@@ -44,7 +44,7 @@ data_trial/
 - **user_interface:** one file per frame; frames that are sliced or put together stay on one sheet. Front-end screens are drawn from pieces (HH-0612); HD bag and pots are HH-0608.
 - **effects:** 94 sheets, 258 sets, one sheet per spell or thing; generic parts are shared, in `shared/`.
 - **entities:** kinds creatures, npcs, crusade, heldenian, players, pets; 95 entities, a row per direction.
-- **items:** the atlases and their metadata are as today, in a new place.
+- **items:** the atlases are as today; their metadata is in `general/config`.
 - **equipment:** folders as today, numbered pictures and pak-era manifests. The only pack not converted to named files yet (see Open).
 - **sounds:** 290 files named for what they do; a sound two creatures share is in both folders.
 - Pictures are PNG at zlib level 1. Font licences stay out, in `staged/client/licensing/` (done, not deployed).
@@ -53,10 +53,11 @@ data_trial/
 ## Manifests and ids
 
 - `general/master.json` names each pack's `manifest.json` with its sha256; each pack manifest lists its parts' files with size and sha256 (t: 7 manifests, 3232 files).
-- What describes pictures sits beside them: `entity.json`, `effects.json`, `object.json`, `tile.json`, `room.json`, `minimaps.json`, `user_interface.json`, `screens.json`, the kits' files.
+- What describes pictures sits beside them: `entity.json`, `object.json`, `tile.json`, `room.json`, `minimaps.json`, `user_interface.json`, `screens.json`, the kits' files.
 - Manifests know nothing of who uses them; such comment data does not ship (d).
-- Config JSON goes to `general/config/` (d); `animations.json` is the only one today.
+- Config JSON goes to `general/config/` (d); `animations.json`, `item_sprite_metadata.json` and `effects.json`, whose sheet paths are from the effects pack's root.
 - Ids are dotted like the localization's: `entities.creatures.ogre`, `user_interface.inventory.bag` (p). A tool generates one header of id constants, so a typo is a compile error; ids built from data (creature by npc type, equipment by item) are resolved once at load and every miss is reported in one list (p).
+- **Display ids (d):** what the server names (entities, effects and so on) is a number, `display_id`, as for items; the client looks it up. An explicit number per entry, never its position (p). This settles ids built from data.
 - Map files keep their tile and object numbers; the sheets' manifests carry them (`hh-0609-tiles-and-objects.md`).
 
 ## Archives (d)
@@ -65,8 +66,8 @@ data_trial/
 - A PNG becomes raw RGBA pixels; a WAV is stored whole; JSON, JSONL, fonts and the minimaps' JPGs are data entries. Entry paths are the tree's, with folder and extension, so manifests keep naming the same files.
 - Measured (t): 329.4 MB; every entry equal to the tree; hbacli verify accepts all seven. Against the loose tree, decoding is 4.4 times faster and an uncached disk read 7 times. One archive or seven makes no difference in loading; seven makes a save or a repack touch one pack.
 - entities.hba is 104.5 MB: over a 100,000,000-byte cap, under hba-lib's 104,857,600.
-- Frame tables stay in the JSON, not in spritesheet entries (p).
-- The pack manifests' picture hashes are of the PNG files; inside an archive its own content hashes cover the pixels.
+- **Frames go into the archive (d):** a sheet becomes a spritesheet entry (type 2), whose 12-byte record is our x, y, w, h, pivot_x, pivot_y. It has no place for set names, color keys, ids or `kind`: one small JSON per pack keeps display_id, sheet, and each set's first frame and count (p). Not built; `hba_pack.py` writes images (type 1) today.
+- The archive lists its own entries, sizes and hashes, so the pack `manifest.json` files need not ship (p); they stay for the loose tree's check. `master.json` becomes the loader document (user's proposal): packs, order, and what is loaded at start, on map entry or on demand.
 
 ## Text and data (d-139)
 
@@ -92,7 +93,7 @@ data_trial/
 
 ## Order of work
 
-Each wave: the pack's loader, the client cut over in the same commit, both builds, a separate review, the client looked at. No wave leaves two ways to load the same asset. It starts when the user says, after the weekly limit resets (2026-12-06).
+Each wave: the pack's loader, the client cut over in the same commit, both builds, a separate review, the client looked at. No wave leaves two ways to load the same asset. Started 2026-12-01 ("Then start the conversion so we are using the data folder and getting rid of the old layout"), from loose files in `data/`; the archives come when hba-lib is linked.
 
 1. Linking hba-lib on both platforms; `asset_library`; the tracked build of the tree; `--check`.
 2. `general`: sounds, music, fonts, config. Small, and nothing drawn moves.
@@ -111,6 +112,8 @@ Each wave: the pack's loader, the client cut over in the same commit, both build
 4. **Split cap:** none (recommended while players get patch archives), or a number.
 5. **Minimap JPGs:** stay JPG (recommended, 5.8 MB), or pixels like the rest.
 6. Wide 48x33 buttons keep or squares (recommended keep); 48 empty object cells; music names (`maintm` to `main_theme`); placeholder names of the crusade units and buttons; talk text for McGaffin, Perry and Devlin.
+
+7. **`equipment` into `items` as `items/models/`** (user's proposal; recommended): six archives; items plus models is 59.4 MB.
 
 ## Found on the way, not changed
 

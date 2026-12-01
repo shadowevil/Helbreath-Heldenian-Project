@@ -1,6 +1,6 @@
 // animation_data.h: animation clips per entity kind, one schema for players and NPCs (HH-0140, d-042).
 //
-// The clips are presentation data, loaded from contents/animations.json (source: staged/client/contents/), so they can
+// The clips are presentation data, loaded from data/general/config/animations.json (source: staged/client/), so they can
 // be tuned without a code change. Gameplay timing stays in the shared action table (game/action/action_def.h); the
 // player clips start out equal to it.
 //

@@ -209,7 +209,7 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 	m_rows.add_label(page, "Clips");
 	m_rows.add_button(page, ctl_x, hb::client::regular_button, "Reload")->set_on_click([this, &view](int)
 	{
-		const bool loaded = tune::library::get().load("contents/animations.json");
+		const bool loaded = tune::library::get().load("data/general/config/animations.json");
 		view.restart();
 		m_tune_reload = loaded ? "Loaded" : "Failed (see the log)";
 	});

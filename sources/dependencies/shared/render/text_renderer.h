@@ -11,11 +11,11 @@ class ITexture;
 namespace hb::shared::text {
 
 // The UI text face and its bold: Wine's Tahoma replacement (LGPL 2.1, licence beside it). No system font is ever used.
-constexpr const char* bundled_font_path = "fonts/wine_tahoma.ttf";
-constexpr const char* bundled_bold_font_path = "fonts/wine_tahoma_bold.ttf";
+constexpr const char* bundled_font_path = "data/general/fonts/wine_tahoma.ttf";
+constexpr const char* bundled_bold_font_path = "data/general/fonts/wine_tahoma_bold.ttf";
 // The serif of the titles and the wide buttons, and its bold (OFL 1.1, licence beside it)
-constexpr const char* serif_font_path = "fonts/liberation_serif_regular.ttf";
-constexpr const char* serif_bold_font_path = "fonts/liberation_serif_bold.ttf";
+constexpr const char* serif_font_path = "data/general/fonts/liberation_serif_regular.ttf";
+constexpr const char* serif_bold_font_path = "data/general/fonts/liberation_serif_bold.ttf";
 
 // ============== Basic Types ==============
 

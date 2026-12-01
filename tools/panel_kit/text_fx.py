@@ -7,7 +7,7 @@ draw_text call per pass (colour + alpha), no blur and no shader:
     glyph_mask(text, style)                    the glyph run as an L mask (used to measure ink widths)
 
 style keys:
-  face             serif | tahoma, or either with _bold (staged/client/fonts)
+  face             serif | tahoma, or either with _bold (staged/client/data/general/fonts)
   px               font size in px
   fill             (r, g, b); alpha = fill alpha 0..1 (default 1)
   tracking         extra px between letters (default 0)
@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-FONTS = os.path.join(ROOT, "staged", "client", "fonts")
+FONTS = os.path.join(ROOT, "staged", "client", "data", "general", "fonts")
 FACES = {"serif": "liberation_serif_regular.ttf", "tahoma": "wine_tahoma.ttf",
 		 "serif_bold": "liberation_serif_bold.ttf", "tahoma_bold": "wine_tahoma_bold.ttf"}
 PAD = 6

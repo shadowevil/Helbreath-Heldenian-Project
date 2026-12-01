@@ -37,4 +37,12 @@
 - Added 2026-12-01: "animations can sit under config or something"; "Which we can move any config jsons into".
 - Added 2026-12-01, archives: "So we should have 7 hba files" (general, items, user_interface, world, effects, entities, equipment); "the manifest.json in the base folder can go into general"; "we can call it master.json or something". `.hba` is used "the same way blizzard uses MPQ files".
 - Added 2026-12-01: "Then 7 is fine and zstd is what we use - I just thought zlib"; "We will use level 9 of zstd". Replaces "let zlib handle the compression" above.
+- Added 2026-12-01: "Then start the conversion so we are using the data folder and getting rid of the old layout"; "the `ItemSpriteMetadata.json` should move into general/config and be renamed to follow the snake casing standard".
+- Added 2026-12-01: "item_atlas can just be named atlas".
+- Added 2026-12-01: effects.json "Can be moved to general/config".
+- Added 2026-12-01: "We will want to be following a display_id standard as we do for items, so the server only has to set a number and the client just has to look it up"; "Entities, effects, etc.." Decided: what the server tells the client to show or play is a display id, a number the client looks up.
+- Added 2026-12-01: "I am noticing that the hba files don't have frames - so we will need to translate the json files we have that outline frames, into the hba format as intended". Decided: frame tables go into the archives' spritesheet entries.
+- Added 2026-12-01: "master.json could turn into the main loader document which tells the client how and what and when to load files".
+- Added 2026-12-01: "Also hba already generates a manifest file".
+- Added 2026-12-01: "equipment and items could technically merge under items as equipment can be renamed to models".
 - Recorded in: the asset layout ticket.

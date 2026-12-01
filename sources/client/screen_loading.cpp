@@ -52,7 +52,7 @@ void Screen_Loading::on_initialize()
     constexpr hb::shared::render::Color label_gold{246, 205, 10};
     if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
     {
-        const hb::shared::text::text_run run{text->load_face("fonts/liberation_serif_regular.ttf"), label_pixel_size};
+        const hb::shared::text::text_run run{text->load_face("data/general/fonts/liberation_serif_regular.ttf"), label_pixel_size};
         if (run.face > 0)
         {
             m_label_white.reset(text->bake_run(loading_label, run, label_white, label_pad));
@@ -60,7 +60,7 @@ void Screen_Loading::on_initialize()
         }
     }
     if (!m_label_white || !m_label_gold)
-        hb::logger::error("Loading screen label not rendered (fonts/liberation_serif_regular.ttf)");
+        hb::logger::error("Loading screen label not rendered (data/general/fonts/liberation_serif_regular.ttf)");
 }
 
 void Screen_Loading::on_uninitialize()
@@ -260,7 +260,7 @@ void Screen_Loading::LoadStage_Tiles3()
     });
 
     // Item sprite metadata (display_id → frame index mappings)
-    item_sprite_manager::get().load("contents/ItemSpriteMetadata.json");
+    item_sprite_manager::get().load("data/general/config/item_sprite_metadata.json");
 
     m_iLoadingStage = 16;
 }

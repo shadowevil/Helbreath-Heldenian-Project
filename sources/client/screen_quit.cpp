@@ -30,7 +30,7 @@ constexpr float panel_art_y = 234.0f * 1.8f - panel_h / 2.0f;
 // The message: gold Liberation Serif Bold (the closest shipped face to the original's wide bold serif), with the
 // classic drop shadow (a black copy 1 original px right and down = 2 art px). Sizes in art px; each baseline is
 // an offset from the panel's middle, the original's lines scaled by the panel's 1.25x.
-constexpr const char* face_path = "fonts/liberation_serif_bold.ttf";
+constexpr const char* face_path = "data/general/fonts/liberation_serif_bold.ttf";
 constexpr hb::shared::render::Color gold{246, 190, 40};
 constexpr float font_art_px = 30.0f;
 constexpr float tracking_art_px = 1.2f;

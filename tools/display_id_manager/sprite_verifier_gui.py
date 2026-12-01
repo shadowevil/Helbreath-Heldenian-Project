@@ -21,7 +21,7 @@ sys.path.insert(0, str(_SCRIPT_DIR.parent / 'sprite_folder'))
 import sprite_folder
 
 DEFAULT_ITEMS_DIR = _SCRIPT_DIR / 'sprites' / 'items'
-DEFAULT_METADATA = _SCRIPT_DIR / 'contents' / 'item_sprite_metadata.json'
+DEFAULT_METADATA = _SCRIPT_DIR.parent.parent / 'staged' / 'client' / 'data' / 'general' / 'config' / 'item_sprite_metadata.json'
 
 BODY_POSE_NAMES = [
     "Standing Peace",    # 0

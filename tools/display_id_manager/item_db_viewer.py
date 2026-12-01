@@ -30,7 +30,7 @@ sys.path.insert(0, str(_SCRIPT_DIR.parent / 'sprite_folder'))
 import sprite_folder
 sys.path.insert(0, str(_SCRIPT_DIR.parent))
 from world_db import open_world, required_world_db_path
-DEFAULT_METADATA = _SCRIPT_DIR / 'contents' / 'item_sprite_metadata.json'
+DEFAULT_METADATA = _SCRIPT_DIR.parent.parent / 'staged' / 'client' / 'data' / 'general' / 'config' / 'item_sprite_metadata.json'
 DEFAULT_ITEMS_DIR = _SCRIPT_DIR / 'sprites' / 'items'
 DEFAULT_ATLAS = _SCRIPT_DIR / 'sprites' / 'item_atlas'
 
@@ -845,7 +845,7 @@ def main():
 	parser = argparse.ArgumentParser(description='Item Database Viewer')
 	parser.add_argument('--db', help='Path to world.db (default: the server\'s, tools/world_db.py)')
 	parser.add_argument('--metadata', default=str(DEFAULT_METADATA),
-						help='Path to ItemSpriteMetadata.json')
+						help='Path to item_sprite_metadata.json')
 	parser.add_argument('--items-dir', default=str(DEFAULT_ITEMS_DIR),
 						help='Path to the per-item sprite folders directory')
 	parser.add_argument('--atlas', default=str(DEFAULT_ATLAS),

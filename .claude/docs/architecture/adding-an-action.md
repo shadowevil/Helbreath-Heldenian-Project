@@ -7,7 +7,7 @@ Read before adding a player action or changing an action's timing, wire op or lo
 **Shared row** (`sources/dependencies/shared/game/action/action_def.h`, `action_defs`, one `action_def` per action id). Ids are sparse (Dying = 10, NullAction = 100), so look rows up with `find_def()`, never index. What each column does:
 - `id`, `max_frame`, `frame_time_ms`, `loops`: the clip timing both sides agree on; `moves`: crosses a tile while it plays.
 - `hit`, `interruptible` (taking damage cancels it), `blocking` (no quick-turn while it plays), `post_action_hold_ms`.
-- `name`: the key in `contents/animations.json`; empty means no clip (NullAction). The client's `TotalAction` is one past the highest named id, deduced in `sources/client/action_id_client.h`.
+- `name`: the key in `data/general/config/animations.json`; empty means no clip (NullAction). The client's `TotalAction` is one past the highest named id, deduced in `sources/client/action_id_client.h`.
 - `step` (`step_kind`): Move and Run only; `is_step(id)` reads it.
 - `frame_mod`, `budget_rule`, `burst`: how the per-frame time is modified, how the server's honest minimum is counted, and which burst allowance applies.
 - `wire_op`: the `entity_op` the action travels as in EntityUpdates; one op per row.

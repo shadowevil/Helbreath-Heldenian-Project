@@ -53,7 +53,7 @@ constexpr uint32_t fade_duration_ms = 200;
 
 // Labels: gold small caps in Copperplate CC Bold, the sizes in art px (user, 2026-11-25), with the classic drop
 // shadow (a black copy 1 original px right and down = 2 art px) and, on the buttons, a white hover glow
-constexpr const char* label_face_path = "fonts/copperplate_cc_bold.otf";
+constexpr const char* label_face_path = "data/general/fonts/copperplate_cc_bold.otf";
 constexpr hb::shared::render::Color label_gold{246, 190, 40};
 constexpr float small_ratio = 0.82f;
 constexpr float letter_spacing_art = 1.2f;

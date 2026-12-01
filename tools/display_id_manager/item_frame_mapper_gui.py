@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Item Frame Mapper GUI — assigns atlas frame indices to ItemSpriteMetadata.json entries.
+Item Frame Mapper GUI — assigns atlas frame indices to item_sprite_metadata.json entries.
 
 Usage:
     python item_frame_mapper_gui.py
@@ -28,7 +28,7 @@ sys.path.insert(0, str(_SCRIPT_DIR.parent / 'sprite_folder'))
 import sprite_folder
 DEFAULT_ATLAS = _SCRIPT_DIR / 'sprites' / 'item_atlas'
 DEFAULT_ITEMS_DIR = _SCRIPT_DIR / 'sprites' / 'items'
-DEFAULT_METADATA = _SCRIPT_DIR / 'contents' / 'item_sprite_metadata.json'
+DEFAULT_METADATA = _SCRIPT_DIR.parent.parent / 'staged' / 'client' / 'data' / 'general' / 'config' / 'item_sprite_metadata.json'
 DEFAULT_DISPLAY_NAMES = _SCRIPT_DIR / 'item_display_names.json'
 
 ATLAS_NAMES = ['Equip Atlas (0)', 'Ground Atlas (1)', 'Pack Atlas (2)']
@@ -1373,7 +1373,7 @@ class ItemFrameMapperApp:
         path = filedialog.asksaveasfilename(
             defaultextension='.json',
             filetypes=[('JSON', '*.json')],
-            initialfile='ItemSpriteMetadata.json')
+            initialfile='item_sprite_metadata.json')
         if path:
             self._apply_folder_overrides()
             with open(path, 'w', encoding='utf-8') as f:
@@ -1635,7 +1635,7 @@ class NewNonEquipDialog(tk.Toplevel):
 
 def main():
     parser = argparse.ArgumentParser(description='Item Frame Mapper GUI')
-    parser.add_argument('--metadata', default=str(DEFAULT_METADATA), help='ItemSpriteMetadata.json path')
+    parser.add_argument('--metadata', default=str(DEFAULT_METADATA), help='item_sprite_metadata.json path')
     parser.add_argument('--atlas', default=str(DEFAULT_ATLAS), help='item_atlas sprite folder path')
     parser.add_argument('--items-dir', default=str(DEFAULT_ITEMS_DIR), help='Per-item sprite folders directory')
     parser.add_argument('--select-id', type=int, default=None, help='Auto-select item by metadata ID')

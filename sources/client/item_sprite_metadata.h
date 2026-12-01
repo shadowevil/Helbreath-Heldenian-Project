@@ -1,4 +1,4 @@
-// Atlas-based item sprite metadata: display_id to frame index lookups for the items/item_atlas sheets, loaded from ItemSpriteMetadata.json.
+// Atlas-based item sprite metadata: display_id to frame index lookups for the items/item_atlas sheets, loaded from item_sprite_metadata.json.
 
 #pragma once
 

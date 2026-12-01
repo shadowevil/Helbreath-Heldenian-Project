@@ -3285,7 +3285,7 @@ namespace hb::client
 	/// <summary>Runs anim_tune (HH-0140 G4 S5), the animation tuning view. hold {object_id, anim, dir, speed_pct,
 	/// loop} plays one entity's clip on the view's clock; set {speed_pct, paused, loop, frame}
 	/// changes it (frame scrubs, paused); release gives the entity back; reload {path} reloads the
-	/// clip library (default contents/animations.json); status reports. Every reply carries the
+	/// clip library (default data/general/config/animations.json); status reports. Every reply carries the
 	/// view's state.</summary>
 	/// <tags>animation tuning, anim_tune</tags>
 	bool agent_bridge::run_anim_tune(const json&, const json& args, CGame& active_game, json& result, std::string& error)
@@ -3354,7 +3354,7 @@ namespace hb::client
 				return true;
 			}
 			const std::string file = path != args.end() && path->is_string() ? path->get<std::string>()
-				: std::string("contents/animations.json");
+				: std::string("data/general/config/animations.json");
 			result["loaded"] = anim::library::get().load(file);
 			view.restart();
 		}

@@ -457,7 +457,7 @@ void audio_manager::play_music(const char* trackName)
 	if (!m_music_enabled)
 		return;
 
-	std::string filename = std::string("music/") + trackName + ".wav";
+	std::string filename = std::string("data/general/music/") + trackName + ".wav";
 
 	// Streamed from disk: music files are large
 	ma_uint32 flags = MA_SOUND_FLAG_STREAM;

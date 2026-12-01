@@ -13,13 +13,13 @@ namespace GameFont
 		Default = hb::shared::text::FONT_ID_DEFAULT,
 
 		// Pixel fonts (loaded during Screen_Loading): the TTFs that replaced sprite_fonts sheets 000 and 001
-		Bitmap1 = 1,        // fonts/black_chancery_lining.ttf - the main interface font
-		Bitmap2 = 2,        // fonts/avqest.ttf - the secondary font
-		Numbers = 3,        // fonts/wine_tahoma_bold.ttf - the HP / MP / SP numbers (was sprite_fonts 002's digits)
+		Bitmap1 = 1,        // data/general/fonts/black_chancery_lining.ttf - the main interface font
+		Bitmap2 = 2,        // data/general/fonts/avqest.ttf - the secondary font
+		Numbers = 3,        // data/general/fonts/wine_tahoma_bold.ttf - the HP / MP / SP numbers (was sprite_fonts 002's digits)
 		// Pixel fonts: TTF recreations of the old sprite_fonts sheet 003
-		SprFont3_0 = 4,     // large, fonts/deathblow.ttf
-		SprFont3_1 = 5,     // medium, fonts/woundcut.ttf
-		SprFont3_2 = 6,     // small, fonts/scratchmark.ttf
+		SprFont3_0 = 4,     // large, data/general/fonts/deathblow.ttf
+		SprFont3_1 = 5,     // medium, data/general/fonts/woundcut.ttf
+		SprFont3_2 = 6,     // small, data/general/fonts/scratchmark.ttf
 	};
 
 	/// <summary>A pixel font's face and the bitmap layout it keeps: its pixel size, the baseline below the draw position, and the 5 px space of the old bitmap fonts.</summary>
@@ -35,16 +35,16 @@ namespace GameFont
 	constexpr int pixel_font_space = 5;
 	inline constexpr pixel_font_spec pixel_fonts[] = {
 		// Black Chancery with lining digits: cap height 12 px (old sheet 000), baseline 15 px below the top
-		{Bitmap1, "fonts/black_chancery_lining.ttf", 18, 15},
+		{Bitmap1, "data/general/fonts/black_chancery_lining.ttf", 18, 15},
 		// AvQest: caps 11 px (old sheet 001), baseline 13 px below the top
-		{Bitmap2, "fonts/avqest.ttf", 18, 13},
-		{SprFont3_0, "fonts/deathblow.ttf", 16, 11},
-		{SprFont3_1, "fonts/woundcut.ttf", 16, 11},
-		{SprFont3_2, "fonts/scratchmark.ttf", 16, 9},
+		{Bitmap2, "data/general/fonts/avqest.ttf", 18, 13},
+		{SprFont3_0, "data/general/fonts/deathblow.ttf", 16, 11},
+		{SprFont3_1, "data/general/fonts/woundcut.ttf", 16, 11},
+		{SprFont3_2, "data/general/fonts/scratchmark.ttf", 16, 9},
 		// The HP / MP / SP numbers (was the digit strip in sprite_fonts 002): Wine Tahoma Bold, digits 8 px tall like
 		// the old strip, baseline 9. A real bold replaces the fake bold, which split into two copies at higher
 		// resolutions (user, 2026-11-26)
-		{Numbers, "fonts/wine_tahoma_bold.ttf", 11, 9},
+		{Numbers, "data/general/fonts/wine_tahoma_bold.ttf", 11, 9},
 	};
 
 	/// <summary>Registers every pixel font with TextLib; returns the path of the first that fails to load, or nullptr.</summary>

@@ -761,9 +761,9 @@ namespace hb::client
 					continue;
 				kit_data::text_recipe rec;
 				// "smooth": linear glyph sampling (else nearest)
-				rec.face = text->load_face(("fonts/" + font).c_str(), r.value("smooth", true));
+				rec.face = text->load_face(("data/general/fonts/" + font).c_str(), r.value("smooth", true));
 				if (rec.face < 0)
-					throw std::runtime_error("cannot load fonts/" + font);
+					throw std::runtime_error("cannot load data/general/fonts/" + font);
 				rec.px = r.at("px").get<int>();
 				rec.tracking = r.value("tracking", 0.0f);
 				rec.weight = weight_of(r.value("weight", std::string("regular")));
