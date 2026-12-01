@@ -1,7 +1,7 @@
 {
   "id": "HH-0589",
   "summary": "A townsperson called for help by a fleeing creature would stand still for good",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T08:40:44Z",
-  "updated": "2026-12-01T09:12:24Z",
+  "updated": "2026-12-01T09:24:50Z",
   "links": {
     "commits": [],
     "files": [],
@@ -27,15 +27,15 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T09:12:23Z",
-          "done": null
+          "done": "2026-12-01T09:24:50Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T09:24:50Z",
           "done": null
         },
         {

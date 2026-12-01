@@ -1,7 +1,7 @@
 {
   "id": "HH-0590",
   "summary": "Four items have a weight of 90000 that the 16-bit field cuts to 24464",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T09:24:19Z",
-  "updated": "2026-12-01T09:24:24Z",
+  "updated": "2026-12-01T09:24:51Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,13 +25,13 @@
     {
       "id": "G1",
       "title": "Right weights",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Compare with 2.20 and 3.82",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T09:24:51Z",
           "done": null
         },
         {
