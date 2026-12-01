@@ -1,0 +1,21 @@
+{
+  "id": "HH-0587",
+  "summary": "Monster damage is an even spread where the originals throw dice",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:43:16Z",
+  "updated": "2026-12-01T06:43:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Ours rolls min to max evenly (combat_manager.cpp); 2.20 (Game.cpp:12533) and 3.82 throw NdM, which centres on the middle. Abaddon then deals 300 and more on about 23% of its hits, with dice about 0% (derived by the audit). A balance change: for the user once compared for all rows.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n"
+}

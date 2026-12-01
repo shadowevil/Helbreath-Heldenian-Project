@@ -1,0 +1,21 @@
+{
+  "id": "HH-0583",
+  "summary": "Fire Wyvern deals no melee damage: its damage row is negative",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:43:15Z",
+  "updated": "2026-12-01T06:43:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "npc 47 Fire Wyvern has damage -10 to -180 in `npc_configs.data.sql`, and `combat_manager.cpp` rolls damage only when the maximum is above 0, so its melee hits do 0 (row and code read). 3.82 has 20d18; the plain Wyvern here is 20 to 360.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "HH-0584",
+  "summary": "Demon Slayer's bonus never fires on a normal Demon",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:43:15Z",
+  "updated": "2026-12-01T06:43:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "In `combat_manager.cpp` (the absorbing monster's damage cut) the Demon Slayer bonus against npc type 31 is an `else if` behind the cut, so it runs only for a monster that absorbs physical damage. 2.20 (Game.cpp:13931) has it outside, by the audit.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n"
+}

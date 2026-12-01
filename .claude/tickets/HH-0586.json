@@ -1,0 +1,21 @@
+{
+  "id": "HH-0586",
+  "summary": "Physical Absorption rolled on a shield or cape does nothing",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:43:16Z",
+  "updated": "2026-12-01T06:43:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The attribute is added to the item's own slot, which the hit never reads for a shield or cape (item_manager.cpp:3203, by the audit; 2.20 has the same fault, 3.82 lets shields and capes count). The tooltip line claims it works. Waits for the absorption ruling (HH-0581).\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n"
+}
