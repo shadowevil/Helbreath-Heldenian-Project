@@ -12,6 +12,7 @@
 - Quote: asked whether a bow should set its own skill when equipped: "Bows don't have skills except for a skill level which is gained by using. So what do you mean here? Now if you're talking about having a bow equipped and then switching to a sword, the skill gained would be bow - then yes because the attack should reflect what was used to attack with always. And that is what is used to up the skill level".
 - Decided: the skill level an attack uses, and the one it raises, is that of the weapon the attack was made with, always; no skill of an earlier weapon stays.
 - Added 2026-12-01: "Skill calculation and determination should be at the moment of damage output or swing. So holding onto the said skill equipped should just be metadata not deterministic data". Decided: the skill is determined from the weapon at the swing or the damage; a stored "current weapon skill" decides nothing.
+- Added 2026-12-01, on a weapon swapped between swing and damage: "Weapons should only be able to be swapped after the calculation of the swing. I.e. the return animation". Decided: no weapon goes on or off from the start of a swing until that swing is calculated; from then on (the return animation) it may.
 - Recorded in: HH-0594.
 
 ## d-135 A strength pendant's strength counts for the worn weapon's swing speed

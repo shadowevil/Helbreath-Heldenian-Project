@@ -1,0 +1,75 @@
+{
+  "id": "HH-0597",
+  "summary": "Weapons are swapped only after the swing is calculated (return animation)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T13:11:17Z",
+  "updated": "2026-12-01T13:11:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0594"
+    ]
+  },
+  "body": "User, 2026-12-01 (d-134): \"Weapons should only be able to be swapped after the calculation of the swing. I.e. the return animation\".\n\nToday (read by the PM): the server calculates the damage of a swing at once, while it handles the attack request (action_handlers.cpp:472-494), so on the server no swap can fall between a swing and its own calculation. The client lets a weapon go on or off at any moment, in the swing too: `equip_item` (inventory_manager.cpp:194) and both take-off places (dialog_box_character.cpp:554, dialog_box_inventory.cpp:639) check nothing about a running attack. Not known yet: where in the swing the client sends the request and shows the damage, whether a quick swap changes the animation or the speed of a swing under way, and other ways a weapon leaves the hand (drop, give, trade, hotkeys, durability, the requirement timer).\n\n**Done when:** no weapon goes on or off from the start of a swing until it is calculated, a swap asked for before that is not lost but done at the return animation, client and server agree, no honest play refused (d-100); tested; reviewed.\n\nSource: user ruling, 2026-12-01.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Swap only after the swing is calculated",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace swing and swap on both sides",
+          "status": "active",
+          "started": "2026-12-01T13:11:31Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Design",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Implement and review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S6",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
