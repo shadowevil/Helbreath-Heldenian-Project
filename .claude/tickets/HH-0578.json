@@ -1,0 +1,21 @@
+{
+  "id": "HH-0578",
+  "summary": "A relog changes the effect of custom-made consumables",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:07:39Z",
+  "updated": "2026-12-01T06:07:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The load runs `set_custom_made_durability` for every custom-made item, consumables included, and stores the durability in `special_effect_value1`, which the potion code (`item_manager.cpp:1872`) then reads as the dice count. Recipes 1-25 make no consumable; 3.82 does the same on load. Fix: the equipment test belongs in the function, once manufactured items and materials are known not to depend on it.\n\n**Done when:** fixed or given its reason, compared with 3.82; tested; reviewed.\n\nSource: review of HH-0567, 2026-12-01, by reading.\n"
+}

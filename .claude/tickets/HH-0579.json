@@ -1,0 +1,21 @@
+{
+  "id": "HH-0579",
+  "summary": "An overloaded crafter's item can land on the ground",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:07:40Z",
+  "updated": "2026-12-01T06:07:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The craft adds the result through `add_client_item_list` without `load_judged`, although the craft lowers the load.\n\n**Done when:** fixed or given its reason, compared with 3.82; tested; reviewed.\n\nSource: review of HH-0567, 2026-12-01, by reading.\n"
+}
