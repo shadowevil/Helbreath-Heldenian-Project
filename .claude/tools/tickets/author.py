@@ -18,7 +18,8 @@ tags lists the store: id, name, groups, how many tickets carry the tag, descript
 (config.json tag_groups). draft prints the ticket `new` would write, or names every problem, each missing group
 among them ("tag group type: pick exactly 1 of bug, cleanup, docs (has none)"); new writes it. Their input is the
 flags of `tickets.py new`, or one JSON object with the keys of an import record (tickets.py import_ticket) except
-id, created and updated, which new sets. Tags are names or ids, and are written as ids.
+id, created and updated, which new sets. Tags are names or ids, and are written as ids. A
+status that needs goals (tickets.goals_problem) is taken only with them, so only from --from-json.
 
 Moving a 1.2 store (tags.json a name map, tickets holding names): `tags --probe` numbers tags.json in name order,
 keeping every name, colour and description, then adds each name found on the tickets that it lacks, with the next
@@ -29,8 +30,9 @@ cannot be placed, naming the file and the tag. Run again, each changes nothing. 
 refuses, writing nothing, while any ticket still carries the old or the new name as text (the tag would leave those
 tickets, or join them), and while any ticket file does not read (it cannot be checked).
 
-tags add, tags rename, tags --probe and a --convert / --convert-all run (not their --dry-run) hold tags.json.lock while
-they read and write (tickets.tag_store_lock): concurrent writers take turns, and one that waits too long refuses.
+tags add, tags rename, tags --probe, a --convert / --convert-all run (not their --dry-run), comment, and a new that writes
+the other side of a block hold tags.json.lock, the store's one lock, while they read and write (tickets.tag_store_lock):
+concurrent writers, tickets.py's included, take turns, and one that waits too long refuses. Reads never take it.
 
 Exit 0 when it did the job (or, with --dry-run and draft, would do it); 1 when it refused or the input is invalid.
 With --json, stdout is one JSON object, {"ok": true, ...} or {"ok": false, "errors": [...]}; without it, lines for
@@ -482,10 +484,21 @@ def built_ticket(args):
 	known_ids = {item.get("id") for item in existing if isinstance(item, dict)} | {ticket_id}
 	ticket, problems = tickets.import_ticket(record, ticket_id, tickets.utc_now(), schema, store, groups, known_ids)
 	# import takes a done ticket without a commit (old records); filing one does not (B62).
-	done_problem = tickets.done_commit_problem(ticket, "add --link-commit <hash>, or a hash in links.commits with "
-		"--from-json") if isinstance(ticket, dict) else None
+	# The flags cannot file done at all (they take no goals): the goals problem below says when to give the commit.
+	done_problem = tickets.done_commit_problem(ticket, "give a hash in links.commits") if (
+		isinstance(ticket, dict) and args.from_json is not None) else None
 	if done_problem:
 		problems = list(problems) + [("status", done_problem)]
+	# Nor does import ask for the goals a status needs; filing a ticket does (B76).
+	goals_problem = tickets.goals_problem(ticket, ("give goals, each with a step, in --from-json; or create it open and "
+		"without goals, " if args.from_json is not None else "create it open (leave --status out), ")
+		+ tickets.file_open_steps(ticket)) if isinstance(ticket, dict) else None
+	# And every step done for a ticket filed done (B79).
+	steps_problem = tickets.filing_steps_problem(ticket, not goals_problem) if isinstance(ticket, dict) else None
+	if steps_problem:
+		problems = list(problems) + [("status", steps_problem)]
+	if goals_problem:
+		problems = list(problems) + [("status", goals_problem)]
 	if not problems:
 		# The tickets its blocks name get the other side when new writes it: they must exist, be usable and stay valid
 		# with it (the new id counted as known), or new writes nothing.
@@ -596,8 +609,8 @@ def ticket_name(path):
 
 
 def command_convert(args, names):
-	"""Convert the named ticket files. A real run holds the tag store lock throughout, so tags.json cannot change (a
-	rename, a probe) between reading the store and writing the last ticket."""
+	"""Convert the named ticket files. A real run holds the store lock throughout, so tags.json and the tickets cannot
+	change (a rename, a probe, a set) between reading the store and writing the last ticket."""
 	if args.dry_run:
 		return convert_files(args, names)
 	with tickets.tag_store_lock():
@@ -634,7 +647,7 @@ def convert_files(args, names):
 		return 0
 	done = []
 	for name, _, _ in plan:
-		# Read again just before writing: a `set` meanwhile may have changed the ticket, or converted it.
+		# Read again just before writing: a file changed by something other than the writers (which wait for the lock).
 		try:
 			ticket = read_ticket_file(name)
 			new, found = conversion(store, by_name, name, ticket)
@@ -701,7 +714,8 @@ def build_parser():
 		sub.add_argument("--severity", help=enum_of("severity"))
 		sub.add_argument("--owner", help=enum_of("owner_area"))
 		sub.add_argument("--author", help=enum_of("author"))
-		sub.add_argument("--status", help="{} (default open)".format(enum_of("status")))
+		sub.add_argument("--status", help="{} (default open); {} need goals, so --from-json".format(
+			enum_of("status"), ", ".join(tickets.goal_gated_statuses)))
 		sub.add_argument("--target", help="default {}".format(tickets.default_target_patch))
 		sub.add_argument("--tags", help="comma-separated tag names or ids")
 		sub.add_argument("--body-file", help="markdown file for the body, or - for stdin")

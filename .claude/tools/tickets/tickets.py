@@ -9,11 +9,12 @@ tool for agents (tag store, tag groups, drafts, migration); it writes through th
 
     python <CLI_DIR>/tickets.py new --summary "..." --severity medium --owner <area> --author pm \
         --tags bug --body-file <path to a markdown file, or - for stdin>
-    python <CLI_DIR>/tickets.py set XY-0004 --status in_progress --add-tag docs
+    python <CLI_DIR>/tickets.py set XY-0004 --severity high --add-tag docs
     python <CLI_DIR>/tickets.py set XY-0004 --blocked-by XY-0002 --relates 7
     python <CLI_DIR>/tickets.py comment XY-0004 --author pm --body-file <path, or - for stdin>
     python <CLI_DIR>/tickets.py goal add XY-0004 "<goal title>" [--step "<step title>" ...]
     python <CLI_DIR>/tickets.py step add XY-0004 G1 "<step title>"
+    python <CLI_DIR>/tickets.py set XY-0004 --status in_progress
     python <CLI_DIR>/tickets.py step start XY-0004 G1 S1
     python <CLI_DIR>/tickets.py step done XY-0004 G1 S1
     python <CLI_DIR>/tickets.py goal start|done XY-0004 G1
@@ -44,6 +45,8 @@ goal and step (1.6.0) keep a ticket's optional timeline, its goals list (timelin
 steps when it starts on a ticket and starts and finishes each step as it goes; the viewer's Goals tab shows it live.
 step start stamps started and makes the goal active, step done stamps done, and a goal is done once all its steps are.
 Each writes like comment does (change_timeline) and bumps updated; show prints the timeline, validate checks it.
+A move to in_progress, in_review, user_review, verified or done needs a goal, and a step in every goal (goals_problem):
+set, new and author.py new/draft refuse it otherwise; import and validate do not.
 
 import creates one ticket per record of a JSON array, in input order, with the ids `new` would give and
 the records' own created / updated times: for moving in from another tracker. It validates the store and
@@ -232,6 +235,8 @@ code_pattern = re.compile(r"```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]*`", re.S)
 # Every status but done and wont_do. user_review (the user is to look at it) and verified (reviewed and green, only
 # landing it left) are 1.4.0; a store whose schema lacks them lists the same tickets.
 active_statuses = ["open", "in_progress", "in_review", "user_review", "verified", "blocked"]
+# The statuses a ticket is moved to only with its goals and steps set up (goals_problem).
+goal_gated_statuses = ["in_progress", "in_review", "user_review", "verified", "done"]
 default_target_patch = "next"
 # Column widths for `list`; the summary takes what is left of a 120-column console.
 list_summary_width = 64
@@ -295,7 +300,8 @@ all_digit_rename_steps = "the ticket system's docs/UPGRADING.md sect. 7 step 7"
 tag_id_key_pattern = re.compile(r"^[1-9][0-9]{0,8}$")
 # What a store tag holds beyond its name.
 default_tag_color = "#808080"
-# Every read-modify-write of tags.json holds tags.json.lock (tag_store_lock): a writer waits this long for it,
+# Every read-modify-write of tags.json or of an existing ticket holds tags.json.lock (tag_store_lock): a writer waits
+# this long for it,
 # trying again this often, then refuses naming the file.
 tag_lock_wait_seconds = 30.0
 tag_lock_poll_seconds = 0.05
@@ -357,7 +363,11 @@ def write_ticket(ticket, command="set"):
 	tried again for a moment while Windows reports the file in use). It never writes into the file in place. Any failure,
 	and Ctrl+C, leaves the ticket as it was and removes the temporary file; a move that stays refused (another process
 	keeps the file open, e.g. an editor) ends in an ERROR naming the ticket. Only a killed process leaves its temporary
-	file, which --abort-interrupted removes once that process is gone."""
+	file, which --abort-interrupted removes once that process is gone.
+
+	The caller holds tag_store_lock and read the ticket inside it, so that no other writer's change is lost."""
+	if not tag_lock_depth:
+		raise ticket_error("a ticket is rewritten only under the store lock (tag_store_lock); nothing written")
 	path = ticket_path(ticket["id"])
 	unchanged = "the ticket is unchanged"
 	temp = write_temp(ticket, "set", unchanged)
@@ -391,6 +401,15 @@ def new_block_changes(ticket):
 
 
 def create_ticket(ticket):
+	"""Write a new ticket, as place_ticket does. One with blocks rewrites the tickets they name, so it holds the store
+	lock from reading them to the last write; one without changes no existing file and needs no lock."""
+	if not new_block_changes(ticket):
+		return place_ticket(ticket)
+	with tag_store_lock():
+		return place_ticket(ticket)
+
+
+def place_ticket(ticket):
 	"""Write a new ticket (`new`) under the next id, with the other side of each of its blocks (other_sides); the ids of
 	the other tickets written. The file is created exclusively: when another writer took the id meanwhile, the next one
 	is taken instead, and no file is ever replaced. The ticket and every other ticket it changes are checked before
@@ -642,15 +661,18 @@ def tag_lock_path():
 
 @contextlib.contextmanager
 def tag_store_lock():
-	"""Hold tags.json.lock, beside tags.json, for one read-modify-write of the tag store: read the store inside it, change
-	it, write it (write_tag_store refuses without the lock), then leave. Nested use in one process holds it once.
+	"""Hold tags.json.lock, beside tags.json, the one lock of the whole store, for one read-modify-write of the tag store
+	or of existing tickets: read them inside it, change them, write them (write_tag_store and write_ticket refuse without
+	the lock), then leave. Nested use in one process holds it once. Input (a body file, stdin) is read before it is taken,
+	so that a writer waiting for its input holds up nobody. It is not only the tag store's, despite its file's name: that
+	name is the one the adopting docs have had in .gitignore since 1.3.0.
 
 	The lock is a file created exclusively (os.open with O_CREAT | O_EXCL, on Windows and POSIX alike) holding the
 	holder's pid, the time and a random token. A writer that finds it waits up to tag_lock_wait_seconds, then refuses
 	with an ERROR naming the file, its holder and its age. Nothing breaks a lock automatically: a pid cannot be checked
 	safely on every system, and a lock taken from a live writer would let two write at once. A process killed while it
-	held the lock (rare: it is held for one command, and Ctrl+C still releases it) leaves the file behind; the ERROR says
-	to delete it once no tickets.py or author.py is running. Readers never take the lock."""
+	held the lock (rare: it is held for one command) leaves the file behind, and so can a Ctrl+C while the lock is being
+	taken or released (elsewhere a Ctrl+C releases it); the ERROR says to delete it once no tickets.py or author.py is running. Readers never take the lock."""
 	global tag_lock_depth
 	if tag_lock_depth:
 		tag_lock_depth += 1
@@ -678,17 +700,19 @@ def acquire_tag_lock(lock):
 		try:
 			handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
 		except FileExistsError:
-			pass
+			denied = 0
 		except PermissionError as error:
 			# Windows refuses the create while the holder's delete of the file is under way (or a scanner holds it). With
 			# no lock file there, a refusal that keeps coming means the folder cannot be written.
 			if not os.path.lexists(lock):
 				denied += 1
 				if denied >= busy_file_attempts:
-					raise ticket_error("cannot create the tag store lock {} ({}); tags.json is unchanged".format(
+					raise ticket_error("cannot create the ticket store lock {} ({}); nothing was written".format(
 						one_line(lock), one_line(error.strerror or error)))
+			else:
+				denied = 0
 		except OSError as error:
-			raise ticket_error("cannot create the tag store lock {} ({}); tags.json is unchanged".format(
+			raise ticket_error("cannot create the ticket store lock {} ({}); nothing was written".format(
 				one_line(lock), one_line(error.strerror or error)))
 		else:
 			token = "pid {} at {} token {}".format(os.getpid(), utc_now(), os.urandom(8).hex())
@@ -720,9 +744,9 @@ def tag_lock_held(lock):
 		holder += ", {:.0f} s old".format(max(0.0, time.time() - os.path.getmtime(lock)))
 	except OSError:
 		pass
-	return ("tags.json is locked: {} ({}) was not released within {:.0f} s. Another tickets.py or author.py is changing "
-		"the tag store: try again. If none is running (one was killed while it held the lock), delete that file and try "
-		"again; tags.json is unchanged".format(one_line(lock), holder, tag_lock_wait_seconds))
+	return ("the ticket store is locked: {} ({}) was not released within {:.0f} s. Another tickets.py or author.py is "
+		"writing to the store: try again. If none is running (one was killed while it held the lock), delete that file and "
+		"try again; nothing was written".format(one_line(lock), holder, tag_lock_wait_seconds))
 
 
 def release_tag_lock(lock):
@@ -731,14 +755,15 @@ def release_tag_lock(lock):
 	global tag_lock_token
 	token, tag_lock_token = tag_lock_token, None
 	try:
-		with open(lock, "r", encoding="ascii", errors="replace") as handle:
+		# Both tried again while Windows reports the file busy: a lock left behind would stop every writer.
+		with when_not_busy(lambda: open(lock, "r", encoding="ascii", errors="replace")) as handle:
 			if handle.readline().strip() != token:
 				return
 		when_not_busy(os.unlink, lock)
 	except FileNotFoundError:
 		pass
 	except OSError as error:
-		sys.stderr.write(ascii_text("WARNING could not delete the tag store lock {} ({}); delete it once no tickets.py or "
+		sys.stderr.write(ascii_text("WARNING could not delete the ticket store lock {} ({}); delete it once no tickets.py or "
 			"author.py is running\n".format(one_line(lock), one_line(error))))
 
 
@@ -748,7 +773,7 @@ def write_tag_store(store):
 	tag_store_lock and read the store inside it, so that no other writer's change is lost. Only a killed process leaves
 	its temporary file (tag_store_temp_pattern), which --abort-interrupted removes once that process is gone."""
 	if not tag_lock_depth:
-		raise ticket_error("tags.json is written only under the tag store lock (tag_store_lock); nothing written")
+		raise ticket_error("tags.json is written only under the store lock (tag_store_lock); nothing written")
 	again, version, problems = parse_tag_store(store)
 	if again is None or version != tag_store_format_version or problems:
 		raise ticket_error("refusing to write an invalid tag store: " + "; ".join(problems or ["not format 2"]))
@@ -1446,6 +1471,183 @@ def done_commit_problem(ticket, how="add --link-commit <hash> to the same comman
 	return None
 
 
+def goal_shape(ticket):
+	"""(damaged, stepless) of a ticket's goals: the path of each part that does not read, and each goal without steps. goal
+	add, step add and step done refuse a timeline with one part that does not read (ticket_goals): no command mends it.
+	A step's id is looked at only for done, which names the steps."""
+	goals = ticket.get("goals", [])
+	damaged = [] if isinstance(goals, list) else ["goals"]
+	stepless = []
+	seen = set()
+	for index, goal in enumerate(goals if isinstance(goals, list) else []):
+		if not (isinstance(goal, dict) and isinstance(goal.get("id"), str) and goal_id_pattern.fullmatch(goal["id"])
+				and isinstance(goal.get("steps"), list) and all(isinstance(step, dict) for step in goal["steps"])):
+			damaged.append("goals[{}]".format(index))
+			continue
+		if goal["id"] in seen:
+			damaged.append("goals[{}]".format(index))
+		seen.add(goal["id"])
+		if not goal["steps"]:
+			stepless.append(goal)
+		if ticket.get("status") == "done":
+			seen_steps = set()
+			for step_index, step in enumerate(goal["steps"]):
+				step_id = step.get("id")
+				if not isinstance(step_id, str) or not step_id_pattern.fullmatch(step_id) or step_id in seen_steps:
+					damaged.append("goals[{}].steps[{}]".format(index, step_index))
+				else:
+					seen_steps.add(step_id)
+	return damaged, stepless
+
+
+def goals_problem(ticket, how=None):
+	"""Why a writer may not move this ticket to its status: each of goal_gated_statuses needs a goal, and a step in every
+	goal (B76). The problem as text, or None. how says what to do for a ticket that has no id yet; without it, the
+	commands to run on this one are given. Only set (when the status changes), new and author.py new/draft refuse it;
+	import and validate do not, so an old store still reads. Any form of goals is taken: the schema is checked elsewhere."""
+	status = ticket.get("status")
+	if status not in goal_gated_statuses:
+		return None
+	# On a schema from before the timeline no ticket can have goals: that is the whole refusal, with no other advice.
+	refuse_schema_without_goals()
+	goals = ticket.get("goals", [])
+	if goals == []:
+		return "status {} needs the ticket's goals (it has none): {}".format(status, how or "run {}".format(
+			"tickets.py goal add {} \"<title>\" --step \"<title>\"".format(ticket.get("id"))))
+	damaged, stepless = goal_shape(ticket)
+	if damaged:
+		return "status {} needs goals that read as goals with step lists and their own ids, and {} {} not: {}".format(status,
+			", ".join(damaged), "does" if len(damaged) == 1 else "do", how or
+			"fix the file of {}, then run tickets.py validate".format(ticket.get("id")))
+	if not stepless:
+		return None
+	return "status {} needs a step in every goal; without one: {}: {}".format(status,
+		", ".join("{} ({})".format(goal["id"], one_line(goal.get("title"))) for goal in stepless), how or
+		"run {}".format(" and ".join("tickets.py step add {} {} \"<title>\"".format(
+			ticket.get("id"), goal["id"]) for goal in stepless)))
+
+
+def unfinished_steps(ticket):
+	"""[(goal id, step id, title)] of the steps that are not done, in order; the goals read (goal_shape)."""
+	return [(goal["id"], step["id"], one_line(step.get("title"))) for goal in ticket.get("goals", []) for step in goal["steps"]
+		if step.get("status") != "done"]
+
+
+def step_done_commands(ticket_id, steps):
+	return " and ".join("tickets.py step done {} {} {}".format(ticket_id, step[0], step[1]) for step in steps)
+
+
+def steps_problem(ticket):
+	"""Why set may not move this ticket to done: every step of every goal must be done (B79), those goals_problem asks for
+	included. The problem as text, with the commands for this ticket, or None. Goals that do not read are goals_problem's
+	to report. Only set (when the status changes) and author.py new/draft (filing_steps_problem) refuse it."""
+	damaged, stepless = goal_shape(ticket)
+	if ticket.get("status") != "done" or damaged:
+		return None
+	added = [(goal["id"], "S1", None) for goal in stepless] if ticket.get("goals") else [("G1", "S1", None)]
+	# In the timeline's order; a goal without steps has only the one to be added.
+	order = [goal["id"] for goal in ticket.get("goals", [])]
+	steps = sorted(unfinished_steps(ticket) + added, key=lambda step: order.index(step[0]) if order else 0)
+	if not steps:
+		return None
+	return "status done needs every step done; unfinished: {}: run {}, each once its work is done".format(
+		", ".join("{} {} ({})".format(goal_id, step_id, "to be added, as above" if title is None else title)
+		for goal_id, step_id, title in steps), step_done_commands(ticket["id"], steps))
+
+
+def filing_steps_problem(ticket, commands=True):
+	"""steps_problem for a ticket not filed yet (author.py new/draft --from-json), about the steps it gives. commands:
+	give those that take it to done from open (not when the goals themselves must be given anew, goals_problem)."""
+	if ticket.get("status") != "done" or goal_shape(ticket)[0]:
+		return None
+	steps = unfinished_steps(ticket)
+	if not steps:
+		return None
+	how = "if they are finished, give each status done and its done time (and its goal status done) in --from-json"
+	if commands:
+		how += "; else create it open (status open), run {} with the id new prints, each once its work is done, then {}".format(
+			step_done_commands("<id>", steps), status_command(ticket, "<id>"))
+	return "status done needs every step done; unfinished: {}: {}".format(
+		", ".join("{} {} ({})".format(*step) for step in steps), how)
+
+
+def file_open_steps(ticket):
+	"""For goals_problem's how, on a ticket not filed yet: the commands that take it to its status from open."""
+	done = "{} once the work is done, then ".format(step_done_commands("<id>", [("G1", "S1")])) if (
+		ticket["status"] == "done") else ""
+	return ("run tickets.py goal add <id> \"<title>\" --step \"<title>\" with the id new prints, then "
+		+ done + status_command(ticket, "<id>"))
+
+
+def status_command(ticket, ticket_id, committed=None):
+	"""The command that sets this ticket's status once the rest is right, with the commit link done still lacks. committed:
+	the ticket as it will be stored by then, where that is not this one."""
+	commit = " --link-commit <hash>" if ticket["status"] == "done" and not has_commit_link(
+		ticket if committed is None else committed) else ""
+	return "tickets.py set {} --status {}{}".format(ticket_id, ticket["status"], commit)
+
+
+def invalid_before_goals(ticket, original, changes):
+	"""When set refuses a move for its goals or steps: (what else is wrong, as lines to show before that; the line to show
+	last, with the command that then sets the status). goal and step commands refuse a ticket that is invalid as stored, so
+	its repair comes first, without the status. ticket is the changed one, original as read. A repair command is printed
+	only where it was tried on a copy here; else the problem and the order."""
+	stored = copied(original)
+	if isinstance(stored.get("tags"), list):
+		store = writable_tag_store()
+		stored["tags"] = [stored_tag_id(store, tag) or tag for tag in stored["tags"]]
+	stored_problems = write_problems(stored)
+	changed_problems = write_problems(ticket)
+	new_problems = [problem for problem in changed_problems if problem not in stored_problems]
+	lines = []
+	repaired_here = False
+	if stored_problems:
+		# The same command without --status, and the ticket with only its status repaired. The other side of a block is not
+		# tried here, so a command that changes one is not sure to work.
+		unmoved = copied(ticket)
+		unmoved.pop("status")
+		if "status" in original:
+			unmoved["status"] = original["status"]
+		opened = dict(stored, status="open")
+		blocks = any(kind in reverse_link for kind, _, _ in changes)
+		if not blocks and not write_problems(unmoved):
+			repaired_here = True
+			how = "run this same command without --status first (it repairs that)"
+		elif not write_problems(opened):
+			how = "run tickets.py set {} --status open first".format(ticket["id"])
+		elif all(": tag group " in problem for problem in stored_problems):
+			how = ("first give it the tags its groups lack and take off those too many, all in one call, with each flag's tags "
+				"comma-separated: tickets.py set {} --add-tag <tag>,<tag> --remove-tag <tag>,<tag> (leave out a flag you do "
+				"not need)".format(ticket["id"]))
+		else:
+			how = "repair that first, all in one set (--status open, if the status is wrong) or, where set cannot, in the " \
+				"file; then validate"
+		lines.append("{} is invalid as stored, and no goal or step is changed until it is repaired: {}; then what follows, "
+			"in this order".format(ticket["id"], how))
+		lines += stored_problems
+	if new_problems:
+		# Not all of this command's making: a ticket that fails the schema has its tags and links checked only once repaired.
+		lines.append("as this command would leave it, it is also invalid: correct that in the same way, or leave the change out")
+		lines += new_problems
+	if goal_shape(ticket)[0]:
+		last = "then run this same command again"
+	else:
+		last = "then run " + status_command(ticket, ticket["id"], ticket if repaired_here else original)
+		rest, before = copied(ticket), copied(stored)
+		rest.pop("status", None)
+		before.pop("status", None)
+		if rest != before and not repaired_here:
+			last += " (this command's other changes are not written either: give them there too)"
+	return lines, last
+
+
+def refuse_status(status, problems):
+	"""Refuse a status for these problems, all of them in one ticket_error."""
+	if len(problems) == 1:
+		raise ticket_error(problems[0])
+	raise ticket_error("refusing status {}; nothing written:\n  {}".format(status, "\n  ".join(problems)))
+
+
 def done_without_commit_warning(checked):
 	"""validate's warning for done tickets with no commit link (closed before the writers refused that), or None."""
 	ids = sorted(ticket["id"] for ticket in checked if ticket.get("status") == "done" and not has_commit_link(ticket))
@@ -1606,9 +1808,10 @@ def command_new(args):
 	}
 	apply_link_arguments(ticket, args)
 	apply_typed_links(ticket, typed_link_changes(args))
-	problem = done_commit_problem(ticket)
+	# new takes no goals, so it refuses every status that needs them, done with a commit included.
+	problem = goals_problem(ticket, "create it open (leave --status out), " + file_open_steps(ticket))
 	if problem:
-		raise ticket_error(problem)
+		refuse_status(ticket["status"], write_problems(ticket) + [problem])
 	# The ticket and the other side of each of its blocks are checked first, then written together (create_ticket).
 	written = create_ticket(ticket)
 	print("created {} - {}".format(ticket["id"], ascii_text(ticket["summary"])))
@@ -1618,8 +1821,22 @@ def command_new(args):
 
 def command_set(args):
 	refuse_line_breaks(args)
-	store = writable_tag_store()
 	ticket_id = normalize_id(args.id)
+	changes = typed_link_changes(args)
+	# Read before the lock is taken: stdin may take as long as it likes.
+	body = read_body(args.body_file) if args.body_file else None
+	addition = read_body(args.append_body_file) if args.append_body_file else None
+	# From reading the ticket to writing it (and the other sides of its blocks), no other writer changes the store.
+	with tag_store_lock():
+		ticket, others = set_ticket(args, ticket_id, changes, body, addition)
+	print(ascii_text("updated {} ({} {} {})".format(ticket["id"], ticket["status"], ticket["severity"], ticket["owner_area"])))
+	if others:
+		print("updated {} (the other side of the blocks)".format(", ".join(other["id"] for other, _ in others)))
+
+
+def set_ticket(args, ticket_id, changes, body, addition):
+	"""`set`, under the store lock: (the ticket as written, the other sides written as write_together's pairs)."""
+	store = writable_tag_store()
 	ticket = load_ticket(ticket_id)
 	refuse_unusable_ticket(ticket, ticket_id, args)
 	original = copied(ticket)
@@ -1638,19 +1855,31 @@ def command_set(args):
 		removed = resolve_input_tags(store, split_list(args.remove_tag))
 		if "tags" in ticket:
 			ticket["tags"] = [tag for tag in ticket["tags"] if tag not in removed]
-	if args.body_file:
-		ticket["body"] = read_body(args.body_file)
-	if args.append_body_file:
+	if body is not None:
+		ticket["body"] = body
+	if addition is not None:
 		# Appended as its own paragraph block; the existing body is never rewritten.
-		ticket["body"] = ticket.get("body", "").rstrip("\n") + "\n\n" + read_body(args.append_body_file).strip("\n") + "\n"
+		ticket["body"] = ticket.get("body", "").rstrip("\n") + "\n\n" + addition.strip("\n") + "\n"
 	apply_link_arguments(ticket, args)
-	changes = typed_link_changes(args)
 	apply_typed_links(ticket, changes)
+	problems = []
+	last = None
+	# Only a move is held to the goals and steps: a ticket from before that rule takes every other change where it is.
+	if ticket.get("status") != original.get("status"):
+		problems = [problem for problem in (goals_problem(ticket), steps_problem(ticket)) if problem]
+		if problems:
+			first, last = invalid_before_goals(ticket, original, changes)
+			problems = first + problems
 	# Only a command that sets done is held to the commit link: editing an older done ticket without one still works.
 	if args.status == "done":
-		problem = done_commit_problem(ticket)
+		problem = done_commit_problem(ticket, "give --link-commit <hash> with the last command") if last else (
+			done_commit_problem(ticket))
 		if problem:
-			raise ticket_error(problem)
+			problems.append(problem)
+	if last:
+		problems.append(last)
+	if problems:
+		refuse_status(ticket["status"], problems)
 	ticket["updated"] = utc_now()
 	# The changed ticket is checked whole, as `new` checks one: nothing is written unless it is valid. So is each other
 	# ticket a block writes (other_sides); then all are written, or none stays changed (write_together).
@@ -1659,9 +1888,7 @@ def command_set(args):
 	for other, _ in others:
 		check_before_write(other)
 	write_together([(ticket, original)] + others)
-	print(ascii_text("updated {} ({} {} {})".format(ticket["id"], ticket["status"], ticket["severity"], ticket["owner_area"])))
-	if others:
-		print("updated {} (the other side of the blocks)".format(", ".join(other["id"] for other, _ in others)))
+	return ticket, others
 
 
 def add_comment(ticket_id, author, body):
@@ -1670,6 +1897,12 @@ def add_comment(ticket_id, author, body):
 	body = body.strip("\n")
 	if not body.strip():
 		raise ticket_error("the comment is empty; nothing written")
+	with tag_store_lock():
+		return append_comment(ticket_id, author, body)
+
+
+def append_comment(ticket_id, author, body):
+	"""add_comment, under the store lock: from reading the ticket to writing it."""
 	ticket = load_ticket(ticket_id)
 	refuse_unusable_ticket(ticket, ticket_id, argparse.Namespace(command="comment"))
 	store = writable_tag_store()
@@ -1777,19 +2010,21 @@ def refuse_schema_without_goals():
 
 def change_timeline(ticket_id, command, change):
 	"""Load a ticket, apply change(ticket, now) to its timeline, stamp `updated` with the same time, check it whole and
-	write it, as `comment` does; the ticket as written and what change returned (the goal or step it touched)."""
+	write it, as `comment` does, all under the store lock; the ticket as written and what change returned (the goal or step it
+	touched)."""
 	refuse_schema_without_goals()
-	ticket = load_ticket(ticket_id)
-	refuse_unusable_ticket(ticket, ticket_id, argparse.Namespace(command=command))
-	store = writable_tag_store()
-	if isinstance(ticket.get("tags"), list):
-		ticket["tags"] = [stored_tag_id(store, tag) or tag for tag in ticket["tags"]]
-	now = utc_now()
-	touched = change(ticket, now)
-	ticket["updated"] = now
-	check_before_write(ticket)
-	write_ticket(ticket, command)
-	return ticket, touched
+	with tag_store_lock():
+		ticket = load_ticket(ticket_id)
+		refuse_unusable_ticket(ticket, ticket_id, argparse.Namespace(command=command))
+		store = writable_tag_store()
+		if isinstance(ticket.get("tags"), list):
+			ticket["tags"] = [stored_tag_id(store, tag) or tag for tag in ticket["tags"]]
+		now = utc_now()
+		touched = change(ticket, now)
+		ticket["updated"] = now
+		check_before_write(ticket)
+		write_ticket(ticket, command)
+		return ticket, touched
 
 
 def timeline_report(ticket, what):
@@ -2622,6 +2857,16 @@ def abort_interrupted():
 	tool writes are ever touched (import_journal_pattern, import_temp_pattern, writer_temp_pattern,
 	tag_store_temp_pattern).
 	"""
+	abort_leftovers()
+	# What an import placed may be changed by a `set` at any time: from comparing a file with its digest to deleting it, no
+	# other writer runs.
+	with tag_store_lock():
+		return remove_interrupted(*abort_leftovers())
+
+
+def abort_leftovers():
+	"""What --abort-interrupted works on: (import files, writers' temporary files, temporary tags.json files). Refused
+	when there is none, and while an import runs. Asked before the lock (a running import holds it) and again under it."""
 	names = import_leftovers()
 	writers = writer_leftovers()
 	tag_temps = tag_store_leftovers()
@@ -2636,6 +2881,11 @@ def abort_interrupted():
 			listed([name for name, _, _ in running]), way_out(running, "import",
 			["journal.import-{pid}.tmp", id_prefix + "[0-9]*.import-{pid}.tmp"],
 			"; tickets the import already placed stay: run validate")))
+	return names, writers, tag_temps
+
+
+def remove_interrupted(names, writers, tag_temps):
+	"""abort_interrupted's work, under the store lock."""
 	covered = set()
 	for name in names:
 		match = import_journal_pattern.fullmatch(name)
@@ -2824,7 +3074,10 @@ def command_import(args):
 	if args.dry_run:
 		print("OK: {} records valid; would create {}..{}".format(len(records), ids[0], ids[-1]))
 		return 0
-	write_import(batch, args.file)
+	# A failed import deletes what it placed: under the lock, so that no `set` changes one of those meanwhile.
+	with tag_store_lock():
+		refuse_after_interrupted_import()
+		write_import(batch, args.file)
 	print("imported {} tickets {}..{}".format(len(records), ids[0], ids[-1]))
 	return 0
 
@@ -2870,7 +3123,8 @@ def build_parser():
 	new.add_argument("--severity", required=True, choices=enum_of("severity"))
 	new.add_argument("--owner", required=True, choices=enum_of("owner_area"))
 	new.add_argument("--author", required=True, choices=enum_of("author"))
-	new.add_argument("--status", default="open", choices=enum_of("status"))
+	new.add_argument("--status", default="open", choices=enum_of("status"), help="default open; refused for {}, which "
+		"need goals: goal add, then set --status".format(", ".join(goal_gated_statuses)))
 	new.add_argument("--target", default=default_target_patch)
 	new.add_argument("--tags", help="comma-separated tag names or ids from tags.json")
 	new.add_argument("--body-file", help="markdown file for the body, or - for stdin")
@@ -2880,7 +3134,8 @@ def build_parser():
 	change = commands.add_parser("set", help="change fields of a ticket (bumps updated)")
 	change.add_argument("id")
 	change.add_argument("--summary")
-	change.add_argument("--status", choices=enum_of("status"))
+	change.add_argument("--status", choices=enum_of("status"), help="a move to {} needs a goal, and a step in every "
+		"goal (goal add); done also needs every step done (step done)".format(", ".join(goal_gated_statuses)))
 	change.add_argument("--severity", choices=enum_of("severity"))
 	change.add_argument("--owner", choices=enum_of("owner_area"))
 	change.add_argument("--author", choices=enum_of("author"))

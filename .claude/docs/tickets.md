@@ -14,7 +14,7 @@ Contents: 1. where tickets live - 2. the fields - 3. filing and updating (the CL
 | `.claude/tickets/HH-NNNN.json` | one ticket per file, named after its id |
 | `.claude/tickets/config.json` | the per-project settings (below): the CLI and viewer read everything project-specific from it, so the code is the same in every project |
 | `.claude/tickets/tags.json` | the tag store: every tag, numbered, with its name, colour and description (sect. 3) |
-| `.claude/tickets/tags.json.lock` | present only while `author.py` changes the tag store (sect. 3); git-ignored |
+| `.claude/tickets/tags.json.lock` | the store's one lock, present only while a command rewrites a ticket or changes the tag store (sect. 3); git-ignored |
 | `.claude/tickets/ticket.schema.json` | the JSON Schema every ticket must satisfy - the one spec for the fields. Its `x-project-owned` list names the values that are ours (the id patterns and the four enums), which an update keeps |
 | `.claude/tickets/README.md` | the agents README: what changed for agents, per release, and `ACTION` lines for this copy; rewritten by the viewer's one-click update (sect. 4), first written by `tickets.py readme`. Read it when the CLI says `tickets: store updated to ...` |
 | `.claude/tools/tickets/tickets.py` | the CLI: the only way tickets are created and edited |
@@ -72,7 +72,7 @@ deleted: it moves to `done` or `wont_do` and stays.
 | `links.files` | repo-relative paths, optionally `path:line` or `path:line-line` |
 | `links.commits` | commit hashes (7-40 hex), e.g. the commit that fixed it |
 | `comments` | optional list of `{author, at, body}`, oldest first, appended by `comment` (sect. 3); `author` is the `author` enum, `at` a UTC timestamp, `body` markdown. Never edited. The viewer shows them newest first |
-| `goals` | optional (1.6.0) timeline, kept by `goal` and `step` (sect. 3): a list of `{id, title, status, steps}`, each step `{id, title, status, started, done}`. Ids are `G1`, `G2`, ... and, within a goal, `S1`, `S2`, ...; a status is `pending`, `active` or `done`; `started` and `done` are UTC timestamps or `null`. The viewer's Goals tab shows it. A ticket without it has no timeline |
+| `goals` | optional (1.6.0) timeline, kept by `goal` and `step` (sect. 3): a list of `{id, title, status, steps}`, each step `{id, title, status, started, done}`. Ids are `G1`, `G2`, ... and, within a goal, `S1`, `S2`, ...; a status is `pending`, `active` or `done`; `started` and `done` are UTC timestamps or `null`. The viewer's Goals tab shows it, and the list row shows its percent done (steps done of all steps, a goal without steps counting as one). A ticket without it has no timeline |
 
 ## 3. Filing and updating - the CLI
 
@@ -83,10 +83,13 @@ into a JSON string is where tickets break; the CLI takes the body from a file or
 python .claude/tools/tickets/tickets.py new --summary "<one line>" \
     --severity medium --owner <area> --author pm --tags <tag>,bug \
     --body-file .claude/scratch/<role>/<task>/body.md --link-file <path>:<line> --link-ticket HH-0004
+python .claude/tools/tickets/tickets.py goal add HH-0005 "<goal>" --step "<step>" --step "<step>"
 python .claude/tools/tickets/tickets.py set HH-0005 --status in_progress
 python .claude/tools/tickets/tickets.py set HH-0005 --status in_review
 python .claude/tools/tickets/tickets.py set HH-0005 --status verified
 python .claude/tools/tickets/tickets.py set HH-0005 --status user_review
+python .claude/tools/tickets/tickets.py step done HH-0005 G1 S1
+python .claude/tools/tickets/tickets.py step done HH-0005 G1 S2
 python .claude/tools/tickets/tickets.py set HH-0005 --status done --link-commit 1a2b3c4
 python .claude/tools/tickets/tickets.py set 5 --add-tag <tag> --remove-tag <tag> --severity low
 python .claude/tools/tickets/tickets.py set HH-0005 --body-file .claude/scratch/<role>/<task>/body.md
@@ -94,11 +97,12 @@ python .claude/tools/tickets/tickets.py set HH-0005 --append-body-file .claude/s
 python .claude/tools/tickets/tickets.py set HH-0005 --blocked-by HH-0002 --relates 7
 python .claude/tools/tickets/tickets.py set HH-0005 --remove-blocked-by HH-0002
 python .claude/tools/tickets/tickets.py comment HH-0005 --author pm --body-file .claude/scratch/<role>/<task>/comment.md
-python .claude/tools/tickets/tickets.py goal add HH-0005 "<goal>" --step "<step>" --step "<step>"
 python .claude/tools/tickets/tickets.py step add HH-0005 G1 "<step>"
-python .claude/tools/tickets/tickets.py step start HH-0005 G1 S1
-python .claude/tools/tickets/tickets.py step done HH-0005 G1 S1
+python .claude/tools/tickets/tickets.py step start HH-0005 G1 S3
+python .claude/tools/tickets/tickets.py step done HH-0005 G1 S3
+python .claude/tools/tickets/tickets.py goal add HH-0005 "<goal>" --step "<step>"
 python .claude/tools/tickets/tickets.py goal start HH-0005 G2
+python .claude/tools/tickets/tickets.py step done HH-0005 G2 S1
 python .claude/tools/tickets/tickets.py goal done HH-0005 G2
 python .claude/tools/tickets/tickets.py goal list HH-0005
 python .claude/tools/tickets/tickets.py list --active --owner <area>
@@ -189,8 +193,9 @@ names. `min` defaults to 0 and `max` to `null` (any number):
 ```
 
 `new`, `set`, `import` and `author.py new` refuse a ticket that breaks a group, and `validate` fails it. A
-ticket that breaks one cannot change at all until its tags are fixed, in the same call:
-`set <id> --status in_progress --add-tag bug`. A group naming a tag the store lacks is a config error, and every
+ticket that breaks one cannot change at all, nor take a goal or step, until its tags are fixed: first
+`set <id> --add-tag bug` (other edits may go in that call), then its goals if it lacks them, then a status that
+needs them. A group naming a tag the store lacks is a config error, and every
 writer refuses until it is fixed.
 
 **`author.py`** is the agents' authoring tool: flags and JSON, never a prompt. `--json` prints one JSON object
@@ -225,14 +230,19 @@ python .claude/tools/tickets/author.py comment <id> --author pm --body-file <fil
   name as text, because that ticket would lose the tag: run `author.py --convert-all` first, then rename. It also
   refuses while an unconverted ticket carries the new name as text that `tags.json` lacks, and while any ticket
   file doesn't read, since it can't be checked (`tickets.py validate` names those files).
-- **The lock.** `tags add`, `tags rename`, `tags --probe` and a real `--convert` / `--convert-all` hold
-  `.claude/tickets/tags.json.lock` (git-ignored) while they work. One that waits 30 s refuses with an `ERROR`
-  naming the file. If no `tickets.py` or `author.py` is running, one was killed while it held the lock: delete
-  the file. Nothing deletes it automatically.
+- **The lock.** Every command that rewrites a ticket holds `.claude/tickets/tags.json.lock` (git-ignored) from
+  reading the ticket to writing it, so two writers on one ticket take turns and neither's change is lost (1.6.1):
+  `set`, `comment`, `goal` and `step` (not `goal list`), `import`, `import --abort-interrupted`, and a `new` that writes the other side of
+  a block, in `tickets.py` and `author.py` alike. So do `tags add`, `tags rename`, `tags --probe` and a real
+  `--convert` / `--convert-all`. Reads never take it (`list`, `show`, `goal list`, `validate`, `draft`, a
+  `--dry-run`, the viewer). One that waits 30 s exits 1 with an `ERROR` naming the file, and nothing is written:
+  run it again. If no `tickets.py` or `author.py` is running, one was killed while it held the lock: delete the
+  file. Nothing deletes it automatically.
 - **A killed tag store write.** A tag store write (`author.py tags ...`) killed part-way leaves
   `tags.store-<pid>.tmp` beside `tags.json`, which is unchanged. `tickets.py import --abort-interrupted` removes it
-  once that process is gone, and keeps and names one whose process still runs. The killed write also leaves
-  `tags.json.lock`: delete it by hand once no `tickets.py` or `author.py` is running, as the lock refusal says.
+  once that process is gone, and keeps and names one whose process still runs. A killed writer, of the
+  tag store or of a ticket, also leaves `tags.json.lock`: delete it by hand once no `tickets.py` or `author.py` is
+  running, as the lock refusal says, and before `--abort-interrupted`, which takes the lock too.
 - **Moving a 1.2 store** (`tags.json` a name map, tickets holding names) is `author.py tags --probe`, then
   `author.py --convert-all`, each first with `--dry-run`. The ticket system's `UPGRADING.md`, sect. 7, has the
   steps.
@@ -341,7 +351,22 @@ python .claude/tools/tickets/serve.py --foreground      run in this console, Ctr
   the review sends it back, `verified` once the review has passed and the checks are green (only landing it is
   left: the commit, merge or delivery), `blocked` with a body line saying on what, and back to `open` if the work
   is dropped. Work with no ticket gets one when it starts, so the board always shows what is active.
-- **The timeline tracks the work, live** (1.6.0, user, 2026-11-26). When an agent starts work on a ticket it sets
+- **Goals before the work starts** (user rule, 2026-11-30: "So in a TODO it's fine. But moving it to in-progress
+  should force the goals to be set"). A move to `in_progress`, `in_review`, `user_review`, `verified` or `done`
+  needs at least one goal, and at least one step in every goal. Otherwise `set`, `new` and `author.py new`/`draft`
+  refuse it, write nothing and say what to run: `goal add <id> "<title>" --step "<title>"`, or
+  `step add <id> <goal> "<title>"` for a goal without steps. `open`, `blocked` and `wont_do` need none. `new` takes
+  no goals, so file the ticket `open`, then `goal add`, then `set --status`; `author.py new --from-json` can carry
+  `goals` and the status together. Only a change of status is held to it: a ticket already in such a status takes
+  edits, comments and goals as before, and is held to it at its next move. `import` is exempt, and `validate` does
+  not check it.
+- **Steps before `done`** (1.6.1; user, 2026-11-30). A move to `done` is refused while any goal has a step that is
+  not done. `set` writes nothing, names the steps and prints the `step done <id> <goal> <step>` commands, in the
+  order to run them, then the `set` that closes the ticket: run each as its work is done, never just to get past
+  the refusal. `author.py new`/`draft --from-json` refuses a `done` ticket with an unfinished step too. Only a change
+  of status to `done` is held to it: a ticket already `done`, every other edit and every other status are not,
+  `import` is exempt, and `validate` does not check it.
+- **The timeline tracks the work, live** (1.6.0, user, 2026-11-26). Before an agent starts work on a ticket it sets
   up the goals and their steps (`goal add ... --step ...`), then runs `step start` as it begins each step and
   `step done` as each completes, at the time it happens and never in a batch at the end, so the Goals tab shows
   live progress. A step found along the way is added with `step add`; a plan that changes keeps its done steps.
@@ -350,9 +375,9 @@ python .claude/tools/tickets/serve.py --foreground      run in this console, Ctr
   the user finds what waits on them. Once the user has answered, move it on (`in_progress`, `verified`, ...).
 - **Close with evidence**: `set <id> --status done --link-commit <hash>`, and add a line to the body saying what
   verified it (the check and its result). Reviewed work is `done` only after the review passes, usually from
-  `verified`, and `done` always needs the commit link: `set`, `new` and `author.py new`/`draft` refuse status
-  `done` while `links.commits` is empty and the same command adds none (`--link-commit <hash>`, or `links.commits`
-  in `--from-json`). `import` still takes an old done ticket without one, and `validate` only warns about it.
+  `verified`, and `done` always needs the commit link: `set` refuses status `done` while
+  `links.commits` is empty and the same command adds none (`--link-commit <hash>`). `author.py new`/`draft` takes
+  `done` only from `--from-json`, with `goals` (every step done) and `links.commits`; its flags and `tickets.py new` cannot file it. `import` still takes an old done ticket without one, and `validate` only warns about it.
   `wont_do` needs a line saying why.
 - **Who writes.** The PM (the main session) files and updates tickets and owns severity and `target_patch` calls
   on tickets the user filed, and anything the user must decide. A dispatched agent files and updates tickets in

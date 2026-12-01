@@ -629,6 +629,54 @@ select {
 	overflow-wrap: anywhere;
 }
 
+/* A ticket's goal progress under its summary (B74); green once every step is done. */
+.row-progress {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 160px;
+	margin-top: 4px;
+	color: var(--muted);
+	font-size: 11px;
+}
+
+.row-progress-bar {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--chrome);
+	overflow: hidden;
+}
+
+.row-progress-bar > span {
+	display: block;
+	height: 100%;
+	background: var(--accent);
+}
+
+.row-progress.complete .row-progress-bar > span {
+	background: var(--done);
+}
+
+.row-progress.complete .row-progress-text {
+	color: var(--done);
+}
+
+.row-progress-text {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.row.selected .row-progress,
+.row.selected .row-progress .row-progress-text {
+	color: inherit;
+}
+
+.row.selected .row-progress .row-progress-bar > span {
+	background: currentColor;
+}
+
 .c-severity {
 	grid-area: severity;
 }
@@ -839,12 +887,14 @@ select {
 
 /* --- the Goals tab: one vertical rail of goals, each with its steps as a checklist ----------- */
 
-.goals-view {
+.goals-view,
+.row-progress {
 	--done: #89d185;
 	--done-text: #1e1e1e;
 }
 
-:root[data-theme="light"] .goals-view {
+:root[data-theme="light"] .goals-view,
+:root[data-theme="light"] .row-progress {
 	--done: #2f7d32;
 	--done-text: #ffffff;
 }

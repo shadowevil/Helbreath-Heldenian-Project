@@ -601,6 +601,10 @@
 		if (ticket_tags(ticket).length) {
 			append(summary, [append(el("span", "tags"), ticket_tags(ticket).map(tag_chip))]);
 		}
+		var progress = row_progress(ticket);
+		if (progress) {
+			summary.appendChild(progress);
+		}
 		var severity = append(el("span", "c-severity"), [severity_badge(ticket.severity)]);
 		var status = append(el("span", "c-status"), [status_pill(ticket.status)]);
 		var updated = el("span", "c-updated muted", short_date(ticket.updated));
@@ -611,6 +615,28 @@
 			state.opened_from_list = true;
 		});
 		return row;
+	}
+
+	// A ticket's goal progress on its list row (B74): a thin bar and a percentage; nothing without goals.
+	function row_progress(ticket) {
+		var counts = timeline_counts(ticket_goals(ticket));
+		if (!counts.units) {
+			return null;
+		}
+		// Floor, so an unfinished ticket never reads 100%; a started one never reads 0%.
+		var percent = Math.floor(counts.units_done * 100 / counts.units);
+		if (counts.units_done && !percent) {
+			percent = 1;
+		}
+		var label = counts.units_done + " of " + counts.units + " steps done";
+		var fill = el("span");
+		fill.style.width = percent + "%";
+		var box = append(el("span", "row-progress" + (counts.units_done === counts.units ? " complete" : "")),
+			[append(el("span", "row-progress-bar"), [fill]), el("span", "row-progress-text", percent + "%")]);
+		box.title = label;
+		box.setAttribute("role", "img");
+		box.setAttribute("aria-label", label);
+		return box;
 	}
 
 	function render_list() {
@@ -874,13 +900,17 @@
 	}
 
 	function timeline_counts(goals) {
-		var counts = { steps: 0, steps_done: 0, goals: goals.length, goals_done: 0 };
+		// units: every step, plus one for each goal without steps (B74's list percentage).
+		var counts = { steps: 0, steps_done: 0, goals: goals.length, goals_done: 0, units: 0, units_done: 0 };
 		goals.forEach(function (goal) {
+			var done = goal.steps.filter(function (step) { return step.status === "done"; }).length;
 			counts.steps += goal.steps.length;
-			counts.steps_done += goal.steps.filter(function (step) { return step.status === "done"; }).length;
+			counts.steps_done += done;
 			if (goal.status === "done") {
 				counts.goals_done += 1;
 			}
+			counts.units += goal.steps.length || 1;
+			counts.units_done += goal.steps.length ? done : (goal.status === "done" ? 1 : 0);
 		});
 		return counts;
 	}
