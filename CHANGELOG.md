@@ -735,3 +735,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client and server: the item cache hash includes the armour class, so a login no longer downloads every item again (HH-0558).
 - Client: the Slates dialog draws the recreated stone tablet art at its own size (HH-0570).
 - Client: a mouse button held through a login or a teleport does not walk the character until it is released, dialogs and items can be dragged on a refused teleport tile, and the leftover billing text is gone from Select Character (HH-0569).
+- Server: the crusade-ended notice at login goes only to a player of an earlier crusade, as in 2.20 (HH-0569).

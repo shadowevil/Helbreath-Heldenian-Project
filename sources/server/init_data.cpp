@@ -451,7 +451,9 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 			}
 		}
 		else if (game.m_client_list[client_h]->m_heldenian_guid == 0) { // else check_heldenian_result_calculation still pays from it
-			hb::server::notify_sender::send_crusade_contribution(game, client_h, 0);
+			// Only a player of an earlier crusade is told it is over (2.20)
+			if (game.m_client_list[client_h]->m_crusade_guid != 0)
+				hb::server::notify_sender::send_crusade_contribution(game, client_h, 0);
 			game.m_client_list[client_h]->m_crusade_guid = 0;
 			game.m_client_list[client_h]->m_war_contribution = 0;
 			game.m_client_list[client_h]->m_crusade_guid = 0;
