@@ -71,4 +71,5 @@
 - Added 2026-12-01, on panel_kit.png: "These should probably be split up as well"; on the map kit: "Same thing with the map_kit and we should place each of the map folders in a deeper folder named appropriately but only the png files with a manifest". Decided: both kits are split, the map pictures in one folder with one manifest.
 - Added 2026-12-01: "We should also probably start the process of adopting the new HD remakes".
 - Added 2026-12-01: "The screens with buttons should probably move into small_buttons or a more universal button system". On the main menu's Log In, New Account and Exit label pictures: "The text here is no longer used - so we can discard that entirely".
+- Added 2026-12-01, on the character select and create screens: "The panels should not have baked on insets - we should be using the 9 slice insets". Adopt the remakes in `helbreath-ui-components` ("These").
 - Recorded in: the asset layout ticket.
