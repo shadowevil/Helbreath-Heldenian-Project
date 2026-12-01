@@ -1,0 +1,61 @@
+{
+  "id": "HH-0590",
+  "summary": "Four items have a weight of 90000 that the 16-bit field cuts to 24464",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-01T09:24:19Z",
+  "updated": "2026-12-01T09:24:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0550"
+    ]
+  },
+  "body": "Four items have weight 90000 in the items sidecar (560 Battle Axe, 580, 581, 760 Hammer; read by the HH-0550 agent), and the item's weight field holds 16 bits, so the server uses 24464 (measured by the HH-0550 tests for Battle Axe +1 and +2). At 90000 the axe would need 900 strength to wear (derived from the required-strength formula), so the intended number is a decision. HH-0550 keeps the present behaviour. Compare the weights of these rows and of their neighbours in 2.20 and 3.82; not yet done. Any other column that is narrowed to a smaller field when items load should be checked too.\n\n**Done when:** compared with 2.20 and 3.82, the number ruled on or taken from the original, a load that truncates a value is refused or logged, tested, reviewed.\n\nSource: HH-0550 test run, 2026-12-01.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Right weights",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare with 2.20 and 3.82",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Fix the rows and refuse a truncated value",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Build and commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
