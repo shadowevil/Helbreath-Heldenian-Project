@@ -1,7 +1,7 @@
 {
   "id": "HH-0588",
   "summary": "Dice are uneven on Windows for large ranges (rand() % range)",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,13 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-12-01T07:41:27Z",
-  "updated": "2026-12-01T14:23:19Z",
+  "updated": "2026-12-01T18:35:45Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "`dice` is `rand() % range`; on Windows RAND_MAX is 32767, so `dice(1, 10000)` favours low results: 1-2767 come up 4 times in 32768 and the rest 3 times (derived). Measured by HH-0581 tests: hit locations 54.2/22.9/13.7/9.2% against the intended 49.99/25/15/10.01. Any roll above 32767 can never reach its top. Every dice(1, 10000) roll is affected (drops, rare attributes, criticals), and Linux differs (RAND_MAX 2^31-1). 2.20 has the same `rand() % range`.\n\n**Done when:** the users of large ranges are listed, the generator is decided (an even one on both platforms, or the originals kept on purpose, for the user), tested; reviewed.\n\nSource: HH-0581 tests, 2026-12-01.\n\n**User, 2026-12-01 (d-136):** \"Sure\": every roll is even on both platforms; stated chances become the real ones. Sites measured by search: `random_util::dice` and 41 other lines with `rand() %` in the server sources.\n\n**Review, 2026-12-01:** PASS with fixes (520d2c43): an orphaned comment; a random-waypoint NPC with one waypoint would now read out of range where it crashed before (guard added in this patch). The generator is ChaCha20 because rolls are visible to players and an mt19937 state can be rebuilt from them; a smaller generator would meet d-136 alone. Some outcomes rise, not only fall: rare items of loot table 20031 (item 543 5.95% to 9.26%), item 220, Abaddon's experience and gold, HP of three NPCs (derived): the user is told.\n\n**Delta review, 2026-12-01:** PASS (76cec893). Applied after HH-0511 and HH-0550 with the other frozen patches.\n",
+  "body": "`dice` is `rand() % range`; on Windows RAND_MAX is 32767, so `dice(1, 10000)` favours low results: 1-2767 come up 4 times in 32768 and the rest 3 times (derived). Measured by HH-0581 tests: hit locations 54.2/22.9/13.7/9.2% against the intended 49.99/25/15/10.01. Any roll above 32767 can never reach its top. Every dice(1, 10000) roll is affected (drops, rare attributes, criticals), and Linux differs (RAND_MAX 2^31-1). 2.20 has the same `rand() % range`.\n\n**Done when:** the users of large ranges are listed, the generator is decided (an even one on both platforms, or the originals kept on purpose, for the user), tested; reviewed.\n\nSource: HH-0581 tests, 2026-12-01.\n\n**User, 2026-12-01 (d-136):** \"Sure\": every roll is even on both platforms; stated chances become the real ones. Sites measured by search: `random_util::dice` and 41 other lines with `rand() %` in the server sources.\n\n**Review, 2026-12-01:** PASS with fixes (520d2c43): an orphaned comment; a random-waypoint NPC with one waypoint would now read out of range where it crashed before (guard added in this patch). The generator is ChaCha20 because rolls are visible to players and an mt19937 state can be rebuilt from them; a smaller generator would meet d-136 alone. Some outcomes rise, not only fall: rare items of loot table 20031 (item 543 5.95% to 9.26%), item 220, Abaddon's experience and gold, HP of three NPCs (derived): the user is told.\n\n**Delta review, 2026-12-01:** PASS (76cec893). Applied after HH-0511 and HH-0550 with the other frozen patches.\n\n**2026-12-01 (pm):** being applied live.\n",
   "comments": [
     {
       "author": "pm",
