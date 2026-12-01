@@ -1,7 +1,7 @@
 {
   "id": "HH-0592",
   "summary": "A majestic stat change does not recompute swing speed and ratios",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T10:31:59Z",
-  "updated": "2026-12-01T12:39:28Z",
+  "updated": "2026-12-01T18:24:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0447"
     ]
   },
-  "body": "After lowering STR or DEX with a majestic stat change the server does not recompute what depends on it: `state_change_handler` calls neither `calc_total_item_effect`, the attack delay nor `validate_equipped_items`, while `level_up_settings_handler` does. So swing speed and hit/defense ratios stay as before, and a worn item whose requirement is no longer met stays for up to 10 s (by reading). Also `release_item_handler` resets the delay for RightHand only, not TwoHand (item_manager.cpp:1372-1378). Gains the player nothing over the state before the change; spending a point or re-equipping recomputes it.\n\n**Done when:** recomputed after the stats change and after taking off a two-handed weapon; tested; reviewed.\n\nSource: HH-0447 review, L2 and L3, 2026-12-01.\n\n**Review, 2026-12-01:** PASS (b29dde16), Lows only. L2 accepted: one refused swing needs about 130 STR lost at once while swinging (derived). Applied after the item file freeze (HH-0511, HH-0550).\n",
+  "body": "After lowering STR or DEX with a majestic stat change the server does not recompute what depends on it: `state_change_handler` calls neither `calc_total_item_effect`, the attack delay nor `validate_equipped_items`, while `level_up_settings_handler` does. So swing speed and hit/defense ratios stay as before, and a worn item whose requirement is no longer met stays for up to 10 s (by reading). Also `release_item_handler` resets the delay for RightHand only, not TwoHand (item_manager.cpp:1372-1378). Gains the player nothing over the state before the change; spending a point or re-equipping recomputes it.\n\n**Done when:** recomputed after the stats change and after taking off a two-handed weapon; tested; reviewed.\n\nSource: HH-0447 review, L2 and L3, 2026-12-01.\n\n**Review, 2026-12-01:** PASS (b29dde16), Lows only. L2 accepted: one refused swing needs about 130 STR lost at once while swinging (derived). Applied after the item file freeze (HH-0511, HH-0550).\n\n**2026-12-01 (pm):** being applied live on 19313928.\n",
   "goals": [
     {
       "id": "G1",
