@@ -1,7 +1,7 @@
 {
   "id": "HH-0592",
   "summary": "A majestic stat change does not recompute swing speed and ratios",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T10:31:59Z",
-  "updated": "2026-12-01T12:14:08Z",
+  "updated": "2026-12-01T12:37:23Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,15 +30,15 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T12:14:08Z",
-          "done": null
+          "done": "2026-12-01T12:37:23Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T12:37:23Z",
           "done": null
         },
         {

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0594",
+  "summary": "Taking a weapon off keeps the old weapon skill, and a pendant keeps the old swing delay",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T12:37:22Z",
+  "updated": "2026-12-01T12:37:22Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0592"
+    ]
+  },
+  "body": "Two differences from 3.82 (by reading, HH-0592): (1) taking a weapon off resets the combo count and the weapon skill to open hand in 3.82 for both weapon kinds; ours does neither on release, so bare-hand blows can use the old weapon skill (2.20 does not reset either, d-055 points to 3.82). (2) An angelic STR pendant put on or taken off does not update the swing delay of the weapon worn.\n\n**Done when:** both compared line by line with 3.82 and fixed or ruled on; tested; reviewed. Lands after HH-0592.\n\nSource: HH-0592 report, 2026-12-01.\n"
+}
