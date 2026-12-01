@@ -1,7 +1,7 @@
 {
   "id": "HH-0583",
   "summary": "Fire Wyvern deals no melee damage: its damage row is negative",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:43:15Z",
-  "updated": "2026-12-01T08:40:53Z",
+  "updated": "2026-12-01T09:12:10Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "6f87c4b5"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "npc 47 Fire Wyvern has damage -10 to -180 in `npc_configs.data.sql`, and `combat_manager.cpp` rolls damage only when the maximum is above 0, so its melee hits do 0 (row and code read). 3.82 has 20d18; the plain Wyvern here is 20 to 360.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n\n**Review, 2026-12-01:** PASS (a5f80373), no findings.\n",
+  "body": "npc 47 Fire Wyvern has damage -10 to -180 in `npc_configs.data.sql`, and `combat_manager.cpp` rolls damage only when the maximum is above 0, so its melee hits do 0 (row and code read). 3.82 has 20d18; the plain Wyvern here is 20 to 360.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n\n**Review, 2026-12-01:** PASS (a5f80373), no findings.\n\n**Committed, 2026-11-30 (pm):** 6f87c4b5. Review PASS, applied unchanged. Windows Debug server and client exit 0 (local toolset v145), Linux server and client exit 0 (files equal). 501 checks, 0 failed, 63 of 63 mutants caught. world.db is rebuilt at the next deploy. Live check pending.\n",
   "comments": [
     {
       "author": "server",
