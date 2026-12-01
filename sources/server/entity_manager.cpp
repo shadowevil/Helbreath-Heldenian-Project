@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "entity_manager.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "status_effect_manager.h"
 #include "war_manager.h"
 #include "magic_manager.h"
@@ -548,7 +549,8 @@ void CEntityManager::apply_crusade_contribution(int entity_handle, short attacke
                     for(int i = 1; i < MaxClients; i++) {
                         if ((m_game->m_client_list[i] != nullptr) &&
                             (m_game->m_client_list[i]->m_side == m_game->m_npc_list[attacker_h]->m_side) &&
-                            (m_game->m_client_list[i]->m_crusade_duty == 3)) {
+                            (m_game->m_client_list[i]->m_crusade_duty == 3) &&
+                            !hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[i])) {
                             m_game->m_client_list[i]->m_construction_point += construction_point;
                             if (m_game->m_client_list[i]->m_construction_point > MaxConstructionPoint)
                                 m_game->m_client_list[i]->m_construction_point = MaxConstructionPoint;
@@ -1890,6 +1892,7 @@ void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
 		switch (c.owner_type) {
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+			if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { c.no_effect = true; break; }
 			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { c.no_effect = true; break; }
 			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, true);
@@ -2361,6 +2364,7 @@ bool CEntityManager::npc_behavior_mana_collector(int npc_h)
 			if (owner_h != 0) {
 				switch (owner_type) {
 				case hb::shared::owner_class::Player:
+					if (hb::server::forced_logout::is_untouchable(*m_game, owner_h, owner_type)) break;
 					if (m_npc_list[npc_h]->m_side == m_game->m_client_list[owner_h]->m_side) {
 						max_mp = hb::server::player_stats::get_max_mp(*m_game, owner_h);
 						if (m_game->m_client_list[owner_h]->m_mp < max_mp) {

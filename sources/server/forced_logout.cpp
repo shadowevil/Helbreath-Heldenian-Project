@@ -8,6 +8,7 @@
 #include "item_manager.h"
 #include "log.h"
 #include "login_server.h"
+#include "party_manager.h"
 #include "player_session.h"
 #include "server_log_channels.h"
 #include "random_util.h"
@@ -148,6 +149,15 @@ namespace hb::server::forced_logout
 				// Nothing may hunt what it cannot hurt, and its summons may not fight for it
 				game.m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 				hb::server::player_session::remove_summons(game, client_h);
+				// Nobody may take it into a party any more, nor wait for its answer; its own party stays
+				if (client.m_party_id == 0)
+				{
+					game.m_party_manager->join_party_handler(client_h, 0, "");
+				}
+				else
+				{
+					game.m_party_manager->release_join_request(client_h);
+				}
 			}
 
 			// 0 is no connection's id: what the old one still has queued is dropped

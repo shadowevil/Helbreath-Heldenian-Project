@@ -742,3 +742,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Crafting refuses an upgraded ingredient before anything is used up, as 3.82.
 - Heldenian: contribution from 3.82's sources (a summon's kill, the war scroll, the winning flag), only in a running war; the Summon spell is refused on Heldenian maps and a flag costs 10 EK, as 3.82; a flag that cannot be placed is refused and kept (HH-0509).
 - Server: a flag or mineral refused for lack of an object slot no longer leaves its tile blocked (HH-0582).
+- Server: a body waiting out its forced logout takes no interaction from others at all: spells, party, crusade and GM commands included; poison and hits already decided are unchanged (HH-0465, d-119).
+- Server: a summon that makes no creature releases its naming value, so a map no longer runs out of them (HH-0577).

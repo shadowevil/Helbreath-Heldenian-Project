@@ -80,8 +80,8 @@ namespace hb::server::forced_logout
 	};
 
 	[[nodiscard]] bool is_body(const CClient& client);
-	/// <summary>Nothing may hurt or affect the player: an immune body, or anyone while the server disconnects everybody.</summary>
-	/// <tags>immunity, damage, status effect</tags>
+	/// <summary>No other player, NPC or field may act on the player in any way, good or bad: an immune body, or anyone while the server disconnects everybody.</summary>
+	/// <tags>immunity, damage, status effect, heal, buff</tags>
 	[[nodiscard]] bool is_untouchable(const CGame& game, const CClient& client);
 	/// <summary>is_untouchable for an owner handle; false for an NPC or an empty slot.</summary>
 	[[nodiscard]] bool is_untouchable(const CGame& game, int owner_h, char owner_type);

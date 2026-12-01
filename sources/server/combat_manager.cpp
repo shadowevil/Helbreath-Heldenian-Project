@@ -1,5 +1,6 @@
 #include "combat_manager.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "owner_type.h"
 #include <algorithm>
 #include <chrono>
@@ -1292,6 +1293,7 @@ void CombatManager::effect_hp_up_spot(short attacker_h, char attacker_type, shor
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[target_h] == 0) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
+		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 		max_hp = (3 * m_game->m_client_list[target_h]->m_vit) + (2 * m_game->m_client_list[target_h]->m_level) + ((m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str) / 2);
 		if (m_game->m_client_list[target_h]->m_side_effect_max_hp_down != 0)
 			max_hp = max_hp - (max_hp / m_game->m_client_list[target_h]->m_side_effect_max_hp_down);
@@ -1363,6 +1365,7 @@ void CombatManager::effect_sp_up_spot(short attacker_h, char attacker_type, shor
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[target_h] == 0) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
+		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 
 		max_sp = (2 * (m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str)) + (2 * m_game->m_client_list[target_h]->m_level);
 		if (m_game->m_client_list[target_h]->m_sp < max_sp) {

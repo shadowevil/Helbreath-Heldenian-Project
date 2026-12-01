@@ -1,6 +1,7 @@
 #include "cmd_give_item.h"
 #include "server_console.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "item_manager.h"
 #include "item.h"
 #include "item/item_enums.h"
@@ -111,7 +112,7 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 
 	int client_h = find_client_by_char_name(game, player_name);
 
-	if (client_h == 0)
+	if (client_h == 0 || hb::server::forced_logout::is_untouchable(*game, client_h, hb::shared::owner_class::Player))
 	{
 		hb::console::error("Player '{}' not found.", player_name);
 		return;

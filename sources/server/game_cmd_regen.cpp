@@ -1,5 +1,6 @@
 #include "game_cmd_regen.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "action/health.h"
 #include <cstring>
 #include <cstdio>
@@ -21,7 +22,7 @@ bool GameCmdRegen::execute(CGame* game, int client_h, const char* args)
 	if (args != nullptr && args[0] != '\0')
 	{
 		target_h = hb::server::admin::find_client_by_name(*game, args);
-		if (target_h == 0)
+		if (target_h == 0 || hb::server::forced_logout::is_untouchable(*game, target_h, hb::shared::owner_class::Player))
 		{
 			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found.");
 			return true;

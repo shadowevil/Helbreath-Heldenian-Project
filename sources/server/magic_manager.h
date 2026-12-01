@@ -48,6 +48,7 @@ private:
 	bool player_magic_power(player_cast_context& c);
 	void player_magic_reveal_caster(player_cast_context& c);
 	bool player_magic_civil_rules(player_cast_context& c);
+	bool player_magic_is_immune_target(const player_cast_context& c) const;
 	void player_magic_damage_spot(player_cast_context& c);
 	void player_magic_hp_up_spot(player_cast_context& c);
 	void player_magic_damage_area(player_cast_context& c);

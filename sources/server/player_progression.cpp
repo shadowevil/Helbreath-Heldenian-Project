@@ -1,5 +1,6 @@
 #include "player_progression.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "client.h"
 #include "item_manager.h"
 #include "entity_stream.h"
@@ -489,7 +490,8 @@ void get_exp(CGame& game, int client_h, uint32_t exp, bool is_attacker_own)
 				iH = game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i];
 				if ((game.m_client_list[iH] != 0) && (game.m_client_list[iH]->m_skill_using_status[19] != 1) && (game.m_client_list[iH]->m_hp > 0)) { // Is player alive ??
 					if (game.m_client_list[iH]->m_status.slate_exp)  unit_value *= 3;
-					game.m_client_list[iH]->m_exp_stock += unit_value;
+					// Who may not be touched is paid nothing; the others' shares stay what they are (HH-0465)
+					if (!hb::server::forced_logout::is_untouchable(game, *game.m_client_list[iH])) game.m_client_list[iH]->m_exp_stock += unit_value;
 				}
 			}
 		}
@@ -497,7 +499,7 @@ void get_exp(CGame& game, int client_h, uint32_t exp, bool is_attacker_own)
 	else {
 		if ((game.m_client_list[client_h] != 0) && (game.m_client_list[client_h]->m_skill_using_status[19] != 1) && (game.m_client_list[client_h]->m_hp > 0)) { // Is player alive ??
 			if (game.m_client_list[client_h]->m_status.slate_exp)  exp *= 3;
-			game.m_client_list[client_h]->m_exp_stock += exp;
+			if (!hb::server::forced_logout::is_untouchable(game, *game.m_client_list[client_h])) game.m_client_list[client_h]->m_exp_stock += exp;
 		}
 	}
 }

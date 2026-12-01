@@ -617,9 +617,13 @@ void WarManager::check_commander_construction_point(int client_h)
 	switch (m_game->m_client_list[client_h]->m_crusade_duty) {
 	case 1:
 	case 2:
+	{
+		bool is_kept = false;
 		for(int i = 0; i < MaxClients; i++)
 			if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_crusade_duty == 3) &&
 				(m_game->m_client_list[i]->m_side == m_game->m_client_list[client_h]->m_side)) {
+				// Another commander of the side takes the points; with none they wait until this one may be given them (HH-0465)
+				if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[i])) { is_kept = true; continue; }
 				m_game->m_client_list[i]->m_construction_point += m_game->m_client_list[client_h]->m_construction_point;
 				m_game->m_client_list[i]->m_war_contribution += (m_game->m_client_list[client_h]->m_construction_point / 10);
 
@@ -634,8 +638,9 @@ void WarManager::check_commander_construction_point(int client_h)
 				return;
 			}
 
-		m_game->m_client_list[client_h]->m_construction_point = 0;
+		if (!is_kept) m_game->m_client_list[client_h]->m_construction_point = 0;
 		break;
+	}
 
 	case 3:
 

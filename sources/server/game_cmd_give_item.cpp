@@ -1,5 +1,6 @@
 #include "game_cmd_give_item.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "item_manager.h"
 #include "item.h"
 #include "item/item_enums.h"
@@ -39,7 +40,7 @@ static bool read_give_item_args(CGame* game, int client_h, const char* args, cha
 static int find_give_target(CGame* game, int client_h, const char* name)
 {
 	int target_h = hb::server::admin::find_client_by_name(*game, name);
-	if (target_h == 0)
+	if (target_h == 0 || hb::server::forced_logout::is_untouchable(*game, target_h, hb::shared::owner_class::Player))
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found or offline.");
 		return 0;

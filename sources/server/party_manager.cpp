@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "forced_logout.h"
 #include "party_manager.h"
 #include "packet/shared_packets.h"
 #include "db/text_copy.h"
@@ -329,7 +330,7 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 
 		for(int i = 1; i < MaxClients; i++)
 			if ((m_game->m_client_list[i] != 0) && (hb_stricmp(m_game->m_client_list[i]->m_char_name, member_name) == 0)) {
-				if (m_game->m_client_list[i]->m_appearance.is_walking) {
+				if (m_game->m_client_list[i]->m_appearance.is_walking || hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[i])) {
 					release_join_request(client_h);
 					m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
 					hb::logger::log("Party join rejected (reason 2)");

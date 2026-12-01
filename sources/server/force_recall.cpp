@@ -1,5 +1,6 @@
 #include "force_recall.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "common_types.h"
 #include "net_messages.h"
 #include "magic_types.h"
@@ -158,7 +159,7 @@ void force_recall_process(CGame& game) {
 					|| (memcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "wzdtwr", 6) == 0)
 					|| (memcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "gldhall", 7) == 0))
 				{
-					if (game.m_client_list[i]->m_status.illusion_movement) {
+					if (game.m_client_list[i]->m_status.illusion_movement && !hb::server::forced_logout::is_untouchable(game, *game.m_client_list[i])) {
 						game.m_status_effect_manager->set_illusion_movement_flag(i, hb::shared::owner_class::Player, false);
 						game.m_delay_event_manager->remove_from_delay_event_list(i, hb::shared::owner_class::Player, hb::shared::magic::Confuse);
 						game.m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Confuse, time + 2, i, hb::shared::owner_class::Player, 0, 0, 0, 4, 0, 0);

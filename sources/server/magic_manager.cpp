@@ -1,6 +1,7 @@
 #include "magic_manager.h"
 #include "wire_text.h"
 #include "game.h"
+#include "forced_logout.h"
 #include <algorithm>
 #include <format>
 #include <cstdlib>
@@ -223,6 +224,8 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 	player_magic_reveal_caster(c);
 
 	if (!player_magic_civil_rules(c)) return;
+
+	if (player_magic_is_immune_target(c)) { player_magic_finish(c); return; }
 
 	if (m_game->m_magic_config_list[c.type]->m_delay_time == 0) {
 		switch (m_game->m_magic_config_list[c.type]->m_type) {
@@ -713,6 +716,37 @@ bool MagicManager::player_magic_civil_rules(player_cast_context& c)
 	return true;
 }
 
+/// <summary>Whether the spell acts on the one player on the target tile and that player may not be touched (HH-0465): it is refused like any target the spell cannot take.</summary>
+/// <tags>cast, immunity, buff, heal</tags>
+/// <remarks>Harmful spells and Scan end in the resist checks, healing in effect_hp_up_spot; area spells, Summon and Resurrection test their own targets.</remarks>
+bool MagicManager::player_magic_is_immune_target(const player_cast_context& c) const
+{
+	switch (m_game->m_magic_config_list[c.type]->m_type) {
+	case hb::shared::magic::Polymorph:
+	case hb::shared::magic::Cancellation:
+	case hb::shared::magic::Inhibition:
+	case hb::shared::magic::Protect:
+	case hb::shared::magic::Berserk:
+		break;
+
+	case hb::shared::magic::Invisibility:
+		if (m_game->m_magic_config_list[c.type]->m_value_4 == 1) break;
+		return false; // value 2 reveals an area
+
+	case hb::shared::magic::Poison:
+		if (m_game->m_magic_config_list[c.type]->m_value_4 == 0) break;
+		return false; // value 1 poisons: the resist checks protect the target, the caster is a criminal as ever
+
+	default:
+		return false;
+	}
+
+	short owner_h = 0;
+	char owner_type = 0;
+	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&owner_h, &owner_type, c.dX, c.dY);
+	return hb::server::forced_logout::is_untouchable(*m_game, owner_h, owner_type);
+}
+
 /// <summary>Deals the spell's damage to whoever stands on the target tile, unless it resists the magic.</summary>
 /// <tags>damage</tags>
 void MagicManager::player_magic_damage_spot(player_cast_context& c)
@@ -788,7 +822,6 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 		switch (c.owner_type) {
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
 			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] != 0) { player_magic_finish(c); return false; }
 			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_client_list[c.owner_h]->m_original_type = m_game->m_client_list[c.owner_h]->m_type;
@@ -821,8 +854,6 @@ void MagicManager::player_magic_cancellation(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != 0) && (m_game->m_client_list[c.owner_h]->m_hp > 0)) {
-		if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) return;
-
 		// Removes Invisibility Flag 0x0010
 		m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, false);
 
@@ -1491,7 +1522,6 @@ bool MagicManager::player_magic_inhibition(player_cast_context& c)
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) { player_magic_finish(c); return false; }
-		if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Inhibition] != 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Protect] == 5) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.client_h]->m_side == m_game->m_client_list[c.owner_h]->m_side) { player_magic_finish(c); return false; }
@@ -1970,21 +2000,14 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		if (m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_is_fight_zone) return false;
 
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
-		if ((c.owner_h == 0) || (c.owner_type != hb::shared::owner_class::Player)) return true;
+		if ((c.owner_h == 0) || (c.owner_type != hb::shared::owner_class::Player) ||
+			hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) return true;
 
 		c.followers_num = m_game->m_entity_manager->get_follower_number(c.owner_h, c.owner_type);
 		if (c.followers_num >= (m_game->m_client_list[c.client_h]->m_skill_mastery[4] / 20))
 		{
 			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
 				"You cannot control any more creatures.");
-			return true;
-		}
-
-		c.naming_value = m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_empty_naming_value();
-		if (c.naming_value == -1)
-		{
-			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
-				"The summoning fails - too many creatures in this area.");
 			return true;
 		}
 
@@ -2017,6 +2040,14 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 
 		if (selected_npc_id < 0)
 			return true;
+
+		c.naming_value = m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_empty_naming_value();
+		if (c.naming_value == -1)
+		{
+			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
+				"The summoning fails - too many creatures in this area.");
+			return true;
+		}
 
 		std::memset(c.name, 0, sizeof(c.name));
 		std::snprintf(c.name, sizeof(c.name), "XX%d", c.naming_value);
@@ -2537,8 +2568,6 @@ bool MagicManager::player_magic_poison(player_cast_context& c)
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 
-			if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
-
 			if (m_game->m_client_list[c.owner_h]->m_is_poisoned) {
 				m_game->m_client_list[c.owner_h]->m_is_poisoned = false;
 				m_game->m_status_effect_manager->set_poison_flag(c.owner_h, c.owner_type, false);
@@ -2630,6 +2659,7 @@ bool MagicManager::player_magic_resurrection(player_cast_context& c)
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_is_killed == false) { player_magic_finish(c); return false; }
+		if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
 		m_game->m_client_list[c.owner_h]->m_is_killed = false;
 		m_game->m_client_list[c.owner_h]->m_skill_using_status[19] = false; // Pretend Corpse: death does not end it (HH-0507)
 		health::set(*m_game, health::player(c.owner_h), hb::server::player_stats::get_max_hp(*m_game, c.owner_h) / 2, hp_cause::revive);
@@ -2718,7 +2748,8 @@ bool MagicManager::player_magic_delayed(player_cast_context& c)
 		if (m_game->m_client_list[c.client_h] != 0 && m_game->m_client_list[c.client_h]->m_special_ability_time == 0 &&
 			m_game->m_client_list[c.client_h]->m_is_special_ability_enabled == false) {
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
-			if (c.owner_type == hb::shared::owner_class::Player && m_game->m_client_list[c.owner_h] != 0) {
+			if (c.owner_type == hb::shared::owner_class::Player && m_game->m_client_list[c.owner_h] != 0 &&
+				!hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) {
 				// GM's can ressurect ne1, and players must be on same side to ressurect
 
 				if (m_game->m_client_list[c.owner_h]->m_side != m_game->m_client_list[c.client_h]->m_side) {

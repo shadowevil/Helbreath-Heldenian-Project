@@ -1,6 +1,7 @@
 #include "cmd_set_admin.h"
 #include "server_console.h"
 #include "game.h"
+#include "forced_logout.h"
 #include "operator_store.h"
 #include "admin_level.h"
 #include <cstring>
@@ -117,7 +118,8 @@ static void update_existing_admin(CGame* game, int existingAdminIdx, int admin_l
 	for (int i = 1; i < MaxClients; i++)
 	{
 		if (game->m_client_list[i] != nullptr &&
-			hb_stricmp(game->m_client_list[i]->m_account_name, account_name) == 0)
+			hb_stricmp(game->m_client_list[i]->m_account_name, account_name) == 0 &&
+			!hb::server::forced_logout::is_untouchable(*game, *game->m_client_list[i])) // a body keeps its level; the saved list has the new one
 		{
 			apply_online_admin_level(game, i, admin_level);
 			break;
@@ -151,7 +153,8 @@ static void add_new_admin(CGame* game, int admin_level, const char* char_name, c
 	{
 		if (game->m_client_list[i] != nullptr &&
 			hb_stricmp(game->m_client_list[i]->m_account_name, account_name) == 0 &&
-			hb_stricmp(game->m_client_list[i]->m_char_name, char_name) == 0)
+			hb_stricmp(game->m_client_list[i]->m_char_name, char_name) == 0 &&
+			!hb::server::forced_logout::is_untouchable(*game, *game->m_client_list[i]))
 		{
 			game->m_client_list[i]->m_admin_index = idx;
 			apply_online_admin_level(game, i, admin_level);
