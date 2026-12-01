@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T05:45:39Z",
-  "updated": "2026-12-01T08:13:50Z",
+  "updated": "2026-12-01T08:14:32Z",
   "links": {
     "commits": [],
     "files": [],
@@ -34,15 +34,15 @@
         {
           "id": "S2",
           "title": "Review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T08:13:50Z",
-          "done": null
+          "done": "2026-12-01T08:14:31Z"
         },
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T08:14:32Z",
           "done": null
         },
         {
