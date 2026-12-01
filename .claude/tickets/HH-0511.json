@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:51:33Z",
-  "updated": "2026-12-01T16:41:29Z",
+  "updated": "2026-12-01T17:38:25Z",
   "links": {
     "commits": [
-      "8b136329"
+      "8b136329",
+      "803fa969"
     ],
     "files": [],
     "tickets": [],
@@ -22,7 +23,7 @@
       "HH-0506"
     ]
   },
-  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n\n**Review, 2026-11-30: PASS** (64ec06d5); lows for the next edit: a dead return true after the aimed switch, an extra blank line. The use_item_handler part waits for the user.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending. The use_item_handler part waits for the user's answers.\n\n**User, 2026-11-30 (d-131):** \"Yes\": an item whose use would do nothing stays in the bag. Starts after HH-0567.\n\n**2026-11-30:** the kept item must free the client item use, so the rest of this ticket joins the protocol 7 step (a new value in the set-item-count notice; no size change). Drafted, not compiled.\n\n**Review, 2026-12-01:** PASS (0f09d691; 7764 checks, 0 failed, 74 of 74 mutants). Not applied: it must land with the protocol 7 bump (a protocol 6 client treats the new reply as the old one and cannot use items until a map change), and with HH-0550. An older free-manual fault and a low side effect of a refused scroll are filed apart.\n\n**2026-12-01:** mutants rerun, see HH-0550.\n",
+  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n\n**Review, 2026-11-30: PASS** (64ec06d5); lows for the next edit: a dead return true after the aimed switch, an extra blank line. The use_item_handler part waits for the user.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending. The use_item_handler part waits for the user's answers.\n\n**User, 2026-11-30 (d-131):** \"Yes\": an item whose use would do nothing stays in the bag. Starts after HH-0567.\n\n**2026-11-30:** the kept item must free the client item use, so the rest of this ticket joins the protocol 7 step (a new value in the set-item-count notice; no size change). Drafted, not compiled.\n\n**Review, 2026-12-01:** PASS (0f09d691; 7764 checks, 0 failed, 74 of 74 mutants). Not applied: it must land with the protocol 7 bump (a protocol 6 client treats the new reply as the old one and cannot use items until a map change), and with HH-0550. An older free-manual fault and a low side effect of a refused scroll are filed apart.\n\n**2026-12-01:** mutants rerun, see HH-0550.\n\n**Committed, 2026-11-30 (pm):** 803fa969. Review PASS, last edits re-reviewed. Windows Debug exit 0 (agent's snapshot, local toolset v145); Linux server exit 0 and client exit 0 on this exact text. 7764 checks, 0 failed; mutants 85-158 rerun: 74 of 74 caught. Live check pending. Deploy together with HH-0550.\n",
   "comments": [
     {
       "author": "server",
