@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:32:18Z",
-  "updated": "2026-12-01T06:32:19Z",
+  "updated": "2026-12-01T06:34:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0567"
     ]
   },
-  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n",
+  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n",
   "goals": [
     {
       "id": "G1",

@@ -1,0 +1,58 @@
+{
+  "id": "HH-0582",
+  "summary": "A dynamic object refused for lack of a slot leaves its tile blocked",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:39:58Z",
+  "updated": "2026-12-01T06:41:25Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`add_dynamic_object_list` closes the tile for walking before it finds that every dynamic object slot is taken, and leaves it closed (by reading, HH-0509, 2026-12-01). Flags and minerals share that code.\n\n**Done when:** a refused object leaves the tile as it was; compared with 2.20 and 3.82; reviewed.\n\nSource: HH-0509 report, 2026-12-01.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Restore the tile",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement with HH-0509",
+          "status": "active",
+          "started": "2026-12-01T06:41:25Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
