@@ -87,4 +87,6 @@
 - Date: 2026-11-30.
 - Quote: asked what to do with crafting recipes 22-25, after being told what they make in 3.82: "Add the 4 gems".
 - Decided: Magic Diamond, Ruby, Emerald and Sapphire (3.82 items 1081-1084) exist and are crafted by recipes 22-25 as in 3.82. The rest of crafting stays deferred (d-086).
+- Quote (tooltip, same day): "But what they do needs to be on the item itself not a guess work".
+- Decided: each gem's own tooltip states its effect in plain words with the real numbers of that gem, even where 3.82's tooltip does not.
 - Recorded in: HH-0567.
