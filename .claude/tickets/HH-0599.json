@@ -1,7 +1,7 @@
 {
   "id": "HH-0599",
   "summary": "Dropping a worn item and equipping another crashes the client",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "high",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T14:32:12Z",
-  "updated": "2026-12-01T15:05:23Z",
+  "updated": "2026-12-01T15:38:08Z",
   "links": {
     "commits": [],
     "files": [],
@@ -37,15 +37,15 @@
         {
           "id": "S2",
           "title": "Review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T15:03:29Z",
-          "done": null
+          "done": "2026-12-01T15:38:07Z"
         },
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T15:38:07Z",
           "done": null
         },
         {

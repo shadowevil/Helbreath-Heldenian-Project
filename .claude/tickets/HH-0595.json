@@ -1,7 +1,7 @@
 {
   "id": "HH-0595",
   "summary": "The Hoe's related skill -1 is used as an array index",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T12:53:53Z",
-  "updated": "2026-12-01T12:53:54Z",
+  "updated": "2026-12-01T15:48:37Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,15 +30,15 @@
         {
           "id": "S1",
           "title": "Implement and compare",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T12:53:54Z",
-          "done": null
+          "done": "2026-12-01T15:48:37Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T15:48:37Z",
           "done": null
         },
         {
