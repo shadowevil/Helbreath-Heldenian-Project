@@ -17,4 +17,5 @@
 - Added 2026-12-01: on whether GM command replies count: "Everything that would be sent over the wire should be a cache of localization and a key sent over the wire for the instance for the client to do a look up". Decided: all server text sent over the wire, GM replies included, is a key the client looks up in its cached localization.
 - Added 2026-12-01: "Fallback just showing the key". Decided: a key with no text shows the key itself.
 - Added 2026-12-01: "The only thing that does not need to be in the localization is logging - things that are rendered on screen are required". Decided: everything rendered on screen is localized; only logging is exempt.
+- Added 2026-12-01: "We can use the localization to format chat output and alike systems". Decided: the format of chat lines and similar output is a localization entry; what the player typed fills it as a value.
 - Recorded in: the localization ticket.
