@@ -1,7 +1,7 @@
 {
   "id": "HH-0581",
-  "summary": "Audit: everything that uses or affects damage absorption (80 or 60 cap)",
-  "status": "user_review",
+  "summary": "Absorption: 80 per part, 90 for armour and shield together, at least 1 damage (d-133)",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:32:18Z",
-  "updated": "2026-12-01T06:43:18Z",
+  "updated": "2026-12-01T06:49:27Z",
   "links": {
     "commits": [],
     "files": [
@@ -22,12 +22,12 @@
       "HH-0567"
     ]
   },
-  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n\n**Audit, 2026-12-01:** plan `hh-0581-absorption.md`. Recommended: keep 80 per part, limit armour and shield together to 90, a landed hit does at least 1 (both originals). The PM read the uncapped sum and the floor of 0 in `attack_absorb_player`; the rest is the audit's. Waits for the user's ruling.\n",
+  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n\n**Audit, 2026-12-01:** plan `hh-0581-absorption.md`. Recommended: keep 80 per part, limit armour and shield together to 90, a landed hit does at least 1 (both originals). The PM read the uncapped sum and the floor of 0 in `attack_absorb_player`; the rest is the audit's. Waits for the user's ruling.\n\n**User, 2026-12-01 (d-133):** \"Yes\" to a total of 90 with at least 1 damage per hit; 80 per part stays.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Know what the cap decides",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -46,8 +46,50 @@
         {
           "id": "S3",
           "title": "User ruling",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T06:43:18Z",
+          "done": "2026-12-01T06:49:25Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Build d-133",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement: total 90, minimum 1, tooltips",
+          "status": "active",
+          "started": "2026-12-01T06:49:26Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
           "done": null
         }
       ]

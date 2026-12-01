@@ -16,6 +16,7 @@
 - d-129 3.82's four magic gems (1081-1084) are added. Before changing gems or crafting recipes 22-25.
 - d-131 An item whose use would do nothing stays in the bag. Before changing item consumption.
 - d-132 LLF is dropped. Before changing 290, 291, 292 or level requirements.
+- d-133 Absorption: 80 per body part, 90 for armour and shield together, a landed hit does at least 1. Before changing absorption or damage taken.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -108,3 +109,10 @@
 - Added 2026-11-30, on owned LLF items and the better Golden Axe: "This game does not have players so none issue - and the getting better is fine". No conversion of owned items is needed.
 - PM's reading: 292 Golden Axe (LLF) is removed and becomes 74 Golden Axe (level 60); 291 becomes "Magic Wand (MS30)", level 60 (MS10 40, MS20 50); 290 becomes a Flameberge with +3, level 80 (+1 60, +2 70).
 - Recorded in: HH-0550.
+
+## d-133 Physical absorption: 80 per part, 90 in total, at least 1 damage
+
+- Date: 2026-12-01.
+- Quotes: on 80 or 60 per part: "It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it"; "It ultimately comes down to what makes the most sense." After the audit, to building a total of 90 with at least 1 damage per hit (recommended): "Yes".
+- Decided: each body part stays capped at 80; armour and shield together absorb at most 90; a hit that lands does at least 1 damage. 90 is our own number, taken for what makes sense in play, not from d-055.
+- Recorded in: HH-0581; plan `hh-0581-absorption.md`.
