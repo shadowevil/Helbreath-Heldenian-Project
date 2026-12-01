@@ -11,10 +11,12 @@
 #include "db/world_content.h"
 #include "sha256.h"
 #include "log.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace hb::shared::net;
@@ -186,84 +188,86 @@ void build_magic_manual_index(CGame& game)
 	hb::logger::log("Built magic-to-manual index: {} entries", game.m_magic_to_manual_item.size());
 }
 
+/// <summary>One item's config as it goes over the wire.</summary>
+/// <tags>config, item config</tags>
+static hb::net::PacketItemConfigEntry item_config_entry(const CItem& item)
+{
+	hb::net::PacketItemConfigEntry entry{};
+	const std::string_view name = item.m_name;
+	std::copy_n(name.data(), (std::min)(name.size(), sizeof(entry.name) - 1), entry.name);
+	entry.itemId = item.m_id_num;
+	entry.itemType = item.m_item_type;
+	entry.itemSubType = item.m_item_sub_type;
+	entry.equipPos = item.m_equip_pos;
+	entry.weaponClass = item.m_weapon_class;
+	entry.effectType = item.m_item_effect_type;
+	entry.effectValue1 = item.m_item_effect_value1;
+	entry.effectValue2 = item.m_item_effect_value2;
+	entry.effectValue3 = item.m_item_effect_value3;
+	entry.effectValue4 = item.m_item_effect_value4;
+	entry.effectValue5 = item.m_item_effect_value5;
+	entry.effectValue6 = item.m_item_effect_value6;
+	entry.durability = item.m_durability;
+	entry.specialEffect = item.m_special_effect;
+	entry.sellPrice = item.m_sell_price;
+	entry.weight = item.m_weight;
+	entry.swingSpeed = item.m_swing_speed;
+	entry.levelRequirement = item.m_level_requirement;
+	entry.genderRequirement = item.m_gender_requirement;
+	entry.specialEffectValue1 = item.m_special_effect_value1;
+	entry.specialEffectValue2 = item.m_special_effect_value2;
+	entry.relatedSkill = item.m_related_skill;
+	entry.hideArmor = item.m_hide_armor;
+	entry.isSkirt = item.m_is_skirt;
+	entry.stackable = item.m_stackable;
+	entry.isDyeable = item.m_is_dyeable;
+	entry.armorClass = item.m_armor_class;
+	entry.setId = item.m_set_id;
+	entry.itemColor = item.m_instance.item_color;
+	entry.displayId = item.m_display_id;
+	return entry;
+}
+
+std::vector<std::vector<char>> build_item_config_packets(const CGame& game)
+{
+	std::vector<hb::net::PacketItemConfigEntry> entries;
+	for (int i = 0; i < MaxItemTypes; i++)
+	{
+		if (game.m_item_config_list[i] != nullptr) entries.push_back(item_config_entry(*game.m_item_config_list[i]));
+	}
+
+	constexpr std::size_t header_size = sizeof(hb::net::PacketItemConfigHeader);
+	constexpr std::size_t entry_size = sizeof(hb::net::PacketItemConfigEntry);
+	constexpr std::size_t per_packet = (hb::shared::limits::ConfigPageSize - header_size) / entry_size;
+
+	std::vector<std::vector<char>> packets;
+	for (std::size_t first = 0; first < entries.size(); first += per_packet)
+	{
+		const std::size_t count = (std::min)(per_packet, entries.size() - first);
+		hb::net::PacketItemConfigHeader header{};
+		header.header.msg_id = MsgId::ItemConfigContents;
+		header.header.msg_type = MsgType::Confirm;
+		header.itemCount = static_cast<uint16_t>(count);
+		header.totalItems = static_cast<uint16_t>(entries.size());
+		header.packetIndex = static_cast<uint16_t>(packets.size());
+
+		std::vector<char>& packet = packets.emplace_back(header_size + count * entry_size);
+		std::memcpy(packet.data(), &header, header_size);
+		std::memcpy(packet.data() + header_size, entries.data() + first, count * entry_size);
+	}
+	return packets;
+}
+
 void compute_config_hashes(CGame& game)
 {
 	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
-
 		std::vector<uint8_t> allData;
-		int totalItems = 0;
-		for(int i = 0; i < MaxItemTypes; i++) {
-			if (game.m_item_config_list[i] != 0) totalItems++;
-		}
-
-		int itemsSent = 0;
-		int packetIndex = 0;
-		while (itemsSent < totalItems) {
-			char buf[hb::shared::limits::ConfigPageSize]{};
-			auto* pktHeader = reinterpret_cast<hb::net::PacketItemConfigHeader*>(buf);
-			pktHeader->header.msg_id = MsgId::ItemConfigContents;
-			pktHeader->header.msg_type = MsgType::Confirm;
-			pktHeader->totalItems = static_cast<uint16_t>(totalItems);
-			pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-			auto* entries = reinterpret_cast<hb::net::PacketItemConfigEntry*>(buf + headerSize);
-			uint16_t entriesInPacket = 0;
-			int skipped = 0;
-
-			for(int i = 0; i < MaxItemTypes && entriesInPacket < maxEntriesPerPacket; i++) {
-				if (game.m_item_config_list[i] == 0) continue;
-				if (skipped < itemsSent) { skipped++; continue; }
-
-				const CItem* item = game.m_item_config_list[i];
-				auto& entry = entries[entriesInPacket];
-				entry.itemId = item->m_id_num;
-				std::memset(entry.name, 0, sizeof(entry.name));
-				std::snprintf(entry.name, sizeof(entry.name), "%s", item->m_name);
-				entry.itemType = item->m_item_type;
-				entry.itemSubType = item->m_item_sub_type;
-				entry.equipPos = item->m_equip_pos;
-				entry.weaponClass = item->m_weapon_class;
-				entry.effectType = item->m_item_effect_type;
-				entry.effectValue1 = item->m_item_effect_value1;
-				entry.effectValue2 = item->m_item_effect_value2;
-				entry.effectValue3 = item->m_item_effect_value3;
-				entry.effectValue4 = item->m_item_effect_value4;
-				entry.effectValue5 = item->m_item_effect_value5;
-				entry.effectValue6 = item->m_item_effect_value6;
-				entry.durability = item->m_durability;
-				entry.specialEffect = item->m_special_effect;
-				entry.sellPrice = item->m_sell_price;
-				entry.weight = item->m_weight;
-				entry.swingSpeed = item->m_swing_speed;
-				entry.levelRequirement = item->m_level_requirement;
-				entry.genderRequirement = item->m_gender_requirement;
-				entry.specialEffectValue1 = item->m_special_effect_value1;
-				entry.specialEffectValue2 = item->m_special_effect_value2;
-				entry.relatedSkill = item->m_related_skill;
-				entry.hideArmor = item->m_hide_armor;
-				entry.isSkirt = item->m_is_skirt;
-				entry.stackable = item->m_stackable;
-				entry.isDyeable = item->m_is_dyeable;
-				entry.setId = item->m_set_id;
-				entry.itemColor = item->m_instance.item_color;
-				entry.displayId = item->m_display_id;
-				entriesInPacket++;
-			}
-
-			pktHeader->itemCount = entriesInPacket;
-			size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-			uint16_t len = static_cast<uint16_t>(packetSize);
+		for (const std::vector<char>& packet : build_item_config_packets(game))
+		{
+			const uint16_t len = static_cast<uint16_t>(packet.size());
 			const uint8_t* lenBytes = reinterpret_cast<const uint8_t*>(&len);
-			allData.push_back(lenBytes[0]);
-			allData.push_back(lenBytes[1]);
-			allData.insert(allData.end(), reinterpret_cast<uint8_t*>(buf), reinterpret_cast<uint8_t*>(buf) + packetSize);
-
-			itemsSent += entriesInPacket;
-			packetIndex++;
+			allData.insert(allData.end(), lenBytes, lenBytes + sizeof(len));
+			allData.insert(allData.end(), packet.begin(), packet.end());
 		}
 		game.m_config_hash[0] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}

@@ -347,6 +347,7 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	struct NpcConfig { short npcType = 0; std::string name; bool valid = false; };
 	std::array<NpcConfig, hb::shared::limits::MaxNpcConfigs> m_npc_config_list{};   // indexed by npc_id
 	int m_npc_configs_received = 0;
+	int m_item_configs_received = 0; // entries of the item config send in progress
 	int m_map_configs_received = 0;
 
 	enum class ConfigRetryLevel : uint8_t { None = 0, CacheTried = 1, ServerRequested = 2, Failed = 3 };

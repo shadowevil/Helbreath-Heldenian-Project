@@ -31,6 +31,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -83,6 +84,105 @@ static void restore_loaded_item_durability(CItem& item)
 	item.m_durability += item.m_durability * item.m_instance.special_effect_value2 / 100;
 	if (item.m_durability < 1) item.m_durability = 1;
 	item.m_instance.special_effect_value1 = static_cast<short>(item.m_durability);
+}
+
+/// <summary>Makes the item a stored row describes; null when the item list has no such id.</summary>
+/// <tags>item load, character load</tags>
+template <typename Row>
+static std::unique_ptr<CItem> make_loaded_item(CGame& game, const Row& row)
+{
+	auto item = std::make_unique<CItem>();
+	if (!game.m_item_manager->init_item_attr(item.get(), row.item_id)) return nullptr;
+
+	// no item holds zero units; repair rows saved with count 0 (HH-0284, HH-0298)
+	item->m_instance.count = (row.count == 0) ? 1 : row.count;
+	item->m_instance.touch_effect_type = row.touch_effect_type;
+	item->m_instance.touch_effect_value1 = row.touch_effect_value1;
+	item->m_instance.touch_effect_value2 = row.touch_effect_value2;
+	item->m_instance.touch_effect_value3 = row.touch_effect_value3;
+	item->m_instance.item_color = row.item_color;
+	item->m_instance.special_effect_value1 = row.spec_effect_value1;
+	item->m_instance.special_effect_value2 = row.spec_effect_value2;
+	item->m_instance.special_effect_value3 = row.spec_effect_value3;
+	item->m_instance.cur_durability = static_cast<short>(row.cur_durability);
+	item->load_attributes_from(row);
+
+	restore_loaded_item_durability(*item);
+	game.m_item_manager->adjust_rare_item_value(item.get());
+	restore_merien_upgrade_durability(*item);
+	if (item->m_instance.cur_durability > item->m_durability) item->m_instance.cur_durability = item->m_durability;
+	return item;
+}
+
+/// <summary>Puts a kept item into the first free slot of a list, or onto a stack of the same item.</summary>
+/// <tags>item load, kept items, stack</tags>
+/// <returns>The slot it took, or no slot when there is no room (item is left alone) or a stack took it.</returns>
+static std::optional<std::size_t> place_kept_item(std::span<CItem*> slots, std::unique_ptr<CItem>& item)
+{
+	std::optional<std::size_t> free_slot;
+	for (std::size_t i = 0; i < slots.size(); i++)
+	{
+		if (slots[i] == nullptr)
+		{
+			if (!free_slot) free_slot = i;
+		}
+		else if (item->is_stackable() && slots[i]->m_id_num == item->m_id_num)
+		{
+			slots[i]->m_instance.count += item->m_instance.count;
+			item.reset();
+			return std::nullopt;
+		}
+	}
+	if (free_slot) slots[*free_slot] = item.release();
+	return free_slot;
+}
+
+/// <summary>Returns the kept items that can be loaded and have room, unequipped; numbers the rest for the next save (HH-0538).</summary>
+/// <tags>item load, kept items, character load</tags>
+static void return_kept_items(CGame& game, int client_h)
+{
+	CClient& client = *game.m_client_list[client_h];
+
+	std::vector<item_row> kept;
+	for (item_row& row : client.m_kept_items)
+	{
+		std::unique_ptr<CItem> item = make_loaded_item(game, row);
+		const bool known = item != nullptr;
+		const std::optional<std::size_t> slot = known ? place_kept_item(client.m_item_list, item) : std::nullopt;
+		if (!known || item != nullptr) // no such item, or no room
+		{
+			row.slot = kept_item_first_slot + static_cast<int>(kept.size());
+			kept.push_back(row);
+			continue;
+		}
+		if (!slot) continue;
+		client.m_item_pos_list[*slot].x = static_cast<short>(std::clamp<int>(row.pos_x,
+			hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
+		client.m_item_pos_list[*slot].y = static_cast<short>(std::clamp<int>(row.pos_y,
+			hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
+		game.m_item_manager->check_and_convert_plus_weapon_item(client_h, static_cast<int>(*slot));
+	}
+	client.m_kept_items = std::move(kept);
+
+	std::vector<bank_item_row> kept_bank;
+	for (bank_item_row& row : client.m_kept_bank_items)
+	{
+		std::unique_ptr<CItem> item = make_loaded_item(game, row);
+		if (item != nullptr)
+		{
+			place_kept_item(client.m_item_in_bank_list, item);
+			if (item == nullptr) continue;
+		}
+		row.slot = kept_item_first_slot + static_cast<int>(kept_bank.size());
+		kept_bank.push_back(row);
+	}
+	client.m_kept_bank_items = std::move(kept_bank);
+
+	if (!client.m_kept_items.empty() || !client.m_kept_bank_items.empty())
+	{
+		hb::logger::warn("Character load: '{}' keeps {} bag and {} bank item(s) that cannot be loaded",
+			hb::server::escape_log_text(client.m_char_name), client.m_kept_items.size(), client.m_kept_bank_items.size());
+	}
 }
 
 bool load_player_data_from_db(CGame& game, int client_h)
@@ -234,83 +334,31 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	if (!load_character_items(db, game.m_client_list[client_h]->m_char_name, items)) {
 		return part_failed("items");
 	}
-	for (const auto& item : items) {
-		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxItems) {
-			hb::logger::warn("Character load: '{}' item slot {} (item {}, count {}) is out of range, dropped at the next save",
-				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
+	game.m_client_list[client_h]->m_kept_items.clear();
+	for (const auto& row : items) {
+		std::unique_ptr<CItem> item;
+		if (row.slot >= 0 && row.slot < hb::shared::limits::MaxItems) item = make_loaded_item(game, row);
+		if (item == nullptr) {
+			game.m_client_list[client_h]->m_kept_items.push_back(row);
 			continue;
 		}
-		if (game.m_client_list[client_h]->m_item_list[item.slot] != 0) {
-			delete game.m_client_list[client_h]->m_item_list[item.slot];
-		}
-		game.m_client_list[client_h]->m_item_list[item.slot] = new CItem;
-		if (game.m_item_manager->init_item_attr(game.m_client_list[client_h]->m_item_list[item.slot], item.item_id) == false) {
-			delete game.m_client_list[client_h]->m_item_list[item.slot];
-			game.m_client_list[client_h]->m_item_list[item.slot] = 0;
-			hb::logger::warn("Character load: '{}' item slot {} has no item {} (count {}), dropped at the next save",
-				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
-			continue;
-		}
-		// no item holds zero units; repair rows saved with count 0 (HH-0284, HH-0298)
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.count = (item.count == 0) ? 1 : item.count;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_type = item.touch_effect_type;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value1 = item.touch_effect_value1;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value2 = item.touch_effect_value2;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value3 = item.touch_effect_value3;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.item_color = item.item_color;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.special_effect_value1 = item.spec_effect_value1;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.special_effect_value2 = item.spec_effect_value2;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.special_effect_value3 = item.spec_effect_value3;
-		game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability = (short)item.cur_durability;
-		game.m_client_list[client_h]->m_item_list[item.slot]->load_attributes_from(item);
-
-		restore_loaded_item_durability(*game.m_client_list[client_h]->m_item_list[item.slot]);
-		game.m_item_manager->adjust_rare_item_value(game.m_client_list[client_h]->m_item_list[item.slot]);
-		restore_merien_upgrade_durability(*game.m_client_list[client_h]->m_item_list[item.slot]);
-		if (game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability > game.m_client_list[client_h]->m_item_list[item.slot]->m_durability) {
-			game.m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability = game.m_client_list[client_h]->m_item_list[item.slot]->m_durability;
-		}
-		game.m_item_manager->check_and_convert_plus_weapon_item(client_h, item.slot);
+		game.m_client_list[client_h]->m_item_list[row.slot] = item.release();
+		game.m_item_manager->check_and_convert_plus_weapon_item(client_h, row.slot);
 	}
 
 	std::vector<bank_item_row> bankItems;
 	if (!load_character_bank_items(db, game.m_client_list[client_h]->m_char_name, bankItems)) {
 		return part_failed("bank items");
 	}
-	for (const auto& item : bankItems) {
-		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxBankItems) {
-			hb::logger::warn("Character load: '{}' bank item slot {} (item {}, count {}) is out of range, dropped at the next save",
-				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
+	game.m_client_list[client_h]->m_kept_bank_items.clear();
+	for (const auto& row : bankItems) {
+		std::unique_ptr<CItem> item;
+		if (row.slot >= 0 && row.slot < hb::shared::limits::MaxBankItems) item = make_loaded_item(game, row);
+		if (item == nullptr) {
+			game.m_client_list[client_h]->m_kept_bank_items.push_back(row);
 			continue;
 		}
-		if (game.m_client_list[client_h]->m_item_in_bank_list[item.slot] != 0) {
-			delete game.m_client_list[client_h]->m_item_in_bank_list[item.slot];
-		}
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot] = new CItem;
-		if (game.m_item_manager->init_item_attr(game.m_client_list[client_h]->m_item_in_bank_list[item.slot], item.item_id) == false) {
-			delete game.m_client_list[client_h]->m_item_in_bank_list[item.slot];
-			game.m_client_list[client_h]->m_item_in_bank_list[item.slot] = 0;
-			hb::logger::warn("Character load: '{}' bank item slot {} has no item {} (count {}), dropped at the next save",
-				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
-			continue;
-		}
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.count = (item.count == 0) ? 1 : item.count;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_type = item.touch_effect_type;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value1 = item.touch_effect_value1;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value2 = item.touch_effect_value2;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value3 = item.touch_effect_value3;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.item_color = item.item_color;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.special_effect_value1 = item.spec_effect_value1;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.special_effect_value2 = item.spec_effect_value2;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.special_effect_value3 = item.spec_effect_value3;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability = (short)item.cur_durability;
-		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->load_attributes_from(item);
-		restore_loaded_item_durability(*game.m_client_list[client_h]->m_item_in_bank_list[item.slot]);
-		game.m_item_manager->adjust_rare_item_value(game.m_client_list[client_h]->m_item_in_bank_list[item.slot]);
-		restore_merien_upgrade_durability(*game.m_client_list[client_h]->m_item_in_bank_list[item.slot]);
-		if (game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability > game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability) {
-			game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability = game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability;
-		}
+		game.m_client_list[client_h]->m_item_in_bank_list[row.slot] = item.release();
 	}
 
 	std::vector<indexed_value> equips;
@@ -356,6 +404,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	for(int i = packedIndex; i < hb::shared::limits::MaxBankItems; i++) {
 		game.m_client_list[client_h]->m_item_in_bank_list[i] = 0;
 	}
+
+	return_kept_items(game, client_h);
 
 	for(int i = 0; i < DEF_MAXITEMEQUIPPOS; i++) {
 		game.m_client_list[client_h]->m_item_equipment_status[i] = -1;

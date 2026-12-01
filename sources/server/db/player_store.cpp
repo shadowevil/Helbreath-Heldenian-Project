@@ -328,6 +328,23 @@ bool load_character_state(hb::server::db::player_db* db, std::string_view charac
 	return ok;
 }
 
+/// <summary>The item id a stored row is loaded under: a removed duplicate becomes the id that stayed (HH-0533).</summary>
+/// <tags>item load, removed items</tags>
+static int current_item_id(int item_id)
+{
+	switch (item_id)
+	{
+	case 7: return 6;
+	case 102: return 571;
+	case 711: return 706;
+	case 713: return 708;
+	case 714: return 732;
+	case 729: return 724;
+	case 731: return 726;
+	default: return item_id;
+	}
+}
+
 bool load_character_items(hb::server::db::player_db* db, std::string_view character_name, std::vector<item_row>& outItems)
 {
 	if (db == nullptr)
@@ -359,7 +376,7 @@ bool load_character_items(hb::server::db::player_db* db, std::string_view charac
 		item_row row = {};
 		int col = 0;
 		row.slot = stmt->column_int(col++);
-		row.item_id = stmt->column_int(col++);
+		row.item_id = current_item_id(stmt->column_int(col++));
 		row.count = stmt->column_int64(col++);
 		row.touch_effect_type = stmt->column_int(col++);
 		row.touch_effect_value1 = stmt->column_int(col++);
@@ -417,7 +434,7 @@ bool load_character_bank_items(hb::server::db::player_db* db, std::string_view c
 		bank_item_row row = {};
 		int col = 0;
 		row.slot = stmt->column_int(col++);
-		row.item_id = stmt->column_int(col++);
+		row.item_id = current_item_id(stmt->column_int(col++));
 		row.count = stmt->column_int64(col++);
 		row.touch_effect_type = stmt->column_int(col++);
 		row.touch_effect_value1 = stmt->column_int(col++);
@@ -623,7 +640,7 @@ bool load_equipped_item_appearances(hb::server::db::player_db* db, std::string_v
 		return false;
 	}
 
-	constexpr std::string_view sql = "SELECT item_id, item_color FROM character_items WHERE character_name = ? COLLATE NOCASE AND is_equipped = 1;";
+	constexpr std::string_view sql = "SELECT item_id, item_color FROM character_items WHERE character_name = ? COLLATE NOCASE AND is_equipped = 1 AND slot < ?;";
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 	{
@@ -631,11 +648,12 @@ bool load_equipped_item_appearances(hb::server::db::player_db* db, std::string_v
 	}
 
 	bind_text_ok(*stmt, 1, character_name);
+	if (stmt->bind_int(2, hb::shared::limits::MaxItems) != player_ok) return false;
 	outItems.clear();
 	while (stmt->step() == player_row)
 	{
 		equipped_item item = {};
-		item.item_id = stmt->column_int(0);
+		item.item_id = current_item_id(stmt->column_int(0));
 		item.item_color = stmt->column_int(1);
 		outItems.push_back(item);
 	}
@@ -1459,6 +1477,13 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		}
 	}
 	stmt.reset();
+
+	if (!insert_character_items(db, client->m_char_name, client->m_kept_items)
+		|| !insert_character_bank_items(db, client->m_char_name, client->m_kept_bank_items))
+	{
+		FailAndRollback("kept items");
+		return false;
+	}
 
 	constexpr std::string_view insertPosSql =
 		"INSERT INTO character_item_positions(character_name, slot, pos_x, pos_y)"

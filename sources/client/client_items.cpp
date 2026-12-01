@@ -85,11 +85,10 @@ namespace hb::client
 			item->m_display_id = entry.displayId;
 		}
 
-		int totalLoaded = 0;
-		for (int j = 0; j < 5000; j++) {
-			if (game->m_item_config_list[j] != 0) totalLoaded++;
-		}
-		if (totalLoaded >= totalItems && !LocalCacheManager::get().is_replaying()) {
+		if (pktHeader->packetIndex == 0) game->m_item_configs_received = 0;
+		game->m_item_configs_received += itemCount;
+
+		if (game->m_item_configs_received >= totalItems && !LocalCacheManager::get().is_replaying()) {
 			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Items);
 		}
 

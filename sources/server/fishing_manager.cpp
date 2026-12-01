@@ -112,7 +112,6 @@ int FishingManager::create_fish(char map_index, short sX, short sY, short type, 
 
 			switch (item->m_id_num) {
 			case 101:
-			case 102:
 			case 103:
 			case 570:
 			case 571:

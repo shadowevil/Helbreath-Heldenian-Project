@@ -24,6 +24,8 @@
 #include "server_log_channels.h"
 #include "packet/shared_packets.h"
 #include <chrono>
+#include <cstddef>
+#include <format>
 #include <string>
 #include <cstring>
 #include "force_recall.h"
@@ -45,6 +47,18 @@ namespace sdelay = hb::server::delay_event;
 
 namespace hb::server::init_data
 {
+
+/// <summary>Tells the player, once a login, how many of his stored items the server keeps but cannot load (HH-0538).</summary>
+/// <tags>login, kept items, notice</tags>
+static void send_kept_items_notice(CGame& game, int client_h)
+{
+	const CClient* client = game.m_client_list[client_h];
+	if (client == nullptr || client->m_is_init_data_sent) return;
+	const std::size_t kept = client->m_kept_items.size() + client->m_kept_bank_items.size();
+	if (kept == 0) return;
+	const std::string text = std::format("{} stored item(s) are not available now and are kept safe.", kept);
+	game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, text.c_str());
+}
 
 /// <summary>Caps the init-data refusal warnings a peer can force on the game port.</summary>
 static hb::server::refusal_log_limiter init_data_refusal_log;
@@ -467,6 +481,8 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	game.send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
 
 	hb::server::notice_manager::request_noticement_handler(game, client_h); // send noticement when log in
+
+	send_kept_items_notice(game, client_h);
 
 	game.m_client_list[client_h]->m_is_init_data_sent = true;
 }

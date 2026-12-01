@@ -23,6 +23,7 @@
 #include "direction_helpers.h"
 #include "action/action_state.h"
 #include "entity_stream.h"
+#include "db/player_store.h"
 #include "forced_logout.h"
 using hb::shared::direction::direction;
 using namespace std;
@@ -153,6 +154,8 @@ public:
 	CItem * m_item_list[hb::shared::limits::MaxItems];
 	hb::shared::geometry::GamePoint m_item_pos_list[hb::shared::limits::MaxItems];
 	CItem * m_item_in_bank_list[hb::shared::limits::MaxBankItems];
+	std::vector<item_row> m_kept_items;           // stored bag rows that cannot be loaded, saved back as they are (HH-0538)
+	std::vector<bank_item_row> m_kept_bank_items; // the same for the bank
 	
 	bool  m_is_item_equipped[hb::shared::limits::MaxItems];
 	short m_item_equipment_status[hb::shared::item::DEF_MAXITEMEQUIPPOS];

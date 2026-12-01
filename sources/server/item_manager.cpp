@@ -129,102 +129,19 @@ bool ItemManager::send_client_item_configs(int client_h)
 		return false;
 	}
 
-	// Calculate how many items per packet - keep packets small (~7KB) for reliable delivery
-	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
-	constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
-	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
-
-	int totalItems = 0;
-	for(int i = 0; i < MaxItemTypes; i++) {
-		if (m_game->m_item_config_list[i] != 0) {
-			totalItems++;
-		}
-	}
-
-	int itemsSent = 0;
-	int packetIndex = 0;
-
-	while (itemsSent < totalItems) {
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketItemConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::ItemConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalItems = static_cast<uint16_t>(totalItems);
-		pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-		auto* entries = reinterpret_cast<hb::net::PacketItemConfigEntry*>(G_cData50000 + headerSize);
-
-		uint16_t entriesInPacket = 0;
-		int configIndex = 0;
-		int skipped = 0;
-
-		for(int i = 0; i < MaxItemTypes && entriesInPacket < maxEntriesPerPacket; i++) {
-			if (m_game->m_item_config_list[i] == 0) {
-				continue;
-			}
-
-			if (skipped < itemsSent) {
-				skipped++;
-				continue;
-			}
-
-			const CItem* item = m_game->m_item_config_list[i];
-			auto& entry = entries[entriesInPacket];
-
-			entry.itemId = item->m_id_num;
-			std::memset(entry.name, 0, sizeof(entry.name));
-			std::snprintf(entry.name, sizeof(entry.name), "%s", item->m_name);
-			entry.itemType = item->m_item_type;
-			entry.itemSubType = item->m_item_sub_type;
-			entry.equipPos = item->m_equip_pos;
-			entry.weaponClass = item->m_weapon_class;
-			entry.effectType = item->m_item_effect_type;
-			entry.effectValue1 = item->m_item_effect_value1;
-			entry.effectValue2 = item->m_item_effect_value2;
-			entry.effectValue3 = item->m_item_effect_value3;
-			entry.effectValue4 = item->m_item_effect_value4;
-			entry.effectValue5 = item->m_item_effect_value5;
-			entry.effectValue6 = item->m_item_effect_value6;
-			entry.durability = item->m_durability;
-			entry.specialEffect = item->m_special_effect;
-			entry.sellPrice = item->m_sell_price;
-			entry.weight = item->m_weight;
-			entry.swingSpeed = item->m_swing_speed;
-			entry.levelRequirement = item->m_level_requirement;
-			entry.genderRequirement = item->m_gender_requirement;
-			entry.specialEffectValue1 = item->m_special_effect_value1;
-			entry.specialEffectValue2 = item->m_special_effect_value2;
-			entry.relatedSkill = item->m_related_skill;
-			entry.hideArmor = item->m_hide_armor;
-			entry.isSkirt = item->m_is_skirt;
-			entry.stackable = item->m_stackable;
-			entry.isDyeable = item->m_is_dyeable;
-			entry.armorClass = item->m_armor_class;
-			entry.setId = item->m_set_id;
-			entry.itemColor = item->m_instance.item_color;
-			entry.displayId = item->m_display_id;
-
-			entriesInPacket++;
-		}
-
-		pktHeader->itemCount = entriesInPacket;
-		size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-		int ret = m_game->m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
+	std::vector<std::vector<char>> packets = hb::server::config_distribution::build_item_config_packets(*m_game);
+	for (std::size_t i = 0; i < packets.size(); i++)
+	{
+		int ret = m_game->m_client_list[client_h]->m_socket->send_msg(packets[i].data(), static_cast<int>(packets[i].size()));
 		switch (ret) {
 		case sock::Event::QueueFull:
 		case sock::Event::SocketError:
 		case sock::Event::CriticalError:
 		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send item configs: Client({}) Packet({})", client_h, packetIndex);
+			hb::logger::log("Failed to send item configs: Client({}) Packet({})", client_h, i);
 			m_game->delete_client(client_h, true, true);
 			return false;
 		}
-
-		itemsSent += entriesInPacket;
-		packetIndex++;
 	}
 
 	return true;
@@ -4949,10 +4866,7 @@ bool ItemManager::check_good_item(CItem* item)
 	case 708:
 	case 709:
 	case 710:
-	case 711:
 	case 712:
-	case 713:
-	case 714:
 	case 715:
 
 	case 720:
@@ -4965,9 +4879,7 @@ bool ItemManager::check_good_item(CItem* item)
 	case 726:
 	case 727:
 	case 728:
-	case 729:
 	case 730:
-	case 731:
 	case 732:
 	case 733:
 
@@ -5501,8 +5413,8 @@ bool ItemManager::is_merien_upgradable(const CItem& item, int route)
 		switch (item.m_id_num) {
 		case 621: case 622:
 		case 700: case 701: case 702: case 704: case 706: case 707: case 708:
-		case 710: case 711: case 712: case 713:
-		case 724: case 725: case 726: case 728: case 729: case 730: case 731:
+		case 710: case 712:
+		case 724: case 725: case 726: case 728: case 730:
 			return false;
 		default:
 			return true;
@@ -5909,7 +5821,6 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
 		case 291: // MagicWand(LLF)
 
-		case 714:
 		case 732:
 		case 738:
 		case 746:
@@ -5937,7 +5848,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				return;
 			}
 
-			if (value == 11 && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 714 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 732 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738))
+			if (value == 11 && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 732 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738))
 				replacement_id = 738;
 			if (replacement_id != 0) {
 				replacement = make_upgraded_item(client_h, replacement_id, value + 1);

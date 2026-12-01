@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 #include "appearance.h"
+#include "net_constants.h"
 #include "player_database.h"
 
 /// <summary>An account's row in player.db.</summary>
@@ -171,6 +173,11 @@ struct bank_item_row
 	int secondary_value;
 	int enchant_bonus;
 };
+
+/// <summary>The slot of the first kept row, a stored item that cannot be loaded (HH-0538); no real slot reaches it.</summary>
+/// <tags>kept items, character save</tags>
+constexpr int kept_item_first_slot = 100000;
+static_assert(kept_item_first_slot > hb::shared::limits::MaxItems && kept_item_first_slot > hb::shared::limits::MaxBankItems);
 
 struct indexed_value
 {
