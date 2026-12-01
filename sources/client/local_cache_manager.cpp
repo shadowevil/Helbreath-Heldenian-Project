@@ -122,6 +122,12 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 		return false;
 	}
 
+	// Only the cache whose hash the server was told, of this set
+	if (hdr.configType != static_cast<uint32_t>(type) || hb::client::read_fixed_text(hdr.sha256) != m_state[static_cast<int>(type)].hash) {
+		m_bIsReplaying = false;
+		return false;
+	}
+
 	std::vector<uint8_t> payload(hdr.payloadSize);
 	if (!file.read(reinterpret_cast<char*>(payload.data()), hdr.payloadSize)) {
 		m_bIsReplaying = false;

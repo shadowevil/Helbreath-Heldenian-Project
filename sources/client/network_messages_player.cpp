@@ -1,4 +1,5 @@
-﻿#include "game.h"
+﻿#include "config_sync.h"
+#include "game.h"
 #include "fixed_text.h"
 #include "screen_on_game.h"
 #include "game_mode_manager.h"
@@ -187,6 +188,7 @@ namespace NetworkMessageHandlers {
 			hb::client::write_fixed_text(req.colorPaletteConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::ColorPalette));
 			hb::client::write_fixed_text(req.attributeTypeConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes));
 			game->send_game_packet(req);
+			hb::client::begin_config_wait(game);
 			hb::client::change_game_mode(game, GameMode::WaitingInitData);
 		}
 			break;

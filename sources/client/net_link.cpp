@@ -11,11 +11,13 @@
 #include "window.h"
 #include "net_constants.h"
 #include "log.h"
+#include <atomic>
 #include <chrono>
 #include <exception>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <optional>
 #include <utility>
 
 namespace hb::client
@@ -49,6 +51,7 @@ struct net_link_queue
 	std::deque<net_event> events;
 	std::size_t packet_count = 0;              // packets in events; other events are not bounded
 	std::shared_ptr<net_connection> paused;    // stopped reading because the queue was full
+	std::atomic<uint64_t> last_read{ 0 };      // the reading connection's generation (high half) and GameClock ms (low half); not under the mutex
 
 	void push_event(net_event&& event)
 	{
@@ -198,6 +201,7 @@ private:
 			return;
 		}
 
+		note_read();
 		uint16_t total_size = 0;
 		std::memcpy(&total_size, m_header.data() + 1, sizeof(total_size));
 		if (total_size < frame_header_size || total_size - frame_header_size > hb::shared::limits::MsgBufferSize)
@@ -212,19 +216,33 @@ private:
 			return;
 		}
 
-		asio::async_read(m_socket, asio::buffer(m_body.data(), body_size),
-			[self = shared_from_this(), body_size](const asio::error_code& body_ec, std::size_t)
+		read_body(body_size, 0);
+	}
+
+	/// <summary>Reads the rest of a body in the parts it arrives in, so that a slow message counts as progress while it comes.</summary>
+	/// <tags>network, partial read, progress</tags>
+	void read_body(std::size_t body_size, std::size_t received)
+	{
+		m_socket.async_read_some(asio::buffer(m_body.data() + received, body_size - received),
+			[self = shared_from_this(), body_size, received](const asio::error_code& ec, std::size_t size)
 			{
-				self->on_body(body_ec, body_size);
+				self->on_body(ec, body_size, received + size);
 			});
 	}
 
-	void on_body(const asio::error_code& ec, std::size_t body_size)
+	void on_body(const asio::error_code& ec, std::size_t body_size, std::size_t received)
 	{
 		if (m_closing) return;
 		if (ec)
 		{
 			fail(read_error_code(ec), ec);
+			return;
+		}
+
+		note_read();
+		if (received < body_size)
+		{
+			read_body(body_size, received);
 			return;
 		}
 
@@ -243,6 +261,13 @@ private:
 		{
 			m_read_paused = true;   // the main thread posts resume_read once it has drained the queue
 		}
+	}
+
+	/// <summary>Stamps that bytes have just arrived, for the main thread's waits.</summary>
+	/// <tags>network, progress, timeout</tags>
+	void note_read()
+	{
+		m_queue->last_read.store((static_cast<uint64_t>(m_generation) << 32) | GameClock::get_time_ms(), std::memory_order_relaxed);
 	}
 
 	/// <summary>Writes every queued frame in one gathered write, or finishes the close when nothing is left.</summary>
@@ -420,6 +445,19 @@ bool net_link::pop(net_event& out)
 
 	if (found && out.type == net_event::kind::connected) m_connected = true;
 	return found;
+}
+
+bool net_link::has_queued_events() const
+{
+	std::lock_guard lock(m_queue->mutex);
+	return !m_queue->events.empty();
+}
+
+std::optional<uint32_t> net_link::last_read_ms() const
+{
+	const uint64_t stamp = m_queue->last_read.load(std::memory_order_relaxed);
+	if (!m_open || static_cast<uint32_t>(stamp >> 32) != m_generation) return std::nullopt;
+	return static_cast<uint32_t>(stamp);
 }
 
 /// <summary>Frees the old connection's queued events, which will never be dispatched.</summary>

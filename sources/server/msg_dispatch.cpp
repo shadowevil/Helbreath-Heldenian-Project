@@ -77,7 +77,8 @@ static void handle_request_config_data(CGame& game, int client_h, char* data, si
 {
 	const auto* reqPkt = game.packet_or_refuse<hb::net::PacketRequestConfigData>(client_h, data, msg_size);
 	if (!reqPkt) return;
-	if (time - game.m_client_list[client_h]->m_last_config_request_time < 30000) return;
+	const uint32_t last_request = game.m_client_list[client_h]->m_last_config_request_time;
+	if (last_request != 0 && time - last_request < 30000) return;   // 0: none yet, also on a server up for less than 30 s
 	game.m_client_list[client_h]->m_last_config_request_time = time;
 	if (reqPkt->requestItems)   game.m_item_manager->send_client_item_configs(client_h);
 	if (reqPkt->requestMagic)   game.m_magic_manager->send_client_magic_configs(client_h);

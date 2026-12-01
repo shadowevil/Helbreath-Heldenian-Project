@@ -1,6 +1,6 @@
 #include "client_npc_config.h"
+#include "config_sync.h"
 #include "game.h"
-#include "local_cache_manager.h"
 #include "packet/shared_packets.h"
 
 #include <cstddef>
@@ -10,8 +10,6 @@ namespace hb::client
 {
 	bool cache_process_npc_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::Npcs, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
 
@@ -42,12 +40,7 @@ namespace hb::client
 
 		}
 
-		if (pktHeader->packetIndex == 0) game->m_npc_configs_received = 0;
-		game->m_npc_configs_received += npcCount;
-
-		if (game->m_npc_configs_received >= totalNpcs && !LocalCacheManager::get().is_replaying()) {
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Npcs);
-		}
+		hb::client::record_config_page(game, ConfigCacheType::Npcs, { pktHeader->packetIndex, npcCount, totalNpcs }, data, msg_size);
 
 		return true;
 	}

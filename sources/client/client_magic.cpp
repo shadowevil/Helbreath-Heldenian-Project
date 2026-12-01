@@ -1,6 +1,6 @@
 #include "client_magic.h"
+#include "config_sync.h"
 #include "game.h"
-#include "local_cache_manager.h"
 #include "magic.h"
 #include "packet/shared_packets.h"
 
@@ -12,8 +12,6 @@ namespace hb::client
 {
 	bool cache_process_magic_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::Magic, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
 
@@ -57,13 +55,7 @@ namespace hb::client
 			magic->m_dynamic_radius = entry.dynamicRadius;
 		}
 
-		int totalLoaded = 0;
-		for (int j = 0; j < hb::shared::limits::MaxMagicType; j++) {
-			if (game->m_magic_cfg_list[j] != 0) totalLoaded++;
-		}
-		if (totalLoaded >= totalMagics && !LocalCacheManager::get().is_replaying()) {
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Magic);
-		}
+		hb::client::record_config_page(game, ConfigCacheType::Magic, { pktHeader->packetIndex, magicCount, totalMagics }, data, msg_size);
 
 		return true;
 	}

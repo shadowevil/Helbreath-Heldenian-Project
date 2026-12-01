@@ -1,8 +1,8 @@
 #include "client_skills.h"
+#include "config_sync.h"
 #include "game.h"
 #include "event_list_manager.h"
 #include "lan_eng.h"
-#include "local_cache_manager.h"
 #include "packet/shared_packets.h"
 #include "screen_on_game.h"
 #include "skill.h"
@@ -16,8 +16,6 @@ namespace hb::client
 {
 	bool cache_process_skill_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::Skills, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
 
@@ -56,13 +54,7 @@ namespace hb::client
 			skill->m_level = static_cast<int>(game->m_player->m_skill_mastery[skillId]);
 		}
 
-		int totalLoaded = 0;
-		for (int j = 0; j < hb::shared::limits::MaxSkillType; j++) {
-			if (game->m_skill_cfg_list[j] != 0) totalLoaded++;
-		}
-		if (totalLoaded >= totalSkills && !LocalCacheManager::get().is_replaying()) {
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Skills);
-		}
+		hb::client::record_config_page(game, ConfigCacheType::Skills, { pktHeader->packetIndex, skillCount, totalSkills }, data, msg_size);
 
 		return true;
 	}

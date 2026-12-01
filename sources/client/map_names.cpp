@@ -1,8 +1,8 @@
 #include "map_names.h"
 #include "fixed_text.h"
+#include "config_sync.h"
 #include "game.h"
 #include "lan_eng.h"
-#include "local_cache_manager.h"
 #include "packet/shared_packets.h"
 
 #include <algorithm>
@@ -136,8 +136,6 @@ namespace hb::client::map_names
 
 	bool cache_process_map_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::Maps, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
 
@@ -164,12 +162,7 @@ namespace hb::client::map_names
 			}
 		}
 
-		if (pktHeader->packetIndex == 0) game->m_map_configs_received = 0;
-		game->m_map_configs_received += mapCount;
-
-		if (game->m_map_configs_received >= totalMaps && !LocalCacheManager::get().is_replaying()) {
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Maps);
-		}
+		hb::client::record_config_page(game, ConfigCacheType::Maps, { pktHeader->packetIndex, mapCount, totalMaps }, data, msg_size);
 
 		return true;
 	}

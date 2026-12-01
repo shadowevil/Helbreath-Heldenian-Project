@@ -52,7 +52,8 @@ bool SkillManager::send_client_skill_configs(int client_h)
 	int skillsSent = 0;
 	int packetIndex = 0;
 
-	while (skillsSent < totalSkills) {
+	do
+	{
 		std::memset(G_cData50000, 0, sizeof(G_cData50000));
 
 		auto* pktHeader = reinterpret_cast<hb::net::PacketSkillConfigHeader*>(G_cData50000);
@@ -104,7 +105,7 @@ bool SkillManager::send_client_skill_configs(int client_h)
 
 		skillsSent += entriesInPacket;
 		packetIndex++;
-	}
+	} while (skillsSent < totalSkills);
 
 	return true;
 }

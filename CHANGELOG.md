@@ -759,3 +759,7 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Commands: createitem and giveitem take an optional +N (HH-0550).
 - Server: a stored item with a +N above its limit is kept and the log names the reason (HH-0550).
 - Network: protocol version 7; client and server must both be rebuilt (HH-0511, HH-0550).
+- Login: the world opens only when every page of every config set has arrived; a set without rows is one empty page (HH-0566).
+- Client: config sets are cleared at each login, and a cached set loads only if it is complete and has the hash the server was told (HH-0566).
+- Client: the login wait ends only after 10 s without any byte from the server; large or slow messages, and stalls of the client, no longer cut the player (HH-0566).
+- Server: balance, palette and attribute-type hashes match the client's cache, so they are no longer sent at every login; a first config request in the server's first 30 s is answered; a failed balance send disconnects (HH-0566).

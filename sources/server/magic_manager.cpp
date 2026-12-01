@@ -76,7 +76,8 @@ bool MagicManager::send_client_magic_configs(int client_h)
 	int magicsSent = 0;
 	int packetIndex = 0;
 
-	while (magicsSent < totalMagics) {
+	do
+	{
 		std::memset(G_cData50000, 0, sizeof(G_cData50000));
 
 		auto* pktHeader = reinterpret_cast<hb::net::PacketMagicConfigHeader*>(G_cData50000);
@@ -135,7 +136,7 @@ bool MagicManager::send_client_magic_configs(int client_h)
 
 		magicsSent += entriesInPacket;
 		packetIndex++;
-	}
+	} while (magicsSent < totalMagics);
 
 	return true;
 }

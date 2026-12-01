@@ -515,30 +515,28 @@ namespace NetworkMessageHandlers
 			hb::client::config_reload_handler(game, data, msg_size);
 			break;
 		case MsgId::ItemConfigContents:
-			hb::client::item_config_handler(game, data, msg_size);
+			hb::client::config_page_handler(game, ConfigCacheType::Items, data, msg_size);
 			break;
 		case MsgId::MagicConfigContents:
-			hb::client::magic_config_handler(game, data, msg_size);
+			hb::client::config_page_handler(game, ConfigCacheType::Magic, data, msg_size);
 			break;
 		case MsgId::SkillConfigContents:
-			hb::client::skill_config_handler(game, data, msg_size);
+			hb::client::config_page_handler(game, ConfigCacheType::Skills, data, msg_size);
 			break;
 		case MsgId::NpcConfigContents:
-			hb::client::npc_config_handler(game, data, msg_size);
+			hb::client::config_page_handler(game, ConfigCacheType::Npcs, data, msg_size);
 			break;
 		case MsgId::MapConfigContents:
-			hb::client::map_config_handler(game, data, msg_size);
+			hb::client::config_page_handler(game, ConfigCacheType::Maps, data, msg_size);
 			break;
 		case MsgId::BalanceConfigContents:
-			hb::client::cache_process_balance_config(game, data, msg_size);
-			hb::client::check_configs_ready_and_enter_game(game);
+			hb::client::config_page_handler(game, ConfigCacheType::BalanceConfig, data, msg_size);
 			break;
 		case MsgId::ColorPaletteConfigContents:
-			hb::client::color_palette_config_handler(game, data, msg_size);
+			hb::client::config_page_handler(game, ConfigCacheType::ColorPalette, data, msg_size);
 			break;
 		case MsgId::AttributeTypeConfigContents:
-			hb::client::cache_process_attribute_types(game, data, msg_size);
-			hb::client::check_configs_ready_and_enter_game(game);
+			hb::client::config_page_handler(game, ConfigCacheType::AttributeTypes, data, msg_size);
 			break;
 		case MsgId::ResponseInitPlayer:
 			NetworkMessageHandlers::init_player_response_handler(game, data, msg_size);

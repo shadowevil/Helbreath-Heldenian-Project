@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -90,6 +91,15 @@ public:
 
 	/// <summary>Takes the next event of the current connection; returns false when there is none.</summary>
 	bool pop(net_event& out);
+
+	/// <summary>Returns whether an event is still waiting to be popped.</summary>
+	/// <tags>network, packet queue</tags>
+	bool has_queued_events() const;
+
+	/// <summary>Returns when the current connection last read bytes, in GameClock ms, the parts of an unfinished message included; nothing before its first byte.</summary>
+	/// <tags>network, progress, timeout</tags>
+	/// <remarks>Stamped by the network thread: read GameClock after this, not before, or the stamp can be the later of the two.</remarks>
+	std::optional<uint32_t> last_read_ms() const;
 
 private:
 	friend class net_service;

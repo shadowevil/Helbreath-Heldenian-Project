@@ -13,11 +13,18 @@ namespace hb::client
 	class color_palette
 	{
 	public:
-		/// <summary>Gives an id its colour. An id once set stays present; nothing clears one (HH-0457).</summary>
+		/// <summary>Gives an id its colour. An id once set stays present until the next login's clear() (HH-0457, HH-0566).</summary>
 		/// <tags>color palette, config, reload</tags>
 		void set(uint8_t id, const hb::shared::render::Color& color)
 		{
 			m_colors[id] = color;
+		}
+
+		/// <summary>Drops every colour; a login does this before the server's palette arrives.</summary>
+		/// <tags>color palette, config, login</tags>
+		void clear()
+		{
+			m_colors.fill(std::nullopt);
 		}
 
 		/// <summary>Returns the colour of an id, or nothing for id 0 (no colouring) and for an id the server sent no colour for.</summary>

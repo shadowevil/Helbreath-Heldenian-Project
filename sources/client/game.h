@@ -39,6 +39,7 @@
 #include "asio_socket.h"
 #include "net_link.h"
 #include "sprite_id.h"
+#include "config_sync.h"
 #include "cursor_art.h"
 #include "misc.h"
 #include "primitive_types.h"
@@ -335,17 +336,13 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
 
 	hb::client::color_palette m_color_palette;
-	bool m_color_palette_loaded = false;
 
 	uint8_t m_prefix_multiplier[16]{};
 	uint8_t m_secondary_multiplier[16]{};
-	bool m_attribute_types_loaded = false;
 
 	struct NpcConfig { short npcType = 0; std::string name; bool valid = false; };
 	std::array<NpcConfig, hb::shared::limits::MaxNpcConfigs> m_npc_config_list{};   // indexed by npc_id
-	int m_npc_configs_received = 0;
-	int m_item_configs_received = 0; // entries of the item config send in progress
-	int m_map_configs_received = 0;
+	hb::client::config_progress m_config_progress;   // what has arrived of each config set since the login
 
 	enum class ConfigRetryLevel : uint8_t { None = 0, CacheTried = 1, ServerRequested = 2, Failed = 3 };
 	ConfigRetryLevel m_config_retry[5]{};  // indexed by ConfigCacheType (Items=0, Magic=1, Skills=2, Npcs=3, Maps=4)

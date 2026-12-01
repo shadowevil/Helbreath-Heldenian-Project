@@ -16,8 +16,12 @@
 #include "overlay_connection_lost.h"
 #include "screen_on_game.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <optional>
 
 using namespace hb::shared::net;
 
@@ -30,17 +34,13 @@ namespace hb::client
 		const char* payload = data + sizeof(hb::net::PacketHeader);
 		uint32_t payload_size = msg_size - sizeof(hb::net::PacketHeader);
 
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::BalanceConfig, data, msg_size);
-		if (!LocalCacheManager::get().is_replaying())
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::BalanceConfig);
-
-		game->m_formula_engine.clear();
 		if (!game->m_formula_engine.deserialize(reinterpret_cast<const uint8_t*>(payload), payload_size))
 		{
 			hb::logger::warn<hb::log_channel::network>("Failed to deserialize balance config");
 			return false;
 		}
 
+		record_config_page(game, ConfigCacheType::BalanceConfig, { 0, 1, 1 }, data, msg_size);
 		hb::logger::log<hb::log_channel::network>("Balance config loaded ({} bytes, {} formulas)",
 			payload_size, game->m_formula_engine.formula_count());
 
@@ -49,8 +49,6 @@ namespace hb::client
 
 	bool cache_process_color_palette(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::ColorPalette, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketColorPaletteConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketColorPaletteConfigEntry);
 
@@ -70,16 +68,7 @@ namespace hb::client
 			game->m_color_palette.set(id, hb::shared::render::Color(entries[i].r, entries[i].g, entries[i].b));
 		}
 
-		// The server fills each packet but the last to its config page (hb::shared::limits::ConfigPageSize)
-		constexpr size_t config_page_size = hb::shared::limits::ConfigPageSize;
-		size_t entriesProcessed = pktHeader->packetIndex * ((config_page_size - headerSize) / entrySize) + colorCount;
-
-		if (entriesProcessed >= totalColors && !LocalCacheManager::get().is_replaying())
-		{
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::ColorPalette);
-		}
-
-		game->m_color_palette_loaded = true;
+		record_config_page(game, ConfigCacheType::ColorPalette, { pktHeader->packetIndex, colorCount, totalColors }, data, msg_size);
 		hb::logger::log<hb::log_channel::network>("Color palette loaded ({} entries in packet, {} total)", colorCount, totalColors);
 
 		return true;
@@ -87,8 +76,6 @@ namespace hb::client
 
 	bool cache_process_attribute_types(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::AttributeTypes, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketAttributeTypeConfigHeader);
 
 		if (msg_size < headerSize) return false;
@@ -96,6 +83,9 @@ namespace hb::client
 		const auto* pktHeader = reinterpret_cast<const hb::net::PacketAttributeTypeConfigHeader*>(data);
 		uint16_t entryCount = pktHeader->entryCount;
 		uint8_t entryType = pktHeader->entryType;
+
+		// One packet holds a whole half
+		if (entryCount != pktHeader->totalEntries) return false;
 
 		if (entryType == 0)
 		{
@@ -122,42 +112,51 @@ namespace hb::client
 			}
 		}
 
-		if (!LocalCacheManager::get().is_replaying())
-		{
-			// The prefix and secondary types arrive as separate packets; the cache is finalized after the secondary one
-			if (entryType == 1)
-				LocalCacheManager::get().finalize_and_save(ConfigCacheType::AttributeTypes);
-		}
-
-		game->m_attribute_types_loaded = true;
+		// The prefix and secondary types each come as one packet, in that order, both with packetIndex 0;
+		// a half without rows is an empty packet
+		record_config_page(game, ConfigCacheType::AttributeTypes, { entryType, 1, 2 }, data, msg_size);
 		hb::logger::log<hb::log_channel::network>("Attribute types loaded (type={}, {} entries)", entryType, entryCount);
 
 		return true;
 	}
 
+	void record_config_page(CGame* game, ConfigCacheType type, const config_page& page, const char* data, uint32_t msg_size)
+	{
+		auto& cache = LocalCacheManager::get();
+		auto& set = game->m_config_progress.of(type);
+		if (page.index == 0)
+		{
+			cache.reset_accumulator(type);
+			set.next_page = 0;
+			set.received = 0;
+		}
+		else if (page.index != set.next_page)
+		{
+			set.next_page = 0;   // only a new send, from its first page, can complete the set
+			return;
+		}
+
+		cache.accumulate_packet(type, data, msg_size);
+		set.next_page++;
+		set.received += page.count;
+		if (set.received < page.total) return;
+
+		set.complete = true;
+		set.next_page = 0;
+		cache.finalize_and_save(type);
+	}
+
+	void begin_config_wait(CGame* game)
+	{
+		game->m_config_progress = {};
+		game->m_config_progress.last_wait_check_ms = GameClock::get_time_ms();
+		game->m_config_request_time = game->m_config_progress.last_wait_check_ms;
+	}
+
 	bool ensure_config_loaded(CGame* game, ConfigCacheType config)
 	{
 		const int type = static_cast<int>(config);
-		bool loaded = false;
-		switch (type) {
-		case 0: // Items
-			for (int i = 1; i < 5000; i++) { if (game->m_item_config_list[i]) { loaded = true; break; } }
-			break;
-		case 1: // Magic
-			for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (game->m_magic_cfg_list[i]) { loaded = true; break; } }
-			break;
-		case 2: // Skills
-			for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) { if (game->m_skill_cfg_list[i]) { loaded = true; break; } }
-			break;
-		case 3: // Npcs
-			for (int i = 0; i < hb::shared::limits::MaxNpcConfigs; i++) { if (game->m_npc_config_list[i].valid) { loaded = true; break; } }
-			break;
-		case 4: // Maps
-			loaded = !game->m_map_display_names.empty();
-			break;
-		}
-
-		if (loaded) {
+		if (game->m_config_progress.of(config).complete) {
 			game->m_config_retry[type] = CGame::ConfigRetryLevel::None;
 			return true;
 		}
@@ -189,41 +188,35 @@ namespace hb::client
 		return false;
 	}
 
+	using config_processor = bool (*)(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>The function that reads a page of each config set, indexed by ConfigCacheType.</summary>
+	/// <tags>config, cache replay</tags>
+	static constexpr std::array<config_processor, static_cast<std::size_t>(ConfigCacheType::COUNT)> config_processors
+	{
+		cache_process_item_config, cache_process_magic_config, cache_process_skill_config, cache_process_npc_config,
+		map_names::cache_process_map_config, cache_process_balance_config, cache_process_color_palette, cache_process_attribute_types
+	};
+
+	/// <summary>Reads a config set back from its local cache; returns whether every page of it was there.</summary>
+	/// <tags>config, cache replay</tags>
+	static bool replay_config_set(CGame* game, ConfigCacheType type)
+	{
+		struct replay_context { CGame* game; config_processor process; };
+		replay_context context{ game, config_processors[static_cast<std::size_t>(type)] };
+		game->m_config_progress.of(type) = {};
+		const bool replayed = LocalCacheManager::get().replay_from_cache(type, [](char* data, uint32_t size, void* ctx)
+		{
+			auto* replay = static_cast<replay_context*>(ctx);
+			return replay->process(replay->game, data, size);
+		}, &context);
+		if (!replayed) game->m_config_progress.of(type) = {};
+		return game->m_config_progress.of(type).complete;
+	}
+
 	bool try_replay_cache_for_config(CGame* game, int type)
 	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-
-		ConfigCacheType cacheType = static_cast<ConfigCacheType>(type);
-
-		switch (type) {
-		case 0:
-			return LocalCacheManager::get().replay_from_cache(cacheType,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_item_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-		case 1:
-			return LocalCacheManager::get().replay_from_cache(cacheType,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_magic_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-		case 2:
-			return LocalCacheManager::get().replay_from_cache(cacheType,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_skill_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-		case 3:
-			return LocalCacheManager::get().replay_from_cache(cacheType,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_npc_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-		case 4:
-			return LocalCacheManager::get().replay_from_cache(cacheType,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::map_names::cache_process_map_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-		}
-		return false;
+		return replay_config_set(game, static_cast<ConfigCacheType>(type));
 	}
 
 	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs, bool maps, bool balance, bool color_palette, bool attribute_types)
@@ -248,14 +241,7 @@ namespace hb::client
 
 		game->m_config_request_time = GameClock::get_time_ms(); // configs still arrive: the wait starts over
 
-		bool has_items = false, has_magic = false, has_skills = false, has_npcs = false;
-		for (int i = 1; i < 5000; i++) { if (game->m_item_config_list[i]) { has_items = true; break; } }
-		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (game->m_magic_cfg_list[i]) { has_magic = true; break; } }
-		for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) { if (game->m_skill_cfg_list[i]) { has_skills = true; break; } }
-		for (int i = 0; i < hb::shared::limits::MaxNpcConfigs; i++) { if (game->m_npc_config_list[i].valid) { has_npcs = true; break; } }
-		bool has_maps = !game->m_map_display_names.empty();
-
-		if (has_items && has_magic && has_skills && has_npcs && has_maps) {
+		if (std::ranges::all_of(game->m_config_progress.sets, &config_progress::set_progress::complete)) {
 			game->m_configs_ready = true;
 			if (game->m_init_data_ready) {
 				GameModeManager::clear_overlay();
@@ -265,9 +251,23 @@ namespace hb::client
 
 	void check_config_wait(CGame* game)
 	{
-		if (game->m_configs_ready || game->m_config_request_time == 0) return;
+		if ((game->m_configs_ready && game->m_init_data_ready) || game->m_config_request_time == 0) return;
+
+		// A main thread that did not run could not dispatch what the server sent, so that time is no wait for the server
+		constexpr uint32_t stall_ms = 1000;
+		const std::optional<uint32_t> last_read = game->game_link().last_read_ms();   // before now: a later stamp would wrap the difference
+		const uint32_t now = GameClock::get_time_ms();
+		const bool stalled = now - game->m_config_progress.last_wait_check_ms > stall_ms;
+		game->m_config_progress.last_wait_check_ms = now;
+		if (stalled || game->game_link().has_queued_events()) {
+			game->m_config_request_time = now;
+			return;
+		}
+
+		if (last_read && now - *last_read < now - game->m_config_request_time) game->m_config_request_time = *last_read;
+
 		if (GameModeManager::is_transitioning()) return; // an overlay opened now would outlive the screen being left
-		if (GameClock::get_time_ms() - game->m_config_request_time <= CGame::CONFIG_REQUEST_TIMEOUT_MS) return;
+		if (now - game->m_config_request_time <= CGame::CONFIG_REQUEST_TIMEOUT_MS) return;
 
 		game->m_config_request_time = 0;
 		if (GameModeManager::overlay_is<Overlay_ConnectionLost>()) return;
@@ -275,238 +275,33 @@ namespace hb::client
 		hb::client::change_game_mode(game, GameMode::ConnectionLost);
 	}
 
-	/// <summary>Replays the cached item configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
+	/// <summary>Replays a config set the server calls valid; returns whether it must be asked of the server.</summary>
 	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_items(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
+	static bool replay_or_need(CGame* game, ConfigCacheType type, bool cache_valid)
 	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_items = false;
-		if (cachePkt->itemCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Items,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_item_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_items = false;
-			if (replay_ok) {
-				for (int i = 1; i < 5000; i++) { if (game->m_item_config_list[i]) { has_items = true; break; } }
-			}
-			if (replay_ok && has_items) {
-				game->m_config_retry[0] = CGame::ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Items);
-				game->m_config_retry[0] = CGame::ConfigRetryLevel::ServerRequested;
-				need_items = true;
-			}
+		const bool loaded = cache_valid && replay_config_set(game, type);
+
+		const auto index = static_cast<std::size_t>(type);
+		if (index < std::size(game->m_config_retry)) {
+			game->m_config_retry[index] = loaded ? CGame::ConfigRetryLevel::None : CGame::ConfigRetryLevel::ServerRequested;
 		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Items);
-			game->m_config_retry[0] = CGame::ConfigRetryLevel::ServerRequested;
-			need_items = true;
-		}
-		return need_items;
+		return !loaded;
 	}
 
-	/// <summary>Replays the cached magic configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_magic(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
+	/// <summary>Drops every config set left from a previous login.</summary>
+	/// <tags>config, login, relogin</tags>
+	static void clear_config_sets(CGame* game)
 	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_magic = false;
-		if (cachePkt->magicCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Magic,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_magic_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_magic = false;
-			if (replay_ok) {
-				for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (game->m_magic_cfg_list[i]) { has_magic = true; break; } }
-			}
-			if (replay_ok && has_magic) {
-				game->m_config_retry[1] = CGame::ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Magic);
-				game->m_config_retry[1] = CGame::ConfigRetryLevel::ServerRequested;
-				need_magic = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Magic);
-			game->m_config_retry[1] = CGame::ConfigRetryLevel::ServerRequested;
-			need_magic = true;
-		}
-		return need_magic;
-	}
-
-	/// <summary>Replays the cached skill configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_skills(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
-	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_skills = false;
-		if (cachePkt->skillCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Skills,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_skill_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_skills = false;
-			if (replay_ok) {
-				for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) { if (game->m_skill_cfg_list[i]) { has_skills = true; break; } }
-			}
-			if (replay_ok && has_skills) {
-				game->m_config_retry[2] = CGame::ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Skills);
-				game->m_config_retry[2] = CGame::ConfigRetryLevel::ServerRequested;
-				need_skills = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Skills);
-			game->m_config_retry[2] = CGame::ConfigRetryLevel::ServerRequested;
-			need_skills = true;
-		}
-		return need_skills;
-	}
-
-	/// <summary>Replays the cached npc configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_npcs(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
-	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_npcs = false;
-		if (cachePkt->npcCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Npcs,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_npc_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_npcs = false;
-			if (replay_ok) {
-				for (int i = 0; i < hb::shared::limits::MaxNpcConfigs; i++) { if (game->m_npc_config_list[i].valid) { has_npcs = true; break; } }
-			}
-			if (replay_ok && has_npcs) {
-				game->m_config_retry[3] = CGame::ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Npcs);
-				game->m_config_retry[3] = CGame::ConfigRetryLevel::ServerRequested;
-				need_npcs = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Npcs);
-			game->m_config_retry[3] = CGame::ConfigRetryLevel::ServerRequested;
-			need_npcs = true;
-		}
-		return need_npcs;
-	}
-
-	/// <summary>Replays the cached map name configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_maps(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
-	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_maps = false;
+		for (auto& item : game->m_item_config_list) item.reset();
+		for (auto& magic : game->m_magic_cfg_list) magic.reset();
+		for (auto& skill : game->m_skill_cfg_list) skill.reset();
+		game->m_npc_config_list.fill({});
 		game->m_map_display_names.clear();
-		if (cachePkt->mapCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Maps,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::map_names::cache_process_map_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (replay_ok && !game->m_map_display_names.empty()) {
-				game->m_config_retry[4] = CGame::ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Maps);
-				game->m_config_retry[4] = CGame::ConfigRetryLevel::ServerRequested;
-				need_maps = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Maps);
-			game->m_config_retry[4] = CGame::ConfigRetryLevel::ServerRequested;
-			need_maps = true;
-		}
-		return need_maps;
-	}
-
-	/// <summary>Replays the cached balance configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_balance(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
-	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_balance = false;
-		if (cachePkt->balanceCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::BalanceConfig,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_balance_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (!replay_ok || game->m_formula_engine.formula_count() == 0) {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
-				need_balance = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
-			need_balance = true;
-		}
-		return need_balance;
-	}
-
-	/// <summary>Replays the cached colour palette configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_color_palette(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
-	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_color_palette = false;
-		if (cachePkt->colorPaletteCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::ColorPalette,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_color_palette(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (!replay_ok || !game->m_color_palette_loaded) {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
-				need_color_palette = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
-			need_color_palette = true;
-		}
-		return need_color_palette;
-	}
-
-	/// <summary>Replays the cached attribute type configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>
-	/// <tags>config, cache replay, login</tags>
-	static bool replay_or_need_attribute_types(CGame* game, const hb::net::PacketResponseConfigCacheStatus* cachePkt)
-	{
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ game };
-		bool need_attribute_types = false;
-		if (cachePkt->attributeTypeCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::AttributeTypes,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_attribute_types(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (!replay_ok || !game->m_attribute_types_loaded) {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
-				need_attribute_types = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
-			need_attribute_types = true;
-		}
-		return need_attribute_types;
+		game->m_formula_engine.clear();
+		game->m_color_palette.clear();
+		std::ranges::fill(game->m_prefix_multiplier, uint8_t{ 0 });
+		std::ranges::fill(game->m_secondary_multiplier, uint8_t{ 0 });
+		game->m_config_progress.sets = {};
 	}
 
 	void config_cache_status_handler(CGame* game, char* data, uint32_t msg_size)
@@ -514,30 +309,29 @@ namespace hb::client
 		const auto* cachePkt = hb::net::PacketCast<hb::net::PacketResponseConfigCacheStatus>(data, msg_size);
 		if (!cachePkt) return;
 
-		// Entries left from a previous login would make the replay verification report false positives
-		for (auto& item : game->m_item_config_list) item.reset();
-		for (auto& magic : game->m_magic_cfg_list) magic.reset();
-		for (auto& skill : game->m_skill_cfg_list) skill.reset();
+		clear_config_sets(game);
 
-		const bool need_items = replay_or_need_items(game, cachePkt);
-		const bool need_magic = replay_or_need_magic(game, cachePkt);
-		const bool need_skills = replay_or_need_skills(game, cachePkt);
-		const bool need_npcs = replay_or_need_npcs(game, cachePkt);
-		const bool need_maps = replay_or_need_maps(game, cachePkt);
-		const bool need_balance = replay_or_need_balance(game, cachePkt);
-		const bool need_color_palette = replay_or_need_color_palette(game, cachePkt);
-		const bool need_attribute_types = replay_or_need_attribute_types(game, cachePkt);
+		const bool need_items = replay_or_need(game, ConfigCacheType::Items, cachePkt->itemCacheValid != 0);
+		const bool need_magic = replay_or_need(game, ConfigCacheType::Magic, cachePkt->magicCacheValid != 0);
+		const bool need_skills = replay_or_need(game, ConfigCacheType::Skills, cachePkt->skillCacheValid != 0);
+		const bool need_npcs = replay_or_need(game, ConfigCacheType::Npcs, cachePkt->npcCacheValid != 0);
+		const bool need_maps = replay_or_need(game, ConfigCacheType::Maps, cachePkt->mapCacheValid != 0);
+		const bool need_balance = replay_or_need(game, ConfigCacheType::BalanceConfig, cachePkt->balanceCacheValid != 0);
+		const bool need_color_palette = replay_or_need(game, ConfigCacheType::ColorPalette, cachePkt->colorPaletteCacheValid != 0);
+		const bool need_attribute_types = replay_or_need(game, ConfigCacheType::AttributeTypes, cachePkt->attributeTypeCacheValid != 0);
 
 		if (need_items || need_magic || need_skills || need_npcs || need_maps || need_balance || need_color_palette || need_attribute_types) {
 			hb::client::request_configs_from_server(game, need_items, need_magic, need_skills, need_npcs, need_maps, need_balance, need_color_palette, need_attribute_types);
-			game->m_config_request_time = GameClock::get_time_ms();
 		}
-		else {
-			game->m_configs_ready = true;
-			if (game->m_init_data_ready) {
-				GameModeManager::clear_overlay();
-			}
-		}
+		check_configs_ready_and_enter_game(game);
+	}
+
+	/// <summary>Forgets what has arrived of a config set the server is about to send again.</summary>
+	/// <tags>config, reload</tags>
+	static void begin_config_resend(CGame* game, ConfigCacheType type)
+	{
+		game->m_config_progress.of(type) = {};
+		game->m_config_progress.of(type).complete = game->m_configs_ready;   // in play the old items, magic, skills, palette and attribute types serve until the new ones are in; a reload clears NPCs, map names and formulas
 	}
 
 	void config_reload_handler(CGame* game, char* data, uint32_t msg_size)
@@ -546,74 +340,36 @@ namespace hb::client
 		if (!reloadPkt) return;
 
 		if (reloadPkt->reloadItems)
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Items);
+			begin_config_resend(game, ConfigCacheType::Items);
 		if (reloadPkt->reloadMagic)
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Magic);
+			begin_config_resend(game, ConfigCacheType::Magic);
 		if (reloadPkt->reloadSkills)
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Skills);
+			begin_config_resend(game, ConfigCacheType::Skills);
 		if (reloadPkt->reloadNpcs) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Npcs);
+			begin_config_resend(game, ConfigCacheType::Npcs);
 			game->m_npc_config_list.fill({});
-			game->m_npc_configs_received = 0;
 		}
 		if (reloadPkt->reloadMaps) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Maps);
+			begin_config_resend(game, ConfigCacheType::Maps);
 			game->m_map_display_names.clear();
 		}
 		if (reloadPkt->reloadBalance) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
+			begin_config_resend(game, ConfigCacheType::BalanceConfig);
 			game->m_formula_engine.clear();
 		}
-		if (reloadPkt->reloadColorPalette) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
-			game->m_color_palette_loaded = false;
-		}
-		if (reloadPkt->reloadAttributeTypes) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
-			game->m_attribute_types_loaded = false;
-		}
+		if (reloadPkt->reloadColorPalette)
+			begin_config_resend(game, ConfigCacheType::ColorPalette);
+		if (reloadPkt->reloadAttributeTypes)
+			begin_config_resend(game, ConfigCacheType::AttributeTypes);
 
 		hb::client::set_top_msg(game, "Administration kicked off a config reload, some lag may occur.", 5);
 	}
 
-	void item_config_handler(CGame* game, char* data, uint32_t msg_size)
+	void config_page_handler(CGame* game, ConfigCacheType type, char* data, uint32_t msg_size)
 	{
-		hb::client::cache_process_item_config(game, data, msg_size);
-		game->m_config_retry[0] = CGame::ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(game);
-	}
-
-	void magic_config_handler(CGame* game, char* data, uint32_t msg_size)
-	{
-		hb::client::cache_process_magic_config(game, data, msg_size);
-		game->m_config_retry[1] = CGame::ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(game);
-	}
-
-	void skill_config_handler(CGame* game, char* data, uint32_t msg_size)
-	{
-		hb::client::cache_process_skill_config(game, data, msg_size);
-		game->m_config_retry[2] = CGame::ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(game);
-	}
-
-	void npc_config_handler(CGame* game, char* data, uint32_t msg_size)
-	{
-		hb::client::cache_process_npc_config(game, data, msg_size);
-		game->m_config_retry[3] = CGame::ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(game);
-	}
-
-	void map_config_handler(CGame* game, char* data, uint32_t msg_size)
-	{
-		hb::client::map_names::cache_process_map_config(game, data, msg_size);
-		game->m_config_retry[4] = CGame::ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(game);
-	}
-
-	void color_palette_config_handler(CGame* game, char* data, uint32_t msg_size)
-	{
-		hb::client::cache_process_color_palette(game, data, msg_size);
-		hb::client::check_configs_ready_and_enter_game(game);
+		const auto index = static_cast<std::size_t>(type);
+		config_processors[index](game, data, msg_size);
+		if (index < std::size(game->m_config_retry)) game->m_config_retry[index] = CGame::ConfigRetryLevel::None;
+		check_configs_ready_and_enter_game(game);
 	}
 }

@@ -1,9 +1,9 @@
 #include "client_items.h"
 #include "fixed_text.h"
+#include "config_sync.h"
 #include "game.h"
 #include "item/item.h"
 #include "item_sprite_metadata.h"
-#include "local_cache_manager.h"
 #include "log.h"
 #include "packet/shared_packets.h"
 #include "sprite.h"
@@ -18,8 +18,6 @@ namespace hb::client
 {
 	bool cache_process_item_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		LocalCacheManager::get().accumulate_packet(ConfigCacheType::Items, data, msg_size);
-
 		constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
 
@@ -91,12 +89,7 @@ namespace hb::client
 			}
 		}
 
-		if (pktHeader->packetIndex == 0) game->m_item_configs_received = 0;
-		game->m_item_configs_received += itemCount;
-
-		if (game->m_item_configs_received >= totalItems && !LocalCacheManager::get().is_replaying()) {
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Items);
-		}
+		hb::client::record_config_page(game, ConfigCacheType::Items, { pktHeader->packetIndex, itemCount, totalItems }, data, msg_size);
 
 		return true;
 	}
