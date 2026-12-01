@@ -12,6 +12,7 @@
 - d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046. Before styling Bitmap1 text.
 - d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
 - d-082 Dialog content is clipped to its content area by scissor rects, or held inside it by hard constraints. Before drawing dialog content.
+- d-140 Text on art is drawn dynamically, never baked into the image. Before adding or replacing art with text in it.
 
 ## d-034 Text uses the classic drop shadow, rarely an outline
 
@@ -83,3 +84,10 @@
 - Decided: dialog content never draws outside its content area: it is drawn under a scissor rect for that area, or kept inside it by hard layout constraints.
 - Enforced by: project hook K1 (`.claude/hooks/clip_guard.py`, log-only), which flags a client edit that sets a clip area without restoring it.
 - Recorded in: HH-0323.
+
+## d-140 Text on art is drawn, never baked into the image
+
+- Date: 2026-12-01.
+- Quote: "The inventory will need some text-re-rendered on them as we are going to move to dynamic text instead of statically baked text."
+- Decided: text on interface art is drawn by the client and no longer baked into the images; it comes from the localization (d-139).
+- Recorded in: HH-0608.
