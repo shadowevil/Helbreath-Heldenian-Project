@@ -1,7 +1,7 @@
 {
   "id": "HH-0583",
   "summary": "Fire Wyvern deals no melee damage: its damage row is negative",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,11 +11,48 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:43:15Z",
-  "updated": "2026-12-01T06:43:15Z",
+  "updated": "2026-12-01T08:00:52Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "npc 47 Fire Wyvern has damage -10 to -180 in `npc_configs.data.sql`, and `combat_manager.cpp` rolls damage only when the maximum is above 0, so its melee hits do 0 (row and code read). 3.82 has 20d18; the plain Wyvern here is 20 to 360.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n"
+  "body": "npc 47 Fire Wyvern has damage -10 to -180 in `npc_configs.data.sql`, and `combat_manager.cpp` rolls damage only when the maximum is above 0, so its melee hits do 0 (row and code read). 3.82 has 20d18; the plain Wyvern here is 20 to 360.\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fire Wyvern damage",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Data row 20 to 360 (3.82)",
+          "status": "active",
+          "started": "2026-12-01T08:00:51Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
