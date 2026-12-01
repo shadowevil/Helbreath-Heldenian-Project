@@ -11,11 +11,48 @@
   ],
   "author": "pm",
   "created": "2026-12-01T08:40:44Z",
-  "updated": "2026-12-01T08:40:44Z",
+  "updated": "2026-12-01T08:41:03Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "After HH-0581, the attack behaviour returns for action limit 6 (entity_manager.cpp, rows 53-55 Mcgaffin, Perry, Devlin) before the code that goes back to Move after 20 turns. npc_request_assistance can put them in Attack when a fleeing side 0 NPC (Rabbit, Cat, Unicorn, neutral Guard) is within 8 tiles; they then stand still until respawn. By reading; 3.82 has the same hole; map_npcs places none of the three callers checked so far. Found by review and by the editor of HH-0581, 2026-12-01.\n\n**Done when:** the townsperson returns to walking (Move set before the return, or the assistance call skips limit 6); tested; reviewed.\n\nSource: HH-0581 delta review, 2026-12-01.\n"
+  "body": "After HH-0581, the attack behaviour returns for action limit 6 (entity_manager.cpp, rows 53-55 Mcgaffin, Perry, Devlin) before the code that goes back to Move after 20 turns. npc_request_assistance can put them in Attack when a fleeing side 0 NPC (Rabbit, Cat, Unicorn, neutral Guard) is within 8 tiles; they then stand still until respawn. By reading; 3.82 has the same hole; map_npcs places none of the three callers checked so far. Found by review and by the editor of HH-0581, 2026-12-01.\n\n**Done when:** the townsperson returns to walking (Move set before the return, or the assistance call skips limit 6); tested; reviewed.\n\nSource: HH-0581 delta review, 2026-12-01.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
