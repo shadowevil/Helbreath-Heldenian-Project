@@ -20,4 +20,5 @@
 - Added 2026-12-01: "We can use the localization to format chat output and alike systems". Decided: the format of chat lines and similar output is a localization entry; what the player typed fills it as a value.
 - Added 2026-12-01: "game_messages.txt should fold into localization - which we can do now"; "crusade folder should fold into localization as well"; "help as well"; on the NPC texts: "npcs should also - making contents not needed"; on the quest texts and the recipes: "recipes.txt should be sent by the server as cache", "Same thing for quests files". On the JSONL's field: "text should be `enUS` or `en**`". Decided: the text field is named by its locale, `{"key": ..., "enUS": ...}`.
 - Added 2026-12-01: "Help can be cleared for now - replaced with "Coming soon..." or something like that".
+- Added 2026-12-01: on the two quests with no opening text: "Quest text should come from the server as cache again"; on the original's broken English: "fix the broken English".
 - Recorded in: the localization ticket.
