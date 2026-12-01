@@ -28,6 +28,6 @@ No wait at a scheduled stop: the 20 s final countdown already runs the retry. Th
 5. The parked get one try each until the deadline.
 6. What waits and the removals, flushed; the summary; the blocked by name.
 
-**Not covered:** after a killed stop, saved and old characters are mixed, so items they traded may exist twice or be gone (`unsaved accept all` says so; HH-0514); an uncaught exception or a crash (no stop runs). A scheduled shutdown disconnects the players before it.
+**Not covered:** a stop saves everyone where they stand: what a leaving body gets (the relocation of `delete_client`, HH-0465's penalty) is not applied, nothing is lost or doubled by it; after a killed stop, saved and old characters are mixed, so items they traded may exist twice or be gone (`unsaved` and `unsaved accept all` say so; HH-0514); an uncaught exception or a crash (no stop runs). A scheduled shutdown disconnects the players before it.
 
 **Files:** `wmain.cpp` (the time of the event), `player_persistence.*` (the sequence), `unsaved_sessions.*`, `unsaved_file.*` (a flushed removal batch), `db/player_database.*` (the lock wait). Order: helpers and B5; the sequence; the event. Before HH-0465.
