@@ -1,7 +1,7 @@
 {
   "id": "HH-0550",
   "summary": "Items with a baked +N become the base item plus a value on the instance (d-117)",
-  "status": "open",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T00:04:50Z",
-  "updated": "2026-12-01T13:47:06Z",
+  "updated": "2026-12-01T16:38:45Z",
   "links": {
     "commits": [],
     "files": [],

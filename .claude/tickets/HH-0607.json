@@ -1,0 +1,24 @@
+{
+  "id": "HH-0607",
+  "summary": "The shop and drop tools drop made_plus when they write rows",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-01T16:38:57Z",
+  "updated": "2026-12-01T16:38:57Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0550"
+    ]
+  },
+  "body": "With HH-0550 shop, recipe and drop rows have `made_plus`. `tools/shop_manager/app.py` and `tools/drops/*.py` would write rows without it, and `tools/item_rename_tool/original_names.json` names removed items. By reading, HH-0550 editor, 2026-12-01.\n\n**Done when:** the tools keep and edit `made_plus`, and name no removed item; checked by a round trip.\n\nSource: HH-0550 report, 2026-12-01.\n"
+}
