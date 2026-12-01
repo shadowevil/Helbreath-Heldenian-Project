@@ -1,0 +1,21 @@
+{
+  "id": "HH-0577",
+  "summary": "A summon that matches no threshold leaks a naming value of the map",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T05:45:39Z",
+  "updated": "2026-12-01T05:45:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`player_magic_summon` keeps its naming value when no summon threshold matches, so one of the 1000 values of the map is leaked each time (by reading, HH-0465 S5, 2026-11-30). After enough casts the map can summon nothing.\n\n**Done when:** the value is released on every path that makes no creature; the same test for the other users of naming values; reviewed.\n\nSource: HH-0465 S5 report, 2026-11-30.\n"
+}
