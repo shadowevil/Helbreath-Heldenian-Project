@@ -3,6 +3,7 @@
 #include "log.h"
 #include "text_copy.h"
 
+#include <schemata/core/error.h>
 #include <schemata/driver/driver.h>
 
 #include <cctype>
@@ -18,10 +19,40 @@ namespace hb::server::db
 		// Set and cleared by the main thread around database_set's lifetime.
 		std::string g_path;
 		std::unique_ptr<player_db> g_db;
+
+		/// <summary>The statement's first word, in capitals.</summary>
+		std::string first_word(std::string_view sql)
+		{
+			std::size_t start = 0;
+			while (start < sql.size() && std::isspace(static_cast<unsigned char>(sql[start])))
+				++start;
+			std::string word;
+			for (std::size_t i = start; i < sql.size() && std::isalpha(static_cast<unsigned char>(sql[i])); ++i)
+				word += static_cast<char>(std::toupper(static_cast<unsigned char>(sql[i])));
+			return word;
+		}
+
+		bool is_write(std::string_view sql)
+		{
+			const std::string word = first_word(sql);
+			return word == "INSERT" || word == "UPDATE" || word == "DELETE" || word == "REPLACE";
+		}
+
+		/// <summary>Only a constraint is the caller's own data; a lock, a full disk and everything unknown is the database.</summary>
+		player_failure classify(const std::exception& failure)
+		{
+			constexpr int primary_code_mask = 0xFF;
+			const auto* database = dynamic_cast<const schemata::database_error*>(&failure);
+			const int code = database != nullptr ? database->native_code() & primary_code_mask : 0;
+			const bool constraint = dynamic_cast<const schemata::constraint_violation*>(&failure) != nullptr;
+			return {constraint ? failure_kind::own_data : failure_kind::database, code};
+		}
 	} // namespace player_database_detail
 
-	player_stmt::player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db)
-		: m_statement(std::move(statement)), m_db(&db)
+	using namespace player_database_detail;
+
+	player_stmt::player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db, bool writes)
+		: m_statement(std::move(statement)), m_db(&db), m_writes(writes)
 	{
 	}
 
@@ -41,7 +72,7 @@ namespace hb::server::db
 		}
 		catch (const std::exception& failure)
 		{
-			m_db->set_error(failure.what());
+			m_db->fail_own_data(failure.what());
 			return player_error;
 		}
 	}
@@ -56,7 +87,7 @@ namespace hb::server::db
 		}
 		catch (const std::exception& failure)
 		{
-			m_db->set_error(failure.what());
+			m_db->fail_own_data(failure.what());
 			return player_error;
 		}
 	}
@@ -66,11 +97,14 @@ namespace hb::server::db
 		m_text.clear();
 		try
 		{
-			return m_statement->step() ? player_row : player_done;
+			const bool row = m_statement->step();
+			if (m_writes && !row)
+				m_db->note_written();
+			return row ? player_row : player_done;
 		}
 		catch (const std::exception& failure)
 		{
-			m_db->set_error(failure.what());
+			m_db->fail(failure, m_writes);
 			return player_error;
 		}
 	}
@@ -153,17 +187,39 @@ namespace hb::server::db
 	{
 		try
 		{
-			return std::make_unique<player_stmt>(m_connection->prepare(sql), *this);
+			return std::make_unique<player_stmt>(m_connection->prepare(sql), *this, is_write(sql));
 		}
 		catch (const std::exception& failure)
 		{
-			m_error = failure.what();
+			fail(failure, is_write(sql));
 			return nullptr;
 		}
 	}
 
+	void player_db::fail_own_data(std::string error)
+	{
+		m_error = std::move(error);
+		m_failure = {failure_kind::own_data, 0};
+	}
+
+	void player_db::fail(const std::exception& failure, bool write)
+	{
+		m_error = failure.what();
+		m_failure = classify(failure);
+		if (write && m_failure.kind == failure_kind::database)
+			m_outcome.failed = true;
+	}
+
+	void player_db::note_written()
+	{
+		if (m_in_transaction)
+			m_wrote = true;
+		else
+			m_outcome.committed = true;
+	}
+
 	template <typename Action>
-	bool player_db::run(Action&& action)
+	bool player_db::run(Action&& action, bool write)
 	{
 		try
 		{
@@ -172,41 +228,53 @@ namespace hb::server::db
 		}
 		catch (const std::exception& failure)
 		{
-			m_error = failure.what();
+			fail(failure, write);
 			return false;
 		}
 	}
 
 	bool player_db::exec(std::string_view sql)
 	{
-		std::size_t start = 0;
-		while (start < sql.size() && std::isspace(static_cast<unsigned char>(sql[start])))
-			++start;
-		std::string word;
-		for (std::size_t i = start; i < sql.size() && std::isalpha(static_cast<unsigned char>(sql[i])); ++i)
-			word += static_cast<char>(std::toupper(static_cast<unsigned char>(sql[i])));
+		const std::string word = first_word(sql);
 		if (word == "BEGIN" || word == "COMMIT" || word == "ROLLBACK" || word == "END" || word == "SAVEPOINT" ||
 			word == "RELEASE")
 		{
 			m_error = "transaction control goes through begin() / commit() / rollback(), not exec()";
 			return false;
 		}
-		return run([&] { m_connection->execute(sql); });
+		const bool write = is_write(sql);
+		const bool done = run([&] { m_connection->execute(sql); }, write);
+		if (done && write)
+			note_written();
+		return done;
 	}
 
 	bool player_db::begin()
 	{
-		return run([&] { m_connection->begin(); });
+		m_failure = {};
+		m_in_transaction = run([&] { m_connection->begin(); }, true);
+		m_wrote = false;
+		return m_in_transaction;
 	}
 
 	bool player_db::commit()
 	{
-		return run([&] { m_connection->commit(); });
+		const bool done = run([&] { m_connection->commit(); }, true);
+		if (done && m_wrote)
+			m_outcome.committed = true;
+		m_in_transaction = false;
+		m_wrote = false;
+		return done;
 	}
 
 	bool player_db::rollback()
 	{
-		return run([&] { m_connection->rollback(); });
+		const player_failure cause = m_failure;
+		const bool done = run([&] { m_connection->rollback(); }, true);
+		m_failure = cause;
+		m_in_transaction = false;
+		m_wrote = false;
+		return done;
 	}
 
 	int player_db::changes() const
@@ -233,8 +301,6 @@ namespace hb::server::db
 			return ok;
 		}
 	}
-
-	using player_database_detail::logged;
 
 	bool player_begin(player_db* db)
 	{

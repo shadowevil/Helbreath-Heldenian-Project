@@ -18,6 +18,7 @@
 #include "login_server.h"
 #include "action/health.h"
 #include "db/player_store.h"
+#include "unsaved_sessions.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include "common_types.h"
@@ -639,6 +640,51 @@ using namespace hb::server::net;
 namespace health = hb::server::action::health;
 namespace hp_cause = hb::server::action::hp_cause;
 
+/// <summary>The level-up points the level and stats leave, as a config change sets them; sends nothing.</summary>
+static void recalculate_levelup_pool(const CGame& game, CClient& client)
+{
+	const int stats = client.m_str + client.m_dex + client.m_vit + client.m_int + client.m_mag + client.m_charisma;
+	client.m_levelup_pool = (std::max)((client.m_level - 1) * game.m_levelup_stat_gain - (stats - game.m_base_stat_total), 0);
+}
+
+/// <summary>Sets all six stats to the base value and the pool to match the level; sends nothing.</summary>
+static void reset_stats_to_base(const CGame& game, CClient& client)
+{
+	const int base = game.m_base_stat_value;
+	client.m_str = base;
+	client.m_int = base;
+	client.m_vit = base;
+	client.m_dex = base;
+	client.m_mag = base;
+	client.m_charisma = base;
+	client.m_levelup_pool = (std::max)((client.m_level - 1) * game.m_levelup_stat_gain - (base * 6 - game.m_base_stat_total), 0);
+}
+
+/// <summary>Clamps a level above the cap and resets its stats; sends nothing, and true when it changed anything.</summary>
+static bool clamp_level(const CGame& game, CClient& client, int new_max)
+{
+	if (client.m_level <= new_max) return false;
+	client.m_level = new_max;
+	reset_stats_to_base(game, client);
+	return true;
+}
+
+/// <summary>Clamps each stat above the cap and returns the points to the pool; sends nothing, and true when it changed anything.</summary>
+static bool clamp_stats(CClient& client, int new_max)
+{
+	bool clamped = false;
+	for (int* stat : {&client.m_str, &client.m_int, &client.m_vit, &client.m_dex, &client.m_mag, &client.m_charisma})
+	{
+		if (*stat > new_max)
+		{
+			client.m_levelup_pool += (*stat - new_max);
+			*stat = new_max;
+			clamped = true;
+		}
+	}
+	return clamped;
+}
+
 void enforce_max_level(CGame& game, int new_max)
 {
 	int base = game.m_base_stat_value;
@@ -650,21 +696,16 @@ void enforce_max_level(CGame& game, int new_max)
 	{
 		if (game.m_client_list[i] == nullptr) continue;
 		if (!game.m_client_list[i]->m_is_init_complete) continue;
-		if (game.m_client_list[i]->m_level <= new_max) continue;
-
-		game.m_client_list[i]->m_level = new_max;
-		game.m_client_list[i]->m_str = base;
-		game.m_client_list[i]->m_int = base;
-		game.m_client_list[i]->m_vit = base;
-		game.m_client_list[i]->m_dex = base;
-		game.m_client_list[i]->m_mag = base;
-		game.m_client_list[i]->m_charisma = base;
-		game.m_client_list[i]->m_levelup_pool = (new_max - 1) * gain - (base * 6 - base_total);
+		if (!clamp_level(game, *game.m_client_list[i], new_max)) continue;
 
 		reprocess_online_player(game, i);
 		g_login->local_save_player_data(i);
 		online_count++;
 	}
+
+	game.m_unsaved_sessions->for_each_parked([&](CClient& client) {
+		if (clamp_level(game, client, new_max)) recalculate_levelup_pool(game, client);
+	});
 
 	if (online_count > 0)
 		hb::logger::log("enforce_max_level: clamped {} online character(s) to level {}", online_count, new_max);
@@ -704,30 +745,17 @@ void enforce_max_stat_value(CGame& game, int new_max)
 		if (game.m_client_list[i] == nullptr) continue;
 		if (!game.m_client_list[i]->m_is_init_complete) continue;
 
-		bool clamped = false;
-		int* stats[] = {
-			&game.m_client_list[i]->m_str, &game.m_client_list[i]->m_int,
-			&game.m_client_list[i]->m_vit, &game.m_client_list[i]->m_dex,
-			&game.m_client_list[i]->m_mag, &game.m_client_list[i]->m_charisma
-		};
-
-		for (auto* stat : stats)
-		{
-			if (*stat > new_max)
-			{
-				game.m_client_list[i]->m_levelup_pool += (*stat - new_max);
-				*stat = new_max;
-				clamped = true;
-			}
-		}
-
-		if (clamped)
+		if (clamp_stats(*game.m_client_list[i], new_max))
 		{
 			reprocess_online_player(game, i);
 			g_login->local_save_player_data(i);
 			online_count++;
 		}
 	}
+
+	game.m_unsaved_sessions->for_each_parked([&](CClient& client) {
+		if (clamp_stats(client, new_max)) recalculate_levelup_pool(game, client);
+	});
 
 	if (online_count > 0)
 		hb::logger::log("enforce_max_stat_value: clamped {} online character(s) to max stat {}", online_count, new_max);
@@ -773,19 +801,17 @@ void enforce_base_stat_value(CGame& game)
 		if (game.m_client_list[i] == nullptr) continue;
 		if (!game.m_client_list[i]->m_is_init_complete) continue;
 
-		game.m_client_list[i]->m_str = base;
-		game.m_client_list[i]->m_int = base;
-		game.m_client_list[i]->m_vit = base;
-		game.m_client_list[i]->m_dex = base;
-		game.m_client_list[i]->m_mag = base;
-		game.m_client_list[i]->m_charisma = base;
-		game.m_client_list[i]->m_levelup_pool = (game.m_client_list[i]->m_level - 1) * gain - (base * 6 - base_total);
-		if (game.m_client_list[i]->m_levelup_pool < 0) game.m_client_list[i]->m_levelup_pool = 0;
+		reset_stats_to_base(game, *game.m_client_list[i]);
 
 		reprocess_online_player(game, i);
 		g_login->local_save_player_data(i);
 		online_count++;
 	}
+
+	game.m_unsaved_sessions->for_each_parked([&](CClient& client) {
+		reset_stats_to_base(game, client);
+		recalculate_levelup_pool(game, client);
+	});
 
 	if (online_count > 0)
 		hb::logger::log("enforce_base_stat_value: reset {} online character(s) to base stat {}", online_count, base);
@@ -823,9 +849,7 @@ void reprocess_online_player(CGame& game, int client_h)
 
 	game.m_item_manager->validate_equipped_items(client_h);
 
-	int stats = p->m_str + p->m_dex + p->m_vit + p->m_int + p->m_mag + p->m_charisma;
-	p->m_levelup_pool = (p->m_level - 1) * game.m_levelup_stat_gain - (stats - game.m_base_stat_total);
-	if (p->m_levelup_pool < 0) p->m_levelup_pool = 0;
+	recalculate_levelup_pool(game, *p);
 
 	int max_hp = hb::server::player_stats::get_max_hp(game, client_h);
 	int max_mp = hb::server::player_stats::get_max_mp(game, client_h);

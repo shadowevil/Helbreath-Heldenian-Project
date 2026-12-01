@@ -5,8 +5,9 @@
 #include <cstring>
 #include <vector>
 
+#include "platform_headers.h"
+
 #ifdef _WIN32
-	#include <windows.h>
 	#include <bcrypt.h>
 #else
 	#include <fstream>

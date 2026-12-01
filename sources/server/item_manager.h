@@ -39,6 +39,8 @@ public:
 	static constexpr int hero_combatant_cape_kills = 500;
 	/// <summary>True for the four hero capes, which no upgrade accepts (d-111).</summary>
 	static bool is_hero_cape(int item_id);
+	/// <summary>True for the hero armor pieces, which no upgrade accepts (HH-0529). Kept out of is_merien_upgradable: a piece upgraded before keeps its level and durability when it is loaded.</summary>
+	static bool is_hero_armor(int item_id);
 	bool generate_item_attributes(CItem* item);
 	int roll_attribute_value(int min_val, int max_val);
 
@@ -82,7 +84,12 @@ public:
 
 	void give_item_handler(int client_h, short item_index, int amount, uint16_t object_id);
 	void exchange_item_handler(int client_h, short item_index, int amount, uint16_t object_id);
+	/// <summary>Offers an item in the open trade; a refusal releases the client's slot, and only a frozen or doubled offer cancels the trade.</summary>
 	void set_exchange_item(int client_h, int item_index, int amount);
+	/// <summary>Records and shows the offer. False when it was refused or the trade was cancelled.</summary>
+	bool take_exchange_offer(int client_h, int item_index, int amount);
+	/// <summary>Answers a refused request with the slot's unchanged count, the message the client unlocks the slot by.</summary>
+	void release_client_slot(int client_h, int item_index);
 	void confirm_exchange_item(int client_h);
 	void cancel_exchange_item(int client_h);
 	void clear_exchange_status(int to_h);
@@ -115,6 +122,8 @@ public:
 	bool select_upgrade_stone(int client_h, short stone_id, int& stone_index);
 	/// <summary>Makes a manufactured bar or coal 100% pure for one Merien stone, as 3.82; a refusal takes nothing (d-114).</summary>
 	void purify_material(int client_h, int item_index);
+	/// <summary>Raises an angelic pendant one level for majestic points: 70% success, a failed roll costs one point and never the pendant. Refused while the player holds a Xelima or Merien stone (3.82, d-123).</summary>
+	void upgrade_angelic_pendant(int client_h, int item_index);
 	/// <summary>The item an upgrade turns into, bound to the player. Null when item_id has no config.</summary>
 	std::unique_ptr<CItem> make_upgraded_item(int client_h, int item_id, int enchant_bonus);
 	/// <summary>Puts the replacement in the slot, freeing the old item, and tells the client.</summary>

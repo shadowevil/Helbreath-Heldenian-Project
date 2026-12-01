@@ -138,10 +138,12 @@ void force_recall_process(CGame& game) {
 				if ((memcmp(game.m_client_list[i]->m_location, "are", 3) == 0) && (map_side == 2) && (game.m_is_crusade_mode)) {
 					hb::server::teleport_handler::force_recall_teleport(game, i, "2   ", "aresden", -1, -1);
 				}
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((memcmp(game.m_client_list[i]->m_location, "elv", 3) == 0) && (map_side == 1) && (game.m_is_crusade_mode)) {
 					hb::server::teleport_handler::force_recall_teleport(game, i, "2   ", "elvine", -1, -1);
 				}
 
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((memcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "wrhus", 5) == 0)
 					|| (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "gshop_1") == 0)
 					|| (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "bsmith_1") == 0)

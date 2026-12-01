@@ -4,6 +4,7 @@
 #include "common_types.h"
 #include "net_constants.h"
 #include "occupy_flag.h"
+#include <string_view>
 #include "tile.h"
 #include "strategic_point.h"
 #include "game_geometry.h"
@@ -85,7 +86,7 @@ public:
 	void set_dynamic_object(uint16_t id, short type, short sX, short sY, uint32_t register_time);
 	bool get_is_teleport(short dX, short dY);
 	bool search_teleport_dest(int sX, int sY, char * map_name, int * dx, int * dy, direction * dir);
-	bool init(char * name);
+	bool init(std::string_view name);
 	bool is_valid_loc(short sX, short sY);
 	CItem* get_item(short sX, short sY, CItem** remain = nullptr);
 	bool set_item(short sX, short sY, CItem * item);
@@ -277,7 +278,7 @@ int get_player_number_on_spot(CGame& game, short dX, short dY, char map_index, c
 
 int calc_player_num(CGame& game, char map_index, short dX, short dY, char radius);
 
-int get_map_index(CGame& game, char * map_name);
+int get_map_index(CGame& game, std::string_view map_name);
 
 void get_map_initial_point(CGame& game, int map_index, short * pX, short * pY, char * player_location = 0);
 
@@ -294,6 +295,6 @@ bool is_enemy_zone(CGame& game, int i);
 namespace hb::server::map
 {
 
-bool register_map(CGame& game, char * name);
+bool register_map(CGame& game, std::string_view name);
 
 } // namespace hb::server::map

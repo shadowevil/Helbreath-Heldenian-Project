@@ -332,6 +332,18 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	}
 }
 
+/// <summary>The damage of a player's spell with the bonus of a Berserk wand in hand (861 or 862): 25% on every spell (d-118). Any other weapon leaves it unchanged.</summary>
+/// <tags>spell, damage, berserk wand</tags>
+static int add_berserk_wand_damage(const CClient& caster, int damage)
+{
+	const int slot = caster.m_item_equipment_status[to_int(EquipPos::RightHand)];
+	if (slot == -1 || caster.m_item_list[slot] == nullptr) return damage;
+
+	const short weapon_id = caster.m_item_list[slot]->m_id_num;
+	if (weapon_id != ItemId::BerserkWandMS20 && weapon_id != ItemId::BerserkWandMS10) return damage;
+	return damage + damage / 4;
+}
+
 void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, short target_h, char target_type, short v1, short v2, short v3, bool exp, int attr)
 {
 	int party_id, damage, side_condition, index, remain_life, temp, max_super_attack, rep_damage;
@@ -347,9 +359,6 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 	if (attacker_type == hb::shared::owner_class::Npc)
 		if (m_game->m_npc_list[attacker_h] == 0) return;
 
-	if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index] != 0) &&
-		(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_is_heldenian_map == 1) && (m_game->m_heldenian_initiated)) return;
-
 	time = GameClock::GetTimeMS();
 	damage = hb::server::random_util::dice(v1, v2) + v3;
 	if (damage <= 0) damage = 0;
@@ -357,6 +366,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 	switch (attacker_type) {
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[attacker_h]->m_hero_armour_bonus == 2) damage += 4;
+		damage = add_berserk_wand_damage(*m_game->m_client_list[attacker_h], damage);
 		if ((m_game->m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::LeftHand)] == -1) || (m_game->m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)] == -1)) {
 			item_index = m_game->m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
 			if ((item_index != -1) && (m_game->m_client_list[attacker_h]->m_item_list[item_index] != 0)) {
@@ -850,6 +860,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 
 	switch (attacker_type) {
 	case hb::shared::owner_class::Player:
+		damage = add_berserk_wand_damage(*m_game->m_client_list[attacker_h], damage);
 		tmp1 = (double)damage;
 		tmp2 = (double)(m_game->m_client_list[attacker_h]->m_mag + m_game->m_client_list[attacker_h]->m_angelic_mag);
 
@@ -2370,11 +2381,6 @@ bool CombatManager::attack_attacker(attack_context& c)
 						c.iAP_L += c.rep_damage;
 					}
 				}
-			}
-			if ((m_game->m_client_list[c.attacker_h]->m_item_list[c.item_index]->m_id_num == 732) || // BerserkWand(MS.20)
-				(m_game->m_client_list[c.attacker_h]->m_item_list[c.item_index]->m_id_num == 738)) { // BerserkWand(MS.10)
-				c.iAP_SM += 1;
-				c.iAP_L += 1;
 			}
 		}
 

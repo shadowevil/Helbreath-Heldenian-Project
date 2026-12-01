@@ -9,6 +9,7 @@
 #include "cmd_set_cmd_level.h"
 #include "cmd_save_all.h"
 #include "cmd_shutdown.h"
+#include "cmd_unsaved.h"
 #include "cmd_traffic.h"
 #include "game.h"
 #include <cstring>
@@ -99,6 +100,7 @@ void ServerCommandManager::register_built_in_commands()
 	register_command(std::make_unique<CmdSetCmdLevel>());
 	register_command(std::make_unique<CmdSaveAll>());
 	register_command(std::make_unique<CmdShutdown>());
+	register_command(std::make_unique<CmdUnsaved>());
 #ifdef DEF_CLAUDE_TESTING
 	register_command(std::make_unique<CmdTraffic>());
 #endif
@@ -163,21 +165,6 @@ int find_client_by_name(const CGame& game, const char* name)
 		}
 	}
 	return 0;
-}
-
-/// <summary>Returns the index of the map whose first 10 name bytes equal those of dest_map, or -1.</summary>
-static int find_destination_map(CGame& game, const char* dest_map)
-{
-	int dest_map_index = -1;
-	for (int i = 0; i < MaxMaps; i++)
-	{
-		if (game.m_map_list[i] != nullptr && memcmp(game.m_map_list[i]->m_name, dest_map, 10) == 0)
-		{
-			dest_map_index = i;
-			break;
-		}
-	}
-	return dest_map_index;
 }
 
 /// <summary>Takes the player off the old map, puts it on the destination and sets its status.</summary>
@@ -257,7 +244,8 @@ bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_
 	if (game.m_client_list[client_h] == nullptr) return false;
 	if (dest_map == nullptr) return false;
 
-	int dest_map_index = find_destination_map(game, dest_map);
+	// The whole name: a name that only starts like a loaded map finds none (HH-0492)
+	int dest_map_index = hb::server::map::get_map_index(game, dest_map);
 	if (dest_map_index == -1) return false;
 
 	move_player_to_map(game, client_h, dest_map_index, dest_x, dest_y);

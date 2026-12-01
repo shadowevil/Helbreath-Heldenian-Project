@@ -1,8 +1,8 @@
 #pragma once
 
-#ifdef _WIN32
-	#include <windows.h>
-#else
+#include "platform_headers.h"
+
+#ifndef _WIN32
 	#include <termios.h>
 #endif
 

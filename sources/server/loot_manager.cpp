@@ -64,6 +64,7 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "areuni") == 0) ||
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arefarm") == 0)) {
 
+			if (!hb::server::teleport_handler::is_map_loaded(*m_game, "arejail")) return; // no jail, no lock
 			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
 			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "arejail");
 			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
@@ -82,6 +83,7 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvuni") == 0) ||
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvfarm") == 0)) {
 
+			if (!hb::server::teleport_handler::is_map_loaded(*m_game, "elvjail")) return; // no jail, no lock
 			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
 			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "elvjail");
 			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;

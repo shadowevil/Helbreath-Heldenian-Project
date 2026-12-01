@@ -148,22 +148,14 @@ int CEntityManager::create_entity(
     if (strlen(name) == 0) return -1;
     if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes) return -1;
 
-    int t, map_index;
-    char tmp_name[11];
+    int t;
     short sX, sY;
     hb::time::local_time SysTime{};
 
     SysTime = hb::time::local_time::now();
-    std::memset(tmp_name, 0, sizeof(tmp_name));
-    strcpy(tmp_name, map_name);
-    map_index = -1;
 
-    for(int i = 0; i < m_max_maps; i++)
-        if (m_map_list[i] != nullptr) {
-            if (memcmp(m_map_list[i]->m_name, tmp_name, 10) == 0)
-                map_index = i;
-        }
-
+    // The whole name: a name that only starts like a loaded map finds none
+    const int map_index = hb::server::map::get_map_index(*m_game, map_name);
     if (map_index == -1) return -1;
 
     for(int i = 1; i < MaxNpcs; i++)
@@ -495,7 +487,6 @@ void CEntityManager::apply_crusade_contribution(int entity_handle, short attacke
 {
     CNpc* entity = m_npc_list[entity_handle];
     short type = entity->m_type;
-    int map_index = entity->m_map_index;
 
     struct crusade_contribution { int type; int construction; int war; };
     static constexpr crusade_contribution contribution_table[] = {
@@ -511,10 +502,6 @@ void CEntityManager::apply_crusade_contribution(int entity_handle, short attacke
 
     int construction_point = 0;
     int war_contribution = 0;
-
-    if (type == 64) {
-        m_map_list[map_index]->remove_crops_total_sum();
-    }
 
     for (const auto& entry : contribution_table) {
         if (entry.type == type) {
@@ -578,6 +565,13 @@ void CEntityManager::apply_crusade_contribution(int entity_handle, short attacke
             break;
         }
     }
+}
+
+/// <summary>True when an attack killed its own NPC, or the end of a war it caused removed it.</summary>
+/// <tags>npc, attack</tags>
+static bool is_npc_gone(const CNpc* npc)
+{
+	return (npc == nullptr) || npc->m_is_killed;
 }
 
 bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type, short sX, short sY, short dX, short dY, bool& out_skip_ranged)
@@ -730,6 +724,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 				direction dir = m_npc_list[npc_h]->m_dir;
 				saction::npc_attack(*m_game, npc_h, saction::npc_cast(m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir],
 					m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], dX, dY, magic_type));
+				if (is_npc_gone(m_npc_list[npc_h])) return true;
 				m_npc_list[npc_h]->m_time = GameClock::GetTimeMS() + 2000;
 				return true;
 			}
@@ -751,6 +746,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 			direction dir = m_npc_list[npc_h]->m_dir;
 			saction::npc_attack(*m_game, npc_h, saction::npc_cast(m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir],
 				m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], dX, dY, magic_type));
+			if (is_npc_gone(m_npc_list[npc_h])) return true;
 			m_npc_list[npc_h]->m_time = GameClock::GetTimeMS() + 2000;
 			return true;
 		}
@@ -803,6 +799,8 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 				if (m_game->m_client_list[target_h] != 0) {
 					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 						npc_magic_handler(npc_h, dX, dY, 57);
+					if (is_npc_gone(m_npc_list[npc_h])) return true;
+					if (m_game->m_client_list[target_h] == nullptr) break;
 					if ((m_game->m_client_list[target_h]->m_hp > 0) &&
 						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Player, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
 						if (m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
@@ -820,6 +818,8 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 				if (m_npc_list[target_h] != 0) {
 					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 						npc_magic_handler(npc_h, dX, dY, 57);
+					if (is_npc_gone(m_npc_list[npc_h])) return true;
+					if (m_npc_list[target_h] == nullptr) break;
 					if ((m_npc_list[target_h]->m_hp > 0) &&
 						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
 						if (m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
@@ -875,6 +875,7 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 			break;
 		}
 	}
+	if (is_npc_gone(m_npc_list[npc_h])) return true;
 	m_npc_list[npc_h]->m_attack_count++;
 
 	if ((m_npc_list[npc_h]->m_is_perm_attack_mode == false) && (m_npc_list[npc_h]->m_action_limit == 0)) {
@@ -1002,7 +1003,7 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
 
     award_kill_experience(entity_handle, attacker_h, attacker_type);
 
-    apply_crusade_contribution(entity_handle, attacker_h, attacker_type);
+    if (m_game->m_is_crusade_mode) apply_crusade_contribution(entity_handle, attacker_h, attacker_type);
 
     if (entity->m_special_ability == 7) {
         // Explosive ability - triggers magic on death
@@ -1511,6 +1512,7 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 				m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 1, m_npc_list[npc_h]->m_target_index,
 				m_npc_list[npc_h]->m_target_type, dX, dY));
 		}
+		if (is_npc_gone(m_npc_list[npc_h])) return;
 		m_npc_list[npc_h]->m_attack_count++;
 
 		if ((m_npc_list[npc_h]->m_is_perm_attack_mode == false) && (m_npc_list[npc_h]->m_action_limit == 0)) {

@@ -387,7 +387,7 @@ bool CMap::is_valid_loc(short sX, short sY)
 	return true;
 }
 
-bool CMap::init(char* name)
+bool CMap::init(std::string_view name)
 {
 	if (!hb::server::fits_field(name, sizeof(m_name)))
 	{
@@ -583,13 +583,9 @@ bool CMap::get_is_water(short dX, short dY)
 
 bool CMap::remove_crops_total_sum()
 {
-	if (m_total_agriculture < MaxAgriculture)
+	if (m_total_agriculture > 0)
 	{
 		m_total_agriculture--;
-		if (m_total_agriculture < 0)
-		{
-			m_total_agriculture = 0;
-		}
 		return true;
 	}
 	return false;
@@ -858,18 +854,12 @@ int calc_player_num(CGame& game, char map_index, short dX, short dY, char radius
 	return ret;
 }
 
-int get_map_index(CGame& game, char* map_name)
+int get_map_index(CGame& game, std::string_view map_name)
 {
-	int map_index;
-	char tmp_name[256];
-
-	std::memset(tmp_name, 0, sizeof(tmp_name));
-	strcpy(tmp_name, map_name);
-
-	map_index = -1;
+	int map_index = -1;
 	for(int i = 0; i < MaxMaps; i++)
 		if (game.m_map_list[i] != 0) {
-			if (memcmp(game.m_map_list[i]->m_name, map_name, 10) == 0)
+			if (hb::server::wire_text(game.m_map_list[i]->m_name) == map_name)
 				map_index = i;
 		}
 
@@ -1026,20 +1016,22 @@ bool is_enemy_zone(CGame& game, int i) {
 namespace hb::server::map
 {
 
-bool register_map(CGame& game, char* name)
+bool register_map(CGame& game, std::string_view name)
 {
-	char tmp_name[hb::shared::limits::MapNameLen];
-
 	// Refused, never cut: a cut name could match another map. The caller stops the boot, as for any map that fails to load.
-	if (!hb::server::fits_field(name, sizeof(tmp_name)))
+	if (name.find('\0') != std::string_view::npos)
 	{
-		hb::logger::error("Map refused: the name '{}' is longer than {} bytes", name, sizeof(tmp_name) - 1);
+		hb::logger::error("Map refused: a map name of {} bytes has a NUL in it", name.size());
 		return false;
 	}
-	hb::server::db::copy_text(tmp_name, name);
+	if (!hb::server::fits_field(name, hb::shared::limits::MapNameLen))
+	{
+		hb::logger::error("Map refused: the name '{}' is longer than {} bytes", name, hb::shared::limits::MapNameLen - 1);
+		return false;
+	}
 	for(int i = 0; i < MaxMaps; i++)
-		if ((game.m_map_list[i] != 0) && (memcmp(game.m_map_list[i]->m_name, tmp_name, 10) == 0)) {
-			hb::logger::error("Map already installed: {}", tmp_name);
+		if ((game.m_map_list[i] != 0) && (hb::server::wire_text(game.m_map_list[i]->m_name) == name)) {
+			hb::logger::error("Map already installed: {}", name);
 			return false;
 		}
 
@@ -1048,22 +1040,24 @@ bool register_map(CGame& game, char* name)
 			game.m_map_list[i] = new class CMap(&game);
 			if (game.m_map_list[i]->init(name) == false) {
 				hb::logger::error("Map data load failed: {}", name);
+				delete game.m_map_list[i];
+				game.m_map_list[i] = nullptr;
 				return false;
 			};
 
-			if ((game.m_middleland_map_index == -1) && (strcmp("middleland", name) == 0))
+			if ((game.m_middleland_map_index == -1) && (name == "middleland"))
 				game.m_middleland_map_index = i;
 
-			if ((game.m_aresden_map_index == -1) && (strcmp("aresden", name) == 0))
+			if ((game.m_aresden_map_index == -1) && (name == "aresden"))
 				game.m_aresden_map_index = i;
 
-			if ((game.m_elvine_map_index == -1) && (strcmp("elvine", name) == 0))
+			if ((game.m_elvine_map_index == -1) && (name == "elvine"))
 				game.m_elvine_map_index = i;
 
-			if ((game.m_bt_field_map_index == -1) && (strcmp("btfield", name) == 0))
+			if ((game.m_bt_field_map_index == -1) && (name == "btfield"))
 				game.m_bt_field_map_index = i;
 
-			if ((game.m_godh_map_index == -1) && (strcmp("godh", name) == 0))
+			if ((game.m_godh_map_index == -1) && (name == "godh"))
 				game.m_godh_map_index = i;
 
 			game.m_total_maps++;

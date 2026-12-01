@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,6 +24,38 @@ namespace hb::server::db
 	inline constexpr int player_row = 100;
 	inline constexpr int player_done = 101;
 
+	/// <summary>Whose fault a failed call was.</summary>
+	enum class failure_kind
+	{
+		none,
+		own_data, // a constraint, a failed bind, or a row that is not there: only this caller's data
+		database, // everything else
+	};
+
+	/// <summary>The last failed call: its kind and SQLite's primary result code (0 when there is none).</summary>
+	struct player_failure
+	{
+		failure_kind kind = failure_kind::none;
+		int code = 0;
+	};
+
+	/// <summary>What became of the writes since the last look (player_db::take_write_outcome).</summary>
+	struct write_outcome
+	{
+		bool committed = false;
+		bool failed = false; // of the database kind
+	};
+
+	/// <summary>What became of one save of a player's data.</summary>
+	/// <tags>character save, failed save</tags>
+	enum class save_result
+	{
+		saved,
+		own_data, // refused for what this character holds
+		database, // the database failed
+		skipped, // the database is down: nothing was tried
+	};
+
 	class player_db;
 
 	/// <summary>One prepared statement on player.db (paths.databases.player), owned by the std::unique_ptr that player_db::prepare() returns.</summary>
@@ -31,8 +64,8 @@ namespace hb::server::db
 	class player_stmt
 	{
 	public:
-		// db receives the error text of a failed step; it outlives the statement.
-		player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db);
+		// db receives the error of a failed step; it outlives the statement.
+		player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db, bool writes);
 		~player_stmt();
 		player_stmt(const player_stmt&) = delete;
 		player_stmt& operator=(const player_stmt&) = delete;
@@ -62,6 +95,7 @@ namespace hb::server::db
 
 		std::unique_ptr<schemata::driver::Statement> m_statement;
 		player_db* m_db;
+		bool m_writes;
 		// the row's text, NUL-terminated; cleared by step()
 		mutable std::vector<std::optional<std::string>> m_text;
 	};
@@ -86,13 +120,28 @@ namespace hb::server::db
 		[[nodiscard]] int changes() const;
 		void set_error(std::string error) { m_error = std::move(error); }
 
+		/// <summary>The failure since begin(); a rollback keeps it.</summary>
+		[[nodiscard]] const player_failure& failure() const { return m_failure; }
+		/// <summary>Records a failure of the caller's own data that SQLite does not report, such as a row that is not there.</summary>
+		void fail_own_data(std::string error);
+		/// <summary>Records a failed call; `write` tells whether it counts as a failed write.</summary>
+		void fail(const std::exception& failure, bool write);
+		/// <summary>A statement that writes ran to its end: committed at once unless a transaction is open.</summary>
+		void note_written();
+		/// <summary>The outcome of the writes since the last call. A caller reads it between statements, never inside a transaction.</summary>
+		[[nodiscard]] write_outcome take_write_outcome() { return std::exchange(m_outcome, {}); }
+
 	private:
 		/// <summary>Runs one connection call, turning an exception into false and last_error().</summary>
 		template <typename Action>
-		bool run(Action&& action);
+		bool run(Action&& action, bool write);
 
 		schemata::driver::Connection* m_connection;
 		std::string m_error;
+		player_failure m_failure;
+		write_outcome m_outcome;
+		bool m_in_transaction = false;
+		bool m_wrote = false; // a statement of the open transaction wrote
 	};
 
 	/// <summary>Helpers both stores share: exec and the transaction calls, logging the error on failure, and a column's text copied into a fixed buffer (NULL as an empty string, truncated to fit).</summary>

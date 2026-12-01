@@ -1298,6 +1298,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		hb::logger::error("SQLite: save snapshot refused, {} row(s) of '{}' belong to account '{}'", changed_rows,
 			hb::server::escape_log_text(client->m_char_name), hb::server::escape_log_text(client->m_account_name));
+		db->fail_own_data("the character's row is not there");
 		player_rollback(db);
 		return false;
 	}

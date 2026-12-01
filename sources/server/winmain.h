@@ -1,11 +1,9 @@
 #pragma once
 
 #include "common_types.h"
+#include "platform_headers.h"
 
 #ifdef _WIN32
-#include <windows.h>
-#include <mmsystem.h>
-
 bool InitApplication(HINSTANCE hInstance);
 bool InitInstance(HINSTANCE hInstance, int nCmdShow);
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);

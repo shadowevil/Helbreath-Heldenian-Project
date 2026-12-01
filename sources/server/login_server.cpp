@@ -37,6 +37,7 @@ using namespace std;
 #include "credential_rules.h"
 #include "version.h"
 #include "refusal_log.h"
+#include "unsaved_sessions.h"
 #include "login_attempts.h"
 #include "wire_text.h"
 #include "game.h"
@@ -498,6 +499,11 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	if (hb::server::login::note_line(hb::server::login::create_character_lines))
 		hb::logger::log("Request create new Character: {}", hb::server::escape_log_text(name));
 
+	if (G_pGame->m_unsaved_sessions->refuses_login_write("Create character", acc)) {
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
+		return;
+	}
+
 	// One reply for every login failure, so it does not tell an unknown account from a wrong password
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(h, acc, password, chars);
@@ -743,6 +749,8 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 			hb::server::db::player_rollback(db);
 	}
 
+	G_pGame->m_unsaved_sessions->absorb_writes(*db, acc, std::chrono::steady_clock::now());
+
 	if (!ok) {
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
 		return;
@@ -791,6 +799,11 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	if (hb::server::login::note_line(hb::server::login::delete_character_lines))
 		hb::logger::log("Request delete Character: {}", hb::server::escape_log_text(name));
 
+	if (G_pGame->m_unsaved_sessions->refuses_login_write("Delete character", acc)) {
+		refuse_character_request(h, login_fail_reason::server_error);
+		return;
+	}
+
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(h, acc, password, chars);
 	if (status != LogIn::Ok)
@@ -815,10 +828,11 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	}
 
 	// The session holds the character: a deletion under it would leave a player in the game whose saves have no row
-	if (is_character_in_game(name)) {
+	// (HH-0501), and the parked data of a blocked account still needs its row (HH-0505)
+	if (is_character_in_game(name) || G_pGame->m_unsaved_sessions->blocks_character(name)) {
 		if (hb::server::login::note_line(hb::server::login::delete_in_game_lines))
 			hb::logger::warn<hb::log_channel::security>(
-				"Character delete refused: '{}' of account '{}' is in the game",
+				"Character delete refused: '{}' of account '{}' is in the game or has unsaved data",
 				hb::server::escape_log_text(name),
 				hb::server::escape_log_text(acc));
 		refuse_character_request(h, login_fail_reason::server_error);
@@ -831,6 +845,8 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		if (db != nullptr && hb::server::login::note_line(hb::server::login::delete_failed_lines))
 			hb::logger::error("Character delete failed: account '{}' character '{}', last database error: {}",
 				hb::server::escape_log_text(acc), hb::server::escape_log_text(name), db->last_error());
+		if (db != nullptr)
+			G_pGame->m_unsaved_sessions->absorb_writes(*db, acc, std::chrono::steady_clock::now());
 		refuse_character_request(h, login_fail_reason::server_error);
 		return;
 	}
@@ -868,6 +884,11 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	if (hb::server::login::note_line(hb::server::login::change_password_lines))
 		hb::logger::log("Request change password: {}", hb::server::escape_log_text(acc));
 
+	if (G_pGame->m_unsaved_sessions->refuses_login_write("Change password", acc)) {
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::server_error, h);
+		return;
+	}
+
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(h, acc, password, chars);
 	if (status != LogIn::Ok) {
@@ -901,7 +922,9 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	if (update_account_password(db, acc, newHash, newSalt)) {
+	const bool password_updated = update_account_password(db, acc, newHash, newSalt);
+	G_pGame->m_unsaved_sessions->absorb_writes(*db, acc, std::chrono::steady_clock::now());
+	if (password_updated) {
 		hb::server::login::drop_game_entries(*G_pGame, acc);
 		send_login_result(LogResMsg::PasswordChangeSuccess, login_fail_reason::none, h);
 	}
@@ -957,6 +980,11 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	if (hb::server::login::note_line(hb::server::login::create_account_lines))
 		hb::logger::log("Request create new Account: {}", hb::server::escape_log_text(name));
 
+	if (G_pGame->m_unsaved_sessions->refuses_login_write("Create account", name)) {
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
+		return;
+	}
+
 	switch (find_account_name(name))
 	{
 	case row_lookup::missing: break;
@@ -997,7 +1025,9 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	hb::time::format_timestamp(sysTime, acct_data.password_changed_at, sizeof(acct_data.password_changed_at));
 	hb::server::db::copy_text(acct_data.last_ip, address);
 
-	if (!insert_account_record(db, acct_data)) {
+	const bool account_inserted = insert_account_record(db, acct_data);
+	G_pGame->m_unsaved_sessions->absorb_writes(*db, name, std::chrono::steady_clock::now());
+	if (!account_inserted) {
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
@@ -1158,6 +1188,11 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	if (hb::server::login::note_line(hb::server::login::enter_game_lines))
 		hb::logger::log("Request enter Game: {}", hb::server::escape_log_text(name));
 
+	if (G_pGame->m_unsaved_sessions->refuses_entry("Enter game", acc)) {
+		refuse_character_request(h, login_fail_reason::server_error);
+		return;
+	}
+
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(h, acc, pass, chars);
 	if (status != LogIn::Ok)
@@ -1186,6 +1221,12 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 			hb::logger::warn<hb::log_channel::security>("Enter-game refused: account '{}' has no character '{}'",
 				hb::server::escape_log_text(acc), hb::server::escape_log_text(name));
 		refuse_character_request(h, login_fail_reason::no_such_character);
+		return;
+	}
+
+	// After the password, so a stranger learns nothing; before the takeover, which would end a session for nothing
+	if (G_pGame->m_unsaved_sessions->refuses_blocked("Enter game", acc)) {
+		refuse_character_request(h, login_fail_reason::server_error);
 		return;
 	}
 
@@ -1240,30 +1281,60 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	}
 }
 
-bool LoginServer::local_save_player_data(int h)
+/// <summary>The result of one save transaction: whose fault the failure was comes from the database's own error.</summary>
+static hb::server::db::save_result db_save_result(bool saved, const hb::server::db::player_db& db)
 {
-	const CClient* client = G_pGame->m_client_list[h];
-	if (client == nullptr) return true;
+	if (saved) return hb::server::db::save_result::saved;
+	return db.failure().kind == hb::server::db::failure_kind::own_data ? hb::server::db::save_result::own_data
+		: hb::server::db::save_result::database;
+}
+
+hb::server::db::save_result LoginServer::save_player_data(CClient& client)
+{
+	using hb::server::db::save_result;
 
 	// A connection that never logged in has no character to save: request_init_player_handler sets the names only
 	// just before it loads the character, and every earlier failure deletes the client unsaved (HH-0176)
-	if (client->m_account_name[0] == '\0' || client->m_char_name[0] == '\0') return true;
+	if (client.m_account_name[0] == '\0' || client.m_char_name[0] == '\0') return save_result::saved;
+
+	hb::server::unsaved::unsaved_sessions& unsaved = *G_pGame->m_unsaved_sessions;
+	if (unsaved.is_down()) return save_result::skipped;
 
 	// open_player_database logs when there is no player database
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
-	if (db == nullptr) return false;
+	if (db == nullptr) return save_result::database;
 
-	const bool saved = save_character_snapshot(db, client);
-	if (!saved) {
-		hb::logger::error("save_character_snapshot failed: Account({}) Char({}) Error({})", hb::server::escape_log_text(client->m_account_name),
-			hb::server::escape_log_text(client->m_char_name), db->last_error());
+	const auto now = std::chrono::steady_clock::now();
+	unsaved.absorb_writes(*db, client.m_account_name, now); // an earlier write's outcome is not this save's
+	if (unsaved.is_down()) return save_result::skipped;
+	unsaved.before_save(client.m_account_name, now);
+
+	const save_result character = db_save_result(save_character_snapshot(db, &client), *db);
+	if (character != save_result::saved) {
+		hb::logger::error("save_character_snapshot failed: Account({}) Char({}) Error({})", hb::server::escape_log_text(client.m_account_name),
+			hb::server::escape_log_text(client.m_char_name), db->last_error());
 	}
-	if (G_pGame->m_client_list[h]->m_block_list_dirty) {
-		if (save_block_list(db, G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {
-			G_pGame->m_client_list[h]->m_block_list_dirty = false;
+	unsaved.note_write(client.m_account_name, character, *db, std::chrono::steady_clock::now());
+
+	save_result block_list = save_result::saved;
+	if (client.m_block_list_dirty) {
+		block_list = save_result::skipped;
+		if (!unsaved.is_down()) {
+			block_list = db_save_result(save_block_list(db, client.m_account_name, client.m_blocked_accounts_list), *db);
+			unsaved.absorb_writes(*db, client.m_account_name, std::chrono::steady_clock::now());
 		}
+		if (block_list == save_result::saved) client.m_block_list_dirty = false;
 	}
-	return saved;
+
+	const save_result result = character != save_result::saved ? character : block_list;
+	if (result == save_result::saved) unsaved.note_saved(client);
+	return result;
+}
+
+bool LoginServer::local_save_player_data(int h)
+{
+	CClient* client = G_pGame->m_client_list[h];
+	return client == nullptr || save_player_data(*client) == hb::server::db::save_result::saved;
 }
 
 namespace hb::server::login
@@ -1473,6 +1544,13 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 		return;
 	}
 
+	// An entry record lives 60 s, so what request_enter_game checked is checked again (HH-0505)
+	if (game.m_unsaved_sessions->refuses_entry("Init player", account_name)
+		|| game.m_unsaved_sessions->refuses_blocked("Init player", account_name)) {
+		game.delete_client(client_h, false, false, false);
+		return;
+	}
+
 	// The entry record proved the account's password, so this connection takes over from any session of the account:
 	// the sessions are told apart by account only, and none keeps the password (HH-0439).
 	for(int i = 1; i < MaxClients; i++)
@@ -1491,6 +1569,12 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 				game.m_client_list[i]->m_ip_address, game.m_client_list[client_h]->m_ip_address);
 			game.delete_client(i, true, true, false);
 		}
+
+	// The session taken over may have failed its last save and be parked
+	if (game.m_unsaved_sessions->refuses_blocked("Init player", account_name)) {
+		game.delete_client(client_h, false, false, false);
+		return;
+	}
 
 	// The account's own sessions are gone, so a name still in use is another account's: that session is left alone.
 	for(int i = 1; i < MaxClients; i++)

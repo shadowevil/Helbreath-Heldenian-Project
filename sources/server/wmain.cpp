@@ -24,14 +24,19 @@
 #include "db/database_set.h"
 #include "db/logistics_log.h"
 #include "db/player_database.h"
+#include "db/player_store.h"
 #include "db/war_state.h"
 #include "db/world_content.h"
 #include "db/world_schema.h"
 
+#include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 #include "entity_stream.h"
 #include "player_persistence.h"
+#include "unsaved_sessions.h"
 
 using namespace hb::server::config;
 using hb::log_channel;
@@ -194,6 +199,37 @@ static std::optional<int> handle_write_config_template(int argc, char** argv)
 		return 0;
 	}
 	return std::nullopt;
+}
+
+/// <summary>Reads --discard-bad-blocks and --accept-unsaved &lt;account&gt;:&lt;time&gt; (HH-0505); false, with a message, for an option without its value.</summary>
+/// <tags>startup, failed save, block file</tags>
+static bool read_unsaved_options(int argc, char** argv, hb::server::unsaved::start_options& options)
+{
+	const std::vector<std::string> arguments(argv + 1, argv + argc);
+	for (std::size_t i = 0; i < arguments.size(); ++i)
+	{
+		if (arguments[i] == "--discard-bad-blocks")
+		{
+			options.discard_bad = true;
+		}
+		else if (arguments[i] == "--accept-unsaved")
+		{
+			if (++i >= arguments.size())
+			{
+				std::fprintf(stderr, "--accept-unsaved needs <account>:<time> as the log prints it\n");
+				return false;
+			}
+			options.accept.push_back(arguments[i]);
+		}
+	}
+	return true;
+}
+
+/// <summary>Opens the block file beside the player database; false when the start is refused.</summary>
+static bool open_unsaved_sessions(const hb::server::unsaved::start_options& options)
+{
+	const std::filesystem::path folder = std::filesystem::path(hb::server::db::player_database_file()).parent_path();
+	return G_pGame->m_unsaved_sessions->open(folder / "accounts.unsaved", options, static_cast<std::size_t>(count_account_stats().accounts));
 }
 
 /// <summary>Installs the SIGINT and SIGTERM handlers (SIGHUP too off Windows) and, on Windows, the console control handler.</summary>
@@ -385,6 +421,9 @@ static void run_game_loop()
 		// EntityUpdates message per client (HH-0207)
 		hb::server::entity_stream::flush_entity_batches(*G_pGame);
 
+		// After everything that may end a session in this pass: one batch of blocks for all of them (HH-0505)
+		G_pGame->m_unsaved_sessions->tick(hb::server::db::open_player_database(), std::chrono::steady_clock::now());
+
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}
 }
@@ -393,8 +432,7 @@ static void run_game_loop()
 static void shut_down_game(hb::server::db::database_set& schemata_databases)
 {
 	hb::logger::log("Saving all player data before shutdown...");
-	int saved = hb::server::player_persistence::save_all_players(*G_pGame);
-	hb::logger::log("Saved {} player(s)", saved);
+	hb::server::player_persistence::save_all_at_stop(*G_pGame);
 
 	G_pIOPool->stop();
 
@@ -424,6 +462,10 @@ int main(int argc, char** argv)
 {
 	if (const std::optional<int> exit_code = handle_write_config_template(argc, argv))
 		return *exit_code;
+
+	hb::server::unsaved::start_options unsaved_options;
+	if (!read_unsaved_options(argc, argv, unsaved_options))
+		return 1;
 
 	const hb::server::lifecycle::finished_guard finished_guard;
 
@@ -457,8 +499,10 @@ int main(int argc, char** argv)
 	if (!create_game(schemata_databases, *boot_config))
 		return 1;
 
+	const bool admitted = open_unsaved_sessions(unsaved_options);
+
 	// A stop during init skips the listeners and the loop; shut_down_game still saves and closes
-	if (!s_stop_requested.load())
+	if (admitted && !s_stop_requested.load())
 	{
 		start_listening();
 		run_game_loop();
@@ -468,5 +512,5 @@ int main(int argc, char** argv)
 
 	hb::logger::shutdown();
 
-	return 0;
+	return admitted ? 0 : 1;
 }

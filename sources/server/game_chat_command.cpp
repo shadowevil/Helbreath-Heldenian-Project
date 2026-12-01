@@ -11,8 +11,7 @@
 #include "game_cmd_come.h"
 #include "game_cmd_invis.h"
 #include "game_cmd_save_all.h"
-#include "game_cmd_begin_crusade.h"
-#include "game_cmd_end_crusade.h"
+#include "game_cmd_event.h"
 #include "cmd_traffic.h"
 #include "game.h"
 #include "client.h"
@@ -120,8 +119,7 @@ void GameChatCommandManager::register_built_in_commands()
 	register_command(std::make_unique<GameCmdCome>());
 	register_command(std::make_unique<GameCmdInvis>());
 	register_command(std::make_unique<GameCmdSaveAll>());
-	register_command(std::make_unique<GameCmdBeginCrusade>());
-	register_command(std::make_unique<GameCmdEndCrusade>());
+	register_command(std::make_unique<GameCmdEvent>());
 #ifdef DEF_CLAUDE_TESTING
 	// Debug only: the "traffic" permission row this seeds stays in the player DB but is inert in Release (no command there).
 	register_command(std::make_unique<GameCmdTraffic>());

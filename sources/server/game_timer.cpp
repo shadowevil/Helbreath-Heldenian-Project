@@ -186,7 +186,12 @@ void timer_exit_sequence(CGame& game, uint32_t time)
 
 			if ((game.m_shutdown_code == 3) || (game.m_shutdown_code == 4)) {
 				hb::logger::error<log_channel::events>("Auto-rebooting server");
-				game.init();
+				if (!game.init())
+				{
+					hb::logger::error("Auto-reboot failed, stopping the server: the game data could not be reloaded");
+					G_bRunning = false;
+					return;
+				}
 				game.m_auto_rebooting_count++;
 			}
 			else {

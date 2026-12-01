@@ -470,15 +470,15 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 							const auto [x, y] = walked[i];
 							game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, x, y);
 							exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, x, y, type, near_attack, is_dash, true);
+							// The attack can disconnect the shooter (attack_hit_chance)
+							if (game.m_client_list[client_h] == nullptr) return 0;
 						}
 						game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
 						exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
 					}
 					else if (game.m_client_list[client_h]->m_item_list[item_index]->m_id_num == 873) { // Firebow
 						if (game.m_client_list[client_h]->m_appearance.is_walking) {
-							if (game.m_heldenian_initiated != 1) {
-								game.m_dynamic_object_manager->add_dynamic_object_list(client_h, hb::shared::owner_class::PlayerIndirect, dynamic_object::Fire3, game.m_client_list[client_h]->m_map_index, dX, dY, (hb::server::random_util::dice(1, 7) + 3) * 1000, 8);
-							}
+							game.m_dynamic_object_manager->add_dynamic_object_list(client_h, hb::shared::owner_class::PlayerIndirect, dynamic_object::Fire3, game.m_client_list[client_h]->m_map_index, dX, dY, (hb::server::random_util::dice(1, 7) + 3) * 1000, 8);
 							exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
 						}
 					}

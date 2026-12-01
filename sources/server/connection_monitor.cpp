@@ -103,7 +103,7 @@ void check_client_response_time(CGame& game)
 
 				if (hb::server::player_persistence::check_character_data(game, i) == false) {
 					game.delete_client(i, true, true);
-					break;
+					continue;
 				}
 
 				if ((game.m_map_list[game.m_client_list[i]->m_map_index]->m_is_fight_zone == false) &&
@@ -192,6 +192,7 @@ void check_client_response_time(CGame& game)
 					}
 				}
 
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((game.m_is_heldenian_mode) && (game.m_map_list[game.m_client_list[i]->m_map_index] != 0)) {
 					if (game.m_war_manager->check_heldenian_map(i, game.m_bt_field_map_index, hb::shared::owner_class::Player) == 1) {
 						game.m_status_effect_manager->set_hero_flag(i, hb::shared::owner_class::Player, true);
@@ -201,7 +202,7 @@ void check_client_response_time(CGame& game)
 					}
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if (game.m_client_list[i]->m_skill_msg_recv_count >= 2) {
 					game.delete_client(i, true, true);
 				}
@@ -209,13 +210,13 @@ void check_client_response_time(CGame& game)
 					game.m_client_list[i]->m_skill_msg_recv_count = 0;
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((game.m_client_list[i]->m_level < game.m_map_list[game.m_client_list[i]->m_map_index]->m_level_requirement)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					hb::server::teleport_handler::force_recall_teleport(game, i, "0   ");
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((game.m_map_list[game.m_client_list[i]->m_map_index]->m_upper_level_limit != 0) &&
 					(game.m_client_list[i]->m_level > game.m_map_list[game.m_client_list[i]->m_map_index]->m_upper_level_limit)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
@@ -227,7 +228,7 @@ void check_client_response_time(CGame& game)
 					}
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((strcmp(game.m_client_list[i]->m_location, "elvine") != 0) &&
 					(strcmp(game.m_client_list[i]->m_location, "elvhunter") != 0) &&
 					(strcmp(game.m_client_list[i]->m_location, "arehunter") != 0) &&
@@ -237,20 +238,21 @@ void check_client_response_time(CGame& game)
 					game.delete_client(i, true, true);
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((game.m_map_list[game.m_client_list[i]->m_map_index]->m_is_apocalypse_map) &&
 					(game.m_is_apocalypse_mode == false))
 				{
 					hb::server::teleport_handler::force_recall_teleport(game, i, "1   ");
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if (((memcmp(game.m_client_list[i]->m_location, "arehunter", 9) == 0) || (memcmp(game.m_client_list[i]->m_location, "elvhunter", 9) == 0)) &&
 					((strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "2ndmiddle") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "middleland") == 0))) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					hb::server::teleport_handler::force_recall_teleport(game, i, "1   ");
 				}
 
+				if (game.m_client_list[i] == nullptr) continue;
 				if (game.m_is_apocalypse_mode) {
 					if (memcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "abaddon", 7) == 0)
 						game.send_notify_msg(0, i, Notify::ApocGateOpen, 167, 169, 0, game.m_client_list[i]->m_map_name);
@@ -258,7 +260,7 @@ void check_client_response_time(CGame& game)
 						game.send_notify_msg(0, i, Notify::ApocGateOpen, 89, 31, 0, game.m_client_list[i]->m_map_name);
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((game.m_is_apocalypse_mode) &&
 					(memcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "icebound", 8) == 0) &&
 					((game.m_client_list[i]->m_x == 89 && game.m_client_list[i]->m_y == 31) ||
@@ -268,27 +270,28 @@ void check_client_response_time(CGame& game)
 					hb::server::teleport_handler::force_recall_teleport(game, i, "2   ", "druncncity", -1, -1);
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((memcmp(game.m_client_list[i]->m_location, "are", 3) == 0) &&
 					(strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "elvfarm") == 0)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					hb::server::teleport_handler::force_recall_teleport(game, i, "0   ");
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((memcmp(game.m_client_list[i]->m_location, "elv", 3) == 0) &&
 					(strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "arefarm") == 0)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					hb::server::teleport_handler::force_recall_teleport(game, i, "0   ");
 				}
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "middleland") == 0)
 					&& (strcmp(game.m_client_list[i]->m_location, "NONE") == 0)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					hb::server::teleport_handler::force_recall_teleport(game, i, "0   ");
 				}
 
+				if (game.m_client_list[i] == nullptr) continue;
 				if ((game.m_client_list[i]->m_in_recall_impossible_map)) {
 					game.m_client_list[i]->m_time_left_force_recall--;
 					if (game.m_client_list[i]->m_time_left_force_recall <= 0) {
@@ -301,7 +304,7 @@ void check_client_response_time(CGame& game)
 
 				} // end GM bypass
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				game.m_client_list[i]->m_super_attack_count++;
 				if (game.m_client_list[i]->m_super_attack_count > 12) {
 
@@ -315,7 +318,7 @@ void check_client_response_time(CGame& game)
 				game.m_client_list[i]->m_time_left_firm_stamina--;
 				if (game.m_client_list[i]->m_time_left_firm_stamina < 0) game.m_client_list[i]->m_time_left_firm_stamina = 0;
 
-				if (game.m_client_list[i] == 0) break;
+				if (game.m_client_list[i] == nullptr) continue;
 				if (game.m_client_list[i]->m_is_sending_map_status) game.m_war_manager->send_map_status(i);
 
 				if (game.m_client_list[i]->m_construction_point > 0) {

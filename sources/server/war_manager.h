@@ -4,6 +4,13 @@
 
 class CGame;
 
+namespace hb::server::war
+{
+	/// <summary>The points a player starts a Heldenian with: 10000 + 100 per charisma, up to gameplay.max_summon_points (3.82's grant, d-102).</summary>
+	/// <tags>heldenian, summon points</tags>
+	int heldenian_start_points(const CGame& game, int charisma);
+}
+
 class WarManager
 {
 public:
@@ -66,11 +73,17 @@ public:
 	void set_heldenian_mode();
 	void global_start_heldenian_mode();
 	void local_start_heldenian_mode(short v1, short v2, uint32_t heldenian_guid);
+	/// <summary>Starts a Heldenian war of type 1 or 2 and returns the type it runs as: 1 when no side has won before (3.82). Returns 0 and changes nothing while a Heldenian, crusade or apocalypse runs.</summary>
+	/// <tags>heldenian, gm command</tags>
+	int begin_heldenian(int war_type);
+	/// <summary>Ends the war with the winner its towers, deaths or flag decide.</summary>
+	/// <tags>heldenian</tags>
 	void global_end_heldenian_mode();
-	void local_end_heldenian_mode();
+	/// <summary>Ends the war; winner_side is 1, 2 or 0 for a draw.</summary>
+	/// <tags>heldenian</tags>
+	void local_end_heldenian_mode(int winner_side);
 	bool update_heldenian_status();
-	void manual_end_heldenian_mode(int client_h, char* data, size_t msg_size);
-	bool notify_heldenian_winner();
+	void manual_end_heldenian_mode(int client_h, int winner_side);
 	void remove_heldenian_npc(int npc_h);
 	void request_heldenian_teleport(int client_h, char* data, size_t msg_size);
 	bool check_heldenian_map(int attacker_h, int map_index, char type);

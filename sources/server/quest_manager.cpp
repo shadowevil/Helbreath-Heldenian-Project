@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include "random_util.h"
 #include "teleport_handler.h"
+#include "wire_text.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -363,6 +364,11 @@ void QuestManager::quest_accepted_handler(int client_h)
 	if (m_quest_config_list[asked_quest]->m_assign_type == 1) {
 		switch (m_quest_config_list[asked_quest]->m_type) {
 		case 10:
+			// The quest is spent only by a teleport that can happen: not a death, a logout, the recall ban or a map that is missing
+			if (!hb::server::teleport_handler::can_teleport_to(*m_game, client_h, hb::server::wire_text(m_quest_config_list[asked_quest]->m_target_name))) {
+				m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
+				return;
+			}
 			clear_quest_status(client_h);
 			hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", m_quest_config_list[asked_quest]->m_target_name,
 				m_quest_config_list[asked_quest]->m_x, m_quest_config_list[asked_quest]->m_y);

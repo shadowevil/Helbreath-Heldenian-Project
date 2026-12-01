@@ -171,11 +171,18 @@ static void process_client_message(CGame& game, int client_h, char* data, size_t
 		break;
 
 	case MsgId::RequestTeleport:
+	{
 		// A client tile teleport must follow an approved RequestTeleportAuth (its enemy-town, force-recall,
 		// tile and level tests) on the same tile (HH-0274). Server-made teleports call the handler directly.
-		if (!hb::server::teleport_handler::claim_teleport_approval(game.m_client_list[client_h])) break;
-		hb::server::teleport_handler::request_teleport_handler(game, client_h, data);
+		// An approval that ran late or that the player was moved away from is still answered (HH-0506).
+		using hb::server::teleport_handler::teleport_claim;
+		const teleport_claim claim = hb::server::teleport_handler::claim_teleport_approval(game.m_client_list[client_h]);
+		if (claim == teleport_claim::approved)
+			hb::server::teleport_handler::request_teleport_handler(game, client_h, data);
+		else if (claim == teleport_claim::stale)
+			hb::server::teleport_handler::decline_teleport_request(game, client_h);
 		break;
+	}
 
 	case MsgId::RequestTeleportAuth:
 		hb::server::teleport_handler::request_teleport_auth_handler(game, client_h, data);

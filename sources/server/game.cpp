@@ -27,6 +27,7 @@
 #include <vector>
 #include "login_server.h"
 #include "refusal_log.h"
+#include "unsaved_sessions.h"
 #include "wire_text.h"
 #include "entity_manager.h"
 #include "fishing_manager.h"
@@ -147,6 +148,7 @@ CGame::CGame()
 
 	m_party_manager = new class PartyManager(this);
 
+	m_unsaved_sessions = hb::server::player_persistence::make_unsaved_sessions(*this);
 }
 
 CGame::~CGame()
@@ -276,11 +278,13 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 	if (m_client_list[client_h] == 0) return;
 	hb::server::player_session::delete_client_leave_world(*this, client_h, notify);
 
+	using hb::server::db::save_result;
+	save_result saved = save_result::saved;
 	if ((save) && (m_client_list[client_h]->m_is_on_server_change == false)) {
 		hb::server::player_session::delete_client_relocate(*this, client_h, force_close_conn);
 		hb::server::player_session::delete_client_leave_fight_map(*this, client_h);
 		hb::server::player_session::delete_client_party_exit_on_save(*this, client_h);
-		g_login->local_save_player_data(client_h);
+		saved = g_login->save_player_data(*m_client_list[client_h]);
 	}
 	else {
 		hb::server::player_session::delete_client_party_exit_on_detach(*this, client_h);
@@ -290,11 +294,22 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 
 	m_total_clients--;
 
-	// ~CClient ends the socket's async work (close_async, HH-0178)
-	delete m_client_list[client_h];
-	m_client_list[client_h] = 0;
+	std::unique_ptr<CClient> session(m_client_list[client_h]);
+	m_client_list[client_h] = nullptr;
 
 	hb::server::player_stats::remove_client_short_cut(*this, client_h);
+
+	if (saved == save_result::saved) {
+		// ~CClient ends the socket's async work (close_async, HH-0178)
+		m_unsaved_sessions->note_gone(session->m_account_name);
+		return;
+	}
+
+	// Its rows are older than what it has: the account stays out until the data is saved (HH-0505)
+	session->m_socket->close_async();
+	session->m_socket.reset();
+	hb::server::login::drop_game_entries(*this, session->m_account_name);
+	m_unsaved_sessions->park(std::move(session), saved, std::chrono::steady_clock::now());
 }
 
 void CGame::game_process()

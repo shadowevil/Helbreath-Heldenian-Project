@@ -88,8 +88,8 @@ PROTECTED_FILES = {
 	# server.local.json.imported: the marker that keeps the import one-time.
 	"server": {"server.local.json", "server.local.json.imported", "server_config.json"},
 }
-# Any file with these endings, anywhere: databases (account DBs hold password hashes) and logs.
-PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log")
+# Any file with these endings, anywhere: databases (account DBs hold password hashes), logs and the block file (HH-0505).
+PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log", ".unsaved")
 # Shipped in staged/ but rewritten by the program at runtime: copied only when missing, never updated or
 # removed. contents1000.txt is the client's cache of the server's news text (network_messages_system.cpp noticement_handler).
 SEED_ONLY = {

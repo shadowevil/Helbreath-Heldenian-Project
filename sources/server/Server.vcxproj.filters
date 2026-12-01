@@ -162,6 +162,10 @@
     <ClInclude Include="msg_dispatch.h" />
     <ClInclude Include="teleport_handler.h" />
     <ClInclude Include="player_persistence.h" />
+    <ClInclude Include="unsaved_file.h" />
+    <ClInclude Include="unsaved_retry.h" />
+    <ClInclude Include="unsaved_sessions.h" />
+    <ClInclude Include="cmd_unsaved.h" />
     <ClInclude Include="config_distribution.h" />
     <ClInclude Include="player_progression.h" />
     <ClInclude Include="player_stats.h" />
@@ -198,10 +202,7 @@
     <ClInclude Include="game_cmd_goto.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
-    <ClInclude Include="game_cmd_begin_crusade.h">
-      <Filter>Game Chat\Commands</Filter>
-    </ClInclude>
-    <ClInclude Include="game_cmd_end_crusade.h">
+    <ClInclude Include="game_cmd_event.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
     <ClInclude Include="game_cmd_invis.h">
@@ -542,6 +543,7 @@
     <ClInclude Include="db\logistics_log.h" />
     <ClInclude Include="db\logistics_schema.h" />
     <ClInclude Include="db\player_database.h" />
+    <ClInclude Include="db\player_health.h" />
     <ClInclude Include="db\player_schema.h" />
     <ClInclude Include="db\table_builder.h" />
     <ClInclude Include="db\war_state.h" />
@@ -664,6 +666,10 @@
     <ClCompile Include="msg_dispatch.cpp" />
     <ClCompile Include="teleport_handler.cpp" />
     <ClCompile Include="player_persistence.cpp" />
+    <ClCompile Include="unsaved_file.cpp" />
+    <ClCompile Include="unsaved_retry.cpp" />
+    <ClCompile Include="unsaved_sessions.cpp" />
+    <ClCompile Include="cmd_unsaved.cpp" />
     <ClCompile Include="config_distribution.cpp" />
     <ClCompile Include="player_progression.cpp" />
     <ClCompile Include="player_stats.cpp" />
@@ -699,10 +705,7 @@
     <ClCompile Include="game_cmd_goto.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
-    <ClCompile Include="game_cmd_begin_crusade.cpp">
-      <Filter>Game Chat\Commands</Filter>
-    </ClCompile>
-    <ClCompile Include="game_cmd_end_crusade.cpp">
+    <ClCompile Include="game_cmd_event.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
     <ClCompile Include="game_cmd_invis.cpp">
@@ -769,6 +772,7 @@
     <ClCompile Include="db\logistics_log.cpp" />
     <ClCompile Include="db\logistics_schema.cpp" />
     <ClCompile Include="db\player_database.cpp" />
+    <ClCompile Include="db\player_health.cpp" />
     <ClCompile Include="db\player_schema.cpp" />
     <ClCompile Include="db\war_state.cpp" />
     <ClCompile Include="db\world_content.cpp" />

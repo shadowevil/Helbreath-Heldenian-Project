@@ -709,8 +709,12 @@ bool boot_load_active_maps(CGame& game, hb::server::db::content_source& configDb
 {
 	// Load active maps (must be before map config loading below)
 	hb::logger::log("Loading active maps from world.db");
-	if (!has_game_config_rows(configDb, "active_maps") || !load_active_maps(configDb, &game)) {
+	if (!has_game_config_rows(configDb, "active_maps")) {
 		hb::logger::error("Cannot start server: active_maps missing in world.db");
+		return false;
+	}
+	if (!load_active_maps(configDb, &game)) {
+		hb::logger::error("Cannot start server: the active maps could not be loaded");
 		return false;
 	}
 	return true;

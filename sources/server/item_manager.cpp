@@ -387,8 +387,11 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
-	if ((amount != -1) && (amount < 0)) return;
-	if (by_player && is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
+	// offered slots are locked (HH-0272, H4)
+	if ((amount < -1) || (by_player && is_offered_in_exchange(client_h, item_index))) {
+		release_client_slot(client_h, item_index);
+		return;
+	}
 
 	if ((m_game->m_client_list[client_h]->m_item_list[item_index]->is_stackable()) &&
 		(amount == -1))
@@ -399,11 +402,13 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 		item = new CItem;
 		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) == false) {
 			delete item;
+			release_client_slot(client_h, item_index);
 			return;
 		}
 		else {
 			if (amount <= 0) {
 				delete item;
+				release_client_slot(client_h, item_index);
 				return;
 			}
 			item->m_instance.count = amount;
@@ -1141,19 +1146,24 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
-	if (amount <= 0) return;
+	if (amount <= 0) {
+		release_client_slot(client_h, item_index);
+		return;
+	}
 	// An offered slot is locked (HH-0272, H4), and the target is found by its id and its server tile before anything
 	// moves. These refusals, and a split whose new item cannot be made (below), are answered by a notice, because
 	// CannotGiveItem's text says the item was dropped to the ground.
 	if (m_game->m_client_list[client_h]->m_is_on_server_change || is_offered_in_exchange(client_h, item_index)
 		|| !hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) {
 		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
+		release_client_slot(client_h, item_index);
 		return;
 	}
 	// A deposit the bank will not take is refused before the item is unequipped, split or leaves the bag
 	if ((owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) // Warehouse Keeper
 		&& !can_bank_item(client_h)) {
 		m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
+		release_client_slot(client_h, item_index);
 		return;
 	}
 
@@ -1166,6 +1176,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) == false) {
 			delete item;
 			m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
+			release_client_slot(client_h, item_index);
 			return;
 		}
 		else {
@@ -1180,6 +1191,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 				delete item;
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
 				m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
+				release_client_slot(client_h, item_index);
 				return;
 			}
 			set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
@@ -1310,6 +1322,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 				if (!set_item_to_bank_item(client_h, item_index)) {
 					if (m_game->m_client_list[client_h] == nullptr) return;
 					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
+					release_client_slot(client_h, item_index);
 					return;
 				}
 			}
@@ -1345,6 +1358,15 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	}
 
 	hb::server::player_stats::calc_total_weight(*m_game, client_h);
+}
+
+void ItemManager::release_client_slot(int client_h, int item_index)
+{
+	const CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr || item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
+	const CItem* item = client->m_item_list[item_index];
+	if (item == nullptr) return;
+	m_game->send_notify_msg(0, client_h, Notify::set_item_count, item_index, item->m_instance.count, (char)true, 0);
 }
 
 int ItemManager::set_item_count(int client_h, int item_index, uint64_t count)
@@ -2081,6 +2103,10 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2) {
 				case 1:
 					if (memcmp(m_game->m_client_list[client_h]->m_map_name, "bisle", 5) != 0) {
+						if (!hb::server::teleport_handler::can_teleport_to(*m_game, client_h, "bisle")) {
+							m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
+							break;
+						}
 						item_deplete_handler(client_h, item_index, true);
 						hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", "bisle", -1, -1);
 					}
@@ -2111,6 +2137,10 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 						int zoneNum = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2 - 10;
 						std::snprintf(dest_map_name, sizeof(dest_map_name), "fightzone%c", '0' + (zoneNum % 10));
 						if (memcmp(m_game->m_client_list[client_h]->m_map_name, dest_map_name, 10) != 0) {
+							if (!hb::server::teleport_handler::can_teleport_to(*m_game, client_h, dest_map_name)) {
+								m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
+								break;
+							}
 							item_deplete_handler(client_h, item_index, true);
 							hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", dest_map_name, -1, -1);
 						}
@@ -3842,14 +3872,19 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 
 void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 {
+	if (!take_exchange_offer(client_h, item_index, amount)) release_client_slot(client_h, item_index);
+}
+
+bool ItemManager::take_exchange_offer(int client_h, int item_index, int amount)
+{
 	int ex_h;
 
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
+	if (m_game->m_client_list[client_h] == 0) return false;
+	if (m_game->m_client_list[client_h]->m_is_on_server_change) return false;
 	// The window holds max_exchange_items offers and the client fills no more; a further offer would write past the
 	// offer arrays (HH-0272, H3).
-	if (m_game->m_client_list[client_h]->exchange_count >= CClient::max_exchange_items) return;
-	if (amount < 1) return; // the client's amount dialog sends no amount below 1
+	if (m_game->m_client_list[client_h]->exchange_count >= CClient::max_exchange_items) return false;
+	if (amount < 1) return false; // the client's amount dialog sends no amount below 1
 
 	if ((m_game->m_client_list[client_h]->m_is_exchange_mode) && (m_game->m_client_list[client_h]->m_exchange_h != 0)) {
 		ex_h = m_game->m_client_list[client_h]->m_exchange_h;
@@ -3857,9 +3892,9 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 
 		}
 		else {
-			if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
-			if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
-			if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount)) return;
+			if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return false;
+			if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return false;
+			if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount)) return false;
 			// The offers are frozen from the first confirm, so a trade never completes with contents a confirm did not
 			// cover (HH-0272). The client keeps a confirmed player waiting with no button to confirm again, so the confirms
 			// cannot simply be reset, and a silently refused add leaves the client's window slot and lock out of step.
@@ -3868,14 +3903,14 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 			{
 				clear_exchange_status(ex_h);
 				clear_exchange_status(client_h);
-				return;
+				return false;
 			}
 
 			for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
 				if (m_game->m_client_list[client_h]->m_exchange_item_index[i] == (char)item_index) {
 					clear_exchange_status(ex_h);
 					clear_exchange_status(client_h);
-					return;
+					return false;
 				}
 			}
 
@@ -3885,10 +3920,10 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 
 			hb::server::notify_sender::send_exchange_item_notify(*m_game, client_h, ex_h, Notify::set_exchange_item, exchange_side::theirs,
 				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+			return true;
 		}
 	}
-	else {
-	}
+	return false;
 }
 
 void ItemManager::confirm_exchange_item(int client_h)
@@ -5410,6 +5445,11 @@ bool ItemManager::is_hero_cape(int item_id)
 	}
 }
 
+bool ItemManager::is_hero_armor(int item_id)
+{
+	return item_id >= ItemId::AresdenHeroHelmM && item_id <= ItemId::ElvineHeroLeggingsW;
+}
+
 /// <summary>True when a Merien stone may upgrade this item on the given route (5 shields, 6 armor): not the Strong prefix and not one of the ids the upgrade refuses. Shared by the upgrade handler and the character load.</summary>
 /// <tags>item upgrade, merien, durability</tags>
 bool ItemManager::is_merien_upgradable(const CItem& item, int route)
@@ -5468,6 +5508,7 @@ void ItemManager::replace_upgraded_item(int client_h, int item_index, std::uniqu
 
 	hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, slot);
 	item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, slot);
+	if (m_game->m_client_list[client_h]->m_is_item_equipped[item_index]) calc_total_item_effect(client_h, -1, false);
 }
 
 bool ItemManager::select_upgrade_stone(int client_h, short stone_id, int& stone_index)
@@ -5508,6 +5549,40 @@ void ItemManager::purify_material(int client_h, int item_index)
 	item_deplete_handler(client_h, stone_index, false);
 }
 
+void ItemManager::upgrade_angelic_pendant(int client_h, int item_index)
+{
+	constexpr int success_percent = 70;
+	constexpr int failed_roll_cost = 1;
+	CClient& client = *m_game->m_client_list[client_h];
+	CItem& pendant = *client.m_item_list[item_index];
+	const int level = pendant.m_instance.enchant_bonus;
+
+	if (get_item_count_by_id(client_h, ItemId::StoneOfXelima) > 0 || get_item_count_by_id(client_h, ItemId::StoneOfMerien) > 0) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+		return;
+	}
+	if (level >= angelic_pendant_max_level) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
+		return;
+	}
+	const int cost = angelic_pendant_upgrade_cost(level);
+	if (client.m_gizon_item_upgrade_left < cost) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
+		return;
+	}
+
+	const bool raised = hb::server::random_util::dice(1, 100) <= success_percent;
+	client.m_gizon_item_upgrade_left -= raised ? cost : failed_roll_cost;
+	m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, client.m_gizon_item_upgrade_left, 0, 0, 0);
+	if (raised) pendant.m_instance.enchant_bonus = level + 1;
+	// An unchanged level opens the client's failed screen
+	hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, &pendant, level);
+	if (!raised) return;
+
+	if (client.m_is_item_equipped[item_index]) calc_total_item_effect(client_h, -1, false);
+	item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, &pendant);
+}
+
 void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 {
 	int som_h = -1, sox_h = -1, value; // v2.172
@@ -5521,7 +5596,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 
-	if (is_hero_cape(m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num)) {
+	const short upgrade_id = m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num;
+	if (is_hero_cape(upgrade_id) || is_hero_armor(upgrade_id)) {
 		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
 		return;
 	}
@@ -5541,6 +5617,12 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 		return;
 	}
+
+	if (is_angelic_pendant(m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num)) {
+		upgrade_angelic_pendant(client_h, item_index);
+		return;
+	}
+
 	// The outcome every ItemAttributeChange below carries is read against this (the client once diffed its own copy).
 	const int enchant_before = value;
 
@@ -5549,7 +5631,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 	auto upgrade_ist = m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type();
 	int upgrade_route;
 	if (upgrade_ist == hb::shared::item::item_sub_type::accessory)
-		upgrade_route = 46; // pendants/accessories
+		upgrade_route = 46; // rings and necklaces
 	else if (upgrade_wc == hb::shared::item::weapon_class::bow)
 		upgrade_route = 3;  // bows
 	else if (upgrade_wc == hb::shared::item::weapon_class::wand)
@@ -5564,91 +5646,9 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		upgrade_route = 0;
 
 	switch (upgrade_route) {
-	case 46: // Pendants/accessories
-		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_type() != hb::shared::item::item_type::equipment)
-		{
-			m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-			return; // Pendants are type Equip
-		}
-		if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_equip_pos < 11)
-		{
-			m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-			return; // Pendants are left finger or more
-		}
-		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_effect_type() != ItemEffectType::add_effect)
-		{
-			m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-			return; // Pendants are EffectType add_effect
-		}
-		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1) {
-		default: // Other items are not upgradable
-			m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-			return; // Pendants are EffectType 14
-
-		case 16: // AngelicPendant(STR)
-		case 17: // AngelicPendant(DEX)
-		case 18: // AngelicPendant(INT)
-		case 19: // AngelicPendant(MAG)
-			if (m_game->m_client_list[client_h]->m_gizon_item_upgrade_left <= 0)
-			{
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
-				return;
-			}
-			if (value >= 10)
-			{
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
-				return;
-			}
-			switch (value) {
-			case 0:	item_upgrade = 10; break;
-			case 1: item_upgrade = 11; break;
-			case 2: item_upgrade = 13; break;
-			case 3: item_upgrade = 16; break;
-			case 4: item_upgrade = 20; break;
-			case 5: item_upgrade = 25; break;
-			case 6: item_upgrade = 31; break;
-			case 7: item_upgrade = 38; break;
-			case 8: item_upgrade = 46; break;
-			case 9: item_upgrade = 55; break;
-			default:
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
-				return;
-				break;
-			}
-			if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 != m_game->m_client_list[client_h]->m_char_id_num1)
-				|| (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 != m_game->m_client_list[client_h]->m_char_id_num2)
-				|| (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 != m_game->m_client_list[client_h]->m_char_id_num3))
-			{
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-				return;
-			}
-			if ((m_game->m_client_list[client_h]->m_gizon_item_upgrade_left - item_upgrade) < 0)
-			{
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
-				return;
-			}
-			int dice_pta = hb::server::random_util::dice(1, 100);
-			if (dice_pta <= 70)
-			{
-				m_game->m_client_list[client_h]->m_gizon_item_upgrade_left -= item_upgrade;
-				m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_game->m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
-				value++;
-				if (value > 10) value = 10;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-				hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-			}
-			else
-			{
-				m_game->m_client_list[client_h]->m_gizon_item_upgrade_left--;
-				m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_game->m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
-			}
-			return;
-			break;
-		}
-		break;
+	case 46: // rings and necklaces
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+		return;
 
 	case 1: // weapons upgrade
 		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
@@ -5898,7 +5898,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				return;
 			}
 
-			if (value == 11 && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 714 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738))
+			if (value == 11 && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 714 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 732 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738))
 				replacement_id = 738;
 			if (replacement_id != 0) {
 				replacement = make_upgraded_item(client_h, replacement_id, value + 1);

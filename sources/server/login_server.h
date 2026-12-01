@@ -53,9 +53,11 @@ public:
 	void send_balance_config(int h);
 	void send_server_config(int h);
 	void send_color_palette(int h);
-	/// <summary>Saves the player's character and, when it changed, the block list.</summary>
-	/// <tags>login, save, takeover</tags>
-	/// <remarks>False when the character is not in the database; a takeover then keeps the session (HH-0503). A connection with no character has nothing to save: true.</remarks>
+	/// <summary>Saves the player's character and, when it changed, the block list. Every save of a session goes through here.</summary>
+	/// <tags>login, save, takeover, failed save</tags>
+	/// <remarks>The result is the character's, or the block list's when the character was saved. Nothing is tried while the player database is down (HH-0505). A connection with no character has nothing to save: saved.</remarks>
+	hb::server::db::save_result save_player_data(CClient& client);
+	/// <summary>save_player_data for a slot; false when anything is not in the database: a takeover then keeps the session (HH-0503).</summary>
 	bool local_save_player_data(int h);
 	void activated();
 

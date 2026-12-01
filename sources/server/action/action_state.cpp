@@ -111,12 +111,17 @@ void action_state::note_teleport_approval(uint32_t now, char map_index, short x,
 	m_teleport = {true, now + teleport_approval_window_ms, map_index, x, y};
 }
 
-bool action_state::take_teleport_approval(uint32_t now, char map_index, short x, short y)
+action_state::teleport_claim action_state::take_teleport_approval(uint32_t now, char map_index, short x, short y)
 {
 	const pending_teleport approval = m_teleport;
 	m_teleport = {}; // one teleport per approval
-	return approval.pending && clock_ahead(approval.until, now) >= 0 && approval.map_index == map_index
+	if (!approval.pending)
+	{
+		return teleport_claim::none;
+	}
+	const bool valid = clock_ahead(approval.until, now) >= 0 && approval.map_index == map_index
 		&& approval.x == x && approval.y == y;
+	return valid ? teleport_claim::approved : teleport_claim::stale;
 }
 
 bool action_state::record_violation(uint32_t now)

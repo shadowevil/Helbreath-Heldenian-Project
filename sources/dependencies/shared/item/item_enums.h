@@ -371,6 +371,21 @@ inline bool is_purity_material(short item_id)
     return item_id >= ItemId::IronBar && item_id <= ItemId::MithralBar;
 }
 
+/// <summary>True for the four angelic pendants, whose stat bonus is raised with majestic points (d-123).</summary>
+inline bool is_angelic_pendant(short item_id)
+{
+    return item_id >= ItemId::AngelicPendantSTR && item_id <= ItemId::AngelicPendantMAG;
+}
+
+/// <summary>The level an angelic pendant cannot be raised above.</summary>
+constexpr int angelic_pendant_max_level = 10;
+
+/// <summary>The majestic points a step up from this level costs: 2 at +0, 20 at +9 (3.82, d-123).</summary>
+constexpr int angelic_pendant_upgrade_cost(int level)
+{
+    return 2 * (level + 1);
+}
+
 inline bool is_special_item(short i_dnum)
 {
     switch (i_dnum) {

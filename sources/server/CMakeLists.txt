@@ -41,6 +41,7 @@ set(SERVER_SOURCES
     cmd_set_cmd_level.cpp
     cmd_shutdown.cpp
     cmd_show_chat.cpp
+    cmd_unsaved.cpp
     cmd_traffic.cpp
     combat_manager.cpp
     common_types.cpp
@@ -52,6 +53,7 @@ set(SERVER_SOURCES
     db/logistics_log.cpp
     db/logistics_schema.cpp
     db/player_database.cpp
+    db/player_health.cpp
     db/player_schema.cpp
     db/war_state.cpp
     db/world_content.cpp
@@ -72,8 +74,7 @@ set(SERVER_SOURCES
     game_cmd_give_item.cpp
     game_cmd_gm.cpp
     game_cmd_goto.cpp
-    game_cmd_begin_crusade.cpp
-    game_cmd_end_crusade.cpp
+    game_cmd_event.cpp
     game_cmd_invis.cpp
     game_cmd_regen.cpp
     game_cmd_save_all.cpp
@@ -99,6 +100,9 @@ set(SERVER_SOURCES
     msg_dispatch.cpp
     teleport_handler.cpp
     player_persistence.cpp
+    unsaved_file.cpp
+    unsaved_retry.cpp
+    unsaved_sessions.cpp
     config_distribution.cpp
     player_progression.cpp
     player_stats.cpp

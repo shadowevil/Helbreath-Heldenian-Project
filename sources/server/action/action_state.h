@@ -146,11 +146,18 @@ public:
 	/// <remarks>One RequestTeleport may use it within teleport_approval_window_ms; any accepted motion but a turn (begin) cancels it.</remarks>
 	void note_teleport_approval(uint32_t now, char map_index, short x, short y);
 
+	enum class teleport_claim : uint8_t
+	{
+		approved,
+		stale, // an approval was waiting but ran out, or the player was moved elsewhere since: the client still waits for an answer
+		none,  // no approval was waiting: not an honest client
+	};
+
 	/// <summary>Uses up the pending approval for a RequestTeleport made on map_index at (x, y).</summary>
 	/// <tags>teleport, approval</tags>
-	/// <returns>False when there is none, it has expired, or the player is elsewhere.</returns>
-	/// <remarks>The honest client sends RequestTeleport only after TeleportApproved, once its fade-out ends (client/teleport_manager.cpp), and cannot move while it waits.</remarks>
-	[[nodiscard]] bool take_teleport_approval(uint32_t now, char map_index, short x, short y);
+	/// <returns>approved when it is valid; stale when one was waiting but late or the player is elsewhere; none when there was none.</returns>
+	/// <remarks>The honest client sends RequestTeleport only after TeleportApproved, once its fade-out ends (client/teleport_manager.cpp), and cannot move while it waits. One approval owes one answer: it is cleared whichever way it is taken.</remarks>
+	[[nodiscard]] teleport_claim take_teleport_approval(uint32_t now, char map_index, short x, short y);
 
 	/// <summary>This player's cap on refusal log lines.</summary>
 	hb::server::refusal_log_limiter& refusal_log() { return m_refusal_log; }

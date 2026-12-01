@@ -8,6 +8,7 @@
 #include <memory.h>
 #include <vector>
 #include <map>
+#include <memory>
 #include <unordered_map>
 #include <array>
 #include <string>
@@ -17,6 +18,7 @@
 
 namespace hb::shared::net { class IOServicePool; }
 namespace hb::server::db { class content_source; }
+namespace hb::server::unsaved { class unsaved_sessions; }
 extern hb::shared::net::IOServicePool* G_pIOPool;
 extern bool G_bRunning;
 
@@ -353,6 +355,9 @@ public:
 
 	CGame();
 	virtual ~CGame();
+
+	/// <summary>The sessions whose last save failed and the accounts they block (HH-0505); kept over an auto-reboot.</summary>
+	std::unique_ptr<hb::server::unsaved::unsaved_sessions> m_unsaved_sessions;
 
 	char m_realm_name[32];
 	char m_login_listen_ip[16];

@@ -129,6 +129,21 @@ int war_npc_config_id(CGame& game, int npc_type, int side)
 	return -1;
 }
 
+/// <summary>Whether the Heldenian end removes an NPC standing on a Heldenian map: summons, war units, towers and gates.</summary>
+/// <tags>heldenian, npc</tags>
+/// <remarks>3.82 removes the summoned ones; its towers and gates carry that mark, ours do not, so they go by type.</remarks>
+static bool leaves_at_heldenian_end(const CNpc& npc)
+{
+	constexpr short gate_type = 91;
+	return npc.m_is_summoned || (npc.m_type == gate_type)
+		|| std::ranges::any_of(war_npc_kinds, [&npc](const war_npc_kind& kind) { return kind.npc_type == npc.m_type; });
+}
+
+int heldenian_start_points(const CGame& game, int charisma)
+{
+	return std::min(10000 + charisma * 100, game.m_max_summon_points);
+}
+
 } // namespace
 
 void WarManager::crusade_war_starter()
@@ -155,6 +170,9 @@ void WarManager::global_start_crusade_mode()
 {
 	uint32_t crusade_guid;
 	hb::time::local_time SysTime{};
+
+	// One war event at a time, and a refused start does not use up the day (3.82)
+	if (m_game->m_is_heldenian_mode || m_game->m_is_apocalypse_mode) return;
 
 	SysTime = hb::time::local_time::now();
 	// At most one crusade per calendar day. 2.20 stored only the weekday, and only on the first start, so each
@@ -481,6 +499,7 @@ void WarManager::load_war_state()
 	{
 		m_game->m_crusade_guid = crusade->guid;
 		m_game->m_last_crusade_winner = crusade->winner_side.value_or(0);
+		m_game->m_crusade_winner_side = m_game->m_last_crusade_winner; // pays a reward still owed (2.20)
 		hb::logger::log("CrusadeGUID = {}, CrusadeWinnerSide = {}", m_game->m_crusade_guid, m_game->m_last_crusade_winner);
 	}
 	if (const auto apocalypse = hb::server::db::load_war_state(war_kind::apocalypse))
@@ -1194,10 +1213,20 @@ void WarManager::global_start_heldenian_mode()
 
 }
 
+int WarManager::begin_heldenian(int war_type)
+{
+	if (m_game->m_is_heldenian_mode || m_game->m_is_crusade_mode || m_game->m_is_apocalypse_mode) return 0;
+
+	const bool has_winner = hb::server::war::is_war_side(m_game->m_last_heldenian_winner);
+	m_game->m_heldenian_mode_type = static_cast<char>(((war_type == 2) && has_winner) ? 2 : 1);
+	global_start_heldenian_mode();
+	return m_game->m_heldenian_mode_type;
+}
+
 void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldenian_guid)
 {
 	int x, naming_value;
-	char name[hb::shared::limits::CharNameLen], npc_waypoint_index[10], side, owner_type;
+	char name[hb::shared::limits::CharNameLen], npc_waypoint_index[10]{}, side, owner_type;
 	short owner_h;
 	int ret;
 	int dX, dY;
@@ -1211,12 +1240,24 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 		hb::logger::log<log_channel::events>("Heldenian Mode : {} , Heldenian Last Winner : {}", m_game->m_heldenian_mode_type, m_game->m_last_heldenian_winner);
 	}
 
+	// Owed rewards are paid, and their contribution cleared, before this war takes the id and the contribution over
+	for (int i = 1; i < MaxClients; i++)
+	{
+		CClient* client = m_game->m_client_list[i];
+		if ((client == nullptr) || !client->m_is_init_complete) continue;
+		client->m_var = 0;
+		check_crusade_result_calculation(i);
+		check_heldenian_result_calculation(i);
+	}
+
 	if (heldenian_guid != 0) {
 		// 3.82 saves the last winner with the new GUID (LocalStartHeldenianMode), so a restart mid-war keeps it
 		hb::server::db::save_war_state(hb::server::db::war_kind::heldenian,
 			{heldenian_guid, static_cast<int>(m_game->m_last_heldenian_winner)});
 		m_game->m_heldenian_guid = heldenian_guid;
 	}
+	// The defenders win a type 2 war that no flag decides
+	m_game->m_heldenian_victory_type = m_game->m_last_heldenian_winner;
 	m_game->m_heldenian_aresden_left_tower = 0;
 	m_game->m_heldenian_elvine_left_tower = 0;
 	m_game->m_heldenian_aresden_dead = 0;
@@ -1224,12 +1265,13 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 
 	for(int i = 0; i < MaxClients; i++) {
 		if (m_game->m_client_list[i] != 0) {
-			if (m_game->m_client_list[i]->m_is_init_complete != true) break;
+			if (m_game->m_client_list[i]->m_is_init_complete != true) continue;
 			m_game->m_client_list[i]->m_var = 2;
-			m_game->send_notify_msg(0, i, Notify::HeldenianTeleport, 0, 0, 0, 0);
+			m_game->m_client_list[i]->m_crusade_duty = 0;
+			// Without the GUID the next map change would grant the points a second time
+			m_game->m_client_list[i]->m_heldenian_guid = m_game->m_heldenian_guid;
 			m_game->m_client_list[i]->m_war_contribution = 0;
-			m_game->m_client_list[i]->m_construction_point = (m_game->m_client_list[i]->m_charisma * 300);
-			if (m_game->m_client_list[i]->m_construction_point > 12000) m_game->m_client_list[i]->m_construction_point = 12000;
+			m_game->m_client_list[i]->m_construction_point = hb::server::war::heldenian_start_points(*m_game, m_game->m_client_list[i]->m_charisma);
 			m_game->send_notify_msg(0, i, Notify::ConstructionPoint, m_game->m_client_list[i]->m_construction_point, m_game->m_client_list[i]->m_war_contribution, 1, 0);
 		}
 	}
@@ -1237,17 +1279,18 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 	for (x = 0; x < MaxMaps; x++) {
 		if (m_game->m_map_list[x] == 0) break;
 		if (m_game->m_map_list[x]->m_is_heldenian_map) {
+			remove_occupy_flags(x);
 			for(int i = 0; i < MaxClients; i++) {
-				if (m_game->m_client_list[i] == 0) break;
-				if (m_game->m_client_list[i]->m_is_init_complete != true) break;
-				if (m_game->m_client_list[i]->m_map_index != x) break;
+				if (m_game->m_client_list[i] == 0) continue;
+				if (m_game->m_client_list[i]->m_is_init_complete != true) continue;
+				if (m_game->m_client_list[i]->m_map_index != x) continue;
 				m_game->send_notify_msg(0, i, Notify::Unknown0BE8, 0, 0, 0, 0);
 				hb::server::teleport_handler::request_teleport_handler(*m_game, i, "1   ", 0, -1, -1);
 			}
 			for(int i = 0; i < MaxNpcs; i++) {
-				if (m_game->m_npc_list[i] == 0) break;
-				if (m_game->m_npc_list[i]->m_is_killed) break;
-				if (m_game->m_npc_list[i]->m_map_index != x) break;
+				if (m_game->m_npc_list[i] == 0) continue;
+				if (m_game->m_npc_list[i]->m_is_killed) continue;
+				if (m_game->m_npc_list[i]->m_map_index != x) continue;
 				m_game->m_npc_list[i]->m_is_summoned = true;
 				remove_heldenian_npc(i);
 			}
@@ -1333,119 +1376,96 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 	m_game->m_is_heldenian_mode = true;
 	hb::logger::log<log_channel::events>("Heldenian started");
 	m_game->m_heldenian_start_time = static_cast<uint32_t>(time(0));
+
+	// No preparation phase (d-121): the fighting starts with the event
+	for (int i = 1; i < MaxClients; i++)
+	{
+		if ((m_game->m_client_list[i] != nullptr) && m_game->m_client_list[i]->m_is_init_complete)
+		{
+			m_game->send_notify_msg(0, i, Notify::HeldenianStart, 0, 0, 0, 0);
+		}
+	}
+	update_heldenian_status();
+}
+
+/// <summary>The side that wins the running war: by towers, then deaths, then the last winner (type 1); by flag, else the defenders (type 2).</summary>
+/// <tags>heldenian</tags>
+static int heldenian_winner(const CGame& game)
+{
+	if (game.m_heldenian_mode_type == 1)
+	{
+		if (game.m_heldenian_aresden_left_tower != game.m_heldenian_elvine_left_tower)
+			return (game.m_heldenian_aresden_left_tower > game.m_heldenian_elvine_left_tower) ? 1 : 2;
+		if (game.m_heldenian_aresden_dead != game.m_heldenian_elvine_dead)
+			return (game.m_heldenian_aresden_dead < game.m_heldenian_elvine_dead) ? 1 : 2;
+	}
+	return game.m_heldenian_victory_type;
 }
 
 void WarManager::global_end_heldenian_mode()
 {
-
-	if (m_game->m_is_heldenian_mode == false) return;
-
-	local_end_heldenian_mode();
-
+	local_end_heldenian_mode(heldenian_winner(*m_game));
 }
 
-void WarManager::local_end_heldenian_mode()
+void WarManager::local_end_heldenian_mode(int winner_side)
 {
-	if (m_game->m_is_heldenian_mode == false) return;
+	if (!m_game->m_is_heldenian_mode) return;
 	m_game->m_is_heldenian_mode = false;
-	m_game->m_heldenian_initiated = true;
+	m_game->m_heldenian_initiated = false;
 
 	m_game->m_heldenian_finish_time = static_cast<uint32_t>(time(0));
-	if (m_game->var_88C == 1) {
-		if (m_game->m_heldenian_mode_type == 1) {
-			if (m_game->m_heldenian_aresden_left_tower > m_game->m_heldenian_elvine_left_tower) {
-				m_game->m_heldenian_victory_type = 1;
-			}
-			else if (m_game->m_heldenian_aresden_left_tower < m_game->m_heldenian_elvine_left_tower) {
-				m_game->m_heldenian_victory_type = 2;
-			}
-			else if (m_game->m_heldenian_aresden_dead < m_game->m_heldenian_elvine_dead) {
-				m_game->m_heldenian_victory_type = 1;
-			}
-			else if (m_game->m_heldenian_aresden_dead > m_game->m_heldenian_elvine_dead) {
-				m_game->m_heldenian_victory_type = 2;
-			}
-			else {
-				m_game->m_last_heldenian_winner = m_game->m_heldenian_victory_type;
-			}
-		}
-		else if (m_game->m_heldenian_mode_type == 2) {
-			m_game->m_last_heldenian_winner = m_game->m_heldenian_victory_type;
-		}
-		m_game->m_last_heldenian_winner = m_game->m_heldenian_victory_type;
-		if (notify_heldenian_winner() == false) {
-			hb::logger::log("Heldenian ended, result report failed");
-		}
-	}
+	m_game->m_last_heldenian_winner = static_cast<char>(hb::server::war::is_war_side(winner_side) ? winner_side : 0);
 	hb::logger::log("Heldenian ended, winner side: {}", m_game->m_last_heldenian_winner);
 
-	for(int i = 0; i < MaxMaps; i++)
+	for (int i = 1; i < MaxClients; i++)
 	{
-		if (m_game->m_map_list[i] != 0)
+		if ((m_game->m_client_list[i] != nullptr) && m_game->m_client_list[i]->m_is_init_complete)
 		{
-			for (int x = 0; x < MaxClients; x++)
-				if ((m_game->m_client_list[x] != 0) && (m_game->m_client_list[x]->m_is_init_complete)) {
-					m_game->send_notify_msg(0, x, Notify::HeldenianEnd, 0, 0, 0, 0);
-					if (m_game->m_map_list[m_game->m_client_list[x]->m_map_index]->m_is_heldenian_map) {
-						for (int n = 0; n < MaxNpcs; n++)
-							if ((m_game->m_npc_list[n] != 0) && (m_game->m_map_list[m_game->m_npc_list[n]->m_map_index] != 0) && (m_game->m_npc_list[n]->m_is_summoned)) {
-								remove_heldenian_npc(n);
-							}
-						remove_occupy_flags(x);
-					}
-				}
+			m_game->send_notify_msg(0, i, Notify::HeldenianEnd, 0, 0, 0, 0);
+			m_game->m_client_list[i]->m_var = 0; // told of the end: check_heldenian_result_calculation may pay him
 		}
 	}
-	hb::server::db::save_war_state(hb::server::db::war_kind::heldenian, {m_game->m_heldenian_guid, m_game->m_heldenian_victory_type});
+
+	for (int map_index = 0; map_index < MaxMaps; map_index++)
+	{
+		const CMap* map = m_game->m_map_list[map_index];
+		if ((map == nullptr) || !map->m_is_heldenian_map) continue;
+
+		for (int npc_h = 1; npc_h < MaxNpcs; npc_h++)
+		{
+			const CNpc* npc = m_game->m_npc_list[npc_h];
+			if ((npc != nullptr) && (npc->m_map_index == map_index) && hb::server::war::leaves_at_heldenian_end(*npc))
+			{
+				remove_heldenian_npc(npc_h);
+			}
+		}
+		remove_occupy_flags(map_index);
+	}
+	hb::server::db::save_war_state(hb::server::db::war_kind::heldenian, {m_game->m_heldenian_guid, static_cast<int>(m_game->m_last_heldenian_winner)});
 }
 
 bool WarManager::update_heldenian_status()
 {
-	
-	bool flag;
-	int short_cut_index, client_h;
+	if (!m_game->m_is_heldenian_mode) return false;
 
-	if (m_game->m_is_heldenian_mode != true) return false;
-	for(int i = 0; i < MaxMaps; i++)
-		if (m_game->m_map_list[i] != 0) {
-			if (m_game->m_map_list[i]->m_is_heldenian_map) {
-				flag = true;
-				short_cut_index = 0;
-			}
-			if (flag) {
-				client_h = m_game->m_client_shortcut[short_cut_index];
-				short_cut_index++;
-				if (client_h == 0) {
-					flag = 0;
-				}
-				else {
-					if ((m_game->m_client_list[client_h] != 0) && (m_game->m_client_list[client_h]->m_is_init_complete) && (strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, "btfield") == 0)) {
-						m_game->send_notify_msg(0, client_h, Notify::HeldenianCount, m_game->m_heldenian_aresden_left_tower, m_game->m_heldenian_elvine_left_tower, m_game->m_heldenian_aresden_dead, 0, m_game->m_heldenian_elvine_dead, 0);
-					}
-				}
-			}
+	for (int slot = 0; m_game->m_client_shortcut[slot] != 0; slot++)
+	{
+		const int client_h = m_game->m_client_shortcut[slot];
+		const CClient* client = m_game->m_client_list[client_h];
+		if ((client != nullptr) && client->m_is_init_complete && (client->m_map_index == m_game->m_bt_field_map_index))
+		{
+			m_game->send_notify_msg(0, client_h, Notify::HeldenianCount, m_game->m_heldenian_aresden_left_tower, m_game->m_heldenian_elvine_left_tower, m_game->m_heldenian_aresden_dead, 0, m_game->m_heldenian_elvine_dead, 0);
 		}
+	}
 	return true;
 }
 
-void WarManager::manual_end_heldenian_mode(int client_h, char* data, size_t msg_size)
+void WarManager::manual_end_heldenian_mode(int client_h, int winner_side)
 {
-	if (m_game->m_is_heldenian_mode) {
-		global_end_heldenian_mode();
-		m_game->m_heldenian_running = false;
-		hb::logger::log<log_channel::events>("GM Order({}): end Heldenian", m_game->m_client_list[client_h]->m_char_name);
-	}
-}
-
-bool WarManager::notify_heldenian_winner()
-{
-	if (m_game->var_88C == 0) {
-		return true;
-	}
-	else {
-		return false;
-	}
-
+	if (!m_game->m_is_heldenian_mode) return;
+	if (m_game->m_client_list[client_h] == nullptr) return;
+	hb::logger::log<log_channel::events>("GM Order({}): end Heldenian, winner side {}", m_game->m_client_list[client_h]->m_char_name, winner_side);
+	local_end_heldenian_mode(winner_side);
 }
 
 void WarManager::remove_heldenian_npc(int npc_h)
@@ -1504,7 +1524,7 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 	{
 		std::memset(txt, 0, sizeof(txt));
 		if ((m_game->m_is_heldenian_mode == 1) && (m_game->m_client_list[client_h]->m_is_player_civil != true) && (m_game->m_client_list[client_h]->m_side == 2 || m_game->m_client_list[client_h]->m_side == 1)) {
-			if (m_game->m_heldenian_type == 1) {
+			if (m_game->m_heldenian_mode_type == 1) {
 				std::memcpy(map_name, "btfield", 7);
 				if (m_game->m_client_list[client_h]->m_side == 1) {
 					tX = 68;
@@ -1517,7 +1537,7 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 					loc = 2;
 				}
 			}
-			else if (m_game->m_heldenian_type == 2) {
+			else if (m_game->m_heldenian_mode_type == 2) {
 				std::memcpy(map_name, "hrampart", 8);
 				if (m_game->m_client_list[client_h]->m_side == m_game->m_last_heldenian_winner) {
 					tX = 81;
@@ -1567,7 +1587,7 @@ bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
 
 	ret = 0;
 	if (m_game->m_client_list[attacker_h] == 0) return 0;
-	if ((m_game->m_is_heldenian_mode == 1) || (m_game->m_heldenian_type == 1)) {
+	if (m_game->m_is_heldenian_mode) {
 		if (type == hb::shared::owner_class::Player) {
 			if ((m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index] != 0) && (m_game->m_client_list[attacker_h]->m_side > 0)) {
 				tX = m_game->m_client_list[attacker_h]->m_x;
@@ -1618,74 +1638,62 @@ bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
 
 void WarManager::check_heldenian_result_calculation(int client_h)
 {
-	double v1, v2, v3;
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return;
+	// 3.82: once, after the war, and only a player told of its end
+	if (client->m_var == 2) return;
+	if (m_game->m_is_heldenian_mode || (client->m_heldenian_guid == 0)) return;
 
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_var != 2) return;
-	if ((m_game->m_heldenian_type == 0) || (m_game->m_client_list[client_h]->m_heldenian_guid == 0)) return;
-	if (m_game->m_client_list[client_h]->m_heldenian_guid == m_game->m_heldenian_guid) {
-		if (m_game->m_client_list[client_h]->m_side == m_game->m_last_heldenian_winner) {
-			if (m_game->m_client_list[client_h]->m_level <= 80) {
-				m_game->m_client_list[client_h]->m_war_contribution += (m_game->m_client_list[client_h]->m_level) * 200;
-			}
-			else if (m_game->m_client_list[client_h]->m_level > 80 && m_game->m_client_list[client_h]->m_level <= 100) {
-				m_game->m_client_list[client_h]->m_war_contribution += (m_game->m_client_list[client_h]->m_level) * 100;
-			}
-			else if (m_game->m_client_list[client_h]->m_level > 100) {
-				m_game->m_client_list[client_h]->m_war_contribution += (m_game->m_client_list[client_h]->m_level) * 30;
-			}
-			v2 = (double)m_game->m_client_list[client_h]->m_exp;
-			v3 = (double)m_game->m_client_list[client_h]->m_war_contribution * 1.2f;
-			v1 = v2 + v3;
-			hb::server::player_progression::get_exp(*m_game, client_h, (uint32_t)v1);
-		}
-		else {
-			hb::server::player_progression::get_exp(*m_game, client_h, (m_game->m_client_list[client_h]->m_war_contribution / 5));
-		}
-		m_game->m_client_list[client_h]->m_war_contribution = 0;
-		m_game->m_client_list[client_h]->m_heldenian_guid = 0;
-		m_game->m_client_list[client_h]->m_speed_hack_check_time = GameClock::GetTimeMS();
-		m_game->m_client_list[client_h]->m_speed_hack_check_exp = m_game->m_client_list[client_h]->m_exp;
+	if ((client->m_war_contribution > 0) && (client->m_heldenian_guid == m_game->m_heldenian_guid)
+		&& hb::server::war::is_war_side(m_game->m_last_heldenian_winner))
+	{
+		int reward = std::min(client->m_war_contribution, m_game->m_max_war_contribution);
+		reward += (client->m_level < 180) ? (200 - client->m_level) * 100 : 2000;
+		if (client->m_side == m_game->m_last_heldenian_winner) reward *= 3;
+		client->m_exp_stock += static_cast<uint32_t>(reward);
+		hb::logger::log<log_channel::events>("Heldenian reward: player={} exp={}", client->m_char_name, reward);
 	}
+	client->m_heldenian_guid = 0;
+	client->m_war_contribution = 0;
+	client->m_construction_point = 0;
+	client->m_speed_hack_check_time = GameClock::GetTimeMS();
+	client->m_speed_hack_check_exp = client->m_exp;
+	m_game->send_notify_msg(0, client_h, Notify::ConstructionPoint, 0, 0, 1, 0);
 }
 
 void WarManager::remove_occupy_flags(int map_index)
 {
-	uint32_t time = GameClock::GetTimeMS();
-	
-	short dX, dY;
-	int dynamic_object_index;
-	class COccupyFlag* occupy_flag_index;
-	class CTile* tile;
+	CMap* map = m_game->m_map_list[map_index];
+	if (map == nullptr) return;
 
-	if (m_game->m_map_list[map_index] == 0) return;
-	for(int i = 1; i < smap::MaxOccupyFlag; i++)
-		if (m_game->m_map_list[map_index]->m_occupy_flag[i]) {
-			dX = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_x;
-			dY = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_y;
-			tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
-			m_game->m_map_list[map_index]->m_total_occupy_flags--;
-			dynamic_object_index = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_dynamic_object_index;
-			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) return;
+	auto& objects = m_game->m_dynamic_object_manager->m_dynamic_object_list;
+	for (int i = 1; i < smap::MaxOccupyFlag; i++)
+	{
+		const COccupyFlag* flag = map->m_occupy_flag[i];
+		if (flag == nullptr) continue;
 
-			hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index,
-				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_y,
-				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_type, dynamic_object_index);
-
-			m_game->m_map_list[m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index]->set_dynamic_object(0, 0, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_y, time);
-
-			occupy_flag_index = m_game->m_map_list[map_index]->m_occupy_flag[i];
-
-			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) {
-				for(int ix = dX - 2; ix <= dX + 2; ix++)
-					for(int iy = dY - 2; iy <= dY + 2; iy++) {
-						if ((ix < 0) || (ix >= m_game->m_map_list[map_index]->m_size_x) ||
-							(iy < 0) || (iy >= m_game->m_map_list[map_index]->m_size_y)) continue;
-						tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_x);
-						tile->m_owner = 0;
-					}
-			}
+		const int object_index = flag->m_dynamic_object_index;
+		const CDynamicObject* object = objects[object_index];
+		if ((object != nullptr) && (object->m_map_index == map_index) && (object->m_x == flag->m_x) && (object->m_y == flag->m_y))
+		{
+			hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Reject, static_cast<char>(map_index),
+				object->m_x, object->m_y, object->m_type, static_cast<short>(object_index));
+			map->set_dynamic_object(0, 0, object->m_x, object->m_y, GameClock::GetTimeMS());
+			map->set_temp_move_allowed_flag(object->m_x, object->m_y, true);
+			delete object;
+			objects[object_index] = nullptr;
 		}
+		delete flag;
+		map->m_occupy_flag[i] = nullptr;
+	}
+	map->m_total_occupy_flags = 0;
+
+	// 3.82 resets every tile's occupation here; it leaves the flag index, which would refuse a new flag on the tile
+	for (int i = 0; i < map->m_size_x * map->m_size_y; i++)
+	{
+		map->m_tile[i].m_occupy_status = 0;
+		map->m_tile[i].m_occupy_flag_index = 0;
+	}
 }
 
 void WarManager::global_end_apocalypse_mode()
@@ -2018,10 +2026,9 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 	if (!m_game->m_map_list[map_index]->m_is_heldenian_map) return false;
 	if ((client_h > 0) && (m_game->m_client_list[client_h] != 0)
 		&& !hb::server::in_client_draw_extent(dX - m_game->m_client_list[client_h]->m_x, dY - m_game->m_client_list[client_h]->m_y)) return false;
-	if (((m_game->m_is_heldenian_mode == false) || (static_cast<char>(m_game->m_is_heldenian_mode) != m_game->m_heldenian_type)) &&
-		(m_game->m_heldenian_initiated == 1)) return false;
-	if ((m_game->m_heldenian_type == 1) && (m_game->m_bt_field_map_index == -1)) return false;
-	if ((m_game->m_heldenian_type == 2) && (m_game->m_godh_map_index == -1)) return false;
+	if (!m_game->m_is_heldenian_mode || !m_game->m_heldenian_initiated) return false;
+	if ((m_game->m_heldenian_mode_type == 1) && (m_game->m_bt_field_map_index == -1)) return false;
+	if ((m_game->m_heldenian_mode_type == 2) && (m_game->m_godh_map_index == -1)) return false;
 
 	// The edge test first: dX, dY come from the client, and the tile read below must stay on the map (HH-0273).
 	if ((dX < 25) || (dX >= m_game->m_map_list[map_index]->m_size_x - 25) ||
@@ -2074,7 +2081,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 
 	m_game->m_map_list[map_index]->m_total_occupy_flags++;
 
-	if (m_game->m_heldenian_type == 1) {
+	if (m_game->m_heldenian_mode_type == 1) {
 		for(int ix = dX - 3; ix <= dX + 3; ix++)
 			for(int iy = dY - 3; iy <= dY + 3; iy++) {
 				if ((ix < 0) || (ix >= m_game->m_map_list[map_index]->m_size_x) ||
@@ -2094,7 +2101,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 			}
 	}
 
-	if (m_game->m_heldenian_type == 2) {
+	if (m_game->m_heldenian_mode_type == 2) {
 		if (side == m_game->m_last_heldenian_winner) {
 			m_game->m_heldenian_victory_type = side;
 		}

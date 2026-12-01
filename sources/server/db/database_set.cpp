@@ -4,6 +4,7 @@
 
 #include <schemata/sqlite.h>
 
+#include <chrono>
 #include <exception>
 #include <filesystem>
 #include <system_error>
@@ -11,6 +12,9 @@
 
 namespace hb::server::db
 {
+	/// <summary>How long a save waits for another process's lock: the wait stops the game thread (HH-0505).</summary>
+	static constexpr std::chrono::milliseconds player_busy_timeout{1000};
+
 	std::string_view database_key(schema_kind kind)
 	{
 		switch (kind)
@@ -92,7 +96,13 @@ namespace hb::server::db
 					}
 				}
 
-				auto connection = schemata::sqlite(path);
+				schemata::SqliteOptions options;
+				options.path = path;
+				if (kind == schema_kind::player)
+				{
+					options.busy_timeout = player_busy_timeout;
+				}
+				auto connection = schemata::sqlite(std::move(options));
 				if (!connection || !connection->is_alive())
 				{
 					hb::logger::error("database: {} opened but is not usable ({})", database_key(kind), path);

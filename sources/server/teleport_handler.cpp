@@ -41,19 +41,17 @@ namespace sock = hb::shared::net::socket;
 namespace hb::server::teleport_handler
 {
 
-/// <summary>RequestTeleport from a client: true when an approval from RequestTeleportAuth waits for it on the player's tile (action_state::take_teleport_approval).</summary>
-/// <tags>teleport, approval</tags>
-/// <remarks>A refusal is dropped and logged to the security log, capped per player; the honest client never sends RequestTeleport without one.</remarks>
-bool claim_teleport_approval(CClient* client)
+teleport_claim claim_teleport_approval(CClient* client)
 {
 	if (client == nullptr)
 	{
-		return false;
+		return teleport_claim::none;
 	}
-	if (client->m_action_state.take_teleport_approval(GameClock::GetTimeMS(), client->m_map_index, client->m_x,
-		client->m_y))
+	const teleport_claim claim = client->m_action_state.take_teleport_approval(GameClock::GetTimeMS(), client->m_map_index, client->m_x,
+		client->m_y);
+	if (claim != teleport_claim::none)
 	{
-		return true;
+		return claim;
 	}
 	const hb::server::refusal_log_limiter::verdict logged =
 		client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
@@ -67,20 +65,25 @@ bool claim_teleport_approval(CClient* client)
 		hb::logger::warn<log_channel::security>("Teleport refused (no approved auth): IP={} player={} map={} x={} y={}",
 			client->m_ip_address, client->m_char_name, client->m_map_name, client->m_x, client->m_y);
 	}
-	return false;
+	return teleport_claim::none;
 }
 
-/// <summary>Index of the loaded map with this name (the first 10 characters count), or -1.</summary>
+/// <summary>Index of the loaded map with exactly this name, or -1.</summary>
 /// <tags>teleport, map</tags>
+/// <remarks>The whole name is compared: a name longer than the map name field, or one that only starts like a loaded map, finds nothing (HH-0492).</remarks>
 static int find_loaded_map(const CGame& game, std::string_view name)
 {
-	const std::string_view wanted = name.substr(0, sizeof(CMap::m_name) - 1);
 	for (int i = 0; i < MaxMaps; i++)
 	{
-		if (game.m_map_list[i] != nullptr && hb::server::wire_text(game.m_map_list[i]->m_name) == wanted)
+		if (game.m_map_list[i] != nullptr && hb::server::wire_text(game.m_map_list[i]->m_name) == name)
 			return i;
 	}
 	return -1;
+}
+
+bool is_map_loaded(const CGame& game, std::string_view name)
+{
+	return find_loaded_map(game, name) != -1;
 }
 
 /// <summary>Where a teleport leads, found before anything about the player changes.</summary>
@@ -199,6 +202,20 @@ static teleport_destination resolve_destination(const CGame& game, int client_h,
 	return dest;
 }
 
+bool can_teleport_to(const CGame& game, int client_h, std::string_view map_name)
+{
+	const CClient* client = game.m_client_list[client_h];
+	if (client == nullptr || client->m_is_killed || client->m_is_on_waiting_process)
+		return false;
+	const bool recall_banned = game.m_map_list[client->m_map_index]->m_is_recall_impossible && game.m_is_apocalypse_mode && client->m_hp > 0;
+	if (recall_banned)
+		return false;
+	// The destination as teleport_player resolves it: a map lock replaces the named map
+	const std::string named(map_name);
+	const teleport_destination dest = resolve_destination(game, client_h, "2   ", named.c_str(), -1, -1);
+	return dest.how == teleport_destination::stay || is_map_loaded(game, dest.map_name);
+}
+
 /// <summary>Moves the player's record to a resolved destination on a loaded map.</summary>
 /// <tags>teleport, destination</tags>
 static void move_to_destination(CGame& game, int client_h, const teleport_destination& dest, int map_index)
@@ -247,164 +264,11 @@ static void note_unloaded_map(CGame& game, int client_h, std::string_view wanted
 		hb::server::escape_log_text(client.m_char_name), client.m_map_name, client.m_x, client.m_y);
 }
 
-/// <summary>Who asks for a teleport, which decides what a refusal does.</summary>
-/// <tags>teleport, refusal, revival, force recall</tags>
-namespace teleport_origin
+/// <summary>Starts the war-location, force-recall and own-town timers for the map the player has just arrived on.</summary>
+/// <tags>teleport, force recall, war</tags>
+/// <remarks>Only a teleport that moved the player calls it; a refusal leaves the timers running (HH-0506).</remarks>
+static void start_location_timers(CGame& game, int client_h)
 {
-	enum type : std::uint8_t
-	{
-		request,       // the player or a one-time event: told of a refusal
-		forced_recall, // a recall asked again on every tick: a refusal says nothing
-		revival,       // restart or resurrection: placed again even when refused, as the client shows the player dead
-	};
-}
-
-/// <summary>Teleports the player, or refuses and leaves everything as it was.</summary>
-/// <tags>teleport, recall, revival</tags>
-/// <remarks>A refused revival, and a refused RequestTeleport of the client (it waits on a black screen), still send the player the map they are on.</remarks>
-static void teleport_player(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY, teleport_origin::type origin)
-{
-	char quest_remain;
-	short summon_points;
-	int ret, size, ex_h;
-	bool is_recall_refused = false;
-	hb::time::local_time SysTime{};
-
-	if (game.m_client_list[client_h] == 0) return;
-	if (game.m_client_list[client_h]->m_is_init_complete == false) return;
-	if (game.m_client_list[client_h]->m_is_killed) return;
-	if (game.m_client_list[client_h]->m_is_on_waiting_process) return;
-	if ((game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_recall_impossible) &&
-		(game.m_client_list[client_h]->m_is_killed == false) && (game.m_is_apocalypse_mode) && (game.m_client_list[client_h]->m_hp > 0)) {
-		game.send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
-		if (game.m_client_list[client_h] == nullptr || origin != teleport_origin::revival) return;
-		is_recall_refused = true;
-		restore_map_name(game, client_h);
-	}
-	if (!game.m_client_list[client_h]->m_is_gm_mode) {
-		if ((memcmp(game.m_client_list[client_h]->m_location, "elvine", 6) == 0)
-			&& (game.m_client_list[client_h]->m_time_left_force_recall > 0)
-			&& (memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "aresden", 7) == 0)
-			&& ((data[0] == '1') || (data[0] == '3'))
-			&& (game.m_is_crusade_mode == false)) return;
-
-		if ((memcmp(game.m_client_list[client_h]->m_location, "aresden", 7) == 0)
-			&& (game.m_client_list[client_h]->m_time_left_force_recall > 0)
-			&& (memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)
-			&& ((data[0] == '1') || (data[0] == '3'))
-			&& (game.m_is_crusade_mode == false)) return;
-	}
-
-	// The destination is settled before the trade, the summons or the tile change, so a refusal changes none of them.
-	const teleport_destination dest = is_recall_refused ? teleport_destination{} : resolve_destination(game, client_h, data, map_name, dX, dY);
-	const int dest_index = dest.how == teleport_destination::stay ? -1 : find_loaded_map(game, dest.map_name);
-	const bool is_map_refused = dest.how != teleport_destination::stay && dest_index == -1;
-	if (is_map_refused) {
-		note_unloaded_map(game, client_h, dest.map_name);
-		if (origin != teleport_origin::forced_recall)
-			game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
-		if (game.m_client_list[client_h] == nullptr) return;
-		if (origin != teleport_origin::revival && !is_client_request(data, map_name)) return;
-	}
-
-	if (game.m_client_list[client_h]->m_is_exchange_mode) {
-		ex_h = game.m_client_list[client_h]->m_exchange_h;
-		game.m_item_manager->clear_exchange_status(ex_h);
-		game.m_item_manager->clear_exchange_status(client_h);
-	}
-
-	game.m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
-
-	for (int i = 0; i < MaxNpcs; i++)
-		if (game.m_npc_list[i] != 0) {
-			if ((game.m_npc_list[i]->m_is_summoned) &&
-				(game.m_npc_list[i]->m_follow_owner_index == client_h) &&
-				(game.m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
-				game.m_entity_manager->delete_entity(i);
-			}
-		}
-
-	game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(13, client_h, hb::shared::owner_class::Player,
-		game.m_client_list[client_h]->m_x,
-		game.m_client_list[client_h]->m_y);
-
-	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
-
-	if (dest_index != -1) move_to_destination(game, client_h, dest, dest_index);
-
-	hb::server::player_modes::set_playing_status(game, client_h);
-	game.m_client_list[client_h]->m_status.pk = (game.m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
-	game.m_client_list[client_h]->m_status.citizen = (game.m_client_list[client_h]->m_side != 0) ? 1 : 0;
-	game.m_client_list[client_h]->m_status.aresden = (game.m_client_list[client_h]->m_side == 1) ? 1 : 0;
-	game.m_client_list[client_h]->m_status.hunter = game.m_client_list[client_h]->m_is_player_civil ? 1 : 0;
-
-	if (dest.locked && !is_map_refused) game.send_notify_msg(0, client_h, Notify::LockedMap, game.m_client_list[client_h]->m_locked_map_time, 0, 0, game.m_client_list[client_h]->m_locked_map_name);
-
-	hb::net::PacketWriter writer;
-	char initMapData[hb::shared::limits::MsgBufferSize + 1];
-
-	writer.Reset();
-	auto* init_header = writer.Append<hb::net::PacketResponseInitDataHeader>();
-	init_header->header.msg_id = MsgId::ResponseInitData;
-	init_header->header.msg_type = MsgType::Confirm;
-
-	// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
-	// so get_empty_position searches near a valid point instead of (-1,-1).
-	// Use the destination map's location_name (not player's m_location) to ensure
-	// randomization even for players with location "NONE".
-	if (game.m_client_list[client_h]->m_x == -1 && game.m_client_list[client_h]->m_y == -1)
-	{
-		hb::server::map::get_map_initial_point(game, game.m_client_list[client_h]->m_map_index,
-			&game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y,
-			game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name);
-	}
-	hb::server::map::get_empty_position(game, &game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y, game.m_client_list[client_h]->m_map_index);
-
-	init_header->player_object_id = static_cast<std::int16_t>(client_h);
-	init_header->pivot_x = static_cast<std::int16_t>(game.m_client_list[client_h]->m_x - hb::shared::view::PlayerPivotOffsetX);
-	init_header->pivot_y = static_cast<std::int16_t>(game.m_client_list[client_h]->m_y - hb::shared::view::PlayerPivotOffsetY);
-	init_header->player_type = game.m_client_list[client_h]->m_type;
-	init_header->appearance = hb::server::map_data_compose::build_broadcast_appearance(game, client_h);
-	init_header->status = game.m_client_list[client_h]->m_status;
-	hb::server::db::copy_text(init_header->map_name, hb::server::wire_text(game.m_client_list[client_h]->m_map_name));
-	hb::server::db::copy_text(init_header->cur_location, hb::server::wire_text(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name));
-
-	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
-		init_header->sprite_alpha = 1;
-	else init_header->sprite_alpha = game.m_day_or_night;
-
-	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
-		init_header->weather_status = 0;
-	else init_header->weather_status = game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_weather_status;
-
-	init_header->contribution = game.m_client_list[client_h]->m_contribution;
-
-	game.m_map_list[game.m_client_list[client_h]->m_map_index]->set_owner(client_h,
-		hb::shared::owner_class::Player,
-		game.m_client_list[client_h]->m_x,
-		game.m_client_list[client_h]->m_y);
-
-	init_header->reserved_slot = 0;
-	init_header->rating = game.m_client_list[client_h]->m_rating;
-	init_header->hp = game.m_client_list[client_h]->m_hp;
-	init_header->discount = 0;
-
-	size = hb::server::map_data_compose::compose_init_map_data(game, game.m_client_list[client_h]->m_x - hb::shared::view::CenterX, game.m_client_list[client_h]->m_y - hb::shared::view::CenterY, client_h, initMapData);
-	writer.AppendBytes(initMapData, static_cast<std::size_t>(size));
-
-	ret = game.m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-	switch (ret) {
-	case sock::Event::QueueFull:
-	case sock::Event::SocketError:
-	case sock::Event::CriticalError:
-	case sock::Event::SocketClosed:
-		game.delete_client(client_h, true, true);
-		return;
-	}
-
-	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
-	hb::server::entity_stream::reconcile_viewer(game, client_h);
-
 	if ((memcmp(game.m_client_list[client_h]->m_location, "are", 3) == 0) &&
 		(memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)) {
 
@@ -455,6 +319,192 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 			}
 		}
 	}
+}
+
+/// <summary>Who asks for a teleport, which decides what a refusal does.</summary>
+/// <tags>teleport, refusal, revival, force recall</tags>
+namespace teleport_origin
+{
+	enum type : std::uint8_t
+	{
+		request,       // the player or a one-time event: told of a refusal
+		forced_recall, // a recall asked again on every tick: a refusal says nothing
+		revival,       // restart or resurrection: placed again even when refused, as the client shows the player dead
+		declined,      // the client's RequestTeleport with a stale approval: always refused, answered with the map the player stands on
+	};
+}
+
+/// <summary>Teleports the player, or refuses and leaves the player where they were; an answered request still ends a trade.</summary>
+/// <tags>teleport, recall, revival</tags>
+/// <remarks>A refused revival, and a refused RequestTeleport of the client (it waits on a black screen until init data comes), still send the player the map they are on. That holds for every refusal of the client's own request: a death, a waiting process or an apocalypse recall ban that began between the auth and the request, and a map that is not loaded (HH-0506). A dead player gets the map where the corpse lies, and nothing about their tile changes. A declined request (a stale approval) ends a trade, as the client closes its trade window on every init data, but drops no targets, deletes no summons and moves no one.</remarks>
+static void teleport_player(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY, teleport_origin::type origin)
+{
+	char quest_remain;
+	int ret, size, ex_h;
+	bool is_recall_refused = false;
+	hb::time::local_time SysTime{};
+
+	if (game.m_client_list[client_h] == 0) return;
+	// A client that is not in the game yet is not waiting on a teleport
+	if (game.m_client_list[client_h]->m_is_init_complete == false) return;
+
+	// The player's own RequestTeleport is always answered, with the map they are on when it is refused
+	const bool is_declined = origin == teleport_origin::declined;
+	const bool answers_client = is_declined || (origin == teleport_origin::request && is_client_request(data, map_name));
+	const bool is_corpse = game.m_client_list[client_h]->m_is_killed;
+	if (is_corpse && !answers_client) return;
+	if (is_declined) is_recall_refused = true;
+	if (game.m_client_list[client_h]->m_is_on_waiting_process)
+	{
+		if (!answers_client) return;
+		is_recall_refused = true;
+	}
+	if ((game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_recall_impossible) &&
+		(game.m_client_list[client_h]->m_is_killed == false) && (game.m_is_apocalypse_mode) && (game.m_client_list[client_h]->m_hp > 0)) {
+		game.send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
+		if (game.m_client_list[client_h] == nullptr || (origin != teleport_origin::revival && !answers_client)) return;
+		is_recall_refused = true;
+	}
+	if (is_recall_refused || is_corpse) restore_map_name(game, client_h);
+	if (!game.m_client_list[client_h]->m_is_gm_mode) {
+		if ((memcmp(game.m_client_list[client_h]->m_location, "elvine", 6) == 0)
+			&& (game.m_client_list[client_h]->m_time_left_force_recall > 0)
+			&& (memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "aresden", 7) == 0)
+			&& ((data[0] == '1') || (data[0] == '3'))
+			&& (game.m_is_crusade_mode == false)) return;
+
+		if ((memcmp(game.m_client_list[client_h]->m_location, "aresden", 7) == 0)
+			&& (game.m_client_list[client_h]->m_time_left_force_recall > 0)
+			&& (memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)
+			&& ((data[0] == '1') || (data[0] == '3'))
+			&& (game.m_is_crusade_mode == false)) return;
+	}
+
+	// The destination is settled before the trade, the summons or the tile change, so a refusal changes none of them.
+	const teleport_destination dest = (is_recall_refused || is_corpse) ? teleport_destination{} : resolve_destination(game, client_h, data, map_name, dX, dY);
+	const int dest_index = dest.how == teleport_destination::stay ? -1 : find_loaded_map(game, dest.map_name);
+	const bool is_map_refused = dest.how != teleport_destination::stay && dest_index == -1;
+	if (is_map_refused) {
+		note_unloaded_map(game, client_h, dest.map_name);
+		if (origin != teleport_origin::forced_recall)
+			game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
+		if (game.m_client_list[client_h] == nullptr) return;
+		if (origin != teleport_origin::revival && !is_client_request(data, map_name)) return;
+	}
+
+	// The client closes its trade window on every init data, so a trade ends on a declined request too
+	if (game.m_client_list[client_h]->m_is_exchange_mode) {
+		ex_h = game.m_client_list[client_h]->m_exchange_h;
+		game.m_item_manager->clear_exchange_status(ex_h);
+		game.m_item_manager->clear_exchange_status(client_h);
+	}
+
+	// A declined request keeps the player where they are: no one stops targeting them, no summons go
+	if (!is_declined) {
+		game.m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
+
+		for (int i = 0; i < MaxNpcs; i++)
+			if (game.m_npc_list[i] != 0) {
+				if ((game.m_npc_list[i]->m_is_summoned) &&
+					(game.m_npc_list[i]->m_follow_owner_index == client_h) &&
+					(game.m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
+					game.m_entity_manager->delete_entity(i);
+				}
+			}
+	}
+
+	// A corpse stays where it lies: clearing its tile would also clear its dead owner entry. A declined request leaves the player on their tile.
+	const bool is_unmoved = is_corpse || is_declined;
+	if (!is_unmoved) {
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(13, client_h, hb::shared::owner_class::Player,
+			game.m_client_list[client_h]->m_x,
+			game.m_client_list[client_h]->m_y);
+
+		hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
+	}
+
+	if (dest_index != -1) move_to_destination(game, client_h, dest, dest_index);
+
+	hb::server::player_modes::set_playing_status(game, client_h);
+	game.m_client_list[client_h]->m_status.pk = (game.m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
+	game.m_client_list[client_h]->m_status.citizen = (game.m_client_list[client_h]->m_side != 0) ? 1 : 0;
+	game.m_client_list[client_h]->m_status.aresden = (game.m_client_list[client_h]->m_side == 1) ? 1 : 0;
+	game.m_client_list[client_h]->m_status.hunter = game.m_client_list[client_h]->m_is_player_civil ? 1 : 0;
+
+	if (dest.locked && !is_map_refused) game.send_notify_msg(0, client_h, Notify::LockedMap, game.m_client_list[client_h]->m_locked_map_time, 0, 0, game.m_client_list[client_h]->m_locked_map_name);
+
+	hb::net::PacketWriter writer;
+	char initMapData[hb::shared::limits::MsgBufferSize + 1];
+
+	writer.Reset();
+	auto* init_header = writer.Append<hb::net::PacketResponseInitDataHeader>();
+	init_header->header.msg_id = MsgId::ResponseInitData;
+	init_header->header.msg_type = MsgType::Confirm;
+
+	// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
+	// so get_empty_position searches near a valid point instead of (-1,-1).
+	// Use the destination map's location_name (not player's m_location) to ensure
+	// randomization even for players with location "NONE".
+	if (!is_unmoved)
+	{
+		if (game.m_client_list[client_h]->m_x == -1 && game.m_client_list[client_h]->m_y == -1)
+		{
+			hb::server::map::get_map_initial_point(game, game.m_client_list[client_h]->m_map_index,
+				&game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y,
+				game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name);
+		}
+		hb::server::map::get_empty_position(game, &game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y, game.m_client_list[client_h]->m_map_index);
+	}
+
+	init_header->player_object_id = static_cast<std::int16_t>(client_h);
+	init_header->pivot_x = static_cast<std::int16_t>(game.m_client_list[client_h]->m_x - hb::shared::view::PlayerPivotOffsetX);
+	init_header->pivot_y = static_cast<std::int16_t>(game.m_client_list[client_h]->m_y - hb::shared::view::PlayerPivotOffsetY);
+	init_header->player_type = game.m_client_list[client_h]->m_type;
+	init_header->appearance = hb::server::map_data_compose::build_broadcast_appearance(game, client_h);
+	init_header->status = game.m_client_list[client_h]->m_status;
+	hb::server::db::copy_text(init_header->map_name, hb::server::wire_text(game.m_client_list[client_h]->m_map_name));
+	hb::server::db::copy_text(init_header->cur_location, hb::server::wire_text(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name));
+
+	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
+		init_header->sprite_alpha = 1;
+	else init_header->sprite_alpha = game.m_day_or_night;
+
+	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
+		init_header->weather_status = 0;
+	else init_header->weather_status = game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_weather_status;
+
+	init_header->contribution = game.m_client_list[client_h]->m_contribution;
+
+	if (!is_unmoved)
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->set_owner(client_h,
+			hb::shared::owner_class::Player,
+			game.m_client_list[client_h]->m_x,
+			game.m_client_list[client_h]->m_y);
+
+	init_header->reserved_slot = 0;
+	init_header->rating = game.m_client_list[client_h]->m_rating;
+	init_header->hp = game.m_client_list[client_h]->m_hp;
+	init_header->discount = 0;
+
+	size = hb::server::map_data_compose::compose_init_map_data(game, game.m_client_list[client_h]->m_x - hb::shared::view::CenterX, game.m_client_list[client_h]->m_y - hb::shared::view::CenterY, client_h, initMapData);
+	writer.AppendBytes(initMapData, static_cast<std::size_t>(size));
+
+	ret = game.m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+	switch (ret) {
+	case sock::Event::QueueFull:
+	case sock::Event::SocketError:
+	case sock::Event::CriticalError:
+	case sock::Event::SocketClosed:
+		game.delete_client(client_h, true, true);
+		return;
+	}
+
+	if (!is_unmoved)
+		hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::reconcile_viewer(game, client_h);
+
+	// A refusal moved nothing: the war and force-recall timers go on as they were
+	if (dest_index != -1) start_location_timers(game, client_h);
 
 	game.send_notify_msg(0, client_h, Notify::SafeAttackMode, 0, 0, 0, 0);
 	game.send_notify_msg(0, client_h, Notify::DownSkillIndexSet, game.m_client_list[client_h]->m_down_skill_index, 0, 0, 0);
@@ -482,8 +532,10 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 		hb::server::notify_sender::send_crusade_state(game, client_h, game.m_is_crusade_mode, game.m_client_list[client_h]->m_crusade_duty);
 	}
 	else if (game.m_is_heldenian_mode) {
-		summon_points = game.m_client_list[client_h]->m_charisma * 300;
-		if (summon_points > game.m_max_summon_points) summon_points = game.m_max_summon_points;
+		// An owed crusade reward is paid, and its contribution cleared, before this war's starts
+		game.m_client_list[client_h]->m_var = 0;
+		game.m_war_manager->check_crusade_result_calculation(client_h);
+		const int summon_points = hb::server::war::heldenian_start_points(game, game.m_client_list[client_h]->m_charisma);
 		if (game.m_client_list[client_h]->m_heldenian_guid == 0) {
 			game.m_client_list[client_h]->m_heldenian_guid = game.m_heldenian_guid;
 			game.m_client_list[client_h]->m_construction_point = summon_points;
@@ -494,9 +546,6 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 			game.m_client_list[client_h]->m_heldenian_guid = game.m_heldenian_guid;
 		}
 		game.m_client_list[client_h]->m_var = 2;
-		if (game.m_is_heldenian_mode) {
-			game.send_notify_msg(0, client_h, Notify::HeldenianTeleport, 0, 0, 0, 0);
-		}
 		if (game.m_heldenian_initiated) {
 			game.send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0);
 		}
@@ -506,6 +555,7 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 	else if ((game.m_client_list[client_h]->m_var == 1) && (game.m_client_list[client_h]->m_crusade_guid == game.m_crusade_guid)) {
 		game.m_client_list[client_h]->m_crusade_duty = 0;
 		game.m_client_list[client_h]->m_construction_point = 0;
+		game.m_client_list[client_h]->m_var = 0; // told of the end: check_crusade_result_calculation may pay him (3.82)
 	}
 	else {
 		if (game.m_client_list[client_h]->m_crusade_guid == game.m_crusade_guid) {
@@ -513,7 +563,7 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 				hb::server::notify_sender::send_crusade_contribution(game, client_h, 0);
 			}
 		}
-		else {
+		else if (game.m_client_list[client_h]->m_heldenian_guid == 0) { // else check_heldenian_result_calculation still pays from it
 			game.m_client_list[client_h]->m_crusade_guid = 0;
 			game.m_client_list[client_h]->m_war_contribution = 0;
 			game.m_client_list[client_h]->m_crusade_guid = 0;
@@ -528,16 +578,6 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 
 	game.send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, game.m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
-	if (game.m_is_heldenian_mode) {
-		game.send_notify_msg(0, client_h, Notify::HeldenianTeleport, 0, 0, 0, 0);
-		if (game.m_heldenian_initiated) {
-			game.send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0);
-		}
-		else {
-			game.m_war_manager->update_heldenian_status();
-		}
-	}
-
 	if (game.m_client_list[client_h]->m_quest != 0) {
 		quest_remain = (game.m_quest_manager->m_quest_config_list[game.m_client_list[client_h]->m_quest]->m_max_count - game.m_client_list[client_h]->m_cur_quest_count);
 		game.send_notify_msg(0, client_h, Notify::QuestCounter, quest_remain, 0, 0, 0);
@@ -551,6 +591,11 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 void request_teleport_handler(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
 {
 	teleport_player(game, client_h, data, map_name, dX, dY, teleport_origin::request);
+}
+
+void decline_teleport_request(CGame& game, int client_h)
+{
+	teleport_player(game, client_h, "    ", nullptr, -1, -1, teleport_origin::declined);
 }
 
 void force_recall_teleport(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
@@ -641,14 +686,7 @@ void request_teleport_auth_handler(CGame& game, int client_h, const char* data)
 		}
 	}
 
-	int dest_map_index = -1;
-	for (int i = 0; i < MaxMaps; i++) {
-		if (game.m_map_list[i] != 0 && memcmp(game.m_map_list[i]->m_name, dest_map_name, 10) == 0) {
-			dest_map_index = i;
-			break;
-		}
-	}
-
+	const int dest_map_index = find_loaded_map(game, hb::server::wire_text(dest_map_name));
 	if (dest_map_index < 0) {
 		note_unloaded_map(game, client_h, hb::server::wire_text(dest_map_name));
 		game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);

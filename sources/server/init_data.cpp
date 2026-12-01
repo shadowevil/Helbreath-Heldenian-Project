@@ -51,7 +51,6 @@ static hb::server::refusal_log_limiter init_data_refusal_log;
 
 void request_init_data_handler(CGame& game, int client_h, char* data, char key, size_t msg_size)
 {
-	int summon_points;
 	int total_item_a, total_item_b, size, ret, stats;
 	hb::time::local_time SysTime{};
 	hb::net::PacketWriter writer;
@@ -408,8 +407,10 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 		hb::server::notify_sender::send_crusade_state(game, client_h, game.m_is_crusade_mode, game.m_client_list[client_h]->m_crusade_duty);
 	}
 	else if (game.m_is_heldenian_mode) {
-		summon_points = game.m_client_list[client_h]->m_charisma * 300;
-		if (summon_points > game.m_max_summon_points) summon_points = game.m_max_summon_points;
+		// An owed crusade reward is paid, and its contribution cleared, before this war's starts
+		game.m_client_list[client_h]->m_var = 0;
+		game.m_war_manager->check_crusade_result_calculation(client_h);
+		const int summon_points = hb::server::war::heldenian_start_points(game, game.m_client_list[client_h]->m_charisma);
 		if (game.m_client_list[client_h]->m_heldenian_guid == 0) {
 			game.m_client_list[client_h]->m_heldenian_guid = game.m_heldenian_guid;
 			game.m_client_list[client_h]->m_construction_point = summon_points;
@@ -420,18 +421,14 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 			game.m_client_list[client_h]->m_heldenian_guid = game.m_heldenian_guid;
 		}
 		game.m_client_list[client_h]->m_var = 2;
-		if (game.m_is_heldenian_mode) {
-			hb::server::notify_sender::send_crusade_state(game, client_h, false, 0);
-			if (game.m_heldenian_initiated == false) {
-				game.send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0);
-			}
-			game.send_notify_msg(0, client_h, Notify::ConstructionPoint, game.m_client_list[client_h]->m_construction_point, game.m_client_list[client_h]->m_war_contribution, 0, 0);
-			game.m_war_manager->update_heldenian_status();
-		}
+		hb::server::notify_sender::send_crusade_state(game, client_h, false, 0);
+		game.send_notify_msg(0, client_h, Notify::ConstructionPoint, game.m_client_list[client_h]->m_construction_point, game.m_client_list[client_h]->m_war_contribution, 0, 0);
+		game.m_war_manager->update_heldenian_status();
 	}
 	else if ((game.m_client_list[client_h]->m_var == 1) && (game.m_client_list[client_h]->m_crusade_guid == game.m_crusade_guid)) {
 		game.m_client_list[client_h]->m_crusade_duty = 0;
 		game.m_client_list[client_h]->m_construction_point = 0;
+		game.m_client_list[client_h]->m_var = 0; // told of the end: check_crusade_result_calculation may pay him (3.82)
 	}
 	else {
 		if (game.m_client_list[client_h]->m_crusade_guid == game.m_crusade_guid) {
@@ -439,7 +436,7 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 				hb::server::notify_sender::send_crusade_contribution(game, client_h, 0);
 			}
 		}
-		else {
+		else if (game.m_client_list[client_h]->m_heldenian_guid == 0) { // else check_heldenian_result_calculation still pays from it
 			hb::server::notify_sender::send_crusade_contribution(game, client_h, 0);
 			game.m_client_list[client_h]->m_crusade_guid = 0;
 			game.m_client_list[client_h]->m_war_contribution = 0;
@@ -451,7 +448,6 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 		hb::logger::log<log_channel::log_events>("Char({})-Enter({})", game.m_client_list[client_h]->m_char_name, game.m_client_list[client_h]->m_map_name);
 	}
 
-	if (game.m_is_heldenian_mode) game.send_notify_msg(0, client_h, Notify::HeldenianTeleport, 0, 0, 0, 0, 0);
 	if (game.m_heldenian_initiated) game.send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0, 0);
 
 	game.send_notify_msg(0, client_h, Notify::ConstructionPoint, game.m_client_list[client_h]->m_construction_point, game.m_client_list[client_h]->m_war_contribution, 1, 0);

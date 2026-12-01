@@ -9,6 +9,8 @@
 #include "player_stats.h"
 #include "player_progression.h"
 #include "db/player_store.h"
+#include "db/player_health.h"
+#include "unsaved_sessions.h"
 #include "map.h"
 #include "net_messages.h"
 #include "refusal_log.h"
@@ -19,12 +21,16 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <format>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include "login_server.h"
@@ -80,6 +86,11 @@ static void restore_loaded_item_durability(CItem& item)
 bool load_player_data_from_db(CGame& game, int client_h)
 {
 	if (game.m_client_list[client_h] == 0) return false;
+
+	// The last line of HH-0505: whatever let the session get here, rows older than its data are not loaded
+	if (game.m_unsaved_sessions->refuses_blocked("Character load", game.m_client_list[client_h]->m_account_name)) {
+		return false;
+	}
 
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
@@ -448,6 +459,7 @@ bool load_player_data_from_db(CGame& game, int client_h)
 		}
 	}
 
+	game.m_unsaved_sessions->note_loaded(game.m_client_list[client_h]->m_account_name);
 	return true;
 }
 
@@ -576,18 +588,96 @@ void init_player_data(CGame& game, int client_h, char* data, uint32_t size)
 	game.m_client_list[client_h]->m_is_init_complete = true;
 }
 
-int save_all_players(CGame& game)
+save_counts save_all_players(CGame& game)
 {
-	int count = 0;
+	save_counts counts;
 	for (int i = 1; i < MaxClients; i++)
 	{
 		if (game.m_client_list[i] != nullptr && game.m_client_list[i]->m_is_init_complete)
 		{
-			g_login->local_save_player_data(i);
-			count++;
+			(g_login->local_save_player_data(i) ? counts.saved : counts.failed)++;
 		}
 	}
-	return count;
+	return counts;
+}
+
+void save_all_at_stop(CGame& game)
+{
+	using hb::server::db::save_result;
+
+	// The retries of the parked end here, so what they leave is written within the 4.5 s Windows gives
+	constexpr std::chrono::milliseconds retry_time{2500};
+	const auto deadline = std::chrono::steady_clock::now() + retry_time;
+
+	hb::server::unsaved::unsaved_sessions& unsaved = *game.m_unsaved_sessions;
+	std::vector<CClient*> players;
+	for (int i = 1; i < MaxClients; i++)
+	{
+		if (game.m_client_list[i] != nullptr && game.m_client_list[i]->m_is_init_complete)
+		{
+			players.push_back(game.m_client_list[i]);
+		}
+	}
+
+	save_counts counts;
+	std::size_t next = 0;
+	// A database that is down gets one fresh probe; after that nothing more is tried
+	if (unsaved.probe_now(std::chrono::steady_clock::now()))
+	{
+		for (; next < players.size() && !unsaved.is_down(); ++next)
+		{
+			const save_result result = g_login->save_player_data(*players[next]);
+			if (result == save_result::saved)
+			{
+				counts.saved++;
+				continue;
+			}
+			unsaved.block_online(*players[next], result);
+			counts.failed++;
+		}
+	}
+	for (; next < players.size(); ++next)
+	{
+		unsaved.block_online(*players[next], save_result::skipped);
+		counts.failed++;
+	}
+	unsaved.write_file(std::chrono::steady_clock::now());
+	unsaved.retry_all(std::chrono::steady_clock::now(), deadline);
+	unsaved.write_file(std::chrono::steady_clock::now());
+
+	hb::logger::log("Saved {} player(s), {} could not be saved", counts.saved, counts.failed);
+	for (const hb::server::unsaved::blocked_info& info : unsaved.list())
+	{
+		const std::string others = hb::server::unsaved::other_names(info);
+		hb::logger::error("unsaved: {} (character '{}' level {}) is blocked, the block is {}{}",
+			hb::server::unsaved::block_id(info.block), hb::server::escape_log_text(info.block.character), info.block.level, info.on_disk ? "on disk" : "NOT on disk",
+			others.empty() ? "" : std::format("; {} could not be saved either, and accepting the account accepts those old rows too", others));
+	}
+}
+
+std::unique_ptr<hb::server::unsaved::unsaved_sessions> make_unsaved_sessions(CGame& game)
+{
+	const auto save = [](CClient& client) { return g_login->save_player_data(client); };
+	const auto probe = [&game](std::string_view account) {
+		hb::server::db::player_db* db = hb::server::db::open_player_database();
+		if (db == nullptr)
+		{
+			return hb::server::db::probe_result::failed;
+		}
+		std::string_view other;
+		for (int i = 1; i < MaxClients && other.empty(); i++)
+		{
+			const CClient* client = game.m_client_list[i];
+			if (client != nullptr && client->m_is_init_complete && client->m_account_name != account)
+			{
+				other = client->m_account_name;
+			}
+		}
+		const hb::server::db::probe_result result = hb::server::db::probe_player_database(*db, account, other);
+		(void)db->take_write_outcome(); // the probe's own writes are not a save's
+		return result;
+	};
+	return std::make_unique<hb::server::unsaved::unsaved_sessions>(save, probe);
 }
 
 bool check_character_data(CGame& game, int client_h)

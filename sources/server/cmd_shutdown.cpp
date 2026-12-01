@@ -70,8 +70,8 @@ void CmdShutdown::execute(CGame* game, const char* args)
 	hb::console::info("Initiating graceful shutdown...");
 	hb::logger::log<hb::log_channel::commands>("shutdown: initiated (delay={}s)", delay_seconds);
 
-	int count = hb::server::player_persistence::save_all_players(*game);
-	hb::console::success("Saved {} player(s)", count);
+	const hb::server::player_persistence::save_counts counts = hb::server::player_persistence::save_all_players(*game);
+	hb::console::success("Saved {} player(s), {} failed", counts.saved, counts.failed);
 
 	if (message != nullptr)
 	{

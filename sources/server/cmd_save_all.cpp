@@ -7,8 +7,8 @@
 
 void CmdSaveAll::execute(CGame* game, const char* args)
 {
-	int count = hb::server::player_persistence::save_all_players(*game);
+	const hb::server::player_persistence::save_counts counts = hb::server::player_persistence::save_all_players(*game);
 
-	hb::console::success("Saved {} player(s)", count);
-	hb::logger::log<hb::log_channel::commands>("saveall: saved {} player(s)", count);
+	hb::console::success("Saved {} player(s), {} failed", counts.saved, counts.failed);
+	hb::logger::log<hb::log_channel::commands>("saveall: saved {} player(s), {} failed", counts.saved, counts.failed);
 }

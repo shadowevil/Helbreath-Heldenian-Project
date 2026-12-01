@@ -79,7 +79,7 @@ Sources: server `.claude/scratch/researcher/hh0260/gs_Game.cpp` (from `2.20-Game
 - Optionally, `select_crusade_duty_handler` accepts only duty 1 from clients (see HH-0264).
 
 Test:
-1. `/begincrusadetotalwar`, then `/crusadeduty 3`: the HUD crusade button opens the commander dialog.
+1. `/event crusade start`, then `/crusadeduty 3`: the HUD crusade button opens the commander dialog.
 2. `/crusadeduty 2`: it opens the constructor dialog.
 
 ### C2: the restore

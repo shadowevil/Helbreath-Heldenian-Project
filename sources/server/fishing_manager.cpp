@@ -302,8 +302,6 @@ void FishingManager::req_get_fish_this_time_handler(int client_h)
 void FishingManager::fish_generator()
 {
 	int iP, tX, tY, ret;
-	char  item_name[hb::shared::limits::ItemNameLen];
-	int difficulty;
 	uint32_t last_time;
 	CItem* item;
 
@@ -320,68 +318,68 @@ void FishingManager::fish_generator()
 			item = new CItem;
 			if (item == 0) break;
 
-			std::memset(item_name, 0, sizeof(item_name));
+			int item_id = 0; // a roll that names no item makes no catch
+			int difficulty = 0;
 			switch (hb::server::random_util::dice(1, 9)) {
-			case 1:   strcpy(item_name, "RedCarp"); difficulty = hb::server::random_util::dice(1, 10) + 20; break;
-			case 2:   strcpy(item_name, "GreenCarp"); difficulty = hb::server::random_util::dice(1, 5) + 10; break;
-			case 3:   strcpy(item_name, "GoldCarp"); difficulty = hb::server::random_util::dice(1, 10) + 1;  break;
-			case 4:   strcpy(item_name, "CrucianCarp"); difficulty = 1;  break;
-			case 5:   strcpy(item_name, "BlueSeaBream"); difficulty = hb::server::random_util::dice(1, 15) + 1;  break;
-			case 6:   strcpy(item_name, "RedSeaBream"); difficulty = hb::server::random_util::dice(1, 18) + 1;  break;
-			case 7:   strcpy(item_name, "Salmon"); difficulty = hb::server::random_util::dice(1, 12) + 1;  break;
-			case 8:   strcpy(item_name, "GrayMullet"); difficulty = hb::server::random_util::dice(1, 10) + 1;  break;
+			case 1:   item_id = 570; difficulty = hb::server::random_util::dice(1, 10) + 20; break; // Red Carp
+			case 2:   item_id = 571; difficulty = hb::server::random_util::dice(1, 5) + 10; break; // Green Carp
+			case 3:   item_id = 572; difficulty = hb::server::random_util::dice(1, 10) + 1;  break; // Gold Carp
+			case 4:   item_id = 573; difficulty = 1;  break; // Crucian Carp
+			case 5:   item_id = 574; difficulty = hb::server::random_util::dice(1, 15) + 1;  break; // Blue Sea Bream
+			case 6:   item_id = 576; difficulty = hb::server::random_util::dice(1, 18) + 1;  break; // Red Sea Bream
+			case 7:   item_id = 575; difficulty = hb::server::random_util::dice(1, 12) + 1;  break; // Salmon
+			case 8:   item_id = 577; difficulty = hb::server::random_util::dice(1, 10) + 1;  break; // Gray Mullet
 			case 9:
 				switch (hb::server::random_util::dice(1, 150)) {
 				case 1:
 				case 2:
 				case 3:
-					strcpy(item_name, "PowerGreenPotion");
+					item_id = 390; // Power Green Potion
 					difficulty = hb::server::random_util::dice(5, 4) + 30;
 					break;
 
 				case 10:
 				case 11:
-					strcpy(item_name, "SuperPowerGreenPotion");
+					item_id = 391; // Super Green Potion
 					difficulty = hb::server::random_util::dice(5, 4) + 50;
 					break;
 
 				case 20:
-					strcpy(item_name, "Dagger+2");
-					difficulty = hb::server::random_util::dice(5, 4) + 30;
+					// 2.20's Dagger +2 (item 5) has no row: nothing is caught until that is settled (HH-0534)
 					break;
 
 				case 30:
-					strcpy(item_name, "LongSword+2");
+					item_id = 19; // Long Sword +2
 					difficulty = hb::server::random_util::dice(5, 4) + 40;
 					break;
 
 				case 40:
-					strcpy(item_name, "Scimitar+2");
+					item_id = 27; // Scimitar +2
 					difficulty = hb::server::random_util::dice(5, 4) + 50;
 					break;
 
 				case 50:
-					strcpy(item_name, "Rapier+2");
+					item_id = 36; // Rapier +2
 					difficulty = hb::server::random_util::dice(5, 4) + 60;
 					break;
 
 				case 60:
-					strcpy(item_name, "Flameberge+2");
+					item_id = 56; // Flameberge +2
 					difficulty = hb::server::random_util::dice(5, 4) + 60;
 					break;
 
 				case 70:
-					strcpy(item_name, "WarAxe+2");
+					item_id = 73; // War Axe +2
 					difficulty = hb::server::random_util::dice(5, 4) + 50;
 					break;
 
 				case 90:
-					strcpy(item_name, "Ruby");
+					item_id = 351; // Ruby
 					difficulty = hb::server::random_util::dice(5, 4) + 40;
 					break;
 
 				case 95:
-					strcpy(item_name, "Diamond");
+					item_id = 350; // Diamond
 					difficulty = hb::server::random_util::dice(5, 4) + 40;
 					break;
 				}
@@ -389,7 +387,7 @@ void FishingManager::fish_generator()
 			}
 			last_time = (60000 * 10) + (hb::server::random_util::dice(1, 3) - 1) * (60000 * 10);
 
-			if (m_game->m_item_manager->init_item_attr(item, item_name)) {
+			if (item_id != 0 && m_game->m_item_manager->init_item_attr(item, item_id)) {
 				ret = create_fish(i, tX, tY, 1, item, difficulty, last_time);
 			}
 			else {
