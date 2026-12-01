@@ -129,7 +129,6 @@ namespace hb::server::config
 			integer_key("timing.hunger_consume_ms", 60000, 1000, ms_hour, "ms", live, "Hunger interval."),
 			integer_key("timing.summon_duration_ms", 300000, 1000, ms_day, "ms", live, "How long a summoned creature lasts."),
 			integer_key("timing.autosave_ms", 600000, 10000, ms_day, "ms", live, "Character autosave interval."),
-			integer_key("timing.lag_protection_ms", 7000, 0, 600000, "ms", live, "Lag protection window."),
 
 			text_key("combat.enemy_kill_mode", "deathmatch", live, "Enemy kill counting rule.", {"deathmatch", "classic"}),
 			integer_key("combat.enemy_kill_adjust", 1, 0, 1000, {}, live, "Enemy kill count adjustment."),
@@ -320,7 +319,6 @@ namespace hb::server::config
 		cfg.timing.hunger_consume_ms = number("timing.hunger_consume_ms");
 		cfg.timing.summon_duration_ms = number("timing.summon_duration_ms");
 		cfg.timing.autosave_ms = number("timing.autosave_ms");
-		cfg.timing.lag_protection_ms = number("timing.lag_protection_ms");
 
 		cfg.combat.enemy_kill_mode = text("combat.enemy_kill_mode");
 		cfg.combat.enemy_kill_adjust = number("combat.enemy_kill_adjust");
@@ -906,7 +904,6 @@ void apply_server_config(CGame& game, const hb::server::config::server_config& c
 	game.m_hunger_consume_interval = cfg.timing.hunger_consume_ms;
 	game.m_summon_creature_duration = cfg.timing.summon_duration_ms;
 	game.m_autosave_interval = cfg.timing.autosave_ms;
-	game.m_lag_protection_interval = cfg.timing.lag_protection_ms;
 
 	game.m_enemy_kill_mode = (cfg.combat.enemy_kill_mode == "deathmatch");
 	game.m_enemy_kill_adjust = cfg.combat.enemy_kill_adjust;

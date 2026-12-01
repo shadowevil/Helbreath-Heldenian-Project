@@ -509,7 +509,7 @@ bool CMap::search_teleport_dest(int sX, int sY, char* map_name, int* dx, int* dy
 
 	if (matchCount == 0) return false;
 
-	int pick = matches[rand() % matchCount];
+	int pick = matches[hb::server::random_util::below(matchCount)];
 	memcpy(map_name, m_teleport_loc[pick]->m_dest_map_name, 10);
 	*dx = m_teleport_loc[pick]->m_dest_x;
 	*dy = m_teleport_loc[pick]->m_dest_y;

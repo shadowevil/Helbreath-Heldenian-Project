@@ -4314,7 +4314,7 @@ int ItemManager::roll_attribute_value(int min_val, int max_val)
 	for (int i = 0; i < range; i++)
 		total += (i < 13) ? weights[i] : weights[12];
 
-	int roll = rand() % total;
+	int roll = hb::server::random_util::below(total);
 	int cumulative = 0;
 	for (int i = 0; i < range; i++)
 	{
@@ -4337,7 +4337,7 @@ bool ItemManager::generate_item_attributes(CItem* item)
 	int item_color = 0;
 
 	if (item->get_item_effect_type() == ItemEffectType::Attack) {
-		int roll = rand() % 10000;
+		int roll = hb::server::random_util::below(10000);
 		int cumul = 0;
 
 		struct { int weight; AttributePrefixType type; int color; } attackPrimary[] = {
@@ -4362,8 +4362,8 @@ bool ItemManager::generate_item_attributes(CItem* item)
 			}
 		}
 
-		if (rand() % 100 < 40) {
-		int secRoll = rand() % 10000;
+		if (hb::server::random_util::below(100) < 40) {
+		int secRoll = hb::server::random_util::below(10000);
 		int secCumul = 0;
 
 		struct { int weight; SecondaryEffectType type; int minVal; int maxVal; int fixedVal; } attackSecondary[] = {
@@ -4388,7 +4388,7 @@ bool ItemManager::generate_item_attributes(CItem* item)
 		} // end 40% secondary chance
 	}
 	else if (item->get_item_effect_type() == ItemEffectType::Defense) {
-		int roll = rand() % 10000;
+		int roll = hb::server::random_util::below(10000);
 		int cumul = 0;
 
 		struct { int weight; AttributePrefixType type; bool halved; } defensePrimary[] = {
@@ -4410,8 +4410,8 @@ bool ItemManager::generate_item_attributes(CItem* item)
 			}
 		}
 
-		if (rand() % 100 < 40) {
-		int secRoll = rand() % 10001;
+		if (hb::server::random_util::below(100) < 40) {
+		int secRoll = hb::server::random_util::below(10001);
 		int secCumul = 0;
 
 		struct { int weight; SecondaryEffectType type; int minVal; int maxVal; } defenseSecondary[] = {
@@ -4444,8 +4444,8 @@ bool ItemManager::generate_item_attributes(CItem* item)
 		}
 
 		// same secondary pool as the attack weapons
-		if (rand() % 100 < 40) {
-		int secRoll = rand() % 10000;
+		if (hb::server::random_util::below(100) < 40) {
+		int secRoll = hb::server::random_util::below(10000);
 		int secCumul = 0;
 
 		struct { int weight; SecondaryEffectType type; int minVal; int maxVal; int fixedVal; } manaSaveSecondary[] = {

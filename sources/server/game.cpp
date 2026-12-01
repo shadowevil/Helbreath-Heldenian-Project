@@ -541,8 +541,6 @@ void CGame::on_timer(char type)
 
 	hb::server::game_timer::timer_spawns(*this, time);
 
-	hb::server::game_timer::timer_reseed(*this, time);
-
 	hb::server::game_timer::timer_fishing_and_war(*this, time);
 
 	hb::server::game_timer::timer_weather(*this, time);

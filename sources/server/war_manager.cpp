@@ -695,7 +695,7 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 
 		tX = (int)dX;
 		tY = (int)dY;
-		if ((npc_config_id == -1) || (m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, (rand() % 9),
+		if ((npc_config_id == -1) || (m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, hb::server::random_util::below(9),
 			MoveType::Random, &tX, &tY, npc_waypoint, 0, 0, -1, false, false) == false))
 		{
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
@@ -1411,7 +1411,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							std::snprintf(name, sizeof(name), "XX%d", naming_value);
 							name[0] = 95;
 							name[1] = static_cast<char>(i + 65);
-							ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, (rand() % 3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
+							ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, hb::server::random_util::below(3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
 							if (ret == 0) {
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
@@ -1451,7 +1451,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							std::snprintf(name, sizeof(name), "XX%d", naming_value);
 							name[0] = 95;
 							name[1] = static_cast<char>(i + 65);
-							ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, (rand() % 3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
+							ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, hb::server::random_util::below(3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
 							if (ret == 0) {
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
@@ -1854,7 +1854,7 @@ void WarManager::energy_sphere_processor()
 			m_game->m_map_list[m_game->m_middleland_map_index]->set_naming_value_empty(naming_value);
 			return;
 		}
-		if ((m_game->m_entity_manager->create_new_npc(npc_config_id, cName_Internal, m_game->m_map_list[m_game->m_middleland_map_index]->m_name, (rand() % 5), sa, MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, false)) == false) {
+		if ((m_game->m_entity_manager->create_new_npc(npc_config_id, cName_Internal, m_game->m_map_list[m_game->m_middleland_map_index]->m_name, hb::server::random_util::below(5), sa, MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, false)) == false) {
 			m_game->m_map_list[m_game->m_middleland_map_index]->set_naming_value_empty(naming_value);
 			return;
 		}

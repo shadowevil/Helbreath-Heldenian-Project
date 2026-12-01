@@ -19,9 +19,6 @@ void timer_world_processors(CGame& game, uint32_t time);
 /// <summary>Every 600 ms: entity spawns.</summary>
 void timer_spawns(CGame& game, uint32_t time);
 
-/// <summary>Every 3 minutes: reseeds the random generator.</summary>
-void timer_reseed(CGame& game, uint32_t time);
-
 /// <summary>Every 5 seconds: fish, collected mana and the crusade starter.</summary>
 void timer_fishing_and_war(CGame& game, uint32_t time);
 

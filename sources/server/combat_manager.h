@@ -84,7 +84,7 @@ private:
 	bool attack_hit_chance(attack_context& c);
 	void attack_base_damage(attack_context& c);
 	bool attack_landed_bonuses(attack_context& c);
-	bool attack_strike_player(attack_context& c);
+	void attack_strike_player(attack_context& c);
 	void attack_absorb_player(attack_context& c);
 	void attack_attacker_ability(attack_context& c);
 	void attack_target_ability(attack_context& c);

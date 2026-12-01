@@ -29,9 +29,7 @@
 		// How long a summoned creature lasts. Unit: ms. Range: 1000 to 86400000. [live]
 		"summon_duration_ms": 300000,
 		// Character autosave interval. Unit: ms. Range: 10000 to 86400000. [live]
-		"autosave_ms": 600000,
-		// Lag protection window. Unit: ms. Range: 0 to 600000. [live]
-		"lag_protection_ms": 7000
+		"autosave_ms": 600000
 	},
 	"combat": {
 		// Enemy kill counting rule. One of: "deathmatch", "classic". [live]

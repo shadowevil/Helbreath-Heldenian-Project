@@ -20,7 +20,6 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include <cstdlib>
-#include <ctime>
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -91,17 +90,6 @@ void timer_spawns(CGame& game, uint32_t time)
 
 		game.m_game_time_4 += 600;
 		if (time - game.m_game_time_4 > 600) game.m_game_time_4 = time;
-	}
-}
-
-void timer_reseed(CGame& game, uint32_t time)
-{
-	if ((time - game.m_game_time_5) > 1000 * 60 * 3) {
-
-		game.m_game_time_5 += 1000 * 60 * 3;
-		if (time - game.m_game_time_5 > 1000 * 60 * 3) game.m_game_time_5 = time;
-
-		srand((unsigned)std::time(0));
 	}
 }
 

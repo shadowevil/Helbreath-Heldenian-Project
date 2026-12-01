@@ -1,4 +1,5 @@
 #include "entity_stream.h"
+#include "random_util.h"
 #include "game.h"
 #include "client.h"
 #include "entity_manager.h"
@@ -295,7 +296,7 @@ void log_send_failure(int viewer_h, int ret)
 /// <summary>A batch key, as each 3.82 event drew one: it encrypts the batch an entry opens.</summary>
 char next_key()
 {
-	return static_cast<char>((rand() % 255) + 1);
+	return static_cast<char>(hb::server::random_util::below(255) + 1);
 }
 
 /// <summary>The one place an entity entry is handed to a viewer: encoded, then appended to the viewer's open batch.</summary>

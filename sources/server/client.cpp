@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "client.h"
+#include "random_util.h"
 #ifdef _WIN32
 #endif
 
@@ -343,7 +344,7 @@ bool CClient::create_new_party()
 
 	m_party_rank = 0;
 	m_party_member_count = 0;
-	m_party_guid = (rand() % 999999) + GameClock::GetTimeMS();
+	m_party_guid = hb::server::random_util::below(999999) + GameClock::GetTimeMS();
 
 	for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++) {
 		m_party_member_name[i].index = 0;

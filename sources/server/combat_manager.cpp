@@ -478,7 +478,6 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_neutral) &&
 			(m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_own_location)) return;
 
-		if ((time - m_game->m_client_list[target_h]->m_time) > (uint32_t)m_game->m_lag_protection_interval) return;
 		if ((m_game->m_map_list[m_game->m_client_list[target_h]->m_map_index]->m_is_attack_enabled == false)) return;
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0)) return;
 		if ((m_game->m_client_list[target_h]->m_party_id != 0) && (party_id == m_game->m_client_list[target_h]->m_party_id)) return;
@@ -933,7 +932,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 			return;
 		}
 
-		if ((time - m_game->m_client_list[target_h]->m_time) > (uint32_t)m_game->m_lag_protection_interval) return;
 		if (m_game->m_client_list[target_h]->m_map_index == -1) return;
 		if ((m_game->m_map_list[m_game->m_client_list[target_h]->m_map_index]->m_is_attack_enabled == false)) return;
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0)) return;
@@ -2261,7 +2259,7 @@ uint32_t CombatManager::calculate_attack_effect(short target_h, char target_type
 
 		switch (c.target_type) {
 		case hb::shared::owner_class::Player:
-			if (!attack_strike_player(c)) return 0;
+			attack_strike_player(c);
 			break;
 
 		case hb::shared::owner_class::Npc:
@@ -2527,7 +2525,7 @@ bool CombatManager::attack_attacker(attack_context& c)
 		int npc_max = m_game->m_npc_list[c.attacker_h]->m_max_damage;
 		if (npc_max > 0)
 		{
-			c.iAP_L = c.iAP_SM = npc_min + (rand() % (npc_max - npc_min + 1));
+			c.iAP_L = c.iAP_SM = npc_min + hb::server::random_util::below(npc_max - npc_min + 1);
 		}
 
 		c.attacker_hit_ratio = m_game->m_npc_list[c.attacker_h]->m_hit_ratio;
@@ -2936,47 +2934,40 @@ bool CombatManager::attack_landed_bonuses(attack_context& c)
 }
 
 /// <summary>Applies a landed hit to a player: absorption, special abilities, the lucky-effect save, armour wear, protection strip, poison, the HP change and its outcome.</summary>
-/// <returns>False when the hit is refused because the target's last action is older than the lag protection interval.</returns>
-/// <tags>damage, lucky effect, lag protection</tags>
-bool CombatManager::attack_strike_player(attack_context& c)
+/// <tags>damage, lucky effect</tags>
+void CombatManager::attack_strike_player(attack_context& c)
 {
 	m_game->m_skill_manager->clear_skill_using_status(c.target_h);
-	if ((c.time - m_game->m_client_list[c.target_h]->m_time) > (uint32_t)m_game->m_lag_protection_interval) {
-		return false;
-	}
-	else {
-		switch (c.attacker_sa) {
-		case 62:
-			if (m_game->m_client_list[c.target_h]->m_rating < 0) {
-				c.temp = abs(m_game->m_client_list[c.target_h]->m_rating) / 10;
-				if (c.temp > 10) c.temp = 10;
-				c.iAP_SM += c.temp;
-			}
-			break;
+	switch (c.attacker_sa) {
+	case 62:
+		if (m_game->m_client_list[c.target_h]->m_rating < 0) {
+			c.temp = abs(m_game->m_client_list[c.target_h]->m_rating) / 10;
+			if (c.temp > 10) c.temp = 10;
+			c.iAP_SM += c.temp;
 		}
-
-		attack_absorb_player(c);
-
-		attack_attacker_ability(c);
-
-		attack_target_ability(c);
-
-		if ((m_game->m_client_list[c.target_h]->m_is_lucky_effect) &&
-			(hb::server::random_util::dice(1, 10) == 5) && (m_game->m_client_list[c.target_h]->m_hp <= c.iAP_SM)) {
-			c.iAP_SM = m_game->m_client_list[c.target_h]->m_hp - 1;
-		}
-
-		attack_wear_armor(c);
-
-		attack_strip_protect_player(c);
-
-		attack_poison_player(c);
-
-		// The damage listeners stamp the damage time and interrupt a cast (reactions.cpp).
-		health::apply_delta(*m_game, health::player(c.target_h), -c.iAP_SM, {c.attacker_h, c.attacker_type}, hp_cause::attack);
-		attack_outcome_player(c);
+		break;
 	}
-	return true;
+
+	attack_absorb_player(c);
+
+	attack_attacker_ability(c);
+
+	attack_target_ability(c);
+
+	if ((m_game->m_client_list[c.target_h]->m_is_lucky_effect) &&
+		(hb::server::random_util::dice(1, 10) == 5) && (m_game->m_client_list[c.target_h]->m_hp <= c.iAP_SM)) {
+		c.iAP_SM = m_game->m_client_list[c.target_h]->m_hp - 1;
+	}
+
+	attack_wear_armor(c);
+
+	attack_strip_protect_player(c);
+
+	attack_poison_player(c);
+
+	// The damage listeners stamp the damage time and interrupt a cast (reactions.cpp).
+	health::apply_delta(*m_game, health::player(c.target_h), -c.iAP_SM, {c.attacker_h, c.attacker_type}, hp_cause::attack);
+	attack_outcome_player(c);
 }
 
 /// <summary>Applies armour and shield absorption at the hit location, wearing the shield. A hit that landed keeps at least 1 damage, one of 0 too (2.20, 3.82).</summary>

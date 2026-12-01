@@ -46,6 +46,21 @@ static constexpr char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
 /// <summary>Services the sockets between NPC updates; defined in wmain.cpp.</summary>
 void PollAllSockets();
 
+/// <summary>Sends an NPC to a random waypoint after its first; with one waypoint it stays on that one, with none where it stands.</summary>
+/// <tags>npc, waypoint</tags>
+static void head_for_random_waypoint(CNpc& npc, const CMap& map)
+{
+	npc.m_cur_waypoint = static_cast<char>(npc.m_total_waypoint > 1 ? hb::server::random_util::below(npc.m_total_waypoint - 1) + 1 : 0);
+	const int waypoint = npc.m_waypoint_index[npc.m_cur_waypoint];
+	if (waypoint < 0) {
+		npc.m_dx = npc.m_x;
+		npc.m_dy = npc.m_y;
+		return;
+	}
+	npc.m_dx = static_cast<short>(map.m_waypoint_list[waypoint].x);
+	npc.m_dy = static_cast<short>(map.m_waypoint_list[waypoint].y);
+}
+
 
 CEntityManager::CEntityManager()
 {
@@ -219,20 +234,18 @@ int CEntityManager::create_entity(
                 break;
 
             case MoveType::RandomWaypoint:
-                m_npc_list[i]->m_cur_waypoint = (rand() % (m_npc_list[i]->m_total_waypoint - 1)) + 1;
-                m_npc_list[i]->m_dx = (short)m_map_list[map_index]->m_waypoint_list[m_npc_list[i]->m_waypoint_index[m_npc_list[i]->m_cur_waypoint]].x;
-                m_npc_list[i]->m_dy = (short)m_map_list[map_index]->m_waypoint_list[m_npc_list[i]->m_waypoint_index[m_npc_list[i]->m_cur_waypoint]].y;
+                head_for_random_waypoint(*m_npc_list[i], *m_map_list[map_index]);
                 break;
 
             case MoveType::RandomArea:
                 m_npc_list[i]->m_cur_waypoint = 0;
-                m_npc_list[i]->m_dx = (short)((rand() % m_npc_list[i]->m_random_area.width) + m_npc_list[i]->m_random_area.x);
-                m_npc_list[i]->m_dy = (short)((rand() % m_npc_list[i]->m_random_area.height) + m_npc_list[i]->m_random_area.y);
+                m_npc_list[i]->m_dx = (short)(hb::server::random_util::below(m_npc_list[i]->m_random_area.width) + m_npc_list[i]->m_random_area.x);
+                m_npc_list[i]->m_dy = (short)(hb::server::random_util::below(m_npc_list[i]->m_random_area.height) + m_npc_list[i]->m_random_area.y);
                 break;
 
             case MoveType::Random:
-                m_npc_list[i]->m_dx = (short)((rand() % (m_map_list[map_index]->m_size_x - 50)) + 15);
-                m_npc_list[i]->m_dy = (short)((rand() % (m_map_list[map_index]->m_size_y - 50)) + 15);
+                m_npc_list[i]->m_dx = (short)(hb::server::random_util::below(m_map_list[map_index]->m_size_x - 50) + 15);
+                m_npc_list[i]->m_dy = (short)(hb::server::random_util::below(m_map_list[map_index]->m_size_y - 50) + 15);
                 break;
             }
 
@@ -269,13 +282,13 @@ int CEntityManager::create_entity(
 
             m_npc_list[i]->m_follow_owner_index = 0;
             m_npc_list[i]->m_target_index = 0;
-            m_npc_list[i]->m_turn = (rand() % 2);
+            m_npc_list[i]->m_turn = hb::server::random_util::below(2);
 
             setup_entity_appearance(m_npc_list[i]);
 
             m_npc_list[i]->m_map_index = (char)map_index;
-            m_npc_list[i]->m_time = GameClock::GetTimeMS() + (rand() % 10000);
-			m_npc_list[i]->m_action_time += (rand() % 300); // ms jitter, as 3.82 (action_time is milliseconds, not ticks)
+            m_npc_list[i]->m_time = GameClock::GetTimeMS() + hb::server::random_util::below(10000);
+			m_npc_list[i]->m_action_time += hb::server::random_util::below(300); // ms jitter, as 3.82 (action_time is milliseconds, not ticks)
             m_npc_list[i]->m_mp_up_time = GameClock::GetTimeMS();
             m_npc_list[i]->m_hp_up_time = m_npc_list[i]->m_mp_up_time;
             m_npc_list[i]->m_behavior_turn_count = 0;
@@ -292,7 +305,7 @@ int CEntityManager::create_entity(
 
             if (change_side != -1) m_npc_list[i]->m_side = change_side;
 
-            m_npc_list[i]->m_bravery = (rand() % 3) + m_npc_list[i]->m_min_bravery;
+            m_npc_list[i]->m_bravery = hb::server::random_util::below(3) + m_npc_list[i]->m_min_bravery;
             m_npc_list[i]->m_spot_mob_index = spot_mob_index;
 
             m_entity_guid[i] = generate_entity_guid();
@@ -342,8 +355,8 @@ bool CEntityManager::find_spawn_position(int map_index, char move_type,
         else {
             flag = false;
             for (int j = 0; j <= 30; j++) {
-                out_x = (rand() % (m_map_list[map_index]->m_size_x - 50)) + 15;
-                out_y = (rand() % (m_map_list[map_index]->m_size_y - 50)) + 15;
+                out_x = hb::server::random_util::below(m_map_list[map_index]->m_size_x - 50) + 15;
+                out_y = hb::server::random_util::below(m_map_list[map_index]->m_size_y - 50) + 15;
 
                 flag = true;
                 for (int k = 0; k < smap::MaxMgar; k++)
@@ -362,8 +375,8 @@ bool CEntityManager::find_spawn_position(int map_index, char move_type,
         break;
 
     case MoveType::RandomArea:
-        out_x = (short)((rand() % area->width) + area->x);
-        out_y = (short)((rand() % area->height) + area->y);
+        out_x = (short)(hb::server::random_util::below(area->width) + area->x);
+        out_y = (short)(hb::server::random_util::below(area->height) + area->y);
         break;
 
     case MoveType::RandomWaypoint:
@@ -401,8 +414,8 @@ void CEntityManager::setup_entity_appearance(CNpc* npc)
 {
     switch (npc->m_type) {
     case 1: case 2: case 3: case 4: case 5: case 6:
-        npc->m_appearance.sub_type = static_cast<uint8_t>(rand() % 13);
-        npc->m_appearance.special_frame = static_cast<uint8_t>(rand() % 9);
+        npc->m_appearance.sub_type = static_cast<uint8_t>(hb::server::random_util::below(13));
+        npc->m_appearance.special_frame = static_cast<uint8_t>(hb::server::random_util::below(9));
         break;
     case 36: case 37: case 38: case 39:
         npc->m_appearance.special_frame = 3;
@@ -918,7 +931,7 @@ void CEntityManager::spawn_follower_mobs(int map_index, int npc_config_id, int t
 				sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
 			}
 
-			if (create_entity(npc_config_id, cName_Slave, m_map_list[map_index]->m_name, (rand() % 3), sa,
+			if (create_entity(npc_config_id, cName_Slave, m_map_list[map_index]->m_name, hb::server::random_util::below(3), sa,
 				MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, firm_berserk, false, 0) <= 0) {
 				m_map_list[map_index]->set_naming_value_empty(naming_value);
 			}
@@ -1740,23 +1753,21 @@ void CEntityManager::calc_next_waypoint_destination(int npc_h)
 
 	case MoveType::RandomWaypoint:
 
-		m_npc_list[npc_h]->m_cur_waypoint = (short)((rand() % (m_npc_list[npc_h]->m_total_waypoint - 1)) + 1);
-		m_npc_list[npc_h]->m_dx = (short)(m_map_list[m_npc_list[npc_h]->m_map_index]->m_waypoint_list[m_npc_list[npc_h]->m_waypoint_index[m_npc_list[npc_h]->m_cur_waypoint]].x);
-		m_npc_list[npc_h]->m_dy = (short)(m_map_list[m_npc_list[npc_h]->m_map_index]->m_waypoint_list[m_npc_list[npc_h]->m_waypoint_index[m_npc_list[npc_h]->m_cur_waypoint]].y);
+		head_for_random_waypoint(*m_npc_list[npc_h], *m_map_list[m_npc_list[npc_h]->m_map_index]);
 		break;
 
 	case MoveType::RandomArea:
 
-		m_npc_list[npc_h]->m_dx = (short)((rand() % m_npc_list[npc_h]->m_random_area.width) + m_npc_list[npc_h]->m_random_area.x);
-		m_npc_list[npc_h]->m_dy = (short)((rand() % m_npc_list[npc_h]->m_random_area.height) + m_npc_list[npc_h]->m_random_area.y);
+		m_npc_list[npc_h]->m_dx = (short)(hb::server::random_util::below(m_npc_list[npc_h]->m_random_area.width) + m_npc_list[npc_h]->m_random_area.x);
+		m_npc_list[npc_h]->m_dy = (short)(hb::server::random_util::below(m_npc_list[npc_h]->m_random_area.height) + m_npc_list[npc_h]->m_random_area.y);
 		break;
 
 	case MoveType::Random:
 		map_index = m_npc_list[npc_h]->m_map_index;
 
 		for(int i = 0; i <= 30; i++) {
-			sX = (rand() % (m_map_list[map_index]->m_size_x - 50)) + 15;
-			sY = (rand() % (m_map_list[map_index]->m_size_y - 50)) + 15;
+			sX = hb::server::random_util::below(m_map_list[map_index]->m_size_x - 50) + 15;
+			sY = hb::server::random_util::below(m_map_list[map_index]->m_size_y - 50) + 15;
 
 			flag = true;
 			for (j = 0; j < smap::MaxMgar; j++)
@@ -3677,7 +3688,7 @@ void CEntityManager::process_random_spawns(int map_index)
 				}
 
 				char waypoint[11] = {};
-				master = (create_entity(npc_config_id, cName_Master, m_map_list[i]->m_name, (rand() % 3), sa,
+				master = (create_entity(npc_config_id, cName_Master, m_map_list[i]->m_name, hb::server::random_util::below(3), sa,
 					MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, firm_berserk, true, 0) > 0);
 				if (!master) {
 					m_map_list[i]->set_naming_value_empty(naming_value);
@@ -3832,7 +3843,7 @@ void CEntityManager::process_spot_spawns(int map_index)
             case 1: // RECT-based spawn (RANDOMAREA)
                 result = create_entity(
                     npc_config_id, cName_Master, m_map_list[map_index]->m_name,
-                    (rand() % 3), sa, MoveType::RandomArea,
+                    hb::server::random_util::below(3), sa, MoveType::RandomArea,
                     &pX, &pY, waypoint,
                     &m_map_list[map_index]->m_spot_mob_generator[j].rcRect,
                     j, -1, false, false, false, false, 0
@@ -3845,7 +3856,7 @@ void CEntityManager::process_spot_spawns(int map_index)
                 }
                 result = create_entity(
                     npc_config_id, cName_Master, m_map_list[map_index]->m_name,
-                    (rand() % 3), sa, MoveType::RandomWaypoint,
+                    hb::server::random_util::below(3), sa, MoveType::RandomWaypoint,
                     &pX, &pY, waypoint, 0,
                     j, -1, false, false, false, false, 0
                 );

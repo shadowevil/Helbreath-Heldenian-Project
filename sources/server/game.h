@@ -92,7 +92,6 @@ constexpr int AutoSaveTime              = 600000;
 constexpr int ExpStockTime              = 1000 * 10;
 constexpr int AutoExpTime               = 1000 * 60 * 6;
 constexpr int NightTime                 = 30;
-constexpr int RagProtectionTime         = 7000;
 
 constexpr int MsgQueueSize              = 100000;
 constexpr int TotalLevelUpPoint         = 3;
@@ -455,7 +454,7 @@ public:
 	int m_shutdown_next_milestone;           // Index into m_shutdown_milestones
 	char m_shutdown_message[128];            // Custom message for noticement dialog
 
-	uint32_t m_weather_time, m_game_time_1, m_game_time_2, m_game_time_3, m_game_time_4, m_game_time_5, m_game_time_6;
+	uint32_t m_weather_time, m_game_time_1, m_game_time_2, m_game_time_3, m_game_time_4, m_game_time_6;
 	uint32_t m_equip_validation_time = 0;
 	
 	bool m_is_crusade_war_starter;
@@ -617,7 +616,6 @@ public:
 	int m_hunger_consume_interval;   // hunger-consume-interval
 	int m_summon_creature_duration;  // summon-creature-duration
 	int m_autosave_interval;        // autosave-interval
-	int m_lag_protection_interval;   // lag-protection-interval
 
 	int m_base_stat_value;           // base-stat-value
 	int m_max_creation_stat_value;   // max-creation-stat-value

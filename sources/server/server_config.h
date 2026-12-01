@@ -97,7 +97,6 @@ namespace hb::server::config
 			int hunger_consume_ms = 0;
 			int summon_duration_ms = 0;
 			int autosave_ms = 0;
-			int lag_protection_ms = 0;
 		} timing;
 
 		struct

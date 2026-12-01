@@ -35,7 +35,6 @@
 #include "server_log_channels.h"
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <iostream>
 #include <string>
 #include <filesystem>
@@ -65,7 +64,6 @@ void construct_set_defaults(CGame& game)
 	game.m_hunger_consume_interval = HungerTime;
 	game.m_summon_creature_duration = SummonTime;
 	game.m_autosave_interval = AutoSaveTime;
-	game.m_lag_protection_interval = RagProtectionTime;
 
 	game.m_base_stat_value = 10;
 	game.m_max_creation_stat_value = 4;
@@ -386,7 +384,7 @@ void boot_reset_counters(CGame& game, uint32_t time)
 
 	if (game.m_fishing_manager != nullptr) game.m_fishing_manager->m_fish_time = time;
 	game.m_special_event_time = game.m_weather_time = game.m_equip_validation_time = game.m_game_time_1 =
-		game.m_game_time_2 = game.m_game_time_3 = game.m_game_time_4 = game.m_game_time_5 = game.m_game_time_6 = time;
+		game.m_game_time_2 = game.m_game_time_3 = game.m_game_time_4 = game.m_game_time_6 = time;
 
 	game.m_is_special_event_time = false;
 }
@@ -465,7 +463,6 @@ bool boot_load_scaling_and_levels(CGame& game, hb::server::db::content_source& c
 void boot_reset_runtime_state(CGame& game, uint32_t time)
 {
 	hb::time::local_time SysTime{};
-	srand((unsigned)std::time(0));
 
 	game.m_on_exit_process = false;
 	game.m_shutdown_start_time = 0;
