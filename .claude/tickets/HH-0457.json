@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:49Z",
-  "updated": "2026-11-30T14:52:40Z",
+  "updated": "2026-12-01T10:25:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-30T14:52:40Z",
       "body": "From HH-0458 (2026-11-30): `color_palette` (color_palette.h) keeps a presence per id, but rows are only ever set. An id a reload deletes stays present and keeps drawing in its old colour; `m_color_palette_loaded` goes false at config_sync.cpp:554 and no draw code reads it. Clearing first is not the fix: the sprites would blink uncoloured until the new rows arrive. It belongs here: fill a new `color_palette` from the whole download and swap it in."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T10:25:28Z",
+      "body": "HH-0566 review, finding 4: a failed content reload deletes the list and leaves the old hash (item_manager.cpp:5225-5240 and the same in magic, skills, NPCs); with HH-0566 an emptied list sends an empty page that clients cache. Fix with this ticket: load first, then swap."
     }
   ]
 }
