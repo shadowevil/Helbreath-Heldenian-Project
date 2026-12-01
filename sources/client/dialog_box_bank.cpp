@@ -131,15 +131,16 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 
 	if (cfg == nullptr) return;
 
-	if (cfg->m_level_requirement != 0) {
+	const hb::shared::item::item_numbers numbers = cfg->numbers(item->m_instance.made_plus());
+	if (numbers.level != 0) {
 		loc += 15;
-		auto buf = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, cfg->m_level_requirement);
+		auto buf = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, numbers.level);
 		put_aligned_string(sX + 70, sX + size_x, sY + loc, buf.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
 	// Weight for equipment (use cfg base weight, apply light attribute from item)
 	int bank_light = item->get_light_percent();
-	int eff_weight = (bank_light > 0) ? cfg->m_weight * (100 - bank_light) / 100 : cfg->m_weight;
+	int eff_weight = (bank_light > 0) ? numbers.weight * (100 - bank_light) / 100 : numbers.weight;
 	int wups = hb::shared::balance::weight_units_per_stone;
 	if ((cfg->get_equip_pos() != EquipPos::None) &&
 		(eff_weight >= hb::shared::balance::equip_str_threshold)) {

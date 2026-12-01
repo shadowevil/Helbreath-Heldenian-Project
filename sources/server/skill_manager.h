@@ -38,7 +38,8 @@ public:
 	bool check_total_skill_mastery_points(int client_h, int skill);
 
 	int calc_skill_ssn_point(int level);
-	void train_skill_response(bool success, int client_h, int skill_num, int skill_level);
+	/// <summary>Teaches a skill from a manual; false when nothing was learned, so the manual is kept (d-131).</summary>
+	bool train_skill_response(bool success, int client_h, int skill_num, int skill_level);
 
 	/// <summary>Sets which skill gives up mastery first when the client goes over the skill point limit; only a skill with mastery above 0 is accepted.</summary>
 	/// <tags>mastery, skill points</tags>

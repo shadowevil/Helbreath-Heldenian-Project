@@ -202,7 +202,9 @@ static teleport_destination resolve_destination(const CGame& game, int client_h,
 	return dest;
 }
 
-bool can_teleport_to(const CGame& game, int client_h, std::string_view map_name)
+/// <summary>True when a teleport the server asks for would not be refused for the player's state or the map.</summary>
+/// <tags>teleport, refusal</tags>
+static bool can_teleport(const CGame& game, int client_h, const char* data, const char* map_name)
 {
 	const CClient* client = game.m_client_list[client_h];
 	if (client == nullptr || client->m_is_killed || client->m_is_on_waiting_process)
@@ -211,9 +213,33 @@ bool can_teleport_to(const CGame& game, int client_h, std::string_view map_name)
 	if (recall_banned)
 		return false;
 	// The destination as teleport_player resolves it: a map lock replaces the named map
-	const std::string named(map_name);
-	const teleport_destination dest = resolve_destination(game, client_h, "2   ", named.c_str(), -1, -1);
+	const teleport_destination dest = resolve_destination(game, client_h, data, map_name, -1, -1);
 	return dest.how == teleport_destination::stay || is_map_loaded(game, dest.map_name);
+}
+
+bool can_teleport_to(const CGame& game, int client_h, std::string_view map_name)
+{
+	const std::string named(map_name);
+	return can_teleport(game, client_h, "2   ", named.c_str());
+}
+
+/// <summary>True while a recall from the enemy's town is refused: a force recall is running there, outside a crusade.</summary>
+/// <tags>teleport, recall, force recall</tags>
+/// <remarks>Only the recall letters '1' and '3' are held, and never a game master.</remarks>
+static bool is_held_in_enemy_town(const CGame& game, int client_h, const char* data)
+{
+	const CClient& client = *game.m_client_list[client_h];
+	if (client.m_is_gm_mode || client.m_time_left_force_recall <= 0 || game.m_is_crusade_mode) return false;
+	if (data[0] != '1' && data[0] != '3') return false;
+	const std::string_view home = hb::server::wire_text(client.m_location);
+	const std::string_view here = hb::server::wire_text(game.m_map_list[client.m_map_index]->m_location_name);
+	return (home.starts_with("elvine") && here.starts_with("aresden")) || (home.starts_with("aresden") && here.starts_with("elvine"));
+}
+
+bool can_recall(const CGame& game, int client_h)
+{
+	const char* const letter = "1   ";
+	return can_teleport(game, client_h, letter, nullptr) && !is_held_in_enemy_town(game, client_h, letter);
 }
 
 /// <summary>Moves the player's record to a resolved destination on a loaded map.</summary>
@@ -366,19 +392,7 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 		is_recall_refused = true;
 	}
 	if (is_recall_refused || is_corpse) restore_map_name(game, client_h);
-	if (!game.m_client_list[client_h]->m_is_gm_mode) {
-		if ((memcmp(game.m_client_list[client_h]->m_location, "elvine", 6) == 0)
-			&& (game.m_client_list[client_h]->m_time_left_force_recall > 0)
-			&& (memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "aresden", 7) == 0)
-			&& ((data[0] == '1') || (data[0] == '3'))
-			&& (game.m_is_crusade_mode == false)) return;
-
-		if ((memcmp(game.m_client_list[client_h]->m_location, "aresden", 7) == 0)
-			&& (game.m_client_list[client_h]->m_time_left_force_recall > 0)
-			&& (memcmp(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)
-			&& ((data[0] == '1') || (data[0] == '3'))
-			&& (game.m_is_crusade_mode == false)) return;
-	}
+	if (is_held_in_enemy_town(game, client_h, data)) return;
 
 	// The destination is settled before the trade, the summons or the tile change, so a refusal changes none of them.
 	const teleport_destination dest = (is_recall_refused || is_corpse) ? teleport_destination{} : resolve_destination(game, client_h, data, map_name, dX, dY);

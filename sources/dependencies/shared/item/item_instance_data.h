@@ -26,10 +26,31 @@ struct item_instance_data
 	uint8_t prefix_value = 0;
 	uint8_t secondary_type = 0;
 	uint8_t secondary_value = 0;
+	/// <summary>Two values: the levels from upgrade stones in the low 4 bits, the +N the item was made with in the high 4 (d-117). Saved, sent and compared whole; read through the accessors below.</summary>
 	uint8_t enchant_bonus = 0;
 
 	void clear() { *this = {}; }
-	bool has_attributes() const { return custom_made || prefix_type || secondary_type || enchant_bonus; }
+	bool has_attributes() const { return custom_made || prefix_type || secondary_type || stone_level(); }
+
+	/// <summary>The levels upgrade stones or majestic points gave the item, 0 to 15.</summary>
+	/// <tags>item upgrade, level</tags>
+	constexpr int stone_level() const { return enchant_bonus & 0x0F; }
+
+	/// <summary>The +N the item was made with: 0 to its config's plus_max.</summary>
+	/// <tags>item, made with</tags>
+	constexpr int made_plus() const { return enchant_bonus >> 4; }
+
+	/// <summary>The +N a player sees and the upgrade rules count.</summary>
+	/// <tags>item upgrade, item name</tags>
+	constexpr int plus_total() const { return stone_level() + made_plus(); }
+
+	/// <summary>Sets the stone levels and keeps the +N the item was made with.</summary>
+	/// <tags>item upgrade, level</tags>
+	constexpr void set_stone_level(int level) { enchant_bonus = static_cast<uint8_t>((enchant_bonus & 0xF0) | (level & 0x0F)); }
+
+	/// <summary>Sets the +N the item was made with and keeps the stone levels. CItem::take_numbers must follow.</summary>
+	/// <tags>item, made with</tags>
+	constexpr void set_made_plus(int plus) { enchant_bonus = static_cast<uint8_t>(((plus & 0x0F) << 4) | (enchant_bonus & 0x0F)); }
 
 	/// <summary>Populate from any packet type that has matching field names (e.g. PacketEventGroundItem).</summary>
 	/// <tags>ground item, network packet</tags>

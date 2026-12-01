@@ -42,7 +42,7 @@ void send_item_attribute_change(CGame& game, int client_h, int item_index, CItem
 {
 	uint8_t upgrade_result = item_upgrade_result::none;
 	if (enchant_before >= 0) {
-		upgrade_result = (item->m_instance.enchant_bonus != enchant_before) ? item_upgrade_result::success
+		upgrade_result = (item->m_instance.stone_level() != enchant_before) ? item_upgrade_result::success
 			: item_upgrade_result::failed;
 	}
 	send_item_attribute_result(game, client_h, item_index, item, upgrade_result);

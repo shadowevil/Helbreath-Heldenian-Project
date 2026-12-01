@@ -34,6 +34,10 @@ bool is_map_loaded(const CGame& game, std::string_view name);
 /// <remarks>The tests are a death, a waiting process (a logout), the apocalypse recall ban of the map they are on, and a destination that is not loaded (the map a lock sends the player to, when they are locked). A caller that charges for a teleport (a ticket, a quest) asks first (HH-0506).</remarks>
 bool can_teleport_to(const CGame& game, int client_h, std::string_view map_name);
 
+/// <summary>True when the player's recall would not be refused; a recall scroll asks first, so a refusal keeps it (d-131).</summary>
+/// <tags>teleport, recall, refusal</tags>
+bool can_recall(const CGame& game, int client_h);
+
 void request_teleport_handler(CGame& game, int client_h, const char * data, const char * map_name = 0, int dX = -1, int dY = -1);
 
 /// <summary>A recall the server decides on its own tick: a map that is not loaded is logged, the player is not told.</summary>

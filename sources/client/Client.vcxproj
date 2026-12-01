@@ -431,6 +431,7 @@
     <ClInclude Include="..\dependencies\shared\item\item.h" />
     <ClInclude Include="..\dependencies\shared\item\item_attributes.h" />
     <ClInclude Include="..\dependencies\shared\item\item_enums.h" />
+    <ClInclude Include="..\dependencies\shared\item\item_numbers.h" />
     <ClInclude Include="..\dependencies\shared\item\shared_item.h" />
     <ClInclude Include="..\dependencies\shared\game\magic_types.h" />
     <ClInclude Include="..\dependencies\shared\net\net_constants.h" />

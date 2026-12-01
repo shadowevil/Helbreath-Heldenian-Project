@@ -225,6 +225,12 @@ static hb::net::PacketItemConfigEntry item_config_entry(const CItem& item)
 	entry.setId = item.m_set_id;
 	entry.itemColor = item.m_instance.item_color;
 	entry.displayId = item.m_display_id;
+	entry.plusMax = item.m_plus_max;
+	for (int n = 0; n < hb::shared::item::max_made_plus; n++)
+	{
+		const hb::shared::item::plus_numbers& plus = item.m_plus_numbers[n];
+		entry.plusNumbers[n] = { .level = plus.level, .durability = plus.durability, .price = plus.price, .weight = plus.weight };
+	}
 	return entry;
 }
 

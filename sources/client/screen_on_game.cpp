@@ -809,6 +809,8 @@ void Screen_OnGame::render_item_tooltip()
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
+    const hb::shared::item::item_numbers numbers = cfg->numbers(item->m_instance.made_plus());
+
     // 3. Base combat stats with inline modifiers
     std::string damage_mod_str;
     std::string defense_mod_str;
@@ -845,7 +847,7 @@ void Screen_OnGame::render_item_tooltip()
 
     if (cfg->get_equip_pos() == EquipPos::RightHand || cfg->get_equip_pos() == EquipPos::TwoHand)
     {
-        auto range = cfg->get_damage_range();
+        auto range = parse_dice(cfg->m_item_effect_value1, cfg->m_item_effect_value2, cfg->m_item_effect_value3 + numbers.damage);
         G_cTxt = std::format("Damage: {}-{}", range.min, range.max);
         if (!damage_mod_str.empty())
             tooltip.add_dual_line(G_cTxt, GameColors::InfoGrayLight, damage_mod_str, GameColors::UIItemName_Special);
@@ -897,14 +899,14 @@ void Screen_OnGame::render_item_tooltip()
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
-    if (cfg->m_level_requirement != 0)
+    if (numbers.level != 0)
     {
-        G_cTxt = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, cfg->m_level_requirement);
+        G_cTxt = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, numbers.level);
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
     int light_pct = item->get_light_percent();
-    int eff_weight = (light_pct > 0) ? cfg->m_weight * (100 - light_pct) / 100 : cfg->m_weight;
+    int eff_weight = (light_pct > 0) ? numbers.weight * (100 - light_pct) / 100 : numbers.weight;
     if (is_equippable && eff_weight >= hb::shared::balance::equip_str_threshold)
     {
         int req_str = CItem::required_strength(eff_weight);
@@ -921,7 +923,7 @@ void Screen_OnGame::render_item_tooltip()
     }
 
     // 7. Weight — using shared weight functions, inline light modifier
-    if (cfg->m_weight > 0)
+    if (numbers.weight > 0)
     {
         float unit_stones = CItem::weight_to_stones(eff_weight);
         if (cfg->is_stackable() && item->m_instance.count > 1)

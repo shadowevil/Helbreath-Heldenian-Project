@@ -72,6 +72,8 @@ public:
 	/// <tags>item tooltip, enchant, special item</tags>
 	ItemNameInfo format(CItem* item);
 	ItemNameInfo format(short item_id);
+	/// <summary>The name of an item made with +N that has nothing else of its own.</summary>
+	ItemNameInfo format(short item_id, int made_plus);
 	ItemNameInfo format(short item_id, const hb::shared::item::item_instance_data& data);
 
 private:

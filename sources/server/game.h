@@ -138,6 +138,7 @@ struct DropEntry
 	int weight;
 	int min_count;
 	int max_count;
+	int made_plus;                   // The +N the item drops with
 };
 
 struct DropTable
@@ -156,10 +157,16 @@ struct NpcShopMapping
 	char description[64];           // For documentation
 };
 
+struct ShopItem
+{
+	int16_t item_id;
+	uint8_t made_plus;               // The +N it is sold with
+};
+
 struct ShopData
 {
 	int shop_id;
-	std::vector<int16_t> item_ids;   // List of item IDs available in this shop
+	std::vector<ShopItem> items;     // What this shop sells
 };
 
 struct summon_threshold_entry

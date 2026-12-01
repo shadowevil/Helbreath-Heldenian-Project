@@ -13,16 +13,22 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	if (game->m_client_list[client_h] == nullptr)
 		return true;
 
-	int item_id = 0, amount = 1;
-	if (args == nullptr || args[0] == '\0' || sscanf(args, "%d %d", &item_id, &amount) < 1)
+	int item_id = 0, amount = 1, made_plus = 0;
+	if (args == nullptr || args[0] == '\0' || sscanf(args, "%d %d %d", &item_id, &amount, &made_plus) < 1)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /createitem <item_id> [amount]");
+		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /createitem <item_id> [amount] [+N]");
 		return true;
 	}
 
 	if (item_id < 0 || item_id >= MaxItemTypes || game->m_item_config_list[item_id] == nullptr)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid item ID.");
+		return true;
+	}
+
+	if (!game->m_item_config_list[item_id]->can_be_made(made_plus))
+	{
+		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That item cannot be made with that +N.");
 		return true;
 	}
 
@@ -64,7 +70,7 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	}
 	else
 	{
-		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount);
+		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount, made_plus);
 	}
 
 	char buf[128];

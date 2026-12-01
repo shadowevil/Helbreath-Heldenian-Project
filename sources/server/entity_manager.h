@@ -228,8 +228,8 @@ private:
     void delete_npc_internal(int npc_h);
 
     void npc_dead_item_generator(int npc_h, short attacker_h, char attacker_type);
-    int roll_drop_table_item(const DropTable* table, int tier, int& outMinCount, int& outMaxCount) const;
-    bool spawn_npc_drop_item(int npc_h, int item_id, int min_count, int max_count);
+    int roll_drop_table_item(const DropTable* table, int tier, int& outMinCount, int& outMaxCount, int& out_made_plus) const;
+    bool spawn_npc_drop_item(int npc_h, int item_id, int min_count, int max_count, int made_plus = 0);
 
     // ========================================================================
     // Spawn Point Management

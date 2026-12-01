@@ -187,13 +187,14 @@ namespace net {
 		uint16_t npc_object_id;
 	};
 
-	/// <summary>ReqPurchaseItem: buy quantity of item_id from the shop of npc_object_id.</summary>
+	/// <summary>ReqPurchaseItem: buy quantity of item_id, made with +made_plus, from the shop of npc_object_id.</summary>
 	/// <tags>command common, shop, purchase</tags>
 	struct HB_PACKED PacketRequestPurchaseItem : packet_base {
 		PacketHeader header;
 		int16_t item_id;
 		int32_t quantity;
 		uint16_t npc_object_id;
+		uint8_t made_plus;
 	};
 
 	/// <summary>ReqStudyMagic: the spell id (0 to MaxMagicType - 1), not its name.</summary>
@@ -335,7 +336,7 @@ namespace net {
 	static_assert(sizeof(PacketRequestGiveItem) == 13, "PacketRequestGiveItem wire size changed");
 	static_assert(sizeof(PacketRequestSellQuote) == 13, "PacketRequestSellQuote wire size changed");
 	static_assert(sizeof(PacketRequestRepairQuote) == 9, "PacketRequestRepairQuote wire size changed");
-	static_assert(sizeof(PacketRequestPurchaseItem) == 14, "PacketRequestPurchaseItem wire size changed");
+	static_assert(sizeof(PacketRequestPurchaseItem) == 15, "PacketRequestPurchaseItem wire size changed");
 	static_assert(sizeof(PacketRequestStudyMagic) == 7, "PacketRequestStudyMagic wire size changed");
 	static_assert(sizeof(PacketRequestTalkToNpc) == 8, "PacketRequestTalkToNpc wire size changed");
 	static_assert(sizeof(PacketRequestItemSlots) == 12, "PacketRequestItemSlots wire size changed");

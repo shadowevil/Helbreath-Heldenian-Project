@@ -285,13 +285,15 @@ constexpr TouchEffectType to_touch_effect_type(int16_t val) { return static_cast
 namespace ItemId
 {
     constexpr short Excaliber = 20;
+    constexpr short Flameberge = 54;
+    constexpr short GoldenAxe = 74;
     constexpr short Arrow = 77;
     constexpr short PoisonArrow = 78;
     constexpr short GuildAdmissionTicket = 88;
     constexpr short GuildSecessionTicket = 89;
     constexpr short Gold = 90;
     constexpr short MagicWandMShield = 259;
-    constexpr short MagicWandMS30LLF = 291;
+    constexpr short MagicWandMS30 = 291;
     constexpr short MagicNecklaceRM10 = 300;
     constexpr short MagicNecklaceDMp1 = 305;
     constexpr short MagicNecklaceMS10 = 308;
@@ -310,6 +312,7 @@ namespace ItemId
     constexpr short BloodRapier = 492;
     constexpr short IronBar = 500;
     constexpr short MithralBar = 506;
+    constexpr short BattleAxe = 560;
     constexpr short XelimaBlade = 610;
     constexpr short XelimaAxe = 611;
     constexpr short XelimaRapier = 612;
@@ -403,7 +406,7 @@ inline bool is_special_item(short i_dnum)
     switch (i_dnum) {
     case ItemId::Excaliber:
     case ItemId::MagicWandMShield:
-    case ItemId::MagicWandMS30LLF:
+    case ItemId::MagicWandMS30:
     case ItemId::MagicNecklaceRM10:
     case ItemId::MagicNecklaceDMp1:
     case ItemId::MagicNecklaceMS10:

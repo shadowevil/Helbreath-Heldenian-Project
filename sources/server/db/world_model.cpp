@@ -149,6 +149,7 @@ namespace hb::server::db
 				t.integer("drop_table_id").key();
 				t.integer("tier").key();
 				t.integer("item_id").key();
+				t.integer("made_plus").key().defaults("0");
 				t.integer("weight");
 				t.integer("min_count");
 				t.integer("max_count");
@@ -195,6 +196,19 @@ namespace hb::server::db
 				t.integer("display_id").defaults("-1");
 				t.integer("armor_class").defaults("0");
 				t.integer("attribute_pool_id").null();
+				t.integer("plus1_level").defaults("0");
+				t.integer("plus1_durability").defaults("0");
+				t.integer("plus1_price").defaults("0");
+				t.integer("plus1_weight").defaults("0");
+				t.integer("plus2_level").defaults("0");
+				t.integer("plus2_durability").defaults("0");
+				t.integer("plus2_price").defaults("0");
+				t.integer("plus2_weight").defaults("0");
+				t.integer("plus3_level").defaults("0");
+				t.integer("plus3_durability").defaults("0");
+				t.integer("plus3_price").defaults("0");
+				t.integer("plus3_weight").defaults("0");
+				t.integer("plus_max").defaults("0");
 				model.add_table(t.take());
 			}
 			{
@@ -327,6 +341,7 @@ namespace hb::server::db
 				table_builder t("shop_items");
 				t.integer("shop_id").key();
 				t.integer("item_id").key();
+				t.integer("made_plus").key().defaults("0");
 				t.integer("sort_order").defaults("0");
 				model.add_table(t.take());
 			}

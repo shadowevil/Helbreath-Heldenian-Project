@@ -484,7 +484,7 @@ static void tester_create_item(CGame& game, int client_h, char* data, std::size_
 	uint8_t prefix_value = static_cast<uint8_t>((attribute >> 16) & 0x0F);
 	auto secondary_type = static_cast<hb::shared::item::SecondaryEffectType>((attribute >> 12) & 0x0F);
 	uint8_t secondary_value = static_cast<uint8_t>((attribute >> 8) & 0x0F);
-	uint8_t enchant_bonus = static_cast<uint8_t>((attribute >> 28) & 0x0F);
+	const int stone_level = static_cast<int>((attribute >> 28) & 0x0F);
 	bool custom_made = (attribute & 0x00000001) != 0;
 
 	int created = 0;
@@ -502,7 +502,7 @@ static void tester_create_item(CGame& game, int client_h, char* data, std::size_
 		item->m_instance.prefix_value = prefix_value;
 		item->m_instance.secondary_type = static_cast<uint8_t>(secondary_type);
 		item->m_instance.secondary_value = secondary_value;
-		item->m_instance.enchant_bonus = enchant_bonus;
+		item->m_instance.set_stone_level(stone_level);
 		game.m_item_manager->adjust_rare_item_value(item);
 
 		// Set item color based on prefix type — unified palette weapon indices (16-21)
@@ -768,7 +768,7 @@ void dispatch(CGame& game, int client_h, char* data, std::size_t msg_size)
 	{
 		const auto* req = game.packet_or_refuse<hb::net::PacketRequestPurchaseItem>(client_h, data, msg_size);
 		if (req == nullptr) return;
-		game.m_item_manager->request_purchase_item_handler(client_h, req->quantity, req->item_id, req->npc_object_id);
+		game.m_item_manager->request_purchase_item_handler(client_h, req->quantity, req->item_id, req->made_plus, req->npc_object_id);
 		break;
 	}
 

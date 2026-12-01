@@ -64,7 +64,7 @@ int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
 {
     if (player().m_item_list[item_index] == nullptr) return 0;
 
-    const int level = player().m_item_list[item_index]->m_instance.enchant_bonus;
+    const int level = player().m_item_list[item_index]->m_instance.stone_level();
     if (hb::shared::item::is_angelic_pendant(player().m_item_list[item_index]->m_id_num))
         return hb::shared::item::angelic_pendant_upgrade_cost(level);
     return level * (level + 6) / 8 + 2;

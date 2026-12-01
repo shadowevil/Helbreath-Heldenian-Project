@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "direction_helpers.h"
+#include "packet/packet_notify.h"
 using hb::shared::direction::direction;
 
 struct DropTable;
@@ -30,12 +31,16 @@ public:
 	bool item_name_exists(const char* item_name) const;
 	bool init_item_attr(CItem* item, const char* item_name);
 	bool init_item_attr(CItem* item, int item_id);
+	/// <summary>Makes the item with a +N; false (logged when the item cannot be made with it) when it cannot.</summary>
+	bool init_item_attr(CItem* item, int item_id, int made_plus);
 	void reload_item_configs();
 
 	void adjust_rare_item_value(CItem* item);
 	static bool is_merien_upgradable(const CItem& item, int route);
 	static int merien_durability_route(const CItem& item);
 	static constexpr int merien_max_level = 10;
+	/// <summary>Where a Xelima stone stops, the +N the weapon was made with counted in; manufactured weapons too (d-117).</summary>
+	static constexpr int max_stone_plus = 7;
 	/// <summary>What a Hero's Combatant Cape costs, in enemy kills (d-111). The client shows it from its own constant.</summary>
 	static constexpr int hero_combatant_cape_kills = 500;
 	/// <summary>True for the four hero capes, which no upgrade accepts (d-111).</summary>
@@ -48,7 +53,7 @@ public:
 	/// <param name="load_judged">The caller has judged the load, so the item is taken whatever it weighs.</param>
 	bool add_item(int client_h, CItem* item, char mode, bool load_judged = false);
 	bool add_client_item_list(int client_h, CItem* item, int* del_req, bool load_judged = false);
-	int add_client_bulk_item_list(int client_h, int item_id, int amount);
+	int add_client_bulk_item_list(int client_h, int item_id, int amount, int made_plus = 0);
 	void release_item_handler(int client_h, short item_index, bool notice);
 	int set_item_count(int client_h, int item_index, uint64_t count);
 	int set_item_count_by_id(int client_h, short item_id, uint64_t count);
@@ -76,7 +81,6 @@ public:
 	void validate_equipped_items(int client_h);
 	void calc_total_item_effect(int client_h, int equip_item_id, bool notify = true);
 	void check_unique_item_equipment(int client_h);
-	bool check_and_convert_plus_weapon_item(int client_h, int item_index);
 	char check_hero_item_equipped(int client_h);
 	int get_arrow_item_index(int client_h);
 	void calculate_ssn_item_index(int client_h, short weapon_index, int value);
@@ -91,7 +95,10 @@ public:
 	/// <summary>Records and shows the offer. False when it was refused or the trade was cancelled.</summary>
 	bool take_exchange_offer(int client_h, int item_index, int amount);
 	/// <summary>Answers a refused request with the slot's unchanged count, the message the client unlocks the slot by.</summary>
-	void release_client_slot(int client_h, int item_index);
+	void release_client_slot(int client_h, int item_index, hb::net::item_count_reply::type reply = hb::net::item_count_reply::released);
+	void refuse_item_use(int client_h, int item_index);
+	void note_unknown_use(int client_h, int item_index);
+	void end_invisibility(int client_h);
 	void confirm_exchange_item(int client_h);
 	void cancel_exchange_item(int client_h);
 	void clear_exchange_status(int to_h);
@@ -107,7 +114,7 @@ public:
 	/// <tags>bank, retrieve item, reject</tags>
 	void reject_retrieve(int client_h);
 
-	void request_purchase_item_handler(int client_h, int num, int item_id, uint16_t npc_object_id);
+	void request_purchase_item_handler(int client_h, int num, int item_id, int made_plus, uint16_t npc_object_id);
 	void request_sell_item_list_handler(int client_h, char* data, std::size_t msg_size);
 	void req_sell_item_handler(int client_h, char item_id, int num, uint16_t npc_object_id);
 	void req_sell_item_confirm_handler(int client_h, char item_id, int num);
@@ -127,7 +134,7 @@ public:
 	/// <summary>Raises an angelic pendant one level for majestic points: 70% success, a failed roll costs one point and never the pendant. Refused while the player holds a Xelima or Merien stone (3.82, d-123).</summary>
 	void upgrade_angelic_pendant(int client_h, int item_index);
 	/// <summary>The item an upgrade turns into, bound to the player. Null when item_id has no config.</summary>
-	std::unique_ptr<CItem> make_upgraded_item(int client_h, int item_id, int enchant_bonus);
+	std::unique_ptr<CItem> make_upgraded_item(int client_h, int item_id, int stone_level);
 	/// <summary>Puts the replacement in the slot, freeing the old item, and tells the client.</summary>
 	void replace_upgraded_item(int client_h, int item_index, std::unique_ptr<CItem> replacement);
 	void request_item_upgrade_handler(int client_h, int item_index);
@@ -145,8 +152,8 @@ public:
 	void get_angel_handler(int client_h, char* data, std::size_t msg_size);
 
 private:
-	bool is_stocked_by(int npc_h, short item_id) const;
-	void log_purchase_refusal(int client_h, const char* reason, int item_id, int num);
+	bool is_stocked_by(int npc_h, short item_id, int made_plus) const;
+	void log_purchase_refusal(int client_h, const char* reason, int item_id, int made_plus, int num);
 	void reset_exchange_offers(int client_h);
 	void record_exchange_offer(int client_h, int item_index, int amount);
 	bool is_offered_in_exchange(int client_h, int item_index) const;

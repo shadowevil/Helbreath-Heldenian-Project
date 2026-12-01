@@ -11,11 +11,13 @@
 #include "item_enums.h"
 #include "item_attributes.h"
 #include "item_instance_data.h"
+#include "item_numbers.h"
 #include "net_constants.h"
 #include "game/balance_constants.h"
 #include <cstring>
 #include <cstdint>
 #include <algorithm>
+#include <string>
 
 struct dice_range
 {
@@ -148,6 +150,13 @@ public:
     //------------------------------------------------------------------------
 
     uint16_t m_durability;         // Maximum durability
+
+    //------------------------------------------------------------------------
+    // Made-with +N (config): what replaces the numbers above, set on the base item's config only (d-117)
+    //------------------------------------------------------------------------
+
+    char m_plus_max = 0;           // The highest +N the item can be made with (0 = none)
+    hb::shared::item::plus_numbers m_plus_numbers[hb::shared::item::max_made_plus];
 
     //------------------------------------------------------------------------
     // Behavioral Flags
@@ -284,7 +293,7 @@ public:
     {
         return m_instance.prefix_type != 0 ||
                m_instance.secondary_type != 0 ||
-               m_instance.enchant_bonus > 0 ||
+               m_instance.stone_level() > 0 ||
                m_instance.custom_made != 0;
     }
 
@@ -331,6 +340,44 @@ public:
     bool is_stackable() const
     {
         return m_stackable != 0;
+    }
+
+    /// <summary>Whether this config's item can be made with +N; every item can be made with none.</summary>
+    /// <tags>item config, made with</tags>
+    bool can_be_made(int made_plus) const
+    {
+        return made_plus == 0 || (made_plus > 0 && made_plus <= m_plus_max && made_plus <= hb::shared::item::max_made_plus);
+    }
+
+    /// <summary>This config's numbers for an item made with +N; one it cannot be made with has the plain numbers.</summary>
+    /// <tags>item config, made with, level, price, weight, durability</tags>
+    hb::shared::item::item_numbers numbers(int made_plus) const
+    {
+        if (made_plus == 0 || !can_be_made(made_plus)) return { m_level_requirement, m_durability, m_sell_price, m_weight, 0 };
+        const hb::shared::item::plus_numbers& plus = m_plus_numbers[made_plus - 1];
+        return { plus.level, plus.durability, plus.price, plus.weight, made_plus };
+    }
+
+    /// <summary>Takes the numbers the config has for the +N this item was made with. Sets them from the config, so the steps that change the durability (manufacture, prefix, stones) come after it.</summary>
+    /// <tags>item, made with, level, price, weight, durability, damage</tags>
+    void take_numbers(const CItem& config)
+    {
+        const hb::shared::item::item_numbers own = config.numbers(m_instance.made_plus());
+        m_level_requirement = own.level;
+        m_durability = own.durability;
+        m_sell_price = own.price;
+        m_weight = own.weight;
+        m_item_effect_value3 = static_cast<short>(config.m_item_effect_value3 + own.damage);
+        m_item_effect_value6 = static_cast<short>(config.m_item_effect_value6 + own.damage);
+    }
+
+    /// <summary>The name with the +N the item was made with, without its stone levels.</summary>
+    /// <tags>item name, made with, log</tags>
+    std::string made_name() const
+    {
+        std::string name = m_name;
+        if (m_instance.made_plus() > 0) name += "+" + std::to_string(m_instance.made_plus());
+        return name;
     }
 
     /// <summary>Base damage range from the dice values (throw D range + bonus).</summary>

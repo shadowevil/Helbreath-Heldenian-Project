@@ -1,5 +1,6 @@
 #include "shop_handler.h"
 
+#include <cstring>
 #include <vector>
 #include "game.h"
 #include "client.h"
@@ -36,15 +37,15 @@ void request_shop_contents_handler(CGame& game, int client_h, char* data, std::s
 
 	// The stock in season (d-088), read per request so a running server turns over. An empty list is still sent:
 	// the client then says the shop has no items.
-	std::vector<int16_t> listed;
+	std::vector<hb::net::PacketShopItem> listed;
 	if (const auto shopIt = game.m_shop_data.find(shop_id); shopIt != game.m_shop_data.end())
 	{
 		const int month = hb::time::local_time::now().month;
-		for (const int16_t id : shopIt->second.item_ids)
+		for (const ShopItem& sold : shopIt->second.items)
 		{
-			if (hb::server::config::is_sold_in_month(game.m_loaded_server_config.values.shops.seasonal_stock, id, month))
+			if (hb::server::config::is_sold_in_month(game.m_loaded_server_config.values.shops.seasonal_stock, sold.item_id, month))
 			{
-				listed.push_back(id);
+				listed.push_back({ .item_id = sold.item_id, .made_plus = sold.made_plus });
 			}
 		}
 	}
@@ -54,7 +55,7 @@ void request_shop_contents_handler(CGame& game, int client_h, char* data, std::s
 		itemCount = hb::net::MAX_SHOP_ITEMS;
 	}
 
-	const std::size_t packetSize = sizeof(hb::net::PacketShopResponseHeader) + (itemCount * sizeof(int16_t));
+	const std::size_t packetSize = sizeof(hb::net::PacketShopResponseHeader) + (itemCount * sizeof(hb::net::PacketShopItem));
 	std::vector<char> packet(packetSize);
 	char* resp_data = packet.data();
 
@@ -65,10 +66,7 @@ void request_shop_contents_handler(CGame& game, int client_h, char* data, std::s
 	resp->shopId = static_cast<int16_t>(shop_id);
 	resp->itemCount = itemCount;
 
-	int16_t* item_ids = reinterpret_cast<int16_t*>(resp_data + sizeof(hb::net::PacketShopResponseHeader));
-	for (uint16_t i = 0; i < itemCount; i++) {
-		item_ids[i] = listed[i];
-	}
+	std::memcpy(resp_data + sizeof(hb::net::PacketShopResponseHeader), listed.data(), itemCount * sizeof(hb::net::PacketShopItem));
 
 	game.m_client_list[client_h]->m_socket->send_msg(resp_data, static_cast<uint32_t>(packetSize));
 

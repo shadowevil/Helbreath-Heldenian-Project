@@ -296,7 +296,7 @@ void DialogBox_Manufacture::draw_manufacture_list(short sX, short sY)
 	for (int i = 0; i < 13; i++)
 		if (build_item_manager::get().get_display_list()[i + m_scroll_view] != 0) {
 
-			auto itemInfo = item_name_formatter::get().format(build_item_manager::get().get_display_list()[i + m_scroll_view]->m_item_id);
+			auto itemInfo = item_name_formatter::get().format(build_item_manager::get().get_display_list()[i + m_scroll_view]->m_item_id, build_item_manager::get().get_display_list()[i + m_scroll_view]->m_made_plus);
 			temp = itemInfo.name.c_str();
 			temp2 = std::format("{}%", build_item_manager::get().get_display_list()[i + m_scroll_view]->m_max_skill);
 
@@ -378,7 +378,7 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
-	auto itemInfo2 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
+	auto itemInfo2 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id, build_item_manager::get().get_display_list()[m_progress]->m_made_plus);
 	temp = itemInfo2.name.c_str();
 	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
@@ -487,7 +487,7 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
-	auto itemInfo4 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
+	auto itemInfo4 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id, build_item_manager::get().get_display_list()[m_progress]->m_made_plus);
 	temp = itemInfo4.name.c_str();
 	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
@@ -592,7 +592,7 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
-	auto itemInfo6 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
+	auto itemInfo6 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id, build_item_manager::get().get_display_list()[m_progress]->m_made_plus);
 
 	temp = itemInfo6.name.c_str();
 	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);

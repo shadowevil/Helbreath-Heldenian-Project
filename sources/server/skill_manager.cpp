@@ -109,18 +109,18 @@ bool SkillManager::send_client_skill_configs(int client_h)
 	return true;
 }
 
-void SkillManager::train_skill_response(bool success, int client_h, int skill_num, int skill_level)
+bool SkillManager::train_skill_response(bool success, int client_h, int skill_num, int skill_level)
 {
 
 	int   ret;
 
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
-	if ((skill_num < 0) || (skill_num >= hb::shared::limits::MaxSkillType)) return;
-	if ((skill_level < 0) || (skill_level > 100)) return;
+	if (m_game->m_client_list[client_h] == 0) return false;
+	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return false;
+	if ((skill_num < 0) || (skill_num >= hb::shared::limits::MaxSkillType)) return false;
+	if ((skill_level < 0) || (skill_level > 100)) return false;
 
 	if (success) {
-		if (m_game->m_client_list[client_h]->m_skill_mastery[skill_num] != 0) return;
+		if (m_game->m_client_list[client_h]->m_skill_mastery[skill_num] != 0) return false;
 
 		m_game->m_client_list[client_h]->m_skill_mastery[skill_num] = skill_level;
 		check_total_skill_mastery_points(client_h, skill_num);
@@ -140,13 +140,11 @@ void SkillManager::train_skill_response(bool success, int client_h, int skill_nu
 		case sock::Event::CriticalError:
 		case sock::Event::SocketClosed:
 			m_game->delete_client(client_h, true, true);
-			return;
+			break;
 		}
+		return true;
 	}
-	else {
-
-	}
-
+	return false;
 }
 
 int SkillManager::calc_skill_ssn_point(int level)

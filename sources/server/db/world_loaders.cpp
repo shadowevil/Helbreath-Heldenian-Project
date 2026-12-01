@@ -23,6 +23,17 @@
 #include "../map.h"
 using namespace hb::server::config;
 
+/// <summary>False, with a warning, for a row that names an item with a +N it cannot be made with; a row without one passes.</summary>
+/// <tags>content load, made with</tags>
+static bool is_makeable(const CGame& game, std::string_view table, int item_id, int made_plus)
+{
+	if (made_plus == 0) return true;
+	if (item_id >= 0 && item_id < MaxItemTypes && game.m_item_config_list[item_id] != nullptr
+		&& game.m_item_config_list[item_id]->can_be_made(made_plus)) return true;
+	hb::logger::warn("{}: item {} cannot be made with +{}, row skipped", table, item_id, made_plus);
+	return false;
+}
+
 bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int maxItems)
 {
 	if (!db || itemList == nullptr || maxItems <= 0)
@@ -38,7 +49,10 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 		" level_requirement, gender_requirement,"
 		" special_effect_value1, special_effect_value2, related_skill,"
 		" hide_armor, is_skirt, stackable, is_dyeable, armor_class, set_id,"
-		" item_color, display_id"
+		" item_color, display_id, plus_max,"
+		" plus1_level, plus1_durability, plus1_price, plus1_weight,"
+		" plus2_level, plus2_durability, plus2_price, plus2_weight,"
+		" plus3_level, plus3_durability, plus3_price, plus3_weight"
 		" FROM items ORDER BY item_id;";
 
 	auto stmt = db.prepare(sql);
@@ -94,6 +108,14 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 		item->m_set_id = (int16_t)stmt->column_int(col++);
 		item->m_instance.item_color = (char)stmt->column_int(col++);
 		item->m_display_id = (short)stmt->column_int(col++);
+		item->m_plus_max = static_cast<char>(std::clamp(stmt->column_int(col++), 0, hb::shared::item::max_made_plus));
+		for (hb::shared::item::plus_numbers& plus : item->m_plus_numbers)
+		{
+			plus.level = static_cast<short>(stmt->column_int(col++));
+			plus.durability = static_cast<uint16_t>(stmt->column_int(col++));
+			plus.price = static_cast<uint32_t>(stmt->column_int(col++));
+			plus.weight = static_cast<uint16_t>(stmt->column_int(col++));
+		}
 
 		itemList[item_id] = item;
 	}
@@ -248,7 +270,7 @@ bool load_drop_tables(hb::server::db::content_source& db, CGame* game)
 	stmt.reset();
 
 	constexpr std::string_view entrySql =
-		"SELECT drop_table_id, tier, item_id, weight, min_count, max_count"
+		"SELECT drop_table_id, tier, item_id, weight, min_count, max_count, made_plus"
 		" FROM drop_entries ORDER BY drop_table_id, tier;";
 	if (!(stmt = db.prepare(entrySql)))
 	{
@@ -263,6 +285,7 @@ bool load_drop_tables(hb::server::db::content_source& db, CGame* game)
 		int weight = stmt->column_int(3);
 		int min_count = stmt->column_int(4);
 		int max_count = stmt->column_int(5);
+		const int made_plus = stmt->column_int(6);
 
 		auto it = game->m_drop_tables.find(tableId);
 		if (it == game->m_drop_tables.end())
@@ -278,11 +301,17 @@ bool load_drop_tables(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 
+		if (!is_makeable(*game, "drop_entries", item_id, made_plus))
+		{
+			continue;
+		}
+
 		DropEntry entry = {};
 		entry.item_id = item_id;
 		entry.weight = weight;
 		entry.min_count = min_count;
 		entry.max_count = max_count;
+		entry.made_plus = made_plus;
 		it->second.tierEntries[tier].push_back(entry);
 		it->second.total_weight[tier] += weight;
 	}
@@ -322,7 +351,7 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 	}
 	stmt.reset();
 
-	constexpr std::string_view itemsSql = "SELECT shop_id, item_id FROM shop_items ORDER BY shop_id, sort_order, item_id;";
+	constexpr std::string_view itemsSql = "SELECT shop_id, item_id, made_plus FROM shop_items ORDER BY shop_id, sort_order, item_id, made_plus;";
 	if (!(stmt = db.prepare(itemsSql)))
 	{
 		hb::logger::warn("- Failed to prepare shop_items query");
@@ -334,6 +363,11 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 	{
 		int shop_id = stmt->column_int(0);
 		int16_t item_id = static_cast<int16_t>(stmt->column_int(1));
+		const int made_plus = stmt->column_int(2);
+		if (!is_makeable(*game, "shop_items", item_id, made_plus))
+		{
+			continue;
+		}
 
 		if (game->m_shop_data.find(shop_id) == game->m_shop_data.end())
 		{
@@ -342,7 +376,7 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 			game->m_shop_data[shop_id] = shop;
 		}
 
-		game->m_shop_data[shop_id].item_ids.push_back(item_id);
+		game->m_shop_data[shop_id].items.push_back({ item_id, static_cast<uint8_t>(made_plus) });
 		itemCount++;
 	}
 	stmt.reset();
@@ -356,7 +390,7 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 			if (npc_id >= 0 && npc_id < MaxNpcTypes && game->m_npc_config_list[npc_id] != nullptr)
 				npc_name = game->m_npc_config_list[npc_id]->m_npc_name;
 			auto sit = game->m_shop_data.find(shop_id);
-			int count = (sit != game->m_shop_data.end()) ? static_cast<int>(sit->second.item_ids.size()) : 0;
+			int count = (sit != game->m_shop_data.end()) ? static_cast<int>(sit->second.items.size()) : 0;
 			hb::logger::log("- {}: {} items", npc_name, count);
 		}
 		hb::logger::log("- Total shop items loaded: {}", itemCount);
@@ -868,6 +902,12 @@ bool load_build_item_configs(hb::server::db::content_source& db, CGame* game)
 				delete build;
 				continue; // Skip this build item instead of failing completely
 			}
+		}
+
+		if (!is_makeable(*game, "builditem_configs", build->m_item_id, build->made_plus()))
+		{
+			delete build;
+			continue;
 		}
 
 		build->m_max_value = 0;

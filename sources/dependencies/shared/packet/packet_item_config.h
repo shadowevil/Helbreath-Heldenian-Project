@@ -3,10 +3,24 @@
 #include "packet_common.h"
 #include "packet_headers.h"
 #include "net_constants.h"
+#include "item/item_numbers.h"
 #include <cstdint>
 
 namespace hb {
 namespace net {
+
+HB_PACK_BEGIN
+/// <summary>What an item made with one +N has instead of its config's numbers.</summary>
+/// <tags>config, item config, made with</tags>
+struct HB_PACKED PacketItemPlusNumbers
+{
+	int16_t  level;                 // Minimum level requirement
+	uint16_t durability;            // Maximum durability
+	uint32_t price;                 // Sell price
+	uint16_t weight;                // Item weight
+};
+HB_PACK_END
+static_assert(sizeof(PacketItemPlusNumbers) == 10, "PacketItemPlusNumbers wire size changed");
 
 HB_PACK_BEGIN
 /// <summary>One item's config, which the server sends to define item properties.</summary>
@@ -44,8 +58,11 @@ struct HB_PACKED PacketItemConfigEntry
 	int16_t  setId;                 // Equipment set ID (0 = no set)
 	int8_t   itemColor;             // Item color variant
 	int16_t  displayId;             // Atlas display ID (maps to ItemSpriteMetadata)
+	int8_t   plusMax;               // The highest +N the item can be made with
+	PacketItemPlusNumbers plusNumbers[hb::shared::item::max_made_plus]; // Of +1, +2, ...
 };
 HB_PACK_END
+static_assert(sizeof(PacketItemConfigEntry) == 123, "PacketItemConfigEntry wire size changed");
 
 HB_PACK_BEGIN
 /// <summary>The header sent before a batch of item config entries.</summary>

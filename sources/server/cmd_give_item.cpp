@@ -12,12 +12,12 @@
 #include "string_compat.h"
 using namespace hb::server::config;
 
-/// <summary>Reads the player name, item id and amount of a giveitem line; false (usage printed) when one is missing.</summary>
-static bool parse_give_item_args(const char* args, char (&player_name)[32], int& item_id, int& amount)
+/// <summary>Reads the player name, item id, amount and optional +N of a giveitem line; false (usage printed) when one is missing.</summary>
+static bool parse_give_item_args(const char* args, char (&player_name)[32], int& item_id, int& amount, int& made_plus)
 {
 	if (args == nullptr || args[0] == '\0')
 	{
-		hb::console::error("Usage: giveitem <playername> <item_id> <amount>");
+		hb::console::error("Usage: giveitem <playername> <item_id> <amount> [+N]");
 		return false;
 	}
 	const char* p = args;
@@ -33,7 +33,7 @@ static bool parse_give_item_args(const char* args, char (&player_name)[32], int&
 
 	if (*p == '\0')
 	{
-		hb::console::error("Usage: giveitem <playername> <item_id> <amount>");
+		hb::console::error("Usage: giveitem <playername> <item_id> <amount> [+N]");
 		return false;
 	}
 
@@ -46,11 +46,14 @@ static bool parse_give_item_args(const char* args, char (&player_name)[32], int&
 
 	if (*p == '\0')
 	{
-		hb::console::error("Usage: giveitem <playername> <item_id> <amount>");
+		hb::console::error("Usage: giveitem <playername> <item_id> <amount> [+N]");
 		return false;
 	}
 
 	amount = std::atoi(p);
+	while (*p != '\0' && *p != ' ' && *p != '\t')
+		p++;
+	made_plus = std::atoi(p); // skips the spaces; none is 0
 	return true;
 }
 
@@ -71,7 +74,7 @@ static int find_client_by_char_name(CGame* game, const char* player_name)
 }
 
 /// <summary>Gives a stack as one item with the count, or soft-linked items in bulk; false (printed) when it fails.</summary>
-static bool give_item_to_player(CGame* game, int client_h, int item_id, int amount, bool true_stack, int& created)
+static bool give_item_to_player(CGame* game, int client_h, int item_id, int amount, bool true_stack, int made_plus, int& created)
 {
 	if (true_stack)
 	{
@@ -95,7 +98,7 @@ static bool give_item_to_player(CGame* game, int client_h, int item_id, int amou
 	else
 	{
 		// Soft-linked items: individual items, one bulk notification
-		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount);
+		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount, made_plus);
 	}
 	return true;
 }
@@ -106,7 +109,8 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 	std::memset(player_name, 0, sizeof(player_name));
 	int item_id = 0;
 	int amount = 0;
-	if (!parse_give_item_args(args, player_name, item_id, amount))
+	int made_plus = 0;
+	if (!parse_give_item_args(args, player_name, item_id, amount, made_plus))
 		return;
 
 
@@ -124,6 +128,12 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 		return;
 	}
 
+	if (!game->m_item_config_list[item_id]->can_be_made(made_plus))
+	{
+		hb::console::error("Item {} cannot be made with +{}.", item_id, made_plus);
+		return;
+	}
+
 	if (amount < 1) amount = 1;
 	bool is_gold = (item_id == hb::shared::item::ItemId::Gold);
 	if (!is_gold && amount > 1000) amount = 1000;
@@ -133,9 +143,9 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 
 	int created = 0;
 
-	if (!give_item_to_player(game, client_h, item_id, amount, true_stack, created))
+	if (!give_item_to_player(game, client_h, item_id, amount, true_stack, made_plus, created))
 		return;
 
-	hb::console::success("Gave {}x {} (ID: {}) to {}.", created, item_name, item_id, player_name);
-	hb::logger::log<hb::log_channel::commands>("giveitem: {}x {} (ID: {}) to {}", created, item_name, item_id, player_name);
+	hb::console::success("Gave {}x {} +{} (ID: {}) to {}.", created, item_name, made_plus, item_id, player_name);
+	hb::logger::log<hb::log_channel::commands>("giveitem: {}x {} +{} (ID: {}) to {}", created, item_name, made_plus, item_id, player_name);
 }

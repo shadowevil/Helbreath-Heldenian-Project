@@ -198,34 +198,38 @@ struct MagicManager::player_cast_context
 	uint32_t time;
 	short eq_status;
 	int map_side;
+	bool is_from_item;         // cast by an item, whatever item_effect becomes later
+	bool is_fizzled = false;   // a fail roll ended it
+	bool is_refused = false;   // an item's cast that did nothing
 };
 
-void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type, bool item_effect, int v1, uint16_t targetObjectID)
+bool MagicManager::player_magic_handler(int client_h, int dX, int dY, short type, bool item_effect, int v1, uint16_t targetObjectID)
 {
 	player_cast_context c{client_h, dX, dY, type, item_effect, v1, targetObjectID};
 	c.map_side = 0;
+	c.is_from_item = item_effect;
 
 	c.time = GameClock::GetTimeMS();
-	if (!player_magic_admit(c)) return;
+	if (!player_magic_admit(c)) return false;
 
-	if (!player_magic_aim(c)) return;
+	if (!player_magic_aim(c)) return false;
 
-	if (!player_magic_gate(c)) return;
+	if (!player_magic_gate(c)) return false;
 
 	player_magic_cast_chance(c);
 
 	player_magic_mana_cost(c);
 
-	if (!player_magic_fail_rolls(c)) return;
+	if (!player_magic_fail_rolls(c)) return c.is_fizzled;
 
-	if (!player_magic_power(c)) return;
+	if (!player_magic_power(c)) return false;
 
 	c.magic_attr = m_game->m_magic_config_list[c.type]->m_attribute;
 	player_magic_reveal_caster(c);
 
-	if (!player_magic_civil_rules(c)) return;
+	if (!player_magic_civil_rules(c)) return false;
 
-	if (player_magic_is_immune_target(c)) { player_magic_finish(c); return; }
+	if (player_magic_is_immune_target(c)) return refuse_cast(c);
 
 	if (m_game->m_magic_config_list[c.type]->m_delay_time == 0) {
 		switch (m_game->m_magic_config_list[c.type]->m_type) {
@@ -249,7 +253,7 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			break;
 
 		case hb::shared::magic::Polymorph:
-			if (!player_magic_polymorph(c)) return;
+			if (!player_magic_polymorph(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Cancellation:
@@ -265,11 +269,11 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			break;
 
 		case hb::shared::magic::IceLinear:
-			if (!player_magic_ice_linear(c)) return;
+			if (!player_magic_ice_linear(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Inhibition:
-			if (!player_magic_inhibition(c)) return;
+			if (!player_magic_inhibition(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Tremor:
@@ -285,7 +289,7 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			break;
 
 		case hb::shared::magic::DamageLinearSpDown:
-			if (!player_magic_damage_linear_sp_down(c)) return;
+			if (!player_magic_damage_linear_sp_down(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Teleport:
@@ -293,48 +297,48 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			break;
 
 		case hb::shared::magic::Summon:
-			if (!player_magic_summon(c)) return;
+			if (!player_magic_summon(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Create:
 
-			if (!player_magic_create(c)) return;
+			if (!player_magic_create(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Protect:
-			if (!player_magic_protect(c)) return;
+			if (!player_magic_protect(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Scan:
-			if (!player_magic_scan(c)) return;
+			if (!player_magic_scan(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::HoldObject:
-			if (!player_magic_hold(c)) return;
+			if (!player_magic_hold(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Invisibility:
-			if (!player_magic_invisibility(c)) return;
+			if (!player_magic_invisibility(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::CreateDynamic:
-			if (!player_magic_create_dynamic(c)) return;
+			if (!player_magic_create_dynamic(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Possession:
-			if (!player_magic_possession(c)) return;
+			if (!player_magic_possession(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Confuse:
-			if (!player_magic_confuse(c)) return;
+			if (!player_magic_confuse(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Poison:
-			if (!player_magic_poison(c)) return;
+			if (!player_magic_poison(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Berserk:
-			if (!player_magic_berserk(c)) return;
+			if (!player_magic_berserk(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::DamageAreaArmorBreak:
@@ -342,11 +346,11 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			break;
 
 		case hb::shared::magic::Resurrection:
-			if (!player_magic_resurrection(c)) return;
+			if (!player_magic_resurrection(c)) return !c.is_refused;
 			break;
 
 		case hb::shared::magic::Ice:
-			if (!player_magic_ice(c)) return;
+			if (!player_magic_ice(c)) return !c.is_refused;
 			break;
 
 		default:
@@ -354,11 +358,11 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 		}
 	}
 	else {
-		if (!player_magic_delayed(c)) return;
+		if (!player_magic_delayed(c)) return !c.is_refused;
 	}
 
 	player_magic_finish(c);
-
+	return true;
 }
 
 /// <summary>Ends a cast: pays the mana (none with a mana slate), trains the magic skill, sends the Mp notify and shows the spell.</summary>
@@ -381,6 +385,24 @@ void MagicManager::player_magic_finish(player_cast_context& c)
 
 	hb::server::entity_stream::send_magic_effect_event(*m_game, m_game->m_client_list[c.client_h]->m_map_index,
 		m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, (c.type + 100), m_game->m_client_list[c.client_h]->m_type);
+}
+
+/// <summary>Marks an item's cast that did nothing, so that the item is kept (d-131). True when the cast came from an item.</summary>
+/// <tags>cast, scroll, item kept</tags>
+/// <remarks>Such a cast pays no mana, trains nothing and shows no spell: a kept scroll would train Magic for free. A cast of the player's own goes on as before.</remarks>
+bool MagicManager::refuse_item_cast(player_cast_context& c)
+{
+	if (!c.is_from_item) return false;
+	c.is_refused = true;
+	return true;
+}
+
+/// <summary>Ends a cast that did nothing: the player's own pays for it, an item's is refused. Always false.</summary>
+/// <tags>cast, refusal</tags>
+bool MagicManager::refuse_cast(player_cast_context& c)
+{
+	if (!refuse_item_cast(c)) player_magic_finish(c);
+	return false;
 }
 
 /// <summary>Admits the cast: the caster must exist and be initialised, and the magic pause is cleared.</summary>
@@ -626,12 +648,14 @@ bool MagicManager::player_magic_fail_rolls(player_cast_context& c)
 		c.dice_res = hb::server::random_util::dice(1, 100);
 		if (c.result < c.dice_res) {
 			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
+			c.is_fizzled = true;
 			return false;
 		}
 	}
 
 	if (((m_game->m_client_list[c.client_h]->m_hunger_status <= 10) || (m_game->m_client_list[c.client_h]->m_sp <= 0)) && (hb::server::random_util::dice(1, 1000) <= 100)) {
 		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
+		c.is_fizzled = true;
 		return false;
 	}
 
@@ -1997,18 +2021,22 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 	{
 		// Only an item summons on a Heldenian map; the refused spell still costs its mana (3.82)
 		if (!c.item_effect && m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_is_heldenian_map) return true;
-		if (m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_is_fight_zone) return false;
+		if (m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_is_fight_zone)
+		{
+			refuse_item_cast(c);
+			return false;
+		}
 
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 		if ((c.owner_h == 0) || (c.owner_type != hb::shared::owner_class::Player) ||
-			hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) return true;
+			hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) return !refuse_item_cast(c);
 
 		c.followers_num = m_game->m_entity_manager->get_follower_number(c.owner_h, c.owner_type);
 		if (c.followers_num >= (m_game->m_client_list[c.client_h]->m_skill_mastery[4] / 20))
 		{
 			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
 				"You cannot control any more creatures.");
-			return true;
+			return !refuse_item_cast(c);
 		}
 
 		int mastery = m_game->m_client_list[c.client_h]->m_skill_mastery[4];
@@ -2020,7 +2048,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		}
 
 		if (total_weight <= 0)
-			return true;
+			return !refuse_item_cast(c);
 
 		int roll = hb::server::random_util::dice(1, total_weight);
 		int cumulative = 0;
@@ -2039,14 +2067,14 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		}
 
 		if (selected_npc_id < 0)
-			return true;
+			return !refuse_item_cast(c);
 
 		c.naming_value = m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_empty_naming_value();
 		if (c.naming_value == -1)
 		{
 			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
 				"The summoning fails - too many creatures in this area.");
-			return true;
+			return !refuse_item_cast(c);
 		}
 
 		std::memset(c.name, 0, sizeof(c.name));
@@ -2059,7 +2087,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->set_naming_value_empty(c.naming_value);
 			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
 				"The summoning fails.");
-			return true;
+			return !refuse_item_cast(c);
 		}
 
 		std::memset(c.cName_Master, 0, sizeof(c.cName_Master));
@@ -2248,10 +2276,10 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 
 		switch (c.owner_type) {
 		case hb::shared::owner_class::Player:
-			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			if ((c.owner_h != c.client_h) && ((memcmp(m_game->m_client_list[c.client_h]->m_location, "elvhunter", 9) == 0) || (memcmp(m_game->m_client_list[c.client_h]->m_location, "arehunter", 9) == 0)) && ((memcmp(m_game->m_client_list[c.owner_h]->m_location, "elvhunter", 9) != 0) || (memcmp(m_game->m_client_list[c.owner_h]->m_location, "arehunter", 9) != 0))) { player_magic_finish(c); return false; }
-			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { player_magic_finish(c); return false; }
-			if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) { player_magic_finish(c); return false; }
+			if (m_game->m_client_list[c.owner_h] == 0) return refuse_cast(c);
+			if ((c.owner_h != c.client_h) && ((memcmp(m_game->m_client_list[c.client_h]->m_location, "elvhunter", 9) == 0) || (memcmp(m_game->m_client_list[c.client_h]->m_location, "arehunter", 9) == 0)) && ((memcmp(m_game->m_client_list[c.owner_h]->m_location, "elvhunter", 9) != 0) || (memcmp(m_game->m_client_list[c.owner_h]->m_location, "arehunter", 9) != 0))) return refuse_cast(c);
+			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) return refuse_cast(c);
+			if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) return refuse_cast(c);
 
 			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, true);
@@ -2259,8 +2287,8 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 			break;
 
 		case hb::shared::owner_class::Npc:
-			if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { player_magic_finish(c); return false; }
+			if (m_game->m_npc_list[c.owner_h] == 0) return refuse_cast(c);
+			if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) return refuse_cast(c);
 
 			if (m_game->m_npc_list[c.owner_h]->m_action_limit == 0) {
 				m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
@@ -2278,8 +2306,8 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 		break;
 
 	case 2:
-		if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) { player_magic_finish(c); return false; }
-		if ((memcmp(m_game->m_client_list[c.client_h]->m_location, "elvhunter", 9) == 0) || (memcmp(m_game->m_client_list[c.client_h]->m_location, "arehunter", 9) == 0)) { player_magic_finish(c); return false; }
+		if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) return refuse_cast(c);
+		if ((memcmp(m_game->m_client_list[c.client_h]->m_location, "elvhunter", 9) == 0) || (memcmp(m_game->m_client_list[c.client_h]->m_location, "arehunter", 9) == 0)) return refuse_cast(c);
 
 		for(int ix = c.dX - 8; ix <= c.dX + 8; ix++)
 			for(int iy = c.dY - 8; iy <= c.dY + 8; iy++) {
@@ -2774,15 +2802,15 @@ bool MagicManager::player_magic_delayed(player_cast_context& c)
 	return true;
 }
 
-void MagicManager::request_study_magic_handler(int client_h, const char* name, bool is_purchase)
+bool MagicManager::request_study_magic_handler(int client_h, const char* name, bool is_purchase)
 {
 	char magic_name[31];
 	uint64_t gold_count;
 	int req_int, cost, ret;
 	bool magic = true;
 
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
+	if (m_game->m_client_list[client_h] == 0) return false;
+	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return false;
 
 	std::memset(magic_name, 0, sizeof(magic_name));
 	memcpy(magic_name, name, 30);
@@ -2800,7 +2828,7 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 			// (m_bIsOnTower, d-074). The magician who sells them stands only there. A refusal gets MagicStudyFail.
 			if (m_game->m_client_list[client_h]->m_is_inside_wizard_tower == false) magic = false;
 		}
-		if (m_game->m_client_list[client_h]->m_magic_mastery[ret] != 0) return;
+		if (m_game->m_client_list[client_h]->m_magic_mastery[ret] != 0) return false;
 
 		if ((req_int <= (m_game->m_client_list[client_h]->m_int + m_game->m_client_list[client_h]->m_angelic_int)) && (magic)) {
 
@@ -2826,8 +2854,9 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 			case sock::Event::CriticalError:
 			case sock::Event::SocketClosed:
 				m_game->delete_client(client_h, true, true);
-				return;
+				break;
 			}
+			return true;
 		}
 		else {
 			{
@@ -2848,10 +2877,11 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 			case sock::Event::CriticalError:
 			case sock::Event::SocketClosed:
 				m_game->delete_client(client_h, true, true);
-				return;
+				break;
 			}
 		}
 	}
+	return false;
 }
 
 int MagicManager::get_magic_number(char* magic_name, int* req_int, int* cost)

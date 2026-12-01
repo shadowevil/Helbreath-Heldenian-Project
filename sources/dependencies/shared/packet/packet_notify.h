@@ -226,6 +226,18 @@ namespace net {
 		int32_t log_server_port;
 	};
 
+	/// <summary>What a PacketNotifySetItemCount answers, in its notify field.</summary>
+	/// <tags>item count, use, refusal</tags>
+	namespace item_count_reply
+	{
+		enum type : uint8_t
+		{
+			none = 0,        // a plain count change
+			released = 1,    // the request for this item is settled: the client unlocks it
+			use_refused = 2, // its use would do nothing and it stays (d-131): the client also frees its item use
+		};
+	}
+
 	struct HB_PACKED PacketNotifySetItemCount {
 		PacketHeader header;
 		uint16_t item_index;

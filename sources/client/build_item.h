@@ -10,6 +10,7 @@ public:
 	bool m_build_enabled = false;
 	std::string m_name;            // the wire key: the server looks the recipe up by this name
 	short m_item_id = 0;           // the product (an item id, as CItem::m_id_num)
+	int m_made_plus = 0;           // the +N the product is made with
 	int m_skill_limit = 0;
 	int m_max_skill = 0;
 	// Ingredients, slots 1..6 (index 0 unused, as in the original); a slot with count 0 is empty

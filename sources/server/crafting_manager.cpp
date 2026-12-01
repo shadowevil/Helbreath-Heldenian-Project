@@ -306,7 +306,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			{
 				item_purity[i] = -1;
 			}
-			if (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_instance.enchant_bonus != 0)
+			if (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_instance.stone_level() != 0)
 			{
 				m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // an upgraded item is no material
 				return;

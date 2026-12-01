@@ -26,11 +26,13 @@ public:
 	/// <tags>spell, cast, mana</tags>
 	/// <remarks>Runs as stages (HH-0135) in this order: admit, aim, gate, cast chance, mana cost, fail rolls, power, reveal
 	/// caster, civil rules, the spell's effect (one per magic type, or the delayed branch), finish. A bool stage returns
-	/// false where the 3.82 function returned.</remarks>
-	void player_magic_handler(int client_h, int dX, int dY, short type, bool item_effect = false, int v1 = 0, uint16_t targetObjectID = 0);
+	/// false where the 3.82 function returned.
+	/// The result is whether a spell was cast or fizzled, so an item that is refused, or whose spell did nothing, is kept (d-131).</remarks>
+	bool player_magic_handler(int client_h, int dX, int dY, short type, bool item_effect = false, int v1 = 0, uint16_t targetObjectID = 0);
 	int client_motion_magic_handler(int client_h, short sX, short sY, direction dir);
 
-	void request_study_magic_handler(int client_h, const char* name, bool is_purchase = true);
+	/// <summary>Teaches a spell, bought or from a manual; false when nothing was learned, so a manual is kept (d-131).</summary>
+	bool request_study_magic_handler(int client_h, const char* name, bool is_purchase = true);
 	int get_magic_number(char* magic_name, int* req_int, int* cost);
 	void get_magic_ability_handler(int client_h);
 
@@ -39,6 +41,8 @@ public:
 private:
 	struct player_cast_context;
 	void player_magic_finish(player_cast_context& c);
+	bool refuse_item_cast(player_cast_context& c);
+	bool refuse_cast(player_cast_context& c);
 	bool player_magic_admit(player_cast_context& c);
 	bool player_magic_aim(player_cast_context& c);
 	bool player_magic_gate(player_cast_context& c);

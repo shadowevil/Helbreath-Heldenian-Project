@@ -77,18 +77,10 @@ extern char G_cData50000[50000];
 static std::string format_item_info(CItem* item)
 {
 	if (item == nullptr) return "(null)";
-	char buf[256];
-	std::snprintf(buf, sizeof(buf), "%s(count=%llu pfx=%d:%d sec=%d:%d enc=%d cm=%d touch=%d:%d:%d:%d)",
-		item->m_name,
-		static_cast<unsigned long long>(item->m_instance.count),
-		static_cast<int>(item->m_instance.prefix_type), item->m_instance.prefix_value,
-		static_cast<int>(item->m_instance.secondary_type), item->m_instance.secondary_value,
-		item->m_instance.enchant_bonus, item->m_instance.custom_made ? 1 : 0,
-		item->m_instance.touch_effect_type,
-		item->m_instance.touch_effect_value1,
-		item->m_instance.touch_effect_value2,
-		item->m_instance.touch_effect_value3);
-	return buf;
+	const item_instance_data& data = item->m_instance;
+	return std::format("{}(count={} pfx={}:{} sec={}:{} enc={} made={} cm={} touch={}:{}:{}:{})", item->m_name, data.count,
+		data.prefix_type, data.prefix_value, data.secondary_type, data.secondary_value, data.stone_level(), data.made_plus(),
+		data.custom_made ? 1 : 0, data.touch_effect_type, data.touch_effect_value1, data.touch_effect_value2, data.touch_effect_value3);
 }
 
 static bool is_item_suspicious(CItem* item)
@@ -296,6 +288,23 @@ bool ItemManager::init_item_attr(CItem* item, int item_id)
 		item->m_instance.count = 1;
 	}
 
+	return true;
+}
+
+bool ItemManager::init_item_attr(CItem* item, int item_id, int made_plus)
+{
+	if (!init_item_attr(item, item_id)) return false;
+	if (made_plus == 0) return true;
+
+	const CItem& config = *m_game->m_item_config_list[item_id];
+	if (!config.can_be_made(made_plus))
+	{
+		hb::logger::error("Item {} ({}) cannot be made with +{}", item_id, config.m_name, made_plus);
+		return false;
+	}
+	item->m_instance.set_made_plus(made_plus);
+	item->take_numbers(config);
+	item->m_instance.cur_durability = item->m_durability;
 	return true;
 }
 
@@ -508,7 +517,7 @@ bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req, 
 	return false;
 }
 
-int ItemManager::add_client_bulk_item_list(int client_h, int item_id, int amount)
+int ItemManager::add_client_bulk_item_list(int client_h, int item_id, int amount, int made_plus)
 {
 	if (m_game->m_client_list[client_h] == nullptr) return 0;
 	if (amount < 1) return 0;
@@ -519,7 +528,7 @@ int ItemManager::add_client_bulk_item_list(int client_h, int item_id, int amount
 	for (int i = 0; i < amount; i++)
 	{
 		CItem* item = new CItem();
-		if (!init_item_attr(item, item_id))
+		if (!init_item_attr(item, item_id, made_plus))
 		{
 			delete item;
 			break;
@@ -855,7 +864,7 @@ void ItemManager::validate_equipped_items(int client_h)
 	}
 }
 
-void ItemManager::request_purchase_item_handler(int client_h, int num, int item_id, uint16_t npc_object_id)
+void ItemManager::request_purchase_item_handler(int client_h, int num, int item_id, int made_plus, uint16_t npc_object_id)
 {
 	CItem* item;
 	uint64_t gold_count;
@@ -892,16 +901,17 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 	// holds (HH-0271, M3). The bound also caps the loop below, which once ran up to 2^31 passes.
 	if ((num < 1) || (num > hb::shared::limits::MaxItems))
 	{
-		log_purchase_refusal(client_h, "quantity out of range", item_id, num);
+		log_purchase_refusal(client_h, "quantity out of range", item_id, made_plus, num);
 		return;
 	}
 
-	// The client sends an id from the shop list the server gave it, and every listed id has a priced config.
-	// An id with no config returns here once instead of spinning the loop (M3).
+	// The client sends an id and +N from the shop list the server gave it, and every listed one has a priced config.
+	// An id with no config, or a +N it cannot be made with, returns here once instead of spinning the loop (M3).
 	if ((item_id <= 0) || (item_id >= MaxItemTypes) || (m_game->m_item_config_list[item_id] == nullptr) ||
-		(m_game->m_item_config_list[item_id]->m_sell_price == 0))
+		!m_game->m_item_config_list[item_id]->can_be_made(made_plus) ||
+		(m_game->m_item_config_list[item_id]->numbers(made_plus).price == 0))
 	{
-		log_purchase_refusal(client_h, "item not for sale", item_id, num);
+		log_purchase_refusal(client_h, "item not for sale", item_id, made_plus, num);
 		return;
 	}
 	const short resolved_item_id = static_cast<short>(item_id);
@@ -911,16 +921,16 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 	// keeper on this map and lists only that shop's ids, so an honest purchase always passes.
 	const int npc_h = hb::server::packet_guard::find_request_npc(*m_game, client_h, npc_object_id, false, "Purchase");
 	if (npc_h < 0) return;
-	if (!is_stocked_by(npc_h, resolved_item_id))
+	if (!is_stocked_by(npc_h, resolved_item_id, made_plus))
 	{
-		log_purchase_refusal(client_h, "item not stocked by that shop", item_id, num);
+		log_purchase_refusal(client_h, "item not stocked by that shop", item_id, made_plus, num);
 		return;
 	}
 
 	for(int i = 1; i <= num; i++) {
 
 		item = new CItem;
-		if (init_item_attr(item, resolved_item_id) == false) {
+		if (init_item_attr(item, resolved_item_id, made_plus) == false) {
 			delete item;
 			return;
 		}
@@ -1009,13 +1019,13 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 	}
 }
 
-/// <summary>Whether the shop of the NPC npc_h stocks item_id and sells it this month (shops.seasonal_stock, d-088).</summary>
+/// <summary>Whether the shop of the NPC npc_h stocks item_id made with that +N and sells it this month (shops.seasonal_stock, d-088).</summary>
 /// <tags>shop, purchase, shop keeper, stock</tags>
 /// <remarks>The shop dialog stays open anywhere on the map (only a map change closes it) and the keeper can be 18 tiles
 /// from the far wall of a shop interior (measured, gshop and bsmith), so the caller checks the keeper's map, not a tile
 /// range. In 2.20 being on a shop map was the whole check (m_bIsOnShop); the stock check is new (HH-0271, C3), and since
 /// protocol 5 it is the stock of the keeper the client names (HH-0288).</remarks>
-bool ItemManager::is_stocked_by(int npc_h, short item_id) const
+bool ItemManager::is_stocked_by(int npc_h, short item_id, int made_plus) const
 {
 	if (!m_game->m_is_shop_data_available) return false;
 	const CNpc* npc = m_game->m_npc_list[npc_h];
@@ -1026,15 +1036,16 @@ bool ItemManager::is_stocked_by(int npc_h, short item_id) const
 	const auto shop = m_game->m_shop_data.find(mapping->second);
 	if (shop == m_game->m_shop_data.end()) return false;
 
-	const std::vector<int16_t>& stock = shop->second.item_ids;
-	return std::find(stock.begin(), stock.end(), item_id) != stock.end() &&
+	const std::vector<ShopItem>& stock = shop->second.items;
+	const bool listed = std::ranges::any_of(stock, [&](const ShopItem& sold) { return sold.item_id == item_id && sold.made_plus == made_plus; });
+	return listed &&
 		hb::server::config::is_sold_in_month(m_game->m_loaded_server_config.values.shops.seasonal_stock, item_id,
 			hb::time::local_time::now().month);
 }
 
 /// <summary>Logs a refused purchase to the security channel, capped per client by its refusal limiter.</summary>
 /// <tags>shop, purchase, security, rate limit</tags>
-void ItemManager::log_purchase_refusal(int client_h, const char* reason, int item_id, int num)
+void ItemManager::log_purchase_refusal(int client_h, const char* reason, int item_id, int made_plus, int num)
 {
 	CClient& client = *m_game->m_client_list[client_h];
 	const hb::server::refusal_log_limiter::verdict logged = client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
@@ -1044,8 +1055,8 @@ void ItemManager::log_purchase_refusal(int client_h, const char* reason, int ite
 	}
 	if (logged.log)
 	{
-		hb::logger::warn<log_channel::security>("Purchase refused ({}): IP={} player={} map={} item_id={} quantity={}",
-			reason, client.m_ip_address, client.m_char_name, client.m_map_name, item_id, num);
+		hb::logger::warn<log_channel::security>("Purchase refused ({}): IP={} player={} map={} item_id={} made_plus={} quantity={}",
+			reason, client.m_ip_address, client.m_char_name, client.m_map_name, item_id, made_plus, num);
 	}
 }
 
@@ -1275,13 +1286,47 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 }
 
-void ItemManager::release_client_slot(int client_h, int item_index)
+void ItemManager::release_client_slot(int client_h, int item_index, hb::net::item_count_reply::type reply)
 {
 	const CClient* client = m_game->m_client_list[client_h];
 	if (client == nullptr || item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
 	const CItem* item = client->m_item_list[item_index];
 	if (item == nullptr) return;
-	m_game->send_notify_msg(0, client_h, Notify::set_item_count, item_index, item->m_instance.count, (char)true, 0);
+	m_game->send_notify_msg(0, client_h, Notify::set_item_count, item_index, item->m_instance.count, reply, 0);
+}
+
+/// <summary>Answers a potion or scroll whose use would do nothing: the client frees the item and its item use, and keeps the item (d-131).</summary>
+/// <tags>use, refusal, item kept</tags>
+void ItemManager::refuse_item_use(int client_h, int item_index)
+{
+	release_client_slot(client_h, item_index, hb::net::item_count_reply::use_refused);
+}
+
+/// <summary>Logs an item whose use has no code: a data fault, so the item is kept.</summary>
+/// <tags>use, data fault</tags>
+/// <remarks>Capped per player like every refusal line, since the kept item can be used again.</remarks>
+void ItemManager::note_unknown_use(int client_h, int item_index)
+{
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr || client->m_item_list[item_index] == nullptr) return;
+	const CItem& item = *client->m_item_list[item_index];
+	const hb::server::refusal_log_limiter::verdict logged = client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+		hb::logger::warn<log_channel::security>("{} further refusal(s) not logged for player={}", logged.suppressed, hb::server::escape_log_text(client->m_char_name));
+	if (!logged.log) return;
+	hb::logger::warn<log_channel::security>("Item {} has no use: effect type {}, value {}, player={}", item.m_id_num,
+		static_cast<int>(item.get_item_effect_type()), item.m_item_effect_value1, hb::server::escape_log_text(client->m_char_name));
+}
+
+/// <summary>Ends the player's invisibility, as a scroll that is used does.</summary>
+/// <tags>use, invisibility</tags>
+void ItemManager::end_invisibility(int client_h)
+{
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr || !client->m_status.invisibility) return;
+	m_game->m_status_effect_manager->set_invisibility_flag(client_h, hb::shared::owner_class::Player, false);
+	m_game->m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, hb::shared::magic::Invisibility);
+	client->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
 }
 
 int ItemManager::set_item_count(int client_h, int item_index, uint64_t count)
@@ -1774,7 +1819,6 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 	time = GameClock::GetTimeMS();
 	std::memset(slate_type, 0, sizeof(slate_type));
 
-
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_killed) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
@@ -1799,6 +1843,9 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 		if ((last_use_ms != 0) && (time - last_use_ms < item_use_interval_ms)) return;
 		last_use_ms = time;
 
+		// A use that would do nothing keeps the item (d-131): a case sets this when it has an effect, or when it ends in a failed roll
+		bool is_used = false;
+
 		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_effect_type()) {
 		case ItemEffectType::Warm:
 
@@ -1811,17 +1858,13 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 
 			}
 
+			// Always an effect: 30 s without freezing
 			m_game->m_client_list[client_h]->m_warm_effect_time = time;
+			is_used = true;
 			break;
 
 		case ItemEffectType::Lottery:
-			temp_short = hb::server::random_util::dice(1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1);
-			if (temp_short == hb::server::random_util::dice(1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1)) {
-
-			}
-			else {
-
-			}
+			// No prize exists, so the ticket is kept; 3.82's prize table is a new feature (d-055)
 			break;
 
 		case ItemEffectType::Slates:
@@ -1830,6 +1873,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					// Slates dont work on Heldenian Map
 					switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2) {
 					case 2: // Bezerk slate
+						is_used = true;
 						m_game->m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Berserk] = true;
 						m_game->m_status_effect_manager->set_berserk_flag(client_h, hb::shared::owner_class::Player, true);
 						m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Berserk, time + (1000 * 600),
@@ -1850,6 +1894,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 						if (strlen(slate_type) == 0) {
 							strcpy(slate_type, "Exp");
 						}
+						is_used = true;
 						set_slate_flag(client_h, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2, true);
 						m_game->m_delay_event_manager->register_delay_event(sdelay::Type::AncientTablet, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2,
 							time + (1000 * 600), client_h, hb::shared::owner_class::Player, 0, 0, 0, 1, 0, 0);
@@ -1887,6 +1932,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					{.max = max, .floor = 1});
 
 				effect_result = 1;
+				is_used = true;
 			}
 			break;
 
@@ -1912,6 +1958,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					m_game->m_client_list[client_h]->m_mp = max;
 
 				effect_result = 2;
+				is_used = true;
 			}
 			break;
 		case ItemEffectType::CritKomm:
@@ -1937,6 +1984,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					m_game->m_client_list[client_h]->m_sp = max;
 
 				effect_result = 3;
+				is_used = true;
 			}
 
 			if (m_game->m_client_list[client_h]->m_is_poisoned) {
@@ -1944,10 +1992,14 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				m_game->m_status_effect_manager->set_poison_flag(client_h, hb::shared::owner_class::Player, false);
 				m_game->send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Poison, 0, 0, 0);
 				m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Poison has been cured.");
+				is_used = true;
 			}
 			break;
 
 		case ItemEffectType::HPStock:
+		{
+			const int stock_before = m_game->m_client_list[client_h]->m_hp_stock;
+			const int hunger_before = m_game->m_client_list[client_h]->m_hunger_status;
 			v1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1;
 			v2 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
 			v3 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
@@ -1960,58 +2012,52 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			if (m_game->m_client_list[client_h]->m_hunger_status > 100) m_game->m_client_list[client_h]->m_hunger_status = 100;
 			if (m_game->m_client_list[client_h]->m_hunger_status < 0)   m_game->m_client_list[client_h]->m_hunger_status = 0;
 			m_game->send_notify_msg(0, client_h, Notify::Hunger, m_game->m_client_list[client_h]->m_hunger_status, 0, 0, 0);
+			if (m_game->m_client_list[client_h] == nullptr) return;
+			is_used = m_game->m_client_list[client_h]->m_hp_stock != stock_before || m_game->m_client_list[client_h]->m_hunger_status != hunger_before;
 			break;
+		}
 
 		case ItemEffectType::StudySkill:
 			v1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1;
 			v2 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
 			sev1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1;
-			if (sev1 == 0) {
-				m_game->m_skill_manager->train_skill_response(true, client_h, v1, v2);
-			}
-			else {
-				m_game->m_skill_manager->train_skill_response(true, client_h, v1, sev1);
-			}
+			is_used = m_game->m_skill_manager->train_skill_response(true, client_h, v1, (sev1 == 0) ? v2 : sev1);
+			if (!is_used) m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You learn nothing from this manual.");
 			break;
 
 		case ItemEffectType::StudyMagic:
 			v1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1;
 			if (m_game->m_magic_config_list[v1] != 0)
-				m_game->m_magic_manager->request_study_magic_handler(client_h, m_game->m_magic_config_list[v1]->m_name, false);
+				is_used = m_game->m_magic_manager->request_study_magic_handler(client_h, m_game->m_magic_config_list[v1]->m_name, false);
+			if (!is_used) m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You learn nothing from this manual.");
 			break;
 
 		case ItemEffectType::Magic:
-			if (m_game->m_client_list[client_h]->m_status.invisibility) {
-				m_game->m_status_effect_manager->set_invisibility_flag(client_h, hb::shared::owner_class::Player, false);
-
-				m_game->m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, hb::shared::magic::Invisibility);
-				m_game->m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
-			}
-
 			switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1) {
 			case 1:
 			{
-				// No recall within 10 s of taking damage, the client's scroll rule (HH-0275, H6). As on a no-recall
-				// map, the scroll is used up without the teleport: the deplete below is the only reply that frees
-				// the client's item use.
+				// No recall within 10 s of taking damage, the client's scroll rule (HH-0275, H6). A refused recall keeps
+				// the scroll (d-131).
 				constexpr uint32_t recall_damage_lock_ms = 10000;
 				const uint32_t damaged_ms = m_game->m_client_list[client_h]->m_last_damage_taken_time;
-				if ((damaged_ms != 0) && (time - damaged_ms < recall_damage_lock_ms))
+				if (((damaged_ms != 0) && (time - damaged_ms < recall_damage_lock_ms)) || !hb::server::teleport_handler::can_recall(*m_game, client_h))
 				{
 					m_game->send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
 					break;
 				}
+				end_invisibility(client_h);
+				is_used = true;
 				hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "1   ");
 				break;
 			}
 
 			case 2:
-				m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 32, true);
+				is_used = m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 32, true);
 				break;
 
 			case 3:
 				if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_is_fight_zone == false)
-					m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 34, true);
+					is_used = m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 34, true);
 				break;
 
 			case 4:
@@ -2022,11 +2068,15 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 							m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
 							break;
 						}
+						end_invisibility(client_h);
+						is_used = true;
 						item_deplete_handler(client_h, item_index, true);
 						hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", "bisle", -1, -1);
 					}
 					break;
 				case 2: //lotery
+					end_invisibility(client_h);
+					is_used = true;
 					item_deplete_handler(client_h, item_index, true);
 					lotery_handler(client_h);
 					break;
@@ -2046,6 +2096,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 != SysTime.month) ||
 						(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 != SysTime.day) ||
 						(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 <= SysTime.hour)) {
+						m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "This ticket is not valid now.");
 					}
 					else {
 						char dest_map_name[hb::shared::limits::MapNameLen]{};
@@ -2056,6 +2107,8 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 								m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
 								break;
 							}
+							end_invisibility(client_h);
+							is_used = true;
 							item_deplete_handler(client_h, item_index, true);
 							hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", dest_map_name, -1, -1);
 						}
@@ -2065,19 +2118,26 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				break;
 
 			case 5:
-				hb::server::war::credit_war_scroll(*m_game, client_h, *m_game->m_client_list[client_h]->m_item_list[item_index]);
-				m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 31, true,
+				is_used = m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 31, true,
 					m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2);
+				// Only a scroll that is used up is paid: a kept one could be used, and paid, again (3.82 pays and takes it either way)
+				if (is_used && m_game->m_client_list[client_h] != nullptr && m_game->m_client_list[client_h]->m_item_list[item_index] != nullptr)
+					hb::server::war::credit_war_scroll(*m_game, client_h, *m_game->m_client_list[client_h]->m_item_list[item_index]);
 				break;
 			}
 			break;
 
 		case ItemEffectType::FirmStamina:
+		{
+			const int stamina_before = m_game->m_client_list[client_h]->m_time_left_firm_stamina;
 			m_game->m_client_list[client_h]->m_time_left_firm_stamina += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1;
 			if (m_game->m_client_list[client_h]->m_time_left_firm_stamina > 20 * 30) m_game->m_client_list[client_h]->m_time_left_firm_stamina = 20 * 30;
+			is_used = m_game->m_client_list[client_h]->m_time_left_firm_stamina != stamina_before;
 			break;
+		}
 
 		case ItemEffectType::ChangeAttr:
+			is_used = true;
 			switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1) {
 			case 1:
 				m_game->m_client_list[client_h]->m_hair_color++;
@@ -2201,10 +2261,33 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 
 				break;
 			}
+
+			case 5: // underwear, as in 2.20
+				m_game->m_client_list[client_h]->m_underwear++;
+				if (m_game->m_client_list[client_h]->m_underwear > 7) m_game->m_client_list[client_h]->m_underwear = 0;
+
+				m_game->m_client_list[client_h]->m_appearance.hair_style = m_game->m_client_list[client_h]->m_hair_style;
+				m_game->m_client_list[client_h]->m_appearance.hair_color = m_game->m_client_list[client_h]->m_hair_color;
+				m_game->m_client_list[client_h]->m_appearance.underwear_type = m_game->m_client_list[client_h]->m_underwear;
+				break;
+
+			default:
+				is_used = false;
+				note_unknown_use(client_h, item_index);
+				break;
 			}
 
-			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+			if (is_used) hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			break;
+
+		default:
+			note_unknown_use(client_h, item_index);
+			break;
+		}
+
+		if (!is_used) {
+			refuse_item_use(client_h, item_index);
+			return;
 		}
 		item_deplete_handler(client_h, item_index, true);
 
@@ -2878,7 +2961,8 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 				m_game->m_client_list[client_h]->m_attack_dice_range_l = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value5;
 				m_game->m_client_list[client_h]->m_attack_bonus_l = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value6;
 
-				temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
+				// The +N it was made with is in the damage bonus above, so it adds no magic damage (d-117)
+				temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.stone_level();
 
 				m_game->m_client_list[client_h]->m_add_physical_damage += temp;
 				m_game->m_client_list[client_h]->m_add_magical_damage += temp;
@@ -3081,25 +3165,25 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 					break;
 
 				case 16: // Angel STR//AngelicPendant(STR)
-					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
+					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.stone_level();
 					m_game->m_client_list[client_h]->m_angelic_str = temp + 1;
 					m_game->m_status_effect_manager->set_angel_flag(client_h, hb::shared::owner_class::Player, 1, temp);
 					m_game->send_notify_msg(0, client_h, Notify::SettingSuccess, 0, 0, 0, 0);
 					break;
 				case 17: // Angel DEX //AngelicPendant(DEX)
-					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
+					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.stone_level();
 					m_game->m_client_list[client_h]->m_angelic_dex = temp + 1;
 					m_game->m_status_effect_manager->set_angel_flag(client_h, hb::shared::owner_class::Player, 2, temp);
 					m_game->send_notify_msg(0, client_h, Notify::SettingSuccess, 0, 0, 0, 0);
 					break;
 				case 18: // Angel INT//AngelicPendant(INT)
-					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
+					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.stone_level();
 					m_game->m_client_list[client_h]->m_angelic_int = temp + 1;
 					m_game->m_status_effect_manager->set_angel_flag(client_h, hb::shared::owner_class::Player, 3, temp);
 					m_game->send_notify_msg(0, client_h, Notify::SettingSuccess, 0, 0, 0, 0);
 					break;
 				case 19: // Angel MAG//AngelicPendant(MAG)
-					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
+					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.stone_level();
 					m_game->m_client_list[client_h]->m_angelic_mag = temp + 1;
 					m_game->m_status_effect_manager->set_angel_flag(client_h, hb::shared::owner_class::Player, 4, temp);
 					m_game->send_notify_msg(0, client_h, Notify::SettingSuccess, 0, 0, 0, 0);
@@ -3275,6 +3359,12 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return false;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return false;
 
+	// A dye of the colour the item already has would do nothing, so it is refused like any other wrong target (d-131)
+	const auto changes_color = [&](const CItem& target)
+	{
+		return target.m_instance.item_color != static_cast<uint8_t>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
+	};
+
 	switch (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_effect_type()) {
 	case ItemEffectType::OccupyFlag:
 		ret = m_game->m_war_manager->set_occupy_flag(m_game->m_client_list[client_h]->m_map_index, dX, dY,
@@ -3304,7 +3394,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 			if (m_game->m_client_list[client_h]->m_item_list[dest_item_id] != 0) {
 				auto* dest = m_game->m_client_list[client_h]->m_item_list[dest_item_id];
 				bool is_dye_removal = (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1 == 0);
-				if (dest->m_is_dyeable != 0
+				if (dest->m_is_dyeable != 0 && changes_color(*dest)
 					&& (is_dye_removal || dest->m_armor_class == armor_class::clothing))
 				{
 					dest->m_instance.item_color =
@@ -3326,7 +3416,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 		if ((dest_item_id >= 0) && (dest_item_id < hb::shared::limits::MaxItems)) {
 			if (m_game->m_client_list[client_h]->m_item_list[dest_item_id] != 0) {
 				auto* dest = m_game->m_client_list[client_h]->m_item_list[dest_item_id];
-				if (dest->m_is_dyeable != 0 && dest->m_armor_class == armor_class::armor) {
+				if (dest->m_is_dyeable != 0 && changes_color(*dest) && dest->m_armor_class == armor_class::armor) {
 					dest->m_instance.item_color =
 						static_cast<uint8_t>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
 					m_game->send_notify_msg(0, client_h, Notify::ItemColorChange, dest_item_id, dest->m_instance.item_color, 0, 0);
@@ -3344,7 +3434,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 		if ((dest_item_id >= 0) && (dest_item_id < hb::shared::limits::MaxItems)) {
 			if (m_game->m_client_list[client_h]->m_item_list[dest_item_id] != 0) {
 				auto* dest = m_game->m_client_list[client_h]->m_item_list[dest_item_id];
-				if (dest->m_is_dyeable != 0 && is_weapon_slot(dest->get_equip_pos())) {
+				if (dest->m_is_dyeable != 0 && changes_color(*dest) && is_weapon_slot(dest->get_equip_pos())) {
 					dest->m_instance.item_color =
 						static_cast<uint8_t>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
 					m_game->send_notify_msg(0, client_h, Notify::ItemColorChange, dest_item_id, dest->m_instance.item_color, 0, 0);
@@ -3368,8 +3458,6 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 	default:
 		return false; // no such use, so the item is kept (d-106)
 	}
-
-	return true;
 }
 
 void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
@@ -4070,7 +4158,8 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 				total_value = (int)v1;
 
 				item = new CItem;
-				if (init_item_attr(item, m_game->m_build_item_list[i]->m_item_id) == false) {
+				const uint16_t build_attr = m_game->m_build_item_list[i]->m_attribute;
+				if (init_item_attr(item, m_game->m_build_item_list[i]->m_item_id, m_game->m_build_item_list[i]->made_plus()) == false) {
 					delete item;
 					m_game->send_notify_msg(0, client_h, Notify::BuildItemFail, 0, 0, 0, 0); // the dialog waits for it
 					return;
@@ -4088,10 +4177,8 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 
 				}
 				else {
-					uint16_t build_attr = m_game->m_build_item_list[i]->m_attribute;
 					item->m_instance.prefix_value = static_cast<uint8_t>(build_attr & 0x0F);
 					item->m_instance.prefix_type = static_cast<uint8_t>((build_attr >> 4) & 0x0F);
-					item->m_instance.enchant_bonus = static_cast<uint8_t>((build_attr >> 12) & 0x0F);
 
 					result_value = (total_value - m_game->m_build_item_list[i]->m_average_value);
 
@@ -4135,7 +4222,7 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 					item->m_instance.item_color = 2;
 				}
 
-				hb::logger::log("Custom-Item({}) Value({}) Life({}/{})", item->m_name, item->m_instance.special_effect_value2, item->m_instance.cur_durability, item->m_durability);
+				hb::logger::log("Custom-Item({}) Value({}) Life({}/{})", item->made_name(), item->m_instance.special_effect_value2, item->m_instance.cur_durability, item->m_durability);
 
 				const int purity = item->m_instance.special_effect_value2;
 				const int built_item_type = item->m_item_type;
@@ -4378,7 +4465,7 @@ bool ItemManager::generate_item_attributes(CItem* item)
 	item->m_instance.prefix_value = static_cast<uint8_t>(primaryValue);
 	item->m_instance.secondary_type = static_cast<uint8_t>(secondaryType);
 	item->m_instance.secondary_value = static_cast<uint8_t>(secondaryValue);
-	item->m_instance.enchant_bonus = 0;
+	item->m_instance.set_stone_level(0);
 
 	adjust_rare_item_value(item);
 	item->m_instance.cur_durability = item->m_durability;
@@ -4579,11 +4666,12 @@ bool ItemManager::check_good_item(CItem* item)
 		if (item->m_instance.count > 10000) return true;  // Gold  10000   .
 		else return false;
 	}
+	if (item->m_id_num == ItemId::Flameberge && item->m_instance.made_plus() >= 3) return true;
+	if (item->m_id_num == ItemId::BattleAxe && item->m_instance.made_plus() >= 2) return true;
 	switch (item->m_id_num) {
+	case ItemId::GoldenAxe:
 	case 259:
-	case 290:
 	case 291:
-	case 292:
 	case 300:
 	case 305:
 	case 308:
@@ -4604,7 +4692,6 @@ bool ItemManager::check_good_item(CItem* item)
 	case 491:
 	case 492:
 	case 508:
-	case 581:
 	case 610:
 	case 611:
 	case 612:
@@ -4686,58 +4773,6 @@ bool ItemManager::check_good_item(CItem* item)
 		else if (item->m_id_num > 30) return true;
 		else return false;
 	}
-}
-
-bool ItemManager::check_and_convert_plus_weapon_item(int client_h, int item_index)
-{
-	if (m_game->m_client_list[client_h] == 0) return false;
-	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return false;
-
-	switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
-	case 4:  // Dagger +1
-	case 9:  // Short Sword +1
-	case 13: // Main Gauge +1
-	case 16: // Gradius +1
-	case 18: // Long Sword +1
-	case 19: // Long Sword +2
-	case 21: // Excaliber +1
-	case 24: // Sabre +1
-	case 26: // Scimitar +1
-	case 27: // Scimitar +2
-	case 29: // Falchoin +1
-	case 30: // Falchion +2
-	case 32: // Esterk +1
-	case 33: // Esterk +2
-	case 35: // Rapier +1
-	case 36: // Rapier +2
-	case 39: // Broad Sword +1
-	case 40: // Broad Sword +2
-	case 43: // Bastad Sword +1
-	case 44: // Bastad Sword +2
-	case 47: // Claymore +1
-	case 48: // Claymore +2
-	case 51: // Great Sword +1
-	case 52: // Great Sword +2
-	case 55: // Flameberge +1
-	case 56: // Flameberge +2
-	case 60: // Light Axe +1
-	case 61: // Light Axe +2
-	case 63: // Tomahoc +1
-	case 64: // Tomohoc +2
-	case 66: // Sexon Axe +1
-	case 67: // Sexon Axe +2
-	case 69: // Double Axe +1
-	case 70: // Double Axe +2
-	case 72: // War Axe +1
-	case 73: // War Axe +2
-
-	case 580: // Battle Axe +1
-	case 581: // Battle Axe +2
-	case 582: // Sabre +2
-		return true;
-		break;
-	}
-	return false;
 }
 
 void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t msg_size)
@@ -5175,7 +5210,8 @@ bool ItemManager::check_is_item_upgrade_success(int client_h, int item_index, in
 
 	if (m_game->m_client_list[client_h]->m_item_list[som_h] == 0) return false;
 
-	value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
+	// The +N it was made with counts too (d-117)
+	value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.plus_total();
 
 	switch (value) {
 	case 0: prob = 30; break;  // +1 :90%     +1~+2
@@ -5297,7 +5333,7 @@ int ItemManager::merien_durability_route(const CItem& item)
 	return (route != 0 && is_merien_upgradable(item, route)) ? route : 0;
 }
 
-std::unique_ptr<CItem> ItemManager::make_upgraded_item(int client_h, int item_id, int enchant_bonus)
+std::unique_ptr<CItem> ItemManager::make_upgraded_item(int client_h, int item_id, int stone_level)
 {
 	auto item = std::make_unique<CItem>();
 	if (!init_item_attr(item.get(), item_id)) return nullptr;
@@ -5307,7 +5343,7 @@ std::unique_ptr<CItem> ItemManager::make_upgraded_item(int client_h, int item_id
 	item->m_instance.touch_effect_value1 = client.m_char_id_num1;
 	item->m_instance.touch_effect_value2 = client.m_char_id_num2;
 	item->m_instance.touch_effect_value3 = client.m_char_id_num3;
-	item->m_instance.enchant_bonus = enchant_bonus;
+	item->m_instance.set_stone_level(stone_level);
 	return item;
 }
 
@@ -5366,7 +5402,7 @@ void ItemManager::upgrade_angelic_pendant(int client_h, int item_index)
 	constexpr int failed_roll_cost = 1;
 	CClient& client = *m_game->m_client_list[client_h];
 	CItem& pendant = *client.m_item_list[item_index];
-	const int level = pendant.m_instance.enchant_bonus;
+	const int level = pendant.m_instance.stone_level();
 
 	if (get_item_count_by_id(client_h, ItemId::StoneOfXelima) > 0 || get_item_count_by_id(client_h, ItemId::StoneOfMerien) > 0) {
 		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
@@ -5385,13 +5421,20 @@ void ItemManager::upgrade_angelic_pendant(int client_h, int item_index)
 	const bool raised = hb::server::random_util::dice(1, 100) <= success_percent;
 	client.m_gizon_item_upgrade_left -= raised ? cost : failed_roll_cost;
 	m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, client.m_gizon_item_upgrade_left, 0, 0, 0);
-	if (raised) pendant.m_instance.enchant_bonus = level + 1;
+	if (raised) pendant.m_instance.set_stone_level(level + 1);
 	// An unchanged level opens the client's failed screen
 	hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, &pendant, level);
 	if (!raised) return;
 
 	if (client.m_is_item_equipped[item_index]) calc_total_item_effect(client_h, -1, false);
 	item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, &pendant);
+}
+
+/// <summary>Whether the failed roll of a stone destroys the item: 3.82's chance of level/3, so never at +0 and always from +3 (d-117).</summary>
+/// <tags>item upgrade, failed roll</tags>
+static bool is_destroyed_by_failed_stone(int plus_total)
+{
+	return plus_total >= static_cast<int>(hb::server::random_util::dice(1, 3));
 }
 
 void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
@@ -5401,7 +5444,6 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 	std::unique_ptr<CItem> replacement;
 	double v1, v2, v3;
 	short item_upgrade = 2;
-
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
@@ -5423,8 +5465,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		return;
 	}
 
-	value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
-	if (value >= 15 || value < 0) {
+	value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.stone_level();
+	if (value >= 15) {
 		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 		return;
 	}
@@ -5436,6 +5478,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 
 	// The outcome every ItemAttributeChange below carries is read against this (the client once diffed its own copy).
 	const int enchant_before = value;
+	// The stones' cap and the risk of a failed roll count the +N the item was made with too (d-117)
+	const int plus_total = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.plus_total();
 
 	auto upgrade_ep = m_game->m_client_list[client_h]->m_item_list[item_index]->get_equip_pos();
 	auto upgrade_wc = m_game->m_client_list[client_h]->m_item_list[item_index]->get_weapon_class();
@@ -5518,7 +5562,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				break;
 			}
 
-			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value + 1;
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.set_stone_level(value + 1);
 
 			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 			item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
@@ -5533,38 +5577,19 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			if (!select_upgrade_stone(client_h, ItemId::StoneOfXelima, sox_h)) return;
 			if (sox_h != -1) {
 				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
-				if (value >= (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.custom_made ? 10 : 7)) {
+				if (plus_total >= max_stone_plus) {
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 					return;
 				}
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
-					if (value >= 1) item_deplete_handler(client_h, item_index, false);
+					if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
 					item_deplete_handler(client_h, sox_h, false);
 					return;
 				}
 
-				if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.custom_made) {
-					value++;
-					if (value > 10)
-						value = 10;
-					else {
-						m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-		
-						item_deplete_handler(client_h, sox_h, false);
-					}
-				}
-				else {
-					value++;
-					if (value > 7)
-						value = 7;
-					else {
-						m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-		
-						item_deplete_handler(client_h, sox_h, false);
-					}
-				}
+				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.set_stone_level(value + 1);
+				item_deplete_handler(client_h, sox_h, false);
 			}
 
 			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
@@ -5585,14 +5610,13 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		if (!select_upgrade_stone(client_h, ItemId::StoneOfMerien, som_h)) return;
 		if (som_h != -1) {
 			// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
-			if (value >= merien_max_level) {
+			if (plus_total >= merien_max_level) {
 				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 				return;
 			}
 			if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
 				hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-				value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
-				if (value >= 1) item_deplete_handler(client_h, item_index, false);
+				if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
 				item_deplete_handler(client_h, som_h, false);
 				return;
 			}
@@ -5601,8 +5625,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			if (value > merien_max_level)
 				value = merien_max_level;
 			else {
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
+				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.set_stone_level(value);
 
 				if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.custom_made) {
 					// +20%
@@ -5636,14 +5659,13 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			if (!select_upgrade_stone(client_h, ItemId::StoneOfMerien, som_h)) return;
 			if (som_h != -1) {
 				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
-				if (value >= merien_max_level) {
+				if (plus_total >= merien_max_level) {
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 					return;
 				}
 				if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
-					if (value >= 1) item_deplete_handler(client_h, item_index, false);
+					if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
 					item_deplete_handler(client_h, som_h, false);
 					return;
 				}
@@ -5651,7 +5673,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				if (value > merien_max_level)
 					value = merien_max_level;
 				else {
-					m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
+					m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.set_stone_level(value);
 	
 
 					if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.custom_made) {
@@ -5679,7 +5701,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 
 	case 8: // wands upgrade 
 		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
-		case 291: // MagicWand(LLF)
+		case 291: // Magic Wand (MS30)
 
 		case 732:
 		case 738:
@@ -5733,7 +5755,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				break;
 			}
 
-			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value + 1;
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.set_stone_level(value + 1);
 
 			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 			item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
@@ -5743,26 +5765,19 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			if (!select_upgrade_stone(client_h, ItemId::StoneOfXelima, sox_h)) return;
 			if (sox_h != -1) {
 				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
-				if (value >= 7) {
+				if (plus_total >= max_stone_plus) {
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 					return;
 				}
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
-					if (value >= 1) item_deplete_handler(client_h, item_index, false);
+					if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
 					item_deplete_handler(client_h, sox_h, false);
 					return;
 				}
 
-				value++;
-				if (value > 7)
-					value = 7;
-				else {
-					m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-	
-					item_deplete_handler(client_h, sox_h, false);
-				}
+				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.set_stone_level(value + 1);
+				item_deplete_handler(client_h, sox_h, false);
 			}
 
 			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);

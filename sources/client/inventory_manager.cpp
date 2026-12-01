@@ -76,7 +76,8 @@ int inventory_manager::calc_total_weight()
 		if (!cfg) continue;
 
 		int lp = item->get_light_percent();
-		int eff_w = (lp > 0) ? cfg->m_weight * (100 - lp) / 100 : cfg->m_weight;
+		const int own_weight = cfg->numbers(item->m_instance.made_plus()).weight;
+		int eff_w = (lp > 0) ? own_weight * (100 - lp) / 100 : own_weight;
 		weight += CItem::calc_item_stack_weight(eff_w, static_cast<int>(item->m_instance.count));
 	}
 	return static_cast<int>(std::min<int64_t>(weight, INT_MAX));
@@ -349,13 +350,14 @@ void inventory_manager::equip_item(int item_id)
 		return;
 	}
 	int light_pct = m_game->m_player->m_item_list[item_id]->get_light_percent();
-	int equip_weight = (light_pct > 0) ? cfg->m_weight * (100 - light_pct) / 100 : cfg->m_weight;
+	const hb::shared::item::item_numbers numbers = cfg->numbers(m_game->m_player->m_item_list[item_id]->m_instance.made_plus());
+	int equip_weight = (light_pct > 0) ? numbers.weight * (100 - light_pct) / 100 : numbers.weight;
 	if (CItem::required_strength(equip_weight) > m_game->m_player->m_str + m_game->m_player->m_angelic_str)
 	{
 		event_list_manager::get().add_event(BITEMDROP_CHARACTER2, 10);
 		return;
 	}
-	if (!(m_game->m_player->m_item_list[item_id]->m_instance.custom_made) && (cfg->m_level_requirement > m_game->m_player->m_level))
+	if (!(m_game->m_player->m_item_list[item_id]->m_instance.custom_made) && (numbers.level > m_game->m_player->m_level))
 	{
 		event_list_manager::get().add_event(BITEMDROP_CHARACTER4, 10);
 		return;
@@ -439,7 +441,7 @@ void inventory_manager::equip_item(int item_id)
 	if ((cfg->get_item_type() == hb::shared::item::item_type::equipment)
 		&& (cfg->get_equip_pos() >= EquipPos::LeftFinger))
 	{
-		int angel_value = m_game->m_player->m_item_list[item_id]->m_instance.enchant_bonus;
+		int angel_value = m_game->m_player->m_item_list[item_id]->m_instance.stone_level();
 		if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
 			m_game->m_player->m_angelic_str = 1 + angel_value;
 		else if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)

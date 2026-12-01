@@ -659,6 +659,9 @@
     <ClInclude Include="..\dependencies\shared\item\item_enums.h">
       <Filter>Shared\Item</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\item\item_numbers.h">
+      <Filter>Shared\Item</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\item\shared_item.h">
       <Filter>Shared\Item</Filter>
     </ClInclude>

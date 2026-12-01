@@ -215,8 +215,9 @@ namespace NetworkMessageHandlers {
 			if (slot < 0) break;
 			if (cfg)
 			{
-				game->m_player->m_item_list[slot]->m_durability = cfg->m_durability;
-				game->m_player->m_item_list[slot]->m_weight = cfg->m_weight;
+				const hb::shared::item::item_numbers numbers = cfg->numbers(game->m_player->m_item_list[slot]->m_instance.made_plus());
+				game->m_player->m_item_list[slot]->m_durability = numbers.durability;
+				game->m_player->m_item_list[slot]->m_weight = numbers.weight;
 			}
 			created++;
 		}
@@ -284,6 +285,7 @@ namespace NetworkMessageHandlers {
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
 		count = pkt->count;
 		is_item_use_response = (pkt->notify != 0);
+		if (pkt->notify == hb::net::item_count_reply::use_refused) game->on_game()->release_item_use();
 		if (game->m_player->m_item_list[item_index] != 0)
 		{
 			game->m_player->m_item_list[item_index]->m_instance.count = count;
@@ -402,7 +404,7 @@ namespace NetworkMessageHandlers {
 
 		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
-		const std::string item_name = item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name;
+		const std::string item_name = item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name;
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, item_name);
@@ -628,7 +630,7 @@ namespace NetworkMessageHandlers {
 		if (!game->m_player->m_item_list[item_index]) return;
 		const auto amount = static_cast<int>(pkt->amount);
 
-		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name);
+		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name);
 
 		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
@@ -649,8 +651,8 @@ namespace NetworkMessageHandlers {
 
 		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
-		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name, name);
-		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name, name);
+		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name, name);
+		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name, name);
 		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 
@@ -783,7 +785,7 @@ namespace NetworkMessageHandlers {
 		if (!game->m_is_item_equipped[item_index]) return;
 
 		const CItem& item = *game->m_player->m_item_list[item_index];
-		const int bonus = 1 + item.m_instance.enchant_bonus;
+		const int bonus = 1 + item.m_instance.stone_level();
 		switch (item.m_id_num) {
 		case hb::shared::item::ItemId::AngelicPendantSTR: game->m_player->m_angelic_str = bonus; break;
 		case hb::shared::item::ItemId::AngelicPendantDEX: game->m_player->m_angelic_dex = bonus; break;

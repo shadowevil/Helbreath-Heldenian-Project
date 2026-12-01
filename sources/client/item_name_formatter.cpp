@@ -105,11 +105,18 @@ ItemNameInfo item_name_formatter::format(short item_id)
 	return result;
 }
 
+ItemNameInfo item_name_formatter::format(short item_id, int made_plus)
+{
+	hb::shared::item::item_instance_data made;
+	made.set_made_plus(made_plus);
+	return format(item_id, made);
+}
+
 ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::item_instance_data& data)
 {
 	ItemNameInfo result;
 	std::string txt;
-	uint32_t type1, type2, value1, value2, value3;
+	uint32_t type1, type2, value1, value2;
 
 	CItem* cfg = get_config(item_id);
 	if (!cfg || cfg->m_name[0] == '\0')
@@ -214,25 +221,7 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 		}
 	}
 
-	value3 = data.enchant_bonus;
-	if (value3 > 0)
-	{
-		auto plusPos = result.name.rfind('+');
-		if (plusPos != std::string::npos && plusPos + 1 < result.name.size())
-		{
-			try {
-				int existingPlus = std::stoi(result.name.substr(plusPos + 1));
-				value3 += existingPlus;
-				result.name = std::format("{}+{}", result.name.substr(0, plusPos), value3);
-			} catch (...) {
-				result.name += std::format("+{}", value3);
-			}
-		}
-		else
-		{
-			result.name += std::format("+{}", value3);
-		}
-	}
+	if (data.plus_total() > 0) result.name += std::format("+{}", data.plus_total());
 
 	return result;
 }

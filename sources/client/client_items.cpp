@@ -83,6 +83,12 @@ namespace hb::client
 			item->m_set_id = entry.setId;
 			item->m_instance.item_color = static_cast<uint8_t>(entry.itemColor);
 			item->m_display_id = entry.displayId;
+			item->m_plus_max = entry.plusMax;
+			for (int n = 0; n < hb::shared::item::max_made_plus; n++)
+			{
+				const hb::net::PacketItemPlusNumbers& plus = entry.plusNumbers[n];
+				item->m_plus_numbers[n] = { .level = plus.level, .durability = plus.durability, .price = plus.price, .weight = plus.weight };
+			}
 		}
 
 		if (pktHeader->packetIndex == 0) game->m_item_configs_received = 0;

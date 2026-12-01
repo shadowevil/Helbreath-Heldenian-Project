@@ -40,7 +40,7 @@ void DialogBox_RepairAll::on_draw()
 			if (!item) continue;
 			txt = std::format(" - Cost: {}", m_game->m_repair_all[i + m_scroll_offset].price);
 
-			put_string_keep_tail(sX + 30, sY + 45 + i * 15, item_name_formatter::get().format(item->m_id_num).name, txt, hb::client::dialog_text::role::value);
+			put_string_keep_tail(sX + 30, sY + 45 + i * 15, item_name_formatter::get().format(item->m_id_num, item->m_instance.made_plus()).name, txt, hb::client::dialog_text::role::value);
 		}
 	}
 

@@ -539,6 +539,7 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
             	auto pkt = hb::net::make_common_request<hb::net::PacketRequestPurchaseItem>(CommonType::ReqPurchaseItem);
             	pkt.item_id = static_cast<int16_t>(item_id);
             	pkt.quantity = m_quantity;
+            	pkt.made_plus = static_cast<uint8_t>(shop_item->m_instance.made_plus());
             	pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
             	m_game->send_game_packet(pkt);
             }

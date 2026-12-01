@@ -53,12 +53,12 @@ namespace hp_cause = hb::server::action::hp_cause;
 namespace hb::server::player_persistence
 {
 
-/// <summary>Re-applies the Merien stone durability bonus to a loaded non-custom shield or armor, on top of the durability the item already has (config max plus any prefix bonus, as it was when the upgrade ran): one +15% step per upgrade level (enchant_bonus, capped at the upgrade's maximum), each truncated to a short exactly as ItemManager::request_item_upgrade_handler compounds it in-session, and the result clamped to a short. The final max is stored in special_effect_value1, as the upgrade does. Items the upgrade refuses, other kinds, and level 0 are left alone (HH-0310).</summary>
+/// <summary>Re-applies the Merien stone durability bonus to a loaded non-custom shield or armor, on top of the durability the item already has (config max plus any prefix bonus, as it was when the upgrade ran): one +15% step per upgrade level (stone_level, capped at the upgrade's maximum), each truncated to a short exactly as ItemManager::request_item_upgrade_handler compounds it in-session, and the result clamped to a short. The final max is stored in special_effect_value1, as the upgrade does. Items the upgrade refuses, other kinds, and level 0 are left alone (HH-0310).</summary>
 /// <tags>item load, durability, merien upgrade</tags>
 static void restore_merien_upgrade_durability(CItem& item)
 {
 	if (item.m_instance.custom_made) return;
-	const int level = (std::min)(static_cast<int>(item.m_instance.enchant_bonus), ItemManager::merien_max_level);
+	const int level = (std::min)(item.m_instance.stone_level(), ItemManager::merien_max_level);
 	if (level <= 0) return;
 	if (ItemManager::merien_durability_route(item) == 0) return;
 
@@ -85,7 +85,7 @@ void set_custom_made_durability(CItem& item)
 	item.m_instance.special_effect_value1 = static_cast<short>(item.m_durability);
 }
 
-/// <summary>Makes the item a stored row describes; null when the item list has no such id.</summary>
+/// <summary>Makes the item a stored row describes; null when the item list has no such id, or the item cannot be made with the row's +N.</summary>
 /// <tags>item load, character load</tags>
 template <typename Row>
 static std::unique_ptr<CItem> make_loaded_item(CGame& game, const Row& row)
@@ -105,6 +105,9 @@ static std::unique_ptr<CItem> make_loaded_item(CGame& game, const Row& row)
 	item->m_instance.special_effect_value3 = row.spec_effect_value3;
 	item->m_instance.cur_durability = static_cast<short>(row.cur_durability);
 	item->load_attributes_from(row);
+	const CItem& config = *game.m_item_config_list[row.item_id];
+	if (!config.can_be_made(item->m_instance.made_plus())) return nullptr;
+	item->take_numbers(config);
 
 	set_custom_made_durability(*item);
 	game.m_item_manager->adjust_rare_item_value(item.get());
@@ -136,6 +139,20 @@ static std::optional<std::size_t> place_kept_item(std::span<CItem*> slots, std::
 	return free_slot;
 }
 
+/// <summary>Logs a kept row whose item cannot be made with the row's +N; any other reason a row is kept is not named here.</summary>
+/// <tags>item load, kept items, made with</tags>
+template <typename Row>
+static void log_unmakeable_row(const CGame& game, const CClient& client, std::string_view place, const Row& row)
+{
+	if (row.item_id < 0 || row.item_id >= hb::server::config::MaxItemTypes || game.m_item_config_list[row.item_id] == nullptr) return;
+	const CItem& config = *game.m_item_config_list[row.item_id];
+	item_instance_data stored;
+	stored.enchant_bonus = static_cast<uint8_t>(row.enchant_bonus);
+	if (config.can_be_made(stored.made_plus())) return;
+	hb::logger::warn("Character load: '{}' {} item {} is stored as made with +{}, the most it can have is +{}; the row is kept",
+		hb::server::escape_log_text(client.m_char_name), place, row.item_id, stored.made_plus(), static_cast<int>(config.m_plus_max));
+}
+
 /// <summary>Returns the kept items that can be loaded and have room, unequipped; numbers the rest for the next save (HH-0538).</summary>
 /// <tags>item load, kept items, character load</tags>
 static void return_kept_items(CGame& game, int client_h)
@@ -151,6 +168,7 @@ static void return_kept_items(CGame& game, int client_h)
 		if (!known || item != nullptr) // no such item, or no room
 		{
 			row.slot = kept_item_first_slot + static_cast<int>(kept.size());
+			log_unmakeable_row(game, client, "bag", row);
 			kept.push_back(row);
 			continue;
 		}
@@ -159,7 +177,6 @@ static void return_kept_items(CGame& game, int client_h)
 			hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
 		client.m_item_pos_list[*slot].y = static_cast<short>(std::clamp<int>(row.pos_y,
 			hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
-		game.m_item_manager->check_and_convert_plus_weapon_item(client_h, static_cast<int>(*slot));
 	}
 	client.m_kept_items = std::move(kept);
 
@@ -173,6 +190,7 @@ static void return_kept_items(CGame& game, int client_h)
 			if (item == nullptr) continue;
 		}
 		row.slot = kept_item_first_slot + static_cast<int>(kept_bank.size());
+		log_unmakeable_row(game, client, "bank", row);
 		kept_bank.push_back(row);
 	}
 	client.m_kept_bank_items = std::move(kept_bank);
@@ -355,7 +373,6 @@ bool load_player_data_from_db(CGame& game, int client_h)
 			continue;
 		}
 		game.m_client_list[client_h]->m_item_list[row.slot] = item.release();
-		game.m_item_manager->check_and_convert_plus_weapon_item(client_h, row.slot);
 	}
 
 	std::vector<bank_item_row> bankItems;

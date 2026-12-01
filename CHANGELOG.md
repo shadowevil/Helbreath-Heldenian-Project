@@ -754,3 +754,8 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Items: the Hair Color Potion steps through the 16 hair colours again, as 2.20 and 3.82 (HH-0459).
 - Client: an item dropped, sold, given, broken or taken off by the server leaves no worn position naming it, so equipping another no longer crashes, and a lost angelic pendant's bonus goes with it (HH-0599).
 - Combat: a weapon swap asked for during a swing waits for the swing's end and then happens at once, and the next attack uses the new weapon's type and speed (HH-0597, d-134).
+- Items: an item or scroll whose use would do nothing stays in the bag, and the player is told; a fizzled scroll is still used up (HH-0511, d-131).
+- Items: the +N an item is made with belongs to the item itself, in place of a separate item for each +N; it counts toward the stone chance, the risk and the limit of 7, and adds no magic damage. Flameberge +3 needs level 80, and the second Golden Axe (292) is now the Golden Axe (74) (HH-0550, d-117, d-132).
+- Commands: createitem and giveitem take an optional +N (HH-0550).
+- Server: a stored item with a +N above its limit is kept and the log names the reason (HH-0550).
+- Network: protocol version 7; client and server must both be rebuilt (HH-0511, HH-0550).

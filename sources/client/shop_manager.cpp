@@ -75,8 +75,8 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 	}
 
 	uint16_t itemCount = resp->itemCount;
-	// itemCount int16 ids follow the header: a message too short for them is ignored (HH-0211).
-	if (msg_size < sizeof(hb::net::PacketShopResponseHeader) + std::size_t{itemCount} * sizeof(int16_t)) {
+	// itemCount PacketShopItem follow the header: a message too short for them is ignored (HH-0211).
+	if (msg_size < sizeof(hb::net::PacketShopResponseHeader) + std::size_t{itemCount} * sizeof(hb::net::PacketShopItem)) {
 		return;
 	}
 
@@ -88,13 +88,13 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		m_item_list[i].reset();
 	}
 
-	const int16_t* itemIds = reinterpret_cast<const int16_t*>(data + sizeof(hb::net::PacketShopResponseHeader));
+	const auto* sold = reinterpret_cast<const hb::net::PacketShopItem*>(data + sizeof(hb::net::PacketShopResponseHeader));
 
 	int shopIndex = 0;
 	int skippedCount = 0;
 	int notFoundCount = 0;
 	for (uint16_t i = 0; i < itemCount && shopIndex < game_limits::max_menu_items; i++) {
-		int16_t itemId = itemIds[i];
+		int16_t itemId = sold[i].item_id;
 		if (itemId <= 0 || itemId >= 5000) {
 			skippedCount++;
 			continue;
@@ -127,6 +127,8 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		item->m_special_effect = config->m_special_effect;
 		item->m_swing_speed = config->m_swing_speed;
 		item->m_display_id = config->m_display_id;
+		item->m_instance.set_made_plus(sold[i].made_plus);
+		item->take_numbers(*config);
 
 		shopIndex++;
 	}

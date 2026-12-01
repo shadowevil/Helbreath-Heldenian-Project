@@ -2701,13 +2701,14 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 		if (hb::server::random_util::dice(1, 10000) <= primaryChance) {
 			int min_count = 1;
 			int max_count = 1;
-			int item_id = roll_drop_table_item(table, 1, min_count, max_count);
+			int made_plus = 0;
+			int item_id = roll_drop_table_item(table, 1, min_count, max_count, made_plus);
 			if (item_id != 0) {
 				if (item_id == 90) {
 					min_count = static_cast<int>(m_npc_list[npc_h]->m_gold_dice_min);
 					max_count = static_cast<int>(m_npc_list[npc_h]->m_gold_dice_max);
 				}
-				spawn_npc_drop_item(npc_h, item_id, min_count, max_count);
+				spawn_npc_drop_item(npc_h, item_id, min_count, max_count, made_plus);
 			}
 		}
 	}
@@ -2728,19 +2729,20 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 		if (hb::server::random_util::dice(1, 10000) <= static_cast<uint32_t>(effectiveSecondary)) {
 			int min_count = 1;
 			int max_count = 1;
-			int item_id = roll_drop_table_item(table, 2, min_count, max_count);
+			int made_plus = 0;
+			int item_id = roll_drop_table_item(table, 2, min_count, max_count, made_plus);
 			if (item_id != 0) {
 				if (item_id == 90) {
 					min_count = static_cast<int>(m_npc_list[npc_h]->m_gold_dice_min);
 					max_count = static_cast<int>(m_npc_list[npc_h]->m_gold_dice_max);
 				}
-				spawn_npc_drop_item(npc_h, item_id, min_count, max_count);
+				spawn_npc_drop_item(npc_h, item_id, min_count, max_count, made_plus);
 			}
 		}
 	}
 }
 
-int CEntityManager::roll_drop_table_item(const DropTable* table, int tier, int& outMinCount, int& outMaxCount) const
+int CEntityManager::roll_drop_table_item(const DropTable* table, int tier, int& outMinCount, int& outMaxCount, int& out_made_plus) const
 {
 	if (table == nullptr) return 0;
 	if (tier < 1 || tier > 2) return 0;
@@ -2753,13 +2755,14 @@ int CEntityManager::roll_drop_table_item(const DropTable* table, int tier, int& 
 		if (roll <= cumulative) {
 			outMinCount = entry.min_count;
 			outMaxCount = entry.max_count;
+			out_made_plus = entry.made_plus;
 			return entry.item_id;
 		}
 	}
 	return 0;
 }
 
-bool CEntityManager::spawn_npc_drop_item(int npc_h, int item_id, int min_count, int max_count)
+bool CEntityManager::spawn_npc_drop_item(int npc_h, int item_id, int min_count, int max_count, int made_plus)
 {
 	if (item_id <= 0) return false;
 	if (m_npc_list[npc_h] == nullptr) return false;
@@ -2768,7 +2771,7 @@ bool CEntityManager::spawn_npc_drop_item(int npc_h, int item_id, int min_count, 
 	if (max_count < min_count) max_count = min_count;
 
 	CItem* item = new CItem;
-	if (m_game->m_item_manager->init_item_attr(item, item_id) == false) {
+	if (m_game->m_item_manager->init_item_attr(item, item_id, made_plus) == false) {
 		delete item;
 		return false;
 	}

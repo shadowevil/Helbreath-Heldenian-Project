@@ -93,7 +93,7 @@ void FishingManager::send_event_fish_mode(int client_h, const CItem& fish_item)
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = Notify::EventFishMode;
 	pkt.price = static_cast<uint16_t>(fish_item.m_sell_price / 2);
-	hb::server::db::copy_text(pkt.name, hb::server::wire_text(fish_item.m_name));
+	hb::server::db::copy_text(pkt.name, fish_item.made_name());
 	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
@@ -318,6 +318,7 @@ void FishingManager::fish_generator()
 			if (item == 0) break;
 
 			int item_id = 0; // a roll that names no item makes no catch
+			int made_plus = 0;
 			int difficulty = 0;
 			switch (hb::server::random_util::dice(1, 9)) {
 			case 1:   item_id = 570; difficulty = hb::server::random_util::dice(1, 10) + 20; break; // Red Carp
@@ -344,31 +345,38 @@ void FishingManager::fish_generator()
 					break;
 
 				case 20:
-					// 2.20's Dagger +2 (item 5) has no row: nothing is caught until that is settled (HH-0534)
+					item_id = 1; // Dagger+2
+					made_plus = 2;
+					difficulty = hb::server::random_util::dice(5, 4) + 30;
 					break;
 
 				case 30:
-					item_id = 19; // Long Sword +2
+					item_id = 17; // Long Sword+2
+					made_plus = 2;
 					difficulty = hb::server::random_util::dice(5, 4) + 40;
 					break;
 
 				case 40:
-					item_id = 27; // Scimitar +2
+					item_id = 25; // Scimitar+2
+					made_plus = 2;
 					difficulty = hb::server::random_util::dice(5, 4) + 50;
 					break;
 
 				case 50:
-					item_id = 36; // Rapier +2
+					item_id = 34; // Rapier+2
+					made_plus = 2;
 					difficulty = hb::server::random_util::dice(5, 4) + 60;
 					break;
 
 				case 60:
-					item_id = 56; // Flameberge +2
+					item_id = 54; // Flameberge+2
+					made_plus = 2;
 					difficulty = hb::server::random_util::dice(5, 4) + 60;
 					break;
 
 				case 70:
-					item_id = 73; // War Axe +2
+					item_id = 71; // War Axe+2
+					made_plus = 2;
 					difficulty = hb::server::random_util::dice(5, 4) + 50;
 					break;
 
@@ -386,7 +394,7 @@ void FishingManager::fish_generator()
 			}
 			last_time = (60000 * 10) + (hb::server::random_util::dice(1, 3) - 1) * (60000 * 10);
 
-			if (item_id != 0 && m_game->m_item_manager->init_item_attr(item, item_id)) {
+			if (item_id != 0 && m_game->m_item_manager->init_item_attr(item, item_id, made_plus)) {
 				ret = create_fish(i, tX, tY, 1, item, difficulty, last_time);
 			}
 			else {

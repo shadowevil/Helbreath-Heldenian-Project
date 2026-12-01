@@ -27,10 +27,10 @@ namespace hb::client
 	inline int max_durability(const CItem& config, const hb::shared::item::item_instance_data& instance, const uint8_t* prefix_multiplier)
 	{
 		const bool carried = instance.special_effect_value1 > 0;
-		if (carried && !instance.custom_made && instance.enchant_bonus > 0 && takes_merien_durability(config))
+		if (carried && !instance.custom_made && instance.stone_level() > 0 && takes_merien_durability(config))
 			return instance.special_effect_value1;
 
-		int durability = (carried && instance.custom_made) ? instance.special_effect_value1 : config.m_durability;
+		int durability = (carried && instance.custom_made) ? instance.special_effect_value1 : config.numbers(instance.made_plus()).durability;
 		if (instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Strong)
 			|| instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Ancient))
 		{
