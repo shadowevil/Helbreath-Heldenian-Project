@@ -1,0 +1,21 @@
+{
+  "id": "HH-0555",
+  "summary": "Five items have gender requirement 30",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-01T01:21:14Z",
+  "updated": "2026-12-01T01:21:14Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Five rows of items.data.sql have gender_requirement 30 (by query, HH-0462 editor, 2026-11-30); the field means 0 any, 1 man, 2 woman. None is in a shop or marked (M)/(W). Probably a shifted column.\n\n**Done when:** the five rows hold the value 3.82 has and no server or client test reads 30 as a gender; reviewed.\n\nSource: HH-0462, 2026-11-30.\n"
+}

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:52Z",
-  "updated": "2026-12-01T00:00:59Z",
+  "updated": "2026-12-01T01:20:38Z",
   "links": {
     "commits": [],
     "files": [],
@@ -36,6 +36,11 @@
       "author": "client",
       "at": "2026-12-01T00:00:59Z",
       "body": "S11 and S35 edited (guard 364710de, not committed): commander hover cost 5000 -> 1500 twice; city hall play mode click `> 100` -> `>= 100`.\n\nCorrection to my last comment on S35: the originals differ. At level 100 exactly 2.20's server allows it (`m_iLevel > DEF_LIMITHUNTERLEVEL`, 100, refuses) and its client's click too (`> 100`), but draws the link disabled (`< 100`). 3.82's server refuses at 100 (`m_iLevel < 100 || civil` passes). Ours is 3.82's, an update of a 2.20 mechanism (d-055), so the client follows it. S28, S21 and the shop gender still wait."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-01T01:20:38Z",
+      "body": "S21 and the shop gender rule are edited (dialog_box_shop.cpp, guard f44bc4ad, not committed): the selector stops at the free pack slots for stacks too, as Buy and 2.20 and 3.82 (`50 - _iGetTotalItemNum()`); the warning reads m_gender_requirement. In the data every (M) item has 1 and every (W) item 2, 50 of them in shops, so nothing changes on screen.\n\nS28 is staged, not applied (one shared CItem::required_strength for the server's two tests, the client's equip test and the shop): dependencies/shared/item/item.h and server/item_manager.cpp are not the client wing's, inventory_manager.cpp is frozen."
     }
   ]
 }

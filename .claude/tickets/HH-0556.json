@@ -1,0 +1,22 @@
+{
+  "id": "HH-0556",
+  "summary": "Weights above 65,535 wrap: 50 items are far too light",
+  "status": "user_review",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T01:22:54Z",
+  "updated": "2026-12-01T01:22:54Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Item weights above 65,535 wrap around: `world_loaders.cpp:82` casts to uint16_t, `m_weight` (item.h:141) and `PacketItemConfigEntry` (packet_item_config.h:32) are uint16_t. 50 equippable items are affected (counted on items.data.sql, HH-0462 review, 2026-11-30): Plate Mail 100,000 loads as 34,464 and needs STR 35 instead of 100; Giant Sword 130,000 -> 64,464 (65 instead of 130); Horned Helm 160,000 -> 28,928 (29 instead of 160); The Devastator 200,000 -> 3,392 (4 instead of 200). Equip test and carry load use the wrapped value; client and shop agree since they get the same value.\n\nCause: our weights are ten times the originals' (3.82 Item.cfg: PlateMail 10000, GiantSword 13000, HornedHelm 16000), so they passed the 16-bit limit the originals never reached.\n\nFix: 32-bit weight on both sides; the wire field grows, so it joins protocol 7 (user). Existing characters may no longer carry or equip these items after the fix.\n\n**Done when:** the 50 items need the strength their data says on server, client and shop; carry load counts them in full; both platforms; reviewed; seen live.\n\nSource: HH-0462 review, 2026-11-30.\n"
+}
