@@ -1,0 +1,24 @@
+{
+  "id": "HH-0602",
+  "summary": "A refused equip leaves the client without its weapon, and a dash then logs the player out",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-12-01T16:17:11Z",
+  "updated": "2026-12-01T16:17:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0594"
+    ]
+  },
+  "body": "Some equip requests are refused by the server without the old weapon coming off (level, gender, durability). The client has already taken the old weapon off and shows the new one, so a dash sent at once is judged by the old weapon's class; an honest player without that mastery is logged out for a fullswing hack (d-100). By reading, by the HH-0594 editor, 2026-12-01; not reproduced. The HH-0599 reviewer noted the same cause: the client keeps the position and bonus of a silently refused equip. Older than both tickets.\n\nNot known: which refusals tell the client, and whether the client's own checks already stop each case.\n\n**Done when:** the client and the server agree on what is worn after every refused equip, or the dash test cannot log out on the difference; tested; reviewed.\n\nSource: HH-0594 report, 2026-12-01.\n"
+}

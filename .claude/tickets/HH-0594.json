@@ -1,7 +1,7 @@
 {
   "id": "HH-0594",
   "summary": "Taking a weapon off keeps the old weapon skill, and a pendant keeps the old swing delay",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T12:37:22Z",
-  "updated": "2026-12-01T15:50:47Z",
+  "updated": "2026-12-01T16:17:12Z",
   "links": {
     "commits": [],
     "files": [],
