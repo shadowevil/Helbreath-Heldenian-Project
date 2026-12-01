@@ -38,7 +38,7 @@ An **immune** body has no summons, is hunted by nothing, and neither regenerates
 
 **4. The one predicate, `is_untouchable`** (an immune body, or anyone while the server stops).
 - **HP has one door**: only `action/health.cpp` writes a player's `m_hp` (measured). A loss there does nothing and emits no hit. `client_killed_handler` returns at once, as some callers kill without asking for HP.
-- **Effects**: every harmful one passes `check_resisting_magic`, `_ice` or `_poison_success`, which resist for the untouchable; weapon paralysis, Inhibition and Polymorph are guarded directly. **Sites that end or reschedule one** (walked twice): Cancellation, the poison cure, detect invisibility (spell, NPC spell, detector), fields and the crusade meteor are guarded. Buffs and heals are not blocked. A later site that skips the resist roll is not covered.
+- **Effects**: every harmful one passes `check_resisting_magic`, `_ice` or `_poison_success`, which resist for the untouchable; weapon paralysis, Inhibition and Polymorph are guarded directly. **Sites that end or reschedule one** (walked twice): Cancellation, the poison cure, detect invisibility (spell, NPC spell, detector), fields and the crusade meteor are guarded. Since S5 (staged) it takes no buff, heal, summon, party request or shared credit either. A later site that skips the resist roll is not covered.
 - **Commands** made for GMs but opened below GM level do nothing while the server stops: none moves or heals.
 - **The rest** (wear, SP and MP drains, knockback, the attacker's gains): the GM-mode target tests become the predicate.
 
