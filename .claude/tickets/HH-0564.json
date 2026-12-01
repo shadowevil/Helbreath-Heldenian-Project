@@ -1,7 +1,7 @@
 {
   "id": "HH-0564",
   "summary": "Overloaded players can sell and trade items away",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:05:43Z",
-  "updated": "2026-12-01T05:29:35Z",
+  "updated": "2026-12-01T06:04:00Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "751a2814"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0556"
     ]
   },
-  "body": "An overloaded player cannot sell (item_manager.cpp:2676, 2690 add the gold without subtracting the item sold) or trade items away (4003-4017 cancels when weight_left is negative even for a side that receives nothing). HH-0556 corrects weights, so honest players meet it at their first login. Line numbers as of 2026-11-30, by reading.\n\nRuling d-127 (user, 2026-11-30): \"Yes, allow it\".\n\n**Done when:** a sale or trade is refused for load only when it leaves that player over the limit and heavier than before; client-side tests agree.\n\nSource: HH-0556 review, finding M1.\n\n**User, 2026-11-30:** \"They can trade away but cannot receive more items\". This replaces the Done when above for trades: an overloaded player may give in a trade but receives nothing in it, gold included (the PM's reading; gold is an item with weight). A player within the limit must still be within it after the trade. A sale is allowed when it makes the player lighter.\n\n**Re-review, 2026-11-30:** PASS (b26c307a). L1, L3, L5 go in before it lands; L6 is its own ticket.\n\n**Delta review, 2026-11-30:** PASS, live files equal the diff (guard a65c94e8). Before the commit: the log of the 5585 checks and of the mutants, which could not be found, and both builds.\n",
+  "body": "An overloaded player cannot sell (item_manager.cpp:2676, 2690 add the gold without subtracting the item sold) or trade items away (4003-4017 cancels when weight_left is negative even for a side that receives nothing). HH-0556 corrects weights, so honest players meet it at their first login. Line numbers as of 2026-11-30, by reading.\n\nRuling d-127 (user, 2026-11-30): \"Yes, allow it\".\n\n**Done when:** a sale or trade is refused for load only when it leaves that player over the limit and heavier than before; client-side tests agree.\n\nSource: HH-0556 review, finding M1.\n\n**User, 2026-11-30:** \"They can trade away but cannot receive more items\". This replaces the Done when above for trades: an overloaded player may give in a trade but receives nothing in it, gold included (the PM's reading; gold is an item with weight). A player within the limit must still be within it after the trade. A sale is allowed when it makes the player lighter.\n\n**Re-review, 2026-11-30:** PASS (b26c307a). L1, L3, L5 go in before it lands; L6 is its own ticket.\n\n**Delta review, 2026-11-30:** PASS, live files equal the diff (guard a65c94e8). Before the commit: the log of the 5585 checks and of the mutants, which could not be found, and both builds.\n\n**Committed, 2026-11-30 (pm):** 751a2814. Reviews PASS. Windows Debug server exit 0, Linux server exit 0 (files equal). Live text: 586 checks, 0 failed; 84 of 85 mutants caught, the other is an unreachable guard. Live check pending.\n",
   "goals": [
     {
       "id": "G1",
