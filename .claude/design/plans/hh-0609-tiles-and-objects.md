@@ -1,109 +1,81 @@
 # HH-0609: map tiles and objects as sheets
 
-*Cohesive; one topic of `hh-0609-asset-layout.md`. Draft 1, 2026-12-01. Nothing here is decided beyond the quote.*
-
-User, 2026-12-01: "Ideally all of the map tiles need to converge into multiple sheet of tiles all using a manifest to reference the necessary map file information. While objects get their own set of sheets using an object.json manifest"; "Possibly reducing the number of files and increasing the support."
+*Cohesive; one topic of `hh-0609-asset-layout.md`. Draft 2, 2026-12-01, after the user's rulings (d-141). The trial tree is `staged/client/sprites_trial/` (untracked; the client does not read it).*
 
 ## Contents
 
 - What is there (measured)
-- Trial packing (measured)
-- Proposal: files, tile.json, object.json
+- The trial tree
+- Formats
+- Shadows
 - What it supports that today's code cannot
-- Proof that nothing moved
+- Tool and proof
 - Open for the user
 
-## What is there (measured over all 79 maps, `.claude/scratch/pm/tiles_measure.py`)
+## What is there (measured over all 79 maps)
 
-- 520 PNG files, 81.4 MB, 44 manifests in `tiles/` and `objects/`; 454 numbered sheets, most 640x480.
-- A map cell is 10 bytes: tile sheet and frame, object sheet and frame (four int16), and flags.
-- **Tiles:** 43,581 different tiles are used, from 258 sheets. Every one is 32x32, fully opaque, pivot 0,0. 42,652 are different pictures; 929 are repeats (2%). No reference is missing.
-- **Objects:** 1,504 different references, 1,467 of them with a picture, from 113 sheets, in 695 sizes and 723 pivots; 42 opaque, 1,425 cut out, none soft-edged. 37 references (48 cells) name a frame that is absent or empty: drawn as nothing today.
-- The folders hold 88,079 frames; the maps use 45,085. 22 loaded sheets are used by no map. Sheet 238 is loaded twice (objects5, then objects6 over it). Sheet 1 is the only one used both as tile and as object.
-- The holiday set is 16 more sheets, 4,800 frames, swapped in by number (+10000).
+- 520 PNG files, 81.4 MB, 44 manifests; 454 numbered sheets, 88,079 frames. A map cell holds (tile sheet, frame) and (object sheet, frame).
+- **Tiles:** 43,581 used, every one 32x32, opaque, pivot 0,0. 929 are exact copies of another.
+- **Rooms:** 23 maps are interiors with a black surround. They show 8 different pictures (the 6 warehouse maps are one picture, and so on). Their 6,442 tiles are used by no other map, and neither are any of the holiday tiles: the holiday set is four of these rooms.
+- **Objects:** 1,467 used, 1,450 different pictures. 37 references (48 cells) point at an absent or empty frame and draw nothing.
+- **Unused:** 41,319 frames: 28,935 are copies of kept art, 4,285 blank, 2,149 copies of each other, 5,950 real art. 26 sheets are wholly unused; some files are loaded into no slot at all.
 
-## Trial packing (measured; pictures in `build/tiles_trial/`, 1 px of edge repeated around each tile)
-
-| | Files | MB on disk | Sheets a map needs, max / mean | Texture MB per map, max / mean |
-|---|---|---|---|---|
-| Tiles today | 258 of 520 | - | 51 / 11.2 | 63 / 14 |
-| Used tiles, 2048 | 13 | 80.5 | 7 / 2.3 | 117 / 38 |
-| Used tiles, 4096 | 4 | - | 3 / 1.4 | 201 / 93 |
-| All tiles, 2048 | 23 | - | 10 / 2.8 | 168 / 46 |
-| Objects, 2048 | 4 | 14.5 | 4 / 1.6 | - |
-
-- 520 files become 17 sheets plus two manifests (19 or so with the holiday set).
-- The cost is texture memory: a large sheet is loaded whole. 2048 stays well under the 512 MB budget (`sprite_residency.h`); 4096 gains nine files and triples the memory of a small map. **2048 is recommended.**
-- Fewer sheets mean fewer texture switches while drawing. Not measured: frame time, load time and the hitch of decoding a 2048 PNG in play (about 12 to 20 times today's sheet), which has to be loaded behind the map-entry fade or off the game thread.
-- Not tried: grouping by terrain, which should lower the sheets per map; grouping by map use did not (8 / 3.0).
-
-## Proposal
+## The trial tree
 
 ```
-assets/world/
-  manifest.json
-  tiles/   tile.json    tiles_00.png .. tiles_12.png
-  objects/ object.json  objects_00.png .. objects_03.png
+sprites_trial/
+  manifest.json                          master: pack, sub-manifest, hash
+  world/manifest.json                    files, sizes, hashes of the three parts
+  world/tiles/    tile.json   tiles_00..10.png          36,210 tiles, 75.0 MB, 11 sheets of 2048x2048 (the last one short)
+  world/rooms/    room.json   8 rooms, 4 with _holiday   13.0 MB
+  world/objects/  object.json object.shadow.json objects_00..03.png   1,467 objects, 14.2 MB
+  archive/                               unused tiles (2 sheets), unused objects, baked tree shadows, unused.json
+  _dev/usage.json                        which map uses what: comment data, never shipped
 ```
 
-**Tiles** are addressed by one tile id. The map files are not changed: `tile.json` says where each old number pair lies, by range, because old frames stay in order:
+27 pictures and 6 manifests in place of 520 and 44. A map outside the rooms needs 2.2 tile sheets on average, 5 at most.
 
-```json
-{ "format": 1, "tile_size": 32, "padding": 1, "sheet_size": 2048, "columns": 60,
-  "sheets": ["tiles_00.png", "tiles_01.png"],
-  "sets": [ { "name": "maptiles1_00", "map_sheet": 0, "frames": [0, 299], "first_tile": 0 } ],
-  "terrain": { "grass": { "step_sound": "audio.character.step_grass" }, "water": {} },
-  "tiles": { "terrain:water": [[8120, 8183]] },
-  "variants": { "holiday": [ { "from": [1200, 1499], "to": 43600 } ] } }
-```
+**Verified:** `trial_verify2.py` reads only the trial files and resolves all 43,581 tile and 1,504 object references of the 79 maps (3,122,376 cells) by number alone, normal and holiday, against the shipped art byte for byte, pivots, stand-ins and shadow list included: no difference, exit 0; 8 of 8 deliberate faults caught. Not verified: anything in the client.
 
-- About 258 `sets` rows replace 43,581 references. Repeats are kept: removing 2% would break the ranges.
-- Where it lies follows from the id: sheet = id / 3600, row and column from the rest. No frame table at all.
+## Formats
 
-**Objects** have names, real footprints and behaviour; `object.json` has one row per object:
+- `tile.json`: `ids` gives, per map sheet number, runs `[first frame, count, first tile id]` (4,035 runs). Sheet, row and column follow from the id. Deduplication and the gaps of unused tiles make the runs; without them it would be one row per sheet.
+- `room.json`: a room is a tile sheet whose layout **is** the picture: `columns`, `rows`, the same `ids` runs, and a `variants.holiday` picture of the same layout. A map draws a room by its ordinary tile numbers, so neither the room nor the manifest knows any map, and the map files stay unchanged.
+- `object.json`: one row per object: `id` (the map file's pair), kind, sheet, rect, pivot, and behaviour (`low_detail`, `fade_over_player`, `min_detail`, `lights`). Names are generated (kind, sheet, frame) until given.
+- No manifest holds a map name (checked by search).
 
-```json
-{ "format": 1, "sheets": ["objects_00.png"],
-  "objects": { "tree_oak_1": { "map": [104, 3], "sheet": 1, "rect": [2, 2, 118, 160], "pivot": [-43, -129],
-    "kind": "tree", "shadow": "tree_oak_1_shadow", "low_detail": "tree_low_1", "fade_over_player": true },
-    "lamp_post_2": { "map": [370, 9], "sheet": 0, "rect": [], "pivot": [],
-    "lights": [ { "effect": "ms_crusade_casting", "at": [0, -32], "when": "night", "every_ms": 400 } ] } } }
-```
+## Shadows
 
-- Names: proposed by us from a contact sheet, corrected by the user; 1,467 is a lot, so a set name and a number is enough to start (`house_wood_017`), and real names where behaviour hangs on it.
-- Buildings are cut in vertical slices in the old art (seen in the trial). They stay slices at first; a `group` field can name the building they form.
+Today (read): the client projects the object's own picture (a third of its height, one pixel left per row) for sheets 200, 223 and 224, with six frames of 224 left out. Trees do not: they draw a baked black silhouette, sheet + 50. Nothing else has a drawn shadow; some pictures may have one painted in (not checked).
+
+- `object.shadow.json` lists the 113 objects that cast one: 71 `standard`, 42 `tree`; an object not listed casts none.
+- **Can the trees be projected?** Yes: fitted values (height 0.37 to 0.53, skew -0.26 to -0.83 per row) reproduce the baked silhouettes closely by eye; today's standard projection does not. Overlap with the baked pixels: standard 0.38 on average, fitted 0.77, worst 0.42 on thin branches, where a pixel's shift counts as a miss. Picture: `build/tiles_trial/shadows.png` (baked, standard, fitted).
+- Each tree row carries its fitted values; one common pair for all trees is (0.432, -0.60). The 42 baked pictures go to the archive.
+- The draw rule gains height, skew and offset; alpha stays day 140, night 70. How a baked shadow blends today has to be matched in the client.
 
 ## What it supports that today's code cannot
 
-| Rule | Today, by number in code (read) | Then |
+| Rule | Today, by number in code | Then |
 |---|---|---|
-| Trees, their shadows and low-detail stand-ins | 100..199, +50, four constants (`tile_spr.h`) | `kind`, `shadow`, `low_detail` |
-| Night lights and casting effects | sheets 370, 374, 376, 378, 382, 429 with frame numbers (`screen_on_game_draw_objects.cpp:378-408`) | `lights` |
-| Shadow before the picture | sheets 200, 223, 224, a list of monsters | `shadow_pass`, `shadow_when` |
-| Not drawn | sheets 6 and 9 | `hidden` |
+| Trees and their stand-ins | 100..199, four constants | `kind`, `low_detail` |
+| Night lights | sheets 223, 370 to 382, 429 with frames and offsets | `lights` |
+| Shadows | sheets and a list of monster ids compared with frames | `object.shadow.json` |
+| Hidden at low detail | sheets 6 and 9 | `min_detail` |
 | Holiday art | +10000 | `variants`, any season |
-| Footsteps, terrain | none | `terrain` |
-| HD tiles or objects | none | `scale` per sheet, as for the interface |
-| New tiles | a new sheet, a code line, a free number range | a row and a picture; the tool packs |
+| Terrain, footsteps | none | `terrain` (room kept, empty) |
+| HD art | none | `scale` per file |
+| New art | a sheet, a code line, a free number range | a row and a picture |
 
-Walkability stays in the map file: it is the server's.
+## Tool and proof
 
-## Tool
+`world_sheets.py` packs sources and fills rects; adding art never moves an existing id. The check reads the maps itself, so it needs no map data in a manifest, and fails on a reference without a place, a place without a reference, a copy, a stray file or a stale hash. `_dev/usage.json` is written for people. Deploy skips `_dev` and `archive`; the real move archives the original files byte for byte under `working/archive`.
 
-`sources/build_tools/world_sheets.py` packs `working`-side sources (one PNG per set or object) into sheets and fills rects; people edit names and behaviour, and a re-run keeps them. Adding art never moves an existing tile id. It checks every reference of all 79 maps and fails on a missing one; the 37 known empty ones are listed by hand, each with its map and cell.
-
-## Proof that nothing moved
-
-1. Every one of the 45,085 references, decoded through the new manifests, equals the old crop byte for byte, pivot included.
-2. Every map drawn whole by the old and the new path, offscreen, compared pixel by pixel (79 maps, day).
-3. The client looked at in six maps, with trees over the player, night lights and the holiday set.
-4. Memory, load time and frame time before and after.
+Before the cutover: every map drawn whole the old and the new way, pixel by pixel; memory, load and frame time before and after (a 2048 PNG decodes 12 to 20 times longer than today's sheet, so it loads behind the map-entry fade or off the game thread); the client looked at.
 
 ## Open for the user
 
-1. Sheet size 2048 (recommended) or 4096?
-2. Tiles no map uses (about 38,000 of 81,300): archived out of the client (recommended), or kept for new maps? Kept means 23 sheets.
-3. Map files stay as they are, with old pairs translated at load (recommended), or are rewritten to tile and object ids later?
-4. Terrain kinds and footstep sounds now, or only the room for them (recommended)?
-5. The 48 cells with an empty object: cleared in the maps, or left and listed (recommended)?
-6. Names: a file name per manifest as you said: `tile.json` and `object.json`.
+1. Sheet size 2048 (recommended; the trial) or 4096.
+2. Tree shadows: each tree's own fitted values (recommended, closest to today) or one common pair.
+3. Painted-in text in the holiday rooms: the blacksmith's wall carries an advertisement with a price ("EXP Slates ... only $13.95") and "Happy Holidays" (d-140: no baked text). Cleaned by you, or left?
+4. The 48 cells with an empty object: left and listed in `_dev` (recommended), or cleared in the map files.
+5. Object names: generated now, real names by you as they matter (recommended).
