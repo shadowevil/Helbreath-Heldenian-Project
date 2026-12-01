@@ -11,7 +11,8 @@
 Sidecars are under `.claude/docs/decisions/`. Each line: path, ids, what it covers; read it before touching that area.
 
 - `decisions/versioning-and-database.md` - d-001, d-002, d-008, d-017, d-018, d-019, d-020: Versioning, build proof and databases. SDL versioning, build proof, login clock-skew and game-port gate, operator-state tables. Before version, login-proof or `build_databases.py` work.
-- `decisions/build-layout.md` - d-003, d-004, d-005, d-006, d-007, d-128, d-141: Build layout, deploy and generated files. sources/bin/build/staged/game layout, deploy, generated client and server configs. Before moving build output, editing under `game/` or changing deploy.
+- `decisions/build-layout.md` - d-003, d-004, d-005, d-006, d-007, d-128: Build layout, deploy and generated files. sources/bin/build/staged/game layout, deploy, generated client and server configs. Before moving build output, editing under `game/` or changing deploy.
+- `decisions/asset-layout.md` - d-141: the asset layout: master manifest, packs, names, archive. Before adding, moving or naming an asset.
 - `decisions/naming-and-phase-r.md` - d-009, d-010, d-013, d-021, d-080, d-081, d-089, d-090, d-091, d-092, d-095: Naming, comments, strings, code layout and the Phase R rename. snake_case files, Phase R rename scripts and naming choices, W7 hook, comment style, wire-struct names. Before naming, renaming, bulk-scripting or writing comments.
 - `decisions/docs-and-claude-md.md` - d-011, d-012, d-016, d-026: Docs standard and CLAUDE.md size. docs standard, tools location, CLAUDE.md and 10 KB doc limits. Before adding, splitting or growing a doc.
 - `decisions/git-tickets-workflow.md` - d-014, d-015, d-022, d-023, d-025, d-030, d-051, d-130: Git, tickets and how agents work. git rules, Original-Helbreath source of truth, tickets, servers run by the coordinator only. Before git, tickets or any brief needing a server.
