@@ -1,7 +1,7 @@
 {
   "id": "HH-0447",
   "summary": "Majestic stat change heals fully and runs while dead",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:44Z",
-  "updated": "2026-12-01T10:22:49Z",
+  "updated": "2026-12-01T10:30:34Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,15 +30,15 @@
         {
           "id": "S1",
           "title": "Compare with the originals and implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T10:22:49Z",
-          "done": null
+          "done": "2026-12-01T10:30:33Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T10:30:33Z",
           "done": null
         },
         {
