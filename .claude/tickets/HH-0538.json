@@ -1,7 +1,7 @@
 {
   "id": "HH-0538",
   "summary": "A stored item whose id is unknown is deleted at the next save",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:24:34Z",
-  "updated": "2026-12-01T04:02:21Z",
+  "updated": "2026-12-01T04:54:30Z",
   "links": {
     "commits": [
       "23ec1908"
@@ -25,7 +25,7 @@
       "HH-0505"
     ]
   },
-  "body": "A stored item id with no item config is logged and skipped at load, then deleted at the next save, in the bag and the bank (by reading, HH-0533 plan, 2026-11-30). An old backup, a wrong seed or a removed row destroys players' items.\n\n**Done when:** an unknown id survives load and save unchanged (the raw row kept and written back) or the login is refused with nothing written; bag and bank, slot and equip positions included; both platforms, reviewed, tested with a seed that lacks an id.\n\nSource: HH-0533 plan, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** 23ec1908. Review PASS. Windows Debug exit 0, Linux server and client exit 0 (files equal). Live check pending.\n",
+  "body": "A stored item id with no item config is logged and skipped at load, then deleted at the next save, in the bag and the bank (by reading, HH-0533 plan, 2026-11-30). An old backup, a wrong seed or a removed row destroys players' items.\n\n**Done when:** an unknown id survives load and save unchanged (the raw row kept and written back) or the login is refused with nothing written; bag and bank, slot and equip positions included; both platforms, reviewed, tested with a seed that lacks an id.\n\nSource: HH-0533 plan, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** 23ec1908. Review PASS. Windows Debug exit 0, Linux server and client exit 0 (files equal). Live check pending.\n\n**Live check, 2026-11-30:** unknown id 60000 stayed at slot 100000 in bag and bank; the server warns. Closed.\n",
   "comments": [
     {
       "author": "server",
@@ -42,7 +42,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -68,9 +68,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T04:54:29Z",
+          "done": "2026-12-01T04:54:30Z"
         }
       ]
     }

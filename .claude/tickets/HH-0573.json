@@ -1,0 +1,21 @@
+{
+  "id": "HH-0573",
+  "summary": "Tester tools: Add 100 majestics has no effect, stored majestic points reset, /spawn 4 unreliable",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T04:54:33Z",
+  "updated": "2026-12-01T04:54:33Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Tester, live, 2026-11-30: the tester menu row Add 100 majestics did nothing; gizon_item_upgrade_left set to 200 in player.db was 0 after the first session of Tz4423; `/spawn 4` sometimes gave nothing, sometimes an Orc or Snake that despawned quickly. Causes unknown. A reset of stored majestic points would be a data loss if it also happens in honest play: check that first.\n\n**Done when:** each is explained or fixed; stored majestic points survive a session.\n\nSource: live test of deploy 2026-11-30.\n"
+}
