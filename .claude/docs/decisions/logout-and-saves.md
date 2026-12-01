@@ -6,6 +6,7 @@
 
 - d-119 Logging out of a fight: what keeps a character in, status effects, relogging. Before changing logout or disconnect.
 - d-120 Linked saves: traded, dropped and picked up items. Before changing when players are saved.
+- d-126 A save updates changed rows and inserts new ones, it does not rewrite all. Before changing how characters are saved.
 
 ## d-119 Logging out of a fight
 
@@ -21,3 +22,9 @@
 - Quotes, each on the stated recommendation: "Go with your recommendation" (trades, drops and pickups, death drops alike); "Recommendation" (the safety block only when a linked player would otherwise be saved without the failing one); "Recommendation is fine" (block file not writable: the linked saves are held back); "I would say the save for the two players won't be that much. Add a 3 trades per 10s threshold to avoid potential spam" (both players are saved when a trade completes).
 - Added 2026-11-30, past 3 trades in 10 s: "I would refuse stating \"You have traded too fast\" or something along those lines".
 - Recorded in: HH-0514, HH-0528.
+
+## d-126 Saves write what changed
+
+- Date: 2026-11-30.
+- Quote: "Now why would it rewrite all rows? Saves should target updates and inserts add".
+- Recorded in: HH-0554.

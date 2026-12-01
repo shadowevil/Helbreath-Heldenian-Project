@@ -1,0 +1,24 @@
+{
+  "id": "HH-0554",
+  "summary": "A save rewrites every row of the character instead of the changed ones",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T01:14:14Z",
+  "updated": "2026-12-01T01:14:14Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0505"
+    ]
+  },
+  "body": "A save deletes and rewrites every row of the character in seven tables (bag, bank, positions, equips, magic, skills, skill progress) whether or not anything changed, and prepares its SQL each time (player_store.cpp:1306-1480, by reading, 2026-11-30). A whole save costs 3-6 ms per player (HH-0505 layer B, measured with empty bags, one commit each); the split between flush and SQL is being measured.\n\nUser, 2026-11-30 (d-126): \"Now why would it rewrite all rows? Saves should target updates and inserts add\".\n\nWanted: a save updates the rows that changed, inserts the new ones and deletes the ones that are gone, with prepared statements reused, in one transaction with the safety of HH-0505 and HH-0514 (a failed save leaves the remembered state as it was, so the next save writes it again; a relog, takeover, retry or delete never trusts a stale memory). Items have no id of their own in the rows, only their slot; the slot is the key.\n\n**Done when:** a save with nothing changed writes no item, skill or magic row; each kind of change writes only its rows; random sequences of changes and failed saves leave the database equal to a full rewrite; measured before and after in Release; both platforms; reviewed (Opus); seen live.\n\nSource: user, 2026-11-30.\n"
+}

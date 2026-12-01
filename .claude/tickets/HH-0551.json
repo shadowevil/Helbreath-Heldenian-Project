@@ -1,0 +1,27 @@
+{
+  "id": "HH-0551",
+  "summary": "A player online when a crusade ends is paid only at the next login",
+  "status": "in_review",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-12-01T00:27:02Z",
+  "updated": "2026-12-01T00:48:14Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/teleport_handler.cpp",
+      "sources/server/init_data.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0549"
+    ]
+  },
+  "body": "A player online when a crusade ended kept `m_var` 1, and `check_crusade_result_calculation` pays only when it is not 1. Nothing reset it, so he was paid only at the next login, or never if a Heldenian started first.\n\n**3.82:** the first map change after the crusade sets m_cVar to 0 (g382.cpp:2021; login 22101). **2.20:** has no such variable; it pays by the crusade id alone, at the next result check after the end (by reading).\n\n**Edited 2026-11-30 (guard 010b5b04):** the `m_var == 1` branch in init_data.cpp and teleport_handler.cpp sets `m_var` to 0. The login branch cannot be reached with a new client object, whose m_var is 0; it follows 3.82.\n\n**Done when:** built on both platforms, reviewed, and a player online through a crusade is paid after a map change.\n\nSource: server editor, found while fixing HH-0549, by reading.\n\n**Review fixes, 2026-11-30 (guard 80430423).** entity_manager.cpp: every place that uses the NPC after its own attack or spell now leaves if it is gone or dead (try_ranged_attack, where the review found it; also try_magic_attack's two casts and Frost/Nizie's spell). War start and entry: an owed crusade reward is paid, then cleared, before the war's contribution starts. Crops are counted off once, at the NPC's removal. Windows Debug only.\n\n**2026-11-30 (guard 684d862d, war_manager.cpp).** load_war_state restores m_crusade_winner_side, as 2.20 (Game.cpp:50502), so a crusade reward still owed after a restart follows the saved winner. A Heldenian start pays an owed earlier Heldenian, after an owed crusade, before the new war's id is set. Windows Debug only. Files frozen for the Linux round.\n"
+}
