@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T01:14:14Z",
-  "updated": "2026-12-01T12:26:45Z",
+  "updated": "2026-12-01T12:54:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,6 +26,11 @@
       "author": "pm",
       "at": "2026-12-01T12:26:45Z",
       "body": "State: staged on HEAD 1d9bf60d with C1 in (hh0554.diff adbb2eea); build exit 0, t_rows 58697 checks 0 failed (10000 save attempts with faults, seven tables compared with the old writer); mutants (75), the older tests and Release timing still open. Not reviewed."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T12:54:35Z",
+      "body": "Takeover gap found and fixed: request_init_player_handler (the game port) had no verify_next(); both takeovers now run through their real handlers in the tests. Read-failure tests added. t_rows 58841 checks, 0 failed. 77 mutants, the older tests and Release timing still to come. Server.vcxproj/.filters lines are committed by the PM from HEAD (saved_rows.h/.cpp after the player_schema lines), in the same commit as the new files."
     }
   ],
   "goals": [
