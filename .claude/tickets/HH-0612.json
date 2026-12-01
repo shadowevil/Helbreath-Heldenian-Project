@@ -1,0 +1,24 @@
+{
+  "id": "HH-0612",
+  "summary": "Draw the front-end screens at runtime from pieces",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T20:22:08Z",
+  "updated": "2026-12-01T20:22:08Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0609"
+    ]
+  },
+  "body": "The front-end screens are drawn at runtime from pieces (user, 2026-12-01, d-141): \"lets drop the baked UI panels, build it during runtime and then we can drop a few screens and save some storage\"; \"Our goal is to position everything as it is now\".\n\n**Where:** `staged/client/data_trial/user_interface/screens/screens.json` (every screen's background and layers with their places in 1920x1080 pixels, and the rules for wood, rope and inset), 22 pictures beside it. Code today: screen_main_menu, screen_loading, screen_create_account, screen_login, screen_quit, screen_select_character, screen_create_new_character, front_end_backdrop (as of 2026-12-01).\n\n**Measured in a reference drawing from those files alone (script screens_trial.py), mean difference of 255 to the shipped screens:** main menu and loading 0.120 (no pixel over 32), create account 0.662, login 0.082, exit 0.022, character select 6.863 and create 10.459 (the new wood grain is another pattern). Baked sheets 22.67 MB, pieces 17.80 MB.\n\n**The client must add:** multiply drawing of a texture for `kit/shade.png` (IRenderer textures have only alpha and additive); the main menu's words as text; the two titles as text (Liberation Serif Bold, in the draft); whole-piece edges for wood and rope; the panel kit's inset at 2x with darken 0.8.\n\n**Not known:** performance (not measured; composing once into a texture per screen is the obvious way), looks at other window sizes.\n\n**Done when:** the seven screens draw from screens.json, the baked sheets are gone from staged, and each screen is compared with today's at 1920x1080, 800x600 and an ultra-wide size.\n"
+}
