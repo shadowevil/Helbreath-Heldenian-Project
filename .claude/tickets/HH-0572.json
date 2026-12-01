@@ -1,7 +1,7 @@
 {
   "id": "HH-0572",
   "summary": "GM command /event heldenian start 2 starts type 1",
-  "status": "open",
+  "status": "wont_do",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,13 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:54:32Z",
-  "updated": "2026-12-01T05:22:01Z",
+  "updated": "2026-12-01T05:43:22Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "Tester, live, 2026-11-30: `/event heldenian start 2` started a type 1 war; starting and ending worked. Cause unknown.\n\n**Done when:** the number picks the type, or the reason it does not is written here; seen live.\n\nSource: live test of deploy 2026-11-30.\n",
+  "body": "Tester, live, 2026-11-30: `/event heldenian start 2` started a type 1 war; starting and ending worked. Cause unknown.\n\n**Done when:** the number picks the type, or the reason it does not is written here; seen live.\n\nSource: live test of deploy 2026-11-30.\n\n**Explained, 2026-11-30:** 3.82 forces type 1 when the last Heldenian had no winner (g382.cpp:64138), and `begin_heldenian` does the same; the war before had ended with winner 0. Not a fault. A clearer GM notice is in the Heldenian gap ticket.\n",
   "comments": [
     {
       "author": "server",

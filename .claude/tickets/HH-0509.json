@@ -1,7 +1,7 @@
 {
   "id": "HH-0509",
   "summary": "Heldenian flags are always refused during the war",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:28:53Z",
-  "updated": "2026-12-01T05:22:01Z",
+  "updated": "2026-12-01T05:43:23Z",
   "links": {
     "commits": [],
     "files": [],
@@ -37,15 +37,15 @@
         {
           "id": "S1",
           "title": "Implement the sources",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T04:34:00Z",
-          "done": null
+          "done": "2026-12-01T05:43:22Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T05:43:23Z",
           "done": null
         },
         {
