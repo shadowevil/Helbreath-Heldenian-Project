@@ -2,7 +2,7 @@
   "id": "HH-0607",
   "summary": "The shop and drop tools drop made_plus when they write rows",
   "status": "open",
-  "severity": "medium",
+  "severity": "high",
   "owner_area": "tooling",
   "target_patch": "next",
   "tags": [
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T16:38:57Z",
-  "updated": "2026-12-01T16:38:57Z",
+  "updated": "2026-12-01T16:41:29Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0550"
     ]
   },
-  "body": "With HH-0550 shop, recipe and drop rows have `made_plus`. `tools/shop_manager/app.py` and `tools/drops/*.py` would write rows without it, and `tools/item_rename_tool/original_names.json` names removed items. By reading, HH-0550 editor, 2026-12-01.\n\n**Done when:** the tools keep and edit `made_plus`, and name no removed item; checked by a round trip.\n\nSource: HH-0550 report, 2026-12-01.\n"
+  "body": "With HH-0550 shop, recipe and drop rows have `made_plus`. `tools/shop_manager/app.py` and `tools/drops/*.py` would write rows without it, and `tools/item_rename_tool/original_names.json` names removed items. By reading, HH-0550 editor, 2026-12-01.\n\n**Done when:** the tools keep and edit `made_plus`, and name no removed item; checked by a round trip.\n\nSource: HH-0550 report, 2026-12-01.\n\n**HH-0550 review, 2026-12-01:** also restore_all_drops.py:72-90 reinserts rows with removed ids, and shop_manager/app.py:871, 900, 927, 937, 984 and drop_manager_server.py:259, 285, 302 treat every +N of an id as one row. Do not edit shops or drops with the tools until this is done.\n"
 }
