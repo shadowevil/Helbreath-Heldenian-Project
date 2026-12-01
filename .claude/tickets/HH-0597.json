@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T13:11:17Z",
-  "updated": "2026-12-01T16:01:39Z",
+  "updated": "2026-12-01T16:01:44Z",
   "links": {
     "commits": [
       "71df9589"
@@ -46,29 +46,29 @@
         {
           "id": "S3",
           "title": "Implement and review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T13:15:06Z",
-          "done": null
+          "done": "2026-12-01T16:01:42Z"
         },
         {
           "id": "S4",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T16:01:42Z",
+          "done": "2026-12-01T16:01:43Z"
         },
         {
           "id": "S5",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T16:01:43Z",
+          "done": "2026-12-01T16:01:43Z"
         },
         {
           "id": "S6",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T16:01:44Z",
           "done": null
         }
       ]
