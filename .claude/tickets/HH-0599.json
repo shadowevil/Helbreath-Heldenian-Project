@@ -1,7 +1,7 @@
 {
   "id": "HH-0599",
   "summary": "Dropping a worn item and equipping another crashes the client",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T14:32:12Z",
-  "updated": "2026-12-01T15:03:30Z",
+  "updated": "2026-12-01T15:05:23Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0597"
     ]
   },
-  "body": "Dropping a worn item and then equipping another for the same slot probably crashes the client. `HandleItemDurabilityEnd`, `HandleItemReleased` and `HandleDropItemFin_EraseItem` (network_messages_items.cpp:242, 264, 371) clear the slot through the bag item's own `m_equip_pos`, which the client never sets (0), so the real slot keeps naming the item; after the erase the next `equip_item` calls `unequip_slot`, which dereferences the empty bag slot (inventory_manager.cpp:172). The PM read the dereference and two of the three handlers; that the field is never set on the client is the editor's reading. Not seen in play.\n\n**Done when:** the handlers use the config position and clear the slot only if it still names the item, no path dereferences an empty bag slot, tested; reviewed.\n\nSource: HH-0597 editor, 2026-12-01.\n\n**Review, 2026-12-01: the crash is real (derived, by reading; not run).** Bag items never get `m_equip_pos` on the client. Also wrong: HandleItemDepleted (:315) and HandleGiveItemFin (:414), skipped once the worn flag is cleared. Any equippable position, armour and rings included; to hit it: drop a worn item (or let one break or be released and then leave the bag), then equip anything that clears that position. If another item has refilled the slot: a false \"released\" message and that item's flag cleared.\n\n**2026-12-01:** staged and in review (HH-0599 8d162b9e first, HH-0597 round 3 5f172d79 on it). HH-0599: the live text reproduces the crash headless (2530 of 9431 checks fail), the patch passes 15152, 33 of 33 mutants. HH-0597: 5535 checks, 140 of 140 mutants, 0 refused of 22265 swings.\n",
+  "body": "Dropping a worn item and then equipping another for the same slot probably crashes the client. `HandleItemDurabilityEnd`, `HandleItemReleased` and `HandleDropItemFin_EraseItem` (network_messages_items.cpp:242, 264, 371) clear the slot through the bag item's own `m_equip_pos`, which the client never sets (0), so the real slot keeps naming the item; after the erase the next `equip_item` calls `unequip_slot`, which dereferences the empty bag slot (inventory_manager.cpp:172). The PM read the dereference and two of the three handlers; that the field is never set on the client is the editor's reading. Not seen in play.\n\n**Done when:** the handlers use the config position and clear the slot only if it still names the item, no path dereferences an empty bag slot, tested; reviewed.\n\nSource: HH-0597 editor, 2026-12-01.\n\n**Review, 2026-12-01: the crash is real (derived, by reading; not run).** Bag items never get `m_equip_pos` on the client. Also wrong: HandleItemDepleted (:315) and HandleGiveItemFin (:414), skipped once the worn flag is cleared. Any equippable position, armour and rings included; to hit it: drop a worn item (or let one break or be released and then leave the bag), then equip anything that clears that position. If another item has refilled the slot: a false \"released\" message and that item's flag cleared.\n\n**2026-12-01:** staged and in review (HH-0599 8d162b9e first, HH-0597 round 3 5f172d79 on it). HH-0599: the live text reproduces the crash headless (2530 of 9431 checks fail), the patch passes 15152, 33 of 33 mutants. HH-0597: 5535 checks, 140 of 140 mutants, 0 refused of 22265 swings.\n\n**Review, 2026-12-01:** crash gone; FAIL on one MEDIUM (a released pendant's bonus now sticks, also a swing could be refused). Back with the editor.\n",
   "goals": [
     {
       "id": "G1",
