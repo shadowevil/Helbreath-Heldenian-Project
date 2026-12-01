@@ -1,7 +1,7 @@
 {
   "id": "HH-0577",
   "summary": "A summon that matches no threshold leaks a naming value of the map",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T05:45:39Z",
-  "updated": "2026-12-01T05:48:25Z",
+  "updated": "2026-12-01T08:13:50Z",
   "links": {
     "commits": [],
     "files": [],
@@ -27,15 +27,15 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T05:48:25Z",
-          "done": null
+          "done": "2026-12-01T08:13:50Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T08:13:50Z",
           "done": null
         },
         {
