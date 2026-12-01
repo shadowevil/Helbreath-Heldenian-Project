@@ -5,6 +5,7 @@ namespace hb::client::sprite_id
 
 // Interface sprite IDs
 constexpr int InterfaceMagicNumerals        = 22;   // interface/magic_numerals: the magic dialogs' circle strip and numerals
+constexpr int InterfaceSlateTablet          = 23;   // interface/slate_tablet: the Slates dialog's frame, whole tablet and four pieces
 
 constexpr int InterfaceNdInventory          = 67;
 constexpr int InterfaceNdCrusade            = 72;

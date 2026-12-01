@@ -110,6 +110,11 @@
    "manifest": "interface/magic_numerals/manifest.json",
    "sprite_count": 1
   },
+  "interface/slate_tablet": {
+   "dir": "interface/slate_tablet",
+   "manifest": "interface/slate_tablet/manifest.json",
+   "sprite_count": 1
+  },
   "interface/sprite_fonts": {
    "dir": "interface/sprite_fonts",
    "manifest": "interface/sprite_fonts/manifest.json",

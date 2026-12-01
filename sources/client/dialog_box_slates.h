@@ -28,7 +28,4 @@ public:
 	int m_slot_extra2{-1};
 	uint32_t m_anim_tick{};
 	char m_anim_amplitude{};
-
-private:
-	static constexpr ui_rect link_cast{120, 150, 61, 16};
 };

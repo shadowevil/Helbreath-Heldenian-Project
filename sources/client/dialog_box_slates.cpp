@@ -23,15 +23,38 @@ using namespace hb::client::sprite_id;
 
 namespace hb::client::slates_layout
 {
-	// The slate frame's art (game_dialogs sprite 6, frame 4)
-	constexpr kit_rect slate_art{0, 0, 180, 183};
+	/// <summary>The frames of interface/slate_tablet, in its manifest's order (its frame_names).</summary>
+	namespace art
+	{
+		enum type : uint8_t
+		{
+			frame,
+			whole_tablet,
+			piece_ul,
+			piece_ll,
+			piece_ur,
+			piece_lr
+		};
+	}
+
+	// One art pixel is one UI unit. The frame's art is the dialog's whole rect
+	constexpr kit_rect slate_art{0, 0, 257, 247};
+	// The whole tablet (190 x 211), centred in the frame's recess
+	constexpr kit_point tablet_pos{33, 19};
+	// The pieces, each where its art matches the whole tablet's
+	constexpr kit_point piece_ul_pos{tablet_pos.x - 1, tablet_pos.y};
+	constexpr kit_point piece_ll_pos{tablet_pos.x, tablet_pos.y + 87};
+	constexpr kit_point piece_ur_pos{tablet_pos.x + 91, tablet_pos.y + 26};
+	constexpr kit_point piece_lr_pos{tablet_pos.x + 32, tablet_pos.y + 117};
+	// The Casting link, on the stone right of and below the recess
+	constexpr ui_rect link_cast{slate_art.w - 72, slate_art.h - 41, 61, 16};
 }
-using hb::client::slates_layout::slate_art;
+using namespace hb::client::slates_layout;
 
 DialogBox_Slates::DialogBox_Slates(CGame* game)
 	: IDialogBox(DialogBoxId::Slates, game)
 {
-	set_default_rect(100 , 60 , 258, 339);
+	set_default_rect(100, 60, slate_art.w, slate_art.h);
 	m_can_close_on_right_click = false;
 }
 
@@ -51,26 +74,26 @@ void DialogBox_Slates::on_draw()
 		adj_x = -1;
 		adj_y = -7;
 
-		draw_new_dialog_box(InterfaceNdInventory, sX, sY, 4);
+		draw_new_dialog_box(InterfaceSlateTablet, sX, sY, art::frame);
 		clip_content(sX, sY, slate_art);
 
 		if (m_slot_ul != -1) {
-			draw_new_dialog_box(InterfaceNdInventory, sX + 20, sY + 12, 5);
+			draw_new_dialog_box(InterfaceSlateTablet, sX + piece_ul_pos.x, sY + piece_ul_pos.y, art::piece_ul);
 		}
 		if (m_slot_ll != -1) {
-			draw_new_dialog_box(InterfaceNdInventory, sX + 20, sY + 87, 6);
+			draw_new_dialog_box(InterfaceSlateTablet, sX + piece_ll_pos.x, sY + piece_ll_pos.y, art::piece_ll);
 		}
 		if (m_slot_ur != -1) {
-			draw_new_dialog_box(InterfaceNdInventory, sX + 85, sY + 32, 7);
+			draw_new_dialog_box(InterfaceSlateTablet, sX + piece_ur_pos.x, sY + piece_ur_pos.y, art::piece_ur);
 		}
 		if (m_slot_lr != -1) {
-			draw_new_dialog_box(InterfaceNdInventory, sX + 70, sY + 97, 8);
+			draw_new_dialog_box(InterfaceSlateTablet, sX + piece_lr_pos.x, sY + piece_lr_pos.y, art::piece_lr);
 		}
 
 		if ((m_slot_ul != -1) && (m_slot_ll != -1) && (m_slot_ur != -1) && (m_slot_lr != -1)) {
 			if (mouse_in(link_cast))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 120, sY + 150, "Casting", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + 120, sY + 150, "Casting", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + link_cast.x, sY + link_cast.y, "Casting", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + link_cast.x, sY + link_cast.y, "Casting", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		}
 		break;
 
@@ -86,9 +109,9 @@ void DialogBox_Slates::on_draw()
 			sX = m_x;
 			sY = m_y;
 		}
-		m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 4);
+		m_game->m_sprite[InterfaceSlateTablet]->draw(sX, sY, art::frame);
 		clip_content(sX, sY, slate_art);
-		m_game->m_sprite[InterfaceNdInventory]->draw(sX + 22, sY + 14, 3);
+		m_game->m_sprite[InterfaceSlateTablet]->draw(sX + tablet_pos.x, sY + tablet_pos.y, art::whole_tablet);
 		{
 			// At a fixed place on the screen, not in the dialog
 			const frame_layer screen(*this);
@@ -223,8 +246,6 @@ bool DialogBox_Slates::on_enable(int type, int64_t v1, int v2, std::string_view 
 	m_slot_extra2 = -1;
 	m_anim_amplitude = 0;
 	m_anim_tick = 0;
-	m_size_x = 180;
-	m_size_y = 183;
 	disable_dialog_box(DialogBoxId::ItemDropExternal);
 	disable_dialog_box(DialogBoxId::NpcActionQuery);
 	disable_dialog_box(DialogBoxId::SellOrRepair);

@@ -173,6 +173,10 @@ void Screen_Loading::LoadStage_Interface()
         m_game->m_sprite[InterfaceMagicNumerals] = loader.get_sprite(0, false);
     });
 
+    hb::shared::sprite::SpriteLoader::open("interface/slate_tablet", [&](hb::shared::sprite::SpriteLoader& loader) {
+        m_game->m_sprite[InterfaceSlateTablet] = loader.get_sprite(0, false);
+    });
+
     // The interface fonts (Bitmap1, Bitmap2) and the damage-number / status fonts (SprFont3_*): TTFs laid out
     // as the old sheets 000, 001 and 003 were
     if (const char* failed = GameFont::load_pixel_fonts())

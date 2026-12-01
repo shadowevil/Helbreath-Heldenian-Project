@@ -733,3 +733,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: logging out clears the previous character's world, and no world is drawn until the new one is complete (HH-0561); music and holiday snow follow the new location (HH-0562, HH-0563); refused sell, repair, exchange and quote requests free their slot and say why (HH-0535); front-end pictures fade into the black sides on ultra-wide windows (HH-0560, d-125).
 - Items: seven duplicate items (7, 102, 711, 713, 714, 729, 731) become their twin when a character loads (HH-0533, d-122); rows whose item no longer exists are kept instead of deleted (HH-0538); five items lose a gender value nothing can meet (HH-0555).
 - Client and server: the item cache hash includes the armour class, so a login no longer downloads every item again (HH-0558).
+- Client: the Slates dialog draws the recreated stone tablet art at its own size (HH-0570).
