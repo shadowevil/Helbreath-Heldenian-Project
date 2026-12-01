@@ -13,4 +13,5 @@
 - Decided: every text a player sees, from client and server, comes from a tall localization table in the database and a JSONL file for the client, under dot-separated keys in SDL's form.
 - Added 2026-12-01: on whether the server sends a text key and values, with the client looking up the words: "Yes, as SDL does". Decided: the server sends the key and its values; the client resolves the text.
 - Added 2026-12-01: "Server side text should come in as cache upon login. Client side localization can live in the client natively". Decided: server text lives in the database table and reaches the client as cached data at login; the client's own text lives in the JSONL file shipped with it.
+- Added 2026-12-01: on starting with enUS as the only locale: "Yes, enUS only".
 - Recorded in: the localization ticket.
