@@ -10,6 +10,7 @@
 - d-006 Server configs (`server_config.json`, `gameconfigs/`) generated and persist. Before changing deploy or server config.
 - d-007 Solution file at the repo root. Before moving project files.
 - d-128 Builds run one at a time on at most half of the CPU. Before starting a build.
+- d-141 Assets are rearranged under a master manifest with sub-manifests. Before adding, moving or naming an asset.
 
 ## d-003 Layout: sources, bin, build, staged, game; deploy
 
@@ -54,3 +55,10 @@
 - Quotes: "we need to limit builds to 50% of the CPU"; "OR run builds in succession not parallel".
 - Decided: every build or compile by a session or agent goes through `.claude/tools/build_slot.py`, which runs them one after another on half of the threads.
 - Recorded in: `CLAUDE.md` (Build and deploy), `.claude/docs/build.md`.
+
+## d-141 Assets: a new layout with a master manifest and sub-manifests
+
+- Date: 2026-12-01.
+- Quote: "I want to work on the asset layout which is fairly lack luster - we need to do some re-arranging and finally get a master asset manifest with sub-manifests".
+- Decided: the assets are rearranged, and one master manifest points to sub-manifests. The layout itself is not decided yet.
+- Recorded in: the asset layout ticket.
