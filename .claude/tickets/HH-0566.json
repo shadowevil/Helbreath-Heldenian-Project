@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:49:31Z",
-  "updated": "2026-12-01T09:25:49Z",
+  "updated": "2026-12-01T09:26:09Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,6 +26,11 @@
       "author": "pm",
       "at": "2026-12-01T09:25:37Z",
       "body": "Mutants on the staged text: client 72 killed, 10 survived, 5 did not compile; server 36 killed, 1 survived. Tests strengthened and three redundant resets removed, so the changed text needs a delta review before it goes live (2026-12-01)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T09:26:09Z",
+      "body": "Correction to the comment before this: no review of HH-0566 is on record, so there is no reviewed text to compare with. Both halves get a full review when the mutants and the build end."
     }
   ],
   "goals": [
