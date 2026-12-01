@@ -8,6 +8,7 @@
 - d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.
 - d-085 Crusade duties will require the right guild; the check waits for the guild rebuild. Before changing crusade duty selection.
 - d-121 Heldenian: no preparation phase for now, a GM start command, the war's id saved with the character. Before changing Heldenian start or points.
+- d-124 World events are started and ended with one GM command, /event. Before adding an event command.
 
 ## d-068 The 3.82 NPC content stays and its lookups are fixed
 
@@ -49,3 +50,9 @@
 - Date: 2026-11-30.
 - Quotes, each on the stated recommendation: "Recommendation" (the 15-minute preparation phase is left for now); "Recommendation is fine" (a GM start command first, a schedule later); "Recommendation is fine" (the war's id is saved with the character, in the sql_release step of d-100).
 - Recorded in: HH-0536, HH-0549, HH-0548, HH-0490.
+
+## d-124 One event command
+
+- Date: 2026-11-30.
+- Quote: "The command should be `/event <event name> <any parameters>`".
+- Recorded in: HH-0549.

@@ -1,7 +1,7 @@
 {
   "id": "HH-0530",
   "summary": "The angelic pendants 1108-1111 can never be upgraded",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:53:22Z",
-  "updated": "2026-12-01T00:11:35Z",
+  "updated": "2026-12-01T00:11:55Z",
   "links": {
     "commits": [],
     "files": [],
