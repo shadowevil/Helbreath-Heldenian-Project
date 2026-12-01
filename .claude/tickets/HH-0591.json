@@ -1,0 +1,24 @@
+{
+  "id": "HH-0591",
+  "summary": "A failed character save still stores the ignore list",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T09:45:48Z",
+  "updated": "2026-12-01T09:45:48Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0505"
+    ]
+  },
+  "body": "A failed save of one character still writes the changed ignore list: `LoginServer::save_player_data` (login_server.cpp:1343-1351) stores it in its own transaction whenever it is dirty, without looking at the character result. Harmless (the list belongs to the account and holds only ignored players), HEAD behaviour; the reverse case (the character commits, the list fails) keeps the account blocked until a retry or an operator accepts it. By reading, HH-0505 review, 2026-12-01.\n\n**Done when:** a failed character save skips the list, or the user decides it stays; tested; reviewed.\n\nSource: HH-0505 C1 review, 2026-12-01.\n"
+}
