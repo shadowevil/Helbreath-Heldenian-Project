@@ -610,10 +610,6 @@ void Screen_SelectCharacter::render_tooltip_text()
 
 void Screen_SelectCharacter::render_account_info()
 {
-    int temp_mon, temp_day, temp_hour, temp_min;
-    std::string infoBuf;
-    temp_mon = temp_day = temp_hour = temp_min = 0;
-
     int year = 0, month = 0, day = 0, hour = 0, minute = 0;
     int64_t temp1 = 0, temp2 = 0;
 
@@ -634,57 +630,10 @@ void Screen_SelectCharacter::render_account_info()
         }
     }
 
-    if (m_game->m_accnt_year != 0)
-    {
-        temp_min = (m_game->m_time_left_sec_account / 60);
-        infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER37, m_game->m_accnt_year, m_game->m_accnt_month, m_game->m_accnt_day);
-    }
-    else
-    {
-        if (m_game->m_time_left_sec_account > 0)
-        {
-            temp_day = (m_game->m_time_left_sec_account / (60 * 60 * 24));
-            temp_hour = (m_game->m_time_left_sec_account / (60 * 60)) % 24;
-            temp_min = (m_game->m_time_left_sec_account / 60) % 60;
-            infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER38, temp_day, temp_hour, temp_min);
-        }
-        else infoBuf = UPDATE_SCREEN_ON_SELECT_CHARACTER39;
-    }
-    // Up to three lines (account time, IP time, last login), the blank ones left out so the rest centre
-    std::array<std::string, 3> texts;
-    std::array<std::string_view, 3> lines{};
-    std::size_t count = 0;
-    const auto add_line = [&](std::string text) {
-        if (text.find_first_not_of(' ') == std::string::npos)
-            return;
-        texts[count] = std::move(text);
-        lines[count] = texts[count];
-        ++count;
-    };
-    add_line(infoBuf);
-
-    if (m_game->m_ip_year != 0)
-    {
-        temp_hour = (m_game->m_time_left_sec_ip / (60 * 60));
-        temp_min = (m_game->m_time_left_sec_ip / 60) % 60;
-        infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER40, temp_hour, temp_min);
-    }
-    else
-    {
-        if (m_game->m_time_left_sec_ip > 0)
-        {
-            temp_day = (m_game->m_time_left_sec_ip / (60 * 60 * 24));
-            temp_hour = (m_game->m_time_left_sec_ip / (60 * 60)) % 24;
-            temp_min = (m_game->m_time_left_sec_ip / 60) % 60;
-            infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER41, temp_day, temp_hour, temp_min);
-        }
-        else infoBuf = UPDATE_SCREEN_ON_SELECT_CHARACTER42;
-    }
-    add_line(infoBuf);
-
-    if (year != 0)
-        add_line(std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER43, year, month, day, hour, minute));
-
-    draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom,
-        std::span<const std::string_view>(lines.data(), count));
+    // The server has no account or IP billing, so the original's lines about them are not shown
+    if (year == 0)
+        return;
+    const std::string last_logout = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER43, year, month, day, hour, minute);
+    const std::array<std::string_view, 1> lines{last_logout};
+    draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom, lines);
 }

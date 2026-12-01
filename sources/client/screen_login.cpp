@@ -290,12 +290,6 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t 
         const int total_chars = std::clamp(static_cast<int>(list->total_chars), 0, 4);
         if (msg_size < sizeof(hb::net::PacketLogCharacterListHeader)
             + static_cast<std::size_t>(total_chars) * sizeof(hb::net::PacketLogCharacterEntry)) return true;
-        m_game->m_accnt_year = 0;
-        m_game->m_accnt_month = 0;
-        m_game->m_accnt_day = 0;
-        m_game->m_ip_year = 0;
-        m_game->m_ip_month = 0;
-        m_game->m_ip_day = 0;
         m_game->m_total_char = total_chars;
         for (int i = 0; i < 4; i++)
             if (m_game->m_char_list[i] != 0)

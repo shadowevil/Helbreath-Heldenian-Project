@@ -284,12 +284,6 @@
 #define	UPDATE_SCREEN_ON_SELECT_CHARACTER34	"   "
 #define	UPDATE_SCREEN_ON_SELECT_CHARACTER36	"Test Server"
 
-#define	UPDATE_SCREEN_ON_SELECT_CHARACTER37	"Account validated till ({}/{}/{})"
-#define	UPDATE_SCREEN_ON_SELECT_CHARACTER38	"Account use time left: {}D {}Hr {}Min"
-#define	UPDATE_SCREEN_ON_SELECT_CHARACTER39	"It is not a registered account."
-#define	UPDATE_SCREEN_ON_SELECT_CHARACTER40	"IP validity Time: {}Hr {}Min"
-#define	UPDATE_SCREEN_ON_SELECT_CHARACTER41	"IP meter-rate term: {}D {}Hr {}Min"
-#define	UPDATE_SCREEN_ON_SELECT_CHARACTER42	" "
 #define	UPDATE_SCREEN_ON_SELECT_CHARACTER43	"Last Logout : {}/{}/{}  {} : {}"
 
 #define	UPDATE_SCREEN_ON_WATING_RESPONSE1	"Press ESC key during long time of no"

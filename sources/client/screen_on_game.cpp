@@ -212,6 +212,7 @@ void Screen_OnGame::reset_session()
     m_game->m_force_disconn = false;
 
     CursorTarget::clear_selection();
+    CursorTarget::set_cursor_status(CursorStatus::Null);
 
     teleport_manager::get().reset();
 
@@ -348,12 +349,27 @@ bool Screen_OnGame::update_logout_countdown()
     return false;
 }
 
+void Screen_OnGame::show_world()
+{
+    m_world_shown = true;
+    // The fade is drawn over this frame, so the world does not show before it
+    GameModeManager::restart_fade_in();
+    // The fade suppresses input from the next update on; update_screens lifts this one
+    hb::shared::input::set_suppressed(true);
+    CursorTarget::set_cursor_status(CursorStatus::AwaitRelease);
+    // The location is known only now
+    if (audio_manager::get().is_music_enabled())
+        hb::client::start_bgm(m_game);
+}
+
 void Screen_OnGame::on_update()
 {
     std::string G_cTxt;
     short val;
 
     m_time = GameClock::get_time_ms();
+
+    if (world_ready() && !m_world_shown) show_world();
 
     m_sMsX = static_cast<short>(hb::shared::input::get_mouse_x());
     m_sMsY = static_cast<short>(hb::shared::input::get_mouse_y());
@@ -485,16 +501,7 @@ void Screen_OnGame::on_update()
 
 void Screen_OnGame::on_render()
 {
-    if (!world_ready()) return;
-    if (!m_world_shown)
-    {
-        // The fade is drawn over this frame, so the world does not show before it
-        m_world_shown = true;
-        GameModeManager::restart_fade_in();
-        // The location is known only now
-        if (audio_manager::get().is_music_enabled())
-            hb::client::start_bgm(m_game);
-    }
+    if (!m_world_shown) return;
 
     m_game->get_dialog_box_manager().update_all();
 

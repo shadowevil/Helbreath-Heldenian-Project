@@ -116,9 +116,6 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 
 	CursorTarget::reset_selection_click_time();
 
-	m_time_left_sec_account = 0;
-	m_time_left_sec_ip = 0;
-
 }
 
 CGame::~CGame() = default;

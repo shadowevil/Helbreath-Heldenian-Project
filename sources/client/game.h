@@ -283,13 +283,10 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 
 	int m_total_char;
 	short m_magic_short_cut;
-	int m_accnt_year, m_accnt_month, m_accnt_day;
-	int m_ip_year, m_ip_month, m_ip_day;
 
 	short m_recent_short_cut;
 	std::array<short, 6> m_short_cut{}; // Snoopy: 6 shortcuts
 
-	int m_time_left_sec_account, m_time_left_sec_ip;
 	int m_log_server_port, m_game_server_port;
 	int m_net_lag_count;
 	std::array<short, hb::shared::item::DEF_MAXITEMEQUIPPOS> m_item_equipment_status{};

@@ -13,6 +13,10 @@ hb::shared::geometry::GamePoint mouse_in_world_units();
 // for world picking (tiles, objects, edge scroll). Equals the UI mouse when the rects coincide.
 hb::shared::geometry::GamePoint world_mouse();
 
+/// <summary>True while the left or right mouse button is physically down, input suppression or not.</summary>
+/// <tags>mouse button, suppression, held</tags>
+bool mouse_button_held();
+
 /// <summary>Fills a cc::input_state from the engine input: mouse, keyboard, modifier and text keys, and typed characters.</summary>
 /// <tags>ccontrols, menu input</tags>
 /// <remarks>Call once per frame in on_update() before m_controls.update().</remarks>

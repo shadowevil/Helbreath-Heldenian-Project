@@ -230,7 +230,8 @@ void teleport_manager::request_teleport_and_wait_data()
 
 	m_game->m_player->m_Controller.set_command(Type::stop);
 	m_game->m_player->m_Controller.action().clear_in_flight();
-	CursorTarget::set_cursor_status(CursorStatus::Null);
+	if (CursorTarget::GetCursorStatus() != CursorStatus::AwaitRelease)
+		CursorTarget::set_cursor_status(CursorStatus::Null);
 
 	teleport_manager::get().request_auth(m_game->m_player->m_player_x, m_game->m_player->m_player_y);
 }

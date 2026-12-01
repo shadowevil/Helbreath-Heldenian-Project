@@ -101,6 +101,9 @@ private:
     /// <summary>Counts the logout down; at 0 it ends the connection and returns true, with the main menu on its way.</summary>
     /// <tags>logout, countdown</tags>
     bool update_logout_countdown();
+    /// <summary>Starts the world's fade-in and music at the first ready update, which takes no input; a button already down does nothing in the world until it is released.</summary>
+    /// <tags>login, world ready, fade, input, mouse button</tags>
+    void show_world();
 
     void hotkey_use_health_potion();
     void hotkey_use_mana_potion();
@@ -219,7 +222,7 @@ private:
     // Names queued next follow it.
     void place_entity_draws(int data_x, int data_y);
 
-    bool m_world_shown = false; // the world was drawn once, so its fade-in has started
+    bool m_world_shown = false; // show_world() has run
 
     uint32_t m_dwPrevChatTime = 0;
     uint32_t m_dwLastBubbleTime = 0;

@@ -112,7 +112,8 @@ enum class CursorStatus : char {
     Null = 0,      // No interaction
     Pressed = 1,   // Mouse pressed outside dialog
     Selected = 2,  // Mouse pressed on dialog (selection started)
-    Dragging = 3   // Dragging item/dialog
+    Dragging = 3,  // Dragging item/dialog
+    AwaitRelease = 4  // A held button that reaches nothing until both buttons are up
 };
 
 //=============================================================================

@@ -26,6 +26,7 @@
 #include "game_timer.h"
 #include "global_def.h"
 #include "input.h"
+#include "input_state_helper.h"
 #include "lan_eng.h"
 #include "owner_type.h"
 #include "packet/shared_packets.h"
@@ -518,12 +519,63 @@ namespace hb::client
 		return false;
 	}
 
+	/// <summary>True when this update sends the teleport request: a living, free player with no motion in flight and no teleport under way, on a teleport tile the server has not refused.</summary>
+	/// <tags>teleport tile, request, rejected tile</tags>
+	static bool teleport_awaits_request(const CGame* game)
+	{
+		const short x = game->m_player->m_player_x;
+		const short y = game->m_player->m_player_y;
+		const auto& controller = game->m_player->m_Controller;
+		const auto& teleport = teleport_manager::get();
+		return game->m_map_data->is_teleport_loc(x, y)
+			&& controller.is_command_available()
+			&& controller.get_command_count() == 0
+			&& game->m_player->m_hp > 0
+			&& game->m_player->m_damage_move == 0
+			&& !teleport.is_active()
+			&& !teleport.is_requested()
+			&& !teleport.is_rejected_tile(x, y);
+	}
+
+	/// <summary>Ends a dialog drag where it is: the drop amount dialog takes text again and the guide map docks to the nearest corner.</summary>
+	/// <tags>dialog drag, drop amount, guide map, dock</tags>
+	static void finish_dialog_drag(CGame* game, short mouse_x, short mouse_y)
+	{
+		if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
+			(CursorTarget::get_selected_id() == 17) && game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal) && (game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::selected))
+		{	// Query Drop Item Amount
+			const short dialog_x = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_x;
+			const short dialog_y = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y;
+			text_input_manager::get().start_input(dialog_x + 40, dialog_y + 57, CGame::AmountStringMaxLen, game->m_amount_string, false, hb::client::digits_only);
+			game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode = DialogBox_ItemDropAmount::mode::input;
+		}
+
+		if (CursorTarget::get_selected_id() == 9)
+		{
+			// Snap to the nearest corner the guide map docks to (widget_origin): the window's side edges, the
+			// window's top, the HUD's top
+			auto* guide_map = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap);
+			const hb::client::window_edges edges = hb::client::ui_edges();
+			guide_map->m_x = static_cast<short>((mouse_x < LOGICAL_WIDTH() / 2) ? edges.left : edges.right - guide_map->m_size_x);
+			guide_map->m_y = static_cast<short>((mouse_y < LOGICAL_HEIGHT() / 2) ? edges.top : (LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT()) - guide_map->m_size_y);
+		}
+	}
+
+	/// <summary>Drops the dialog press or drag the teleport interrupts; an item goes back to its place. The held button reaches nothing until it is released.</summary>
+	/// <tags>dialog drag, teleport, item drag, mouse button</tags>
+	static void cancel_dialog_drag(CGame* game, short mouse_x, short mouse_y)
+	{
+		if (CursorTarget::GetCursorStatus() == CursorStatus::Dragging && CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
+			finish_dialog_drag(game, mouse_x, mouse_y);
+		CursorTarget::clear_selection();
+		CursorTarget::set_cursor_status(CursorStatus::AwaitRelease);
+	}
+
 	void command_processor(CGame* game, short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button)
 	{
 		uint32_t current_time = GameClock::get_time_ms();
 		uint16_t action_type = 0;
 		int result = 0;
-		short dialog_x = 0, dialog_y = 0;
 		direction move_dir = direction{};
 
 		if (hb::shared::input::is_alt_down()) // [ALT]
@@ -555,6 +607,12 @@ namespace hb::client
 			{
 				if (game->get_dialog_box_manager().handle_right_click(current_time)) return;
 			}
+			break;
+		case CursorStatus::AwaitRelease:
+			if (!hb::client::mouse_button_held())
+				CursorTarget::set_cursor_status(CursorStatus::Null);
+			left_button = 0;
+			right_button = 0;
 			break;
 		case CursorStatus::Pressed:
 			if (left_button == 0) // Normal Click
@@ -602,7 +660,13 @@ namespace hb::client
 			}
 			else 			// v2.05 01-11-30
 			{
-				if ((game->m_map_data->is_teleport_loc(game->m_player->m_player_x, game->m_player->m_player_y) == true) && (game->m_player->m_Controller.get_command_count() == 0)) break;
+				if (teleport_awaits_request(game))
+				{
+					cancel_dialog_drag(game, mouse_x, mouse_y);
+					left_button = 0;
+					right_button = 0;
+					break;
+				}
 
 				if ((abs(CursorTarget::get_prev_x() - mouse_x) > input_config::double_click_tolerance) ||
 					(abs(CursorTarget::get_prev_y() - mouse_y) > input_config::double_click_tolerance))
@@ -629,7 +693,13 @@ namespace hb::client
 		case CursorStatus::Dragging:
 			if (left_button != 0)
 			{
-				if ((game->m_map_data->is_teleport_loc(game->m_player->m_player_x, game->m_player->m_player_y) == true) && (game->m_player->m_Controller.get_command_count() == 0)) break;
+				if (teleport_awaits_request(game))
+				{
+					cancel_dialog_drag(game, mouse_x, mouse_y);
+					left_button = 0;
+					right_button = 0;
+					break;
+				}
 				if (CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
 				{
 					// HudPanel is fixed and cannot be moved
@@ -652,27 +722,7 @@ namespace hb::client
 				CursorTarget::set_cursor_status(CursorStatus::Null);
 				switch (CursorTarget::GetSelectedType()) {
 				case SelectedObjectType::DialogBox:
-					if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
-						(CursorTarget::get_selected_id() == 17) && game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal) && (game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::selected))
-					{	// Query Drop Item Amount
-						dialog_x = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_x;
-						dialog_y = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y;
-						text_input_manager::get().start_input(dialog_x + 40, dialog_y + 57, CGame::AmountStringMaxLen, game->m_amount_string, false, hb::client::digits_only);
-						game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode = DialogBox_ItemDropAmount::mode::input;
-					}
-
-					if (CursorTarget::get_selected_id() == 9)
-					{
-						{
-							// Snap to the nearest corner the guide map docks to (widget_origin): the window's side edges, the
-							// window's top, the HUD's top
-							auto* guide_map = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap);
-							const hb::client::window_edges edges = hb::client::ui_edges();
-							guide_map->m_x = static_cast<short>((mouse_x < LOGICAL_WIDTH() / 2) ? edges.left : edges.right - guide_map->m_size_x);
-							guide_map->m_y = static_cast<short>((mouse_y < LOGICAL_HEIGHT() / 2) ? edges.top : (LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT()) - guide_map->m_size_y);
-						}
-					}
-
+					finish_dialog_drag(game, mouse_x, mouse_y);
 					CursorTarget::clear_selection();
 					break;
 
@@ -765,8 +815,7 @@ namespace hb::client
 			hb::client::action::process_motion_commands(game, action_type); return;
 		}
 
-		if ((game->m_map_data->is_teleport_loc(game->m_player->m_player_x, game->m_player->m_player_y) == true) && (game->m_player->m_Controller.get_command_count() == 0)
-			&& !teleport_manager::get().is_rejected_tile(game->m_player->m_player_x, game->m_player->m_player_y))
+		if (teleport_awaits_request(game))
 			teleport_manager::get().request_teleport_and_wait_data();
 
 		if (left_button != 0)

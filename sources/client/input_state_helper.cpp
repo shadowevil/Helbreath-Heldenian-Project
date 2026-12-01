@@ -32,6 +32,16 @@ void commit_mouse_wheel()
 	hb::shared::input::reset_mouse_wheel_delta();
 }
 
+bool mouse_button_held()
+{
+	const bool suppressed = hb::shared::input::is_suppressed();
+	hb::shared::input::set_suppressed(false);
+	const bool held = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left)
+		|| hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Right);
+	hb::shared::input::set_suppressed(suppressed);
+	return held;
+}
+
 void fill_input_state(cc::input_state& input)
 {
 	// The wheel is a level (total so far), so a frame updated more than once before it is presented
