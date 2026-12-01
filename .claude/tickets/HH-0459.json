@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:50Z",
-  "updated": "2026-12-01T11:56:12Z",
+  "updated": "2026-12-01T12:07:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -44,8 +44,8 @@
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T12:07:28Z",
           "done": null
         },
         {
