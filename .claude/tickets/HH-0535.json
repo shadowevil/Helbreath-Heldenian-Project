@@ -12,7 +12,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T21:15:07Z",
-  "updated": "2026-11-30T23:44:58Z",
+  "updated": "2026-12-01T00:56:08Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,6 +30,11 @@
       "author": "client",
       "at": "2026-11-30T23:44:26Z",
       "body": "Edit plan (by reading; nothing applied except the NPC menu's on_enable, which no longer unlocks: HH-0513, guard a4ea5491). Everything else waits on HH-0517, whose lock_for_reply, release_reply, is_held_by_dialog and release_client_slot are not committed. Order: HH-0517, then this, in one change: a lasting lock without its release would leave slots stuck.\n\nClient sends (dialog_box_*.cpp). `inventory_manager::get().lock_for_reply(slot)` right after each send; unlock_item leaves a waiting slot alone, so the close that follows is harmless:\n- item_drop on_click (yes). npc_action_query: send_give_item (give, exchange, deposit), sell_item, repair_item.\n- sell_or_repair on_click: both confirms. sell_list on_click: every entry sent. bank on_item_drop: the one-item deposit.\n\nClient replies (network_messages_items.cpp, held by HH-0517): unlock_item becomes release_reply in HandleItemRepaired, HandleCannotRepairItem, HandleCannotSellItem (both places each) and HandleNotEnoughGold. Add release_reply in HandleSellItemPrice and HandleRepairItemPrice after the confirm opened, in HandleOpenExchangeWindow (own side, after its lock_item). HandleItemSold cannot release: ItemSold is PacketNotifyEmpty, without a slot. It needs none: a stack sold in part is answered by set_item_count with the response flag, on which HH-0517 already releases, and an item sold whole is erased, which clears the wait. No packet changes, so no protocol bump. The repair quotes of dialog_box_character.cpp and dialog_box_inventory.cpp (double click, HH-0521) are sends too: lock_for_reply after each.\nis_held_by_dialog (inventory_manager.cpp, held by HH-0517): add the open sell or repair confirm and drop question. The confirm's on_enable calls lock_item after take.\n\nServer (item_manager.cpp, HH-0517's unapplied server patch is over it). release_client_slot(client_h, index) before each return that follows the slot-not-empty test and sends nothing:\n- req_sell_item_handler: num <= 0, count too low, offered, no NPC, and the switch's default (a type other than 15 and 24).\n- req_sell_item_confirm_handler: num <= 0, count too low, offered, gold, processing not allowed, no sell price, remain_life <= 0.\n- req_repair_item_handler: no NPC. req_repair_item_cofirm_handler: processing not allowed, and the empty else.\n- exchange_item_handler: amount < 1, count too low, server change, already trading, no target, target busy.\n- give_item_handler: CannotItemToBank carries no slot; HH-0517's patch releases it, check after it lands.\n- request_sell_item_list_handler: the two returns in the loop become continue (index out of range; slot empty). The client test after each sale stays.\nCompare the silent returns before the slot test (no client, not initialised): no item to release, unchanged. A dead player is covered by HH-0517's release_all_replies.\nMutation test as HH-0517's test517.py: every refusal answered."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-01T00:56:08Z",
+      "body": "Added to this ticket's work by the PM: m_give_item.item_index is dead since the amount dialog sends its own m_item_index (HH-0517). Remove the field (dialog_box_manager.h, give_item_state) and its only set (dialog_box_bank.cpp on_item_drop, `give.item_index = item_index;`, about line 292). `give.object_id` there is still read."
     }
   ]
 }

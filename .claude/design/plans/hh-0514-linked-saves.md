@@ -47,7 +47,9 @@ _Proposal 1, 2026-11-30 (server editor). By reading unless marked. Nothing is ed
 
 **6. Size.** Links live until the next committed save of any member. A war can chain many players through the ground: one commit instead of many, but in one stall. Splitting a group would break the rule, so there is no cap; above 50 members or 100 ms it is logged, and *measured before shipping* (test 12). If too long: save a growing group earlier.
 
-**What a player notices:** nothing. No transfer is refused, delayed or limited (d-100).
+**7. Trades save both, at most 3 in 10 s (d-120):** `hh-0514-linked-saves/trades.md`; read before coding or reviewing the trade.
+
+**What a player notices:** nothing. No transfer is refused, delayed or limited (d-100), except section 7.
 
 **Why not simpler.** *Save both at the trade only:* the ground stays open. *Block at the first failed save (the ticket's idea):* decision 2; it does nothing for HH-0514. *Refuse transfers with a session whose save failed:* reaches honest play.
 
@@ -82,9 +84,9 @@ On a copy of player.db; the Coordinator runs and kills the server, agents run cl
 12. Measure: one save alone, groups of 2, 20, 200, 2000 (a unit driver without `wmain.obj`), Debug and Release. Unmeasured today.
 13. Mutants, each must fail a test: link missing at trade, give, pickup; links cleared before commit; block after commit; retry without the component. Windows and Linux.
 
-## Decisions (the user's)
+## Decisions (d-120, 2026-11-30)
 
-1. **Close the ground too, or only trade and give?** *Recommended:* the ground too; otherwise the exploit moves there.
-2. **HH-0528: a block only when a linked player would be committed without it?** *Recommended:* yes. A block at every failed online save blocks players for a lock and a crash and protects nothing more.
-3. **When the block file cannot be written: hold back the linked players' saves, or commit them?** *Recommended:* hold back. Committing risks the duplicate; holding risks losing the outage's play on a crash, for both alike.
-4. **Also save both at once when a trade completes?** *Recommended:* no, for now. It would make a completed trade survive a crash, which the originals do not, at one commit per trade; decide again with test 12's numbers.
+1. The ground is closed too: trades, gives, drops, death drops and pickups alike.
+2. HH-0528: a block only when a linked player would be committed without the failing one.
+3. Block file not writable: the linked players' saves are held back.
+4. A completed trade saves both at once; past 3 trades of either player in 10 s it is refused (section 7).
