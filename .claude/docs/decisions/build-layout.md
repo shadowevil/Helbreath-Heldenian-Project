@@ -77,4 +77,7 @@
 - Added 2026-12-01, effects: "Lets do effects and we will want to name them intelligently as previously the naming was not that great".
 - Added 2026-12-01, effects: one sheet per spell, or per thing that is not a spell: "Ideally we should create an effect sheet per spell or effect frames"; "Might end up with duplicate assets but still"; asked whether the generic parts (ground light, particles, casting circle, twinkle, cast sparkle) are shared: "Yes, share generics".
 - Added 2026-12-01, Energy Ball (the soccer ball): "Not really used anymore so archived is fine".
+- Added 2026-12-01, entities: "I would split the creatures up by creature, npc, player, crusade etc..."; "the folder can be called entities"; the training dummy "is considered a creature".
+- Added 2026-12-01: "copy fonts music and sounds into the data_trial under general folder".
+- Added 2026-12-01, files: "The files should be saved as png" (large file size, fastest saving); "When we move to storing them in hba format, we store them as raw pixel data and let zlib handle the compression".
 - Recorded in: the asset layout ticket.
