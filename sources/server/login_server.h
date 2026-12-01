@@ -59,6 +59,9 @@ public:
 	/// <tags>login, save, takeover, failed save</tags>
 	/// <remarks>The result is the character's, or the block list's when the character was saved. Nothing is tried while the player database is down (HH-0505). A connection with no character has nothing to save: saved.</remarks>
 	hb::server::db::save_result save_player_data(CClient& client);
+	/// <summary>Saves them all in one transaction; false when nothing of any of them was saved. The caller then saves them one by one, which tells whose fault it was.</summary>
+	/// <tags>group save, shutdown</tags>
+	bool save_player_group(const std::vector<CClient*>& clients);
 	/// <summary>save_player_data for a slot; false when anything is not in the database: a takeover then keeps the session (HH-0503).</summary>
 	bool local_save_player_data(int h);
 	void activated();

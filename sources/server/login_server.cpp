@@ -1355,6 +1355,57 @@ hb::server::db::save_result LoginServer::save_player_data(CClient& client)
 	return result;
 }
 
+bool LoginServer::save_player_group(const std::vector<CClient*>& clients)
+{
+	using hb::server::db::save_result;
+
+	hb::server::unsaved::unsaved_sessions& unsaved = *G_pGame->m_unsaved_sessions;
+	// One character twice would be written twice in one transaction, and which of the two stays is chance
+	std::vector<std::string> names;
+	for (const CClient* client : clients) {
+		std::string name = client->m_char_name;
+		std::transform(name.begin(), name.end(), name.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+		names.push_back(std::move(name));
+	}
+	std::sort(names.begin(), names.end());
+	if (std::adjacent_find(names.begin(), names.end()) != names.end()) {
+		hb::logger::error("Two sessions of one character are in one group, its players are saved one by one");
+		return false;
+	}
+	const auto is_nameless = [](const CClient* client) { return client->m_account_name[0] == '\0' || client->m_char_name[0] == '\0'; };
+	if (clients.empty() || unsaved.is_down() || std::any_of(clients.begin(), clients.end(), is_nameless)) return false;
+
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
+	if (db == nullptr) return false;
+
+	const auto now = std::chrono::steady_clock::now();
+	unsaved.absorb_writes(*db, clients.front()->m_account_name, now); // an earlier write's outcome is not this save's
+	if (unsaved.is_down()) return false;
+	for (const CClient* client : clients) unsaved.before_save(client->m_account_name, now);
+
+	const auto write = [&](const CClient* client) {
+		return write_character_rows(db, client) && (!client->m_block_list_dirty || write_block_list(db, client->m_account_name, client->m_blocked_accounts_list));
+	};
+	bool saved = hb::server::db::player_begin(db);
+	if (saved && !std::all_of(clients.begin(), clients.end(), write)) {
+		hb::server::db::player_rollback(db);
+		saved = false;
+	}
+	saved = saved && hb::server::db::player_commit(db);
+	if (!saved) {
+		// The outcome stays in db: the first of the single saves that follow probes for it
+		hb::logger::warn("The save of {} player(s) in one transaction failed and is rolled back", clients.size());
+		return false;
+	}
+	// Only now: a block is never lifted before its rows are committed
+	for (CClient* client : clients) {
+		unsaved.note_write(client->m_account_name, save_result::saved, *db, std::chrono::steady_clock::now());
+		client->m_block_list_dirty = false;
+		unsaved.note_saved(*client);
+	}
+	return true;
+}
+
 bool LoginServer::local_save_player_data(int h)
 {
 	CClient* client = G_pGame->m_client_list[h];

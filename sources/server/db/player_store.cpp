@@ -1181,7 +1181,7 @@ bool delete_character_data(hb::server::db::player_db* db, std::string_view accou
 	return ok;
 }
 
-bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client)
+bool write_character_rows(hb::server::db::player_db* db, const CClient* client)
 {
 	if (db == nullptr || client == nullptr)
 	{
@@ -1189,18 +1189,11 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		return false;
 	}
 
-	// logs the real SQLite error before the rollback clears it
-	auto FailAndRollback = [&](std::string_view stage)
+	// before the caller's rollback clears the error
+	const auto log_failure = [&](std::string_view stage)
 	{
 		hb::logger::error("SQLite: save snapshot failed at [{}]: {}", stage, db->last_error());
-		player_rollback(db);
 	};
-
-	if (!player_begin(db))
-	{
-		hb::logger::error("SQLite: save snapshot BEGIN failed");
-		return false;
-	}
 
 	// Only the character's own row: character_name is the key and the account must be the one that loaded it. A row
 	// that was deleted, or is another account's by now, is never written or created here (HH-0501).
@@ -1222,7 +1215,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	if (!stmt)
 	{
 		hb::logger::error("SQLite: save snapshot update prepare failed: {}", db->last_error());
-		player_rollback(db);
 		return false;
 	}
 
@@ -1298,7 +1290,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		hb::logger::error("SQLite: save snapshot update bind failed at idx {}: {}", idx - 1, db->last_error());
 		stmt.reset();
-		player_rollback(db);
 		return false;
 	}
 
@@ -1307,7 +1298,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		hb::logger::error("SQLite: save snapshot update step failed (rc={}): {}", stepRc, db->last_error());
 		stmt.reset();
-		player_rollback(db);
 		return false;
 	}
 	const int changed_rows = db->changes(); // before the next statement runs
@@ -1317,7 +1307,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		hb::logger::error("SQLite: save snapshot refused, {} row(s) of '{}' belong to account '{}'", changed_rows,
 			hb::server::escape_log_text(client->m_char_name), hb::server::escape_log_text(client->m_account_name));
 		db->fail_own_data("the character's row is not there");
-		player_rollback(db);
 		return false;
 	}
 
@@ -1339,7 +1328,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!(stmt = db->prepare(deleteSql)))
 		{
 			hb::logger::error("SQLite: save snapshot delete prepare failed: {} | SQL: {}", db->last_error(), deleteSql);
-			player_rollback(db);
 			return false;
 		}
 		bind_text_ok(*stmt, 1, client->m_char_name);
@@ -1348,7 +1336,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (rc != player_done)
 		{
 			hb::logger::error("SQLite: save snapshot delete step failed (rc={}): {} | SQL: {}", rc, db->last_error(), deleteSql);
-			player_rollback(db);
 			return false;
 		}
 	}
@@ -1364,7 +1351,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	if (!(stmt = db->prepare(insertItemSql)))
 	{
 		hb::logger::error("SQLite: save snapshot item insert prepare failed: {}", db->last_error());
-		player_rollback(db);
 		return false;
 	}
 
@@ -1416,7 +1402,6 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			player_rollback(db);
 			return false;
 		}
 	}
@@ -1432,7 +1417,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 
 	if (!(stmt = db->prepare(insertBankSql)))
 	{
-		FailAndRollback("bank_items prepare");
+		log_failure("bank_items prepare");
 		return false;
 	}
 
@@ -1472,7 +1457,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			FailAndRollback("bank_items step/bind");
+			log_failure("bank_items step/bind");
 			return false;
 		}
 	}
@@ -1481,7 +1466,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	if (!insert_character_items(db, client->m_char_name, client->m_kept_items)
 		|| !insert_character_bank_items(db, client->m_char_name, client->m_kept_bank_items))
 	{
-		FailAndRollback("kept items");
+		log_failure("kept items");
 		return false;
 	}
 
@@ -1490,7 +1475,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		" VALUES(?,?,?,?);";
 	if (!(stmt = db->prepare(insertPosSql)))
 	{
-		FailAndRollback("item_positions prepare");
+		log_failure("item_positions prepare");
 		return false;
 	}
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -1508,7 +1493,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			FailAndRollback("item_positions step/bind");
+			log_failure("item_positions step/bind");
 			return false;
 		}
 	}
@@ -1519,7 +1504,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertEquipSql)))
 	{
-		FailAndRollback("item_equips prepare");
+		log_failure("item_equips prepare");
 		return false;
 	}
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -1536,7 +1521,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			FailAndRollback("item_equips step/bind");
+			log_failure("item_equips step/bind");
 			return false;
 		}
 	}
@@ -1547,7 +1532,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertMagicSql)))
 	{
-		FailAndRollback("magic_mastery prepare");
+		log_failure("magic_mastery prepare");
 		return false;
 	}
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
@@ -1564,7 +1549,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			FailAndRollback("magic_mastery step/bind");
+			log_failure("magic_mastery step/bind");
 			return false;
 		}
 	}
@@ -1575,7 +1560,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertSkillSql)))
 	{
-		FailAndRollback("skill_mastery prepare");
+		log_failure("skill_mastery prepare");
 		return false;
 	}
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
@@ -1592,7 +1577,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			FailAndRollback("skill_mastery step/bind");
+			log_failure("skill_mastery step/bind");
 			return false;
 		}
 	}
@@ -1603,7 +1588,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertSsnSql)))
 	{
-		FailAndRollback("skill_ssn prepare");
+		log_failure("skill_ssn prepare");
 		return false;
 	}
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
@@ -1620,18 +1605,33 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		if (!ok)
 		{
 			stmt.reset();
-			FailAndRollback("skill_ssn step/bind");
+			log_failure("skill_ssn step/bind");
 			return false;
 		}
 	}
 	stmt.reset();
+	return true;
+}
 
-	if (!player_commit(db))
+bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client)
+{
+	if (db == nullptr || client == nullptr)
 	{
-		FailAndRollback("COMMIT");
+		hb::logger::error("SQLite: save snapshot failed, null db or client");
 		return false;
 	}
-	return true;
+	if (!player_begin(db))
+	{
+		hb::logger::error("SQLite: save snapshot BEGIN failed");
+		return false;
+	}
+	if (!write_character_rows(db, client))
+	{
+		player_rollback(db);
+		return false;
+	}
+	// Schemata's commit() rolls a refused COMMIT back before it throws, so a failure leaves no transaction open.
+	return player_commit(db);
 }
 
 row_lookup find_character_name(std::string_view character_name)
@@ -1667,11 +1667,9 @@ bool load_block_list(hb::server::db::player_db* db, std::string_view account_nam
 	return ok && rc == player_done;
 }
 
-bool save_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
+bool write_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
 {
 	if (db == nullptr)
-		return false;
-	if (!player_begin(db))
 		return false;
 
 	auto stmt = db->prepare("DELETE FROM block_list WHERE account_name = ? COLLATE NOCASE");
@@ -1702,10 +1700,21 @@ bool save_block_list(hb::server::db::player_db* db, std::string_view account_nam
 	if (!ok)
 	{
 		hb::logger::error("SQLite: block list save failed: {}", db->last_error());
+	}
+	return ok;
+}
+
+bool save_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
+{
+	if (db == nullptr || !player_begin(db))
+	{
+		return false;
+	}
+	if (!write_block_list(db, account_name, blocks))
+	{
 		player_rollback(db);
 		return false;
 	}
-	// Schemata's commit() rolls a refused COMMIT back before it throws, so a failure leaves no transaction open.
 	return player_commit(db);
 }
 

@@ -748,3 +748,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Combat: Heldenian gates and townspeople (action limits 6 and 8) no longer attack, and gates do not move, as 3.82 (HH-0581).
 - Monsters: the Fire Wyvern's melee damage row was negative; now 20 to 360, as 3.82 (HH-0583).
 - Monsters: a townsperson called for help by a fleeing creature walks on instead of standing still (HH-0589).
+- Server: at a stop, characters are saved in groups in one transaction, with the single save as the fallback, and the removals of saved players are written as it goes (HH-0505, layer C1).

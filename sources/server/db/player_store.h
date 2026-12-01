@@ -238,12 +238,17 @@ bool insert_character_record(hb::server::db::player_db* db, const character_reco
 /// <summary>Saves a character's whole state (character row, items, bank, positions, equips, magic and skill values) in one transaction that rolls back on any failure.</summary>
 /// <tags>character save, snapshot, player db</tags>
 bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client);
+/// <summary>The rows of save_character_snapshot alone, inside the caller's transaction, which the caller rolls back when this returns false.</summary>
+/// <tags>character save, snapshot, group save, player db</tags>
+bool write_character_rows(hb::server::db::player_db* db, const CClient* client);
 /// <summary>Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.</summary>
 /// <remarks>Scoped to the owning account because player.db holds every account's characters in one table.</remarks>
 bool delete_character_data(hb::server::db::player_db* db, std::string_view account_name, std::string_view character_name);
 
 /// <summary>Loads one account's block list as (blocked account, blocked character) pairs; save replaces the account's rows.</summary>
 bool load_block_list(hb::server::db::player_db* db, std::string_view account_name, std::vector<std::pair<std::string, std::string>>& outBlocks);
+/// <summary>The rows of save_block_list alone, inside the caller's transaction.</summary>
+bool write_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks);
 bool save_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks);
 /// <summary>The account that owns the character, nullopt when no character of that name exists; names compare without case.</summary>
 std::optional<std::string> resolve_character_to_account(std::string_view character_name);

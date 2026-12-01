@@ -651,15 +651,19 @@ save_counts save_all_players(CGame& game)
 	return counts;
 }
 
-/// <summary>The sessions a stop saves, in units: one player each.</summary>
-static std::vector<std::vector<CClient*>> stop_units(CGame& game)
+/// <summary>The sessions a stop saves, in groups of at most `size` (0 counts as 1).</summary>
+static std::vector<std::vector<CClient*>> stop_units(CGame& game, std::size_t size)
 {
 	std::vector<std::vector<CClient*>> units;
 	for (int i = 1; i < MaxClients; i++)
 	{
 		if (game.m_client_list[i] != nullptr && game.m_client_list[i]->m_is_init_complete)
 		{
-			units.push_back({game.m_client_list[i]});
+			if (units.empty() || units.back().size() >= size)
+			{
+				units.emplace_back();
+			}
+			units.back().push_back(game.m_client_list[i]);
 		}
 	}
 	return units;
@@ -673,9 +677,17 @@ static save_counts save_units_at_stop(hb::server::unsaved::unsaved_sessions& uns
 	save_counts counts;
 	for (const std::vector<CClient*>& unit : units)
 	{
-		const bool ended = is_over();
+		bool ended = is_over();
+		if (!ended && unit.size() > 1 && g_login->save_player_group(unit))
+		{
+			counts.saved += static_cast<int>(unit.size());
+			unsaved.write_stop_removals(std::chrono::steady_clock::now());
+			continue;
+		}
 		for (CClient* client : unit)
 		{
+			unsaved.write_stop_removals(std::chrono::steady_clock::now());
+			ended = ended || (unit.size() > 1 && is_over());
 			const save_result result = ended ? save_result::skipped : g_login->save_player_data(*client);
 			if (result == save_result::saved)
 			{
@@ -690,7 +702,7 @@ static save_counts save_units_at_stop(hb::server::unsaved::unsaved_sessions& uns
 	return counts;
 }
 
-void save_all_at_stop(CGame& game, const stop_deadline& deadline)
+void save_all_at_stop(CGame& game, const stop_deadline& deadline, std::size_t group_size)
 {
 	// Under a deadline one lock must not use up the time that is left
 	constexpr std::chrono::milliseconds short_lock_wait{250};
@@ -706,7 +718,7 @@ void save_all_at_stop(CGame& game, const stop_deadline& deadline)
 	};
 
 	hb::server::unsaved::unsaved_sessions& unsaved = *game.m_unsaved_sessions;
-	const std::vector<std::vector<CClient*>> units = stop_units(game);
+	const std::vector<std::vector<CClient*>> units = stop_units(game, group_size);
 	for (const std::vector<CClient*>& unit : units)
 	{
 		for (const CClient* client : unit)
