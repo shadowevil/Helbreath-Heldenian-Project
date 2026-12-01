@@ -1,7 +1,7 @@
 {
   "id": "HH-0568",
   "summary": "Shop sale: confirm price casts the count to short, and gold can land on the ground",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T03:31:24Z",
-  "updated": "2026-12-01T04:38:11Z",
+  "updated": "2026-12-01T05:29:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,16 +30,16 @@
         {
           "id": "S1",
           "title": "Implement and pass review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T03:38:41Z",
-          "done": null
+          "done": "2026-12-01T05:25:03Z"
         },
         {
           "id": "S2",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T05:22:42Z",
+          "done": "2026-12-01T05:29:35Z"
         },
         {
           "id": "S3",

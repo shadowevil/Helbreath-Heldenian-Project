@@ -11,11 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:54:32Z",
-  "updated": "2026-12-01T04:54:42Z",
+  "updated": "2026-12-01T05:22:01Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "Tester, live, 2026-11-30: `/event heldenian start 2` started a type 1 war; starting and ending worked. Cause unknown.\n\n**Done when:** the number picks the type, or the reason it does not is written here; seen live.\n\nSource: live test of deploy 2026-11-30.\n"
+  "body": "Tester, live, 2026-11-30: `/event heldenian start 2` started a type 1 war; starting and ending worked. Cause unknown.\n\n**Done when:** the number picks the type, or the reason it does not is written here; seen live.\n\nSource: live test of deploy 2026-11-30.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-12-01T05:22:01Z",
+      "body": "**Finding, 2026-11-30: by 3.82's design, not a fault; no fix staged.** 3.82 starts type 1 whenever the last Heldenian ended with no winner, whatever number was given (g382.cpp:64138-64148). `begin_heldenian` in `war_manager.cpp` does the same.\n\n- Evidence (game/server/gamelogs/server.log, 2026-11-30): a start at 22:19:32 ended with winner 0 (none); the next, at 22:20:01, therefore ran as type 1. That one ended with winner side 2, and gamedata.db held winner 2 when read, so `/event heldenian start 2` should now give type 2. Not yet seen live.\n- Optional, not built: the GM notice could say the type was forced because no side won the last war."
+    }
+  ]
 }
