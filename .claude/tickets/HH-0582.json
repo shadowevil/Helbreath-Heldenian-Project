@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:39:58Z",
-  "updated": "2026-12-01T07:18:39Z",
+  "updated": "2026-12-01T07:31:00Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "23211b8d"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "`add_dynamic_object_list` closes the tile for walking before it finds that every dynamic object slot is taken, and leaves it closed (by reading, HH-0509, 2026-12-01). Flags and minerals share that code.\n\n**Done when:** a refused object leaves the tile as it was; compared with 2.20 and 3.82; reviewed.\n\nSource: HH-0509 report, 2026-12-01.\n",
+  "body": "`add_dynamic_object_list` closes the tile for walking before it finds that every dynamic object slot is taken, and leaves it closed (by reading, HH-0509, 2026-12-01). Flags and minerals share that code.\n\n**Done when:** a refused object leaves the tile as it was; compared with 2.20 and 3.82; reviewed.\n\nSource: HH-0509 report, 2026-12-01.\n\n**Committed, 2026-11-30 (pm):** 23211b8d. Reviews PASS (0a4068a1, applied unchanged). Windows Debug server exit 0 (local toolset v145), Linux server exit 0 (files equal); 276 checks, 0 failed, 68 of 68 mutants (logs kept). Live check pending.\n",
   "comments": [
     {
       "author": "server",
