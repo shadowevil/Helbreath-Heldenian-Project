@@ -12,4 +12,5 @@
 - Quote: "We also need to convert both client and server into a tall localization table for all front facing text that goes out to players. Ideally localization should be a table in the database and a jsonl file for the client. All strings should be dot separated following what SDL does for it's keys".
 - Decided: every text a player sees, from client and server, comes from a tall localization table in the database and a JSONL file for the client, under dot-separated keys in SDL's form.
 - Added 2026-12-01: on whether the server sends a text key and values, with the client looking up the words: "Yes, as SDL does". Decided: the server sends the key and its values; the client resolves the text.
+- Added 2026-12-01: "Server side text should come in as cache upon login. Client side localization can live in the client natively". Decided: server text lives in the database table and reaches the client as cached data at login; the client's own text lives in the JSONL file shipped with it.
 - Recorded in: the localization ticket.
