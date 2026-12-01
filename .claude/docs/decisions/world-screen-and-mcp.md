@@ -79,4 +79,5 @@
 - Date: 2026-11-30.
 - Quote: on the cropped Select Character screen at 2560x1080: "Yes but we should only scale to fit the height while centering to the width".
 - Added 2026-11-30: "The background art can scale to fit the width".
+- Final, 2026-11-30, replaces the addition above: "Ok then how about we do this - we scale to fit the height and leave it cut off on the left/right for ultrawides". The background scales by height too; nothing is drawn beside it.
 - Recorded in: HH-0553.
