@@ -1,7 +1,7 @@
 {
   "id": "HH-0581",
   "summary": "Absorption: 80 per part, 90 for armour and shield together, at least 1 damage (d-133)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:32:18Z",
-  "updated": "2026-12-01T06:49:27Z",
+  "updated": "2026-12-01T07:59:23Z",
   "links": {
     "commits": [],
     "files": [
@@ -22,7 +22,14 @@
       "HH-0567"
     ]
   },
-  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n\n**Audit, 2026-12-01:** plan `hh-0581-absorption.md`. Recommended: keep 80 per part, limit armour and shield together to 90, a landed hit does at least 1 (both originals). The PM read the uncapped sum and the floor of 0 in `attack_absorb_player`; the rest is the audit's. Waits for the user's ruling.\n\n**User, 2026-12-01 (d-133):** \"Yes\" to a total of 90 with at least 1 damage per hit; 80 per part stays.\n",
+  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n\n**Audit, 2026-12-01:** plan `hh-0581-absorption.md`. Recommended: keep 80 per part, limit armour and shield together to 90, a landed hit does at least 1 (both originals). The PM read the uncapped sum and the floor of 0 in `attack_absorb_player`; the rest is the audit's. Waits for the user's ruling.\n\n**User, 2026-12-01 (d-133):** \"Yes\" to a total of 90 with at least 1 damage per hit; 80 per part stays.\n\n**2026-12-01:** staged (a29afa58): 253 checks, 51 of 51 mutants, Debug exit 0, in review. As in both originals, a landed hit that was already 0 becomes 1 too (Fire Wyvern, dummies).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-12-01T07:58:00Z",
+      "body": "HH-0581 is staged on HEAD 8195dbaa (HH-0509 in), not applied: .claude/scratch/editor/hh0581/hh0581.diff (sha1 a29afa58). Server and client Debug builds 0 errors, 253 checks, 51 of 51 mutants noticed, every order with S5 and HH-0566, and with HH-0511 and HH-0566, gives the same text. A landed hit of 0 before absorption (weak or damage 0 monsters) becomes 1, as in 2.20 and 3.82. Unverified: Linux, the tooltip on screen, play."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -60,15 +67,15 @@
         {
           "id": "S1",
           "title": "Implement: total 90, minimum 1, tooltips",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T06:49:26Z",
-          "done": null
+          "done": "2026-12-01T07:59:22Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T07:59:22Z",
           "done": null
         },
         {

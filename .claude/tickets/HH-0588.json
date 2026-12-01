@@ -1,0 +1,21 @@
+{
+  "id": "HH-0588",
+  "summary": "Dice are uneven on Windows for large ranges (rand() % range)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T07:41:27Z",
+  "updated": "2026-12-01T07:41:27Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`dice` is `rand() % range`; on Windows RAND_MAX is 32767, so `dice(1, 10000)` favours low results: 1-2767 come up 4 times in 32768 and the rest 3 times (derived). Measured by HH-0581 tests: hit locations 54.2/22.9/13.7/9.2% against the intended 49.99/25/15/10.01. Any roll above 32767 can never reach its top. Every dice(1, 10000) roll is affected (drops, rare attributes, criticals), and Linux differs (RAND_MAX 2^31-1). 2.20 has the same `rand() % range`.\n\n**Done when:** the users of large ranges are listed, the generator is decided (an even one on both platforms, or the originals kept on purpose, for the user), tested; reviewed.\n\nSource: HH-0581 tests, 2026-12-01.\n"
+}
