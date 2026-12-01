@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T08:40:44Z",
-  "updated": "2026-12-01T09:34:52Z",
+  "updated": "2026-12-01T09:34:54Z",
   "links": {
     "commits": [
       "fdd852ff"
@@ -24,7 +24,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -43,16 +43,16 @@
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T09:25:26Z",
-          "done": null
+          "done": "2026-12-01T09:34:53Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T09:34:53Z",
+          "done": "2026-12-01T09:34:53Z"
         }
       ]
     }
