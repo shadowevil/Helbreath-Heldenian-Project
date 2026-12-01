@@ -1,7 +1,7 @@
 {
   "id": "HH-0555",
   "summary": "Five items have gender requirement 30",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T01:21:14Z",
-  "updated": "2026-12-01T01:21:14Z",
+  "updated": "2026-12-01T01:24:29Z",
   "links": {
     "commits": [],
     "files": [],

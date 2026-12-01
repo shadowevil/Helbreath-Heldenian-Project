@@ -1,0 +1,24 @@
+{
+  "id": "HH-0559",
+  "summary": "Items given to an overloaded character are deleted or leaked",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-12-01T01:45:45Z",
+  "updated": "2026-12-01T01:45:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0556"
+    ]
+  },
+  "body": "Items given to a character who cannot carry them are deleted (or leaked) instead of kept, laid on the ground or refused first. Likelier once HH-0556 makes weights count in full.\n\nEvidence, read 2026-11-30 (`add_client_item_list` returns false when the load would pass the maximum):\n- hero mantle: `sources/server/item_manager.cpp:3741` deletes; kills and contribution are only taken on success\n- angelic pendant: `sources/server/item_manager.cpp:6339` deletes; majestic points are only shown taken on success\n- flag: `sources/server/war_manager.cpp:1966` deletes; kills are only taken on success\n- memorial ring: `sources/server/special_event.cpp:154` has no else: the item leaks, the event id stays, and the next check makes another\n- tester menu item: `sources/server/client_common_handler.cpp:532` deletes\n\n**Done when:** each of these tests room before making the item, or refuses with the usual message and takes nothing; nothing leaks; reviewed.\n\nSource: HH-0556.\n"
+}
