@@ -1,7 +1,7 @@
 {
   "id": "HH-0566",
   "summary": "Login: the world can open before every config page arrived",
-  "status": "verified",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:49:31Z",
-  "updated": "2026-12-01T15:35:45Z",
+  "updated": "2026-12-01T17:38:38Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0561"
     ]
   },
-  "body": "After a login the world can open on a partial config set: one item page is enough for has_items, and the NPC list is not cleared at a relogin (config_sync.cpp:517-525); a lost cache-status reply has no timeout (:533), and the 10 s config wait can fire after a main-thread stall over 10 s while packets are queued (net_link.cpp:563-574). By reading, 2026-11-30.\n\n**Done when:** ready needs every page of every set, the lists are cleared per login, and the waits count from the last progress with nothing queued.\n\nSource: HH-0561 review.\n\n**Full review, 2026-12-01:** server half PASS, client half FAIL (one MEDIUM): the 10 s wait ignores everything but config pages, so a big item/bank message slower than about 6 KB/s cuts a player at every login. Back with the editor with the LOWs (replay trusts any file, empty set read per draw, balance send result). Landing: both halves together.\n\n**Review, 2026-12-01:** PASS for both halves (diffs 8a5c5ba1 and 07e8d196), no high or medium findings. Accepted: a faulty server that keeps sending other traffic holds an incomplete wait open; Escape leaves, as in 2.20. One comment is corrected before commit. No test covers the msg_dispatch.cpp 30 s change (by reading only). Waits for the magic_manager.cpp freeze (HH-0511, HH-0550), then Linux builds and the commit; live check after the deploy.\n",
+  "body": "After a login the world can open on a partial config set: one item page is enough for has_items, and the NPC list is not cleared at a relogin (config_sync.cpp:517-525); a lost cache-status reply has no timeout (:533), and the 10 s config wait can fire after a main-thread stall over 10 s while packets are queued (net_link.cpp:563-574). By reading, 2026-11-30.\n\n**Done when:** ready needs every page of every set, the lists are cleared per login, and the waits count from the last progress with nothing queued.\n\nSource: HH-0561 review.\n\n**Full review, 2026-12-01:** server half PASS, client half FAIL (one MEDIUM): the 10 s wait ignores everything but config pages, so a big item/bank message slower than about 6 KB/s cuts a player at every login. Back with the editor with the LOWs (replay trusts any file, empty set read per draw, balance send result). Landing: both halves together.\n\n**Review, 2026-12-01:** PASS for both halves (diffs 8a5c5ba1 and 07e8d196), no high or medium findings. Accepted: a faulty server that keeps sending other traffic holds an incomplete wait open; Escape leaves, as in 2.20. One comment is corrected before commit. No test covers the msg_dispatch.cpp 30 s change (by reading only). Waits for the magic_manager.cpp freeze (HH-0511, HH-0550), then Linux builds and the commit; live check after the deploy.\n\n**2026-12-01 (pm):** the item commit is in; being applied live (both halves).\n",
   "comments": [
     {
       "author": "pm",
