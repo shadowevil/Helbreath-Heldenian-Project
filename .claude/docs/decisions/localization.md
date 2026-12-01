@@ -14,4 +14,5 @@
 - Added 2026-12-01: on whether the server sends a text key and values, with the client looking up the words: "Yes, as SDL does". Decided: the server sends the key and its values; the client resolves the text.
 - Added 2026-12-01: "Server side text should come in as cache upon login. Client side localization can live in the client natively". Decided: server text lives in the database table and reaches the client as cached data at login; the client's own text lives in the JSONL file shipped with it.
 - Added 2026-12-01: on starting with enUS as the only locale: "Yes, enUS only".
+- Added 2026-12-01: on whether GM command replies count: "Everything that would be sent over the wire should be a cache of localization and a key sent over the wire for the instance for the client to do a look up". Decided: all server text sent over the wire, GM replies included, is a key the client looks up in its cached localization.
 - Recorded in: the localization ticket.
