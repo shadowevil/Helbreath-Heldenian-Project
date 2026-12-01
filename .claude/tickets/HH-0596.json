@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T13:08:23Z",
-  "updated": "2026-12-01T15:48:38Z",
+  "updated": "2026-12-01T15:50:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,9 +21,12 @@
     ],
     "blocked_by": [
       "HH-0550"
+    ],
+    "blocks": [
+      "HH-0594"
     ]
   },
-  "body": "Items 28, 29 and 30 (Falchion, +1, +2) are right-hand weapons with Long Sword as their skill (8), but weapon class 8, which is bow (item_enums.h). 3.82 (item2_382.cfg:294) has the Falchion as a plain long sword, skill 8. The server and the client treat class 8 as a bow: no arrow means a plain swing only for other classes, bow damage branch (combat_manager.cpp:2321-2344), archery for the weather and dash rules (1915), no swing rules (item_manager.cpp:5293). Rows and code read by the PM; effects in play not seen.\n\n**Done when:** the Falchion is a long sword on server and client, every row's class compared with its skill and with 2.20 and 3.82, tested; reviewed.\n\nSource: PM while recording d-134, 2026-12-01; first noticed by the HH-0594 editor.\n\n**Comparison of 140 rows, 2026-12-01 (agent, read-only):** Falchion 28-30: class to long sword (3). Templar Sword 37 and Kloness Esterk 851: fencing class with skill 8, 3.82 has 9. Kloness Axe 850: axe class with skill 8, should be 10. Pick Axe 231: skill 0 (2.20) or 10 (3.82): for the user. Hoe 232: skill -1 here, 10 in 3.82 (HH-0595). Log `.claude/scratch/editor/hh0596/rows.log`. In play the Falchion is drawn, swung, damaged and upgraded by the bow rules (by reading). Data rows wait for HH-0550.\n\n**2026-12-01 (HH-0594 as ruled):** weapon skill now comes from the weapon class, so until this ticket lands the Falchion uses and trains archery, the Templar Sword and Kloness Esterk fencing (9), the Kloness Axe and Hoe axe (10). Land these rows with or before HH-0594 goes into play.\n",
+  "body": "Items 28, 29 and 30 (Falchion, +1, +2) are right-hand weapons with Long Sword as their skill (8), but weapon class 8, which is bow (item_enums.h). 3.82 (item2_382.cfg:294) has the Falchion as a plain long sword, skill 8. The server and the client treat class 8 as a bow: no arrow means a plain swing only for other classes, bow damage branch (combat_manager.cpp:2321-2344), archery for the weather and dash rules (1915), no swing rules (item_manager.cpp:5293). Rows and code read by the PM; effects in play not seen.\n\n**Done when:** the Falchion is a long sword on server and client, every row's class compared with its skill and with 2.20 and 3.82, tested; reviewed.\n\nSource: PM while recording d-134, 2026-12-01; first noticed by the HH-0594 editor.\n\n**Comparison of 140 rows, 2026-12-01 (agent, read-only):** Falchion 28-30: class to long sword (3). Templar Sword 37 and Kloness Esterk 851: fencing class with skill 8, 3.82 has 9. Kloness Axe 850: axe class with skill 8, should be 10. Pick Axe 231: skill 0 (2.20) or 10 (3.82): for the user. Hoe 232: skill -1 here, 10 in 3.82 (HH-0595). Log `.claude/scratch/editor/hh0596/rows.log`. In play the Falchion is drawn, swung, damaged and upgraded by the bow rules (by reading). Data rows wait for HH-0550.\n\n**2026-12-01 (HH-0594 as ruled):** weapon skill now comes from the weapon class, so until this ticket lands the Falchion uses and trains archery, the Templar Sword and Kloness Esterk fencing (9), the Kloness Axe and Hoe axe (10). Land these rows with or before HH-0594 goes into play.\n\n**2026-12-01:** blocks HH-0594 by review. Question for the user: the Hoe (skill -1, axe class) would train axe when fighting with it, as 3.82's skill 10; or train nothing.\n",
   "goals": [
     {
       "id": "G1",
