@@ -18,4 +18,5 @@
 - Added 2026-12-01: "Fallback just showing the key". Decided: a key with no text shows the key itself.
 - Added 2026-12-01: "The only thing that does not need to be in the localization is logging - things that are rendered on screen are required". Decided: everything rendered on screen is localized; only logging is exempt.
 - Added 2026-12-01: "We can use the localization to format chat output and alike systems". Decided: the format of chat lines and similar output is a localization entry; what the player typed fills it as a value.
+- Added 2026-12-01: "game_messages.txt should fold into localization - which we can do now"; "crusade folder should fold into localization as well"; "help as well"; on the NPC texts: "npcs should also - making contents not needed"; on the quest texts and the recipes: "recipes.txt should be sent by the server as cache", "Same thing for quests files". On the JSONL's field: "text should be `enUS` or `en**`". Decided: the text field is named by its locale, `{"key": ..., "enUS": ...}`.
 - Recorded in: the localization ticket.

@@ -33,4 +33,5 @@
 - Added 2026-12-01: "Licensing should remain out in a licensing folder in the base client folder".
 - Added 2026-12-01, sounds: "should also be named for what they do not a generic character and numeric"; "The creature sounds should be foldered by creature name"; "If not used, moved to archive".
 - Added 2026-12-01, contents: lay them out in the trial: "Yes, contents"; "contents can be in general as well".
+- Added 2026-12-01: the game messages, crusade and help texts are in the localization; recipes and quest texts come from the server as cache (quotes: d-139).
 - Recorded in: the asset layout ticket.
