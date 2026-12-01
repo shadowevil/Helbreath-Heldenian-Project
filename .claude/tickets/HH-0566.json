@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:49:31Z",
-  "updated": "2026-12-01T04:35:54Z",
+  "updated": "2026-12-01T09:25:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,31 +21,38 @@
     ]
   },
   "body": "After a login the world can open on a partial config set: one item page is enough for has_items, and the NPC list is not cleared at a relogin (config_sync.cpp:517-525); a lost cache-status reply has no timeout (:533), and the 10 s config wait can fire after a main-thread stall over 10 s while packets are queued (net_link.cpp:563-574). By reading, 2026-11-30.\n\n**Done when:** ready needs every page of every set, the lists are cleared per login, and the waits count from the last progress with nothing queued.\n\nSource: HH-0561 review.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-01T09:25:37Z",
+      "body": "Mutants on the staged text: client 72 killed, 10 survived, 5 did not compile; server 36 killed, 1 survived. Tests strengthened and three redundant resets removed, so the changed text needs a delta review before it goes live (2026-12-01)."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Ready needs every page of every set",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Page progress per set",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T09:25:45Z",
+          "done": "2026-12-01T09:25:45Z"
         },
         {
           "id": "S2",
           "title": "Lists cleared per login",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T09:25:46Z",
+          "done": "2026-12-01T09:25:47Z"
         },
         {
           "id": "S3",
           "title": "Headless test and mutants",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T09:25:49Z",
           "done": null
         }
       ]
@@ -53,21 +60,21 @@
     {
       "id": "G2",
       "title": "Waits count from the last progress",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Clock starts at the init data request",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T09:25:47Z",
+          "done": "2026-12-01T09:25:48Z"
         },
         {
           "id": "S2",
           "title": "Queued packets and stalls restart it",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T09:25:48Z",
+          "done": "2026-12-01T09:25:49Z"
         },
         {
           "id": "S3",
