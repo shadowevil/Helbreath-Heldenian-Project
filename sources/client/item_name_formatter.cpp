@@ -1,4 +1,5 @@
 ﻿#include "item_name_formatter.h"
+#include "item/absorption.h"
 #include "item/magic_gem.h"
 #include "fixed_text.h"
 #include "item/item.h"
@@ -34,6 +35,7 @@ void item_name_formatter::set_multipliers(const uint8_t* prefix, const uint8_t* 
 tooltip_effect hb::client::magic_gem_effect(hb::shared::item::AddEffectType effect, int lowest, int highest)
 {
 	using hb::shared::item::AddEffectType;
+	namespace absorption = hb::shared::item::absorption;
 	namespace magic_gem = hb::shared::item::magic_gem;
 	const int low = magic_gem::bonus(effect, lowest);
 	const int high = magic_gem::bonus(effect, highest);
@@ -45,9 +47,9 @@ tooltip_effect hb::client::magic_gem_effect(hb::shared::item::AddEffectType effe
 	case AddEffectType::HpRecovery:
 		return { "HP recovered over time ", std::format("+{}%", amount) };
 	case AddEffectType::MagicAbsorb:
-		return { "Magic absorption ", std::format("+{}% (all together at most {}%)", amount, magic_gem::absorption_cap) };
+		return { "Magic absorption ", std::format("+{}% (all together at most {}%)", amount, absorption::magic_cap) };
 	case AddEffectType::PhysicalAbsorb:
-		return { "Physical absorption of head, body, arms and legs ", std::format("+{}% (at most {}% each)", amount, magic_gem::absorption_cap) };
+		return { "Physical absorption per body part ", std::format("+{}% (max {}%, {}% if a shield blocks)", amount, absorption::part_cap, absorption::physical_total_cap) };
 	default:
 		return {};
 	}

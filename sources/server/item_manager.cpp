@@ -8,6 +8,7 @@
 #include "skill_manager.h"
 #include "magic_manager.h"
 #include "item.h"
+#include "item/absorption.h"
 #include "item/magic_gem.h"
 #include "combat_manager.h"
 #include "entity_manager.h"
@@ -2975,7 +2976,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 					}
 
 					switch (swe_type) {
-					case 9: if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > 80) m_game->m_client_list[client_h]->m_add_abs_magical_defense = 80; break;
+					case 9: if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > absorption::magic_cap) m_game->m_client_list[client_h]->m_add_abs_magical_defense = absorption::magic_cap; break;
 					}
 				}
 
@@ -3067,7 +3068,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 
 				case 15: // Magic Emerald	Magical damage decreased(% applied) by the purity formula.	
 					m_game->m_client_list[client_h]->m_add_abs_magical_defense += magic_gem::bonus(AddEffectType::MagicAbsorb, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
-					if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > magic_gem::absorption_cap) m_game->m_client_list[client_h]->m_add_abs_magical_defense = magic_gem::absorption_cap;
+					if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > absorption::magic_cap) m_game->m_client_list[client_h]->m_add_abs_magical_defense = absorption::magic_cap;
 					break;
 
 				case 30: // Magic Sapphire	Phisical damage decreased(% applied) by the purity formula.	
@@ -3209,7 +3210,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 					}
 
 					switch (swe_type) {
-					case 9: if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > 80) m_game->m_client_list[client_h]->m_add_abs_magical_defense = 80; break;
+					case 9: if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > absorption::magic_cap) m_game->m_client_list[client_h]->m_add_abs_magical_defense = absorption::magic_cap; break;
 					}
 				}
 

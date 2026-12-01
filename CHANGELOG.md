@@ -744,3 +744,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: a flag or mineral refused for lack of an object slot no longer leaves its tile blocked (HH-0582).
 - Server: a body waiting out its forced logout takes no interaction from others at all: spells, party, crusade and GM commands included; poison and hits already decided are unchanged (HH-0465, d-119).
 - Server: a summon that makes no creature releases its naming value, so a map no longer runs out of them (HH-0577).
+- Combat: physical absorption stays capped at 80 per body part, armour and shield together absorb at most 90, and a hit that lands does at least 1; the tooltips state the numbers (HH-0581, d-133).
+- Combat: Heldenian gates and townspeople (action limits 6 and 8) no longer attack, and gates do not move, as 3.82 (HH-0581).
+- Monsters: the Fire Wyvern's melee damage row was negative; now 20 to 360, as 3.82 (HH-0583).

@@ -1199,6 +1199,7 @@ void CEntityManager::npc_behavior_move(int npc_h)
 	case 2:
 	case 3:
 	case 5:
+	case 8: // Heldenian gate
 		m_npc_list[npc_h]->m_behavior = Behavior::stop;
 		m_npc_list[npc_h]->m_behavior_turn_count = 0;
 		return;
@@ -1417,6 +1418,8 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 	case 2:
 	case 3:
 	case 4:
+	case 6: // walking townsperson
+	case 8: // Heldenian gate
 		return;
 
 	case 5:

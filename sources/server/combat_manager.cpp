@@ -12,7 +12,7 @@
 #include "magic_manager.h"
 #include "item_manager.h"
 #include "item.h"
-#include "item/magic_gem.h"
+#include "item/absorption.h"
 #include "entity_manager.h"
 #include "loot_manager.h"
 #include "delay_event_manager.h"
@@ -2212,7 +2212,7 @@ struct CombatManager::attack_context
 	int tdX, tdY, attack_mode;
 	bool near_attack, is_dash, arrow_use;
 
-	int    iAP_SM, iAP_L, attacker_hit_ratio, target_defense_ratio, dest_hit_ratio, result, iAP_Abs_Armor, iAP_Abs_Shield;
+	int    iAP_SM, iAP_L, attacker_hit_ratio, target_defense_ratio, dest_hit_ratio, result;
 	char   attacker_name[hb::shared::limits::NpcNameLen], attacker_side, protect, crop_skill, farming_skill;
 	direction attacker_dir, target_dir;
 	short  weapon_index, attacker_weapon, dX, dY, sX, sY, atk_x, atk_y, tgt_x, tgt_y;
@@ -2979,78 +2979,32 @@ bool CombatManager::attack_strike_player(attack_context& c)
 	return true;
 }
 
-/// <summary>Applies armour and shield absorption at the hit location, wearing the shield.</summary>
+/// <summary>Applies armour and shield absorption at the hit location, wearing the shield. A hit that landed keeps at least 1 damage, one of 0 too (2.20, 3.82).</summary>
 /// <tags>armour, shield, absorption</tags>
 void CombatManager::attack_absorb_player(attack_context& c)
 {
-	c.iAP_Abs_Armor = 0;
-	c.iAP_Abs_Shield = 0;
+	namespace absorption = hb::shared::item::absorption;
+
 	c.temp = hb::server::random_util::dice(1, 10000);
 	if ((c.temp >= 1) && (c.temp < 5000))           c.hit_point = 1;
 	else if ((c.temp >= 5000) && (c.temp < 7500))   c.hit_point = 2;
 	else if ((c.temp >= 7500) && (c.temp < 9000))   c.hit_point = 3;
 	else if ((c.temp >= 9000) && (c.temp <= 10000)) c.hit_point = 4;
 
+	const CClient& target = *m_game->m_client_list[c.target_h];
+	int armor_percent = 0;
 	switch (c.hit_point) {
-	case 1:
-		if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] > 0) {
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] >= hb::shared::item::magic_gem::absorption_cap)
-				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
-			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)];
-			c.tmp2 = (double)c.iAP_SM;
-			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
-			c.iAP_Abs_Armor = (int)c.tmp3;
-		}
-		break;
-	case 2:
-		if ((m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] +
-			m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]) > 0) {
-			if ((m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] +
-				m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]) >= hb::shared::item::magic_gem::absorption_cap)
-				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
-			else c.tmp1 = (double)(m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] + m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]);
-			c.tmp2 = (double)c.iAP_SM;
-			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
-
-			c.iAP_Abs_Armor = (int)c.tmp3;
-		}
-		break;
-
-	case 3:
-		if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)] > 0) {
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)] >= hb::shared::item::magic_gem::absorption_cap)
-				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
-			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)];
-			c.tmp2 = (double)c.iAP_SM;
-			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
-
-			c.iAP_Abs_Armor = (int)c.tmp3;
-		}
-		break;
-
-	case 4:
-		if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] > 0) {
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] >= hb::shared::item::magic_gem::absorption_cap)
-				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
-			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)];
-			c.tmp2 = (double)c.iAP_SM;
-			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
-
-			c.iAP_Abs_Armor = (int)c.tmp3;
-		}
-		break;
+	case 1: armor_percent = target.m_damage_absorption_armor[to_int(EquipPos::Body)]; break;
+	case 2: armor_percent = target.m_damage_absorption_armor[to_int(EquipPos::Leggings)] + target.m_damage_absorption_armor[to_int(EquipPos::Boots)]; break;
+	case 3: armor_percent = target.m_damage_absorption_armor[to_int(EquipPos::Arms)]; break;
+	case 4: armor_percent = target.m_damage_absorption_armor[to_int(EquipPos::Head)]; break;
 	}
 
+	int shield_percent = 0;
 	if (m_game->m_client_list[c.target_h]->m_damage_absorption_shield > 0) {
 		if (hb::server::random_util::dice(1, 100) <= (m_game->m_client_list[c.target_h]->m_skill_mastery[11])) {
 			m_game->m_skill_manager->calculate_ssn_skill_index(c.target_h, 11, 1);
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_shield >= 80)
-				c.tmp1 = 80.0f;
-			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_shield;
-			c.tmp2 = (double)c.iAP_SM;
-			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
-
-			c.iAP_Abs_Shield = (int)c.tmp3;
+			shield_percent = target.m_damage_absorption_shield;
 
 			c.temp = m_game->m_client_list[c.target_h]->m_item_equipment_status[to_int(EquipPos::LeftHand)];
 			if ((c.temp != -1) && (m_game->m_client_list[c.target_h]->m_item_list[c.temp] != 0)) {
@@ -3066,8 +3020,7 @@ void CombatManager::attack_absorb_player(attack_context& c)
 		}
 	}
 
-	c.iAP_SM = c.iAP_SM - (c.iAP_Abs_Armor + c.iAP_Abs_Shield);
-	if (c.iAP_SM < 0) c.iAP_SM = 0;
+	c.iAP_SM = absorption::damage_left(c.iAP_SM, absorption::physical_percent(armor_percent, shield_percent));
 }
 
 /// <summary>Applies the attacker's special ability to the struck player.</summary>

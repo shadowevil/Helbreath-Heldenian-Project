@@ -34,10 +34,6 @@ constexpr bool is_gem(short item_id)
 	return std::any_of(std::begin(recipes), std::end(recipes), [item_id](const recipe& r) { return r.gem_id == item_id; });
 }
 
-/// <summary>The most of a hit, in percent, that magic absorption or the armor of one area takes away.</summary>
-/// <tags>magic absorption, armor absorption, cap</tags>
-constexpr int absorption_cap = 80;
-
 /// <summary>What a gem adds for its completion: hit ratio points, or percent of HP recovery, magic or physical absorption.</summary>
 /// <tags>magic gem, completion, hit ratio, absorption</tags>
 constexpr int bonus(AddEffectType effect, int completion)
