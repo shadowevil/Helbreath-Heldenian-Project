@@ -105,5 +105,6 @@
 - Date: 2026-11-30.
 - Quote: "Honestly I would drop LLF all together unless it is it's only item of it - then just drop the name and based on other item stats give it a level".
 - Decided: no item is "(LLF)" or free of a level because of it. An LLF item with a normal version becomes the normal version; one without loses the tag and gets a level from its relatives. Replaces "the three (LLF) names stay and Flameberge (LLF) is its own item" under d-117.
+- Added 2026-11-30, on owned LLF items and the better Golden Axe: "This game does not have players so none issue - and the getting better is fine". No conversion of owned items is needed.
 - PM's reading: 292 Golden Axe (LLF) is removed and becomes 74 Golden Axe (level 60); 291 becomes "Magic Wand (MS30)", level 60 (MS10 40, MS20 50); 290 becomes a Flameberge with +3, level 80 (+1 60, +2 70).
 - Recorded in: HH-0550.
