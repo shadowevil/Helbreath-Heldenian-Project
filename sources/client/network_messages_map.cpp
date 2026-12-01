@@ -379,10 +379,10 @@ namespace NetworkMessageHandlers {
 		case 3: // Snoopy Special night with chrismas bulbs
 			if (weather_manager::get().get_weather_status() > 3) game->on_game()->m_is_xmas = true;
 			else game->on_game()->m_is_xmas = false;
-			weather_manager::get().set_xmas(game->on_game()->m_is_xmas);
 			weather_manager::get().set_ambient_light(2);
 			break;
 		}
+		weather_manager::get().set_xmas(game->on_game()->m_is_xmas);
 		game->m_player->m_contribution = pkt->contribution;
 		game->m_player->m_hp = pkt->hp;
 		// An offer on screen ended with the death it was made for; a player still dead keeps the dialog

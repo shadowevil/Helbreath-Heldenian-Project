@@ -106,6 +106,8 @@ namespace hb::server::unsaved
 		bool flush();
 		/// <summary>Writes the removals without a flush: a late one leaves an account blocked, which is safe.</summary>
 		bool write_removals();
+		/// <summary>Writes the removals and puts them on the disk, those of earlier write_removals() calls too.</summary>
+		bool flush_removals();
 		/// <summary>Writes the file again from memory when it was deleted under the server; false when it is gone and could not be written, or was put back meanwhile.</summary>
 		bool restore_if_gone();
 		/// <summary>Replaces the file by one that holds these blocks and nothing unknown; the old file is kept as accounts.bad.unsaved, or nothing is replaced.</summary>
@@ -134,6 +136,7 @@ namespace hb::server::unsaved
 		void separate_shared_slots();
 		[[nodiscard]] std::optional<std::uint32_t> take_free_slot();
 		void release_cleared_slots();
+		[[nodiscard]] slot_writes removal_writes() const;
 		bool write_both_regions(const slot_writes& writes, bool flushed);
 		void note_put_back();
 		bool write_new_file(const std::vector<block_record>& blocks);

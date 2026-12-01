@@ -52,8 +52,7 @@ void refuse_short_packet(CGame& game, int client_h, const char* data, std::size_
 	{
 		hb::logger::warn<log_channel::security>("Forged packets: IP={} player={}, sustained short packets, disconnected",
 			client.m_ip_address, client.m_char_name);
-		// a connection that never loaded a character (a short init request) has nothing to save
-		game.delete_client(client_h, client.m_is_init_complete, true);
+		hb::server::forced_logout::begin(game, client_h, hb::server::forced_logout::cause::own_fault);
 	}
 }
 
@@ -134,6 +133,8 @@ bool find_give_target(CGame& game, int client_h, uint16_t object_id, std::string
 		return false;
 	}
 	const CClient& target = *game.m_client_list[object_id];
+	// Nor may anything be given to or traded with a body: nobody is there (HH-0465). Not logged, honest play trips it
+	if (hb::server::forced_logout::is_body(target)) return false;
 	// Not logged, and no refusal spent: a target that has just hidden trips it in honest play.
 	if (hb::server::entity_stream::hidden_from(target, object_id, client, client_h)) return false;
 	if ((target.m_map_index != client.m_map_index) || !within_view(client, target.m_x, target.m_y))

@@ -132,7 +132,7 @@ void refuse(CGame& game, int client_h, const motion_request& request, motion_rej
 	{
 		hb::logger::warn<log_channel::security>("Speed hack: IP={} player={}, sustained motion timing refusals ({}), disconnected",
 			client->m_ip_address, client->m_char_name, detail);
-		game.delete_client(client_h, true, true);
+		hb::server::forced_logout::begin(game, client_h, hb::server::forced_logout::cause::own_fault);
 	}
 }
 
@@ -572,7 +572,7 @@ int client_motion_stop_handler(CGame& game, int client_h, short sX, short sY, di
 	if (game.m_client_list[client_h]->m_skill_using_status[19]) {
 		game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, sX, sY);
 		if (owner_h != 0) {
-			game.delete_client(client_h, true, true);
+			hb::server::forced_logout::begin(game, client_h, hb::server::forced_logout::cause::own_fault);
 			return 0;
 		}
 	}

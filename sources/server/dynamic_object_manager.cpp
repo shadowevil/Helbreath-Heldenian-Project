@@ -163,6 +163,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							case hb::shared::owner_class::Player:
 								if (m_game->m_client_list[owner_h] == 0) break;
 								if (m_game->m_client_list[owner_h]->m_is_killed) break;
+								if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) break;
 
 								if (m_dynamic_object_list[i]->m_v1 < 20)
 									damage = hb::server::random_util::dice(1, 6);
@@ -253,6 +254,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							case hb::shared::owner_class::Player:
 								if (m_game->m_client_list[owner_h] == 0) break;
 								if (m_game->m_client_list[owner_h]->m_is_killed) break;
+								if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) break;
 
 								damage = hb::server::random_util::dice(3, 3) + 5;
 
@@ -339,7 +341,8 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
 						if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != 0) &&
-							(m_game->m_client_list[owner_h]->m_hp > 0)) {
+							(m_game->m_client_list[owner_h]->m_hp > 0) &&
+							!hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) {
 							damage = hb::server::random_util::dice(3, 2);
 							health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
@@ -377,6 +380,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							case hb::shared::owner_class::Player:
 								if (m_game->m_client_list[owner_h] == 0) break;
 								if (m_game->m_client_list[owner_h]->m_is_killed) break;
+								if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) break;
 
 								damage = hb::server::random_util::dice(1, 6);
 								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
@@ -442,7 +446,8 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
 						if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != 0) &&
-							(m_game->m_client_list[owner_h]->m_hp > 0)) {
+							(m_game->m_client_list[owner_h]->m_hp > 0) &&
+							!hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) {
 							damage = hb::server::random_util::dice(1, 6);
 							health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 

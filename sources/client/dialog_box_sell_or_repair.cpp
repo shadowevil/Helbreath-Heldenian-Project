@@ -28,7 +28,9 @@ DialogBox_SellOrRepair::DialogBox_SellOrRepair(CGame* game)
 
 void DialogBox_SellOrRepair::on_update()
 {
-	if (!m_item.holds(player())) disable_this_dialog();
+	// An answered confirm (sold, repaired or refused) has nothing more to show
+	const bool pending = m_mode == mode::sell_pending || m_mode == mode::repair_pending;
+	if (!m_item.holds(player()) || (pending && !inventory_manager::get().is_awaiting_reply(m_item.slot))) disable_this_dialog();
 }
 
 void DialogBox_SellOrRepair::on_draw()
@@ -146,6 +148,7 @@ bool DialogBox_SellOrRepair::on_click()
 			pkt.item_index = static_cast<uint8_t>(m_item_index);
 			pkt.amount = m_item_count;
 			m_game->send_game_packet(pkt);
+			inventory_manager::get().lock_for_reply(m_item_index);
 			m_mode = mode::sell_pending;
 			return true;
 		}
@@ -162,6 +165,7 @@ bool DialogBox_SellOrRepair::on_click()
 			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReqRepairItemConfirm);
 			pkt.item_index = static_cast<uint8_t>(m_item_index);
 			m_game->send_game_packet(pkt);
+			inventory_manager::get().lock_for_reply(m_item_index);
 			m_mode = mode::repair_pending;
 			return true;
 		}
@@ -183,6 +187,7 @@ bool DialogBox_SellOrRepair::on_enable(int type, int64_t v1, int v2, std::string
 	m_mode = static_cast<mode>(type);
 	m_item_index = static_cast<int>(v1);
 	m_sell_price = v2;
+	inventory_manager::get().lock_item(m_item.slot);
 	if (type == 2)
 	{
 		auto* saleDlg = get_dialog_box(DialogBoxId::SaleMenu);
@@ -193,7 +198,9 @@ bool DialogBox_SellOrRepair::on_enable(int type, int64_t v1, int v2, std::string
 
 bool DialogBox_SellOrRepair::on_disable()
 {
-	if (m_item.holds(player())) inventory_manager::get().unlock_item(m_item.slot);
+	const int slot = m_item.holds(player()) ? m_item.slot : -1;
 	m_item.clear();
+	m_item_index = -1; // no longer held by this dialog
+	inventory_manager::get().unlock_unless_held(slot);
 	return true;
 }

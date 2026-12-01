@@ -73,6 +73,7 @@ namespace hb::server::unsaved
 
 		static constexpr std::chrono::seconds file_retry_delay{5};
 		static constexpr std::chrono::seconds removal_delay{5};
+		static constexpr std::chrono::milliseconds stop_removal_interval{100};
 		static constexpr std::chrono::minutes reminder_interval{10};
 		static constexpr std::chrono::minutes crowd_interval{1};
 		static constexpr std::size_t crowd_size = 200;
@@ -102,13 +103,19 @@ namespace hb::server::unsaved
 
 		/// <summary>Keeps a session whose last save failed and blocks its account. Its socket and slot are released already.</summary>
 		void park(std::unique_ptr<CClient> session, hb::server::db::save_result result, time_point now);
-		/// <summary>Blocks the account of a session that is still in the game: at a stop, where its data cannot be kept.</summary>
-		void block_online(const CClient& client, hb::server::db::save_result result);
+		/// <summary>At a stop, before anything is saved: blocks the account of a session that is still in the game. An account blocked for another character keeps that block, which a save of this one does not lift.</summary>
+		void block_at_stop(const CClient& client);
+		/// <summary>At a stop: the save failed, so the block stays; only what is shown of it changes.</summary>
+		void note_stop_failure(const CClient& client, hb::server::db::save_result result);
+		/// <summary>At a stop, between the saves: the removals of those saved so far, every stop_removal_interval, unflushed. They survive the end of the process.</summary>
+		void write_stop_removals(time_point now);
+		/// <summary>At the end of a stop: what waits for the block file, and every removal, on the disk.</summary>
+		void finish_file(time_point now);
 
 		/// <summary>At the end of each pass of the main loop: the probe, one retry, the block file, the reminders.</summary>
 		void tick(hb::server::db::player_db* db, time_point now);
-		/// <summary>At a stop: tries the parked sessions once each, until the database fails or the deadline.</summary>
-		void retry_all(time_point now, time_point deadline);
+		/// <summary>At a stop: tries the parked sessions once each, until the database fails or `is_over`, asked before each.</summary>
+		void retry_all(time_point now, const std::function<bool()>& is_over);
 		/// <summary>Writes what waits for the block file now, whatever is due.</summary>
 		void write_file(time_point now);
 
@@ -147,6 +154,7 @@ namespace hb::server::unsaved
 			std::vector<block_record> others; // of other characters: only a file put back while the server runs brings two together
 			std::unique_ptr<CClient> session; // null when only the file knew it
 			time_point parked_at{};
+			bool at_stop = false; // blocked by the stop alone: lifted without a log line
 		};
 
 		[[nodiscard]] block_record record_of(const CClient& client, hb::server::db::save_result result) const;
@@ -176,6 +184,7 @@ namespace hb::server::unsaved
 		time_point m_next_file_try{};
 		time_point m_removals_since{};
 		bool m_removals_wait = false;
+		time_point m_next_stop_removal{};
 		time_point m_next_reminder{};
 		time_point m_next_crowd_line{};
 		bool m_reminding = false;

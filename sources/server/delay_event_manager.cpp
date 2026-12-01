@@ -32,7 +32,7 @@ bool DelayEventManager::register_delay_event(int delay_type, int effect_type, ui
 	ev.m_v3 = v3;
 	ev.m_trigger_time = last_time;
 
-	return m_scheduler.schedule(last_time, {target_h, target_type}, effect_type, [this, ev]() { run_event(ev); }) != 0;
+	return m_scheduler.schedule(last_time, {target_h, target_type}, effect_type, delay_type, [this, ev]() { run_event(ev); }) != 0;
 }
 
 bool DelayEventManager::remove_from_delay_event_list(int iH, char type, int effect_type)

@@ -590,6 +590,7 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 
 void request_teleport_handler(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
 {
+	if (game.m_client_list[client_h] != nullptr && hb::server::forced_logout::is_body(*game.m_client_list[client_h])) return;
 	teleport_player(game, client_h, data, map_name, dX, dY, teleport_origin::request);
 }
 
@@ -600,6 +601,7 @@ void decline_teleport_request(CGame& game, int client_h)
 
 void force_recall_teleport(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
 {
+	if (game.m_client_list[client_h] != nullptr && hb::server::forced_logout::is_body(*game.m_client_list[client_h])) return;
 	teleport_player(game, client_h, data, map_name, dX, dY, teleport_origin::forced_recall);
 }
 

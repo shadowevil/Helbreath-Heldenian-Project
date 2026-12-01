@@ -47,9 +47,12 @@ public:
 	/// <summary>Unlocks the slot unless an open dialog holds it or a request about it is unanswered.</summary>
 	/// <tags>inventory, item lock</tags>
 	void unlock_unless_held(int slot);
-	/// <summary>Locks the slot until the server answers the request just sent about it; an empty slot, which the server does not answer, stays as it is.</summary>
+	/// <summary>Locks the slot until the server answers the request just sent about it. An empty slot and a dead player's, which the server does not answer, stay as they are.</summary>
 	/// <tags>inventory, item lock, request</tags>
 	void lock_for_reply(int slot);
+	/// <summary>True while a request about the slot is unanswered.</summary>
+	/// <tags>inventory, item lock, request</tags>
+	bool is_awaiting_reply(int slot) const;
 	/// <summary>The server answered about the slot: unlocks it unless an open dialog holds it.</summary>
 	/// <tags>inventory, item lock, reply</tags>
 	void release_reply(int slot);
@@ -59,12 +62,15 @@ public:
 	bool is_locked(int slot) const;
 	bool warn_if_locked(int slot);
 	void unlock_all();
+	/// <summary>Forgets the last session's pack order, worn items and unanswered requests.</summary>
+	/// <tags>inventory, equipment, item lock, session</tags>
+	void reset_session();
 
 	void unequip_slot(int equip_pos);
 	void equip_item(int item_id);
 
 private:
-	/// <summary>True when an open amount dialog, NPC menu, sell list or trade (an accepted offer) is about the slot.</summary>
+	/// <summary>True when an open amount dialog, drop question, NPC menu, sell list, sell or repair confirm or trade (an accepted offer) is about the slot.</summary>
 	/// <tags>inventory, item lock, dialog</tags>
 	bool is_held_by_dialog(int slot) const;
 

@@ -11,6 +11,11 @@
 #include "event_list_manager.h"
 #include "text_input_manager.h"
 #include "inventory_manager.h"
+#include "shop_manager.h"
+#include "build_item_manager.h"
+#include "build_item.h"
+#include "magic_casting_system.h"
+#include "config_sync.h"
 #include "item_sprite_metadata.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
@@ -108,14 +113,77 @@ void Screen_OnGame::on_initialize()
     m_game->m_player = s_player.get();
     combat_system::get().set_player(*s_player);
 
-    m_game->m_check_connection_time = 0;
-    m_game->m_Camera.set_shake(0);
+    reset_session();
 
-    for (int r = 0; r < 4; r++) m_game->m_config_retry[r] = CGame::ConfigRetryLevel::None;
+    s_player->m_player_name = m_game->m_selected_char_name;
+    s_player->m_level = m_game->m_selected_char_level;
+
+    m_dialog_box_manager = std::make_unique<DialogBoxManager>(*m_game, *s_player);
+    m_dialog_box_manager->initialize_dialog_boxes();
+
+    // Reset dialog state that init_game_settings couldn't do (dialogs didn't exist yet)
+    m_dialog_box_manager->get_dialog_as<DialogBox_Skill>(DialogBoxId::Skill)->m_is_down_skill_pending = false;
+    m_dialog_box_manager->reset_all_for_map_change();
+    m_dialog_box_manager->get_dialog_as<DialogBox_SellList>(DialogBoxId::SellList)->reset();
+    m_dialog_box_manager->get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->reset_members();
+    // GuideMap is enabled in init_data_response_handler() after map data is loaded.
+    // Enabling it here would render before m_map_size_x/y are set, causing div-by-zero.
+
+    m_network_message_manager = std::make_unique<NetworkMessageManager>(m_game);
+
+    register_hotkeys();
+
+    m_guild_manager.set_game(m_game);
+    m_fishing_manager.set_game(m_game);
+    m_crafting_manager.set_game(m_game);
+    m_quest_manager.set_game(m_game);
+
+    m_time = GameClock::get_time_ms();
+    m_game->m_fps_time = m_time;
+    m_game->m_check_conn_time = m_time;
+    m_game->m_check_spr_time = m_time;
+    m_game->m_check_chat_time = m_time;
+    m_dwPrevChatTime = 0;
+
+    // Connect to the game server. The player and dialog boxes are ready to
+    // handle any responses the server sends back. The link retries a failed connect without end, so Connecting
+    // (whose Escape cancels it) stays up until the link is; connection_establish_handler then replaces it.
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
+    hb::client::connect_to_game_server(m_game);
+}
+
+void Screen_OnGame::reset_session()
+{
+    m_game->m_check_connection_time = 0;
+    m_game->m_Camera.reset();
+    if (m_game->m_map_data) m_game->m_map_data->unload();
+
+    std::fill(std::begin(m_game->m_config_retry), std::end(m_game->m_config_retry), CGame::ConfigRetryLevel::None);
     m_game->m_config_request_time = 0;
     m_game->m_init_data_ready = false;
     m_game->m_configs_ready = false;
     m_game->m_is_server_changing = false;
+
+    m_game->m_restart_count = -1;
+    m_game->m_restart_count_time = 0;
+    m_game->m_map_message.clear();
+    m_game->m_cur_location.clear();
+    m_game->m_map_index = -1;
+    m_game->m_monster_id = 0;
+    m_game->m_monster_event_time = 0;
+    m_game->m_illusion_mvt = false;
+    m_game->m_damaged_time = 0;
+    m_game->m_chat_msg.clear();
+    m_game->m_backup_chat_msg.clear();
+    m_game->m_ex_id.clear();
+    m_game->m_amount_string.clear();
+    m_game->m_status_map_name.clear();
+    m_game->m_gate_map_name.clear();
+    m_game->m_comm_object_id = 0;
+    m_game->m_contribution_price = 0;
+    m_game->m_item_drop = false;
+    m_game->m_item_drop_cnt = 0;
+    std::fill(std::begin(m_game->m_item_drop_id), std::end(m_game->m_item_drop_id), short{ 0 });
 
     CursorTarget::reset_selection_click_time();
 
@@ -133,6 +201,13 @@ void Screen_OnGame::on_initialize()
 
     ChatManager::get().clear_messages();
     ChatManager::get().clear_whispers();
+    event_list_manager::get().clear();
+    weather_manager::get().reset_session();
+    inventory_manager::get().reset_session();
+    shop_manager::get().reset_session();
+    build_item_manager::get().reset_session();
+    magic_casting_system::get().reset_session();
+    combat_system::get().reset_session();
 
     m_game->m_force_disconn = false;
 
@@ -199,46 +274,11 @@ void Screen_OnGame::on_initialize()
     m_total_party_member = 0;
     m_party_status = 0;
     m_gizon_item_upgrade_left = 0;
+}
 
-
-    s_player->m_player_name = m_game->m_selected_char_name;
-    s_player->m_level = m_game->m_selected_char_level;
-
-    m_dialog_box_manager = std::make_unique<DialogBoxManager>(*m_game, *s_player);
-    m_dialog_box_manager->initialize_dialog_boxes();
-
-    // Reset dialog state that init_game_settings couldn't do (dialogs didn't exist yet)
-    m_dialog_box_manager->get_dialog_as<DialogBox_Skill>(DialogBoxId::Skill)->m_is_down_skill_pending = false;
-    m_dialog_box_manager->reset_all_for_map_change();
-    m_dialog_box_manager->get_dialog_as<DialogBox_SellList>(DialogBoxId::SellList)->reset();
-    m_dialog_box_manager->get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->reset_members();
-    // GuideMap is enabled in init_data_response_handler() after map data is loaded.
-    // Enabling it here would render before m_map_size_x/y are set, causing div-by-zero.
-
-    m_network_message_manager = std::make_unique<NetworkMessageManager>(m_game);
-
-    register_hotkeys();
-
-    m_guild_manager.set_game(m_game);
-    m_fishing_manager.set_game(m_game);
-    m_crafting_manager.set_game(m_game);
-    m_quest_manager.set_game(m_game);
-
-    m_time = GameClock::get_time_ms();
-    m_game->m_fps_time = m_time;
-    m_game->m_check_conn_time = m_time;
-    m_game->m_check_spr_time = m_time;
-    m_game->m_check_chat_time = m_time;
-    m_dwPrevChatTime = 0;
-
-    if (audio_manager::get().is_music_enabled())
-        hb::client::start_bgm(m_game);
-
-    // Connect to the game server. The player and dialog boxes are ready to
-    // handle any responses the server sends back. The link retries a failed connect without end, so Connecting
-    // (whose Escape cancels it) stays up until the link is; connection_establish_handler then replaces it.
-    hb::client::change_game_mode(m_game, GameMode::Connecting);
-    hb::client::connect_to_game_server(m_game);
+bool Screen_OnGame::world_ready() const
+{
+    return m_game->m_init_data_ready && m_game->m_configs_ready;
 }
 
 void Screen_OnGame::on_uninitialize()
@@ -259,6 +299,8 @@ void Screen_OnGame::on_uninitialize()
 
 bool Screen_OnGame::on_text_input(uint32_t codepoint)
 {
+    if (!world_ready()) return false;
+
     if (!text_input_manager::get().is_active()
         && !config_manager::get().is_toggle_to_chat_enabled()
         && GameModeManager::get_active_overlay() == nullptr
@@ -283,6 +325,29 @@ short Screen_OnGame::pick_mouse_y() const
     return static_cast<short>(m_world_mouse_y + m_game->m_Camera.pick_offset_y());
 }
 
+bool Screen_OnGame::update_logout_countdown()
+{
+    if (m_logout_count < 0) m_logout_by_window = false;
+    if (m_logout_count > 0) {
+        if ((m_time - m_logout_count_time) > 1000) {
+            m_logout_count--;
+            m_logout_count_time = m_time;
+            event_list_manager::get().add_event(std::format(UPDATE_SCREEN_ONGAME13, m_logout_count), 10);
+        }
+    }
+    if (m_logout_count == 0) {
+        m_logout_count = -1;
+        hb::client::write_settings(m_game);
+        m_game->game_link().close();
+        audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+        audio_manager::get().stop_sound(sound_type::effect, 38);
+        audio_manager::get().stop_music();
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
+        return true;
+    }
+    return false;
+}
+
 void Screen_OnGame::on_update()
 {
     std::string G_cTxt;
@@ -300,6 +365,12 @@ void Screen_OnGame::on_update()
     m_cRB = (hb::shared::input::is_mouse_button_pressed(MouseButton::Right) || hb::shared::input::is_mouse_button_down(MouseButton::Right)) ? 1 : 0;
 
     m_game->m_cur_time = GameClock::get_time_ms();
+
+    if (!world_ready())
+    {
+        if (!update_logout_countdown()) hb::client::check_config_wait(m_game);
+        return;
+    }
 
     audio_manager::get().set_listener_position(m_game->m_player->m_player_x, m_game->m_player->m_player_y);
 
@@ -365,24 +436,7 @@ void Screen_OnGame::on_update()
     m_sDivY = val / 32;
     m_sModY = val % 32;
 
-    if (m_logout_count > 0) {
-        if ((m_time - m_logout_count_time) > 1000) {
-            m_logout_count--;
-            m_logout_count_time = m_time;
-            G_cTxt = std::format(UPDATE_SCREEN_ONGAME13, m_logout_count);
-            event_list_manager::get().add_event(G_cTxt.c_str(), 10);
-        }
-    }
-    if (m_logout_count == 0) {
-        m_logout_count = -1;
-        hb::client::write_settings(m_game);
-        m_game->game_link().close();
-        audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-        audio_manager::get().stop_sound(sound_type::effect, 38);
-        audio_manager::get().stop_music();
-        hb::client::change_game_mode(m_game, GameMode::MainMenu);
-        return;
-    }
+    if (update_logout_countdown()) return;
 
     if (m_game->m_restart_count > 0) {
         if ((m_time - m_game->m_restart_count_time) > 1000) {
@@ -431,6 +485,17 @@ void Screen_OnGame::on_update()
 
 void Screen_OnGame::on_render()
 {
+    if (!world_ready()) return;
+    if (!m_world_shown)
+    {
+        // The fade is drawn over this frame, so the world does not show before it
+        m_world_shown = true;
+        GameModeManager::restart_fade_in();
+        // The location is known only now
+        if (audio_manager::get().is_music_enabled())
+            hb::client::start_bgm(m_game);
+    }
+
     m_game->get_dialog_box_manager().update_all();
 
     // update entity motion interpolation for all tiles, at the time this frame is expected on screen (HH-0140 G3 S2):
@@ -829,7 +894,7 @@ void Screen_OnGame::render_item_tooltip()
     int eff_weight = (light_pct > 0) ? cfg->m_weight * (100 - light_pct) / 100 : cfg->m_weight;
     if (is_equippable && eff_weight >= hb::shared::balance::equip_str_threshold)
     {
-        int req_str = static_cast<int>(std::ceil(eff_weight / static_cast<float>(hb::shared::balance::weight_units_per_stone)));
+        int req_str = CItem::required_strength(eff_weight);
         if (cfg->get_equip_pos() == EquipPos::RightHand || cfg->get_equip_pos() == EquipPos::TwoHand)
         {
             int full_speed_str = cfg->m_swing_speed * hb::shared::balance::swing_str_divisor;
@@ -1227,4 +1292,24 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
         }
         inventory_manager::get().lock_item(item_id);
     }
+}
+
+std::string_view Screen_OnGame::logout_refusal() const
+{
+    if (m_game->m_player->m_paralyze) return logout_refused_held;
+    if (m_game->m_player->m_is_poisoned) return logout_refused_poisoned;
+    return {};
+}
+
+void Screen_OnGame::cancel_logout(const char* text)
+{
+    if ((m_logout_count <= 0) || m_game->m_force_disconn) return;
+    m_logout_count = -1;
+    event_list_manager::get().add_event(text, 10);
+}
+
+void Screen_OnGame::on_logout_effect()
+{
+    if (m_logout_by_window && !effect_refuses_window_close) return;
+    cancel_logout(std::string(logout_refusal()).c_str());
 }

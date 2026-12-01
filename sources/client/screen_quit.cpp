@@ -1,6 +1,7 @@
 // screen_quit.cpp: Quit Screen Implementation
 
 #include "screen_quit.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
@@ -67,12 +68,8 @@ void exit_backdrop::release()
 hb::shared::render::art_fit exit_backdrop::draw(CGame* game)
 {
 	hb::shared::render::IRenderer* renderer = game->m_Renderer;
-	const hb::shared::render::art_fit fit = hb::shared::render::cover_fit(renderer->get_screen_extent(), art_width, art_height);
-	if (m_art)
-	{
-		renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-			fit.origin_x, fit.origin_y, art_width * fit.scale, art_height * fit.scale);
-	}
+	const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), art_width, art_height);
+	hb::client::draw_front_end_backdrop(*renderer, m_art.get(), fit);
 	return fit;
 }
 
@@ -106,7 +103,7 @@ void Screen_Quit::on_uninitialize()
 
 void Screen_Quit::update_layout()
 {
-	m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+	m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 	if (m_debounce.update(m_baked_scale, m_fit.scale * m_game->m_Renderer->ui_scale()))
 		bake_message();
 }

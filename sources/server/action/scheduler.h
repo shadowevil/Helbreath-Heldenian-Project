@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 
 #include "reactions.h"
 
@@ -29,11 +30,15 @@ public:
 
 	/// <summary>Schedules a task for an owner and kind at the due time and returns its id; returns 0 and schedules nothing when the scheduler already holds capacity tasks.</summary>
 	/// <tags>delay event</tags>
-	task_id schedule(uint32_t due, entity_ref owner, int kind, task_fn fn);
+	/// <remarks>The tag tells tasks of one kind apart for due_time; cancelling ignores it.</remarks>
+	task_id schedule(uint32_t due, entity_ref owner, int kind, int tag, task_fn fn);
 
 	/// <summary>Cancels every pending task of the owner, or only those of one kind, and returns how many were cancelled.</summary>
 	std::size_t cancel_owned(entity_ref owner);
 	std::size_t cancel_owned(entity_ref owner, int kind);
+
+	/// <summary>When the owner's earliest pending task of the kind and tag is due; nullopt when it has none.</summary>
+	[[nodiscard]] std::optional<uint32_t> due_time(entity_ref owner, int kind, int tag) const;
 
 	/// <summary>Runs, in sequence order, every task scheduled before this call whose due time is before now (strict, uint32 compare).</summary>
 	/// <tags>delay event</tags>
@@ -49,6 +54,7 @@ private:
 		uint32_t due;
 		entity_ref owner;
 		int kind;
+		int tag;
 		task_fn fn;
 	};
 

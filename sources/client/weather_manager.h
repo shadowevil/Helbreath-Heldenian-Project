@@ -31,6 +31,9 @@ public:
 	void set_weather(bool start, char effect_type);
 	void draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type);
 	void reset_particles();
+	/// <summary>Ends the last session's weather: none falls, no status, no Christmas snow, no particles.</summary>
+	/// <tags>weather, session, logout</tags>
+	void reset_session();
 
 	// Dependencies (call from Screen_Loading after loading effect sprites)
 	void set_dependencies(hb::shared::render::IRenderer& renderer,

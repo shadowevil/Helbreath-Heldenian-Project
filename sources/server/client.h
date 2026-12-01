@@ -23,6 +23,7 @@
 #include "direction_helpers.h"
 #include "action/action_state.h"
 #include "entity_stream.h"
+#include "forced_logout.h"
 using hb::shared::direction::direction;
 using namespace std;
 
@@ -185,6 +186,8 @@ public:
 	std::shared_ptr<hb::shared::net::ASIOSocket> m_socket;
 	// Which connection this slot holds; socket error events carry it so a stale one is ignored (HH-0178)
 	std::uint64_t m_connection_id = 0;
+	hb::server::forced_logout::body_state m_body;
+	bool m_is_init_player_requested = false; // a connection binds one character, once
 
 	int   m_rating;
 
@@ -370,6 +373,7 @@ public:
 	uint32_t m_last_version_warning_time = 0;
 	uint32_t m_last_config_request_time = 0;
 	uint32_t m_last_damage_taken_time = 0;
+	uint32_t m_last_hurt_time = 0; // by any cause; m_last_damage_taken_time knows swings and spells only
 	uint32_t m_last_item_use_time = 0; // when the last potion or scroll use was accepted (d-076)
 	uint32_t m_last_aimed_item_use_time = 0; // when the last aimed item use (kit, flag, seed, dye) was accepted (d-076)
 

@@ -649,12 +649,7 @@ namespace hb::server::unsaved
 		{
 			return false;
 		}
-		slot_writes writes;
-		for (const std::uint32_t slot : m_leaving)
-		{
-			writes.emplace_back(slot, encode_record(slot, nullptr));
-		}
-		if (!write_both_regions(writes, false))
+		if (!write_both_regions(removal_writes(), false))
 		{
 			return false;
 		}
@@ -664,6 +659,35 @@ namespace hb::server::unsaved
 			m_cleared.insert(slot);
 		}
 		m_leaving.clear();
+		return true;
+	}
+
+	block_file::slot_writes block_file::removal_writes() const
+	{
+		slot_writes writes;
+		for (const std::uint32_t slot : m_leaving)
+		{
+			writes.emplace_back(slot, encode_record(slot, nullptr));
+		}
+		return writes;
+	}
+
+	bool block_file::flush_removals()
+	{
+		if ((m_leaving.empty() && m_cleared.empty()) || m_damaged)
+		{
+			return true;
+		}
+		if (!prepare() || !write_both_regions(removal_writes(), true))
+		{
+			return false;
+		}
+		for (const std::uint32_t slot : m_leaving)
+		{
+			m_slots[slot] = slot_state::free;
+		}
+		m_leaving.clear();
+		release_cleared_slots();
 		return true;
 	}
 

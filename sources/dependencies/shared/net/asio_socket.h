@@ -287,6 +287,10 @@ public:
 	/// <tags>network, async, close</tags>
 	/// <remarks>The close runs after any handler that is re-arming a read. Needs shared_ptr ownership.</remarks>
 	void close_async();
+	/// <summary>From now on a send does nothing and reports success; for a session that outlives its connection.</summary>
+	/// <tags>network, send, close</tags>
+	/// <remarks>Game thread only, as send_msg. Call it before close_async, whose sends would otherwise fail on the synchronous path.</remarks>
+	void discard_sends();
 
 #ifdef DEF_CLAUDE_TESTING
 	/// <summary>The outbound traffic of the async path (send_msg_async); the polling path is not counted.</summary>
@@ -312,6 +316,10 @@ private:
 	void do_async_read_body(size_t bodySize);
 
 	void do_async_write();
+
+	/// <summary>SocketClosed when the peer ended the connection, SocketError for every other failure.</summary>
+	/// <remarks>connection_aborted is an error: Windows gives up a silent line with it. The peer's end is eof or a reset.</remarks>
+	static int event_of(const asio::error_code& ec);
 
 	asio::io_context& m_ioContext;
 	asio::ip::tcp::socket m_socket;
@@ -340,6 +348,7 @@ private:
 
 	// The open batch (append_batch_entry): empty when none is open. Game thread only: no lock guards it.
 	std::vector<char> m_batch;
+	bool m_discards_sends = false; // game thread only
 	uint32_t m_batch_msg_id = 0;
 	uint16_t m_batch_count = 0;
 	char m_batch_key = 0;

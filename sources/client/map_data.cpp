@@ -209,6 +209,17 @@ void CMapData::init()
 	m_pending_owners.clear(); // the ids belonged to the old map
 }
 
+void CMapData::unload()
+{
+	init();
+	for (auto& column : m_tile)
+		std::fill(std::begin(column), std::end(column), CTileSpr{});
+	m_map_size_x = 0;
+	m_map_size_y = 0;
+	m_rect_x = 0;
+	m_rect_y = 0;
+}
+
 void CMapData::set_pivot(short x, short y)
 {
 	m_pivot_x = x;

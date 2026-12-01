@@ -51,6 +51,19 @@ namespace hb::server::unsaved
 		}
 	}
 
+	static void warn_of_killed_stop(std::ptrdiff_t without_data)
+	{
+		if (without_data > 0)
+		{
+			hb::console::warn("After a stop that was killed, saved and old characters are mixed: accepting them all may leave items that were traded twice or not at all.");
+		}
+	}
+
+	static std::ptrdiff_t count_without_data(const std::vector<blocked_info>& blocks)
+	{
+		return std::count_if(blocks.begin(), blocks.end(), [](const blocked_info& info) { return !info.in_memory; });
+	}
+
 	static void print_list(const unsaved_sessions& sessions)
 	{
 		const std::vector<blocked_info> blocks = sessions.list();
@@ -62,6 +75,7 @@ namespace hb::server::unsaved
 				memory_text(info), info.on_disk ? "block on disk" : "block NOT on disk",
 				stored_row_text(info.block.character), others.empty() ? "" : std::format("; also unsaved: {}, accepted with it", others));
 		}
+		warn_of_killed_stop(count_without_data(blocks));
 		hb::console::info("{} blocked account(s){}{}", blocks.size(), sessions.is_down() ? "; the player database is down" : "",
 			sessions.has_unknown() ? "; the block file has unknown slots, nobody is admitted" : "");
 	}
@@ -83,9 +97,10 @@ namespace hb::server::unsaved
 	static void accept_every(unsaved_sessions& sessions)
 	{
 		const std::vector<blocked_info> blocks = sessions.list();
-		const auto count = std::count_if(blocks.begin(), blocks.end(), [](const blocked_info& info) { return !info.in_memory; });
+		const std::ptrdiff_t count = count_without_data(blocks);
 		if (!sessions.is_down())
 		{
+			warn_of_killed_stop(count);
 			hb::console::info("{} of {} blocked account(s) have no data in memory.", count, blocks.size());
 		}
 		const std::optional<std::size_t> accepted = sessions.accept_all();

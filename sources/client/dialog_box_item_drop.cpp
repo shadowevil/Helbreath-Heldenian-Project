@@ -100,6 +100,7 @@ bool DialogBox_ItemDrop::on_click()
 		pkt.item_index = static_cast<uint8_t>(m_item_index);
 		pkt.amount = 1;
 		send_game_packet(pkt);
+		inventory_manager::get().lock_for_reply(m_item_index);
 		disable_this_dialog();
 		return true;
 	}

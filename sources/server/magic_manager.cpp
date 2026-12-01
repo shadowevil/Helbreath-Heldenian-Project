@@ -788,6 +788,7 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 		switch (c.owner_type) {
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
+			if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
 			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] != 0) { player_magic_finish(c); return false; }
 			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_client_list[c.owner_h]->m_original_type = m_game->m_client_list[c.owner_h]->m_type;
@@ -820,6 +821,7 @@ void MagicManager::player_magic_cancellation(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != 0) && (m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+		if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) return;
 
 		// Removes Invisibility Flag 0x0010
 		m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, false);
@@ -1489,6 +1491,7 @@ bool MagicManager::player_magic_inhibition(player_cast_context& c)
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) { player_magic_finish(c); return false; }
+		if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Inhibition] != 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Protect] == 5) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.client_h]->m_side == m_game->m_client_list[c.owner_h]->m_side) { player_magic_finish(c); return false; }
@@ -2252,6 +2255,7 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 					switch (c.owner_type) {
 					case hb::shared::owner_class::Player:
 						if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
+						if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) break;
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
 							m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, false);
@@ -2530,6 +2534,8 @@ bool MagicManager::player_magic_poison(player_cast_context& c)
 		switch (c.owner_type) {
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
+
+			if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) { player_magic_finish(c); return false; }
 
 			if (m_game->m_client_list[c.owner_h]->m_is_poisoned) {
 				m_game->m_client_list[c.owner_h]->m_is_poisoned = false;

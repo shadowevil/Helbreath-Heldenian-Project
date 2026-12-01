@@ -2,8 +2,9 @@
 // Exit confirmation screen with 10-second auto-quit.
 // Input is ignored for first 3 seconds to prevent accidental exit.
 //
-// The art is the HD exit sheet (HH-0103): interface/front_end/exit_screen.png, a 1920x1080 backdrop cover-fit
-// like the other front-end screens, and exit_panel.png, the empty message panel. The message is drawn in code.
+// The art is the HD exit sheet (HH-0103): interface/front_end/exit_screen.png, a 1920x1080 backdrop fitted
+// to the window's height like the other front-end screens', and exit_panel.png, the empty message panel.
+// The message is drawn in code.
 
 #pragma once
 
@@ -20,7 +21,7 @@ class exit_backdrop
 public:
 	void load(CGame* game);
 	void release();
-	// Draws it cover-fit and returns the fit, so the caller can place art on it
+	// Draws it fitted to the height and returns the fit, so the caller can place art on it
 	hb::shared::render::art_fit draw(CGame* game);
 
 private:

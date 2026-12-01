@@ -118,10 +118,15 @@ void GameModeManager::update_impl()
             m_transitionState = TransitionState::None;
             m_transitionTime = 0.0f;
 #ifdef DEF_CLAUDE_TESTING
-            hb::client::journal_record(hb::client::journal_channel::ui_screen, "screen_active", [&](hb::client::journal_fields& fields)
+            // A fade-in run again (restart_fade_in) is still the same screen
+            if (!m_screen_active_noted)
             {
-                fields.add("screen", m_pCurrentScreen ? m_pCurrentScreen->get_type_id() : "");
-            });
+                m_screen_active_noted = true;
+                hb::client::journal_record(hb::client::journal_channel::ui_screen, "screen_active", [&](hb::client::journal_fields& fields)
+                {
+                    fields.add("screen", m_pCurrentScreen ? m_pCurrentScreen->get_type_id() : "");
+                });
+            }
 #endif
         }
         break;
@@ -174,6 +179,15 @@ void GameModeManager::render_impl()
             m_game->m_Renderer->fill_output(hb::shared::render::Color::Black(128));
         m_pActiveOverlay->on_render();
     }
+}
+
+void GameModeManager::restart_fade_in_impl()
+{
+    if (m_transitionState == TransitionState::FadeOut || m_transitionState == TransitionState::Switching)
+        return;
+
+    m_transitionState = TransitionState::FadeIn;
+    m_transitionTime = 0.0f;
 }
 
 float GameModeManager::get_fade_alpha_impl() const
@@ -253,6 +267,7 @@ void GameModeManager::apply_screen_change()
     }
 
     m_pendingScreenType = nullptr;
+    m_screen_active_noted = false;
 
     m_modeStartTime = GameClock::get_time_ms();
 }

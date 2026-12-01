@@ -69,6 +69,23 @@ static std::atomic<bool> s_shutdown_finished{false};
 
 static_assert(std::atomic<bool>::is_always_lock_free, "the stop flags are written from signal handlers");
 
+/// <summary>When the first close, logoff or shutdown event of Windows came, in steady_clock ticks; 0 before any. The other stops have no time limit (HH-0505).</summary>
+/// <tags>shutdown, deadline</tags>
+static std::atomic<std::chrono::steady_clock::rep> s_close_event{0};
+
+/// <summary>When the saves must end once such an event came: the rest of close_wait_ms is for closing.</summary>
+/// <tags>shutdown, deadline</tags>
+static std::optional<std::chrono::steady_clock::time_point> close_deadline()
+{
+	constexpr std::chrono::milliseconds close_save_time{3000};
+	const std::chrono::steady_clock::rep event = s_close_event.load();
+	if (event == 0)
+	{
+		return std::nullopt;
+	}
+	return std::chrono::steady_clock::time_point(std::chrono::steady_clock::duration(event)) + close_save_time;
+}
+
 namespace hb::server::lifecycle
 {
 	/// <summary>Sets s_shutdown_finished when main returns or unwinds; declared first in main so it is destroyed last. An exception nobody catches ends the process without running it.</summary>
@@ -91,6 +108,13 @@ static void signal_handler(int sig)
 }
 
 #ifdef _WIN32
+/// <summary>Starts the clock of close_deadline, the first time; set before the stop is asked for.</summary>
+static void note_close_event()
+{
+	std::chrono::steady_clock::rep none = 0;
+	s_close_event.compare_exchange_strong(none, std::chrono::steady_clock::now().time_since_epoch().count());
+}
+
 /// <summary>Longest the close, logoff and shutdown events wait for the main thread: Windows ends the process about 5 s after them.</summary>
 static constexpr int close_wait_ms = 4500;
 
@@ -107,6 +131,7 @@ static BOOL WINAPI console_ctrl_handler(DWORD ctrl_type)
 	case CTRL_CLOSE_EVENT:
 	case CTRL_LOGOFF_EVENT:
 	case CTRL_SHUTDOWN_EVENT:
+		note_close_event();
 		request_stop();
 		for (int waited = 0; waited < close_wait_ms && !s_shutdown_finished.load(); waited += 20)
 			std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -143,7 +168,7 @@ void DrainErrorQueue()
 			const CClient* client = G_pGame->m_client_list[evt.socket_index];
 			if (client != nullptr && evt.connection_id != 0 && evt.connection_id == client->m_connection_id) {
 				hb::logger::log("Client {}: disconnected, async error={} ({}) char={}", evt.socket_index, evt.error_code, G_pGame->m_client_list[evt.socket_index]->m_ip_address, G_pGame->m_client_list[evt.socket_index]->m_char_name);
-				G_pGame->delete_client(evt.socket_index, true, true);
+				hb::server::forced_logout::begin(*G_pGame, evt.socket_index, hb::server::forced_logout::cause_of(*client, evt.error_code));
 			}
 		}
 		else if (evt.socket_index < 0) {
@@ -432,7 +457,7 @@ static void run_game_loop()
 static void shut_down_game(hb::server::db::database_set& schemata_databases)
 {
 	hb::logger::log("Saving all player data before shutdown...");
-	hb::server::player_persistence::save_all_at_stop(*G_pGame);
+	hb::server::player_persistence::save_all_at_stop(*G_pGame, close_deadline);
 
 	G_pIOPool->stop();
 

@@ -22,7 +22,6 @@ namespace z_layer
 // Shared state for GiveItem (has no dialog class — bare shared state)
 struct give_item_state
 {
-	int item_index{};     // was m_v1
 	int action_type{};    // was m_v3 (20=npc, 24=player)
 	int object_id{};      // was m_v4
 	int target_x{};       // was m_v5

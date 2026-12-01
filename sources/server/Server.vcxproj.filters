@@ -162,6 +162,7 @@
     <ClInclude Include="msg_dispatch.h" />
     <ClInclude Include="teleport_handler.h" />
     <ClInclude Include="player_persistence.h" />
+    <ClInclude Include="forced_logout.h" />
     <ClInclude Include="unsaved_file.h" />
     <ClInclude Include="unsaved_retry.h" />
     <ClInclude Include="unsaved_sessions.h" />
@@ -666,6 +667,7 @@
     <ClCompile Include="msg_dispatch.cpp" />
     <ClCompile Include="teleport_handler.cpp" />
     <ClCompile Include="player_persistence.cpp" />
+    <ClCompile Include="forced_logout.cpp" />
     <ClCompile Include="unsaved_file.cpp" />
     <ClCompile Include="unsaved_retry.cpp" />
     <ClCompile Include="unsaved_sessions.cpp" />

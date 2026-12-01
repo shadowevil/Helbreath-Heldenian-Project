@@ -153,6 +153,9 @@
     <ClInclude Include="copyright_notice.h">
       <Filter>Managers</Filter>
     </ClInclude>
+    <ClInclude Include="front_end_backdrop.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="button_frames.h">
       <Filter>Managers</Filter>
     </ClInclude>
@@ -895,6 +898,9 @@
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="copyright_notice.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="front_end_backdrop.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="small_caps_label.cpp">

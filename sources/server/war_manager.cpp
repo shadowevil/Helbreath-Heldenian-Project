@@ -1,4 +1,5 @@
 #include "war_manager.h"
+#include "forced_logout.h"
 #include "wire_text.h"
 #include "db/text_copy.h"
 #include "game.h"
@@ -837,8 +838,8 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 				damage = 0;
 			}
 
-			// A strike does not hurt a player in GM mode (2.20 and 3.82 spare admins)
-			if (m_game->m_client_list[i]->m_is_gm_mode) {
+			// A strike does not hurt a player in GM mode (2.20 and 3.82 spare admins), nor one who may not be hurt at all
+			if (m_game->m_client_list[i]->m_is_gm_mode || hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[i])) {
 				damage = 0;
 			}
 

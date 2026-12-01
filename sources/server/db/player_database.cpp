@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstddef>
 #include <exception>
+#include <format>
 #include <span>
 #include <utility>
 
@@ -280,6 +281,12 @@ namespace hb::server::db
 	int player_db::changes() const
 	{
 		return static_cast<int>(m_connection->affected_rows());
+	}
+
+	bool player_db::set_lock_wait(std::chrono::milliseconds wait)
+	{
+		// The pragma answers with the value it set, so it is a query
+		return run([&] { (void)m_connection->prepare(std::format("PRAGMA busy_timeout = {}", wait.count()))->step(); }, false);
 	}
 
 	bool player_exec_logged(player_db* db, std::string_view sql)

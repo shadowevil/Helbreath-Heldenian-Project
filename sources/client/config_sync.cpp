@@ -13,6 +13,7 @@
 #include "log.h"
 #include "net_constants.h"
 #include "packet/shared_packets.h"
+#include "overlay_connection_lost.h"
 #include "screen_on_game.h"
 
 #include <cstddef>
@@ -245,6 +246,8 @@ namespace hb::client
 	{
 		if (game->m_configs_ready) return;
 
+		game->m_config_request_time = GameClock::get_time_ms(); // configs still arrive: the wait starts over
+
 		bool has_items = false, has_magic = false, has_skills = false, has_npcs = false;
 		for (int i = 1; i < 5000; i++) { if (game->m_item_config_list[i]) { has_items = true; break; } }
 		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (game->m_magic_cfg_list[i]) { has_magic = true; break; } }
@@ -258,6 +261,18 @@ namespace hb::client
 				GameModeManager::clear_overlay();
 			}
 		}
+	}
+
+	void check_config_wait(CGame* game)
+	{
+		if (game->m_configs_ready || game->m_config_request_time == 0) return;
+		if (GameModeManager::is_transitioning()) return; // an overlay opened now would outlive the screen being left
+		if (GameClock::get_time_ms() - game->m_config_request_time <= CGame::CONFIG_REQUEST_TIMEOUT_MS) return;
+
+		game->m_config_request_time = 0;
+		if (GameModeManager::overlay_is<Overlay_ConnectionLost>()) return;
+		game->game_link().close();
+		hb::client::change_game_mode(game, GameMode::ConnectionLost);
 	}
 
 	/// <summary>Replays the cached item configs when the server calls the cache valid; returns whether they must be asked of the server.</summary>

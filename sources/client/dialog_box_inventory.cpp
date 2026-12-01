@@ -292,6 +292,7 @@ bool DialogBox_Inventory::on_double_click()
 				pkt.item_index = static_cast<uint8_t>(item_id);
 				pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
 				send_game_packet(pkt);
+				inventory_manager::get().lock_for_reply(item_id);
 			}
 			return true;
 		}

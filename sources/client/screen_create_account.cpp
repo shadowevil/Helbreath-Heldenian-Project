@@ -1,5 +1,6 @@
 #include "screen_create_account.h"
 #include "fixed_text.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "input.h"
@@ -241,7 +242,7 @@ void Screen_CreateAccount::on_uninitialize()
 
 void Screen_CreateAccount::update_layout()
 {
-    m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+    m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
     if (m_glow_debounce.update(m_glow_scale, m_game->m_Renderer->ui_scale()))
         bake_title_glow();
 
@@ -327,11 +328,7 @@ void Screen_CreateAccount::on_render()
     auto help_style = hb::shared::text::TextStyle::from_color(help_color);
 
     // m_fit and the form's place are from this frame's on_update (or on_initialize on the frame the screen is switched in)
-    if (m_art)
-    {
-        m_game->m_Renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-            m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-    }
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit);
 
     // The form on the tablet: kit title, labels, inset fields and rule; the controls draw the text and buttons
     const hb::client::panel_kit& kit = m_game->get_panel_kit();

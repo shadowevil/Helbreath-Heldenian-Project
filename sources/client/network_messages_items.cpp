@@ -444,7 +444,7 @@ namespace NetworkMessageHandlers {
 		life = pkt->life;
 
 		game->m_player->m_item_list[item_id]->m_instance.cur_durability = static_cast<uint16_t>(life);
-		inventory_manager::get().unlock_item(item_id);
+		inventory_manager::get().release_reply(item_id);
 		auto itemInfo5 = item_name_formatter::get().format(game->m_player->m_item_list[item_id].get());
 
 		txt = std::format(NOTIFYMSG_ITEMREPAIRED1, itemInfo5.name.c_str());
@@ -470,6 +470,7 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		if (auto* confirm = open_quote_confirm(game, 2, pkt->item_index, pkt->cur_durability))
 			confirm->m_secondary_price = pkt->price;
+		inventory_manager::get().release_reply(pkt->item_index);
 	}
 
 	void HandleRepairAllPrices(CGame* game, char* data, uint32_t msg_size)
@@ -509,6 +510,7 @@ namespace NetworkMessageHandlers {
 			confirm->m_secondary_price = pkt->price;
 			confirm->m_item_count = pkt->amount;
 		}
+		inventory_manager::get().release_reply(pkt->item_index);
 	}
 
 	void HandleCannotRepairItem(CGame* game, char* data, uint32_t msg_size)
@@ -521,7 +523,7 @@ namespace NetworkMessageHandlers {
 		const auto v1 = pkt->item_index;
 		const auto v2 = pkt->reason;
 		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
-		if (!game->m_player->m_item_list[v1]) { inventory_manager::get().unlock_item(v1); return; }
+		if (!game->m_player->m_item_list[v1]) { inventory_manager::get().release_reply(v1); return; }
 		auto itemInfo6 = item_name_formatter::get().format(game->m_player->m_item_list[v1].get());
 
 		switch (v2) {
@@ -534,7 +536,7 @@ namespace NetworkMessageHandlers {
 			event_list_manager::get().add_event(txt.c_str(), 10);
 			break;
 		}
-		inventory_manager::get().unlock_item(v1);
+		inventory_manager::get().release_reply(v1);
 	}
 
 	void HandleCannotSellItem(CGame* game, char* data, uint32_t msg_size)
@@ -547,7 +549,7 @@ namespace NetworkMessageHandlers {
 		const auto v1 = pkt->item_index;
 		const auto v2 = pkt->reason;
 		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
-		if (!game->m_player->m_item_list[v1]) { inventory_manager::get().unlock_item(v1); return; }
+		if (!game->m_player->m_item_list[v1]) { inventory_manager::get().release_reply(v1); return; }
 
 		auto itemInfo7 = item_name_formatter::get().format(game->m_player->m_item_list[v1].get());
 
@@ -573,7 +575,7 @@ namespace NetworkMessageHandlers {
 			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM6, 10);
 			break;
 		}
-		inventory_manager::get().unlock_item(v1);
+		inventory_manager::get().release_reply(v1);
 	}
 
 	void HandleCannotGiveItem(CGame* game, char* data, uint32_t msg_size)
@@ -741,6 +743,7 @@ namespace NetworkMessageHandlers {
 			i = 4;
 		}
 		fill_exchange_slot(game, exDlg->m_slots[i], *pkt);
+		if (pkt->side == exchange_side::mine) inventory_manager::get().release_reply(pkt->item_index);
 	}
 
 	void HandleCurDurability(CGame* game, char* data, uint32_t msg_size)
@@ -766,7 +769,7 @@ namespace NetworkMessageHandlers {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNotEnoughGold>(data, msg_size);
 		if (!pkt) return;
 		if (pkt->item_index >= 0 && pkt->item_index < hb::shared::limits::MaxItems) {
-			inventory_manager::get().unlock_item(pkt->item_index);
+			inventory_manager::get().release_reply(pkt->item_index);
 		}
 	}
 

@@ -1,7 +1,7 @@
 // screen_select_character.h: Select Character Screen Class
 // Handles character selection, navigation to creation/password screens.
-// The art is the HD sheet (HH-0108): interface/front_end/character_select.png, a 1920x1080 backdrop cover-fit
-// like the other front-end screens, plus the normal and selected slot cards beside it.
+// The art is the HD sheet (HH-0108): interface/front_end/character_select.png, a 1920x1080 backdrop fitted
+// to the window's height like the other front-end screens', plus the normal and selected slot cards beside it.
 
 #pragma once
 
@@ -80,7 +80,7 @@ private:
 
     uint32_t m_dwSelCharCTime;
 
-    // HD art and this frame's cover fit
+    // HD art and this frame's height fit
     std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/character_select.png
     hb::shared::render::art_fit m_fit;
 

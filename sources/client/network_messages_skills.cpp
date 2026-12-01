@@ -166,10 +166,12 @@ namespace NetworkMessageHandlers {
 			switch (magic_effect) {
 			case 1: // "You were bounded by a Hold Person spell! Unable to move!"
 				game->m_player->m_paralyze = true;
+				game->on_game()->on_logout_effect();
 				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON4, 10);
 				break;
 			case 2: // "You were bounded by a Paralysis spell! Unable to move!"
 				game->m_player->m_paralyze = true;
+				game->on_game()->on_logout_effect();
 				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON5, 10);
 				break;
 			}
@@ -209,6 +211,7 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Poison:
 			event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON10, 10);
 			game->m_player->m_is_poisoned = true;
+			game->on_game()->on_logout_effect();
 			break;
 
 		case hb::shared::magic::Berserk:

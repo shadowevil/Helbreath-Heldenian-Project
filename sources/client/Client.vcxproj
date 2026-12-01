@@ -326,6 +326,7 @@
     <ClInclude Include="parchment_kit.h" />
     <ClInclude Include="panel_kit.h" />
     <ClInclude Include="copyright_notice.h" />
+    <ClInclude Include="front_end_backdrop.h" />
     <ClInclude Include="button_frames.h" />
     <ClInclude Include="bake_debounce.h" />
     <ClInclude Include="small_caps_label.h" />
@@ -638,6 +639,7 @@
     <ClCompile Include="parchment_kit.cpp" />
     <ClCompile Include="panel_kit.cpp" />
     <ClCompile Include="copyright_notice.cpp" />
+    <ClCompile Include="front_end_backdrop.cpp" />
     <ClCompile Include="small_caps_label.cpp" />
     <ClCompile Include="hud_kit.cpp" />
     <ClCompile Include="kit_art.cpp" />

@@ -1274,6 +1274,21 @@ void SFMLRenderer::draw_rect_filled_to_edges(int x, int y, int w, int h, const h
     m_target->draw(rect);
 }
 
+void SFMLRenderer::draw_gradient_rect(float x, float y, float w, float h, const hb::shared::render::Color& left,
+                                      const hb::shared::render::Color& right)
+{
+    if (w <= 0.0f || h <= 0.0f) return;
+
+    const sf::Color from(left.r, left.g, left.b, left.a);
+    const sf::Color to(right.r, right.g, right.b, right.a);
+    sf::VertexArray quad(sf::PrimitiveType::TriangleStrip, 4);
+    quad[0] = {{x, y}, from};
+    quad[1] = {{x + w, y}, to};
+    quad[2] = {{x, y + h}, from};
+    quad[3] = {{x + w, y + h}, to};
+    m_target->draw(quad);
+}
+
 void SFMLRenderer::draw_rect_outline(int x, int y, int w, int h, const hb::shared::render::Color& color, int thickness)
 {
     if (color.a == 0 || w <= 0 || h <= 0 || thickness <= 0) return;

@@ -110,7 +110,7 @@ struct art_fit
 	float y(float art_y) const { return origin_y + art_y * scale; }
 };
 
-inline art_fit cover_fit(const screen_extent& extent, float art_w, float art_h)
+inline art_fit height_fit(const screen_extent& extent, float art_w, float art_h)
 {
 	art_fit fit;
 	fit.scale = extent.height / art_h;

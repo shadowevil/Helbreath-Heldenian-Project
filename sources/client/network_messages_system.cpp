@@ -56,10 +56,10 @@ void HandleTimeChange(CGame* game, char* data, uint32_t msg_size)
 	case 3: // Snoopy Special night with chrismas bulbs
 		if (weather_manager::get().is_snowing()) game->on_game()->m_is_xmas = true;
 		else game->on_game()->m_is_xmas = false;
-		weather_manager::get().set_xmas(game->on_game()->m_is_xmas);
 		audio_manager::get().play_game_sound(sound_type::effect, 31, 0);
 		weather_manager::get().set_ambient_light(2); break;
 	}
+	weather_manager::get().set_xmas(game->on_game()->m_is_xmas);
 }
 
 void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)

@@ -2,6 +2,7 @@
 
 #include "screen_create_new_character.h"
 #include "fixed_text.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "copyright_notice.h"
 #include "panel_kit.h"
@@ -308,7 +309,7 @@ void Screen_CreateNewCharacter::apply_class_preset(int class_button)
 
 void Screen_CreateNewCharacter::update_layout()
 {
-    m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+    m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 
     const auto place = [this](int id, float x0, float y0, float x1, float y1) {
         const int left = px(m_fit.x(x0));
@@ -493,11 +494,7 @@ void Screen_CreateNewCharacter::on_render()
     uint32_t time = GameClock::get_time_ms();
     using hb::shared::text::Align;
 
-    if (m_art)
-    {
-        m_game->m_Renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-            m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-    }
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit);
 
     const auto line = [&](float x0, float x1, float cy, std::string_view text, const hb::shared::render::Color& color, Align align) {
         draw_art_text(x0, cy - box_h / 2.0f, x1, cy + box_h / 2.0f, text, color, label_font_size, align);

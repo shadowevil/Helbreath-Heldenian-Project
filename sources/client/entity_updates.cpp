@@ -179,6 +179,7 @@ namespace hb::client
 		{
 			// Walking, set_owner did not start the hit reaction: the step plays on
 			const bool while_walking = is_step(game->m_player->m_Controller.get_command());
+			game->on_game()->cancel_logout(DLGBOX_CLICK_SYSMENU2); // any hit, one of no damage too (d-119)
 			game->on_game()->m_is_get_pointing_mode = false;
 			game->on_game()->m_point_command_type = -1;
 			hb::client::clear_skill_using_status(game);

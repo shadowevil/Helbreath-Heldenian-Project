@@ -38,6 +38,21 @@ void record_damage_time(const damaged& e)
 	}
 }
 
+/// <summary>Records when the player was last hurt, by any cause.</summary>
+/// <tags>damage, logout</tags>
+/// <remarks>For the forced logout (d-119: all damage counts). Kept apart from m_last_damage_taken_time, which the motion refund and the recall read.</remarks>
+void record_hurt_time(const damaged& e)
+{
+	if (e.target.owner_type != hb::shared::owner_class::Player)
+	{
+		return;
+	}
+	if (CClient* client = e.game.m_client_list[e.target.handle])
+	{
+		client->m_last_hurt_time = GameClock::GetTimeMS();
+	}
+}
+
 /// <summary>Cancels a spell being cast on damage: the client is told, and the cast it may still send is not counted.</summary>
 /// <tags>magic, damage, interrupt</tags>
 void interrupt_casting(const damaged& e)
@@ -221,6 +236,7 @@ void install_core_listeners()
 	// Order matters: the 3.82 code stamped the damage time before interrupting the cast.
 	reaction_bus& bus = reactions();
 	bus.on_damaged.listen(record_damage_time);
+	bus.on_damaged.listen(record_hurt_time);
 	bus.on_damaged.listen(interrupt_casting);
 	bus.on_damaged.listen(grant_damage_charges);
 	bus.on_hit.listen(npc_retaliate);

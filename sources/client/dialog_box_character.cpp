@@ -523,11 +523,13 @@ bool DialogBox_Character::on_double_click()
 		!m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) &&
 		m_game->get_dialog_box_manager().m_give_item.action_type == 24)
 	{
+		if (inventory_manager::get().warn_if_locked(item_id)) return true;
 		{
 			auto pkt = hb::net::make_common_request<hb::net::PacketRequestRepairQuote>(CommonType::ReqRepairItem);
 			pkt.item_index = static_cast<uint8_t>(item_id);
 			pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
 			send_game_packet(pkt);
+			inventory_manager::get().lock_for_reply(item_id);
 		}
 	}
 	else

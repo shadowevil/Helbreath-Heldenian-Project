@@ -381,6 +381,13 @@ public:
         return static_cast<float>(raw_weight) / hb::shared::balance::weight_units_per_stone;
     }
 
+    /// <summary>The least strength (angelic bonus included) that carries an equipped item of this weight.</summary>
+    /// <tags>equip, weight, strength requirement</tags>
+    static inline constexpr int required_strength(int effective_weight)
+    {
+        return (effective_weight + hb::shared::balance::weight_units_per_stone - 1) / hb::shared::balance::weight_units_per_stone;
+    }
+
     bool is_weapon() const
     {
         return hb::shared::item::is_weapon_slot(get_equip_pos());

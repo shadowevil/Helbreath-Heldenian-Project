@@ -1,7 +1,7 @@
 // screen_create_new_character.h: Create New Character Screen Class
 // Handles character creation UI including appearance customization and stat allocation.
-// The art is the HD sheet (HH-0122): interface/front_end/character_create.png, a 1920x1080 backdrop cover-fit
-// like the other front-end screens, with the arrow and +/- buttons in a strip beside it. The original layout is
+// The art is the HD sheet (HH-0122): interface/front_end/character_create.png, a 1920x1080 backdrop fitted
+// to the window's height like the other front-end screens', with the arrow and +/- buttons in a strip beside it. The original layout is
 // mapped onto the HD panels keeping every element's place; tools/front_end/make_create_backdrop.py bakes the
 // value-box recesses from the same numbers.
 
@@ -90,7 +90,7 @@ private:
     uint32_t m_dwNewCharMTime;
     bool m_bNewCharFlag;
 
-    // HD art and this frame's cover fit
+    // HD art and this frame's height fit
     std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/character_create.png
     hb::shared::render::art_fit m_fit;
 

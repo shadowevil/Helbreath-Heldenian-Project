@@ -6,6 +6,7 @@
 using hb::shared::direction::direction;
 
 class CGame;
+class CClient;
 
 class CombatManager
 {
@@ -38,6 +39,8 @@ public:
 	void client_killed_handler(int client_h, int attacker_h, char attacker_type, short damage);
 
 	void poison_effect(int client_h, int v1);
+	/// <summary>The chance in percent that a poison tick ends the player's poison.</summary>
+	[[nodiscard]] int poison_cure_chance(const CClient& client) const;
 	void check_fire_bluring(char map_index, int sX, int sY);
 	void armor_life_decrement(int attacker_h, int target_h, char owner_type, int value);
 

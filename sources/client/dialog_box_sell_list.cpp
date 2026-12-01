@@ -191,6 +191,7 @@ bool DialogBox_SellList::on_click()
 			req.entries[i].amount = get_entry(i).amount;
 		}
 		m_game->send_game_packet(req);
+		for (const SellEntry& entry : m_items) inventory_manager::get().lock_for_reply(entry.index);
 	}
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		disable_this_dialog();

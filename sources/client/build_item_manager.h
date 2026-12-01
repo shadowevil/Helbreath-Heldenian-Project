@@ -22,6 +22,10 @@ public:
 	/// <tags>manufacture, recipe, ingredients</tags>
 	bool validate_current_recipe();
 
+	/// <summary>Drops the last session's display list; the recipes stay.</summary>
+	/// <tags>manufacture, recipe, session</tags>
+	void reset_session();
+
 	auto& get_display_list() { return m_display_recipes; }
 
 private:

@@ -638,8 +638,16 @@ int ASIOSocket::close_batch()
 	return ret;
 }
 
+void ASIOSocket::discard_sends()
+{
+	m_batch.clear();
+	m_batch_count = 0;
+	m_discards_sends = true;
+}
+
 int ASIOSocket::send_payload(char* data, size_t size, char key)
 {
+	if (m_discards_sends) return static_cast<int>(size);
 	if (size > m_buffer_size) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;
 	if (m_type == 0) return sock::Event::NotInitialized;
@@ -756,7 +764,7 @@ void ASIOSocket::do_async_write()
 				if (ec) {
 					m_async_write_in_progress = false;
 					if (m_onError) {
-						m_onError(m_socket_index, sock::Event::SocketError);
+						m_onError(m_socket_index, event_of(ec));
 					}
 					return;
 				}
@@ -906,6 +914,13 @@ void ASIOSocket::start_async_read()
 	do_async_read_header();
 }
 
+int ASIOSocket::event_of(const asio::error_code& ec)
+{
+	const bool is_closed = ec == asio::error::eof || ec == asio::error::connection_reset ||
+		ec == asio::error::broken_pipe || ec == asio::error::operation_aborted;
+	return is_closed ? sock::Event::SocketClosed : sock::Event::SocketError;
+}
+
 void ASIOSocket::do_async_read_header()
 {
 	// Read exactly 3 bytes: [key:1][size:2]. The handler holds the socket (see the class comment).
@@ -918,12 +933,7 @@ void ASIOSocket::do_async_read_header()
 				}
 				if (ec) {
 					if (m_onError) {
-						int errCode = sock::Event::SocketError;
-						if (ec == asio::error::eof || ec == asio::error::connection_reset ||
-							ec == asio::error::connection_aborted || ec == asio::error::operation_aborted) {
-							errCode = sock::Event::SocketClosed;
-						}
-						m_onError(m_socket_index, errCode);
+						m_onError(m_socket_index, event_of(ec));
 					}
 					return;
 				}
@@ -966,12 +976,7 @@ void ASIOSocket::do_async_read_body(size_t bodySize)
 				}
 				if (ec) {
 					if (m_onError) {
-						int errCode = sock::Event::SocketError;
-						if (ec == asio::error::eof || ec == asio::error::connection_reset ||
-							ec == asio::error::connection_aborted || ec == asio::error::operation_aborted) {
-							errCode = sock::Event::SocketClosed;
-						}
-						m_onError(m_socket_index, errCode);
+						m_onError(m_socket_index, event_of(ec));
 					}
 					return;
 				}

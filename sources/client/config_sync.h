@@ -39,6 +39,10 @@ namespace hb::client
 	/// <tags>config, login, loading, waiting overlay</tags>
 	void check_configs_ready_and_enter_game(CGame* game);
 
+	/// <summary>Ends the connection and shows Connection Lost when configs asked of the server at login have not come for CONFIG_REQUEST_TIMEOUT_MS. Every config message restarts the wait; nothing asked, nothing times out.</summary>
+	/// <tags>config, login, timeout, connection lost</tags>
+	void check_config_wait(CGame* game);
+
 	/// <summary>Handles the config cache status reply: drops the entries of a previous login, replays each local cache the server calls valid, and asks the server for the rest.</summary>
 	/// <tags>config, cache replay, login, protocol</tags>
 	void config_cache_status_handler(CGame* game, char* data, uint32_t msg_size);

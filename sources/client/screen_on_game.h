@@ -50,6 +50,9 @@ public:
 
     void on_initialize() override;
     void on_uninitialize() override;
+    /// <summary>True once the session's init data and configs are in; until then the screen draws no world and takes no keys. Teleports, Restart and server changes leave it true.</summary>
+    /// <tags>world ready, login, init data</tags>
+    bool world_ready() const;
     void on_update() override;
     void on_render() override;
     bool on_text_input(uint32_t codepoint) override;
@@ -92,6 +95,13 @@ public:
     hb::shared::sprite::BoundRect draw_object_on_dead(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
 
 private:
+    /// <summary>Forgets everything the last session left: this screen's fields, CGame's session fields, and each manager's own state. Name and level of the chosen character, account and configs stay.</summary>
+    /// <tags>session, login, logout, reset</tags>
+    void reset_session();
+    /// <summary>Counts the logout down; at 0 it ends the connection and returns true, with the main menu on its way.</summary>
+    /// <tags>logout, countdown</tags>
+    bool update_logout_countdown();
+
     void hotkey_use_health_potion();
     void hotkey_use_mana_potion();
     void hotkey_tab_toggle_combat();
@@ -142,6 +152,17 @@ public:
     std::array<std::string, game_limits::max_text_dlg_lines> m_msg_text_list2;
     int m_logout_count = -1;
     uint32_t m_logout_count_time = 0;
+    // The window's X and Alt+F4 also start the countdown, but an effect does not refuse it: a window can always be closed
+    static constexpr bool effect_refuses_window_close = false;
+    bool m_logout_by_window = false;
+    /// <summary>Why the player may not log out now (held, paralysed or poisoned, d-119); empty when he may.</summary>
+    /// <tags>logout, status effect</tags>
+    std::string_view logout_refusal() const;
+    /// <summary>Stops a running logout countdown and says why; a forced one goes on.</summary>
+    /// <tags>logout, countdown</tags>
+    void cancel_logout(const char* text);
+    /// <summary>An effect that refuses a logout has landed.</summary>
+    void on_logout_effect();
     struct {
         bool is_quest_completed = false;
         short who = 0, quest_type = 0, contribution = 0, target_type = 0, target_count = 0, x = 0, y = 0, range = 0;
@@ -197,6 +218,8 @@ private:
     // cell (data_x, data_y); a cell off the map data (a corpse passes -1) or the end of an entity's draw sets 0.
     // Names queued next follow it.
     void place_entity_draws(int data_x, int data_y);
+
+    bool m_world_shown = false; // the world was drawn once, so its fade-in has started
 
     uint32_t m_dwPrevChatTime = 0;
     uint32_t m_dwLastBubbleTime = 0;

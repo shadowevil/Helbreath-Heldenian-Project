@@ -15,6 +15,9 @@ void request_restart_handler(CGame& game, int client_h);
 
 void request_resurrect_player(CGame& game, int client_h, bool resurrect);
 
+/// <summary>Deletes the NPCs the player has summoned.</summary>
+void remove_summons(CGame& game, int client_h);
+
 /// <summary>Takes a player out of the world: exchange, fishing, targets, summons, whispers, map owner and delayed events.</summary>
 void delete_client_leave_world(CGame& game, int client_h, bool notify);
 

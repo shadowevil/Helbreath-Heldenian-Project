@@ -13,6 +13,9 @@ public:
 
 	int get_mana_cost(int magic_no);
 	void begin_cast(int magic_no);
+	/// <summary>Forgets the last session's spell.</summary>
+	/// <tags>magic, cast, session</tags>
+	void reset_session();
 
 private:
 	magic_casting_system() = default;

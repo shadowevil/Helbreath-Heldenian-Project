@@ -50,7 +50,7 @@ void check_client_response_time(CGame& game)
 	static hb::server::refusal_log_limiter login_timeout_log;
 	for (int i = 0; i < MaxClientLoginSock; i++) {
 		const LoginClient* lc = game._lclients[i];
-		if (lc == nullptr || (time - lc->accept_time) <= static_cast<uint32_t>(login_first_message_timeout)) continue;
+		if (lc == nullptr || lc->is_held || (time - lc->accept_time) <= static_cast<uint32_t>(login_first_message_timeout)) continue;
 
 		const hb::server::refusal_log_limiter::verdict logged = login_timeout_log.note(std::chrono::steady_clock::now());
 		if (logged.suppressed > 0)
@@ -68,11 +68,19 @@ void check_client_response_time(CGame& game)
 	for(int i = 1; i < MaxClients; i++) {
 		if (game.m_client_list[i] != 0) {
 
+			// A body has no connection to time out, and nothing may move it: only its regeneration and poison go on
+			if (hb::server::forced_logout::is_body(*game.m_client_list[i])) {
+				if (!hb::server::forced_logout::is_untouchable(game, *game.m_client_list[i]))
+					game.m_regen_manager->process_client_tick(i, time);
+				continue;
+			}
+
 			if ((time - game.m_client_list[i]->m_time) > (uint32_t)game.m_client_timeout) {
 				if (game.m_client_list[i]->m_is_init_complete) {
 					hb::logger::log("Client timeout: {}", game.m_client_list[i]->m_ip_address);
 
-					game.delete_client(i, true, true);
+					hb::server::forced_logout::begin(game, i, hb::server::forced_logout::cause::line_lost);
+					continue;
 				}
 				else if ((time - game.m_client_list[i]->m_time) > (uint32_t)game.m_client_timeout) {
 					game.delete_client(i, false, false);
@@ -204,7 +212,8 @@ void check_client_response_time(CGame& game)
 
 				if (game.m_client_list[i] == nullptr) continue;
 				if (game.m_client_list[i]->m_skill_msg_recv_count >= 2) {
-					game.delete_client(i, true, true);
+					hb::server::forced_logout::begin(game, i, hb::server::forced_logout::cause::own_fault);
+					continue;
 				}
 				else {
 					game.m_client_list[i]->m_skill_msg_recv_count = 0;
@@ -235,7 +244,8 @@ void check_client_response_time(CGame& game)
 					(strcmp(game.m_client_list[i]->m_location, "aresden") != 0) &&
 					(game.m_client_list[i]->m_level >= 20)) {
 					hb::logger::warn<log_channel::security>("Traveller hack: IP={} player={}, traveller exceeds level 19", game.m_client_list[i]->m_ip_address, game.m_client_list[i]->m_char_name);
-					game.delete_client(i, true, true);
+					hb::server::forced_logout::begin(game, i, hb::server::forced_logout::cause::own_fault);
+					continue;
 				}
 
 				if (game.m_client_list[i] == nullptr) continue;
@@ -350,7 +360,7 @@ void check_connection_handler(CGame& game, int client_h, char* data, std::size_t
 
 		if (time_gap_client < time_gap_server) return;
 		if ((time_gap_client - time_gap_server) >= (uint32_t)game.m_client_timeout) {
-			game.delete_client(client_h, true, true);
+			hb::server::forced_logout::begin(game, client_h, hb::server::forced_logout::cause::own_fault);
 			return;
 		}
 	}

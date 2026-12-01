@@ -28,7 +28,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -601,49 +603,85 @@ save_counts save_all_players(CGame& game)
 	return counts;
 }
 
-void save_all_at_stop(CGame& game)
+/// <summary>The sessions a stop saves, in units: one player each.</summary>
+static std::vector<std::vector<CClient*>> stop_units(CGame& game)
 {
-	using hb::server::db::save_result;
-
-	// The retries of the parked end here, so what they leave is written within the 4.5 s Windows gives
-	constexpr std::chrono::milliseconds retry_time{2500};
-	const auto deadline = std::chrono::steady_clock::now() + retry_time;
-
-	hb::server::unsaved::unsaved_sessions& unsaved = *game.m_unsaved_sessions;
-	std::vector<CClient*> players;
+	std::vector<std::vector<CClient*>> units;
 	for (int i = 1; i < MaxClients; i++)
 	{
 		if (game.m_client_list[i] != nullptr && game.m_client_list[i]->m_is_init_complete)
 		{
-			players.push_back(game.m_client_list[i]);
+			units.push_back({game.m_client_list[i]});
 		}
 	}
+	return units;
+}
+
+/// <summary>Saves the units until `is_over`; whoever is not saved stays blocked. A database that is down skips every save.</summary>
+static save_counts save_units_at_stop(hb::server::unsaved::unsaved_sessions& unsaved, const std::vector<std::vector<CClient*>>& units, const std::function<bool()>& is_over)
+{
+	using hb::server::db::save_result;
 
 	save_counts counts;
-	std::size_t next = 0;
-	// A database that is down gets one fresh probe; after that nothing more is tried
-	if (unsaved.probe_now(std::chrono::steady_clock::now()))
+	for (const std::vector<CClient*>& unit : units)
 	{
-		for (; next < players.size() && !unsaved.is_down(); ++next)
+		const bool ended = is_over();
+		for (CClient* client : unit)
 		{
-			const save_result result = g_login->save_player_data(*players[next]);
+			const save_result result = ended ? save_result::skipped : g_login->save_player_data(*client);
 			if (result == save_result::saved)
 			{
 				counts.saved++;
 				continue;
 			}
-			unsaved.block_online(*players[next], result);
+			unsaved.note_stop_failure(*client, result);
 			counts.failed++;
 		}
+		unsaved.write_stop_removals(std::chrono::steady_clock::now());
 	}
-	for (; next < players.size(); ++next)
+	return counts;
+}
+
+void save_all_at_stop(CGame& game, const stop_deadline& deadline)
+{
+	// Under a deadline one lock must not use up the time that is left
+	constexpr std::chrono::milliseconds short_lock_wait{250};
+	bool has_short_wait = false;
+	const std::function<bool()> is_over = [&] {
+		const std::optional<std::chrono::steady_clock::time_point> end = deadline();
+		hb::server::db::player_db* db = end && !has_short_wait ? hb::server::db::open_player_database() : nullptr;
+		if (db != nullptr)
+		{
+			has_short_wait = db->set_lock_wait(short_lock_wait);
+		}
+		return end && std::chrono::steady_clock::now() >= *end;
+	};
+
+	hb::server::unsaved::unsaved_sessions& unsaved = *game.m_unsaved_sessions;
+	const std::vector<std::vector<CClient*>> units = stop_units(game);
+	for (const std::vector<CClient*>& unit : units)
 	{
-		unsaved.block_online(*players[next], save_result::skipped);
-		counts.failed++;
+		for (const CClient* client : unit)
+		{
+			unsaved.block_at_stop(*client);
+		}
 	}
 	unsaved.write_file(std::chrono::steady_clock::now());
-	unsaved.retry_all(std::chrono::steady_clock::now(), deadline);
-	unsaved.write_file(std::chrono::steady_clock::now());
+	const std::vector<hb::server::unsaved::blocked_info> blocks = unsaved.list();
+	const auto not_on_disk = std::count_if(blocks.begin(), blocks.end(), [](const hb::server::unsaved::blocked_info& info) { return !info.on_disk; });
+	if (not_on_disk > 0)
+	{
+		hb::logger::error("unsaved: {} of {} block(s) are NOT on disk before the saves of the stop; if it is killed now, those accounts can load old rows", not_on_disk, blocks.size());
+	}
+
+	// A database that is down gets one fresh probe; after that nothing more is tried
+	if (!is_over())
+	{
+		(void)unsaved.probe_now(std::chrono::steady_clock::now());
+	}
+	const save_counts counts = save_units_at_stop(unsaved, units, is_over);
+	unsaved.retry_all(std::chrono::steady_clock::now(), is_over);
+	unsaved.finish_file(std::chrono::steady_clock::now());
 
 	hb::logger::log("Saved {} player(s), {} could not be saved", counts.saved, counts.failed);
 	for (const hb::server::unsaved::blocked_info& info : unsaved.list())

@@ -34,6 +34,11 @@ void magic_casting_system::set_game(CGame* game)
 	m_game = game;
 }
 
+void magic_casting_system::reset_session()
+{
+	m_game->m_casting_magic_type = -1;
+}
+
 int magic_casting_system::get_mana_cost(int magic_no)
 {
 	if (!m_game) return 1;

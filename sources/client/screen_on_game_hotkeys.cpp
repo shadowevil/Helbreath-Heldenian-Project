@@ -120,6 +120,8 @@ void Screen_OnGame::register_hotkeys()
 
 bool Screen_OnGame::on_key_up(KeyCode key)
 {
+	if (!world_ready()) return false;
+
 	HotkeyManager::get().handle_key_up(key);
 	return true;
 }
@@ -128,6 +130,8 @@ bool Screen_OnGame::on_key_up(KeyCode key)
 
 bool Screen_OnGame::on_key_down(KeyCode key)
 {
+	if (!world_ready()) return false;
+
 	// Potions fire repeatedly while held — allow auto-repeat with 500ms cooldown
 	if (key == KeyCode::Insert || key == KeyCode::Delete)
 	{
@@ -195,8 +199,10 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		if (hb::shared::input::is_alt_down())
 		{
 			// Alt+F4: trigger logout countdown (same as window close)
-			if ((GameModeManager::get_mode() == GameMode::MainGame) && (m_game->m_force_disconn == false))
+			if ((GameModeManager::get_mode() == GameMode::MainGame) && (m_game->m_force_disconn == false)
+				&& (!effect_refuses_window_close || logout_refusal().empty()))
 			{
+				if (m_logout_count == -1) m_logout_by_window = true;
 #ifdef _DEBUG
 				if (m_logout_count == -1 || m_logout_count > 2)
 				{

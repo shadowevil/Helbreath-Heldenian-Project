@@ -3,6 +3,7 @@
 #include "common_types.h"
 #include "time_utils.h"
 #include "connection_monitor.h"
+#include "forced_logout.h"
 #include "world_clock.h"
 #include "delay_event_manager.h"
 #include "war_manager.h"
@@ -34,6 +35,7 @@ namespace hb::server::game_timer
 
 void timer_clock_tick(CGame& game, uint32_t time)
 {
+	hb::server::forced_logout::tick(game);
 	if ((time - game.m_game_time_2) > 1000) {
 		hb::server::connection_monitor::check_client_response_time(game);
 		hb::server::world_clock::check_day_or_night_mode(game);

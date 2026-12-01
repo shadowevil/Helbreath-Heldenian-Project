@@ -87,6 +87,8 @@ public:
                   hb::shared::render::BlendMode blend = hb::shared::render::BlendMode::Alpha) override;
     void draw_rect_filled(int x, int y, int w, int h, const hb::shared::render::Color& color) override;
     void draw_rect_filled_to_edges(int x, int y, int w, int h, const hb::shared::render::Color& color) override;
+    void draw_gradient_rect(float x, float y, float w, float h, const hb::shared::render::Color& left,
+                            const hb::shared::render::Color& right) override;
     void draw_rect_outline(int x, int y, int w, int h, const hb::shared::render::Color& color,
                          int thickness = 1) override;
     void draw_rounded_rect_filled(int x, int y, int w, int h, int radius,

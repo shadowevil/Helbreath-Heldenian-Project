@@ -241,7 +241,7 @@ static int send_teleport_init_data(CGame& game, int client_h)
 
 bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_x, short dest_y)
 {
-	if (game.m_client_list[client_h] == nullptr) return false;
+	if (game.m_client_list[client_h] == nullptr || hb::server::forced_logout::is_body(*game.m_client_list[client_h])) return false;
 	if (dest_map == nullptr) return false;
 
 	// The whole name: a name that only starts like a loaded map finds none (HH-0492)

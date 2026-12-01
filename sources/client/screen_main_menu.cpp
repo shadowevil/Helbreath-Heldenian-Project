@@ -1,6 +1,7 @@
 // screen_main_menu.cpp: Main Menu Screen implementation
 
 #include "screen_main_menu.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "input.h"
@@ -105,7 +106,7 @@ void Screen_MainMenu::on_uninitialize()
 
 void Screen_MainMenu::update_layout()
 {
-	m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+	m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 
 	// Each button's hit area is its plate, centred on its label
 	for (int index = 0; index < static_cast<int>(items.size()); index++)
@@ -153,11 +154,7 @@ void Screen_MainMenu::on_update()
 void Screen_MainMenu::on_render()
 {
 	// m_fit is from this frame's on_update (or on_initialize on the frame the screen is switched in)
-	if (m_art)
-	{
-		m_game->m_Renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-			m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-	}
+	hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit);
 	m_controls.render();
 	draw_version();
 	draw_copyright();

@@ -23,6 +23,11 @@ void build_item_manager::set_game(CGame* game)
 	m_game = game;
 }
 
+void build_item_manager::reset_session()
+{
+	for (auto& recipe : m_display_recipes) recipe.reset();
+}
+
 bool build_item_manager::load_recipes()
 {
 	for (auto& recipe : m_recipes)

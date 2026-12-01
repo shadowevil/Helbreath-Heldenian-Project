@@ -1,5 +1,4 @@
 ﻿#include "dialog_box_shop.h"
-#include "fixed_text.h"
 #include "game.h"
 #include "client_items.h"
 #include "dialog_text_styles.h"
@@ -13,6 +12,7 @@
 #include "item_sprite_metadata.h"
 #include "input.h"
 #include "lan_eng.h"
+#include <algorithm>
 #include <string_view>
 #include <format>
 #include "game_fonts.h"
@@ -250,13 +250,12 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
     put_string(sX + value_x, sY + 145, damage_str, hb::client::dialog_text::role::label);
 
     int str_divisor = hb::shared::balance::swing_str_divisor;
-    int wups = hb::shared::balance::weight_units_per_stone;
-    temp = shop_manager::get().get_item_list()[item_index]->m_weight / wups;
+    temp = CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight);
     const std::string temp_buf = std::format(": {}({} ~ {})", static_cast<int>(shop_manager::get().get_item_list()[item_index]->m_swing_speed), temp, shop_manager::get().get_item_list()[item_index]->m_swing_speed * str_divisor);
     put_string(sX + value_x, sY + 160, temp_buf, hb::client::dialog_text::role::label);
 
-    if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
-        auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
+    if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
+        auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight));
         put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
@@ -268,9 +267,8 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
     const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
     put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
 
-    int wups = hb::shared::balance::weight_units_per_stone;
-    if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
-        auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
+    if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
+        auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight));
         put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
@@ -350,9 +348,8 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
     }
 
     // One warning at a time, two rows at y 258 and 273, clear of the buttons at 292
-    int wups = hb::shared::balance::weight_units_per_stone;
-    if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
-        auto strWarn2 = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
+    if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
+        auto strWarn2 = std::format(DRAW_DIALOGBOX_SHOP11, CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight));
         put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn2, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
@@ -360,12 +357,12 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP21, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
-    else if ((hb::client::read_fixed_text(shop_manager::get().get_item_list()[item_index]->m_name).find("(M)") != std::string_view::npos)
+    else if ((shop_manager::get().get_item_list()[item_index]->m_gender_requirement == 1)
         && (player().m_player_type > 3)) {
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP22, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
         flag_red_shown = true;
     }
-    else if ((hb::client::read_fixed_text(shop_manager::get().get_item_list()[item_index]->m_name).find("(W)") != std::string_view::npos)
+    else if ((shop_manager::get().get_item_list()[item_index]->m_gender_requirement == 2)
         && (player().m_player_type <= 3)) {
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP23, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
         flag_red_shown = true;
@@ -392,14 +389,16 @@ void DialogBox_Shop::draw_level_requirement(short sX, short sY, int item_index, 
     }
 }
 
+/// <summary>Pack slots without an item.</summary>
+/// <tags>shop, quantity, inventory</tags>
+static int free_slots()
+{
+	return hb::shared::limits::MaxItems - inventory_manager::get().get_total_item_count();
+}
+
 int DialogBox_Shop::get_max_quantity() const
 {
-	if (m_mode <= 0) return 1;
-	int item_index = m_mode - 1;
-	CItem* shop_item = shop_manager::get().get_item_list()[item_index].get();
-	if (shop_item != nullptr && shop_item->is_stackable())
-		return 9999;
-	return (50 - inventory_manager::get().get_total_item_count());
+	return std::max(1, free_slots());
 }
 
 void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, short mouse_y, short z)
@@ -464,7 +463,7 @@ bool DialogBox_Shop::on_click_item_list(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     for (int i = 0; i < 13; i++)
         if ((mouse_x >= sX + 20) && (mouse_x <= sX + 220) && (mouse_y >= sY + i * 18 + 65) && (mouse_y <= sY + i * 18 + 79)) {
-            if (inventory_manager::get().get_total_item_count() >= 50) {
+            if (free_slots() <= 0) {
                 event_list_manager::get().add_event(DLGBOX_CLICK_SHOP1, 10);//"You cannot buy anything because your bag is full."
                 return true;
             }
@@ -530,7 +529,7 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
     }
 
     if (mouse_in(btn_buy)) {
-        if ((50 - inventory_manager::get().get_total_item_count()) < m_quantity) {
+        if (free_slots() < m_quantity) {
             event_list_manager::get().add_event(DLGBOX_CLICK_SHOP1, 10);//"ou cannot buy anything because your bag is full."
         }
         else {

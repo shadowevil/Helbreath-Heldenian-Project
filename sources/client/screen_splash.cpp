@@ -18,7 +18,7 @@
 
 // interface/front_end/splash_logo.png (HH-0107): the logo cut from the 1920x1080 splash art, its alpha box
 // (679,365)-(1241,716) plus 16 px of padding, the colour of the transparent edge bled outward so smooth
-// filtering leaves no white halo. Drawn over black at its place in the art, through the cover fit.
+// filtering leaves no white halo. Drawn over black at its place in the art, through the height fit.
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
 constexpr float logo_art_x = 663.0f;
@@ -145,7 +145,7 @@ void Screen_Splash::on_render()
 	if (m_logo)
 	{
 		hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-		const hb::shared::render::art_fit fit = hb::shared::render::cover_fit(renderer->get_screen_extent(), art_width, art_height);
+		const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), art_width, art_height);
 		const float w = static_cast<float>(m_logo->get_width());
 		const float h = static_cast<float>(m_logo->get_height());
 		renderer->draw_texture_region(m_logo.get(), 0.0f, 0.0f, w, h,

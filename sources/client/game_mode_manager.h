@@ -96,6 +96,9 @@ public:
     static bool is_transitioning() { return get().m_transitionState != TransitionState::None; }
     static TransitionState get_transition_state() { return get().m_transitionState; }
     static float get_fade_alpha() { return get().get_fade_alpha_impl(); }
+    /// <summary>Fades the current screen in from black once more, over its own fade-in time; a change to another screen already running goes on instead.</summary>
+    /// <tags>fade, screen transition</tags>
+    static void restart_fade_in() { get().restart_fade_in_impl(); }
 
     // ============== Active Screen Access (Static API) ==============
 
@@ -153,6 +156,8 @@ private:
     void update_screens_impl();
     bool m_input_swallowed = false;
     void render_impl();
+    void restart_fade_in_impl();
+    bool m_screen_active_noted = false; // "screen_active" was journaled for the current screen
     float get_fade_alpha_impl() const;
     ScreenTypeId get_current_screen_type_impl() const;
 

@@ -138,6 +138,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_game->m_client_list[client_h]->m_is_killed) return;
+	if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[client_h])) return;
 
 	m_game->m_client_list[client_h]->m_is_killed = true;
 	m_game->m_client_list[client_h]->m_is_being_resurrected = false;
@@ -453,6 +454,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		if (m_game->m_client_list[target_h] == 0) return;
 		if (m_game->m_client_list[target_h]->m_is_init_complete == false) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
+		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 
 		if (m_game->m_client_list[target_h]->m_is_gm_mode)
 		{
@@ -915,6 +917,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		if (m_game->m_client_list[target_h] == 0) return;
 		if (m_game->m_client_list[target_h]->m_is_init_complete == false) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
+		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 
 		if (m_game->m_client_list[target_h]->m_is_gm_mode)
 		{
@@ -1326,6 +1329,7 @@ void CombatManager::effect_sp_down_spot(short attacker_h, char attacker_type, sh
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
 
 		if (m_game->m_client_list[target_h]->m_status.slate_invincible) return;
+		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 
 		max_sp = (2 * (m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str)) + (2 * m_game->m_client_list[target_h]->m_level);
 		if (m_game->m_client_list[target_h]->m_sp > 0) {
@@ -1380,6 +1384,9 @@ bool CombatManager::check_resisting_magic_success(direction attacker_dir, short 
 	int    target_magic_resist_ratio, dest_hit_ratio, result;
 	direction target_dir;
 	char   protect;
+
+	// The three resist checks are the one way in for every harmful effect: an untouchable player resists (HH-0465)
+	if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return true;
 
 	switch (target_type) {
 	case hb::shared::owner_class::Player:
@@ -1439,6 +1446,8 @@ bool CombatManager::check_resisting_magic_success(direction attacker_dir, short 
 bool CombatManager::check_resisting_ice_success(direction attacker_dir, short target_h, char target_type, int hit_ratio)
 {
 	int    target_ice_resist_ratio, result;
+
+	if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return true;
 
 	switch (target_type) {
 	case hb::shared::owner_class::Player:
@@ -1555,6 +1564,11 @@ bool CombatManager::get_is_player_hostile(int client_h, int owner_h)
 	return false;
 }
 
+int CombatManager::poison_cure_chance(const CClient& client) const
+{
+	return std::max(client.m_skill_mastery[23] - 10 + client.m_add_poison_resistance, 10);
+}
+
 void CombatManager::poison_effect(int client_h, int v1)
 {
 	int poison_level, damage, prev_hp, prob;
@@ -1586,8 +1600,7 @@ void CombatManager::poison_effect(int client_h, int v1)
 		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
 	}
 
-	prob = m_game->m_client_list[client_h]->m_skill_mastery[23] - 10 + m_game->m_client_list[client_h]->m_add_poison_resistance;
-	if (prob <= 10) prob = 10;
+	prob = poison_cure_chance(*m_game->m_client_list[client_h]);
 	if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(prob)) {
 		m_game->m_client_list[client_h]->m_is_poisoned = false;
 		m_game->m_status_effect_manager->set_poison_flag(client_h, hb::shared::owner_class::Player, false);
@@ -1599,6 +1612,8 @@ void CombatManager::poison_effect(int client_h, int v1)
 bool CombatManager::check_resisting_poison_success(short owner_h, char owner_type)
 {
 	int resist, result;
+
+	if (hb::server::forced_logout::is_untouchable(*m_game, owner_h, owner_type)) return true;
 
 	switch (owner_type) {
 	case hb::shared::owner_class::Player:
@@ -2279,7 +2294,7 @@ bool CombatManager::attack_attacker(attack_context& c)
 			try
 			{
 				hb::logger::warn<log_channel::security>("Fullswing hack: IP={} player={}, dashing with weapon skill {}", m_game->m_client_list[c.attacker_h]->m_ip_address, m_game->m_client_list[c.attacker_h]->m_char_name, m_game->m_client_list[c.attacker_h]->m_skill_mastery[c.skill_used]);
-				m_game->delete_client(c.attacker_h, true, true);
+				hb::server::forced_logout::begin(*m_game, c.attacker_h, hb::server::forced_logout::cause::own_fault);
 			}
 			catch (...)
 			{
@@ -2538,6 +2553,7 @@ bool CombatManager::attack_target(attack_context& c)
 
 		if (m_game->m_client_list[c.target_h] == 0) return false;
 		if (m_game->m_client_list[c.target_h]->m_is_killed) return false;
+		if (hb::server::forced_logout::is_untouchable(*m_game, c.target_h, c.target_type)) return false;
 
 		if (m_game->m_client_list[c.target_h]->m_is_gm_mode)
 		{

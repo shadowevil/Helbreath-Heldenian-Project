@@ -296,6 +296,14 @@ void weather_manager::set_weather(bool start, char effect_type)
 	m_xmas_snow_count = 0;
 }
 
+void weather_manager::reset_session()
+{
+	set_weather(false, 0);
+	m_weather_status = 0;
+	m_is_xmas = false;
+	reset_particles();
+}
+
 void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type)
 {
 	if (!m_renderer || !m_effect_sprites) return;

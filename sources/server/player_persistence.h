@@ -1,7 +1,10 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 
 class CGame;
 
@@ -23,9 +26,12 @@ struct save_counts
 
 save_counts save_all_players(CGame& game);
 
-/// <summary>The stop: saves everyone, or blocks the account of whoever cannot be saved, and writes the blocks before the databases close (HH-0505).</summary>
-/// <tags>shutdown, failed save, block file</tags>
-void save_all_at_stop(CGame& game);
+/// <summary>When the saves of a stop must end; empty while nothing limits them. It may appear in the middle of a stop.</summary>
+using stop_deadline = std::function<std::optional<std::chrono::steady_clock::time_point>()>;
+
+/// <summary>The stop: blocks the account of everyone in the game, then saves them and lifts the blocks, so a process that is ended at any point leaves no old rows that can be loaded (HH-0505, .claude/design/plans/hh-0505-failed-save/stop.md).</summary>
+/// <tags>shutdown, failed save, block file, deadline</tags>
+void save_all_at_stop(CGame& game, const stop_deadline& deadline);
 
 /// <summary>The game's store of unsaved sessions, with its retries going to LoginServer::save_player_data and its probe to the player database.</summary>
 /// <tags>failed save, probe</tags>

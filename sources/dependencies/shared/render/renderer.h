@@ -193,6 +193,9 @@ public:
     // right or bottom >= the logical maximum) extends to the window's edge when the UI rect is narrower
     // than the world rect (stretch). Identical to draw_rect_filled when the rects coincide or in a world pass.
     virtual void draw_rect_filled_to_edges(int x, int y, int w, int h, const Color& color) = 0;
+    /// <summary>A filled rectangle whose colour runs from left to right, edges at any fraction of a unit.</summary>
+    /// <tags>gradient, fade</tags>
+    virtual void draw_gradient_rect(float x, float y, float w, float h, const Color& left, const Color& right) = 0;
     virtual void draw_rect_outline(int x, int y, int w, int h, const Color& color,
                                  int thickness = 1) = 0;
     virtual void draw_rounded_rect_filled(int x, int y, int w, int h, int radius,

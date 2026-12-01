@@ -65,6 +65,12 @@ int apply_delta(CGame& game, entity_ref target, int delta, entity_ref source, hp
 		return 0;
 	}
 
+	// The one door of every player's HP: what an untouchable player would lose is no hit and no damage (HH-0465)
+	if (delta < 0 && hb::server::forced_logout::is_untouchable(game, target.handle, target.owner_type))
+	{
+		return *hp;
+	}
+
 	const int before = *hp;
 	*hp += delta;
 	if (lim.max && *hp > *lim.max)

@@ -327,6 +327,9 @@ void CGame::on_event(const hb::shared::render::event& e)
 	case hb::shared::render::event_id::closed:
 		if ((GameModeManager::get_mode() == GameMode::MainGame) && (m_force_disconn == false))
 		{
+			if (Screen_OnGame::effect_refuses_window_close && !on_game()->logout_refusal().empty())
+				break;
+			if (on_game()->m_logout_count == -1) on_game()->m_logout_by_window = true;
 #ifdef _DEBUG
 			if (on_game()->m_logout_count == -1 || on_game()->m_logout_count > 2)
 			{

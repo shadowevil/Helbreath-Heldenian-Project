@@ -277,9 +277,49 @@ namespace hb::server::unsaved
 		}
 	}
 
-	void unsaved_sessions::block_online(const CClient& client, save_result result)
+	void unsaved_sessions::block_at_stop(const CClient& client)
 	{
-		add_block(record_of(client, result));
+		const bool is_new = !is_blocked(client.m_account_name);
+		add_block(record_of(client, save_result::skipped)).at_stop = is_new;
+	}
+
+	void unsaved_sessions::note_stop_failure(const CClient& client, save_result result)
+	{
+		const auto entry = m_blocked.find(account_key(client.m_account_name));
+		if (entry == m_blocked.end())
+		{
+			return;
+		}
+		const block_kind kind = record_of(client, result).kind;
+		if (is_same_character(entry->second.block, client.m_char_name))
+		{
+			entry->second.block.kind = kind;
+		}
+		for (block_record& other : entry->second.others)
+		{
+			if (is_same_character(other, client.m_char_name))
+			{
+				other.kind = kind;
+			}
+		}
+	}
+
+	void unsaved_sessions::write_stop_removals(time_point now)
+	{
+		if (!m_open || now < m_next_stop_removal)
+		{
+			return;
+		}
+		m_next_stop_removal = now + (m_file.write_removals() ? std::chrono::milliseconds(stop_removal_interval) : std::chrono::milliseconds(file_retry_delay));
+	}
+
+	void unsaved_sessions::finish_file(time_point now)
+	{
+		write_file(now);
+		if (m_open)
+		{
+			m_file.flush_removals();
+		}
 	}
 
 	unsaved_sessions::blocked_account& unsaved_sessions::add_block(const block_record& block)
@@ -317,7 +357,10 @@ namespace hb::server::unsaved
 		}
 		if (entry.others.empty())
 		{
-			hb::logger::log("unsaved: saved and unblocked: {}", describe(entry.block));
+			if (!entry.at_stop)
+			{
+				hb::logger::log("unsaved: saved and unblocked: {}", describe(entry.block));
+			}
 			unblock(key);
 			return;
 		}
@@ -333,7 +376,6 @@ namespace hb::server::unsaved
 		m_retries.remove(key);
 		m_file.unblock(key);
 		m_blocked.erase(key);
-		m_last_saved.erase(key);
 	}
 
 	void unsaved_sessions::retry(const std::string& key, time_point now)
@@ -404,7 +446,7 @@ namespace hb::server::unsaved
 		tick_log(now);
 	}
 
-	void unsaved_sessions::retry_all(time_point now, time_point deadline)
+	void unsaved_sessions::retry_all(time_point now, const std::function<bool()>& is_over)
 	{
 		std::vector<std::string> parked;
 		for (const auto& [key, entry] : m_blocked)
@@ -416,7 +458,7 @@ namespace hb::server::unsaved
 		}
 		for (const std::string& key : parked)
 		{
-			if (m_health.is_down() || std::chrono::steady_clock::now() >= deadline)
+			if (m_health.is_down() || is_over())
 			{
 				return;
 			}
@@ -614,7 +656,12 @@ namespace hb::server::unsaved
 		{
 			hb::logger::warn<log_channel::security>("unsaved: that also accepts the old rows of another character of the account: {}", describe(other));
 		}
+		const bool parked = entry->second.session != nullptr;
 		unblock(key);
+		if (parked)
+		{
+			m_last_saved.erase(key); // an online session keeps its own
+		}
 		m_storage_failures.forget(key);
 		if (m_file.is_damaged())
 		{

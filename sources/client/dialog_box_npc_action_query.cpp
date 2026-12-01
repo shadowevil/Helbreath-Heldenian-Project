@@ -416,6 +416,7 @@ void DialogBox_NpcActionQuery::send_give_item(uint16_t command)
 	pkt.amount = m_action_type;
 	pkt.target_object_id = static_cast<uint16_t>(m_object_id);
 	send_game_packet(pkt);
+	inventory_manager::get().lock_for_reply(m_item_index);
 }
 
 void DialogBox_NpcActionQuery::give_to_player(uint16_t command, std::string_view too_far)
@@ -446,6 +447,7 @@ void DialogBox_NpcActionQuery::sell_item()
 	pkt.amount = m_action_type;
 	pkt.npc_object_id = static_cast<uint16_t>(m_object_id);
 	send_game_packet(pkt);
+	inventory_manager::get().lock_for_reply(m_item_index);
 	disable_this_dialog();
 }
 
@@ -455,6 +457,7 @@ void DialogBox_NpcActionQuery::repair_item()
 	pkt.item_index = static_cast<uint8_t>(m_item_index);
 	pkt.npc_object_id = static_cast<uint16_t>(m_object_id);
 	send_game_packet(pkt);
+	inventory_manager::get().lock_for_reply(m_item_index);
 	disable_this_dialog();
 }
 

@@ -24,6 +24,9 @@ public:
 	void add_event(std::string_view txt, char color = 0, bool dup_allow = true);
 	void add_event_top(std::string_view txt, char color);
 	void show_events(uint32_t time);
+	/// <summary>Removes every line of both lists.</summary>
+	/// <tags>event list, session</tags>
+	void clear();
 
 private:
 	event_list_manager() = default;

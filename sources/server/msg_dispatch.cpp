@@ -58,13 +58,13 @@ static hb::server::refusal_log_limiter unknown_login_message_log;
 static void handle_request_init_data(CGame& game, int client_h, char* data, size_t msg_size, char key, uint32_t time)
 {
 	if (game.m_client_list[client_h] == nullptr) return;
+	if (game.packet_or_refuse<hb::net::PacketRequestInitDataHashes>(client_h, data, msg_size) == nullptr) return;
 	if (game.m_client_list[client_h]->m_is_client_connected) {
 		hb::logger::error("Client '{}' connection closed, sniffer suspected", game.m_client_list[client_h]->m_char_name);
-		game.m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
 		g_login->local_save_player_data(client_h);
 		if ((time - game.m_game_time_2) > 3000) { // 3 segs
 			game.m_client_list[client_h]->m_is_client_connected = false;
-			game.delete_client(client_h, true, true, true, true);
+			hb::server::forced_logout::begin(game, client_h, hb::server::forced_logout::cause::own_fault, true);
 		}
 		return;
 	}
@@ -119,6 +119,9 @@ static void process_client_message(CGame& game, int client_h, char* data, size_t
 		&& header->msg_id != MsgId::CommandChatMsg) {
 		game.m_client_list[client_h]->m_afk_activity_time = time;
 	}
+
+	// While the server disconnects everybody nobody acts (d-119); chat and the pings still work
+	if (game.m_on_exit_process && header->msg_id != MsgId::CommandChatMsg && header->msg_id != MsgId::CommandCheckConnection) return;
 
 	// Gameplay waits for init data (HH-0281): until request_init_data_handler has run, the crusade and
 	// Heldenian state, construction points and map position are those loaded from the database. The honest
@@ -261,6 +264,9 @@ static void process_login_message(CGame& game, int client_h, char* data, size_t 
 	if (client_h < 0 || client_h >= hb::server::config::MaxClientLoginSock || game._lclients[client_h] == nullptr ||
 		game._lclients[client_h]->connection_id != connection_id) return;
 
+	// Its enter-game request is not answered yet (HH-0465): one message is all a login connection has
+	if (game._lclients[client_h]->is_held) return;
+
 	// As for a game client: the received size, not the buffer, says whether a header arrived (HH-0210). A
 	// headerless message is not handled, but its connection is closed as every login message's is.
 	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
@@ -301,6 +307,7 @@ static void process_login_message(CGame& game, int client_h, char* data, size_t 
 		break;
 	}
 	}
+	if (game._lclients[client_h] != nullptr && game._lclients[client_h]->is_held) return;
 	hb::server::login::delete_login_client(game, client_h);
 }
 

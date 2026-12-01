@@ -4,6 +4,7 @@
 // to allow progress updates.
 
 #include "screen_loading.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "game_fonts.h"
@@ -118,12 +119,8 @@ void Screen_Loading::on_render()
     constexpr float label_dest_y = 994.0f;
 
     hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-    const hb::shared::render::art_fit fit = hb::shared::render::cover_fit(renderer->get_screen_extent(), backdrop_w, backdrop_h);
-    if (m_art)
-    {
-        renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, backdrop_w, backdrop_h,
-            fit.origin_x, fit.origin_y, backdrop_w * fit.scale, backdrop_h * fit.scale);
-    }
+    const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), backdrop_w, backdrop_h);
+    hb::client::draw_front_end_backdrop(*renderer, m_art.get(), fit);
 
     // Progress bar: the gold label over the white one, filled left to right with the stage (0-100); both
     // are art-pixel textures placed and scaled like the backdrop

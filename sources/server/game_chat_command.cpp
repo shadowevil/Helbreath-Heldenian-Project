@@ -74,6 +74,11 @@ bool GameChatCommandManager::process_command(int client_h, const char* message, 
 
 				int required_level = hb::server::admin::get_command_required_level(*m_game, cmd->get_name());
 
+				// While the server disconnects everybody nobody moves or heals by a command opened to players (d-119)
+				if (m_game->m_on_exit_process && required_level < hb::shared::admin::GameMaster
+					&& cmd->get_default_level() >= hb::shared::admin::GameMaster)
+					return false;
+
 				if (required_level > 0)
 				{
 					int player_level = m_game->m_client_list[client_h]->m_admin_level;

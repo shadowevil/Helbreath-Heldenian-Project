@@ -121,6 +121,7 @@ namespace hb::server::login
 	};
 
 	static capped_line login_request_lines{"login request"};
+	static capped_line enter_locked_lines{"enter-game of a locked character"};
 	static capped_line login_refused_lines{"login refusal"};
 	static capped_line create_character_lines{"create character request"};
 	static capped_line creation_stats_lines{"invalid creation stats"};
@@ -851,6 +852,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		return;
 	}
 	hb::server::login::drop_game_entries(*G_pGame, acc, name);
+	G_pGame->m_forced_logout.locks.clear(name);
 
 	for (auto it = chars.begin(); it != chars.end();) {
 		if (hb_strnicmp(it->character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0) {
@@ -926,6 +928,7 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	G_pGame->m_unsaved_sessions->absorb_writes(*db, acc, std::chrono::steady_clock::now());
 	if (password_updated) {
 		hb::server::login::drop_game_entries(*G_pGame, acc);
+		hb::server::forced_logout::drop_held(*G_pGame, acc);
 		send_login_result(LogResMsg::PasswordChangeSuccess, login_fail_reason::none, h);
 	}
 	else {
@@ -1083,6 +1086,12 @@ void LoginServer::send_login_result(uint16_t code, uint8_t reason, int h)
 		sizeof(pkt) - sizeof(pkt.header), h);
 }
 
+void LoginServer::refuse_locked_character(int h, [[maybe_unused]] std::uint32_t seconds)
+{
+	// The reply that says how long waits for protocol 7
+	refuse_character_request(h, login_fail_reason::server_error);
+}
+
 void LoginServer::refuse_character_request(int h, std::uint8_t reason)
 {
 	send_login_result(LogResMsg::PasswordMismatch, reason, h);
@@ -1227,6 +1236,21 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	// After the password, so a stranger learns nothing; before the takeover, which would end a session for nothing
 	if (G_pGame->m_unsaved_sessions->refuses_blocked("Enter game", acc)) {
 		refuse_character_request(h, login_fail_reason::server_error);
+		return;
+	}
+
+	// What the character's effects had left when it was forced out; before anything is done to the session (HH-0465)
+	const std::uint32_t locked = G_pGame->m_forced_logout.locks.seconds_left(name, std::chrono::steady_clock::now());
+	if (locked != 0) {
+		if (hb::server::login::note_line(hb::server::login::enter_locked_lines))
+			hb::logger::log("Enter-game refused: '{}' is held, paralysed or poisoned for {} more s", hb::server::escape_log_text(name), locked);
+		refuse_locked_character(h, locked);
+		return;
+	}
+
+	// Another login to the account waits until the body has left; a forced one makes a session that fights a body first
+	if (hb::server::forced_logout::must_wait(*G_pGame, acc, force_login)) {
+		hb::server::forced_logout::hold_login(*G_pGame, h, acc, data, msg_size);
 		return;
 	}
 
@@ -1515,12 +1539,14 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 
 	if (game.m_client_list[client_h] == 0) return;
 	if (game.m_client_list[client_h]->m_is_init_complete) return;
-
-	std::memset(game.m_client_list[client_h]->m_char_name, 0, sizeof(game.m_client_list[client_h]->m_char_name));
-	std::memset(game.m_client_list[client_h]->m_account_name, 0, sizeof(game.m_client_list[client_h]->m_account_name));
+	if (game.m_client_list[client_h]->m_is_init_player_requested) return;
 
 	const auto* req = game.packet_or_refuse<hb::net::PacketRequestPlayerBind>(client_h, data, msg_size);
 	if (!req) return;
+	game.m_client_list[client_h]->m_is_init_player_requested = true;
+
+	std::memset(game.m_client_list[client_h]->m_char_name, 0, sizeof(game.m_client_list[client_h]->m_char_name));
+	std::memset(game.m_client_list[client_h]->m_account_name, 0, sizeof(game.m_client_list[client_h]->m_account_name));
 
 	hb::server::db::copy_text(char_name, hb::server::wire_text(req->player));
 	if (char_name[0] == '\0') hb::logger::warn("request_init_player_handler: empty character name");
@@ -1547,6 +1573,13 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	// An entry record lives 60 s, so what request_enter_game checked is checked again (HH-0505)
 	if (game.m_unsaved_sessions->refuses_entry("Init player", account_name)
 		|| game.m_unsaved_sessions->refuses_blocked("Init player", account_name)) {
+		game.delete_client(client_h, false, false, false);
+		return;
+	}
+
+	// What request_enter_game decided may have changed in those 60 s: a session that must stand is not taken over here
+	if (game.m_forced_logout.locks.seconds_left(char_name, std::chrono::steady_clock::now()) != 0
+		|| hb::server::forced_logout::must_stand(game, account_name)) {
 		game.delete_client(client_h, false, false, false);
 		return;
 	}

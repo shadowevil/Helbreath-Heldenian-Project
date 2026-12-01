@@ -100,6 +100,7 @@ set(SERVER_SOURCES
     msg_dispatch.cpp
     teleport_handler.cpp
     player_persistence.cpp
+    forced_logout.cpp
     unsaved_file.cpp
     unsaved_retry.cpp
     unsaved_sessions.cpp

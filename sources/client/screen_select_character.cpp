@@ -3,6 +3,7 @@
 #include "screen_select_character.h"
 #include "screen_on_game.h"
 #include "fixed_text.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "number_format.h"
 #include "copyright_notice.h"
@@ -240,7 +241,7 @@ float Screen_SelectCharacter::slot_y(float card_px) const
 
 void Screen_SelectCharacter::update_layout()
 {
-	m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+	m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 
 	// Each slot's control covers its card, edges rounded so the hit area matches the drawn card
 	for (int i = 0; i < 4; ++i)
@@ -464,11 +465,7 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
 void Screen_SelectCharacter::on_render()
 {
     // Background (m_fit is from this frame's on_update, or on_initialize on the first frame)
-    if (m_art)
-    {
-        m_game->m_Renderer->draw_texture_region(m_art.get(), backdrop_src_x, backdrop_src_y, art_width, art_height,
-            m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-    }
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit, backdrop_src_x, backdrop_src_y);
 
     m_controls.render();
 

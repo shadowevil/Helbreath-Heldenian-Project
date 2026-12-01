@@ -39,6 +39,9 @@ public:
 	CMapData(class CGame * game);
 	virtual ~CMapData();
 	void init();
+	/// <summary>Forgets the map: init(), no tiles, size 0.</summary>
+	/// <tags>map, session, logout, tiles</tags>
+	void unload();
 	/// <summary>Sets the map tile of window cell (0, 0), which ends the not-loaded state init() starts.</summary>
 	/// <remarks>Any value is a real one, negative ones included: it is below 0 near a map's west and north edges.</remarks>
 	/// <tags>map window, pivot, map edge, loaded</tags>

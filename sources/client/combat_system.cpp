@@ -22,6 +22,11 @@ void combat_system::set_game(CGame& game)
 	m_game = &game;
 }
 
+void combat_system::reset_session()
+{
+	m_game->m_last_attack_target_id = 0;
+}
+
 int8_t combat_system::get_weapon_class() const
 {
 	if (!m_player || !m_game) return weapon_class::none;

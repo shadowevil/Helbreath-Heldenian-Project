@@ -192,6 +192,18 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 	hb::server::teleport_handler::revival_teleport(game, client_h, game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
 }
 
+void remove_summons(CGame& game, int client_h)
+{
+	for (int i = 0; i < MaxNpcs; i++)
+		if (game.m_npc_list[i] != 0) {
+			if ((game.m_npc_list[i]->m_is_summoned) &&
+				(game.m_npc_list[i]->m_follow_owner_index == client_h) &&
+				(game.m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
+				game.m_entity_manager->delete_entity(i);
+			}
+		}
+}
+
 void delete_client_leave_world(CGame& game, int client_h, bool notify)
 {
 	int ex_h;
@@ -214,14 +226,7 @@ void delete_client_leave_world(CGame& game, int client_h, bool notify)
 
 		game.m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 
-		for (int i = 0; i < MaxNpcs; i++)
-			if (game.m_npc_list[i] != 0) {
-				if ((game.m_npc_list[i]->m_is_summoned) &&
-					(game.m_npc_list[i]->m_follow_owner_index == client_h) &&
-					(game.m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
-					game.m_entity_manager->delete_entity(i);
-				}
-			}
+		remove_summons(game, client_h);
 
 		for(int i = 1; i < MaxClients; i++)
 			if ((game.m_client_list[i] != 0) && (game.m_client_list[i]->m_whisper_player_index == client_h)) {

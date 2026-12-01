@@ -30,6 +30,12 @@ void shop_manager::clear_items()
 	for (auto& item : m_item_list) item.reset();
 }
 
+void shop_manager::reset_session()
+{
+	clear_items();
+	m_pending_npc_config_id = 0;
+}
+
 bool shop_manager::has_items() const
 {
 	return m_item_list[0] != nullptr;

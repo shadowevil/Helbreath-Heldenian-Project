@@ -683,7 +683,7 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 		}
 	}
 
-	if (get_item_weight(m_game->m_client_list[client_h]->m_item_list[item_index], 1) > (m_game->m_client_list[client_h]->m_str + m_game->m_client_list[client_h]->m_angelic_str) * hb::shared::balance::weight_units_per_stone) return false;
+	if (CItem::required_strength(get_item_weight(m_game->m_client_list[client_h]->m_item_list[item_index], 1)) > m_game->m_client_list[client_h]->m_str + m_game->m_client_list[client_h]->m_angelic_str) return false;
 
 	equip_pos = m_game->m_client_list[client_h]->m_item_list[item_index]->get_equip_pos();
 
@@ -916,7 +916,7 @@ void ItemManager::validate_equipped_items(int client_h)
 			must_unequip = true;
 
 		if (!must_unequip &&
-			get_item_weight(item, 1) > (p->m_str + p->m_angelic_str) * hb::shared::balance::weight_units_per_stone)
+			CItem::required_strength(get_item_weight(item, 1)) > p->m_str + p->m_angelic_str)
 			must_unequip = true;
 
 		// Armor stat requirements (effect_value4 = stat type 10-15)
@@ -2527,13 +2527,20 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uin
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if ((item_id < 0) || (item_id >= 50)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
-	if (num <= 0) return;
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) return;
-	if (is_offered_in_exchange(client_h, item_id)) return; // offered slots are locked (HH-0272, H4)
+	// offered slots are locked (HH-0272, H4)
+	if ((num <= 0) || (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) || is_offered_in_exchange(client_h, item_id))
+	{
+		release_client_slot(client_h, item_id);
+		return;
+	}
 
 	// The buyer is the NPC the client names, of the type the server reads from it (was the client's sell_to_whom).
 	const int npc_h = hb::server::packet_guard::find_request_npc(*m_game, client_h, npc_object_id, false, "Sell quote");
-	if (npc_h < 0) return;
+	if (npc_h < 0)
+	{
+		release_client_slot(client_h, item_id);
+		return;
+	}
 	const short sell_to_whom = m_game->m_npc_list[npc_h]->m_type;
 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
@@ -2688,6 +2695,7 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uin
 		break;
 
 	default:
+		release_client_slot(client_h, item_id);
 		break;
 	}
 	if (m_pGold != 0) delete m_pGold;
@@ -2707,15 +2715,30 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if ((item_id < 0) || (item_id >= 50)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
-	if (num <= 0) return;
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) return;
-	if (is_offered_in_exchange(client_h, item_id)) return; // offered slots are locked (HH-0272, H4)
+	// offered slots are locked (HH-0272, H4)
+	if ((num <= 0) || (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) || is_offered_in_exchange(client_h, item_id))
+	{
+		release_client_slot(client_h, item_id);
+		return;
+	}
 
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold) return;
+	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
+	{
+		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
+		return;
+	}
 
-	if (m_game->m_client_list[client_h]->m_is_processing_allowed == false) return;
+	if (m_game->m_client_list[client_h]->m_is_processing_allowed == false)
+	{
+		release_client_slot(client_h, item_id);
+		return;
+	}
 
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price == 0) return;
+	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price == 0)
+	{
+		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
+		return;
+	}
 
 	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
@@ -2728,6 +2751,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 		remain_life = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.cur_durability;
 
 		if (remain_life <= 0) {
+			m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 2, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
 			return;
 		}
 		else {
@@ -2914,7 +2938,11 @@ void ItemManager::req_repair_item_handler(int client_h, char item_id, uint16_t n
 
 	// The repairer is the NPC the client names, of the type the server reads from it (was the client's repair_whom).
 	const int npc_h = hb::server::packet_guard::find_request_npc(*m_game, client_h, npc_object_id, false, "Repair quote");
-	if (npc_h < 0) return;
+	if (npc_h < 0)
+	{
+		release_client_slot(client_h, item_id);
+		return;
+	}
 	const short repair_whom = m_game->m_npc_list[npc_h]->m_type;
 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability > 0) {
@@ -2960,7 +2988,11 @@ void ItemManager::req_repair_item_cofirm_handler(int client_h, char item_id)
 	if ((item_id < 0) || (item_id >= 50)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
 
-	if (m_game->m_client_list[client_h]->m_is_processing_allowed == false) return;
+	if (m_game->m_client_list[client_h]->m_is_processing_allowed == false)
+	{
+		release_client_slot(client_h, item_id);
+		return;
+	}
 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability > 0) {
 
@@ -3013,6 +3045,7 @@ void ItemManager::req_repair_item_cofirm_handler(int client_h, char item_id)
 		}
 	}
 	else {
+		m_game->send_notify_msg(0, client_h, Notify::CannotRepairItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
 	}
 }
 
@@ -3829,22 +3862,27 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 	if (m_game->m_client_list[client_h] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
-	if (amount < 1) return; // the client's amount dialog sends no amount below 1
-	if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount)) return;
-	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
-	if (m_game->m_client_list[client_h]->m_is_exchange_mode) return;
+	// the client's amount dialog sends no amount below 1
+	if ((amount < 1) || (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount))
+		|| m_game->m_client_list[client_h]->m_is_on_server_change || m_game->m_client_list[client_h]->m_is_exchange_mode)
+	{
+		release_client_slot(client_h, item_index);
+		return;
+	}
 
 	// The partner is found by its id and its server tile; only a player can trade.
 	if (!hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Exchange", owner_h, owner_type) ||
 		(owner_type != hb::shared::owner_class::Player))
 	{
 		clear_exchange_status(client_h);
+		release_client_slot(client_h, item_index);
 		return;
 	}
 
 	if ((m_game->m_client_list[owner_h]->m_is_exchange_mode) || (m_game->m_client_list[owner_h]->m_appearance.is_walking) ||
 		(m_game->m_map_list[m_game->m_client_list[owner_h]->m_map_index]->m_is_fight_zone)) {
 		clear_exchange_status(client_h);
+		release_client_slot(client_h, item_index);
 	}
 	else {
 		m_game->m_client_list[client_h]->m_is_exchange_mode = true;
@@ -4656,8 +4694,9 @@ void ItemManager::request_sell_item_list_handler(int client_h, char* data, std::
 		index = static_cast<char>(req->entries[i].index);
 		amount = req->entries[i].amount;
 
-		if ((index == -1) || (index < 0) || (index >= hb::shared::limits::MaxItems)) return;
-		if (m_game->m_client_list[client_h]->m_item_list[index] == 0) return;
+		// An empty or bad entry is skipped; the ones after it still sell
+		if ((index < 0) || (index >= hb::shared::limits::MaxItems)) continue;
+		if (m_game->m_client_list[client_h]->m_item_list[index] == 0) continue;
 
 		req_sell_item_confirm_handler(client_h, index, amount);
 		if (m_game->m_client_list[client_h] == 0) return;
@@ -5047,7 +5086,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 		is_slate_present = false;
 		m_game->send_notify_msg(0, client_h, Notify::SlateCreateFail, 0, 0, 0, 0);
 		hb::logger::warn<log_channel::security>("Slate hack: IP={} player={}, creating slates without required item", m_game->m_client_list[client_h]->m_ip_address, m_game->m_client_list[client_h]->m_char_name);
-		m_game->delete_client(client_h, true, true);
+		hb::server::forced_logout::begin(*m_game, client_h, hb::server::forced_logout::cause::own_fault);
 		return;
 	}
 
@@ -6194,7 +6233,7 @@ void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 			hb::net::PacketNotifyNotEnoughGold pkt{};
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = Notify::NotEnoughGold;
-			pkt.item_index = 0;
+			pkt.item_index = -1;
 			ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		switch (ret) {

@@ -1327,7 +1327,8 @@ void CEntityManager::target_search(int npc_h, short* target, char* target_type)
 						m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(5, owner, hb::shared::owner_class::Player, ix, iy);
 					}
 					else {
-						if (m_game->m_client_list[owner]->m_is_gm_mode || m_game->m_client_list[owner]->m_is_admin_invisible)
+						if (m_game->m_client_list[owner]->m_is_gm_mode || m_game->m_client_list[owner]->m_is_admin_invisible ||
+							hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner]))
 							continue;
 						dX = m_game->m_client_list[owner]->m_x;
 						dY = m_game->m_client_list[owner]->m_y;
@@ -1919,6 +1920,7 @@ void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
 					switch (c.owner_type) {
 					case hb::shared::owner_class::Player:
 						if (m_game->m_client_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+						if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) break;
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
 							if (m_game->m_client_list[c.owner_h]->m_type != 66) {
 								m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
@@ -2461,6 +2463,7 @@ bool CEntityManager::npc_behavior_detector(int npc_h)
 			if ((side != 0) && (side != m_npc_list[npc_h]->m_side)) {
 				switch (owner_type) {
 				case hb::shared::owner_class::Player:
+					if (hb::server::forced_logout::is_untouchable(*m_game, owner_h, owner_type)) break;
 					if (m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
 						m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
 						m_game->m_status_effect_manager->set_invisibility_flag(owner_h, owner_type, false);

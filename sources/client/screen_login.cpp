@@ -2,6 +2,7 @@
 
 #include "screen_login.h"
 #include "fixed_text.h"
+#include "front_end_backdrop.h"
 #include "screen_select_character.h"
 #include "overlay_log_res_msg.h"
 #include "game.h"
@@ -35,7 +36,7 @@ using namespace hb::shared::net;
 // interface/front_end/login_screen.png (HH-0089): the user's sheet, the 1920x1080 backdrop at the top and, below
 // it, the login plate (measured from the file: x 10-607, y 1093-1426). The plate is the original 332x184 panel
 // at 1.8x, drawn where the original drew it, UI (99,182) = art (418,328); everything on it is laid out in the
-// original panel's pixels, times 1.8 art px, through the same cover fit as the main menu.
+// original panel's pixels, times 1.8 art px, through the same height fit as the main menu.
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
 constexpr float plate_src_x = 10.0f;
@@ -228,7 +229,7 @@ cc::rect Screen_Login::panel_rect(float x, float y, float w, float h) const
 
 void Screen_Login::update_layout()
 {
-	m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+	m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 	if (m_label_debounce.update(m_baked_scale, m_fit.scale * m_game->m_Renderer->ui_scale()))
 		bake_labels();
 
@@ -340,11 +341,7 @@ void Screen_Login::on_render()
 {
 	// m_fit is from this frame's on_update (or on_initialize on the frame the screen is switched in)
 	hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-	if (m_art)
-	{
-		renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-			m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-	}
+	hb::client::draw_front_end_backdrop(*renderer, m_art.get(), m_fit);
 
 	// The plate with everything on it fades in: fade_delay_ms, then fade_duration_ms
 	const uint32_t elapsed = get_elapsed_ms();

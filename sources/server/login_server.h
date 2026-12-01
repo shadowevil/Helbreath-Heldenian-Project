@@ -46,6 +46,8 @@ public:
 	/// <tags>login, delete character, enter game, security</tags>
 	/// <remarks>An unknown account and a wrong password carry no reason, as in 2.20; a reason about the character or the world is sent only once the password is verified (HH-0399).</remarks>
 	void refuse_character_request(int h, std::uint8_t reason);
+	/// <summary>Refuses an enter-game request of a character that left the world held, paralysed or poisoned (HH-0465).</summary>
+	void refuse_locked_character(int h, std::uint32_t seconds);
 	/// <summary>Logs a login message shorter than the struct its handler reads, rate-capped on the security channel.</summary>
 	/// <tags>security, malformed packet</tags>
 	/// <remarks>Nothing is answered; the dispatcher closes the connection after every login message (HH-0210, HH-0211).</remarks>

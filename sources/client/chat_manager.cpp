@@ -25,7 +25,6 @@ ChatManager& ChatManager::get()
 
 void ChatManager::initialize()
 {
-	m_whisper_index = game_limits::max_whisper_msgs;
 	m_whisper_enabled = true;
 	m_shout_enabled = true;
 	clear_messages();
@@ -69,6 +68,7 @@ void ChatManager::clear_whispers()
 {
 	m_whisper_targets.fill(std::string{});
 	m_whisper_count = 0;
+	m_whisper_index = game_limits::max_whisper_msgs;
 }
 
 const std::string* ChatManager::get_whisper_target_name(int index) const

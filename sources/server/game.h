@@ -1,5 +1,7 @@
 #pragma once
 
+#include "forced_logout.h"
+
 #include "common_types.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -238,6 +240,7 @@ struct LoginClient
 	// Never reused, so a queued message from a deleted login client is told apart from one in the same slot (HH-0190)
 	std::uint64_t connection_id = 0;
 	std::uint32_t accept_time = 0;	// GameClock ms at accept; bounds the wait for the first message (HH-0193)
+	bool is_held = false;	// its enter-game request waits for the account's body to leave the world (HH-0465)
 	~LoginClient();
 	hb::shared::net::ASIOSocket* sock;
 	char ip[21];
@@ -358,6 +361,9 @@ public:
 
 	/// <summary>The sessions whose last save failed and the accounts they block (HH-0505); kept over an auto-reboot.</summary>
 	std::unique_ptr<hb::server::unsaved::unsaved_sessions> m_unsaved_sessions;
+
+	/// <summary>The login locks and the held logins of the forced logouts (HH-0465).</summary>
+	hb::server::forced_logout::game_state m_forced_logout;
 
 	char m_realm_name[32];
 	char m_login_listen_ip[16];

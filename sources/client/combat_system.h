@@ -12,6 +12,9 @@ public:
 
 	void set_player(CPlayer& player);
 	void set_game(CGame& game);
+	/// <summary>Forgets the last session's attack target.</summary>
+	/// <tags>combat, target, session</tags>
+	void reset_session();
 
 	/// <summary>Returns the attack motion id for the equipped weapon: the weapon's super attack when one is armed and
 	/// the weapon skill is 100 or more, else its normal attack.</summary>

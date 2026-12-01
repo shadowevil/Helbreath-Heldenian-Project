@@ -7,14 +7,14 @@
 namespace hb::server::action
 {
 
-scheduler::task_id scheduler::schedule(uint32_t due, entity_ref owner, int kind, task_fn fn)
+scheduler::task_id scheduler::schedule(uint32_t due, entity_ref owner, int kind, int tag, task_fn fn)
 {
 	if (m_tasks.size() >= m_capacity)
 	{
 		return 0;
 	}
 	const task_id id = m_next_id++;
-	m_tasks.emplace(id, task{due, owner, kind, std::move(fn)});
+	m_tasks.emplace(id, task{due, owner, kind, tag, std::move(fn)});
 	return id;
 }
 
@@ -50,6 +50,20 @@ std::size_t scheduler::cancel_owned(entity_ref owner)
 std::size_t scheduler::cancel_owned(entity_ref owner, int kind)
 {
 	return cancel_if([&](const task& t) { return same_entity(t.owner, owner) && t.kind == kind; });
+}
+
+std::optional<uint32_t> scheduler::due_time(entity_ref owner, int kind, int tag) const
+{
+	std::optional<uint32_t> earliest;
+	for (const auto& [id, pending] : m_tasks)
+	{
+		if (same_entity(pending.owner, owner) && pending.kind == kind && pending.tag == tag
+			&& (!earliest || static_cast<int32_t>(pending.due - *earliest) < 0))
+		{
+			earliest = pending.due;
+		}
+	}
+	return earliest;
 }
 
 void scheduler::run_due(uint32_t now)

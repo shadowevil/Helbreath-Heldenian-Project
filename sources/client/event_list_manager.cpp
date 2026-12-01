@@ -61,6 +61,12 @@ void event_list_manager::add_event_top(std::string_view txt, char color)
 	m_events[5].time = GameClock::get_time_ms();
 }
 
+void event_list_manager::clear()
+{
+	for (auto& event : m_events) event = {};
+	for (auto& event : m_events2) event = {};
+}
+
 void event_list_manager::show_events(uint32_t time)
 {
 	int i;

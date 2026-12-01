@@ -2,6 +2,7 @@
 #include "game.h"
 #include "chat_manager.h"
 #include "dialog_box_manager.h"
+#include "event_list_manager.h"
 #include "global_def.h"
 #include "lan_eng.h"
 #include "audio_manager.h"
@@ -249,6 +250,12 @@ void DialogBox_SysMenu::build_controls()
 			return;
 		if (m_game->on_game()->m_logout_count == -1)
 		{
+			const std::string_view refusal = m_game->on_game()->logout_refusal();
+			if (!refusal.empty())
+			{
+				event_list_manager::get().add_event(std::string(refusal).c_str(), 10);
+				return;
+			}
 			m_game->on_game()->m_logout_count = 11;
 			m_game->on_game()->m_logout_count_time = GameClock::get_time_ms();
 		}

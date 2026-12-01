@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -118,6 +119,8 @@ namespace hb::server::db
 		[[nodiscard]] const std::string& last_error() const { return m_error; }
 		/// <summary>Rows the last INSERT, UPDATE or DELETE changed, as sqlite3_changes.</summary>
 		[[nodiscard]] int changes() const;
+		/// <summary>How long a statement waits for another writer's lock from now on; false after recording the error.</summary>
+		bool set_lock_wait(std::chrono::milliseconds wait);
 		void set_error(std::string error) { m_error = std::move(error); }
 
 		/// <summary>The failure since begin(); a rollback keeps it.</summary>

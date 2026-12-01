@@ -420,6 +420,8 @@ inline constexpr std::string_view new_password_rule_text = "Use 8 to 10 letters,
 inline constexpr std::string_view log_reason_too_many_attempts = "Too many attempts. Please wait and try again.";
 inline constexpr std::string_view log_reason_no_such_character = "That character is not on this account.";
 inline constexpr std::string_view log_reason_wrong_world = "That world is not available here.";
+inline constexpr std::string_view logout_refused_held = "You cannot log out while you are held or paralysed.";
+inline constexpr std::string_view logout_refused_poisoned = "You cannot log out while you are poisoned.";
 
 
 

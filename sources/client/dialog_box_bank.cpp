@@ -289,7 +289,6 @@ bool DialogBox_Bank::on_item_drop()
 		return false;
 	}
 
-	give.item_index = item_index;
 	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
 	if ((!cfg || cfg->is_stackable()) &&
 		(player().m_item_list[item_index]->m_instance.count > 1))
@@ -318,6 +317,7 @@ bool DialogBox_Bank::on_item_drop()
 				pkt.amount = 1;
 				pkt.target_object_id = static_cast<uint16_t>(give.object_id);
 				send_game_packet(pkt);
+				inventory_manager::get().lock_for_reply(item_index);
 			}
 		}
 	}

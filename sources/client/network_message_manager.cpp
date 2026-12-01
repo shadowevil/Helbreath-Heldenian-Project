@@ -531,12 +531,14 @@ namespace NetworkMessageHandlers
 			break;
 		case MsgId::BalanceConfigContents:
 			hb::client::cache_process_balance_config(game, data, msg_size);
+			hb::client::check_configs_ready_and_enter_game(game);
 			break;
 		case MsgId::ColorPaletteConfigContents:
 			hb::client::color_palette_config_handler(game, data, msg_size);
 			break;
 		case MsgId::AttributeTypeConfigContents:
 			hb::client::cache_process_attribute_types(game, data, msg_size);
+			hb::client::check_configs_ready_and_enter_game(game);
 			break;
 		case MsgId::ResponseInitPlayer:
 			NetworkMessageHandlers::init_player_response_handler(game, data, msg_size);
