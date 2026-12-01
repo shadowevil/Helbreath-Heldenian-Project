@@ -1,7 +1,7 @@
 {
   "id": "HH-0594",
   "summary": "Taking a weapon off keeps the old weapon skill, and a pendant keeps the old swing delay",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T12:37:22Z",
-  "updated": "2026-12-01T12:39:29Z",
+  "updated": "2026-12-01T12:39:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,6 +26,50 @@
       "author": "pm",
       "at": "2026-12-01T12:39:29Z",
       "body": "HH-0592 review, 2026-12-01, to cover here too: the delay is also not updated by the 10 s requirement timer taking off a pendant, nor at login when the pendant sits after the weapon in the bag; the requirement test is a single pass, so an item that relied on a pendant taken off stays up to 10 s; a pendant wearer sees \"Your stat has been changed.\" twice."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "As 3.82",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare and implement",
+          "status": "active",
+          "started": "2026-12-01T12:39:35Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }
