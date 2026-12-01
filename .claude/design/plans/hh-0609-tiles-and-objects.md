@@ -24,7 +24,7 @@
 
 ```
 data_trial/
-  manifest.json                          master: pack, sub-manifest, hash
+  general/master.json                    master: pack, sub-manifest, hash
   world/manifest.json                    files, sizes, hashes of the three parts
   world/tiles/    tile.json   tiles_00..10.png          36,210 tiles, 75.0 MB, 11 sheets of 2048x2048 (the last one short)
   world/rooms/    room.json   8 rooms, 4 with _holiday   13.0 MB
