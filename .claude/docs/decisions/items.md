@@ -11,6 +11,7 @@
 - d-117 Items carry no baked +N: the value is data on the item instance. Before adding or naming an item with +N.
 - d-118 Berserk wands 861 and 862: +25% spell damage on every spell. Before changing a wand's damage.
 - d-122 Dark Mage Magic Staff: one item (732, no W), 714 removed, weapons have no gender. Before adding a gendered weapon.
+- d-123 Angelic pendant upgrades are built with 3.82's costs. Before changing pendant upgrades.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -61,3 +62,9 @@
 - Decided: 732 is "Dark Mage Magic Staff" without its +1 melee bonus; 714 is removed and becomes 732 where a player has one.
 - Added 2026-11-30: "Drop the +1 melee on 738 increase mana save to 30%" (Dark Mage Magic Wand, 28% before).
 - Recorded in: HH-0540, HH-0533.
+
+## d-123 Angelic pendant upgrades
+
+- Date: 2026-11-30.
+- Quote: asked whether to build them now with 3.82's costs (2 to 20 points a step): "Sure". Before: "I think 2-20 points a step sounds more reasonable to me."
+- Recorded in: HH-0530.
