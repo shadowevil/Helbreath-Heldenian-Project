@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T01:14:14Z",
-  "updated": "2026-12-01T19:31:34Z",
+  "updated": "2026-12-01T19:32:13Z",
   "links": {
     "commits": [
       "8dc695d9"
@@ -44,30 +44,30 @@
         {
           "id": "S1",
           "title": "Implement with the plan fixes P1-P9",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T04:55:50Z",
-          "done": null
+          "done": "2026-12-01T19:32:12Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T19:32:12Z",
+          "done": "2026-12-01T19:32:12Z"
         },
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T19:32:13Z",
+          "done": "2026-12-01T19:32:13Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T19:32:13Z",
+          "done": "2026-12-01T19:32:13Z"
         },
         {
           "id": "S5",
