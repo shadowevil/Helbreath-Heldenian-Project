@@ -121,6 +121,8 @@ Each wave: `git mv`, the client cut over in the same commit, both builds, the cl
 
 Order against other work: HH-0608 can land before wave 3 (and move with it) or inside it; HH-0601's client JSONL goes straight to `data/`.
 
+Tiles and objects: `hh-0609-tiles-and-objects.md` replaces the tile row above and point 1 below; read before any work on `world`.
+
 ## Open for the user
 
 1. **Tiles and objects keep their map numbers** (recommended): `.amd` files store them, and renumbering would rewrite all 79 maps.

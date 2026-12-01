@@ -61,4 +61,5 @@
 - Date: 2026-12-01.
 - Quote: "I want to work on the asset layout which is fairly lack luster - we need to do some re-arranging and finally get a master asset manifest with sub-manifests".
 - Decided: the assets are rearranged, and one master manifest points to sub-manifests. The layout itself is not decided yet.
+- Added 2026-12-01: on the proposed folder layout: "Yes, refine it". "Ideally all of the map tiles need to converge into multiple sheet of tiles all using a manifest to reference the necessary map file information. While objects get their own set of sheets using an object.json manifest". Decided: map tiles become a few sheets with one manifest that carries the map file references; objects become their own sheets with `object.json`.
 - Recorded in: the asset layout ticket.
