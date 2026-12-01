@@ -81,4 +81,5 @@
 - Added 2026-12-01: "copy fonts music and sounds into the data_trial under general folder".
 - Added 2026-12-01, files: "The files should be saved as png" (large file size, fastest saving); "When we move to storing them in hba format, we store them as raw pixel data and let zlib handle the compression".
 - Added 2026-12-01: "Licensing should remain out in a licensing folder in the base client folder".
+- Added 2026-12-01, sounds: "should also be named for what they do not a generic character and numeric"; "The creature sounds should be foldered by creature name"; "If not used, moved to archive".
 - Recorded in: the asset layout ticket.
