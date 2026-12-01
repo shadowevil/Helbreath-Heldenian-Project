@@ -1,7 +1,7 @@
 {
   "id": "HH-0588",
   "summary": "Dice are uneven on Windows for large ranges (rand() % range)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T07:41:27Z",
-  "updated": "2026-12-01T13:08:22Z",
+  "updated": "2026-12-01T13:46:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -34,15 +34,15 @@
         {
           "id": "S1",
           "title": "One even generator, every roll through it",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T13:08:22Z",
-          "done": null
+          "done": "2026-12-01T13:46:49Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T13:46:49Z",
           "done": null
         },
         {
