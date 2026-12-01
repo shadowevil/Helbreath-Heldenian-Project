@@ -747,3 +747,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Combat: physical absorption stays capped at 80 per body part, armour and shield together absorb at most 90, and a hit that lands does at least 1; the tooltips state the numbers (HH-0581, d-133).
 - Combat: Heldenian gates and townspeople (action limits 6 and 8) no longer attack, and gates do not move, as 3.82 (HH-0581).
 - Monsters: the Fire Wyvern's melee damage row was negative; now 20 to 360, as 3.82 (HH-0583).
+- Monsters: a townsperson called for help by a fleeing creature walks on instead of standing still (HH-0589).
