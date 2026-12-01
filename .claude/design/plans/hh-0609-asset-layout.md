@@ -37,7 +37,7 @@ staged/client/assets/
     bodies/<skin>_<gender>/ hair/<gender>/ underwear/<gender>/ pets/<kind>/
   equipment/manifest.json
     weapons/<item>/ shields/<item>/ armour/<item>/ capes/<item>/ helms/<item>/
-  items/manifest.json               bag and ground pictures
+  items/manifest.json               the three atlases and ItemSpriteMetadata
   creatures/manifest.json
     <creature>/
   effects/manifest.json
@@ -85,7 +85,7 @@ Sub-manifest, one entry per asset, two parts:
 | Dialog, HUD, kit art | id and frame name | one image per sheet, named |
 | Creature | npc `sprite` column names the folder | `<action>.png`, frames by direction; today's 40 numbers become action and direction in the manifest |
 | Body, hair, equipment | pose name (12) and gender | `<gender>_<pose>.png` |
-| Bag and ground picture | item id to frame name, in the items manifest; replaces ItemSpriteMetadata | the atlas stays one image |
+| Inventory, ground, equip picture | item id to frames in `ItemSpriteMetadata`, **kept as it is** (user, 2026-12-01); it moves to `items/` | the three atlases, unchanged |
 | Tile and object | **the map files' number**, kept; the set has a name and its first number | `<set>/<n>.png` with the range checked against the manifest |
 | Effect | name; the number table moves to data | `<effect>/` |
 | Sound | name in place of c12, m7, e45; the numbers the server sends map to names in the audio manifest | `.wav` |

@@ -1,6 +1,6 @@
 # HH-0609: map tiles and objects as sheets
 
-*Cohesive; one topic of `hh-0609-asset-layout.md`. Draft 2, 2026-12-01, after the user's rulings (d-141). The trial tree is `staged/client/sprites_trial/` (untracked; the client does not read it).*
+*Cohesive; one topic of `hh-0609-asset-layout.md`. Draft 3, 2026-12-01, after the user's rulings (d-141). The trial tree is `staged/client/sprites_trial/` (untracked; the client does not read it).*
 
 ## Contents
 
@@ -46,12 +46,17 @@ sprites_trial/
 
 ## Shadows
 
-Today (read): the client projects the object's own picture (a third of its height, one pixel left per row) for sheets 200, 223 and 224, with six frames of 224 left out. Trees do not: they draw a baked black silhouette, sheet + 50. Nothing else has a drawn shadow; some pictures may have one painted in (not checked).
+`object.shadow.json` lists the 124 objects that cast one (accepted by the user, 2026-12-01); an object not listed casts none, and tiles cast none. Page: `build/tiles_trial/object_shadows.html`.
 
-- `object.shadow.json` lists the 113 objects that cast one: 71 `standard`, 42 `tree`; an object not listed casts none.
-- **Can the trees be projected?** Yes: fitted values (height 0.37 to 0.53, skew -0.26 to -0.83 per row) reproduce the baked silhouettes closely by eye; today's standard projection does not. Overlap with the baked pixels: standard 0.38 on average, fitted 0.77, worst 0.42 on thin branches, where a pixel's shift counts as a miss. Picture: `build/tiles_trial/shadows.png` (baked, standard, fitted).
-- Each tree row carries its fitted values; one common pair for all trees is (0.432, -0.60). The 42 baked pictures go to the archive.
-- The draw rule gains height, skew and offset; alpha stays day 140, night 70. How a baked shadow blends today has to be matched in the client.
+| Kind | Objects | Data | Drawn |
+|---|---|---|---|
+| `tree` | 42 | height, skew, offset | projection of the tree's picture; black, 191 over the player (127 at night), as today |
+| `ground` | 31 | none | barrels, crates, sacks, carts, rocks: the ground row per column is its lowest drawn pixel, rising at most 0.6 per column |
+| `parts` | 24 | logs, faces, round bodies, stones, each point with its ground row | signposts, lamps, pillars, wells, banners |
+| `frame` | 16 | logs with the ground row under both ends | legged objects |
+| `deck` | 11 | shift (-79, 24), leg 64 | docks: deck shifted, legs by height; before all objects, because a dock's shadow falls on its neighbour's area |
+
+A point at picture row y over ground row g falls at x - (g - y), g - (g - y) / 3. All but trees and decks at alpha 140, 70 at night. The client makes the shadow pictures once at load from these data (several parts overlap, so they are joined before the alpha). Measured against today's baked pixels: trees 9.8% differ ("Projection is fine"), docks 0.60 overlap. The docks in the sheets are the user's cleaned pictures (layer 1); the originals and layers are in `archive/objects/docks/`. Tools, to become part of `world_sheets.py`: `.claude/scratch/pm/{frame,post}_shadows.py`, `shadow_page.py`, `docks_deck.py`.
 
 ## What it supports that today's code cannot
 
@@ -74,8 +79,6 @@ Before the cutover: every map drawn whole the old and the new way, pixel by pixe
 
 ## Open for the user
 
-1. Sheet size 2048 (recommended; the trial) or 4096.
-2. Tree shadows: each tree's own fitted values (recommended, closest to today) or one common pair.
-3. Painted-in text in the holiday rooms: the blacksmith's wall carries an advertisement with a price ("EXP Slates ... only $13.95") and "Happy Holidays" (d-140: no baked text). Cleaned by you, or left?
-4. The 48 cells with an empty object: left and listed in `_dev` (recommended), or cleared in the map files.
-5. Object names: generated now, real names by you as they matter (recommended).
+1. The 48 cells with an empty object: left and listed in `_dev` (recommended), or cleared in the map files.
+
+Answered (d-141): sheets of 2048; painted holiday text left for now; object names up to the PM.
