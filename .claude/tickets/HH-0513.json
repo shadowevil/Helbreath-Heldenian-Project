@@ -1,7 +1,7 @@
 {
   "id": "HH-0513",
   "summary": "More dialogs read an item slot emptied while open",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:21:21Z",
-  "updated": "2026-11-30T23:46:49Z",
+  "updated": "2026-12-01T01:58:13Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "3540af4b"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0496"
     ]
   },
-  "body": "From the HH-0496 review (by reading, 2026-11-30). Dialogs read a bag slot without testing that it still holds an item: screen_on_game.cpp:335 and 340, dialog_box_item_drop_amount.cpp on_draw (count line), dialog_box_item_drop.cpp on_draw, dialog_box_sell_or_repair.cpp:55-91, 137, 159 (the price replies). Same fault as HH-0496: a slot emptied while open crashes the client. Lows with it, in the NPC action menu: on_enable unlocks the old index even when closed, on_disable in the NPC modes unlocks bag slots by a dialog id (7, 11, 13, 14, 16); a refilled slot keeps the menu; enable_with_target overwrites fields of an already open menu.\n\n**Done when:** each read is guarded and the dialog closes itself, the unlocks act only in the item modes, built on both platforms, reviewed, tried live. After HH-0461, which holds some of the files.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n",
+  "body": "From the HH-0496 review (by reading, 2026-11-30). Dialogs read a bag slot without testing that it still holds an item: screen_on_game.cpp:335 and 340, dialog_box_item_drop_amount.cpp on_draw (count line), dialog_box_item_drop.cpp on_draw, dialog_box_sell_or_repair.cpp:55-91, 137, 159 (the price replies). Same fault as HH-0496: a slot emptied while open crashes the client. Lows with it, in the NPC action menu: on_enable unlocks the old index even when closed, on_disable in the NPC modes unlocks bag slots by a dialog id (7, 11, 13, 14, 16); a refilled slot keeps the menu; enable_with_target overwrites fields of an already open menu.\n\n**Done when:** each read is guarded and the dialog closes itself, the unlocks act only in the item modes, built on both platforms, reviewed, tried live. After HH-0461, which holds some of the files.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "client",

@@ -1,7 +1,7 @@
 {
   "id": "HH-0518",
   "summary": "Unknown items: exchange and sell list offer one unit, bank and NPC menu say nothing useful",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-11-30T23:46:49Z",
+  "updated": "2026-12-01T01:58:14Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "3540af4b"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0461"
     ]
   },
-  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n",
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "client",
