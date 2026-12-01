@@ -4,8 +4,10 @@
 #include "net/net_constants.h"
 #include <array>
 #include <cstdint>
+#include <vector>
 
 class CGame;
+class CItem;
 
 class inventory_manager
 {
@@ -35,6 +37,9 @@ public:
 	/// <tags>inventory, item slot, slot generation</tags>
 	void slot_changed(int slot) { ++m_slot_generation[slot]; }
 
+	/// <summary>Empties the worn position that names the item and takes back its angelic bonus; a position another item has taken since stays, and so does its bonus.</summary>
+	/// <tags>inventory, equipment, item slot, angelic pendant</tags>
+	void clear_worn_position(int item_id);
 	void erase_item(int item_id);
 	bool check_item_operation_enabled(int item_id);
 
@@ -67,9 +72,44 @@ public:
 	void reset_session();
 
 	void unequip_slot(int equip_pos);
+	/// <summary>Puts the item on; a weapon asked for during a swing waits for the swing's end (d-134).</summary>
+	/// <tags>inventory, equipment, weapon swap, swing</tags>
 	void equip_item(int item_id);
+	/// <summary>Takes a worn item off; a weapon taken off during a swing waits for the swing's end (d-134). The server's reply brings the message and the sound.</summary>
+	/// <tags>inventory, equipment, weapon swap, swing</tags>
+	/// <returns>False when the item is not worn or has no config.</returns>
+	bool take_off_item(int item_id);
+	/// <summary>Per frame, before the next command starts: once no swing runs, does the swaps that waited, each checked again as if asked for now.</summary>
+	/// <tags>inventory, weapon swap, swing</tags>
+	void send_waiting_swaps();
+	/// <summary>Forgets the swaps that wait: death, a new map, a new session.</summary>
+	/// <tags>inventory, weapon swap, death, map change, session</tags>
+	void drop_waiting_swaps() { m_waiting_swaps.clear(); }
 
 private:
+	struct waiting_swap
+	{
+		int slot = 0;
+		uint32_t generation = 0; // slot_generation when it was asked for: another item there now is not the one asked for
+		hb::shared::item::EquipPos equip_pos = hb::shared::item::EquipPos::None;
+		bool puts_on = false;
+	};
+
+	/// <summary>Forgets the waiting swaps that putting this position on replaces: those of a hand it needs.</summary>
+	void forget_replaced_swaps(hb::shared::item::EquipPos equip_pos);
+	/// <summary>True when a swap of this position, asked for now, has to wait.</summary>
+	[[nodiscard]] bool must_wait_for_swing(hb::shared::item::EquipPos equip_pos) const;
+	/// <summary>Returns the item worn in the position, nullptr for none.</summary>
+	[[nodiscard]] const CItem* worn_item(hb::shared::item::EquipPos equip_pos) const;
+	/// <summary>Returns the worn weapon, one-handed or two-handed, nullptr for none.</summary>
+	[[nodiscard]] const CItem* worn_weapon() const;
+	/// <summary>Tells the action controller when the change just sent has changed the weapon or the strength (d-135): nothing else changes a swing.</summary>
+	void note_swing_change(const CItem* weapon_before, int angelic_str_before);
+	/// <summary>False, with the message, when a worn item may not be taken off now: a skill is in use or the item is locked.</summary>
+	bool check_take_off_enabled(int item_id);
+	/// <summary>The attack delay of the worn weapon by the server's own formula; 0 with bare hands.</summary>
+	[[nodiscard]] int worn_weapon_delay() const;
+
 	/// <summary>True when an open amount dialog, drop question, NPC menu, sell list, sell or repair confirm or trade (an accepted offer) is about the slot.</summary>
 	/// <tags>inventory, item lock, dialog</tags>
 	bool is_held_by_dialog(int slot) const;
@@ -77,5 +117,6 @@ private:
 	inventory_manager() = default;
 	std::array<bool, hb::shared::limits::MaxItems> m_awaiting_reply{};
 	std::array<uint32_t, hb::shared::limits::MaxItems> m_slot_generation{};
+	std::vector<waiting_swap> m_waiting_swaps; // in the order asked for, at most one per hand position
 	CGame* m_game = nullptr;
 };

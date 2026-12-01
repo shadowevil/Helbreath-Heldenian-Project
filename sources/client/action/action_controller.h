@@ -173,6 +173,23 @@ public:
 
 	[[nodiscard]] controller_state::type state() const { return m_state; }
 
+	/// <summary>The lock of a swing (Attack or AttackMove) runs, a hit that lengthened it included.</summary>
+	/// <tags>action lock, swing, weapon swap</tags>
+	[[nodiscard]] bool is_swinging() const { return m_state == controller_state::acting && m_swing_floor != 0; }
+
+	/// <summary>Gear that can change the swing time was put on or taken off: until the server answers a request sent
+	/// after it, a swing locks at least as long as this attack delay says, and requested_weapon() is weapon_id (0 = bare
+	/// hands). No weapon_id: the weapon stays.</summary>
+	/// <tags>swing, attack delay, weapon swap</tags>
+	/// <remarks>The server prices that swing with the new gear, while the status here keeps the old delay for a round
+	/// trip. Its new status is sent before that answer; a refused change sends none, so the delay is let go either way.</remarks>
+	void note_gear_change(int attack_delay, std::optional<int16_t> weapon_id);
+
+	/// <summary>The item id of the weapon the player has asked for, 0 = bare hands, while no request sent after that is
+	/// answered: until then the server's appearance of the player may be from before it.</summary>
+	/// <tags>weapon swap, appearance, attack type</tags>
+	[[nodiscard]] std::optional<int16_t> requested_weapon() const { return m_gear_weapon; }
+
 	/// <summary>Not acting and not dead. Walking may still wait for the hold (can_move).</summary>
 	[[nodiscard]] bool is_command_available() const;
 
@@ -202,6 +219,9 @@ private:
 	uint8_t m_in_flight = 0;   // entries in m_ring
 	uint16_t m_next_seq = 0;   // the seq the next request gets
 	uint8_t m_retries = 0;     // re-path or wait follow-ups since the last confirm
+	int m_gear_delay = 0;      // note_gear_change: the least attack delay of the next swing; 0 = none
+	uint16_t m_gear_seq = 0;   // the first seq sent after that change
+	std::optional<int16_t> m_gear_weapon; // requested_weapon
 
 	/// <summary>The ring position (0 = oldest) of the request with this seq, or -1.</summary>
 	[[nodiscard]] int find(uint16_t seq) const;

@@ -11,9 +11,12 @@
 #include <algorithm>
 #include <climits>
 #include <format>
+#include <optional>
+#include <utility>
 #include "screen_on_game.h"
 #include "audio_manager.h"
 #include "balance_constants.h"
+#include "shared_calculations.h"
 #include "dialog_box_exchange.h"
 #include "dialog_box_item_drop.h"
 #include "dialog_box_item_drop_amount.h"
@@ -99,6 +102,30 @@ int inventory_manager::get_bank_item_count()
 	return cnt;
 }
 
+/// <summary>Takes back the stat bonus of an angelic pendant. Any other item changes nothing.</summary>
+/// <tags>angelic pendant, stats</tags>
+static void remove_angelic_bonus(CPlayer& player, int item_num)
+{
+	if (item_num == hb::shared::item::ItemId::AngelicPendantSTR)
+		player.m_angelic_str = 0;
+	else if (item_num == hb::shared::item::ItemId::AngelicPendantDEX)
+		player.m_angelic_dex = 0;
+	else if (item_num == hb::shared::item::ItemId::AngelicPendantINT)
+		player.m_angelic_int = 0;
+	else if (item_num == hb::shared::item::ItemId::AngelicPendantMAG)
+		player.m_angelic_mag = 0;
+}
+
+void inventory_manager::clear_worn_position(int item_id)
+{
+	auto& positions = m_game->m_item_equipment_status;
+	const CItem* item = m_game->m_player->m_item_list[item_id].get();
+	// Only while still worn here: the release may be late, with another pendant of the kind on by then
+	if (item != nullptr && std::ranges::find(positions, static_cast<short>(item_id)) != positions.end())
+		remove_angelic_bonus(*m_game->m_player, item->m_id_num);
+	std::ranges::replace(positions, static_cast<short>(item_id), short{-1});
+}
+
 void inventory_manager::erase_item(int item_id)
 {
 	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems) return;
@@ -129,6 +156,7 @@ void inventory_manager::erase_item(int item_id)
 			m_game->m_item_order[i - 1] = m_game->m_item_order[i];
 			m_game->m_item_order[i] = -1;
 		}
+	clear_worn_position(item_id);
 	m_game->m_player->m_item_list[item_id].reset();
 	slot_changed(item_id);
 	m_game->m_is_item_equipped[item_id] = false;
@@ -168,20 +196,17 @@ void inventory_manager::unequip_slot(int equip_pos)
 	if (equip_pos < 0 || equip_pos >= hb::shared::item::DEF_MAXITEMEQUIPPOS) return;
 	std::string G_cTxt;
 	if (m_game->m_item_equipment_status[equip_pos] < 0) return;
+	if (!m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]])
+	{
+		m_game->m_item_equipment_status[equip_pos] = -1;
+		return;
+	}
 	// Remove Angelic Stats
 	CItem* cfg_eq = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]]->m_id_num);
 	if ((equip_pos >= 11)
 		&& (cfg_eq && cfg_eq->get_item_type() == hb::shared::item::item_type::equipment))
 	{
-		short item_id = m_game->m_item_equipment_status[equip_pos];
-		if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
-			m_game->m_player->m_angelic_str = 0;
-		else if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
-			m_game->m_player->m_angelic_dex = 0;
-		else if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
-			m_game->m_player->m_angelic_int = 0;
-		else if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
-			m_game->m_player->m_angelic_mag = 0;
+		remove_angelic_bonus(*m_game->m_player, m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]]->m_id_num);
 	}
 
 	auto itemInfo2 = item_name_formatter::get().format(m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]].get());
@@ -191,14 +216,128 @@ void inventory_manager::unequip_slot(int equip_pos)
 	m_game->m_item_equipment_status[equip_pos] = -1;
 }
 
+/// <summary>True when the two positions need the same hand.</summary>
+/// <tags>equipment, hand</tags>
+static bool share_a_hand(EquipPos a, EquipPos b)
+{
+	const bool hands = a == EquipPos::TwoHand && (b == EquipPos::LeftHand || b == EquipPos::RightHand);
+	const bool hands_swapped = b == EquipPos::TwoHand && (a == EquipPos::LeftHand || a == EquipPos::RightHand);
+	return a == b || hands || hands_swapped;
+}
+
+void inventory_manager::forget_replaced_swaps(EquipPos equip_pos)
+{
+	std::erase_if(m_waiting_swaps, [&](const waiting_swap& swap) { return share_a_hand(swap.equip_pos, equip_pos); });
+}
+
+const CItem* inventory_manager::worn_item(EquipPos equip_pos) const
+{
+	const int slot = m_game->m_item_equipment_status[to_int(equip_pos)];
+	if (slot < 0 || !m_game->m_is_item_equipped[slot] || !m_game->m_player->m_item_list[slot]) return nullptr;
+	const CItem* item = m_game->m_player->m_item_list[slot].get();
+	const CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
+	return (cfg != nullptr && cfg->get_equip_pos() == equip_pos) ? item : nullptr;
+}
+
+const CItem* inventory_manager::worn_weapon() const
+{
+	const CItem* one_handed = worn_item(EquipPos::RightHand);
+	return one_handed != nullptr ? one_handed : worn_item(EquipPos::TwoHand);
+}
+
+void inventory_manager::note_swing_change(const CItem* weapon_before, int angelic_str_before)
+{
+	const CItem* weapon = worn_weapon();
+	if (weapon == weapon_before && m_game->m_player->m_angelic_str == angelic_str_before) return;
+	std::optional<int16_t> requested;
+	if (weapon != weapon_before) requested = weapon != nullptr ? weapon->m_id_num : int16_t{0};
+	m_game->m_player->m_Controller.action().note_gear_change(worn_weapon_delay(), requested);
+}
+
+bool inventory_manager::check_take_off_enabled(int item_id)
+{
+	if (m_game->on_game()->m_skill_using_status)
+	{
+		event_list_manager::get().add_event(BITEMDROP_INVENTORY1, 10);
+		return false;
+	}
+	return !warn_if_locked(item_id);
+}
+
+bool inventory_manager::must_wait_for_swing(EquipPos equip_pos) const
+{
+	if (!m_game->m_player->m_Controller.action().is_swinging()) return false;
+	// A shield takes a two-handed weapon off; on its own it changes no weapon
+	const bool two_hand_worn = worn_item(EquipPos::TwoHand) != nullptr;
+	return equip_pos == EquipPos::RightHand || equip_pos == EquipPos::TwoHand || (equip_pos == EquipPos::LeftHand && two_hand_worn);
+}
+
+int inventory_manager::worn_weapon_delay() const
+{
+	const CItem* weapon = worn_weapon();
+	const CItem* cfg = weapon != nullptr ? hb::client::get_item_config(m_game, weapon->m_id_num) : nullptr;
+	if (cfg == nullptr) return 0;
+	// The server's item of an agile weapon is one step faster than its config (adjust_rare_item_value)
+	const bool agile = weapon->get_prefix_type() == hb::shared::item::AttributePrefixType::Agile;
+	const int speed = agile ? std::max(cfg->m_swing_speed - 1, 0) : cfg->m_swing_speed;
+	return hb::shared::calc::attack_delay(speed, m_game->m_player->m_str, m_game->m_player->m_angelic_str);
+}
+
+bool inventory_manager::take_off_item(int item_id)
+{
+	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems || !m_game->m_is_item_equipped[item_id]) return false;
+	const CItem* item = m_game->m_player->m_item_list[item_id].get();
+	const CItem* cfg = item ? hb::client::get_item_config(m_game, item->m_id_num) : nullptr;
+	if (cfg == nullptr) return false;
+
+	const EquipPos equip_pos = cfg->get_equip_pos();
+	std::erase_if(m_waiting_swaps, [&](const waiting_swap& swap) { return swap.equip_pos == equip_pos; });
+	if (must_wait_for_swing(equip_pos))
+	{
+		m_waiting_swaps.push_back({item_id, slot_generation(item_id), equip_pos, false});
+		return true;
+	}
+
+	const CItem* weapon_before = worn_weapon();
+	const int angelic_str_before = m_game->m_player->m_angelic_str;
+	if (equip_pos >= EquipPos::LeftFinger && cfg->get_item_type() == hb::shared::item::item_type::equipment)
+		remove_angelic_bonus(*m_game->m_player, item->m_id_num);
+
+	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReleaseItem);
+	pkt.item_index = static_cast<uint8_t>(item_id);
+	m_game->send_game_packet(pkt);
+	m_game->m_is_item_equipped[item_id] = false;
+	m_game->m_item_equipment_status[cfg->m_equip_pos] = -1;
+	note_swing_change(weapon_before, angelic_str_before);
+	return true;
+}
+
+void inventory_manager::send_waiting_swaps()
+{
+	// While a teleport request is unanswered no item may be used; a refused one lets the swap go on, an approved one
+	// brings the new map, which drops it
+	if (m_waiting_swaps.empty() || m_game->m_player->m_Controller.action().is_swinging() || teleport_manager::get().is_requested()) return;
+
+	for (const waiting_swap& swap : std::exchange(m_waiting_swaps, {}))
+	{
+		if (swap.generation != slot_generation(swap.slot)) continue;
+		if (swap.puts_on) equip_item(swap.slot);
+		else if (m_game->m_is_item_equipped[swap.slot] && check_take_off_enabled(swap.slot)) take_off_item(swap.slot);
+	}
+}
+
 void inventory_manager::equip_item(int item_id)
 {
 	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems) return;
 	std::string G_cTxt;
 	if (check_item_operation_enabled(item_id) == false) return;
-	if (m_game->m_is_item_equipped[item_id] == true) return;
 	CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
 	if (!cfg) return;
+	if (m_game->m_is_item_equipped[item_id] == true)
+	{
+		forget_replaced_swaps(cfg->get_equip_pos()); // the worn one again: it stays on
+		return;
+	}
 	if (cfg->get_equip_pos() == EquipPos::None)
 	{
 		event_list_manager::get().add_event(BITEMDROP_CHARACTER3, 10);
@@ -250,6 +389,15 @@ void inventory_manager::equip_item(int item_id)
 		}
 	}
 
+	forget_replaced_swaps(cfg->get_equip_pos());
+	if (must_wait_for_swing(cfg->get_equip_pos()))
+	{
+		m_waiting_swaps.push_back({item_id, slot_generation(item_id), cfg->get_equip_pos(), true});
+		return;
+	}
+
+	const CItem* weapon_before = worn_weapon();
+	const int angelic_str_before = m_game->m_player->m_angelic_str;
 	{
 		auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::equip_item);
 		pkt.item_index = static_cast<uint8_t>(item_id);
@@ -301,6 +449,7 @@ void inventory_manager::equip_item(int item_id)
 		else if (m_game->m_player->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
 			m_game->m_player->m_angelic_mag = 1 + angel_value;
 	}
+	note_swing_change(weapon_before, angelic_str_before);
 
 	auto itemInfo3 = item_name_formatter::get().format(m_game->m_player->m_item_list[item_id].get());
 	G_cTxt = std::format(BITEMDROP_CHARACTER9, itemInfo3.name.c_str());
@@ -425,6 +574,7 @@ void inventory_manager::reset_session()
 	m_game->m_item_equipment_status.fill(-1);
 	m_game->m_is_item_equipped.fill(false);
 	m_awaiting_reply.fill(false);
+	drop_waiting_swaps();
 }
 
 bool inventory_manager::has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type)

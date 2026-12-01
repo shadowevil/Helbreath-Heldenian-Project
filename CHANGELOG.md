@@ -752,3 +752,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Characters: a majestic stat change lowers HP, MP and SP to the new maximum and no longer fills them, as 3.82, and is refused while dead (HH-0447).
 - Characters: creation refuses looks the client cannot offer, and an invalid stored look is corrected when a character is loaded or listed (HH-0452).
 - Items: the Hair Color Potion steps through the 16 hair colours again, as 2.20 and 3.82 (HH-0459).
+- Client: an item dropped, sold, given, broken or taken off by the server leaves no worn position naming it, so equipping another no longer crashes, and a lost angelic pendant's bonus goes with it (HH-0599).
+- Combat: a weapon swap asked for during a swing waits for the swing's end and then happens at once, and the next attack uses the new weapon's type and speed (HH-0597, d-134).

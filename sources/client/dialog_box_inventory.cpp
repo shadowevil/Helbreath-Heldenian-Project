@@ -617,32 +617,7 @@ bool DialogBox_Inventory::on_item_drop()
 	}
 
 	// If item was equipped, unequip it — server will send Notify::ItemReleased with message + sound
-	if (m_game->m_is_item_equipped[selected_id])
-	{
-		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[selected_id]->m_id_num);
-		if (cfg == nullptr) return false;
-
-		if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
-			cfg->get_item_type() == hb::shared::item::item_type::equipment)
-		{
-			if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
-				player().m_angelic_str = 0;
-			else if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
-				player().m_angelic_dex = 0;
-			else if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
-				player().m_angelic_int = 0;
-			else if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
-				player().m_angelic_mag = 0;
-		}
-
-		{
-			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReleaseItem);
-			pkt.item_index = static_cast<uint8_t>(selected_id);
-			send_game_packet(pkt);
-		}
-		m_game->m_is_item_equipped[selected_id] = false;
-		m_game->m_item_equipment_status[cfg->m_equip_pos] = -1;
-	}
+	if (m_game->m_is_item_equipped[selected_id] && !inventory_manager::get().take_off_item(selected_id)) return false;
 
 	return true;
 }

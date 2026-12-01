@@ -239,7 +239,7 @@ namespace NetworkMessageHandlers {
 		auto itemInfo = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 		txt = std::format(NOTIFYMSG_ITEM_DURABILITY_END1, itemInfo.name.c_str());
 		event_list_manager::get().add_event(txt.c_str(), 10);
-		game->m_item_equipment_status[game->m_player->m_item_list[item_index]->m_equip_pos] = -1;
+		inventory_manager::get().clear_worn_position(item_index);
 		game->m_is_item_equipped[item_index] = false;
 		game->m_player->m_item_list[item_index]->m_instance.cur_durability = 0;
 
@@ -261,7 +261,7 @@ namespace NetworkMessageHandlers {
 		txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo2.name.c_str());
 		event_list_manager::get().add_event(txt.c_str(), 10);
 		game->m_is_item_equipped[item_index] = false;
-		game->m_item_equipment_status[game->m_player->m_item_list[item_index]->m_equip_pos] = -1;
+		inventory_manager::get().clear_worn_position(item_index);
 
 		{
 			short id = game->m_player->m_item_list[item_index]->m_id_num;
@@ -312,7 +312,6 @@ namespace NetworkMessageHandlers {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo3.name.c_str());
 			event_list_manager::get().add_event(txt.c_str(), 10);
 
-			if (cfg) game->m_item_equipment_status[cfg->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
 		}
 
@@ -368,7 +367,6 @@ namespace NetworkMessageHandlers {
 		{
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo4.name.c_str());
 			event_list_manager::get().add_event(txt.c_str(), 10);
-			game->m_item_equipment_status[game->m_player->m_item_list[item_index]->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
 		}
 		if (game->m_player->m_hp > 0)
@@ -404,14 +402,12 @@ namespace NetworkMessageHandlers {
 
 		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
-		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 		const std::string item_name = item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name;
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, item_name);
 			event_list_manager::get().add_event(txt.c_str(), 10);
 
-			if (cfg) game->m_item_equipment_status[cfg->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
 		}
 		if (name.empty()) txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM2, amount, item_name);

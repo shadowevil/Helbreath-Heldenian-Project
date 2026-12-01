@@ -10,6 +10,8 @@
 #include "packet/shared_packets.h"
 #include "../packet_send_helpers.h"
 
+#include <algorithm>
+
 #include "game/action/action_def.h"
 #include "game/action/action_timing.h"
 #include "claude_testing.h"
@@ -71,12 +73,14 @@ void action_controller::reset()
 	m_next_seq = next_seq;
 }
 
-void action_controller::begin(int action, uint32_t now, const timing_status& status)
+void action_controller::begin(int action, uint32_t now, const timing_status& server_status)
 {
 	if (m_state == controller_state::locked)
 	{
 		return;
 	}
+	timing_status status = server_status;
+	status.attack_delay = std::max(status.attack_delay, m_gear_delay);
 	m_action = action;
 	m_sent_at = now;
 	m_state = controller_state::acting;
@@ -183,6 +187,11 @@ std::optional<in_flight_request> action_controller::retire(uint16_t seq)
 	{
 		return std::nullopt;
 	}
+	if (static_cast<int16_t>(seq - m_gear_seq) >= 0)
+	{
+		m_gear_delay = 0;
+		m_gear_weapon.reset();
+	}
 	const in_flight_request request = m_ring[(m_ring_head + position) % in_flight_capacity];
 	for (int retired = 0; retired <= position; ++retired)
 	{
@@ -199,6 +208,16 @@ bool action_controller::on_confirm(uint16_t seq)
 	}
 	reset_retries();
 	return true;
+}
+
+void action_controller::note_gear_change(int attack_delay, std::optional<int16_t> weapon_id)
+{
+	m_gear_delay = std::max(m_gear_delay, attack_delay);
+	m_gear_seq = m_next_seq;
+	if (weapon_id)
+	{
+		m_gear_weapon = weapon_id;
+	}
 }
 
 bool action_controller::use_retry()

@@ -479,6 +479,7 @@ void Screen_OnGame::on_update()
     // The action controller ends locks from its own timeline and the shared action table (HH-0133); the
     // animation no longer decides when the player may act.
     m_game->m_player->m_Controller.action().update(GameClock::get_time_ms());
+    inventory_manager::get().send_waiting_swaps(); // before the next command: a held attack button leaves them their turn (d-134)
     weather_manager::get().update(m_game->m_cur_time);
 
     hb::client::command_processor(m_game, m_sMsX, m_sMsY,

@@ -27,10 +27,17 @@ void combat_system::reset_session()
 	m_game->m_last_attack_target_id = 0;
 }
 
+int16_t combat_system::get_weapon_id() const
+{
+	// A copy: value_or takes a reference, and none binds to a packed field
+	const int16_t worn_id = m_player->m_playerAppearance.weapon_item_id;
+	return m_player->m_Controller.action().requested_weapon().value_or(worn_id);
+}
+
 int8_t combat_system::get_weapon_class() const
 {
 	if (!m_player || !m_game) return weapon_class::none;
-	int16_t weapon_id = m_player->m_playerAppearance.weapon_item_id;
+	int16_t weapon_id = get_weapon_id();
 	if (weapon_id <= 0) return weapon_class::none;
 	CItem* cfg = hb::client::get_item_config(m_game, weapon_id);
 	if (!cfg) return weapon_class::none;
@@ -57,7 +64,7 @@ int combat_system::get_attack_type() const
 	case weapon_class::long_sword:
 	{
 		// StormBringer (item 845) has its own attack and super attack animations
-		int16_t weapon_id = m_player->m_playerAppearance.weapon_item_id;
+		int16_t weapon_id = get_weapon_id();
 		if (weapon_id == 845)
 		{
 			if (super && m_player->m_skill_mastery[8] >= 100) return 30;

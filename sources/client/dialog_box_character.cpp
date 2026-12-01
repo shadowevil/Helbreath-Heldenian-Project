@@ -537,26 +537,7 @@ bool DialogBox_Character::on_double_click()
 		// Release (unequip) the item — server will send Notify::ItemReleased with message + sound
 		if (m_game->m_is_item_equipped[item_id])
 		{
-			if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
-				cfg->get_item_type() == hb::shared::item::item_type::equipment)
-			{
-				if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
-					player().m_angelic_str = 0;
-				else if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
-					player().m_angelic_dex = 0;
-				else if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
-					player().m_angelic_int = 0;
-				else if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
-					player().m_angelic_mag = 0;
-			}
-
-			{
-				auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReleaseItem);
-				pkt.item_index = static_cast<uint8_t>(item_id);
-				send_game_packet(pkt);
-			}
-			m_game->m_is_item_equipped[item_id] = false;
-			m_game->m_item_equipment_status[cfg->m_equip_pos] = -1;
+			inventory_manager::get().take_off_item(item_id);
 			CursorTarget::clear_selection();
 		}
 	}

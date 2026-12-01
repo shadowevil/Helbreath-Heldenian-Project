@@ -29,6 +29,11 @@ public:
 private:
 	combat_system() = default;
 
+	/// <summary>Returns the item id of the weapon the next swing is made with, 0 for none.</summary>
+	/// <tags>weapon, weapon swap, attack motion</tags>
+	/// <remarks>The server's appearance of the player; between a swap and the server's answer, the weapon the swap asked for (d-134).</remarks>
+	int16_t get_weapon_id() const;
+
 	/// <summary>Returns the weapon_class of the equipped weapon; weapon_class::none (0) when unarmed or the item
 	/// config is unavailable.</summary>
 	/// <tags>weapon class</tags>

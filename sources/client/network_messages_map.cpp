@@ -18,6 +18,7 @@
 #include "floating_text_manager.h"
 #include "game_mode_manager.h"
 #include "global_def.h"
+#include "inventory_manager.h"
 #include "map_data.h"
 #include "object_id_range.h"
 #include "sprite_residency.h"
@@ -313,6 +314,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_Controller.set_command(Type::stop);
 		game->m_player->clear_pending_knockback();
 		game->m_player->m_Controller.action().reset();
+		inventory_manager::get().drop_waiting_swaps();
 		game->on_game()->m_is_get_pointing_mode = false;
 		game->on_game()->m_point_command_type = -1;
 		game->on_game()->m_ilusion_owner_h = 0;

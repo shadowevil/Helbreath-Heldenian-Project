@@ -38,6 +38,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_Controller.set_command(-1);
 		game->on_game()->release_item_use();
 		inventory_manager::get().release_all_replies();
+		inventory_manager::get().drop_waiting_swaps();
 		hb::client::clear_skill_using_status(game);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;
