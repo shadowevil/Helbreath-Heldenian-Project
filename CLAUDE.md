@@ -25,6 +25,7 @@ Docs: `.claude/docs/` (standard: `~/.claude/docs/documentation_standards.md`). *
 ## Build and deploy
 
 Commands and layout: `.claude/docs/build.md`. Windows: `powershell -ExecutionPolicy Bypass -File sources\build.ps1 -Target All -Config Debug` (`-NoDeploy` = compile check). Linux: `sources/build_{server,client}_linux.sh`.
+- **One build at a time, on at most 50% of the CPU** (user, 2026-11-30, d-128: "we need to limit builds to 50% of the CPU"; "OR run builds in succession not parallel"): start every build or compile as `python .claude/tools/build_slot.py <command...>`.
 - **Build** writes `bin/<project>/<Config>/`; every other artifact goes to repo-root `build/`. `sources/` holds sources only.
 - **Deploy** assembles `game/client/` and `game/server/` from `bin/`, `staged/` and the world seed migrations in `sources/database/world/data/` (deploy never builds or copies a `.db`); `--dry-run` first after changing it.
 - **`staged/` is the tracked source of truth for static files; edit them there, never in `game/`.** `game/`, `bin/` and `build/` are gitignored output.

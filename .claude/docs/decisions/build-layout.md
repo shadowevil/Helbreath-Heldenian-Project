@@ -9,6 +9,7 @@
 - d-005 Client configs generated and persist; deploy never overwrites them. Before changing deploy or client settings.
 - d-006 Server configs (`server_config.json`, `gameconfigs/`) generated and persist. Before changing deploy or server config.
 - d-007 Solution file at the repo root. Before moving project files.
+- d-128 Builds run one at a time on at most half of the CPU. Before starting a build.
 
 ## d-003 Layout: sources, bin, build, staged, game; deploy
 
@@ -46,3 +47,10 @@
 - Quote: "yes it should" (answering whether `Helbreath.sln` moves to the repo root).
 - Decided: `Helbreath.sln` sits at the repo root.
 - Recorded in: `.claude/docs/build.md`.
+
+## d-128 Builds run one at a time, on half of the CPU
+
+- Date: 2026-11-30.
+- Quotes: "we need to limit builds to 50% of the CPU"; "OR run builds in succession not parallel".
+- Decided: every build or compile by a session or agent goes through `.claude/tools/build_slot.py`, which runs them one after another on half of the threads.
+- Recorded in: `CLAUDE.md` (Build and deploy), `.claude/docs/build.md`.

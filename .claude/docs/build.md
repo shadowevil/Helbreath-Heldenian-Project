@@ -4,6 +4,8 @@
 
 Contents: Windows (MSBuild) - Linux server - Linux client - Layout and deploy.
 
+**Sessions and agents start every build, compile or test driver that compiles as `python .claude/tools/build_slot.py <command...>`** (d-128): one build at a time, on half of the CPU threads. It waits for its turn, so run it in the background. Example: `python .claude/tools/build_slot.py powershell -ExecutionPolicy Bypass -File sources\build.ps1 -Target All -Config Debug -NoDeploy`; for Linux, `python .claude/tools/build_slot.py wsl bash -lc "..."`.
+
 ## Windows (Visual Studio / MSBuild)
 
 ```powershell
