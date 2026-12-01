@@ -1,7 +1,7 @@
 {
   "id": "HH-0569",
   "summary": "Wrong account text on Select Character; crusade-ended notice after every login",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:08:29Z",
-  "updated": "2026-12-01T04:33:59Z",
+  "updated": "2026-12-01T04:38:25Z",
   "links": {
     "commits": [],
     "files": [],
@@ -104,9 +104,9 @@
         {
           "id": "S4",
           "title": "Review fixes: held button, drag on a refused tile",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T04:19:49Z",
-          "done": null
+          "done": "2026-12-01T04:38:25Z"
         }
       ]
     }

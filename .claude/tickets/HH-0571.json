@@ -1,0 +1,21 @@
+{
+  "id": "HH-0571",
+  "summary": "A sale checks no shop NPC",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T04:38:09Z",
+  "updated": "2026-12-01T04:38:09Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`req_sell_item_confirm_handler` and the sell list check no NPC, only `m_is_processing_allowed` (by reading, HH-0564 review, 2026-11-30): a client can sell from anywhere. Compare with 2.20 and 3.82 first; a range check may not refuse honest play (d-100).\n\n**Done when:** compared with the originals, and either a sale needs its shop NPC near or the reason it does not is written here; reviewed.\n\nSource: review of HH-0564, finding L6, 2026-11-30.\n"
+}
