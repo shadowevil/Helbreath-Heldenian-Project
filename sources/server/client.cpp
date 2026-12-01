@@ -293,6 +293,7 @@ void CClient::init_crusade_and_flags()
 	m_hero_armor_bonus = 0;
 
 	m_is_being_resurrected = false;
+	m_resurrect_offer_time = 0;
 	m_magic_item = false;
 	m_spell_count = 0;
 	m_magic_pause_time = false;

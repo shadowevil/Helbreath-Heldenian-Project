@@ -140,6 +140,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	if (m_game->m_client_list[client_h]->m_is_killed) return;
 
 	m_game->m_client_list[client_h]->m_is_killed = true;
+	m_game->m_client_list[client_h]->m_is_being_resurrected = false;
 	health::set(*m_game, health::player(client_h), 0, hp_cause::death);
 	{
 		// Fields and traps pass the victim as its own attacker: report those as killed by the environment.

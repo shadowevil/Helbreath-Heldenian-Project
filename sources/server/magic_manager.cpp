@@ -2710,15 +2710,15 @@ bool MagicManager::player_magic_delayed(player_cast_context& c)
 		if (m_game->m_client_list[c.client_h] != 0 && m_game->m_client_list[c.client_h]->m_special_ability_time == 0 &&
 			m_game->m_client_list[c.client_h]->m_is_special_ability_enabled == false) {
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
-			if (m_game->m_client_list[c.owner_h] != 0) {
+			if (c.owner_type == hb::shared::owner_class::Player && m_game->m_client_list[c.owner_h] != 0) {
 				// GM's can ressurect ne1, and players must be on same side to ressurect
 
 				if (m_game->m_client_list[c.owner_h]->m_side != m_game->m_client_list[c.client_h]->m_side) {
 					return false;
 				}
-				if (c.owner_type == hb::shared::owner_class::Player && m_game->m_client_list[c.owner_h] != 0 &&
-					m_game->m_client_list[c.owner_h]->m_hp <= 0) {
+				if (m_game->m_client_list[c.owner_h]->m_hp <= 0) {
 					m_game->m_client_list[c.owner_h]->m_is_being_resurrected = true;
+					m_game->m_client_list[c.owner_h]->m_resurrect_offer_time = GameClock::GetTimeMS();
 					m_game->send_notify_msg(0, c.owner_h, Notify::ResurrectPlayer, 0, 0, 0, 0);
 					m_game->m_client_list[c.client_h]->m_is_special_ability_enabled = true;
 					m_game->m_client_list[c.client_h]->m_special_ability_start_time = c.time;

@@ -385,6 +385,9 @@ namespace NetworkMessageHandlers {
 		}
 		game->m_player->m_contribution = pkt->contribution;
 		game->m_player->m_hp = pkt->hp;
+		// An offer on screen ended with the death it was made for; a player still dead keeps the dialog
+		if (pkt->hp > 0)
+			game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Resurrect);
 		game->m_discount = static_cast<char>(pkt->discount);
 
 		{

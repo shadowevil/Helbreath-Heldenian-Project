@@ -29,6 +29,7 @@ namespace NetworkMessageHandlers {
 		// Revived in place (the Resurrection spell sends HP, no init data): free the lock death set
 		if (prev_hp <= 0 && game->m_player->m_hp > 0)
 		{
+			game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Resurrect);
 			game->m_player->m_Controller.action().reset();
 			if (game->m_player->m_Controller.get_command() < 0)
 				game->m_player->m_Controller.set_command(hb::shared::action::Type::stop);

@@ -362,6 +362,9 @@ public:
 
 	bool m_is_being_resurrected;
 
+	/// <summary>GameClock ms at which the resurrection offer in m_is_being_resurrected was made; the answer is good for resurrect_offer_ms (HH-0451).</summary>
+	uint32_t m_resurrect_offer_time;
+
 	char m_save_count;
 
 	uint32_t m_last_version_warning_time = 0;

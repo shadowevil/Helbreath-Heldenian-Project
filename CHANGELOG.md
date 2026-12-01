@@ -721,3 +721,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: two mining comments name Blonde Ore (HH-0531).
 - Server: a character that is in the game cannot be deleted (HH-0453), and a save writes only the row of the account that loaded it, never creating or taking over another one (HH-0501).
 - Client: button text is vertically centred and UI text has its former weight again; small button labels are Tahoma regular 11, smoothed, at the font's own spacing (d-116); button panel and action bar art updated (HH-0521).
+- Resurrection: an offer ends after 60 seconds, on death and on restart, a late Yes is told so and no longer disconnects, and the dialog closes with it (HH-0451).

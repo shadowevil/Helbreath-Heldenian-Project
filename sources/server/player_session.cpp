@@ -74,11 +74,17 @@ static void end_pretend_corpse(CClient& client)
 	client.m_skill_using_time_id[pretend_corpse_skill] = 0;
 }
 
+/// <summary>How long a resurrection offer can be answered: the offer ends with it, with the death it was made for, or with a restart.</summary>
+static constexpr uint32_t resurrect_offer_ms = 60000;
+
 void request_restart_handler(CGame& game, int client_h)
 {
 	char  tmp_map[32];
 
 	if (game.m_client_list[client_h] == 0) return;
+
+	// Pressing Restart gives up an offer that was made before it (HH-0451)
+	game.m_client_list[client_h]->m_is_being_resurrected = false;
 
 	if (game.m_client_list[client_h]->m_is_killed) {
 
@@ -159,15 +165,17 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 		return;
 	}
 
-	if (game.m_client_list[client_h]->m_is_being_resurrected == false) {
-		try
-		{
-			hb::logger::warn<log_channel::security>("(!!!) Player({}) Tried To Use Resurrection Hack", game.m_client_list[client_h]->m_char_name);
-			game.delete_client(client_h, true, true, true, true);
-		}
-		catch (...)
-		{
-		}
+	// A Yes with no open offer does nothing and costs no one a disconnect: Restart, a revival or a newer offer
+	// can end the offer while the client's dialog is still on screen, so it is an ordinary click (HH-0451)
+	if (game.m_client_list[client_h]->m_is_being_resurrected == false) return;
+
+	// The offer ends with the death it was made for: an answer from a player who is alive again, or one that
+	// comes after the time limit, finds nothing to accept
+	game.m_client_list[client_h]->m_is_being_resurrected = false;
+	if (!game.m_client_list[client_h]->m_is_killed) return;
+	if ((GameClock::GetTimeMS() - game.m_client_list[client_h]->m_resurrect_offer_time) > resurrect_offer_ms)
+	{
+		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "The resurrection offer has expired.");
 		return;
 	}
 
@@ -180,8 +188,6 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 	game.m_client_list[client_h]->m_sp = hb::server::player_stats::get_max_sp(game, client_h);
 	game.send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 	game.m_client_list[client_h]->m_hunger_status = 100;
-
-	game.m_client_list[client_h]->m_is_being_resurrected = false;
 
 	hb::server::teleport_handler::revival_teleport(game, client_h, game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
 }
