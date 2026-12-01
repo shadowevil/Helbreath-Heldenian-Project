@@ -1,7 +1,7 @@
 {
   "id": "HH-0403",
   "summary": "A teleport to a map the server does not have freezes the player and may lose their save",
-  "status": "in_review",
+  "status": "verified",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:13:18Z",
-  "updated": "2026-12-01T00:06:29Z",
+  "updated": "2026-12-01T01:57:34Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d79d97f"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -21,7 +23,7 @@
       "HH-0502"
     ]
   },
-  "body": "By reading (pm, 2026-11-30): when a teleport names a map this server does not have, teleport_handler.cpp:188 (and 241, 298, 331) sets m_is_on_server_change and m_is_on_waiting_process and returns, expecting a server change that nothing sends (HH-0402). The character is already given the unknown map name and position, and delete_client (game.cpp:890) then takes the branch for a server change, which does not call local_save_player_data in the part read, so progress since the last save may be lost. Not run; whether the else branch saves elsewhere, and which teleports can name a missing map (a map excluded from the config, a bad teleport row, a GM command), is not known.\n\n**Done when:** a teleport to a map that is not there is refused with the player unmoved and saved as usual, unless HH-0402 keeps server change; every caller is traced; built on both platforms, reviewed, seen live.\n\n**2026-11-30 (pm):** HH-0402 is ruled (d-096, delete), so a teleport to a missing map is refused with the player unmoved and saved as usual. One change with HH-0402.\n\n**PM, 2026-11-30:** HH-0502 refuses a teleport to a map that is not loaded and answers the client (review PASS, not committed yet). Check this ticket against it at its live test and close it then.\n",
+  "body": "By reading (pm, 2026-11-30): when a teleport names a map this server does not have, teleport_handler.cpp:188 (and 241, 298, 331) sets m_is_on_server_change and m_is_on_waiting_process and returns, expecting a server change that nothing sends (HH-0402). The character is already given the unknown map name and position, and delete_client (game.cpp:890) then takes the branch for a server change, which does not call local_save_player_data in the part read, so progress since the last save may be lost. Not run; whether the else branch saves elsewhere, and which teleports can name a missing map (a map excluded from the config, a bad teleport row, a GM command), is not known.\n\n**Done when:** a teleport to a map that is not there is refused with the player unmoved and saved as usual, unless HH-0402 keeps server change; every caller is traced; built on both platforms, reviewed, seen live.\n\n**2026-11-30 (pm):** HH-0402 is ruled (d-096, delete), so a teleport to a missing map is refused with the player unmoved and saved as usual. One change with HH-0402.\n\n**PM, 2026-11-30:** HH-0502 refuses a teleport to a map that is not loaded and answers the client (review PASS, not committed yet). Check this ticket against it at its live test and close it then.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "server",

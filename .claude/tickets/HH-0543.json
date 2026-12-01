@@ -1,7 +1,7 @@
 {
   "id": "HH-0543",
   "summary": "local_end_heldenian_mode passes a client index to remove_occupy_flags, which takes a map index",
-  "status": "in_review",
+  "status": "verified",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:22Z",
-  "updated": "2026-12-01T00:06:14Z",
+  "updated": "2026-12-01T01:57:45Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d79d97f"
+    ],
     "files": [
       "sources/server/war_manager.cpp"
     ],
@@ -22,5 +24,5 @@
       "HH-0509"
     ]
   },
-  "body": "`remove_occupy_flags(x)` in `local_end_heldenian_mode` is given the client loop's index. MaxMaps is 100 and MaxClients is 2000, so an index of 100 or more reads past the map list; a lower one clears the wrong map's flags or none. Inside, the function also returns at the first missing dynamic object, with the flag total already lowered.\n\n**Done when:** the end clears the flags of each Heldenian map by its map index, as 3.82's RemoveOccupyFlags(map), built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Edited 2026-11-30 (guard 13b21c4c, layered on 06e1e393), compared with 3.82 (g382.cpp:65411, 64606).** The end passes each Heldenian map's own index. `remove_occupy_flags` goes on past a missing object and zeroes the total and every tile's occupation, as 3.82. Beyond 3.82: it frees the flag and its dynamic object (only when that object still stands on the flag's tile), makes the tile walkable again (placing a flag blocked it) and clears the tile's flag index. The dead tile-owner branch is gone. Windows Debug only; not seen live (HH-0549).\n"
+  "body": "`remove_occupy_flags(x)` in `local_end_heldenian_mode` is given the client loop's index. MaxMaps is 100 and MaxClients is 2000, so an index of 100 or more reads past the map list; a lower one clears the wrong map's flags or none. Inside, the function also returns at the first missing dynamic object, with the flag total already lowered.\n\n**Done when:** the end clears the flags of each Heldenian map by its map index, as 3.82's RemoveOccupyFlags(map), built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Edited 2026-11-30 (guard 13b21c4c, layered on 06e1e393), compared with 3.82 (g382.cpp:65411, 64606).** The end passes each Heldenian map's own index. `remove_occupy_flags` goes on past a missing object and zeroes the total and every tile's occupation, as 3.82. Beyond 3.82: it frees the flag and its dynamic object (only when that object still stands on the flag's tile), makes the tile walkable again (placing a flag blocked it) and clears the tile's flag index. The dead tile-owner branch is gone. Windows Debug only; not seen live (HH-0549).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n"
 }

@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-01T00:06:28Z",
+  "updated": "2026-12-01T01:57:35Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d79d97f"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0502"
     ]
   },
-  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n",
+  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half; the client half lands with the client set. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "server",

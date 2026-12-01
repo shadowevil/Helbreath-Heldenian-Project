@@ -1,7 +1,7 @@
 {
   "id": "HH-0540",
   "summary": "Magic staff 732 and 738 get the Berserk wand's damage bonus",
-  "status": "blocked",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:24:36Z",
-  "updated": "2026-12-01T00:17:05Z",
+  "updated": "2026-12-01T01:57:42Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d79d97f"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0533"
     ]
   },
-  "body": "`combat_manager.cpp:362` gives 732 and 738 +20% damage and `:2373` +1; the comment calls them BerserkWand, but in the seed the Berserk wands are 861/862 and 3.82 names 861 so. Neither original has a 732 bonus by id (by reading, HH-0533 plan, 2026-11-30). 714, equal to 732 in every column, has none.\n\n**Done when:** what 2.20 and 3.82 give the Berserk wands is read, and the bonus sits on the items that have it there; the user is told before any item gets weaker; both platforms, reviewed.\n\nSource: HH-0533 plan, 2026-11-30.\n\n**For the user, 2026-11-30:** neither original gives 732/738 a bonus by id; 3.82 gives 861/862 (Berserk wands) +25% spell damage (+12.5% for some spells), no melee bonus. Remove ours from 732/738? Add 3.82 to 861/862 (new)? (pm)\n\n**User, 2026-11-30 (d-118):** 861 and 862 give +25% on all spells. 732/738: the user wants to see them first; picture sent (pm).\n\n**User, 2026-11-30 (d-122):** 732 loses its (W) and its +1 melee; 714 is removed (becomes 732 in player bags). 738 not yet decided (pm).\n\n**User, 2026-11-30 (d-122):** 738 also loses its +1 melee; its mana save goes from 28 to 30 (item_effect_value4 of 738 in items.data.sql). Waits on HH-0451's combat_manager.cpp. Still open: whether 732 and 738 keep their +20% spell damage (unchanged until said), and whether 732 takes over 714's +11 upgrade to 738 (pm).\n\n**User, 2026-11-30 (d-122):** +20% of 732/738 stays; 732 takes over 714's upgrade to 738 at +11.\n"
+  "body": "`combat_manager.cpp:362` gives 732 and 738 +20% damage and `:2373` +1; the comment calls them BerserkWand, but in the seed the Berserk wands are 861/862 and 3.82 names 861 so. Neither original has a 732 bonus by id (by reading, HH-0533 plan, 2026-11-30). 714, equal to 732 in every column, has none.\n\n**Done when:** what 2.20 and 3.82 give the Berserk wands is read, and the bonus sits on the items that have it there; the user is told before any item gets weaker; both platforms, reviewed.\n\nSource: HH-0533 plan, 2026-11-30.\n\n**For the user, 2026-11-30:** neither original gives 732/738 a bonus by id; 3.82 gives 861/862 (Berserk wands) +25% spell damage (+12.5% for some spells), no melee bonus. Remove ours from 732/738? Add 3.82 to 861/862 (new)? (pm)\n\n**User, 2026-11-30 (d-118):** 861 and 862 give +25% on all spells. 732/738: the user wants to see them first; picture sent (pm).\n\n**User, 2026-11-30 (d-122):** 732 loses its (W) and its +1 melee; 714 is removed (becomes 732 in player bags). 738 not yet decided (pm).\n\n**User, 2026-11-30 (d-122):** 738 also loses its +1 melee; its mana save goes from 28 to 30 (item_effect_value4 of 738 in items.data.sql). Waits on HH-0451's combat_manager.cpp. Still open: whether 732 and 738 keep their +20% spell damage (unchanged until said), and whether 732 takes over 714's +11 upgrade to 738 (pm).\n\n**User, 2026-11-30 (d-122):** +20% of 732/738 stays; 732 takes over 714's upgrade to 738 at +11.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n"
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0492",
   "summary": "Teleport map lookup compares 10 bytes of a shorter name",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:58:54Z",
-  "updated": "2026-12-01T00:06:28Z",
+  "updated": "2026-12-01T01:57:36Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d79d97f"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -21,7 +23,7 @@
       "HH-0332"
     ]
   },
-  "body": "From the HH-0424 review (by reading, 2026-11-30; older than it): find_destination_map in server_command.cpp memcmps dest_map for 10 bytes, past the end of 'aresden', 'elvine' (client_common_handler.cpp:283, 285) and a tester's text (331). What follows the terminator can make the match fail. The function's summary says 'starts with', which it does not do.\n\n**Done when:** names are compared as strings (d-089), other memcmp name compares of the server are swept, built on both platforms, reviewed.\n",
+  "body": "From the HH-0424 review (by reading, 2026-11-30; older than it): find_destination_map in server_command.cpp memcmps dest_map for 10 bytes, past the end of 'aresden', 'elvine' (client_common_handler.cpp:283, 285) and a tester's text (331). What follows the terminator can make the match fail. The function's summary says 'starts with', which it does not do.\n\n**Done when:** names are compared as strings (d-089), other memcmp name compares of the server are swept, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "server",
