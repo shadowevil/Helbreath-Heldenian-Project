@@ -15,6 +15,7 @@
 - d-127 An overloaded player may sell and trade items away. Before changing a load test.
 - d-129 3.82's four magic gems (1081-1084) are added. Before changing gems or crafting recipes 22-25.
 - d-131 An item whose use would do nothing stays in the bag. Before changing item consumption.
+- d-132 LLF is dropped. Before changing 290, 291, 292 or level requirements.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -98,3 +99,11 @@
 - Date: 2026-11-30.
 - Quote: asked whether an item should stay when using it would do nothing (a potion at full, a manual or scroll with no effect, a dye of the same colour): "Yes".
 - Recorded in: HH-0511.
+
+## d-132 LLF is dropped
+
+- Date: 2026-11-30.
+- Quote: "Honestly I would drop LLF all together unless it is it's only item of it - then just drop the name and based on other item stats give it a level".
+- Decided: no item is "(LLF)" or free of a level because of it. An LLF item with a normal version becomes the normal version; one without loses the tag and gets a level from its relatives. Replaces "the three (LLF) names stay and Flameberge (LLF) is its own item" under d-117.
+- PM's reading: 292 Golden Axe (LLF) is removed and becomes 74 Golden Axe (level 60); 291 becomes "Magic Wand (MS30)", level 60 (MS10 40, MS20 50); 290 becomes a Flameberge with +3, level 80 (+1 60, +2 70).
+- Recorded in: HH-0550.
