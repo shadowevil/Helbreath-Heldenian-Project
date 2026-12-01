@@ -769,3 +769,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: every random roll is even on Windows and Linux and cannot be foretold from earlier rolls, so upgrade, drop, attribute and hit location chances are the stated ones; a random-waypoint NPC with one waypoint stays on it (HH-0588).
 - Server: a character save writes only the bag, bank, position, equip, magic and skill rows that changed, instead of deleting and inserting all of them (HH-0554).
 - Server: the rows a session remembers are trusted only while nothing else has written to `player.db`. The last save of a session always compares with the database and logs a warning if it had to repair something; statements on the player connection are kept prepared (HH-0554).
+- **HH-0609:** the font licences are in `licensing/` in the client folder instead of `fonts/`.
