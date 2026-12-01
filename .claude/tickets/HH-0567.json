@@ -1,0 +1,21 @@
+{
+  "id": "HH-0567",
+  "summary": "Crafting recipes 22-25 name four items the game does not have",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-01T03:31:23Z",
+  "updated": "2026-12-01T03:31:23Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The server logs at boot that crafting recipes 22-25 name MagicDiamond, MagicRuby, MagicEmerald and MagicSapphire, which match no item: 3.82 items 1081-1084 (item2_382.cfg:811-814) that our table never had. Each recipe also lists the same Ware twice, which the server merges, so it could not match anyway. A craft is refused with a warning; nothing is lost. By reading, 2026-11-30.\n\nFor the user (d-055, a new 3.82 feature): leave for the crafting overhaul (d-086), remove the four rows, or add the four items.\n\n**Done when:** the user ruled and the boot log is clean.\n\nSource: HH-0533 work, server log 2026-11-30.\n"
+}
