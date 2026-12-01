@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T12:37:22Z",
-  "updated": "2026-12-01T12:37:22Z",
+  "updated": "2026-12-01T12:39:29Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0592"
     ]
   },
-  "body": "Two differences from 3.82 (by reading, HH-0592): (1) taking a weapon off resets the combo count and the weapon skill to open hand in 3.82 for both weapon kinds; ours does neither on release, so bare-hand blows can use the old weapon skill (2.20 does not reset either, d-055 points to 3.82). (2) An angelic STR pendant put on or taken off does not update the swing delay of the weapon worn.\n\n**Done when:** both compared line by line with 3.82 and fixed or ruled on; tested; reviewed. Lands after HH-0592.\n\nSource: HH-0592 report, 2026-12-01.\n"
+  "body": "Two differences from 3.82 (by reading, HH-0592): (1) taking a weapon off resets the combo count and the weapon skill to open hand in 3.82 for both weapon kinds; ours does neither on release, so bare-hand blows can use the old weapon skill (2.20 does not reset either, d-055 points to 3.82). (2) An angelic STR pendant put on or taken off does not update the swing delay of the weapon worn.\n\n**Done when:** both compared line by line with 3.82 and fixed or ruled on; tested; reviewed. Lands after HH-0592.\n\nSource: HH-0592 report, 2026-12-01.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-01T12:39:29Z",
+      "body": "HH-0592 review, 2026-12-01, to cover here too: the delay is also not updated by the 10 s requirement timer taking off a pendant, nor at login when the pendant sits after the weapon in the bag; the requirement test is a single pass, so an item that relied on a pendant taken off stays up to 10 s; a pendant wearer sees \"Your stat has been changed.\" twice."
+    }
+  ]
 }
