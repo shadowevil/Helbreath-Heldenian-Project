@@ -12,6 +12,7 @@
 - d-118 Berserk wands 861 and 862: +25% spell damage on every spell. Before changing a wand's damage.
 - d-122 Dark Mage Magic Staff: one item (732, no W), 714 removed, weapons have no gender. Before adding a gendered weapon.
 - d-123 Angelic pendant upgrades are built with 3.82's costs. Before changing pendant upgrades.
+- d-127 An overloaded player may sell and trade items away. Before changing a load test.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -71,3 +72,11 @@
 - Date: 2026-11-30.
 - Quote: asked whether to build them now with 3.82's costs (2 to 20 points a step): "Sure". Before: "I think 2-20 points a step sounds more reasonable to me."
 - Recorded in: HH-0530.
+
+## d-127 Overloaded players may sell and trade items away
+
+- Date: 2026-11-30.
+- Quote: asked "Let overloaded players sell and trade items away?" (recommended: allow a sale or trade that makes the player lighter): "Yes, allow it".
+- Added 2026-11-30: "They can trade away but cannot receive more items".
+- Decided: an overloaded player may sell, when the sale makes them lighter, and may give in a trade, but receives nothing in it.
+- Recorded in: HH-0564.
