@@ -1,7 +1,7 @@
 {
   "id": "HH-0582",
   "summary": "A dynamic object refused for lack of a slot leaves its tile blocked",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:39:58Z",
-  "updated": "2026-12-01T07:31:00Z",
+  "updated": "2026-12-01T07:31:03Z",
   "links": {
     "commits": [
       "23211b8d"
@@ -31,7 +31,7 @@
     {
       "id": "G1",
       "title": "Restore the tile",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -50,16 +50,16 @@
         {
           "id": "S3",
           "title": "Build on Windows and Linux",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T07:18:39Z",
-          "done": null
+          "done": "2026-12-01T07:31:03Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T07:31:03Z",
+          "done": "2026-12-01T07:31:03Z"
         }
       ]
     }
