@@ -70,4 +70,5 @@
 - Added 2026-12-01: "Then we should put all UI into it's own user_interface folder but each frame should be it's own file, while sliced or put together in post frames stay together on the same sheet". Decided: a `user_interface` category, one file per frame; frames that are sliced or put together stay on one sheet.
 - Added 2026-12-01, on panel_kit.png: "These should probably be split up as well"; on the map kit: "Same thing with the map_kit and we should place each of the map folders in a deeper folder named appropriately but only the png files with a manifest". Decided: both kits are split, the map pictures in one folder with one manifest.
 - Added 2026-12-01: "We should also probably start the process of adopting the new HD remakes".
+- Added 2026-12-01: "The screens with buttons should probably move into small_buttons or a more universal button system". On the main menu's Log In, New Account and Exit label pictures: "The text here is no longer used - so we can discard that entirely".
 - Recorded in: the asset layout ticket.
