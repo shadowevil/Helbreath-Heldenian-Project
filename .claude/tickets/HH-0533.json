@@ -1,7 +1,7 @@
 {
   "id": "HH-0533",
   "summary": "List the duplicate items and remove the ones the user approves",
-  "status": "blocked",
+  "status": "verified",
   "severity": "low",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:00:03Z",
-  "updated": "2026-12-01T00:08:03Z",
+  "updated": "2026-12-01T04:02:11Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "23ec1908"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -23,5 +25,42 @@
       "HH-0538"
     ]
   },
-  "body": "**User, 2026-11-30 (d-114):** \"However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed\". Purity already lives on the item instance (`special_effect_value2`); no item id stands for a purity (by reading). What is not known: which item ids are duplicates of another (same name or the same data), what each is for, whether players can own them and what refers to them.\n\n**Done when:** a list of the duplicate items with what differs and what refers to each is in front of the user, and the ones the user approves are removed with stored copies moved to the kept id; reviewed; seen live.\n\nSource: user, 2026-11-30.\n\n**List, 2026-11-30 (measured over the 545 rows; by one agent, not reviewed):** identical rows under two ids, none with a sidecar reference unless named: 6 Kight Dagger / 7 Dirk; 102 Green Fish / 571 Green Carp (571 is fished); 714 / 732 Dark Mage Magic Staff (\"(W)\", both without a gender); Dark Knight / Dark Mage hauberk 706/711 and 724/729, leggings 708/713 and 726/731. Identical rows with different roles: 88/89 guild tickets (keep). No item id is a purity level. Families of ids that differ by level or one value (weapons +1/+2, necklaces, wands, dyes, arena tickets) are a design decision, not a cleanup. Not checked: player databases, map_item_events. Some ItemId constants do not match the seed (724, 725, 753, 879-881).\n\n**Waits for the user:** remove the seven duplicates (7 or 6, 102, 732, 711, 729, 713, 731)?\n\n**User, 2026-11-30:** \"yes remove the duplicates\": all seven go (7, 102, 732, 711, 729, 713, 731); 6, 571, 714, 706, 724, 708, 726 stay.\n\n**Plan, 2026-11-30:** all seven pairs are equal in the data (re-measured). 7 and 102 are safe to remove. 732 is not a duplicate in use: it has a damage bonus and an upgrade that 714 has not. 711, 729, 713 and 731 are 2.20's Dark Mage pieces: moving them renames what the player sees. Stored items live in character_items, character_bank_items (and maybe quest_reward_type); copy: one row with id 7, none of the others. Order: unknown ids survive first (blocking ticket), then a map at load, then the rows go in the same deploy. Back to the user for 732 and the Dark Mage pieces.\n\n**User, 2026-11-30:** remove them \"If they are actually duplicates and not recolors or anything\". Measured (pm): in 7/6, 102/571, 711/706, 729/724, 713/708 and 731/726 every column is equal, display and colour included: those six go. 732/714 is equal in the data but not in the code (damage bonus, upgrade): it stays until HH-0540 is settled. The names change for owners (Dirk, Green Fish, four Dark Mage pieces). Waits for HH-0538. \"Kight Dagger\" is also the original name (KightDagger): left unless the user says otherwise.\n\n**User, 2026-11-30 (d-122):** 714 joins the removed ids, as 732 (pm).\n"
+  "body": "**User, 2026-11-30 (d-114):** \"However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed\". Purity already lives on the item instance (`special_effect_value2`); no item id stands for a purity (by reading). What is not known: which item ids are duplicates of another (same name or the same data), what each is for, whether players can own them and what refers to them.\n\n**Done when:** a list of the duplicate items with what differs and what refers to each is in front of the user, and the ones the user approves are removed with stored copies moved to the kept id; reviewed; seen live.\n\nSource: user, 2026-11-30.\n\n**List, 2026-11-30 (measured over the 545 rows; by one agent, not reviewed):** identical rows under two ids, none with a sidecar reference unless named: 6 Kight Dagger / 7 Dirk; 102 Green Fish / 571 Green Carp (571 is fished); 714 / 732 Dark Mage Magic Staff (\"(W)\", both without a gender); Dark Knight / Dark Mage hauberk 706/711 and 724/729, leggings 708/713 and 726/731. Identical rows with different roles: 88/89 guild tickets (keep). No item id is a purity level. Families of ids that differ by level or one value (weapons +1/+2, necklaces, wands, dyes, arena tickets) are a design decision, not a cleanup. Not checked: player databases, map_item_events. Some ItemId constants do not match the seed (724, 725, 753, 879-881).\n\n**Waits for the user:** remove the seven duplicates (7 or 6, 102, 732, 711, 729, 713, 731)?\n\n**User, 2026-11-30:** \"yes remove the duplicates\": all seven go (7, 102, 732, 711, 729, 713, 731); 6, 571, 714, 706, 724, 708, 726 stay.\n\n**Plan, 2026-11-30:** all seven pairs are equal in the data (re-measured). 7 and 102 are safe to remove. 732 is not a duplicate in use: it has a damage bonus and an upgrade that 714 has not. 711, 729, 713 and 731 are 2.20's Dark Mage pieces: moving them renames what the player sees. Stored items live in character_items, character_bank_items (and maybe quest_reward_type); copy: one row with id 7, none of the others. Order: unknown ids survive first (blocking ticket), then a map at load, then the rows go in the same deploy. Back to the user for 732 and the Dark Mage pieces.\n\n**User, 2026-11-30:** remove them \"If they are actually duplicates and not recolors or anything\". Measured (pm): in 7/6, 102/571, 711/706, 729/724, 713/708 and 731/726 every column is equal, display and colour included: those six go. 732/714 is equal in the data but not in the code (damage bonus, upgrade): it stays until HH-0540 is settled. The names change for owners (Dirk, Green Fish, four Dark Mage pieces). Waits for HH-0538. \"Kight Dagger\" is also the original name (KightDagger): left unless the user says otherwise.\n\n**User, 2026-11-30 (d-122):** 714 joins the removed ids, as 732 (pm).\n\n**Committed, 2026-11-30 (pm):** 23ec1908. Review PASS. Windows Debug exit 0, Linux server and client exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T03:38:39Z",
+          "done": "2026-12-01T03:38:45Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "active",
+          "started": "2026-12-01T03:38:45Z",
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

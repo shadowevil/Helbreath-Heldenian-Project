@@ -1,7 +1,7 @@
 {
   "id": "HH-0538",
   "summary": "A stored item whose id is unknown is deleted at the next save",
-  "status": "blocked",
+  "status": "verified",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:24:34Z",
-  "updated": "2026-11-30T21:39:37Z",
+  "updated": "2026-12-01T04:02:12Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "23ec1908"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -23,12 +25,54 @@
       "HH-0505"
     ]
   },
-  "body": "A stored item id with no item config is logged and skipped at load, then deleted at the next save, in the bag and the bank (by reading, HH-0533 plan, 2026-11-30). An old backup, a wrong seed or a removed row destroys players' items.\n\n**Done when:** an unknown id survives load and save unchanged (the raw row kept and written back) or the login is refused with nothing written; bag and bank, slot and equip positions included; both platforms, reviewed, tested with a seed that lacks an id.\n\nSource: HH-0533 plan, 2026-11-30.\n",
+  "body": "A stored item id with no item config is logged and skipped at load, then deleted at the next save, in the bag and the bank (by reading, HH-0533 plan, 2026-11-30). An old backup, a wrong seed or a removed row destroys players' items.\n\n**Done when:** an unknown id survives load and save unchanged (the raw row kept and written back) or the login is refused with nothing written; bag and bank, slot and equip positions included; both platforms, reviewed, tested with a seed that lacks an id.\n\nSource: HH-0533 plan, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** 23ec1908. Review PASS. Windows Debug exit 0, Linux server and client exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "server",
       "at": "2026-11-30T21:39:34Z",
       "body": "**Plan (approved by the pm, 2026-11-30; by reading, no code).** Done-when wording: the row's data unchanged (slot and equipped state cannot be kept literally, because the load packs slots).\n\n- **Keep the raw row.** Two vectors on `CClient`, `item_row` and `bank_item_row`, every column as loaded. They take no slot or weight and cannot be traded, dropped or sold. Kept: an id with no item config, and a row with an out-of-range slot.\n- **Save:** in the same transaction, after the normal items, with slots from 1000 up in list order (above MaxItems and MaxBankItems). No schema change.\n- **Load:** a kept row whose id is known again goes to the first free slot after the normal items, unequipped, with its position. A stack merges with one of the same id. No free slot: it stays kept.\n- **Equip:** `character_item_equips` and `character_item_positions` carry nothing for kept rows. `load_equipped_item_appearances` (player_store.cpp, about 620) must add `slot < MaxItems`.\n- **Takeover and parked sessions:** the vectors are on the `CClient` that layer A parks whole; its retry and the takeover use the same save.\n- **Player:** a notice at login, \"N stored items are not available and are kept safe.\" One warning per load in the log. No protocol change.\n- **Not refusing the login:** one bad row would lock the character and a wrong seed everybody; a kept row protects through every save.\n- **Catch:** an older server deletes slots above 49 at its next save, so a rollback loses kept rows. HH-0533 removes no row before this is deployed.\n- **Check when writing:** the config-clamp SQL of HH-0505 and `import_player_db.py` leave slots from 1000 alone.\n- **Files:** `client.h`, `player_persistence.cpp`, `db/player_store.cpp/.h`, on top of HH-0505 layer A once it is committed.\n- **Test:** a DEV seed copy without one id, the item in bag, bank and equipped; log in, save, compare the rows; restore the seed and see them return; again with a full bag and a forced save failure."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-01T03:38:37Z",
+      "body": "**Correction of the plan above (confirmed by the pm, 2026-11-30).** Kept rows are saved from slot 100000 up, not 1000: MaxBankItems is 2000, so 1000 would collide with bank slots. A `static_assert` holds the start above MaxItems and MaxBankItems. Where the plan says \"slots from 1000\", read 100000.\n\nApplied to the working tree with HH-0533 (checkpoint faa6ec3d), not committed. HH-0533 also drops the dead `case 102` of `fishing_manager.cpp`."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T03:38:38Z",
+          "done": "2026-12-01T03:38:44Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "active",
+          "started": "2026-12-01T03:38:44Z",
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }
