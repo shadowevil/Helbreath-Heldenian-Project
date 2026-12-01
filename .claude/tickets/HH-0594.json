@@ -1,7 +1,7 @@
 {
   "id": "HH-0594",
   "summary": "Taking a weapon off keeps the old weapon skill, and a pendant keeps the old swing delay",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T12:37:22Z",
-  "updated": "2026-12-01T12:39:35Z",
+  "updated": "2026-12-01T12:53:54Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0592"
     ]
   },
-  "body": "Two differences from 3.82 (by reading, HH-0592): (1) taking a weapon off resets the combo count and the weapon skill to open hand in 3.82 for both weapon kinds; ours does neither on release, so bare-hand blows can use the old weapon skill (2.20 does not reset either, d-055 points to 3.82). (2) An angelic STR pendant put on or taken off does not update the swing delay of the weapon worn.\n\n**Done when:** both compared line by line with 3.82 and fixed or ruled on; tested; reviewed. Lands after HH-0592.\n\nSource: HH-0592 report, 2026-12-01.\n",
+  "body": "Two differences from 3.82 (by reading, HH-0592): (1) taking a weapon off resets the combo count and the weapon skill to open hand in 3.82 for both weapon kinds; ours does neither on release, so bare-hand blows can use the old weapon skill (2.20 does not reset either, d-055 points to 3.82). (2) An angelic STR pendant put on or taken off does not update the swing delay of the weapon worn.\n\n**Done when:** both compared line by line with 3.82 and fixed or ruled on; tested; reviewed. Lands after HH-0592.\n\nSource: HH-0592 report, 2026-12-01.\n\n**2026-12-01:** staged (5ee488ae) on HH-0592: weapon off resets combo and skill, one stat message by 3.82's rule; 362 checks, 53 of 53 mutants. Waits for the user on the bow: with the patch a bow put on after a sword counts as open hand (as 3.82 and as after a login today), where until now it kept the sword's skill; 2.20 sets skill 6 for a bow at equip. Also for the user: a pendant's strength on the worn weapon's swing delay, and repeating the requirement test (neither is in 3.82).\n",
   "comments": [
     {
       "author": "pm",
@@ -37,9 +37,9 @@
         {
           "id": "S1",
           "title": "Compare and implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T12:39:35Z",
-          "done": null
+          "done": "2026-12-01T12:53:54Z"
         },
         {
           "id": "S2",
