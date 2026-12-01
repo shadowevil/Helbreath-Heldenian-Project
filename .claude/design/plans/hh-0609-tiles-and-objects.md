@@ -1,6 +1,6 @@
 # HH-0609: map tiles and objects as sheets
 
-*Cohesive; one topic of `hh-0609-asset-layout.md`. Draft 3, 2026-12-01, after the user's rulings (d-141). The trial tree is `staged/client/sprites_trial/` (untracked; the client does not read it).*
+*Cohesive; one topic of `hh-0609-asset-layout.md`. Draft 3, 2026-12-01, after the user's rulings (d-141). The trial tree is `staged/client/data_trial/` (untracked; the client does not read it).*
 
 ## Contents
 
@@ -23,7 +23,7 @@
 ## The trial tree
 
 ```
-sprites_trial/
+data_trial/
   manifest.json                          master: pack, sub-manifest, hash
   world/manifest.json                    files, sizes, hashes of the three parts
   world/tiles/    tile.json   tiles_00..10.png          36,210 tiles, 75.0 MB, 11 sheets of 2048x2048 (the last one short)
