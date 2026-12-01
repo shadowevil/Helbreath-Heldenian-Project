@@ -740,3 +740,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: a sale's quote and confirm share one price and one set of refusals, and a sale whose gold has no place is refused instead of dropping it (HH-0568).
 - Items: the four magic gems of 3.82 (Magic Diamond, Ruby, Emerald, Sapphire), crafted by recipes 22-25; each gem's tooltip and the crafting window state its effect with the real numbers, and a gem starts at full durability (HH-0567, d-129).
 - Crafting refuses an upgraded ingredient before anything is used up, as 3.82.
+- Heldenian: contribution from 3.82's sources (a summon's kill, the war scroll, the winning flag), only in a running war; the Summon spell is refused on Heldenian maps and a flag costs 10 EK, as 3.82; a flag that cannot be placed is refused and kept (HH-0509).
+- Server: a flag or mineral refused for lack of an object slot no longer leaves its tile blocked (HH-0582).

@@ -1003,6 +1003,8 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
 
     award_kill_experience(entity_handle, attacker_h, attacker_type);
 
+    hb::server::war::credit_summon_kill(*m_game, attacker_h, attacker_type, map_index, hb::server::war::npc_hit_dice(*entity));
+
     if (m_game->m_is_crusade_mode) apply_crusade_contribution(entity_handle, attacker_h, attacker_type);
 
     if (entity->m_special_ability == 7) {

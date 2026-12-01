@@ -38,6 +38,7 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 
 	short pre_type;
 	uint32_t time, register_time;
+	bool blocks_tile = false;
 
 	if (m_game->m_map_list[map_index]->get_dynamic_object(sX, sY, &pre_type, &register_time) == false) return 0;
 	if (pre_type != 0) return 0;
@@ -70,7 +71,7 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 	case dynamic_object::Mineral2:
 		if (m_game->m_map_list[map_index]->get_moveable(sX, sY) == false)
 			return 0;
-		m_game->m_map_list[map_index]->set_temp_move_allowed_flag(sX, sY, false);
+		blocks_tile = true;
 		break;
 
 	}
@@ -82,6 +83,8 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 			if (last_time != 0)
 				last_time += (hb::server::random_util::dice(1, 4) * 1000);
 
+			// Only an object that is made closes its tile (HH-0582)
+			if (blocks_tile) m_game->m_map_list[map_index]->set_temp_move_allowed_flag(sX, sY, false);
 			m_dynamic_object_list[i] = new class CDynamicObject(owner, owner_type, type, map_index, sX, sY, time, last_time, v1);
 			m_game->m_map_list[map_index]->set_dynamic_object(i, type, sX, sY, time);
 			hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Confirm, map_index, sX, sY, type, i);

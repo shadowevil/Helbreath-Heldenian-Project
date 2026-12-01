@@ -145,6 +145,93 @@ int heldenian_start_points(const CGame& game, int charisma)
 	return std::min(10000 + charisma * 100, game.m_max_summon_points);
 }
 
+bool is_heldenian_battle(const CGame& game, int map_index)
+{
+	return game.m_is_heldenian_mode && game.m_heldenian_initiated && (map_index >= 0) && (map_index < MaxMaps)
+		&& (game.m_map_list[map_index] != nullptr) && game.m_map_list[map_index]->m_is_heldenian_map;
+}
+
+int npc_hit_dice(const CNpc& npc)
+{
+	constexpr int most_hp_of_five_dice = 25;
+	return (npc.m_hp_max <= most_hp_of_five_dice) ? npc.m_hp_max / 5 : npc.m_hp_max / 6;
+}
+
+void credit_summon_kill(CGame& game, short attacker_h, char attacker_type, int map_index, int contribution)
+{
+	if (!is_heldenian_battle(game, map_index)) return;
+	if ((attacker_type != hb::shared::owner_class::Npc) || (attacker_h <= 0) || (attacker_h >= MaxNpcs)) return;
+
+	const CNpc* summon = game.m_npc_list[attacker_h];
+	if ((summon == nullptr) || summon->m_is_killed || !summon->m_is_summoned) return;
+	if (summon->m_follow_owner_type != hb::shared::owner_class::Player) return;
+
+	const int owner_h = summon->m_follow_owner_index;
+	if ((owner_h <= 0) || (owner_h >= MaxClients)) return;
+	CClient* owner = game.m_client_list[owner_h];
+	if ((owner == nullptr) || owner->m_is_killed) return;
+	owner->m_war_contribution += contribution;
+}
+
+bool is_current_war_scroll(const CGame& game, int client_h, const CItem& scroll)
+{
+	const CClient& client = *game.m_client_list[client_h];
+	if (!is_heldenian_battle(game, client.m_map_index) || (client.m_map_index == game.m_godh_map_index)) return false;
+	if (scroll.get_touch_effect_type() != hb::shared::item::TouchEffectType::UniqueOwner) return false;
+
+	const auto& instance = scroll.m_instance;
+	if ((instance.touch_effect_value1 != client.m_char_id_num1) || (instance.touch_effect_value2 != client.m_char_id_num2)
+		|| (instance.touch_effect_value3 != client.m_char_id_num3)) return false;
+
+	const uint32_t war_id = static_cast<uint16_t>(instance.special_effect_value1)
+		| (static_cast<uint32_t>(static_cast<uint16_t>(instance.special_effect_value2)) << 16);
+	return (game.m_heldenian_guid != 0) && (war_id == game.m_heldenian_guid);
+}
+
+void credit_war_scroll(CGame& game, int client_h, const CItem& scroll)
+{
+	constexpr int scroll_contribution = 300;
+	if (!is_current_war_scroll(game, client_h, scroll)) return;
+	CClient& client = *game.m_client_list[client_h];
+	client.m_war_contribution = std::min(client.m_war_contribution + scroll_contribution, game.m_max_war_contribution);
+}
+
+void credit_flag(CGame& game, int client_h, int map_index, int flag_kills)
+{
+	constexpr int contribution_per_kill = 100;
+	if ((client_h <= 0) || (client_h >= MaxClients) || (game.m_client_list[client_h] == nullptr)) return;
+	if (!is_heldenian_battle(game, map_index)) return;
+
+	const std::string_view field = (game.m_heldenian_mode_type == 1) ? "btfield" : "hrampart";
+	if (std::string_view(game.m_map_list[map_index]->m_name) != field) return;
+	game.m_client_list[client_h]->m_war_contribution += flag_kills * contribution_per_kill;
+}
+
+int paid_heldenian_contribution(const CGame& game, int contribution)
+{
+	constexpr int most_paid = 100 * 1000;
+	return std::min({contribution, game.m_max_war_contribution, most_paid});
+}
+
+void drop_unowned_contribution(CClient& client)
+{
+	if ((client.m_crusade_guid == 0) && (client.m_heldenian_guid == 0)) client.m_war_contribution = 0;
+}
+
+void remove_flag_object(CGame& game, int map_index, int object_index, int x, int y)
+{
+	auto& objects = game.m_dynamic_object_manager->m_dynamic_object_list;
+	const CDynamicObject* object = objects[object_index];
+	if ((object == nullptr) || (object->m_map_index != map_index) || (object->m_x != x) || (object->m_y != y)) return;
+
+	hb::server::entity_stream::send_dynamic_object_event(game, MsgType::Reject, static_cast<char>(map_index),
+		object->m_x, object->m_y, object->m_type, static_cast<short>(object_index));
+	game.m_map_list[map_index]->set_dynamic_object(0, 0, object->m_x, object->m_y, GameClock::GetTimeMS());
+	game.m_map_list[map_index]->set_temp_move_allowed_flag(object->m_x, object->m_y, true);
+	delete object;
+	objects[object_index] = nullptr;
+}
+
 } // namespace
 
 void WarManager::crusade_war_starter()
@@ -205,6 +292,9 @@ void WarManager::local_start_crusade_mode(uint32_t crusade_guid)
 		if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
 			m_game->m_client_list[i]->m_crusade_duty = 0;
 			m_game->m_client_list[i]->m_construction_point = 0;
+			// An owed Heldenian reward is paid, and its contribution cleared, before the crusade takes it over
+			check_heldenian_result_calculation(i);
+			hb::server::war::drop_unowned_contribution(*m_game->m_client_list[i]);
 			m_game->m_client_list[i]->m_crusade_guid = m_game->m_crusade_guid;
 			hb::server::notify_sender::send_crusade_state(*m_game, i, m_game->m_is_crusade_mode, m_game->m_client_list[i]->m_crusade_duty);
 		}
@@ -1648,7 +1738,7 @@ void WarManager::check_heldenian_result_calculation(int client_h)
 	if ((client->m_war_contribution > 0) && (client->m_heldenian_guid == m_game->m_heldenian_guid)
 		&& hb::server::war::is_war_side(m_game->m_last_heldenian_winner))
 	{
-		int reward = std::min(client->m_war_contribution, m_game->m_max_war_contribution);
+		int reward = hb::server::war::paid_heldenian_contribution(*m_game, client->m_war_contribution);
 		reward += (client->m_level < 180) ? (200 - client->m_level) * 100 : 2000;
 		if (client->m_side == m_game->m_last_heldenian_winner) reward *= 3;
 		client->m_exp_stock += static_cast<uint32_t>(reward);
@@ -1667,23 +1757,12 @@ void WarManager::remove_occupy_flags(int map_index)
 	CMap* map = m_game->m_map_list[map_index];
 	if (map == nullptr) return;
 
-	auto& objects = m_game->m_dynamic_object_manager->m_dynamic_object_list;
 	for (int i = 1; i < smap::MaxOccupyFlag; i++)
 	{
 		const COccupyFlag* flag = map->m_occupy_flag[i];
 		if (flag == nullptr) continue;
 
-		const int object_index = flag->m_dynamic_object_index;
-		const CDynamicObject* object = objects[object_index];
-		if ((object != nullptr) && (object->m_map_index == map_index) && (object->m_x == flag->m_x) && (object->m_y == flag->m_y))
-		{
-			hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Reject, static_cast<char>(map_index),
-				object->m_x, object->m_y, object->m_type, static_cast<short>(object_index));
-			map->set_dynamic_object(0, 0, object->m_x, object->m_y, GameClock::GetTimeMS());
-			map->set_temp_move_allowed_flag(object->m_x, object->m_y, true);
-			delete object;
-			objects[object_index] = nullptr;
-		}
+		hb::server::war::remove_flag_object(*m_game, map_index, flag->m_dynamic_object_index, flag->m_x, flag->m_y);
 		delete flag;
 		map->m_occupy_flag[i] = nullptr;
 	}
@@ -1910,6 +1989,7 @@ void WarManager::get_occupy_flag_handler(int client_h)
 	int   num, ret, erase_req, ek_num;
 	char item_name[hb::shared::limits::ItemNameLen];
 	CItem* item;
+	constexpr int most_flag_kills = 10;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_enemy_kill_count < 3) return;
@@ -1933,9 +2013,9 @@ void WarManager::get_occupy_flag_handler(int client_h)
 			if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req)) {
 				if (m_game->m_client_list[client_h]->m_cur_weight_load < 0) m_game->m_client_list[client_h]->m_cur_weight_load = 0;
 
-				if (m_game->m_client_list[client_h]->m_enemy_kill_count > 12) {
-					ek_num = 12;
-					m_game->m_client_list[client_h]->m_enemy_kill_count -= 12;
+				if (m_game->m_client_list[client_h]->m_enemy_kill_count > most_flag_kills) {
+					ek_num = most_flag_kills;
+					m_game->m_client_list[client_h]->m_enemy_kill_count -= most_flag_kills;
 				}
 				else {
 					ek_num = m_game->m_client_list[client_h]->m_enemy_kill_count;
@@ -2069,12 +2149,14 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 	case 2:	dynamic_object_index = m_game->m_dynamic_object_manager->add_dynamic_object_list(0, 0, dynamic_object::ElvineFlag1, map_index, dX, dY, 0, 0);	break;
 	default: dynamic_object_index = 0;
 	}
+	if (dynamic_object_index == 0) return false; // no object, no flag (3.82)
 
+	const int flag_kills = ek_num;
 	ek_num = 1;
 	index = m_game->m_map_list[map_index]->register_occupy_flag(dX, dY, side, ek_num, dynamic_object_index);
 	if (index < 0) {
-		if (dynamic_object_index > 1000)
-			return true;
+		hb::server::war::remove_flag_object(*m_game, map_index, dynamic_object_index, dX, dY);
+		return false;
 	}
 
 	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
@@ -2107,6 +2189,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 			m_game->m_heldenian_victory_type = side;
 		}
 	}
+	hb::server::war::credit_flag(*m_game, client_h, map_index, flag_kills);
 	return true;
 }
 

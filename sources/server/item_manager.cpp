@@ -2063,6 +2063,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				break;
 
 			case 5:
+				hb::server::war::credit_war_scroll(*m_game, client_h, *m_game->m_client_list[client_h]->m_item_list[item_index]);
 				m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 31, true,
 					m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2);
 				break;
@@ -3276,7 +3277,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 	case ItemEffectType::OccupyFlag:
 		ret = m_game->m_war_manager->set_occupy_flag(m_game->m_client_list[client_h]->m_map_index, dX, dY,
 			m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1,
-			0, client_h);
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1, client_h);
 		if (ret) {
 			hb::server::player_progression::get_exp(*m_game, client_h, (hb::server::random_util::dice(m_game->m_client_list[client_h]->m_level, 10)));
 		}

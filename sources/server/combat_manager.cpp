@@ -224,6 +224,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 			m_game->m_heldenian_elvine_dead++;
 		}
 		m_game->m_war_manager->update_heldenian_status();
+		hb::server::war::credit_summon_kill(*m_game, attacker_h, attacker_type, m_game->m_client_list[client_h]->m_map_index, m_game->m_client_list[client_h]->m_level);
 	}
 
 	if (attacker_type == hb::shared::owner_class::Player) {

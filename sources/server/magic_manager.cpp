@@ -1960,11 +1960,13 @@ void MagicManager::player_magic_teleport(player_cast_context& c)
 	}
 }
 
-/// <summary>Summons a creature, picked from the summon thresholds, to follow the player on the target tile; refused in fight zones and when that player already has as many followers as magic skill / 20 allows.</summary>
+/// <summary>Summons a creature, picked from the summon thresholds, to follow the player on the target tile; refused in fight zones, as a spell on Heldenian maps, and when that player already has as many followers as magic skill / 20 allows.</summary>
 /// <tags>summon, follower, pet</tags>
 bool MagicManager::player_magic_summon(player_cast_context& c)
 {
 	{
+		// Only an item summons on a Heldenian map; the refused spell still costs its mana (3.82)
+		if (!c.item_effect && m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_is_heldenian_map) return true;
 		if (m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_is_fight_zone) return false;
 
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);

@@ -2,13 +2,44 @@
 #include <cstddef>
 #include <cstdint>
 
+class CClient;
 class CGame;
+class CItem;
+class CNpc;
 
 namespace hb::server::war
 {
 	/// <summary>The points a player starts a Heldenian with: 10000 + 100 per charisma, up to gameplay.max_summon_points (3.82's grant, d-102).</summary>
 	/// <tags>heldenian, summon points</tags>
 	int heldenian_start_points(const CGame& game, int charisma);
+	/// <summary>Whether a Heldenian is being fought on this map: the war runs and the map is one of its maps.</summary>
+	/// <tags>heldenian, map</tags>
+	bool is_heldenian_battle(const CGame& game, int map_index);
+	/// <summary>An NPC's hit dice, which 3.82 pays for its death. Ours keeps the HP range made from it: 2 to 5 times it up to 5 dice, then 5 times + 1 to 6 times.</summary>
+	/// <tags>npc, hit dice</tags>
+	int npc_hit_dice(const CNpc& npc);
+	/// <summary>Gives a kill in a Heldenian to the living player whose living summon made it (3.82).</summary>
+	/// <tags>heldenian, contribution, summon</tags>
+	void credit_summon_kill(CGame& game, short attacker_h, char attacker_type, int map_index, int contribution);
+	/// <summary>Whether the scroll is the player's own, made for the war that runs, and used where 3.82 allows it: on its maps except godh.</summary>
+	/// <tags>heldenian, scroll</tags>
+	/// <remarks>The war's id is in special effect values 1 (low half) and 2 (high half), as 3.82 stores it.</remarks>
+	bool is_current_war_scroll(const CGame& game, int client_h, const CItem& scroll);
+	/// <summary>Gives 300 contribution for a war summon scroll of the running Heldenian (3.82).</summary>
+	/// <tags>heldenian, contribution, scroll</tags>
+	void credit_war_scroll(CGame& game, int client_h, const CItem& scroll);
+	/// <summary>Gives 100 contribution per enemy kill held in a flag placed where 3.82 allows one: btfield in a type 1 war, hrampart in a type 2 war.</summary>
+	/// <tags>heldenian, contribution, flag</tags>
+	void credit_flag(CGame& game, int client_h, int map_index, int flag_kills);
+	/// <summary>The contribution a Heldenian pays for: at most 100000 (3.82), and no more than gameplay.max_war_contribution.</summary>
+	/// <tags>heldenian, reward</tags>
+	int paid_heldenian_contribution(const CGame& game, int contribution);
+	/// <summary>Drops contribution that belongs to no crusade, so a Heldenian's is never paid by a crusade.</summary>
+	/// <tags>heldenian, crusade, contribution</tags>
+	void drop_unowned_contribution(CClient& client);
+	/// <summary>Removes a flag's object from the map, when it still stands on that tile, and frees the tile for walking.</summary>
+	/// <tags>heldenian, flag, dynamic object</tags>
+	void remove_flag_object(CGame& game, int map_index, int object_index, int x, int y);
 }
 
 class WarManager

@@ -517,6 +517,7 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 
 	if (game.m_is_crusade_mode) {
 		if (game.m_client_list[client_h]->m_crusade_guid == 0) {
+			hb::server::war::drop_unowned_contribution(*game.m_client_list[client_h]);
 			game.m_client_list[client_h]->m_crusade_duty = 0;
 			game.m_client_list[client_h]->m_construction_point = 0;
 			game.m_client_list[client_h]->m_crusade_guid = game.m_crusade_guid;
@@ -558,6 +559,7 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 		game.m_client_list[client_h]->m_var = 0; // told of the end: check_crusade_result_calculation may pay him (3.82)
 	}
 	else {
+		hb::server::war::drop_unowned_contribution(*game.m_client_list[client_h]);
 		if (game.m_client_list[client_h]->m_crusade_guid == game.m_crusade_guid) {
 			if (game.m_client_list[client_h]->m_var == 1) {
 				hb::server::notify_sender::send_crusade_contribution(game, client_h, 0);
