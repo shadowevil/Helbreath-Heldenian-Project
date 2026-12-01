@@ -13,6 +13,7 @@
 - d-122 Dark Mage Magic Staff: one item (732, no W), 714 removed, weapons have no gender. Before adding a gendered weapon.
 - d-123 Angelic pendant upgrades are built with 3.82's costs. Before changing pendant upgrades.
 - d-127 An overloaded player may sell and trade items away. Before changing a load test.
+- d-129 3.82's four magic gems (1081-1084) are added. Before changing gems or crafting recipes 22-25.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -80,3 +81,10 @@
 - Added 2026-11-30: "They can trade away but cannot receive more items".
 - Decided: an overloaded player may sell, when the sale makes them lighter, and may give in a trade, but receives nothing in it.
 - Recorded in: HH-0564.
+
+## d-129 The four magic gems of 3.82 are added
+
+- Date: 2026-11-30.
+- Quote: asked what to do with crafting recipes 22-25, after being told what they make in 3.82: "Add the 4 gems".
+- Decided: Magic Diamond, Ruby, Emerald and Sapphire (3.82 items 1081-1084) exist and are crafted by recipes 22-25 as in 3.82. The rest of crafting stays deferred (d-086).
+- Recorded in: HH-0567.
