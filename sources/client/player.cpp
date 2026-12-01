@@ -1,6 +1,7 @@
 ﻿#include "player.h"
 #include "item/item.h"
 #include "game.h"
+#include "inventory_manager.h"
 #include "shared_calculations.h"
 
 CPlayer::CPlayer()
@@ -104,7 +105,11 @@ void CPlayer::reset()
     m_construct_loc_x = -1;
     m_construct_loc_y = -1;
 
-    for (auto& item : m_item_list) item.reset();
+    for (int slot = 0; slot < hb::shared::limits::MaxItems; slot++)
+    {
+        m_item_list[slot].reset();
+        inventory_manager::get().slot_changed(slot);
+    }
 
     for (auto& item : m_bank_list) item.reset();
 

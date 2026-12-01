@@ -1,6 +1,7 @@
 ﻿#include "game.h"
 #include "fixed_text.h"
 #include "floating_text_manager.h"
+#include "inventory_manager.h"
 #include "event_list_manager.h"
 #include "build_flags.h"
 #include "network_message_manager.h"
@@ -36,6 +37,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_hp = 0;
 		game->m_player->m_Controller.set_command(-1);
 		game->on_game()->release_item_use();
+		inventory_manager::get().release_all_replies();
 		hb::client::clear_skill_using_status(game);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;

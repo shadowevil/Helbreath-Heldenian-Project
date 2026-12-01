@@ -62,37 +62,18 @@ void DialogBox_ItemUpgrade::on_draw()
 
 int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
 {
-    int value = player().m_item_list[item_index]->m_instance.enchant_bonus;
-    value = value * (value + 6) / 8 + 2;
+    if (player().m_item_list[item_index] == nullptr) return 0;
 
-    CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
-    if (cfg && (cfg->get_equip_pos() >= EquipPos::LeftFinger)
-        && (cfg->get_item_type() == hb::shared::item::item_type::equipment))
-    {
-        short id = player().m_item_list[item_index]->m_id_num;
-        if (id == hb::shared::item::ItemId::AngelicPendantSTR || id == hb::shared::item::ItemId::AngelicPendantDEX ||
-            id == hb::shared::item::ItemId::AngelicPendantINT || id == hb::shared::item::ItemId::AngelicPendantMAG)
-        {
-            value = player().m_item_list[item_index]->m_instance.enchant_bonus;
-            switch (value) {
-            case 0: value = 10; break;
-            case 1: value = 11; break;
-            case 2: value = 13; break;
-            case 3: value = 16; break;
-            case 4: value = 20; break;
-            case 5: value = 25; break;
-            case 6: value = 31; break;
-            case 7: value = 38; break;
-            case 8: value = 46; break;
-            case 9: value = 55; break;
-            }
-        }
-    }
-    return value;
+    const int level = player().m_item_list[item_index]->m_instance.enchant_bonus;
+    if (hb::shared::item::is_angelic_pendant(player().m_item_list[item_index]->m_id_num))
+        return hb::shared::item::angelic_pendant_upgrade_cost(level);
+    return level * (level + 6) / 8 + 2;
 }
 
 void DialogBox_ItemUpgrade::draw_item_preview(int sX, int sY, int item_index)
 {
+    if (player().m_item_list[item_index] == nullptr) return;
+
     const uint8_t item_color = player().m_item_list[item_index]->m_instance.item_color;
     CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
     auto upg_draw = hb::client::get_item_draw(m_game, cfg, item_atlas::pack);
@@ -123,7 +104,7 @@ void DialogBox_ItemUpgrade::DrawMode1_GizonUpgrade(int sX, int sY)
     txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE11, m_game->on_game()->m_gizon_item_upgrade_left);
     put_aligned_string(sX + 24, sX + 248, sY + 100, txt, hb::client::dialog_text::role::value);
 
-    if (item_index != -1)
+    if ((item_index != -1) && (player().m_item_list[item_index] != nullptr))
     {
         int value = calculate_upgrade_cost(item_index);
 
@@ -160,6 +141,13 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     uint32_t time = m_game->m_cur_time;
     int item_index = m_selected_item_index;
+
+    if ((item_index != -1) && (player().m_item_list[item_index] == nullptr))
+    {
+        audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
+        m_mode = mode::item_lost;
+        return;
+    }
 
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 55 + 30 + 282 - 117 - 170, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE5, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 55 + 45 + 282 - 117 - 170, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE6, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
@@ -399,7 +387,7 @@ bool DialogBox_ItemUpgrade::on_click()
 
     switch (m_mode) {
     case mode::gizon_upgrade:
-        if ((item_index != -1) && (mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x)
+        if ((item_index != -1) && (player().m_item_list[item_index] != nullptr) && (mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x)
             && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
         {
             int value = calculate_upgrade_cost(item_index);

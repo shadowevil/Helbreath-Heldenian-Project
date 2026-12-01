@@ -14,6 +14,10 @@
 #include "screen_on_game.h"
 #include "audio_manager.h"
 #include "balance_constants.h"
+#include "dialog_box_exchange.h"
+#include "dialog_box_item_drop_amount.h"
+#include "dialog_box_npc_action_query.h"
+#include "dialog_box_sell_list.h"
 
 using namespace hb::shared::net;
 using hb::shared::item::EquipPos;
@@ -124,8 +128,9 @@ void inventory_manager::erase_item(int item_id)
 			m_game->m_item_order[i] = -1;
 		}
 	m_game->m_player->m_item_list[item_id].reset();
+	slot_changed(item_id);
 	m_game->m_is_item_equipped[item_id] = false;
-	unlock_item(item_id);
+	m_awaiting_reply[item_id] = false;
 }
 
 bool inventory_manager::check_item_operation_enabled(int item_id)
@@ -326,9 +331,57 @@ bool inventory_manager::try_lock_item(int slot)
 
 void inventory_manager::unlock_item(int slot)
 {
-	if (slot >= 0 && slot < hb::shared::limits::MaxItems)
+	if (slot >= 0 && slot < hb::shared::limits::MaxItems && !m_awaiting_reply[slot])
 		if (auto* item = m_game->m_player->m_item_list[slot].get())
 			item->m_locked = false;
+}
+
+void inventory_manager::unlock_unless_held(int slot)
+{
+	if (!is_held_by_dialog(slot)) unlock_item(slot);
+}
+
+void inventory_manager::lock_for_reply(int slot)
+{
+	if (slot < 0 || slot >= hb::shared::limits::MaxItems || !m_game->m_player->m_item_list[slot]) return;
+	m_awaiting_reply[slot] = true;
+	lock_item(slot);
+}
+
+void inventory_manager::release_reply(int slot)
+{
+	if (slot < 0 || slot >= hb::shared::limits::MaxItems) return;
+	m_awaiting_reply[slot] = false;
+	unlock_unless_held(slot);
+}
+
+void inventory_manager::release_all_replies()
+{
+	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		if (m_awaiting_reply[i]) release_reply(i);
+}
+
+bool inventory_manager::is_held_by_dialog(int slot) const
+{
+	auto& dialogs = m_game->get_dialog_box_manager();
+
+	const auto* amount = dialogs.get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
+	if (amount->is_enabled() && amount->m_item_index == slot) return true;
+
+	using npc_mode = DialogBox_NpcActionQuery::mode;
+	const auto* npc = dialogs.get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
+	const bool about_item = npc->m_mode == npc_mode::give_to_player || npc->m_mode == npc_mode::sell_to_shop
+		|| npc->m_mode == npc_mode::deposit_to_warehouse;
+	if (npc->is_enabled() && about_item && npc->m_item_index == slot) return true;
+
+	const auto* sell = dialogs.get_dialog_as<DialogBox_SellList>(DialogBoxId::SellList);
+	for (int i = 0; sell->is_enabled() && i < game_limits::max_sell_list; i++)
+		if (sell->get_entry(i).index == slot) return true;
+
+	const auto* trade = dialogs.get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
+	for (int i = 0; trade->is_enabled() && i < 4; i++)
+		if (trade->m_slots[i].v1 != -1 && trade->m_slots[i].inv_slot == slot) return true;
+	return false;
 }
 
 bool inventory_manager::is_locked(int slot) const
@@ -348,6 +401,7 @@ bool inventory_manager::warn_if_locked(int slot)
 
 void inventory_manager::unlock_all()
 {
+	m_awaiting_reply.fill(false);
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		if (auto* item = m_game->m_player->m_item_list[i].get())
 			item->m_locked = false;

@@ -32,6 +32,7 @@
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
 #include "teleport_manager.h"
+#include "text_field_renderer.h"
 #include "text_input_manager.h"
 #include "ui_edges.h"
 
@@ -652,11 +653,11 @@ namespace hb::client
 				switch (CursorTarget::GetSelectedType()) {
 				case SelectedObjectType::DialogBox:
 					if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
-						(CursorTarget::get_selected_id() == 17) && (game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::selected))
+						(CursorTarget::get_selected_id() == 17) && game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal) && (game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::selected))
 					{	// Query Drop Item Amount
 						dialog_x = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_x;
 						dialog_y = game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y;
-						text_input_manager::get().start_input(dialog_x + 40, dialog_y + 57, CGame::AmountStringMaxLen, game->m_amount_string);
+						text_input_manager::get().start_input(dialog_x + 40, dialog_y + 57, CGame::AmountStringMaxLen, game->m_amount_string, false, hb::client::digits_only);
 						game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode = DialogBox_ItemDropAmount::mode::input;
 					}
 

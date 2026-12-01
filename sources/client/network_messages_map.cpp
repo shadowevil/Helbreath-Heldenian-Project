@@ -462,8 +462,7 @@ namespace NetworkMessageHandlers {
 
 		game->m_is_server_changing = false;
 
-		if (teleport_manager::get().get_state() == teleport_state::awaiting_data)
-			teleport_manager::get().on_map_loaded();
+		teleport_manager::get().on_map_loaded(); // ends a teleport in awaiting_data or fading_out, ignores every other state
 
 		// Screen_OnGame is already active — clear the waiting overlay when all data is ready
 		game->m_init_data_ready = true;

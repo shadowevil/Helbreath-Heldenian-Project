@@ -196,7 +196,7 @@ void DialogBox_Commander::draw_summon_hover_aresden(short sX, short sY)
 	}
 	else if (mouse_in(btn_unit_4))
 	{
-		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 5000, DRAW_DIALOGBOX_COMMANDER22, DRAW_DIALOGBOX_COMMANDER23);
+		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER22, DRAW_DIALOGBOX_COMMANDER23);
 	}
 	else if (mouse_in(link_faction_1))
 	{
@@ -232,7 +232,7 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 	}
 	else if (mouse_in(btn_unit_4))
 	{
-		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 5000, DRAW_DIALOGBOX_COMMANDER34, DRAW_DIALOGBOX_COMMANDER35);
+		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER34, DRAW_DIALOGBOX_COMMANDER35);
 	}
 	else if (mouse_in(link_faction_1))
 	{

@@ -65,7 +65,7 @@ namespace hb::client
 
 		void begin_page() { m_row_y = m_layout.first_row_y; }
 		int row_y() const { return m_row_y; }
-		void skip_row() { m_row_y += m_layout.row_h; }
+		void skip_row(int extra = 0) { m_row_y += m_layout.row_h + extra; }
 		int content_bottom() const { return m_row_y - m_layout.row_h + 8; }   // of the last row, for the scroll range
 		int next_id() { return m_next_id++; }
 		const menu_layout& layout() const { return m_layout; }
@@ -82,7 +82,7 @@ namespace hb::client
 		cc::dropdown* add_dropdown(cc::panel* page, std::string_view text, std::function<void(int)> on_change);
 		void add_info(cc::panel* page, std::string_view text, std::function<std::string()> value);
 		/// <summary>Adds a kit small button on the current row at x (dialog-relative). The caller advances with skip_row().</summary>
-		cc::button* add_button(cc::panel* page, int x, int w, std::string text);
+		cc::button* add_button(cc::panel* page, int x, kit_point size, std::string text);
 
 		/// <summary>Ties a row's label to its control so the label greys with it (see sync_labels). last_label() returns the most recent label, for a row's tooltip.</summary>
 		void link(cc::label* label, cc::control* control) { m_label_links.emplace_back(label, control); }

@@ -51,11 +51,11 @@ constexpr int field_pad_y = 2;
 constexpr int rule_y = 192;
 constexpr int help_y = 208;
 constexpr int help_step = 15;
-constexpr int button_x = 40;
+constexpr int button_x = 42;
 constexpr int button_step = 90;
 constexpr int button_y = 250;
-constexpr int button_w = 78;
-constexpr int button_h = 20;
+constexpr int button_w = hb::client::regular_button.x;
+constexpr int button_h = hb::client::regular_button.y;
 
 constexpr hb::shared::render::Color label_color{222, 206, 180};   // light parchment
 constexpr hb::shared::render::Color title_fill{240, 228, 204};
@@ -129,13 +129,11 @@ void Screen_CreateAccount::on_initialize()
     });
     tb_email->set_render_handler(textbox_renderer);
 
-    // Kit buttons (the small layout, 78 wide) at the control's bounds
+    // Kit buttons at the control's bounds
     auto draw_button = [this](const cc::control& c, std::string_view label, bool lit) {
         const auto sb = c.screen_bounds();
         const hb::client::panel_kit& kit = m_game->get_panel_kit();
-        hb::client::button_style style = kit.style_of(hb::client::button_layout::small);
-        style.w = button_w;
-        kit.button(style, label, {sb.x, sb.y, sb.w, sb.h}, lit);
+        kit.button(kit.style_of(hb::client::button_layout::small), label, {sb.x, sb.y, sb.w, sb.h}, lit);
     };
 
     auto* btn_create = m_controls.add<cc::button>(BTN_CREATE, cc::rect{0, 0, 1, 1});

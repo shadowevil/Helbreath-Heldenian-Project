@@ -114,6 +114,7 @@ namespace NetworkMessageHandlers {
 			if (game->m_player->m_item_list[i] != 0) continue;
 
 			game->m_player->m_item_list[i] = std::make_unique<CItem>();
+			inventory_manager::get().slot_changed(i);
 			game->m_player->m_item_list[i]->m_id_num = instance.item_id;
 			game->m_player->m_item_list[i]->m_x = nX;
 			game->m_player->m_item_list[i]->m_y = nY;
@@ -127,7 +128,6 @@ namespace NetworkMessageHandlers {
 			req.y = static_cast<int16_t>(nY);
 			game->send_game_packet(req, false);
 
-			inventory_manager::get().unlock_item(i);
 			game->m_is_item_equipped[i] = false;
 
 			for (int j = 0; j < hb::shared::limits::MaxItems; j++)
@@ -189,7 +189,7 @@ namespace NetworkMessageHandlers {
 		const int merged = merge_received_stack(game, pkt->item);
 		if (merged >= 0)
 		{
-			inventory_manager::get().unlock_item(merged);
+			inventory_manager::get().unlock_unless_held(merged);
 			return;
 		}
 		if (place_received_item(game, pkt->item) >= 0)
@@ -287,7 +287,7 @@ namespace NetworkMessageHandlers {
 		if (game->m_player->m_item_list[item_index] != 0)
 		{
 			game->m_player->m_item_list[item_index]->m_instance.count = count;
-			if (is_item_use_response == true) inventory_manager::get().unlock_item(item_index);
+			if (is_item_use_response == true) inventory_manager::get().release_reply(item_index);
 		}
 	}
 
@@ -453,13 +453,23 @@ namespace NetworkMessageHandlers {
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 	}
 
+	/// <summary>Opens the sell or repair confirm about the quoted slot. Null when one is already open (a later quote changes nothing of it) or the slot is empty.</summary>
+	/// <tags>shop, sell, repair, quote</tags>
+	static DialogBox_SellOrRepair* open_quote_confirm(CGame* game, int confirm_mode, int item_index, int cur_durability)
+	{
+		auto& dialogs = game->get_dialog_box_manager();
+		if (dialogs.is_enabled(DialogBoxId::SellOrRepair)) return nullptr;
+		dialogs.enable_dialog_box(DialogBoxId::SellOrRepair, confirm_mode, item_index, cur_durability);
+		if (!dialogs.is_enabled(DialogBoxId::SellOrRepair)) return nullptr;
+		return dialogs.get_dialog_as<DialogBox_SellOrRepair>(DialogBoxId::SellOrRepair);
+	}
+
 	void HandleRepairItemPrice(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRepairQuote>(data, msg_size);
 		if (!pkt) return;
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SellOrRepair, 2, pkt->item_index, pkt->cur_durability);
-		if (auto* dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_SellOrRepair>(DialogBoxId::SellOrRepair))
-			dlg->m_secondary_price = pkt->price;
+		if (auto* confirm = open_quote_confirm(game, 2, pkt->item_index, pkt->cur_durability))
+			confirm->m_secondary_price = pkt->price;
 	}
 
 	void HandleRepairAllPrices(CGame* game, char* data, uint32_t msg_size)
@@ -494,11 +504,10 @@ namespace NetworkMessageHandlers {
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySellQuote>(data, msg_size);
 		if (!pkt) return;
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SellOrRepair, 1, pkt->item_index, pkt->cur_durability);
-		if (auto* dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_SellOrRepair>(DialogBoxId::SellOrRepair))
+		if (auto* confirm = open_quote_confirm(game, 1, pkt->item_index, pkt->cur_durability))
 		{
-			dlg->m_secondary_price = pkt->price;
-			dlg->m_item_count = pkt->amount;
+			confirm->m_secondary_price = pkt->price;
+			confirm->m_item_count = pkt->amount;
 		}
 	}
 
@@ -582,7 +591,7 @@ namespace NetworkMessageHandlers {
 		txt = std::format(NOTIFYMSG_CANNOT_GIVE_ITEM2, itemInfo8.name.c_str(), name);
 
 		event_list_manager::get().add_event(txt.c_str(), 10);
-		inventory_manager::get().unlock_item(item_index);
+		inventory_manager::get().release_reply(item_index);
 	}
 
 	void HandleItemColorChange(CGame* game, char* data, uint32_t msg_size)
@@ -667,32 +676,34 @@ namespace NetworkMessageHandlers {
 		slot.item_id = offer.item.item_id;
 	}
 
+	/// <summary>The server took the player's offer: shows it in the next free place, which holds the item's slot locked.</summary>
+	/// <tags>exchange, trade, item lock</tags>
+	/// <remarks>When the window has closed meanwhile, or is full, the slot is only released.</remarks>
+	static void place_own_offer(CGame* game, DialogBox_Exchange& dialog, const hb::net::PacketNotifyExchangeOffer& offer)
+	{
+		const int place = dialog.find_empty_slot(0, 4);
+		if (dialog.is_enabled() && place != -1)
+		{
+			dialog.m_slots[place].inv_slot = offer.item_index;
+			inventory_manager::get().lock_item(offer.item_index);
+			fill_exchange_slot(game, dialog.m_slots[place], offer);
+		}
+		inventory_manager::get().release_reply(offer.item_index);
+	}
+
 	void HandleSetExchangeItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeOffer>(data, msg_size);
 		if (!pkt) return;
 
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
-		int i;
-		if (pkt->side == exchange_side::mine)  // Set the item I want to exchange
+		if (pkt->side == exchange_side::mine)
 		{
-			i = 0;
-			while (exDlg->m_slots[i].v1 != -1)
-			{
-				i++;
-				if (i >= 4) return; // Error situation
-			}
+			place_own_offer(game, *exDlg, *pkt);
+			return;
 		}
-		else // Set the item he proposes me.
-		{
-			i = 4;
-			while (exDlg->m_slots[i].v1 != -1)
-			{
-				i++;
-				if (i >= 8) return; // Error situation
-			}
-		}
-		fill_exchange_slot(game, exDlg->m_slots[i], *pkt);
+		const int place = exDlg->find_empty_slot(4, 8);
+		if (place != -1) fill_exchange_slot(game, exDlg->m_slots[place], *pkt);
 	}
 
 	void HandleOpenExchangeWindow(CGame* game, char* data, uint32_t msg_size)
@@ -766,6 +777,22 @@ namespace NetworkMessageHandlers {
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 
+	/// <summary>Sets the stat bonus of a worn angelic pendant from its level. Any other item changes nothing.</summary>
+	/// <tags>angelic pendant, stats</tags>
+	static void set_angelic_bonus(CGame* game, int item_index)
+	{
+		if (!game->m_is_item_equipped[item_index]) return;
+
+		const CItem& item = *game->m_player->m_item_list[item_index];
+		const int bonus = 1 + item.m_instance.enchant_bonus;
+		switch (item.m_id_num) {
+		case hb::shared::item::ItemId::AngelicPendantSTR: game->m_player->m_angelic_str = bonus; break;
+		case hb::shared::item::ItemId::AngelicPendantDEX: game->m_player->m_angelic_dex = bonus; break;
+		case hb::shared::item::ItemId::AngelicPendantINT: game->m_player->m_angelic_int = bonus; break;
+		case hb::shared::item::ItemId::AngelicPendantMAG: game->m_player->m_angelic_mag = bonus; break;
+		}
+	}
+
 	void HandleItemAttributeChange(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1;
@@ -777,6 +804,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_item_list[v1]->load_attributes_from(*pkt);
 		game->m_player->m_item_list[v1]->m_instance.special_effect_value1 = pkt->special_effect_value1;
 		game->m_player->m_item_list[v1]->m_instance.special_effect_value2 = pkt->special_effect_value2;
+		set_angelic_bonus(game, v1);
 
 		if (pkt->upgrade_result == item_upgrade_result::failed)
 		{
@@ -900,7 +928,6 @@ namespace NetworkMessageHandlers {
 
 	void init_item_list(CGame* game, char* packet_data, uint32_t msg_size)
 	{
-		int angel_value = 0;
 		uint16_t total_items = 0;
 
 		const auto* header = hb::net::PacketCast<hb::net::PacketResponseItemListHeader>(packet_data, msg_size);
@@ -929,6 +956,7 @@ namespace NetworkMessageHandlers {
 			if (game->m_player->m_item_list[i] != 0)
 			{
 				game->m_player->m_item_list[i].reset();
+				inventory_manager::get().slot_changed(i);
 			}
 
 		for (int i = 0; i < hb::shared::limits::MaxBankItems; i++)
@@ -942,6 +970,7 @@ namespace NetworkMessageHandlers {
 		{
 			const auto& entry = itemEntries[i];
 			game->m_player->m_item_list[i] = std::make_unique<CItem>();
+			inventory_manager::get().slot_changed(i);
 			game->m_player->m_item_list[i]->m_id_num = entry.item.item_id;
 			game->m_player->m_item_list[i]->m_instance.count = entry.item.count;
 			game->m_player->m_item_list[i]->m_x = 40;
@@ -959,21 +988,7 @@ namespace NetworkMessageHandlers {
 			game->m_player->m_item_list[i]->m_instance.special_effect_value2 = entry.item.special_effect_value2;
 			game->m_player->m_item_list[i]->load_attributes_from(entry.item);
 			game->m_item_order[i] = i;
-			// An equipped angelic pendant adds its enchant bonus to its stat
-			if (cfg && (cfg->get_item_type() == hb::shared::item::item_type::equipment)
-				&& (game->m_is_item_equipped[i] == true)
-				&& (cfg->get_equip_pos() >= EquipPos::LeftFinger))
-			{
-				angel_value = game->m_player->m_item_list[i]->m_instance.enchant_bonus;
-				if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
-					game->m_player->m_angelic_str = 1 + angel_value;
-				else if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
-					game->m_player->m_angelic_dex = 1 + angel_value;
-				else if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
-					game->m_player->m_angelic_int = 1 + angel_value;
-				else if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
-					game->m_player->m_angelic_mag = 1 + angel_value;
-			}
+			set_angelic_bonus(game, i);
 		}
 
 		const auto* bank_header = reinterpret_cast<const hb::net::PacketResponseBankItemListHeader*>(itemEntries + total_items);
@@ -1045,7 +1060,7 @@ namespace NetworkMessageHandlers {
 				event_list_manager::get().add_event(txt.c_str(), 10);
 
 				CItem* cfg_bank = hb::client::get_item_config(game, game->m_player->m_bank_list[bank_item_index]->m_id_num);
-				bool stackable = cfg_bank && (cfg_bank->is_stackable());
+				const bool stackable = !cfg_bank || cfg_bank->is_stackable();
 
 				if (stackable && game->m_player->m_item_list[item_index] != 0)
 				{
@@ -1063,6 +1078,7 @@ namespace NetworkMessageHandlers {
 					short nY = 30;
 					NetworkMessageHandlers::find_free_inventory_spot(game, game->m_player->m_bank_list[bank_item_index]->m_id_num, nX, nY);
 					game->m_player->m_item_list[item_index] = std::move(game->m_player->m_bank_list[bank_item_index]);
+					inventory_manager::get().slot_changed(item_index);
 					game->m_player->m_item_list[item_index]->m_x = nX;
 					game->m_player->m_item_list[item_index]->m_y = nY;
 					{

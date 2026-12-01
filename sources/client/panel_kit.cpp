@@ -827,6 +827,8 @@ namespace hb::client
 			data->small.h = b.at("sizes").at("small").at(1).get<int>();
 			data->wide.w = b.at("sizes").at("wide").at(0).get<int>();
 			data->wide.h = b.at("sizes").at("wide").at(1).get<int>();
+			if (data->small.w != regular_button.x || data->small.h != regular_button.y || data->wide.w != large_button.x || data->wide.h != large_button.y)
+				throw std::runtime_error("button sizes are not the client's (panel_kit.json is from another build)");
 			if (!data->recipe(data->small.recipe) || !data->recipe(data->wide.recipe))
 				throw std::runtime_error("button label recipe missing");
 			// The dialogs draw these by name
@@ -838,7 +840,7 @@ namespace hb::client
 		}
 		catch (const std::exception& e)
 		{
-			hb::logger::warn("panel_kit: invalid kit in {} ({})", dir, e.what());
+			hb::logger::error("panel_kit: invalid kit in {} ({})", dir, e.what());
 			return false;
 		}
 
@@ -1495,7 +1497,7 @@ namespace hb::client
 namespace hb::client::baked_text
 {
 	// The text buttons of the old Button sheet, by frame: their label and whether the frame is the hover state.
-	// Size comes from button_frame::rect_of (74x20 small, 176x24 wide).
+	// Size comes from button_frame::rect_of (regular_button, large_button).
 	struct baked_button
 	{
 		std::string_view label;   // empty = not a text button (cards, plates, boxes)
@@ -1562,7 +1564,7 @@ namespace hb::client
 		if (!baked)
 			return;
 		const hb::client::panel_kit& kit = game->get_panel_kit();
-		const auto layout = hb::client::button_frame::rect_of(frame).width >= 176 ? hb::client::button_layout::wide
+		const auto layout = hb::client::button_frame::rect_of(frame).width == hb::client::large_button.x ? hb::client::button_layout::wide
 			: hb::client::button_layout::small;
 		// Dialog transparency draws each kit layer at 0.25, so overlaps compound (accepted, HH-0062 review)
 		kit.button(kit.style_of(layout), baked->label, r, baked->hover, hb::client::dialog_alpha(is_trans));

@@ -96,9 +96,10 @@ inline float snap_to_pixel(float unit, float origin, float scale)
 	return (std::round(origin + unit * scale) - origin) / scale;
 }
 
-/// <summary>A source image of art_w x art_h pixels fitted to cover an extent, centred (the overflow is cropped): UI units =
-/// origin + art pixels * scale.</summary>
-/// <tags>cover fit, crop, background art, ui scale</tags>
+/// <summary>A source image of art_w x art_h pixels fitted to an extent's height, centred across: UI units = origin + art
+/// pixels * scale.</summary>
+/// <tags>height fit, crop, background art, ui scale</tags>
+/// <remarks>Its sides are cropped by an extent narrower than it, and end in black beside it in a wider one (d-125).</remarks>
 struct art_fit
 {
 	float scale = 1.0f;
@@ -112,7 +113,7 @@ struct art_fit
 inline art_fit cover_fit(const screen_extent& extent, float art_w, float art_h)
 {
 	art_fit fit;
-	fit.scale = (extent.width / art_w > extent.height / art_h) ? extent.width / art_w : extent.height / art_h;
+	fit.scale = extent.height / art_h;
 	fit.origin_x = extent.x + (extent.width - art_w * fit.scale) / 2.0f;
 	fit.origin_y = extent.y + (extent.height - art_h * fit.scale) / 2.0f;
 	return fit;

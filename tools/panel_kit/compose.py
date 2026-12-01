@@ -296,11 +296,11 @@ def preview(kit):
 		{"type": "button", "rect": (98, 340, 74, 20), "label": "Party"},
 		{"type": "button", "rect": (180, 340, 74, 20), "label": "Level Set.", "state": "hover"},
 	])
-	out = Image.new("RGBA", (270 + 196, 376), (24, 22, 20, 255))
+	out = Image.new("RGBA", (270 + 227, 376), (24, 22, 20, 255))
 	out.alpha_composite(panel, (0, 0))
 	for i, st in enumerate(("normal", "hover")):
-		b = compose(kit, (176, 24), None, None, None,
-					[{"type": "button", "rect": (0, 0, 176, 24), "label": "Create New Character", "size": "wide", "state": st}])
+		b = compose(kit, (207, 28), None, None, None,
+					[{"type": "button", "rect": (0, 0, 207, 28), "label": "Create New Character", "size": "wide", "state": st}])
 		out.alpha_composite(b, (280, 10 + i * 34))
 	return out
 

@@ -268,17 +268,11 @@ bool DialogBox_Exchange::on_item_drop()
 
 	int item_id = CursorTarget::get_selected_id();
 	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems) return false;
+	if (player().m_item_list[item_id] == nullptr) return false;
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
 
-	int slot = -1;
-	if (m_slots[0].v1 == -1) slot = 0;
-	else if (m_slots[1].v1 == -1) slot = 1;
-	else if (m_slots[2].v1 == -1) slot = 2;
-	else if (m_slots[3].v1 == -1) slot = 3;
-	else return false;
-
 	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
-	if (cfg && (cfg->is_stackable()) &&
+	if ((!cfg || cfg->is_stackable()) &&
 		(player().m_item_list[item_id]->m_instance.count > 1))
 	{
 		auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
@@ -287,16 +281,13 @@ bool DialogBox_Exchange::on_item_drop()
 		dropDlg->m_drop_x = player().m_player_x + 1;
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1000;
-		dropDlg->m_drop_target_id = item_id;
-		m_slots[slot].inv_slot = item_id;
 		dropDlg->m_target_name.clear();
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_id,
 			static_cast<int64_t>(player().m_item_list[item_id]->m_instance.count), 0);
 	}
 	else
 	{
-		m_slots[slot].inv_slot = item_id;
-		inventory_manager::get().lock_item(item_id);
+		inventory_manager::get().lock_for_reply(item_id);
 		{
 			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::set_exchange_item);
 			pkt.item_index = static_cast<uint8_t>(item_id);

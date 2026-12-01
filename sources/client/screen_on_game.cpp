@@ -286,8 +286,7 @@ short Screen_OnGame::pick_mouse_y() const
 void Screen_OnGame::on_update()
 {
     std::string G_cTxt;
-    short val, absX, absY, tX, tY;
-    int amount;
+    short val;
 
     m_time = GameClock::get_time_ms();
 
@@ -310,143 +309,7 @@ void Screen_OnGame::on_update()
     if (hb::shared::input::is_key_pressed(KeyCode::Enter) == true)
     {
         if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal) == true) && (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::input) && (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ItemDropExternal)) {
-            text_input_manager::get().end_input();
-
-            if (m_skill_using_status == true) {
-                event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME1, 10);
-                return;
-            }
-
-            if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcActionQuery) == true) && ((m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::give_to_player) || (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::sell_to_shop))) {
-                event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME1, 10);
-                return;
-            }
-
-            if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropConfirm) == true) || (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) == true) || (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Manufacture) == true)) {
-                event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME1, 10);
-                return;
-            }
-
-            if (m_game->m_amount_string.empty()) return;
-            {
-                uint64_t parsed_amount = 0;
-                auto [ptr, ec] = std::from_chars(m_game->m_amount_string.data(), m_game->m_amount_string.data() + m_game->m_amount_string.size(), parsed_amount);
-                if (ec != std::errc{}) return;
-                uint64_t item_count = m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_instance.count;
-                if (parsed_amount > item_count) parsed_amount = item_count;
-                amount = static_cast<int>(std::min<uint64_t>(parsed_amount, INT_MAX));
-            }
-
-            if (amount != 0) {
-                if (m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_instance.count >= static_cast<uint64_t>(amount)) {
-                    if (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_x != 0) {
-                        absX = abs(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_x - m_game->m_player->m_player_x);
-                        absY = abs(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_y - m_game->m_player->m_player_y);
-
-                        if ((absX == 0) && (absY == 0))
-                            event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME5, 10);
-                        else if ((absX <= 8) && (absY <= 8)) {
-                            bool taken = true; // a request was sent or a dialog opened
-                            switch (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_target_type) {
-                            case 1: case 2: case 3: case 4: case 5: case 6:
-                            {
-                                auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
-                                auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-                                npcDlg->enable_with_target(1, dropDlg->m_item_index, dropDlg->m_drop_target_type, amount, m_game->m_comm_object_id, dropDlg->m_drop_x, dropDlg->m_drop_y, dropDlg->m_target_name);
-                                tX = m_sMsX - 117; tY = m_sMsY - 50;
-                                hb::client::ui_edges().place_inside(tX, tY, 235, 100);
-                                npcDlg->m_x = tX;
-                                npcDlg->m_y = tY;
-                            }   break;
-                            case 20:
-                            {
-                                auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
-                                auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-                                npcDlg->enable_with_target(3, dropDlg->m_item_index, dropDlg->m_drop_target_type, amount, m_game->m_comm_object_id, dropDlg->m_drop_x, dropDlg->m_drop_y, dropDlg->m_target_name);
-                                tX = m_sMsX - 117; tY = m_sMsY - 50;
-                                hb::client::ui_edges().place_inside(tX, tY, 235, 100);
-                                npcDlg->m_x = tX;
-                                npcDlg->m_y = tY;
-                            }   break;
-                            case 15: case 24:
-                            {
-                                auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
-                                auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-                                npcDlg->enable_with_target(2, dropDlg->m_item_index, dropDlg->m_drop_target_type, amount, m_game->m_comm_object_id, 0, 0, dropDlg->m_target_name);
-                                tX = m_sMsX - 117; tY = m_sMsY - 50;
-                                hb::client::ui_edges().place_inside(tX, tY, 235, 100);
-                                npcDlg->m_x = tX;
-                                npcDlg->m_y = tY;
-                            }   break;
-                            case 1000:
-                            {
-                                int ex_item = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_target_id;
-                                if (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1 == -1) m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].inv_slot = ex_item;
-                                else if (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[1].v1 == -1) m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[1].inv_slot = ex_item;
-                                else if (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[2].v1 == -1) m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[2].inv_slot = ex_item;
-                                else if (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[3].v1 == -1) m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[3].inv_slot = ex_item;
-                                else return;
-                                inventory_manager::get().lock_item(ex_item);
-                                {
-                                	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::set_exchange_item);
-                                	pkt.item_index = static_cast<uint8_t>(ex_item);
-                                	pkt.amount = amount;
-                                	m_game->send_game_packet(pkt);
-                                }
-                                break;
-                            }
-                            case 1001:
-                            {
-                                auto* sellDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_SellList>(DialogBoxId::SellList);
-                                int drop_id = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_target_id;
-                                taken = sellDlg->add_item(drop_id, amount);
-                                if (taken)
-                                    inventory_manager::get().lock_item(drop_id);
-                                else
-                                    event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME6, 10);
-                            }
-                                break;
-                            case 1002:
-                                taken = inventory_manager::get().get_bank_item_count() < m_game->m_max_bank_items;
-                                if (!taken) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
-                                else {
-                                    auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
-                                    pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().m_give_item.item_index);
-                                    pkt.amount = amount;
-                                    pkt.target_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
-                                    m_game->send_game_packet(pkt);
-                                }
-                                break;
-                            default:
-                            {
-                                auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
-                                auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
-                                pkt.item_index = static_cast<uint8_t>(dropDlg->m_item_index);
-                                pkt.amount = amount;
-                                pkt.target_object_id = static_cast<uint16_t>(dropDlg->m_drop_target_id);
-                                m_game->send_game_packet(pkt);
-                            }
-                                break;
-                            }
-                            if (taken)
-                                inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
-                        }
-                        else event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME7, 10);
-                    }
-                    else {
-                        if (amount <= 0) event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME8, 10);
-                        else {
-                            auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
-                            pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
-                            pkt.amount = amount;
-                            m_game->send_game_packet(pkt);
-                            inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
-                        }
-                    }
-                }
-                else event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME9, 10);
-            }
-            m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ItemDropExternal);
+            m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->submit(m_skill_using_status);
         }
 #ifdef TESTER_ONLY
         else if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemCreator) == true) &&
@@ -1271,6 +1134,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     pkt.amount = 1;
                     pkt.target_object_id = static_cast<uint16_t>(m_game->m_comm_object_id);
                     m_game->send_game_packet(pkt);
+                    inventory_manager::get().lock_for_reply(item_id);
                 }	break;
 
                 case hb::shared::owner::Howard: // Howard
@@ -1312,6 +1176,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                             	pkt.item_index = static_cast<uint8_t>(item_id);
                             	pkt.amount = 1;
                             	m_game->send_game_packet(pkt);
+                            	inventory_manager::get().lock_for_reply(item_id);
                             }
                         }
                     }
@@ -1357,6 +1222,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 pkt.item_index = static_cast<uint8_t>(item_id);
                 pkt.amount = 1;
                 m_game->send_game_packet(pkt);
+                inventory_manager::get().lock_for_reply(item_id);
             }
         }
         inventory_manager::get().lock_item(item_id);

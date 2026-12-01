@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include "item_slot_ref.h"
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -32,7 +33,10 @@ private:
 
 	void draw_highlighted_text(short sX, short sY, std::string_view text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2);
 
-	/// <summary>True when the menu is about an inventory item and its slot holds none.</summary>
+	/// <summary>True in the modes where m_item_index is an inventory slot; in the others it is a dialog id.</summary>
+	/// <tags>npc menu, item slot</tags>
+	bool is_about_item() const;
+	/// <summary>True when the menu is about an inventory item and its slot no longer holds it.</summary>
 	/// <tags>npc menu, item slot</tags>
 	bool item_slot_emptied() const;
 	/// <summary>True when the mouse is inside the rectangle, in px from the dialog's corner, edges not included.</summary>
@@ -58,10 +62,12 @@ private:
 	void send_give_item(uint16_t command);
 	/// <summary>Sends the give or exchange request when the target is within 4 tiles, else shows too_far; closes the dialog.</summary>
 	/// <tags>give item, exchange, request</tags>
-	void give_to_player(bool known_item, uint16_t command, std::string_view too_far);
-	void sell_item(bool known_item);
-	void repair_item(bool known_item);
-	void deposit_item(bool known_item);
+	void give_to_player(uint16_t command, std::string_view too_far);
+	void sell_item();
+	void repair_item();
+	void deposit_item();
+
+	hb::client::item_slot_ref m_item;
 
 public:
 	enum class mode : uint8_t

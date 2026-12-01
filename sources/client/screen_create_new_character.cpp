@@ -102,21 +102,13 @@ constexpr float help_x1 = 1523.0f;
 constexpr float help_cy0 = 747.27f;
 constexpr float help_pitch = 33.97f;
 
-// Kit buttons on the bottom borders
-constexpr float button_y0 = 946.24f;
-constexpr float button_y1 = 981.64f;
-namespace hb::client::create_character_layout
-{
-	struct art_span
-	{
-		float x0, x1;
-	};
-}
-constexpr hb::client::create_character_layout::art_span warrior_x{412.37f, 564.95f};
-constexpr hb::client::create_character_layout::art_span magician_x{591.72f, 744.30f};
-constexpr hb::client::create_character_layout::art_span master_x{772.40f, 924.98f};
-constexpr hb::client::create_character_layout::art_span create_x{1098.67f, 1248.90f};
-constexpr hb::client::create_character_layout::art_span cancel_x{1343.78f, 1494.01f};
+// Kit buttons on the bottom borders: their middles (the size is the kit's, in UI units)
+constexpr float button_cy = 963.94f;
+constexpr float warrior_cx = 488.660f;
+constexpr float magician_cx = 668.010f;
+constexpr float master_cx = 848.690f;
+constexpr float create_cx = 1173.785f;
+constexpr float cancel_cx = 1418.895f;
 
 // Text at the panels' scale (about 2.12 art px per old UI px, 1.8 per UI px now): the default face is 12 (SFML
 // size); a TextStyle size goes through the renderer's GDI adjustment (size - 2), hence the + 2. The help text is
@@ -341,11 +333,19 @@ void Screen_CreateNewCharacter::update_layout()
         place(ZONE_ROW + row, row_label_x, y0, row_buttons_x + 2.0f * strip_w, y1);
     }
 
-    place(BTN_WARRIOR, warrior_x.x0, button_y0, warrior_x.x1, button_y1);
-    place(BTN_MAGE, magician_x.x0, button_y0, magician_x.x1, button_y1);
-    place(BTN_MASTER, master_x.x0, button_y0, master_x.x1, button_y1);
-    place(BTN_CREATE, create_x.x0, button_y0, create_x.x1, button_y1);
-    place(BTN_CANCEL, cancel_x.x0, button_y0, cancel_x.x1, button_y1);
+    const auto place_button = [this](int id, float cx) {
+        constexpr hb::client::kit_point size = hb::client::regular_button;
+        if (cc::control* c = m_controls.find(id))
+        {
+            c->set_local_bounds(cc::rect{px(m_fit.x(cx) - static_cast<float>(size.x) / 2.0f),
+                px(m_fit.y(button_cy) - static_cast<float>(size.y) / 2.0f), size.x, size.y});
+        }
+    };
+    place_button(BTN_WARRIOR, warrior_cx);
+    place_button(BTN_MAGE, magician_cx);
+    place_button(BTN_MASTER, master_cx);
+    place_button(BTN_CREATE, create_cx);
+    place_button(BTN_CANCEL, cancel_cx);
 }
 
 void Screen_CreateNewCharacter::draw_art_text(float x0, float y0, float x1, float y1, std::string_view text,

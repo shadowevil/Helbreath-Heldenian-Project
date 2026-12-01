@@ -19,8 +19,14 @@ DialogBox_ItemDrop::DialogBox_ItemDrop(CGame* game)
 	set_default_rect(0 , 0 , 270, 105);
 }
 
+void DialogBox_ItemDrop::on_update()
+{
+	if (!m_item.holds(player())) disable_this_dialog();
+}
+
 void DialogBox_ItemDrop::on_draw()
 {
+	if (!m_item.holds(player())) return; // on_update closes it
 	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
@@ -80,6 +86,11 @@ void DialogBox_ItemDrop::on_draw()
 
 bool DialogBox_ItemDrop::on_click()
 {
+	if (!m_item.holds(player()))
+	{
+		disable_this_dialog();
+		return true;
+	}
 	if (player().m_Controller.get_command() < 0) return false;
 
 	if (mouse_in(btn_yes))
@@ -111,13 +122,14 @@ bool DialogBox_ItemDrop::on_click()
 bool DialogBox_ItemDrop::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
+	if (!m_item.take(player(), type)) return false;
 	m_item_index = type;
 	return true;
 }
 
 bool DialogBox_ItemDrop::on_disable()
 {
-	{ int idx = m_item_index;
-	inventory_manager::get().unlock_item(idx); }
+	if (m_item.holds(player())) inventory_manager::get().unlock_item(m_item.slot);
+	m_item.clear();
 	return true;
 }

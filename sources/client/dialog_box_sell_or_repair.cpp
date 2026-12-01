@@ -26,8 +26,14 @@ DialogBox_SellOrRepair::DialogBox_SellOrRepair(CGame* game)
 	set_default_rect(497 , 57 , 258, 339);
 }
 
+void DialogBox_SellOrRepair::on_update()
+{
+	if (!m_item.holds(player())) disable_this_dialog();
+}
+
 void DialogBox_SellOrRepair::on_draw()
 {
+	if (!m_item.holds(player())) return; // on_update closes it
 	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX, sY;
 	uint32_t time = m_game->m_cur_time;
@@ -126,28 +132,24 @@ void DialogBox_SellOrRepair::on_draw()
 
 bool DialogBox_SellOrRepair::on_click()
 {
-	short sX, sY;
-
-	sX = m_x;
-	sY = m_y;
+	if (!m_item.holds(player()))
+	{
+		disable_this_dialog();
+		return true;
+	}
 
 	switch (m_mode) {
 	case mode::sell:
 	{
-		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if (mouse_in(btn_confirm)) {
-			if (cfg)
-			{
-				auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ReqSellItemConfirm);
-				pkt.item_index = static_cast<uint8_t>(m_item_index);
-				pkt.amount = m_item_count;
-				m_game->send_game_packet(pkt);
-			}
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ReqSellItemConfirm);
+			pkt.item_index = static_cast<uint8_t>(m_item_index);
+			pkt.amount = m_item_count;
+			m_game->send_game_packet(pkt);
 			m_mode = mode::sell_pending;
 			return true;
 		}
 		if (mouse_in(btn_cancel)) {
-			inventory_manager::get().unlock_item(m_item_index);
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 			return true;
 		}
@@ -156,19 +158,14 @@ bool DialogBox_SellOrRepair::on_click()
 
 	case mode::repair:
 	{
-		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if (mouse_in(btn_confirm)) {
-			if (cfg)
-			{
-				auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReqRepairItemConfirm);
-				pkt.item_index = static_cast<uint8_t>(m_item_index);
-				m_game->send_game_packet(pkt);
-			}
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReqRepairItemConfirm);
+			pkt.item_index = static_cast<uint8_t>(m_item_index);
+			m_game->send_game_packet(pkt);
 			m_mode = mode::repair_pending;
 			return true;
 		}
 		if (mouse_in(btn_cancel)) {
-			inventory_manager::get().unlock_item(m_item_index);
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 			return true;
 		}
@@ -182,6 +179,7 @@ bool DialogBox_SellOrRepair::on_click()
 bool DialogBox_SellOrRepair::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
+	if (!m_item.take(player(), static_cast<int>(v1))) return false;
 	m_mode = static_cast<mode>(type);
 	m_item_index = static_cast<int>(v1);
 	m_sell_price = v2;
@@ -195,6 +193,7 @@ bool DialogBox_SellOrRepair::on_enable(int type, int64_t v1, int v2, std::string
 
 bool DialogBox_SellOrRepair::on_disable()
 {
-	inventory_manager::get().unlock_item(m_item_index);
+	if (m_item.holds(player())) inventory_manager::get().unlock_item(m_item.slot);
+	m_item.clear();
 	return true;
 }

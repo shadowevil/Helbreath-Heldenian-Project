@@ -34,12 +34,12 @@ constexpr int dlg_w = 420;
 constexpr int dlg_h = 303;
 constexpr kit_rect tab_column{14, 42, 96, 247};
 constexpr kit_rect pane{116, 42, 290, 220};
-constexpr int tab_x = 20;
-constexpr int tab_y = 50;
-constexpr int tab_w = 84;
-constexpr int tab_h = 22;
+constexpr int tab_w = hb::client::regular_button.x;
+constexpr int tab_h = hb::client::regular_button.y;
+constexpr int tab_x = tab_column.x + (tab_column.w - tab_w) / 2;
+constexpr int tab_y = 51;
 constexpr int tab_step = 26;
-constexpr int logout_y = 259;
+constexpr int logout_y = 260;
 constexpr int restart_y = logout_y - tab_step;
 constexpr int head_x = pane.x + 10;
 constexpr int head_w = pane.w - 30;
@@ -278,10 +278,12 @@ void DialogBox_SysMenu::build_controls()
 	m_tabs->finish();
 
 	// Footer: Revert and Apply while a display change is staged
-	m_revert = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::revert, cc::rect{dlg_w - 14 - 74 - 80, footer_button_y, 74, 20});
+	m_revert = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::revert, cc::rect{dlg_w - 14 - hb::client::regular_button.x - 80, footer_button_y,
+		hb::client::regular_button.x, hb::client::regular_button.y});
 	m_revert->set_render_handler(kit_button_handler(kit, [] { return std::string("Revert"); }, nullptr, &m_alpha));
 	m_revert->set_on_click([this](int) { m_staged = current_display(); });
-	m_apply = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::apply, cc::rect{dlg_w - 14 - 74, footer_button_y, 74, 20});
+	m_apply = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::apply, cc::rect{dlg_w - 14 - hb::client::regular_button.x, footer_button_y,
+		hb::client::regular_button.x, hb::client::regular_button.y});
 	m_apply->set_render_handler(kit_button_handler(kit, [] { return std::string("Apply"); }, [] { return true; }, &m_alpha));
 	m_apply->set_on_click([this](int) { apply_pending(); });
 
@@ -307,10 +309,12 @@ void DialogBox_SysMenu::build_popup()
 		draw(kit, "row_value", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
 			hb::client::text_anchor::cap, role::label);
 	});
-	auto* keep = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::keep, cc::rect{popup_w / 2 - 80, 84, 74, 20});
+	auto* keep = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::keep, cc::rect{popup_w / 2 - 80, 84,
+		hb::client::regular_button.x, hb::client::regular_button.y});
 	keep->set_render_handler(kit_button_handler(kit, [] { return std::string("Keep"); }, [] { return true; }, nullptr));
 	keep->set_on_click([this](int) { keep_display(); });
-	auto* revert = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::revert_popup, cc::rect{popup_w / 2 + 6, 84, 74, 20});
+	auto* revert = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::revert_popup, cc::rect{popup_w / 2 + 6, 84,
+		hb::client::regular_button.x, hb::client::regular_button.y});
 	revert->set_render_handler(kit_button_handler(kit, [] { return std::string("Revert"); }, nullptr, nullptr));
 	revert->set_on_click([this](int) { revert_display(); });
 }

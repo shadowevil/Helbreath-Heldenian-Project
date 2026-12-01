@@ -254,15 +254,15 @@ bool DialogBox_Bank::on_item_drop()
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	auto& give = m_game->get_dialog_box_manager().m_give_item;
-	give.item_index = CursorTarget::get_selected_id();
+	const int item_index = CursorTarget::get_selected_id();
 
 	if (player().m_Controller.get_command() < 0) {
 		return false;
 	}
-	if (player().m_item_list[give.item_index] == nullptr) {
+	if (item_index < 0 || item_index >= hb::shared::limits::MaxItems || player().m_item_list[item_index] == nullptr) {
 		return false;
 	}
-	if (inventory_manager::get().is_locked(give.item_index)) {
+	if (inventory_manager::get().is_locked(item_index)) {
 		return false;
 	}
 
@@ -289,13 +289,10 @@ bool DialogBox_Bank::on_item_drop()
 		return false;
 	}
 
-	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[give.item_index]->m_id_num);
-	if (cfg == nullptr) {
-		return false;
-	}
-
-	if ((cfg->is_stackable()) &&
-		(player().m_item_list[give.item_index]->m_instance.count > 1))
+	give.item_index = item_index;
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
+	if ((!cfg || cfg->is_stackable()) &&
+		(player().m_item_list[item_index]->m_instance.count > 1))
 	{
 		auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
 		dropDlg->m_x = mouse_x - 140;
@@ -303,10 +300,9 @@ bool DialogBox_Bank::on_item_drop()
 		dropDlg->m_drop_x = player().m_player_x + 1;
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1002; // NPC
-		dropDlg->m_drop_target_id = give.item_index;
 		dropDlg->m_target_name.clear();
-		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, give.item_index,
-			static_cast<int64_t>(player().m_item_list[give.item_index]->m_instance.count), 0);
+		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_index,
+			static_cast<int64_t>(player().m_item_list[item_index]->m_instance.count), 0);
 	}
 	else
 	{
@@ -318,7 +314,7 @@ bool DialogBox_Bank::on_item_drop()
 		{
 			{
 				auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
-				pkt.item_index = static_cast<uint8_t>(give.item_index);
+				pkt.item_index = static_cast<uint8_t>(item_index);
 				pkt.amount = 1;
 				pkt.target_object_id = static_cast<uint16_t>(give.object_id);
 				send_game_packet(pkt);

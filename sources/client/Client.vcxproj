@@ -286,6 +286,7 @@
     <ClInclude Include="dialog_box_party.h" />
     <ClInclude Include="dialog_box_quest.h" />
     <ClInclude Include="crusade_dialog.h" />
+    <ClInclude Include="item_slot_ref.h" />
     <ClInclude Include="crusade_map.h" />
     <ClInclude Include="dialog_box_commander.h" />
     <ClInclude Include="dialog_box_constructor.h" />

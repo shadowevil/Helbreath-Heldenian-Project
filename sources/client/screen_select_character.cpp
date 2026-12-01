@@ -84,10 +84,11 @@ constexpr float inset_kx = (inset_right - inset_left) / (619.0f - 173.0f);
 constexpr float inset_ky = (inset_bottom - inset_top) / (505.0f - 338.0f);
 constexpr float plank_margin = 7.0f;
 
-// Menu buttons: the original 176x24 faces at the inset's scale, the column against the inset's right edge and
-// spread over the boxes' height; each hit rect is the original's margin around its face, scaled the same
-constexpr int button_face_w = static_cast<int>(176.0f * inset_kx + 0.5f);
-constexpr int button_face_h = static_cast<int>(24.0f * inset_ky + 0.5f);
+// Menu buttons: the kit's large ones (the original 176x24 faces at the inset's scale), the column against the
+// inset's right edge and spread over the boxes' height; each hit rect is the original's margin around its face, scaled the same
+constexpr int button_face_w = hb::client::large_button.x;
+constexpr int button_face_h = hb::client::large_button.y;
+static_assert(button_face_w == static_cast<int>(176.0f * inset_kx + 0.5f) && button_face_h == static_cast<int>(24.0f * inset_ky + 0.5f));
 constexpr float button_x = inset_right - plank_margin - button_face_w;
 static constexpr cc::rect scaled_hit(int x, int y, int w, int h)
 {

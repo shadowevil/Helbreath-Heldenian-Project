@@ -54,8 +54,8 @@ MARGIN = 7.0   # UI px, all round the inset, between the boxes and between the b
 
 def boxes():
 	"""The same layout as screen_select_character.cpp: one margin all round the inset, the button column (the
-	original 176 px face at the inset's scale) against its right edge, the help and account boxes stacked in the
-	original's 99:53 height ratio, and the footer strip on the bottom border sharing their edges."""
+	kit's large button: the original 176 px face at the inset's scale) against its right edge, the help and account
+	boxes stacked in the original's 99:53 height ratio, and the footer strip on the bottom border sharing their edges."""
 	button_w = int(176.0 * KX + 0.5)
 	box_left = NEW_IN[0] + MARGIN
 	box_right = NEW_IN[2] - MARGIN - button_w - MARGIN

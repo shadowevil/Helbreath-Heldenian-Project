@@ -26,13 +26,13 @@ namespace tune = hb::client::animation;
 
 // The System Menu's tab column and pane, sharing its kit (menu_tab_kit.h)
 constexpr int dlg_w = 420;
-constexpr int dlg_h = 290;
-constexpr hb::client::kit_rect tab_column{14, 42, 96, 232};
-constexpr hb::client::kit_rect pane{116, 42, 290, 232};
-constexpr int tab_x = 20;
-constexpr int tab_y = 50;
-constexpr int tab_w = 84;
-constexpr int tab_h = 22;
+constexpr int dlg_h = 292;
+constexpr hb::client::kit_rect tab_column{14, 42, 96, 234};
+constexpr hb::client::kit_rect pane{116, 42, 290, 234};
+constexpr int tab_w = hb::client::regular_button.x;
+constexpr int tab_h = hb::client::regular_button.y;
+constexpr int tab_x = tab_column.x + (tab_column.w - tab_w) / 2;
+constexpr int tab_y = 51;
 constexpr int tab_step = 26;
 constexpr int ctl_x = 248;
 constexpr int ctl_w = 140;
@@ -199,21 +199,22 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 	m_rows.add_label(page, "Step Frame");
 	for (const int step : {-1, 1})
 	{
-		m_rows.add_button(page, step < 0 ? ctl_x : ctl_x + 36, 32, step < 0 ? "<" : ">")->set_on_click([&view, step](int)
+		m_rows.add_button(page, step < 0 ? ctl_x : ctl_x + 36, {32, 18}, step < 0 ? "<" : ">")->set_on_click([&view, step](int)
 		{
 			view.seek(std::max(0, view.frame() + step));
 		});
 	}
-	m_rows.skip_row();
+	m_rows.skip_row(1);   // a button is taller than a row
 
 	m_rows.add_label(page, "Clips");
-	m_rows.add_button(page, ctl_x, 68, "Reload")->set_on_click([this, &view](int)
+	m_rows.add_button(page, ctl_x, hb::client::regular_button, "Reload")->set_on_click([this, &view](int)
 	{
 		const bool loaded = tune::library::get().load("contents/animations.json");
 		view.restart();
 		m_tune_reload = loaded ? "Loaded" : "Failed (see the log)";
 	});
-	m_rows.add_button(page, ctl_x + 72, 68, "Release")->set_on_click([&view](int) { view.release(); });
+	m_rows.skip_row(2);
+	m_rows.add_button(page, ctl_x, hb::client::regular_button, "Release")->set_on_click([&view](int) { view.release(); });
 	m_rows.skip_row();
 	m_rows.add_info(page, "Last Reload", [this] { return m_tune_reload; });
 }

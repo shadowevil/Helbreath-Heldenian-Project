@@ -113,14 +113,12 @@ void Screen_Loading::on_render()
     constexpr float backdrop_w = 1920.0f;
     constexpr float backdrop_h = 1080.0f;
     // Where the label's ink starts on the backdrop: the classic screen's place (626,552 in 800x600),
-    // inside the centre 4:3 crop. Wider than 16:9 the cover fit crops the art's bottom, so the label is
-    // lifted to keep its art distance from the bottom of the visible area (clamped below)
+    // inside the centre 4:3 crop
     constexpr float label_dest_x = 1367.0f;
     constexpr float label_dest_y = 994.0f;
 
     hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-    const hb::shared::render::screen_extent extent = renderer->get_screen_extent();
-    const hb::shared::render::art_fit fit = hb::shared::render::cover_fit(extent, backdrop_w, backdrop_h);
+    const hb::shared::render::art_fit fit = hb::shared::render::cover_fit(renderer->get_screen_extent(), backdrop_w, backdrop_h);
     if (m_art)
     {
         renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, backdrop_w, backdrop_h,
@@ -134,10 +132,7 @@ void Screen_Loading::on_render()
         const float w = static_cast<float>(m_label_white->get_width());
         const float h = static_cast<float>(m_label_white->get_height());
         const float x = fit.x(label_dest_x - label_pad);
-        // No lower than its art distance above the visible bottom: identical at 4:3 and 16:9 (the art's
-        // bottom is the visible bottom), the label lifted into view where the cover fit crops it
-        const float lowest_y = extent.y + extent.height - (backdrop_h - (label_dest_y - label_pad)) * fit.scale;
-        const float y = (std::min)(fit.y(label_dest_y - label_pad), lowest_y);
+        const float y = fit.y(label_dest_y - label_pad);
         const float filled = w * static_cast<float>(std::clamp(m_iLoadingStage, 0, 100)) / 100.0f;
         renderer->draw_texture_region(m_label_white.get(), 0.0f, 0.0f, w, h, x, y, w * fit.scale, h * fit.scale);
         renderer->draw_texture_region(m_label_gold.get(), 0.0f, 0.0f, filled, h, x, y, filled * fit.scale, h * fit.scale);

@@ -87,10 +87,14 @@ namespace hb::client
 	{
 		enum type : uint8_t
 		{
-			small,   // 74x20, Tahoma label
-			wide     // 176x24, Liberation Serif label laid out per word
+			small,   // regular_button, Tahoma label
+			wide     // large_button, Liberation Serif label
 		};
 	}
+
+	// The two button sizes, in UI units (the JSON's "sizes" hold the same)
+	inline constexpr kit_point regular_button{74, 20};
+	inline constexpr kit_point large_button{207, 28};
 
 	/// <summary>A custom button built from kit pieces.</summary>
 	/// <remarks>The frame is the 8 pieces named frame_tl, _t, _tr, _l, _r, _bl, _b, _br (corners 4x4, edges tiled

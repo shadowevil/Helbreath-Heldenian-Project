@@ -123,9 +123,9 @@ namespace hb::client
 		m_row_y += m_layout.row_h;
 	}
 
-	cc::button* menu_rows::add_button(cc::panel* page, int x, int w, std::string text)
+	cc::button* menu_rows::add_button(cc::panel* page, int x, kit_point size, std::string text)
 	{
-		auto* button = page->add<cc::button>(m_next_id++, cc::rect{x, m_row_y - 9, w, 18});
+		auto* button = page->add<cc::button>(m_next_id++, cc::rect{x, m_row_y - size.y / 2, size.x, size.y});
 		button->set_render_handler(kit_button_handler(m_kit, [text = std::move(text)] { return text; }, nullptr, m_alpha));
 		return button;
 	}

@@ -213,6 +213,9 @@
     <ClInclude Include="dialog_box_city_hall_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="item_slot_ref.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="crusade_dialog.h">
       <Filter>DialogBox</Filter>
     </ClInclude>

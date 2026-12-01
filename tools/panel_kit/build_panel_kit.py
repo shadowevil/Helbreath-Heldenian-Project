@@ -393,7 +393,7 @@ def recipes():
 					   "hover": {"face": "btn_face_hover", "label": "fill_hover"}},
 			"caps": {"left": "btn_cap_left", "right": "btn_cap_right", "inset": 2, "rule": "vertically centred"},
 			"label_styles": {"small": "small_button_label", "wide": "wide_button_label"},
-			"sizes": {"small": [74, 20], "wide": [176, 24]},
+			"sizes": {"small": [74, 20], "wide": [207, 28]},
 		},
 		"text_effects": {
 			"note": "a look several recipes share (their effect): the draws; antialias strong = the coverage raised to 1/2.2; "

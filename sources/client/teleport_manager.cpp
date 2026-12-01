@@ -83,6 +83,15 @@ void teleport_manager::on_auth_rejected()
 
 void teleport_manager::on_map_loaded()
 {
+	// Init data in the middle of the fade-out: the server answered this teleport (or moved the player) before the
+	// RequestTeleport was sent, so the teleport ends here and none is requested (HH-0506)
+	if (m_state == teleport_state::fading_out)
+	{
+		m_state = teleport_state::idle;
+		m_fade_alpha = 0.0f;
+		m_is_requested = false;
+		return;
+	}
 	if (m_state != teleport_state::awaiting_data) return;
 	m_state = teleport_state::transitioning;
 

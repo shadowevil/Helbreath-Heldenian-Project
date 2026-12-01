@@ -27,6 +27,24 @@ DialogBox_SellList::DialogBox_SellList(CGame* game)
 	set_default_rect(170 , 70 , 258, 339);
 }
 
+void DialogBox_SellList::remove_entry(int i)
+{
+	if (m_items[i].item.holds(player())) inventory_manager::get().unlock_item(m_items[i].index);
+	std::copy(m_items + i + 1, m_items + game_limits::max_sell_list, m_items + i);
+	m_items[game_limits::max_sell_list - 1] = {};
+}
+
+void DialogBox_SellList::remove_lost_entries()
+{
+	for (int i = game_limits::max_sell_list - 1; i >= 0; i--)
+		if (m_items[i].index != -1 && !m_items[i].item.holds(player())) remove_entry(i);
+}
+
+void DialogBox_SellList::on_update()
+{
+	remove_lost_entries();
+}
+
 void DialogBox_SellList::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
@@ -56,7 +74,7 @@ void DialogBox_SellList::draw_item_list(short sX, short sY, short size_x, short 
 
 	for (int i = 0; i < game_limits::max_sell_list; i++)
 	{
-		if (m_items[i].index != -1)
+		if (m_items[i].item.holds(player()))
 		{
 			int item_index = m_items[i].index;
 			auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_index].get());
@@ -145,29 +163,17 @@ bool DialogBox_SellList::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
+	remove_lost_entries();
+
 	// Check if clicking on an item in the list to remove it
 	for (int i = 0; i < game_limits::max_sell_list; i++)
 	{
 		if ((mouse_x > sX + 25) && (mouse_x < sX + 250) && (mouse_y >= sY + 55 + i * 15) && (mouse_y <= sY + 55 + 14 + i * 15))
 		{
-			if (player().m_item_list[m_items[i].index] != 0)
+			if (m_items[i].index != -1)
 			{
-				inventory_manager::get().unlock_item(m_items[i].index);
-				m_items[i].index = -1;
-
+				remove_entry(i);
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-
-				for (int x = 0; x < game_limits::max_sell_list - 1; x++)
-				{
-					if (m_items[x].index == -1)
-					{
-						m_items[x].index = m_items[x + 1].index;
-						m_items[x].amount = m_items[x + 1].amount;
-
-						m_items[x + 1].index = -1;
-						m_items[x + 1].amount = 0;
-					}
-				}
 			}
 			return true;
 		}
@@ -238,7 +244,7 @@ bool DialogBox_SellList::on_item_drop()
 	}
 
 	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
-	if (cfg && (cfg->is_stackable()) &&
+	if ((!cfg || cfg->is_stackable()) &&
 		(player().m_item_list[item_id]->m_instance.count > 1))
 	{
 		auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
@@ -247,22 +253,16 @@ bool DialogBox_SellList::on_item_drop()
 		dropDlg->m_drop_x = player().m_player_x + 1;
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1001;
-		dropDlg->m_drop_target_id = item_id;
 		dropDlg->m_target_name.clear();
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_id, static_cast<int64_t>(player().m_item_list[item_id]->m_instance.count), 0);
 		inventory_manager::get().lock_item(item_id);
 	}
 	else
 	{
-		for (int i = 0; i < game_limits::max_sell_list; i++)
+		if (add_item(item_id, 1))
 		{
-			if (m_items[i].index == -1)
-			{
-				m_items[i].index = item_id;
-				m_items[i].amount = 1;
-				inventory_manager::get().lock_item(item_id);
-				return true;
-			}
+			inventory_manager::get().lock_item(item_id);
+			return true;
 		}
 		add_event_list(BITEMDROP_SELLLIST3, 10);
 	}
@@ -274,10 +274,8 @@ bool DialogBox_SellList::on_disable()
 {
 	for (int i = 0; i < game_limits::max_sell_list; i++)
 	{
-		{ int idx = m_items[i].index;
-		inventory_manager::get().unlock_item(idx); }
-		m_items[i].index = -1;
-		m_items[i].amount = 0;
+		if (m_items[i].item.holds(player())) inventory_manager::get().unlock_item(m_items[i].index);
+		m_items[i] = {};
 	}
 	return true;
 }
@@ -286,8 +284,7 @@ void DialogBox_SellList::reset()
 {
 	for (int i = 0; i < game_limits::max_sell_list; i++)
 	{
-		m_items[i].index = -1;
-		m_items[i].amount = 0;
+		m_items[i] = {};
 	}
 }
 
@@ -297,6 +294,7 @@ bool DialogBox_SellList::add_item(int index, int amount)
 	{
 		if (m_items[i].index == -1)
 		{
+			if (!m_items[i].item.take(player(), index)) return false;
 			m_items[i].index = index;
 			m_items[i].amount = amount;
 			return true;

@@ -346,7 +346,7 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		if (m_game->on_game()->m_is_crusade_mode) return false;
 		if (player().m_pk_count != 0) return false;
 		if (player().m_citizen == false) return false;
-		if ((player().m_level > 100) && (player().m_hunter == false)) return false;
+		if ((player().m_level >= 100) && (player().m_hunter == false)) return false;
 		m_mode = mode::change_play_mode;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
