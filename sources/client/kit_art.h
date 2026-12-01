@@ -48,6 +48,13 @@ namespace hb::client
 	public:
 		using source = hb::shared::geometry::GameRectangle;
 
+		/// <summary>Window pixels from one to another, on one axis.</summary>
+		struct span
+		{
+			int from = 0, to = 0;
+			int size() const { return to - from; }
+		};
+
 		kit_art();
 		~kit_art();
 
@@ -61,6 +68,10 @@ namespace hb::client
 		/// <summary>Bakes a tile whenever the scale or the anti-aliasing changes, so the first dialog that shows it does not stall.</summary>
 		void bake_ahead(const source& src, int tile_w, int tile_h);
 
+		/// <summary>The window pixels a length is drawn on now, for a text placed on its art.</summary>
+		/// <tags>window pixels, centring, text fit</tags>
+		span pixels_x(float x, float w) const;
+		span pixels_y(float y, float h) const;
 		/// <summary>Draws the source between the rect's pixel edges.</summary>
 		void draw(const source& src, const art_rect& dst, const art_look& look = {}, bool mirror = false);
 		/// <summary>The same, but only the part of it inside the clip rect (a gauge's fill): the art stays where the whole is.</summary>
@@ -74,13 +85,6 @@ namespace hb::client
 		void fill(const source& src, const art_rect& dst, const art_look& look = {});
 
 	private:
-		/// <summary>Window pixels from one to another, on one axis.</summary>
-		struct span
-		{
-			int from = 0, to = 0;
-			int size() const { return to - from; }
-		};
-
 		struct tile_size
 		{
 			source art;

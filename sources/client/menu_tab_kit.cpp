@@ -64,32 +64,32 @@ namespace hb::client
 			const auto& l = static_cast<const cc::label&>(c);
 			const cc::rect sb = c.screen_bounds();
 			const int cy = sb.y + 8;
-			// The dialog titles' red over a black +1 px drop shadow (d-034), so it reads on the stone field
-			draw(kit, "field_label", l.text(), sb.x, cy, text_anchor::lcap, role::heading);
-			const int rule_x = sb.x + kit.text_width("field_label", l.text()) + 6;
-			kit.rule(rule_x, cy, sb.x + sb.w - rule_x, *alpha);
+			kit.text("category_title", l.text(), sb.x, cy, text_anchor::lcap, kit.recipe_fill("category_title"), 1.0f, sb.h);
+			const int rule_x = sb.x + kit.drawn_width("category_title", l.text()) + 6;
+			// The rule is 2 px high, its middle on the capitals'
+			kit.rule(rule_x, cy - 1, sb.x + sb.w - rule_x, *alpha);
 		});
 		m_row_y += m_layout.head_h;
 	}
 
-	cc::label* menu_rows::add_label(cc::panel* page, std::string_view text)
+	cc::label* menu_rows::add_label(cc::panel* page, std::string_view text, int top, int h)
 	{
 		const panel_kit& kit = m_kit;
 		auto* label = page->add<cc::label>(m_next_id++,
-			cc::rect{m_layout.label_x, m_row_y - 8, m_layout.ctl_x - m_layout.label_x - 4, 16}, std::string(text).c_str());
+			cc::rect{m_layout.label_x, m_row_y + top, m_layout.ctl_x - m_layout.label_x - 4, h}, std::string(text).c_str());
 		label->set_render_handler([&kit](const cc::control& c)
 		{
 			const cc::rect sb = c.screen_bounds();
-			draw(kit, "field_label", static_cast<const cc::label&>(c).text(), sb.x, sb.y + 8, text_anchor::lcap,
-				c.is_effectively_enabled() ? role::label : role::disabled);
+			draw(kit, "row_value", static_cast<const cc::label&>(c).text(), sb.x, sb.y + sb.h / 2, text_anchor::lcap,
+				c.is_effectively_enabled() ? role::label : role::disabled, 1.0f, sb.h);
 		});
 		return label;
 	}
 
 	cc::check_box* menu_rows::add_check(cc::panel* page, std::string_view text, std::function<void(bool)> on_change)
 	{
-		cc::label* label = add_label(page, text);
-		auto* box = page->add<cc::check_box>(m_next_id++, cc::rect{m_layout.ctl_x, m_row_y - 7, 13, 13});
+		cc::label* label = add_label(page, text, check_top, check_h);
+		auto* box = page->add<cc::check_box>(m_next_id++, cc::rect{m_layout.ctl_x, m_row_y + check_top, check_h, check_h});
 		box->set_on_change([on_change = std::move(on_change)](int, bool checked) { on_change(checked); });
 		skin_check_box(*box, m_kit);
 		link(label, box);
@@ -118,7 +118,7 @@ namespace hb::client
 		field->set_render_handler([&kit, value = std::move(value)](const cc::control& c)
 		{
 			const cc::rect sb = c.screen_bounds();
-			draw(kit, "field_label", value(), sb.x, sb.y + 8, text_anchor::lcap, role::value);
+			draw(kit, "row_value", value(), sb.x, sb.y + sb.h / 2, text_anchor::lcap, role::value, 1.0f, sb.h);
 		});
 		m_row_y += m_layout.row_h;
 	}
@@ -205,9 +205,9 @@ namespace hb::client
 			const int x = sb.x + (strip_left + m_geo.column.w) / 2;
 			const int top = sb.y + (m_geo.tab_y - m_geo.column.y) + m_geo.tab_h / 2;
 			if (m_first_tab > 0)
-				draw(m_kit, "field_label", "^", x, top, text_anchor::cap, role::label, *m_alpha);
+				draw(m_kit, "row_value", "^", x, top, text_anchor::cap, role::label, *m_alpha);
 			if (m_first_tab + slots < count())
-				draw(m_kit, "field_label", "v", x, top + (slots - 1) * m_geo.tab_step, text_anchor::cap, role::label, *m_alpha);
+				draw(m_kit, "row_value", "v", x, top + (slots - 1) * m_geo.tab_step, text_anchor::cap, role::label, *m_alpha);
 		});
 		m_scrollbar = m_parent->add<cc::button>(m_next_id++, cc::rect{pane.x + pane.w - 17, pane.y + 4, 15, pane.h - 8});
 		m_scrollbar->set_click_sound(nullptr);

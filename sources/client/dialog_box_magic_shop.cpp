@@ -61,9 +61,12 @@ void DialogBox_MagicShop::on_draw()
 	if (m_page > 9)
 		m_page = 0;
 
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP11, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Spell Name"
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Req.Int"
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP13, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Cost"
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP11,
+		hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold)); // "Spell Name"
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP12,
+		hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold)); // "Req.Int"
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP13,
+		hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold)); // "Cost"
 
 	draw_spell_list(sX, sY);
 	draw_page_indicator(sX, sY);

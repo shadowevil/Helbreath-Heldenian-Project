@@ -89,8 +89,8 @@ void DialogBox_Magic::on_draw()
 	std::string_view circle_name = kMagicCircleNames[m_circle_view];
 	put_aligned_string(sX + 3, sX + 256, sY + 50, circle_name, hb::client::dialog_text::role::value);
 
-	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
-	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, "Cost", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
+	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold));
+	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, "Cost", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold));
 
 	c_pivot = m_circle_view * 10;
 	yloc = 0;

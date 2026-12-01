@@ -333,7 +333,7 @@ void DialogBox_DebugMenu::on_draw()
 	constexpr std::string_view title = "Debug Menu";
 	frame.title(title, title_y, kit_layout::title_fill);
 	const int wave_y = frame.title_cap_middle(title, title_y);
-	const int reach = kit.text_width("title_red", title) / 2 + 22;
+	const int reach = kit.drawn_width("title_red", title) / 2 + 22;
 	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
 	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
 	m_tabs->draw_fields(frame);

@@ -4,7 +4,7 @@ Usage:
   python tools/panel_kit/build_hud_kit.py [--out <dir>] [--sheet <png>] [--check] [--dry-run]
 
 Reads the user's HD art sheet (read only):
-  working/classic_ui/hd/gamedialog_sprite_6.png   1920x451, a 2.4x upscale of the original 800x188 sheet: bar, EXP
+  working/classic_ui/hd/action_bar.png   1920x451, a 2.4x upscale of the original 800x188 sheet: bar, EXP
                                                   fill, gauge troughs and fills, message frame, crusade icons, combat
                                                   orbs, hover ring, socket, menu buttons
 Writes into --out (default staged/client/sprites/hudkit/), names lowercase:
@@ -223,7 +223,7 @@ def build(sheet_path):
 		if bx0 < 0 or by0 < 0 or bx1 > sheet.width or by1 > sheet.height or bx1 <= bx0 or by1 <= by0:
 			raise ValueError("%s: HD cut %r outside the %dx%d sheet" % (name, (bx0, by0, bx1, by1), *sheet.size))
 		pieces[name] = (bleed(sheet.crop((bx0, by0, bx1, by1))), (w, h), use)
-		sources[name] = {"sheet": "gamedialog_sprite_6", "rect": [bx0, by0, bx1 - bx0, by1 - by0], "game_rect": [x, y, w, h]}
+		sources[name] = {"sheet": "action_bar", "rect": [bx0, by0, bx1 - bx0, by1 - by0], "game_rect": [x, y, w, h]}
 	pos, size = pack({n: p[0] for n, p in pieces.items()})
 	atlas = Image.new("RGBA", size, (0, 0, 0, 0))
 	frames = {}
@@ -239,7 +239,7 @@ def build(sheet_path):
 		"version": 2,
 		"ticket": "HH-0100",
 		"note": "frames: x, y, w, h in atlas px (HD, about 2.4 per game px); size, layout and gauges in game px",
-		"inputs": {"gamedialog_sprite_6": {"path": repo_rel(sheet_path),
+		"inputs": {"action_bar": {"path": repo_rel(sheet_path),
 										   "sha256": hashlib.sha256(Path(sheet_path).read_bytes()).hexdigest()}},
 		"frames": frames,
 		"layout": LAYOUT,
@@ -290,7 +290,7 @@ def check(out, files):
 def main(argv=None):
 	ap = argparse.ArgumentParser(description="Build the runtime HUD action-bar kit from the HD sheet (HH-0068, HH-0100).")
 	ap.add_argument("--out", default=str(REPO / "staged" / "client" / "sprites" / "hudkit"))
-	ap.add_argument("--sheet", default=str(REPO / "working" / "classic_ui" / "hd" / "gamedialog_sprite_6.png"))
+	ap.add_argument("--sheet", default=str(REPO / "working" / "classic_ui" / "hd" / "action_bar.png"))
 	ap.add_argument("--check", action="store_true", help="compare a fresh build with --out byte for byte; write nothing")
 	ap.add_argument("--dry-run", action="store_true", help="list parts and files; write nothing")
 	a = ap.parse_args(argv)

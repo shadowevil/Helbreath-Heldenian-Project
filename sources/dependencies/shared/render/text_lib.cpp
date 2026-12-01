@@ -259,7 +259,7 @@ void draw_text(int fontId, int x, int y, std::string_view text, const TextStyle&
 
 		// sf::Font lazily caches glyph pages per character size, so no global mutation needed.
 		int fs = style.fontSize;
-		bool bl = style.bold;
+		const font_weight::type weight = style.weight;
 
 		// Handle shadow styles. The copies go through draw_text_offset so each sits the same whole number of
 		// output pixels from the text at any UI scale (a separately rounded x + 1 gave 1 px on some lines, 2 on others)
@@ -268,34 +268,34 @@ void draw_text(int fontId, int x, int y, std::string_view text, const TextStyle&
 		{
 			case ShadowStyle::ThreePoint:
 			{
-				renderer->draw_text_offset(x, y, shadow_px, shadow_px, text, black, fs, bl);
-				renderer->draw_text_offset(x, y, 0, shadow_px, text, black, fs, bl);
-				renderer->draw_text_offset(x, y, shadow_px, 0, text, black, fs, bl);
+				renderer->draw_text_offset(x, y, shadow_px, shadow_px, text, black, fs, weight);
+				renderer->draw_text_offset(x, y, 0, shadow_px, text, black, fs, weight);
+				renderer->draw_text_offset(x, y, shadow_px, 0, text, black, fs, weight);
 				break;
 			}
 			case ShadowStyle::DropShadow:
 			{
-				renderer->draw_text_offset(x, y, shadow_px, shadow_px, text, black, fs, bl);
+				renderer->draw_text_offset(x, y, shadow_px, shadow_px, text, black, fs, weight);
 				break;
 			}
 			case ShadowStyle::TwoPoint:
 			{
-				renderer->draw_text_offset(x, y, 0, shadow_px, text, black, fs, bl);
-				renderer->draw_text_offset(x, y, shadow_px, shadow_px, text, black, fs, bl);
+				renderer->draw_text_offset(x, y, 0, shadow_px, text, black, fs, weight);
+				renderer->draw_text_offset(x, y, shadow_px, shadow_px, text, black, fs, weight);
 				break;
 			}
 			case ShadowStyle::Highlight:
 			{
 				uint8_t hr, hg, hb;
 				GetHighlightColor(style, hr, hg, hb);
-				renderer->draw_text_offset(x, y, shadow_px, 0, text, hb::shared::render::Color(hr, hg, hb), fs, bl);
+				renderer->draw_text_offset(x, y, shadow_px, 0, text, hb::shared::render::Color(hr, hg, hb), fs, weight);
 				break;
 			}
 			default:
 				break;
 		}
 
-		renderer->draw_text(x, y, text, style.color, fs, bl);
+		renderer->draw_text(x, y, text, style.color, fs, weight);
 	}
 }
 
@@ -307,18 +307,19 @@ struct WrapCacheEntry {
 	std::string text;
 	int fontId = -1;
 	int maxWidth = 0;
+	font_weight::type weight = font_weight::regular;
 	std::vector<std::string> lines;
 };
 
 static WrapCacheEntry s_wrapCache[WRAP_CACHE_SIZE];
 static int s_wrapCacheNext = 0;
 
-static const WrapCacheEntry* FindWrapCache(std::string_view text, int fontId, int maxWidth)
+static const WrapCacheEntry* FindWrapCache(std::string_view text, int fontId, int maxWidth, font_weight::type weight)
 {
 	for (int i = 0; i < WRAP_CACHE_SIZE; i++)
 	{
 		const auto& e = s_wrapCache[i];
-		if (e.fontId == fontId && e.maxWidth == maxWidth && e.text == text)
+		if (e.fontId == fontId && e.maxWidth == maxWidth && e.weight == weight && e.text == text)
 			return &e;
 	}
 	return nullptr;
@@ -331,14 +332,17 @@ static WrapCacheEntry& AllocWrapCache()
 	return slot;
 }
 
-static void WordWrap(int fontId, std::string_view text, int maxWidth, std::vector<std::string>& outLines)
+static void WordWrap(int fontId, std::string_view text, int maxWidth, font_weight::type weight, std::vector<std::string>& outLines)
 {
 	if (text.empty()) {
 		outLines.emplace_back("");
 		return;
 	}
 
-	const WrapCacheEntry* cached = FindWrapCache(text, fontId, maxWidth);
+	TextStyle measured;
+	measured.weight = weight;
+
+	const WrapCacheEntry* cached = FindWrapCache(text, fontId, maxWidth, weight);
 	if (cached) {
 		outLines = cached->lines;
 		return;
@@ -349,27 +353,27 @@ static void WordWrap(int fontId, std::string_view text, int maxWidth, std::vecto
 	if (maxWidth <= 0) {
 		outLines.push_back(textStr);
 		auto& slot = AllocWrapCache();
-		slot = {textStr, fontId, maxWidth, outLines};
+		slot = {textStr, fontId, maxWidth, weight, outLines};
 		return;
 	}
 
-	TextMetrics metrics = measure_text(fontId, text);
+	TextMetrics metrics = measure_text(fontId, text, measured);
 	if (metrics.width <= maxWidth) {
 		outLines.push_back(textStr);
 		auto& slot = AllocWrapCache();
-		slot = {textStr, fontId, maxWidth, outLines};
+		slot = {textStr, fontId, maxWidth, weight, outLines};
 		return;
 	}
 
 	std::string_view remaining = text;
 	while (!remaining.empty())
 	{
-		if (measure_text(fontId, remaining).width <= maxWidth) {
+		if (measure_text(fontId, remaining, measured).width <= maxWidth) {
 			outLines.emplace_back(remaining);
 			break;
 		}
 
-		int fitCount = get_fitting_char_count(fontId, remaining, maxWidth);
+		int fitCount = get_fitting_char_count(fontId, remaining, maxWidth, weight);
 		if (fitCount <= 0) fitCount = 1;
 
 		int lastSpace = -1;
@@ -393,7 +397,7 @@ static void WordWrap(int fontId, std::string_view text, int maxWidth, std::vecto
 		outLines.emplace_back("");
 
 	auto& slot = AllocWrapCache();
-	slot = {textStr, fontId, maxWidth, outLines};
+	slot = {textStr, fontId, maxWidth, weight, outLines};
 }
 
 // ============== Single-line aligned draw (internal) ==============
@@ -468,31 +472,31 @@ static void DrawTextAlignedSingleLine(int fontId, int rectX, int rectY, int rect
 			return;
 
 		int fs = style.fontSize;
-		bool bl = style.bold;
+		const font_weight::type weight = style.weight;
 
 		const hb::shared::render::Color black = hb::shared::render::Color::Black();
 		switch (style.shadow)
 		{
 			case ShadowStyle::ThreePoint:
-				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, shadow_px, text, black, alignment, fs, bl);
-				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, 0, shadow_px, text, black, alignment, fs, bl);
-				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, 0, text, black, alignment, fs, bl);
+				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, shadow_px, text, black, alignment, fs, weight, style.solid_edge);
+				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, 0, shadow_px, text, black, alignment, fs, weight, style.solid_edge);
+				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, 0, text, black, alignment, fs, weight, style.solid_edge);
 				break;
 			case ShadowStyle::DropShadow:
-				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, shadow_px, text, black, alignment, fs, bl);
+				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, shadow_px, text, black, alignment, fs, weight, style.solid_edge);
 				break;
 			case ShadowStyle::Highlight:
 			{
 				uint8_t hr, hg, hb;
 				GetHighlightColor(style, hr, hg, hb);
-				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, 0, text, hb::shared::render::Color(hr, hg, hb), alignment, fs, bl);
+				renderer->draw_text_aligned_offset(rectX, rectY, rectWidth, rectHeight, shadow_px, 0, text, hb::shared::render::Color(hr, hg, hb), alignment, fs, weight, style.solid_edge);
 				break;
 			}
 			default:
 				break;
 		}
 
-		renderer->draw_text_aligned(rectX, rectY, rectWidth, rectHeight, text, style.color, alignment, fs, bl);
+		renderer->draw_text_aligned(rectX, rectY, rectWidth, rectHeight, text, style.color, alignment, fs, weight, style.solid_edge);
 	}
 }
 
@@ -514,7 +518,7 @@ void draw_text_wrapped(int fontId, int rectX, int rectY, int rectWidth, int rect
 		return;
 
 	std::vector<std::string> lines;
-	WordWrap(fontId, text, rectWidth, lines);
+	WordWrap(fontId, text, rectWidth, style.weight, lines);
 
 	if (lines.size() <= 1) {
 		DrawTextAlignedSingleLine(fontId, rectX, rectY, rectWidth, rectHeight, text, style, alignment);
@@ -580,10 +584,10 @@ TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& sty
 	text = until_nul(text);
 	if (text.empty())
 		return {0, 0};
-	if (style.fontSize == 0 || get_pixel_font(fontId) || IsBitmapFont(fontId))
+	if (get_pixel_font(fontId) || IsBitmapFont(fontId))
 		return measure_text(fontId, text);
 	ITextRenderer* renderer = GetTextRenderer();
-	return renderer ? renderer->measure_text(text, style.fontSize) : TextMetrics{0, 0};
+	return renderer ? renderer->measure_text(text, style.fontSize, style.weight) : TextMetrics{0, 0};
 }
 
 int measure_drawn_width(int fontId, std::string_view text, const TextStyle& style)
@@ -594,7 +598,7 @@ int measure_drawn_width(int fontId, std::string_view text, const TextStyle& styl
 	if (get_pixel_font(fontId) || IsBitmapFont(fontId))
 		return measure_text(fontId, text).width;
 	ITextRenderer* renderer = GetTextRenderer();
-	return renderer ? renderer->measure_drawn_width(text, style.fontSize) : 0;
+	return renderer ? renderer->measure_drawn_width(text, style.fontSize, style.weight) : 0;
 }
 
 void draw_pixel_text_centred(int fontId, int x, int top, int height, std::string_view text, const TextStyle& style)
@@ -613,7 +617,7 @@ void draw_pixel_text_centred(int fontId, int x, int top, int height, std::string
 	draw_pixel_text(*run, x, y, text, style, style.shadow);
 }
 
-int get_fitting_char_count(int fontId, std::string_view text, int maxWidth)
+int get_fitting_char_count(int fontId, std::string_view text, int maxWidth, font_weight::type weight)
 {
 	text = until_nul(text);
 	if (text.empty())
@@ -639,7 +643,7 @@ int get_fitting_char_count(int fontId, std::string_view text, int maxWidth)
 	{
 		ITextRenderer* renderer = GetTextRenderer();
 		if (renderer)
-			return renderer->get_fitting_char_count(text, maxWidth);
+			return renderer->get_fitting_char_count(text, maxWidth, 0, weight);
 	}
 
 	return 0;
@@ -657,14 +661,14 @@ int get_line_height(int fontId)
 	return 0;
 }
 
-int measure_wrapped_text_height(int fontId, std::string_view text, int maxWidth)
+int measure_wrapped_text_height(int fontId, std::string_view text, int maxWidth, font_weight::type weight)
 {
 	text = until_nul(text);
 	if (text.empty())
 		return 0;
 
 	std::vector<std::string> lines;
-	WordWrap(fontId, text, maxWidth, lines);
+	WordWrap(fontId, text, maxWidth, weight, lines);
 
 	return static_cast<int>(lines.size()) * get_line_height(fontId);
 }

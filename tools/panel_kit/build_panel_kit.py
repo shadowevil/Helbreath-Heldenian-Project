@@ -132,8 +132,8 @@ BUTTON_PARTS = {
 	"btn_frame_bl": (6, 12, 4, 4, "btn_frame", "button frame corner bottom-left"),
 	"btn_frame_b": (11, 13, 6, 3, "btn_frame", "button frame bottom edge, tile along x"),
 	"btn_frame_br": (18, 12, 4, 4, "btn_frame", "button frame corner bottom-right"),
-	"btn_face_normal": (26, 2, 25, 25, "btn_face", "button face 25x25, normal; tiled, never stretched"),
-	"btn_face_hover": (26, 29, 25, 25, "btn_face", "button face 25x25, hover; tiled, never stretched"),
+	"btn_face_normal": (26, 2, 81, 54, "btn_face", "button face 81x54, normal; tiled, never stretched"),
+	"btn_face_hover": (26, 61, 81, 54, "btn_face", "button face 81x54, hover; tiled, never stretched"),
 	"btn_cap_left": (8, 25, 5, 7, "btn_cap", "left arrow cap on the button's left middle"),
 	"btn_cap_right": (14, 25, 5, 7, "btn_cap", "right arrow cap on the button's right middle"),
 }
@@ -334,7 +334,6 @@ def pack_hd(items, top):
 
 
 def recipes():
-	shadow = [36, 26, 24]
 	return {
 		"backgrounds": {
 			"stone": {"tile": "bg_stone", "use": "plain stone-cloth"},
@@ -396,44 +395,46 @@ def recipes():
 			"label_styles": {"small": "small_button_label", "wide": "wide_button_label"},
 			"sizes": {"small": [74, 20], "wide": [176, 24]},
 		},
+		"text_effects": {
+			"note": "a look several recipes share (their effect): the draws; antialias strong = the coverage raised to 1/2.2; "
+					"offsets screen_px = dx, dy in screen px at every UI scale",
+			"title": {"antialias": "strong", "offsets": "screen_px", "fill": [239, 214, 165],
+					  "draws": [{"dx": 1, "dy": 1, "color": [33, 24, 24], "alpha": 0.75, "blend": "normal"},
+								{"dx": -1, "dy": -1, "color": [255, 255, 255], "alpha": 0.3, "blend": "additive",
+								 "note": "rim up-left, outside the glyph (the fill covers the overlap)"},
+								{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}]},
+		},
 		"text_recipes": {
-			"note": "draw lists, bottom to top; each draw = (dx, dy, color, alpha, blend). Faux bold = the same draw "
-					"again at dx + bold_dx; the client's int positions round 0.5 up to 1. Anchors: cap = the cap "
+			"note": "draw lists, bottom to top; each draw = (dx, dy, color, alpha, blend). weight = regular, "
+					"semi_bold or bold (d-109). Anchors: cap = the cap "
 					"height is centred on y; centre in x on the ink width",
-			"title_red": {"font": "liberation_serif_regular.ttf", "px": 17, "anchor": "centre",
-						  "draws": [{"dx": 1, "dy": 1, "color": shadow, "alpha": 0.75, "blend": "normal"},
-									{"dx": -1, "dy": -1, "color": [120, 85, 75], "alpha": 0.35, "blend": "additive",
-									 "note": "highlight up-left, outside the glyph (fill covers the overlap)"},
-									{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}],
+			"title_red": {"font": "liberation_serif_regular.ttf", "px": 16, "tracking": 0.8, "anchor": "centre",
+						  "effect": "title",
 						  "fills": {"character_info": [140, 8, 8], "system_menu": [148, 24, 16],
 									"history": [144, 16, 12]}},
-			"heading": {"font": "wine_tahoma.ttf", "px": 13, "bold_dx": 0.5, "bold_passes": "all",
-						"draws": [{"dx": 1, "dy": 1, "color": shadow, "alpha": 0.75, "blend": "normal"},
-								  {"dx": -1, "dy": -1, "color": [250, 236, 200], "alpha": 0.35, "blend": "normal"},
-								  {"dx": 0, "dy": 0, "color": [236, 212, 164], "alpha": 1.0, "blend": "normal"}],
-						"draw_count": 6},
-			"field_label": {"font": "wine_tahoma.ttf", "px": 12, "bold_dx": 0.5, "bold_passes": "all", "align": "right",
+			"heading": {"font": "wine_tahoma.ttf", "px": 13, "weight": "regular", "effect": "title"},
+			"category_title": {"font": "wine_tahoma.ttf", "px": 12, "weight": "semi_bold", "effect": "title"},
+			"field_label": {"font": "wine_tahoma.ttf", "px": 12, "weight": "semi_bold", "align": "right",
 							"gap_to_value_box": 4,
 							"draws": [{"dx": 0, "dy": 0, "color": [28, 22, 16], "alpha": 1.0, "blend": "normal"}],
 							"draw_count": 2},
+			"section_title": {"font": "wine_tahoma.ttf", "px": 12, "weight": "bold",
+							  "draws": [{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}], "draw_count": 1},
+			"row_value": {"font": "wine_tahoma.ttf", "px": 12, "weight": "regular",
+						  "draws": [{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}], "draw_count": 1},
 			"value": {"font": "default", "px": 0, "note": "as the client draws today: put_aligned_string, UILabel "
 														  "(25, 25, 25), no shadow; the name line UIDarkRed (58, 0, 0)",
 					  "draws": [{"dx": 0, "dy": 0, "color": [25, 25, 25], "alpha": 1.0, "blend": "normal"}]},
-			"small_button_label": {"font": "wine_tahoma.ttf", "px": 11, "tracking": 1, "bold_dx": 0.5,
-								   "bold_passes": "all", "anchor": "cap",
+			"small_button_label": {"font": "wine_tahoma.ttf", "px": 11, "tracking": 0, "weight": "regular",
+								   "antialias": "smooth", "anchor": "cap",
 								   "draws": [{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}],
-								   "fill": [239, 222, 206], "fill_hover": [247, 247, 0], "draw_count": 2},
-			"wide_button_label": {"font": "liberation_serif_regular.ttf", "px": 18, "tracking": 0.5, "word_gap": 8,
-								  "anchor": "cap", "per_word": True,
-								  "draws": [{"dx": 1, "dy": 1, "color": [24, 16, 8], "alpha": 0.8, "blend": "normal",
-											 "bold": True},
-											{"dx": 0, "dy": 0, "color": "fill x 0.65", "alpha": 1.0, "blend": "normal",
-											 "bold": True},
+								   "fill": [239, 222, 206], "fill_hover": [247, 247, 0], "draw_count": 1},
+			"wide_button_label": {"font": "liberation_serif_regular.ttf", "px": 18, "tracking": 0.5, "weight": "bold",
+								  "anchor": "cap",
+								  "draws": [{"dx": 1, "dy": 1, "color": [24, 16, 8], "alpha": 0.8, "blend": "normal"},
 											{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}],
-								  "bold_dx": 0.5, "fill": [250, 240, 218], "fill_hover": [247, 247, 4],
-								  "draw_count_per_word": 5,
-								  "layout": "words laid out left to right with word_gap between ink boxes, the run "
-											"centred in the button"},
+								  "fill": [250, 240, 218], "fill_hover": [247, 247, 4],
+								  "draw_count": 2},
 		},
 	}
 

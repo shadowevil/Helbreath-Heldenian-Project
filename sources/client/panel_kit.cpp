@@ -15,7 +15,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <compare>
 #include <cstddef>
 #include <cstdlib>
 #include <fstream>
@@ -33,7 +35,7 @@ using hb::shared::render::Color;
 
 namespace hb::client
 {
-	/// <summary>Floor division matching Python's // (and ceil_div, its ceil counterpart), for negative numerators too.</summary>
+	/// <summary>Floor division matching Python's // for negative numerators too.</summary>
 	/// <remarks>The kit's reference composer, compose.py, uses these semantics.</remarks>
 	static int floor_div(int a, int b)
 	{
@@ -41,11 +43,6 @@ namespace hb::client
 		if ((a % b != 0) && ((a < 0) != (b < 0)))
 			q--;
 		return q;
-	}
-
-	static int ceil_div(int a, int b)
-	{
-		return -floor_div(-a, b);
 	}
 
 	/// <summary>Reads an [r, g, b] colour, each channel 0..255; a value outside the range is a bad kit and throws rather than wrapping.</summary>
@@ -67,22 +64,17 @@ namespace hb::client
 		return Color(static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k));
 	}
 
-	/// <summary>Calls fn(word) for each space-separated word, as views into text (no allocation).</summary>
-	template <typename F>
-	static void for_each_word(std::string_view text, F&& fn)
+	/// <summary>Reads a recipe's "weight"; one the client does not know is a bad kit and throws.</summary>
+	static hb::shared::text::font_weight::type weight_of(std::string_view name)
 	{
-		std::size_t i = 0;
-		while (i < text.size())
-		{
-			while (i < text.size() && text[i] == ' ')
-				i++;
-			std::size_t j = i;
-			while (j < text.size() && text[j] != ' ')
-				j++;
-			if (j > i)
-				fn(text.substr(i, j - i));
-			i = j;
-		}
+		namespace font_weight = hb::shared::text::font_weight;
+		if (name == "regular")
+			return font_weight::regular;
+		if (name == "semi_bold")
+			return font_weight::semi_bold;
+		if (name == "bold")
+			return font_weight::bold;
+		throw std::runtime_error("unknown text weight: " + std::string(name));
 	}
 
 	constexpr kit_point dialog_sizes[] = {{297, 376}, {364, 162}, {331, 303}};
@@ -110,16 +102,34 @@ namespace hb::client
 		{
 			int dx = 0, dy = 0;
 			Color color;
-			float fill_scale = -1.0f;   // >= 0: the caller's fill times this
+			bool is_fill = false;       // the caller's fill, not color
 			float alpha = 1.0f;
 			bool additive = false;
-			bool bold = false;
 		};
 
 		/// <summary>Ink box [left, right) x [top, bottom) of a run relative to its origin.</summary>
 		struct ink_rect
 		{
 			int left = 0, top = 0, right = 0, bottom = 0;
+		};
+
+		/// <summary>The room a text must fit: in UI units, which decide its weight and size, and in window pixels.</summary>
+		struct fit_room
+		{
+			int units = 0;   // 0: any width, the recipe's own run
+			int pixels = 0;
+			auto operator<=>(const fit_room&) const = default;
+		};
+
+		/// <summary>A text as it is drawn: whole, or shortened to its room, with the run that makes it fit and its ink (UI units).</summary>
+		struct fitted_text
+		{
+			std::string text;
+			hb::shared::text::text_run run;
+			float left = 0.0f;
+			float right = 0.0f;
+			float solid_left = 0.0f;   // its solid sides, for a column's edge
+			float solid_right = 0.0f;
 		};
 
 		struct text_recipe
@@ -130,14 +140,28 @@ namespace hb::client
 			int face = -1;
 			int px = 0;
 			float tracking = 0.0f;
-			float bold_dx = 0.0f;
-			bool bold = false;          // any draw bold: inks include bold_dx
-			bool per_word = false;
-			int word_gap = 0;
-			int cap_mid = 0;            // centre of the cap height ("H") below the run origin
+			hb::shared::text::font_weight::type weight = hb::shared::text::font_weight::regular;
+			int cap_mid = 0;            // the row of the cap height's ("H") centre below the run origin
+			float cap_middle = 0.0f;    // that centre itself, at 1:1
 			Color fill{255, 255, 255};
 			Color fill_hover{255, 255, 255};
 			std::vector<text_draw> draws;
+
+			bool strong = false;          // "antialias": "strong"
+			bool smooth = false;          // "antialias": "smooth"
+			bool pixel_offsets = false;   // "offsets": "screen_px"
+
+			hb::shared::text::text_run run() const
+			{
+				hb::shared::text::text_run r{face, px, tracking, weight};
+				r.strong = strong;
+				r.smooth = smooth;
+				r.pixel_offsets = pixel_offsets;
+				return r;
+			}
+
+			// Button labels, and the texts of a weight, as they are drawn at the scale in force: by text, then room
+			mutable std::map<std::string, std::map<fit_room, fitted_text>, std::less<>> fits;
 		};
 
 		struct border_style
@@ -165,6 +189,11 @@ namespace hb::client
 
 		// The sheet: nearest on whole window pixels at every scale (d-105). Mutable: drawing fills its bakes
 		mutable kit_art art;
+		// The scale and the units to a window pixel the recipes' fits are for
+		mutable float fit_scale = 0.0f;
+		mutable float fit_unit = 0.0f;
+		mutable bool fit_settled = true;   // false while the scale is changing
+		mutable std::chrono::steady_clock::time_point fit_changed;
 		std::map<std::string, piece, std::less<>> pieces;
 		std::map<std::string, std::string, std::less<>> backgrounds;
 		std::map<std::string, border_style, std::less<>> borders;
@@ -368,7 +397,7 @@ namespace hb::client
 
 		using ink_entry = std::pair<const std::string, ink_rect>;
 
-		/// <summary>Returns the run's ink box in recipe r (faux bold included when the recipe is bold), measured once per text.</summary>
+		/// <summary>Returns the run's ink box in recipe r (its weight included) at 1:1, measured once per text.</summary>
 		/// <remarks>The entry's key is the text, kept alive for draw_run.</remarks>
 		const ink_entry& ink(const text_recipe& r, std::string_view s) const
 		{
@@ -376,40 +405,27 @@ namespace hb::client
 			if (it != r.inks.end())
 				return *it;
 			std::string key(s);
-			const hb::shared::text::ink_box box = text->measure_run(key.c_str(), {r.face, r.px, r.tracking});
-			const float bold = r.bold ? r.bold_dx : 0.0f;
+			const hb::shared::text::ink_box box = text->measure_run(key, r.run());
 			const ink_rect rect{static_cast<int>(std::floor(box.left)), static_cast<int>(std::floor(box.top)),
-				static_cast<int>(std::ceil(box.right + bold)), static_cast<int>(std::ceil(box.bottom))};
+				static_cast<int>(std::ceil(box.right)), static_cast<int>(std::ceil(box.bottom))};
 			return *r.inks.emplace(std::move(key), rect).first;
 		}
 
 		/// <summary>Draws each of a recipe's text draws, at dx, dy plus shift as an offset from the origin.</summary>
-		/// <remarks>recolor draws every pass in fill, ignoring its own colour or "fill x k" (panel_kit::text_recolored).
+		/// <remarks>recolor draws every pass in fill, ignoring its own colour (panel_kit::text_recolored).
 		/// shift (a caller's copy, such as a drop shadow) goes to draw_run as an offset, so it stays whole output
 		/// pixels from the text at any UI scale (HH-0162).</remarks>
-		/// <tags>text recipe, drop shadow, ui scale, faux bold</tags>
-		void passes(const text_recipe& r, const std::string& s, int ox, int oy, const Color& fill, float alpha,
-			bool recolor, kit_point shift) const
+		/// <tags>text recipe, drop shadow, ui scale</tags>
+		void passes(const text_recipe& r, const hb::shared::text::text_run& run, const std::string& s, float ox, float oy,
+			const Color& fill, float alpha, bool recolor, kit_point shift) const
 		{
-			const hb::shared::text::text_run run{r.face, r.px, r.tracking};
 			for (const text_draw& d : r.draws)
 			{
-				Color c = recolor ? fill : (d.fill_scale >= 0.0f ? scaled(fill, d.fill_scale) : d.color);
-				float a = std::clamp(d.alpha * alpha, 0.0f, 1.0f);
-				// text_fx emboldens one mask (the union of both copies) and draws it once at a; two copies
-				// at a would stack to 1 - (1 - a)^2 where they overlap (2a when additive). Each copy at
-				// 1 - sqrt(1 - a) (a / 2) stacks back to a there, which is nearly all of the glyph.
-				if (d.bold)
-					a = d.additive ? a * 0.5f : 1.0f - std::sqrt(1.0f - a);
+				Color c = recolor || d.is_fill ? fill : d.color;
+				const float a = std::clamp(d.alpha * alpha, 0.0f, 1.0f);
 				c.a = static_cast<uint8_t>(a * 255.0f);
 				const auto blend = d.additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha;
-				const float x = static_cast<float>(ox);
-				const float y = static_cast<float>(oy);
-				const int dx = d.dx + shift.x;
-				const int dy = d.dy + shift.y;
-				text->draw_run(x, y, dx, dy, s.c_str(), run, c, blend);
-				if (d.bold)
-					text->draw_run(x + r.bold_dx, y, dx, dy, s.c_str(), run, c, blend);
+				text->draw_run(ox, oy, d.dx + shift.x, d.dy + shift.y, s, run, c, blend);
 			}
 		}
 
@@ -417,55 +433,193 @@ namespace hb::client
 		{
 			if (!text)
 				return 0;
-			if (!r.per_word)
-			{
-				const ink_rect& i = ink(r, s).second;
-				return i.right - i.left;
-			}
-			int total = 0;
-			int words = 0;
-			for_each_word(s, [&](std::string_view w)
-			{
-				const ink_rect& i = ink(r, w).second;
-				total += i.right - i.left;
-				words++;
-			});
-			return total + r.word_gap * (words > 0 ? words - 1 : 0);
+			const ink_rect& i = ink(r, s).second;
+			return i.right - i.left;
 		}
 
 		/// <summary>Returns the run origin's y for ink box i: the cap height ("H") centred on y, or the ink box itself for the middle anchor.</summary>
 		static int origin_y(const text_recipe& r, const ink_rect& i, int y, text_anchor::type anchor)
 		{
-			if (anchor != text_anchor::middle || r.per_word)
+			if (anchor != text_anchor::middle)
 				return y - r.cap_mid;
 			return y - floor_div(i.top + i.bottom, 2);
 		}
 
-		/// <summary>Draws text in recipe r at (x, y) by anchor; a per-word recipe lays its words' ink boxes out left to right with word_gap between them.</summary>
+		/// <summary>Returns the run origin's y, on a window pixel, that draws the capitals' centre at middle (UI units) at the size drawn.</summary>
+		/// <tags>cap height, vertical centring, ui scale</tags>
+		/// <remarks>The half pixel an odd difference leaves goes above the capitals, as the 1:1 placement has it.</remarks>
+		float drawn_origin_y(const hb::shared::text::text_run& run, float middle) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			const float top = (middle - text->drawn_cap_middle(run) - grid.y) / grid.unit_y;
+			constexpr float tie = 1.0f / 64.0f;   // a half is never just under by rounding
+			return grid.y + std::floor(top + 0.5f + tie) * grid.unit_y;
+		}
+
+		// A label that fits at no size this share of its own or larger is cut, marked with "..."
+		static constexpr float smallest_label = 0.7f;
+		// Smooth glyphs are made once the scale has held this long
+		static constexpr std::chrono::milliseconds settle_time{150};
+
+		/// <summary>Returns the run a button label is drawn with at every scale: the recipe's weight (a bold one then semi-bold), then
+		/// a size smaller, down to smallest_label; the first that fits room (UI units) at 1:1, or the last.</summary>
+		hb::shared::text::text_run decide(const text_recipe& r, const std::string& s, int room) const
+		{
+			namespace font_weight = hb::shared::text::font_weight;
+			hb::shared::text::text_run run = r.run();
+			run.match_caps = true;
+			std::vector<font_weight::type> weights{r.weight};
+			if (r.weight == font_weight::bold)
+				weights.push_back(font_weight::semi_bold);
+			const int smallest = static_cast<int>(std::ceil(static_cast<float>(r.px) * smallest_label));
+			for (; run.pixel_size >= smallest; run.pixel_size--)
+			{
+				for (const font_weight::type weight : weights)
+				{
+					run.weight = weight;
+					const hb::shared::text::ink_box box = text->measure_run(s, run);
+					if (box.right - box.left <= static_cast<float>(room))
+						return run;
+				}
+			}
+			run.pixel_size = smallest;
+			return run;
+		}
+
+		/// <summary>Returns the text as it fits its room, decided once per text, room and scale.</summary>
+		/// <tags>text fit, font weight, button label, ui scale</tags>
+		/// <remarks>Its weight and size come from 1:1 (decide), so a label is the same at every scale. The drawn size is a window pixel
+		/// smaller, as often as needed, where hinting makes it wider than the room's pixels there. While the window is resized a smooth
+		/// text is drawn hinted: its glyphs take tens of ms to rasterise at a new scale.</remarks>
+		const fitted_text& fit(const text_recipe& r, std::string_view s, fit_room room) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			constexpr std::size_t max_texts = 1024;
+			const bool changed = grid.scale != fit_scale || grid.unit_x != fit_unit;
+			const bool settles = !changed && !fit_settled && std::chrono::steady_clock::now() - fit_changed >= settle_time;
+			if (changed || settles)
+			{
+				for (const auto& [name, recipe] : recipes)
+					recipe.fits.clear();
+				fit_settled = settles || fit_scale == 0.0f;
+				if (changed)
+					fit_changed = std::chrono::steady_clock::now();
+				fit_scale = grid.scale;
+				fit_unit = grid.unit_x;
+			}
+			auto it = r.fits.find(s);
+			if (it == r.fits.end())
+			{
+				if (r.fits.size() >= max_texts)
+					r.fits.clear();
+				it = r.fits.try_emplace(std::string(s)).first;
+			}
+			const auto [found, is_new] = it->second.try_emplace(room);
+			fitted_text& f = found->second;
+			if (!is_new)
+				return f;
+
+			const auto fits = [&](std::string_view shown, const hb::shared::text::text_run& run)
+			{
+				const hb::shared::text::ink_box box = text->measure_drawn_run(shown, run);
+				const hb::shared::text::ink_box solid = text->measure_solid_run(shown, run);
+				f = {std::string(shown), run, box.left, box.right, solid.left, solid.right};
+				return room.units <= 0 || static_cast<int>(std::lround((box.right - box.left) / grid.unit_x)) <= room.pixels;
+			};
+			hb::shared::text::text_run run = room.units > 0 ? decide(r, it->first, room.units) : r.run();
+			run.smooth = run.smooth && fit_settled;
+			const int size = text->drawn_size(run);
+			const int smallest = static_cast<int>(std::ceil(static_cast<float>(size) * smallest_label));
+			if (fits(s, run))
+				return f;
+			while (size - run.shrink > smallest)
+			{
+				run.shrink++;
+				if (fits(s, run))
+					return f;
+			}
+			// Nothing fits: the last size, cut to the room (d-082)
+			for (std::size_t n = s.size(); n > 0 && !fits(std::string(s.substr(0, n - 1)) + "...", run); n--)
+				;
+			return f;
+		}
+
+		/// <summary>Where a button's label goes, in window pixels, and the room between its caps.</summary>
+		struct label_room
+		{
+			int units = 0;         // the room in UI units
+			kit_art::span across;  // between the caps
+			float centre = 0.0f;   // window pixels; the button's middle
+		};
+
+		/// <summary>The middle, in UI units, of the window pixels a row of the UI is drawn on.</summary>
+		/// <tags>row centre, window pixels</tags>
+		float row_middle(int y, int h) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			const kit_art::span rows = art.pixels_y(static_cast<float>(y), static_cast<float>(h));
+			return grid.y + static_cast<float>(rows.from + rows.to) / 2.0f * grid.unit_y;
+		}
+
+		struct fitted_origin
+		{
+			float x = 0.0f;
+			float y = 0.0f;
+		};
+
+		/// <summary>The run origin, on a window pixel, that places a fitted text by its drawn size.</summary>
+		fitted_origin origin_of(const fitted_text& f, int x, float cap_y, text_anchor::type anchor, const label_room* button = nullptr) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			const float left = f.left / grid.unit_x, right = f.right / grid.unit_x;
+			float px = (static_cast<float>(x) - grid.x) / grid.unit_x;
+			if (button)
+				px = button->centre;
+			px -= anchor == text_anchor::lcap ? f.solid_left / grid.unit_x : anchor == text_anchor::rcap ? f.solid_right / grid.unit_x
+				: (left + right) / 2.0f;
+			// A smooth text stands on a fraction of a pixel, every other one on a whole one
+			if (!f.run.smooth)
+				px = std::floor(px + 0.5f);
+			if (button)
+				px = (std::max)((std::min)(px, static_cast<float>(button->across.to) - right), static_cast<float>(button->across.from) - left);
+			return {grid.x + px * grid.unit_x, drawn_origin_y(f.run, cap_y)};
+		}
+
+		/// <summary>The middle of the capitals, in UI units, of text at y by anchor (draw_text without a row).</summary>
+		float cap_centre(const text_recipe& r, const ink_rect& i, int y, text_anchor::type anchor) const
+		{
+			return static_cast<float>(origin_y(r, i, y, anchor)) + r.cap_middle;
+		}
+
+		/// <summary>Draws a button label, a text of a weight or one at a column's edge, placed by its drawn size.</summary>
+		void draw_fitted(const text_recipe& r, const fitted_text& f, int x, float cap_y, text_anchor::type anchor, const Color& fill,
+			float alpha, bool recolor, kit_point shift, const label_room* button = nullptr) const
+		{
+			const fitted_origin at = origin_of(f, x, cap_y, anchor, button);
+			passes(r, f.run, f.text, at.x, at.y, fill, alpha, recolor, shift);
+		}
+
+		/// <summary>Draws text in recipe r at (x, y) by anchor.</summary>
+		/// <remarks>The capitals are centred where the 1:1 text at y has them, or, with row_h, in the middle of the row of that
+		/// height, whose own middle y is (at 1:1 they keep that y).</remarks>
 		void draw_text(const text_recipe& r, std::string_view s, int x, int y, text_anchor::type anchor,
-			const Color& fill, float alpha, bool recolor = false, kit_point shift = {}) const
+			const Color& fill, float alpha, bool recolor = false, kit_point shift = {}, int row_h = 0,
+			const label_room* button = nullptr) const
 		{
 			if (!text || s.empty())
 				return;
-
-			if (!r.per_word)
+			const auto& [whole, i] = ink(r, s);
+			const bool in_row = row_h > 0 && renderer->ui_pixel_grid().scale != 1.0f;
+			const float middle = in_row ? row_middle(y - row_h / 2, row_h) : cap_centre(r, i, y, anchor);
+			const bool column = anchor == text_anchor::lcap || anchor == text_anchor::rcap;
+			if (button || column || r.strong || r.weight != hb::shared::text::font_weight::regular)
 			{
-				const auto& [run, i] = ink(r, s);
-				const int ox = anchor == text_anchor::lcap ? x - i.left
-					: anchor == text_anchor::rcap ? x - i.right : x - floor_div(i.left + i.right, 2);
-				passes(r, run, ox, origin_y(r, i, y, anchor), fill, alpha, recolor, shift);
+				const fit_room room = button ? fit_room{(std::max)(button->units, 1), (std::max)(button->across.size(), 1)} : fit_room{};
+				draw_fitted(r, fit(r, s, room), x, middle, anchor, fill, alpha, recolor, shift, button);
 				return;
 			}
-
-			const int oy = y - r.cap_mid;
-			const int total = width(r, s);
-			int cx = anchor == text_anchor::lcap ? x : anchor == text_anchor::rcap ? x - total : x - ceil_div(total, 2);
-			for_each_word(s, [&](std::string_view w)
-			{
-				const auto& [word, i] = ink(r, w);
-				passes(r, word, cx - i.left, oy, fill, alpha, recolor, shift);
-				cx += i.right - i.left + r.word_gap;
-			});
+			const int ox = x - floor_div(i.left + i.right, 2);
+			passes(r, r.run(), whole, static_cast<float>(ox), drawn_origin_y(r.run(), middle), fill, alpha, recolor, shift);
 		}
 	};
 
@@ -606,44 +760,43 @@ namespace hb::client
 				if (font.size() < 4 || font.substr(font.size() - 4) != ".ttf" || font.find_first_of("/\\") != std::string::npos)
 					continue;
 				kit_data::text_recipe rec;
-				// "smooth": linear glyph sampling (else nearest); "subpixel": keep a fractional bold_dx
+				// "smooth": linear glyph sampling (else nearest)
 				rec.face = text->load_face(("fonts/" + font).c_str(), r.value("smooth", true));
 				if (rec.face < 0)
 					throw std::runtime_error("cannot load fonts/" + font);
 				rec.px = r.at("px").get<int>();
 				rec.tracking = r.value("tracking", 0.0f);
-				rec.bold_dx = r.value("bold_dx", 0.0f);
-				if (!r.value("subpixel", true))
-					rec.bold_dx = std::round(rec.bold_dx);
-				rec.per_word = r.value("per_word", false);
-				rec.word_gap = r.value("word_gap", 0);
-				const hb::shared::text::ink_box cap = text->measure_run("H", {rec.face, rec.px, rec.tracking});
+				rec.weight = weight_of(r.value("weight", std::string("regular")));
+				// A look several recipes share: the draws, the edges and the offsets
+				const json& look = r.contains("effect") ? doc.at("text_effects").at(r.at("effect").get<std::string>()) : r;
+				const std::string antialias = look.value("antialias", std::string("normal"));
+				rec.strong = antialias == "strong";
+				rec.smooth = antialias == "smooth";
+				rec.pixel_offsets = look.value("offsets", std::string("ui")) == "screen_px";
+				const hb::shared::text::ink_box cap = text->measure_run("H", rec.run());
 				rec.cap_mid = floor_div(static_cast<int>(std::floor(cap.top)) + static_cast<int>(std::ceil(cap.bottom)), 2);
-				if (r.contains("fill"))
-					rec.fill = color_of(r.at("fill"));
+				rec.cap_middle = (cap.top + cap.bottom) / 2.0f;
+				if (const json& own = r.contains("fill") ? r : look; own.contains("fill"))
+					rec.fill = color_of(own.at("fill"));
 				rec.fill_hover = r.contains("fill_hover") ? color_of(r.at("fill_hover")) : rec.fill;
-				const bool all_bold = r.value("bold_passes", std::string()) == "all";
-				for (const json& d : r.at("draws"))
+				for (const json& d : look.at("draws"))
 				{
 					kit_data::text_draw draw;
 					draw.dx = d.value("dx", 0);
 					draw.dy = d.value("dy", 0);
 					draw.alpha = d.value("alpha", 1.0f);
 					draw.additive = d.value("blend", std::string("normal")) == "additive";
-					draw.bold = rec.bold_dx > 0.0f && (all_bold || d.value("bold", false));
 					const json& col = d.at("color");
 					if (col.is_string())
 					{
-						// "fill" or "fill x <k>"
-						const std::string spec = col.get<std::string>();
-						const std::size_t x = spec.find(" x ");
-						draw.fill_scale = (x == std::string::npos) ? 1.0f : std::stof(spec.substr(x + 3));
+						if (col.get<std::string>() != "fill")
+							throw std::runtime_error("text draw colour is neither fill nor a colour");
+						draw.is_fill = true;
 					}
 					else
 					{
 						draw.color = color_of(col);
 					}
-					rec.bold = rec.bold || draw.bold;
 					rec.draws.push_back(draw);
 				}
 				if (name == "field_label")
@@ -676,6 +829,12 @@ namespace hb::client
 			data->wide.h = b.at("sizes").at("wide").at(1).get<int>();
 			if (!data->recipe(data->small.recipe) || !data->recipe(data->wide.recipe))
 				throw std::runtime_error("button label recipe missing");
+			// The dialogs draw these by name
+			for (const std::string_view name : {"title_red", "heading", "category_title", "section_title", "field_label", "row_value"})
+			{
+				if (!data->recipe(name))
+					throw std::runtime_error("text recipe missing: " + std::string(name));
+			}
 		}
 		catch (const std::exception& e)
 		{
@@ -867,7 +1026,18 @@ namespace hb::client
 			k.draw(cr, x + w - style.cap_inset - cr->w, y + (h - cr->h) / 2, alpha);
 
 		if (const kit_data::text_recipe* recipe = k.recipe(style.recipe))
-			k.draw_text(*recipe, text, x + w / 2, y + h / 2, text_anchor::cap, hover ? recipe->fill_hover : recipe->fill, alpha);
+		{
+			constexpr int frame_corner = 4;
+			const kit_data::piece* cl = k.find(style.cap_left);
+			const kit_data::piece* cr = k.find(style.cap_right);
+			const int left = cl ? style.cap_inset + cl->w : frame_corner;
+			const int right = cr ? style.cap_inset + cr->w : frame_corner;
+			const kit_art::span sides = k.art.pixels_x(static_cast<float>(x), static_cast<float>(w));
+			const kit_data::label_room room{w - left - right, k.art.pixels_x(static_cast<float>(x + left), static_cast<float>(w - left - right)),
+				static_cast<float>(sides.from + sides.to) / 2.0f};
+			k.draw_text(*recipe, text, x + w / 2, y + h / 2, text_anchor::cap, hover ? recipe->fill_hover : recipe->fill, alpha,
+				false, {}, h, &room);
+		}
 	}
 
 	// ------------------------------------------------------------------ form controls
@@ -948,7 +1118,7 @@ namespace hb::client
 				shown += cut_mark;
 			}
 			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, shown,
-				hb::shared::text::TextStyle(color, alpha), hb::shared::text::Align::MiddleLeft);
+				hb::shared::text::TextStyle(color, alpha).with_solid_edge(), hb::shared::text::Align::MiddleLeft);
 			renderer.set_clip_area(prev.Left(), prev.Top(), prev.Right() - prev.Left(), prev.Bottom() - prev.Top());
 		}
 	}
@@ -1059,21 +1229,21 @@ namespace hb::client
 	}
 
 	void panel_kit::text(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-		const Color& fill, float alpha) const
+		const Color& fill, float alpha, int row_h) const
 	{
 		if (!m_data)
 			return;
 		if (const kit_data::text_recipe* r = m_data->recipe(recipe))
-			m_data->draw_text(*r, text, x, y, anchor, fill, alpha);
+			m_data->draw_text(*r, text, x, y, anchor, fill, alpha, false, {}, row_h);
 	}
 
 	void panel_kit::text_recolored(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-		const Color& color, float alpha, kit_point shift) const
+		const Color& color, float alpha, kit_point shift, int row_h) const
 	{
 		if (!m_data)
 			return;
 		if (const kit_data::text_recipe* r = m_data->recipe(recipe))
-			m_data->draw_text(*r, text, x, y, anchor, color, alpha, true, shift);
+			m_data->draw_text(*r, text, x, y, anchor, color, alpha, true, shift, row_h);
 	}
 
 	Color panel_kit::recipe_fill(std::string_view recipe, bool hover) const
@@ -1108,20 +1278,27 @@ namespace hb::client
 		const kit_data::text_recipe* r = m_data ? m_data->recipe(recipe) : nullptr;
 		if (!r)
 			return {};
-		return {r->face, r->px, r->tracking};
+		return r->run();
 	}
 
-	kit_rect panel_kit::text_ink(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor) const
+	int panel_kit::drawn_width(std::string_view recipe, std::string_view text) const
 	{
 		const kit_data::text_recipe* r = m_data ? m_data->recipe(recipe) : nullptr;
-		if (!r || !m_data->text || r->per_word || text.empty())
+		if (!r || !m_data->text || text.empty())
+			return 0;
+		const kit_data::fitted_text& f = m_data->fit(*r, text, {});
+		return static_cast<int>(std::ceil(f.right - f.left));
+	}
+
+	hb::shared::text::ink_box panel_kit::drawn_ink(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor) const
+	{
+		const kit_data::text_recipe* r = m_data ? m_data->recipe(recipe) : nullptr;
+		if (!r || !m_data->text || text.empty())
 			return {};
-		// The origin draw_text uses for a single run
-		const kit_data::ink_rect& i = m_data->ink(*r, text).second;
-		const int ox = anchor == text_anchor::lcap ? x - i.left
-			: anchor == text_anchor::rcap ? x - i.right : x - floor_div(i.left + i.right, 2);
-		const int oy = kit_data::origin_y(*r, i, y, anchor);
-		return {ox + i.left, oy + i.top, i.right - i.left, i.bottom - i.top};
+		const kit_data::fitted_text& f = m_data->fit(*r, text, {});
+		const kit_data::fitted_origin at = m_data->origin_of(f, x, m_data->cap_centre(*r, m_data->ink(*r, text).second, y, anchor), anchor);
+		const hb::shared::text::ink_box box = m_data->text->measure_drawn_run(f.text, f.run);
+		return {at.x + box.left, at.y + box.top, at.x + box.right, at.y + box.bottom};
 	}
 
 	// ------------------------------------------------------------------ kit_button
@@ -1211,7 +1388,7 @@ namespace hb::client
 	{
 		if (flourish.empty())
 			return;
-		const int reach = m_kit.text_width(recipe, text) / 2 + gap + m_kit.flourish_size(flourish).x / 2;
+		const int reach = m_kit.drawn_width(recipe, text) / 2 + gap + m_kit.flourish_size(flourish).x / 2;
 		const int fy = m_kit.cap_middle(recipe, text, cy, text_anchor::middle);
 		m_kit.flourish(flourish, cx - reach, fy, false, 0.0f, m_alpha, style);
 		m_kit.flourish(flourish, cx + reach, fy, true, 0.0f, m_alpha, style);
@@ -1222,7 +1399,7 @@ namespace hb::client
 	{
 		const int cx = m_origin.x + m_size.x / 2;
 		const int cy = m_origin.y + y;
-		m_kit.text("heading", text, cx, cy, text_anchor::middle, {}, m_alpha);
+		m_kit.text("heading", text, cx, cy, text_anchor::middle, m_kit.recipe_fill("heading"), m_alpha);
 		side_flourishes("heading", text, cx, cy, flourish, gap, style);
 	}
 
@@ -1230,7 +1407,7 @@ namespace hb::client
 	{
 		const kit_rect b = offset(box);
 		m_kit.inset(b, "stone_field", 0.0f, m_alpha, tile_origin());
-		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, m_alpha);
+		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, m_alpha, b.h);
 	}
 
 	void kit_dialog::inset(const kit_rect& r, std::string_view field, float darken) const

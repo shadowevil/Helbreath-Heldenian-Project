@@ -4,9 +4,9 @@
  "ticket": "HH-0100",
  "note": "frames: x, y, w, h in atlas px (HD, about 2.4 per game px); size, layout and gauges in game px",
  "inputs": {
-  "gamedialog_sprite_6": {
-   "path": "working/classic_ui/hd/gamedialog_sprite_6.png",
-   "sha256": "08ce4cc366b866a635bf45af8d8609bc5f8ed1ee16df1156ca7c35e8cbfab942"
+  "action_bar": {
+   "path": "working/classic_ui/hd/action_bar.png",
+   "sha256": "84737204056903ac8b0091ff7c95b066d46a4556ccac4596f0561425f900086b"
   }
  },
  "frames": {
@@ -22,7 +22,7 @@
    ],
    "use": "800x53 leather action bar, plain; its top 4 rows are the EXP trough trim",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      0,
      323,
@@ -49,7 +49,7 @@
    ],
    "use": "green EXP fill 800x4, drawn over the bar's top trim, clipped from the left",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      0,
      311,
@@ -76,7 +76,7 @@
    ],
    "use": "crusade duty icon, Elvine eye, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      9,
      9,
@@ -103,7 +103,7 @@
    ],
    "use": "crusade duty icon, Elvine eye",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      96,
      9,
@@ -130,7 +130,7 @@
    ],
    "use": "crusade duty icon, Aresden cross, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      182,
      9,
@@ -157,7 +157,7 @@
    ],
    "use": "crusade duty icon, Aresden cross",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      269,
      9,
@@ -184,7 +184,7 @@
    ],
    "use": "HP/MP glass trough: gold caps x 0-12 and 115-127, glass x 13-114",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      4,
      129,
@@ -211,7 +211,7 @@
    ],
    "use": "HP fill, red glass; at trough + fill_offset, clipped from the left",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      31,
      179,
@@ -238,7 +238,7 @@
    ],
    "use": "MP fill, blue glass; at trough + fill_offset, clipped from the left",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      31,
      215,
@@ -265,7 +265,7 @@
    ],
    "use": "hunger fill, orange, vertical; clipped from the top (anchored at the bottom)",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      295,
      184,
@@ -292,7 +292,7 @@
    ],
    "use": "hunger trough, white glass with 4 px gold caps top and bottom",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      314,
      175,
@@ -319,7 +319,7 @@
    ],
    "use": "SP fill, green; at trough + fill_offset, clipped from the left",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      345,
      129,
@@ -346,7 +346,7 @@
    ],
    "use": "SP trough, grey",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      340,
      155,
@@ -373,7 +373,7 @@
    ],
    "use": "map-name / coordinates box, open centre",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      339,
      190,
@@ -400,7 +400,7 @@
    ],
    "use": "combat orb, dark grey sword: peace mode",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1299,
      5,
@@ -427,7 +427,7 @@
    ],
    "use": "combat orb, light grey sword: peace mode, hovered",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1390,
      5,
@@ -454,7 +454,7 @@
    ],
    "use": "combat orb, red sword: attack mode",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1480,
      5,
@@ -481,7 +481,7 @@
    ],
    "use": "combat orb, gold sword: safe attack mode",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1571,
      5,
@@ -508,7 +508,7 @@
    ],
    "use": "purple lightning orb: super attack ready while ALT is held, additive 0.7",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1662,
      6,
@@ -535,7 +535,7 @@
    ],
    "use": "white ring, open centre: combat button hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1293,
      91,
@@ -562,7 +562,7 @@
    ],
    "use": "brown square socket behind the combat orb",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1396,
      91,
@@ -589,7 +589,7 @@
    ],
    "use": "character menu button, normal",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      768,
      2,
@@ -616,7 +616,7 @@
    ],
    "use": "character menu button, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      768,
      105,
@@ -643,7 +643,7 @@
    ],
    "use": "inventory menu button, normal",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      856,
      2,
@@ -670,7 +670,7 @@
    ],
    "use": "inventory menu button, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      856,
      105,
@@ -697,7 +697,7 @@
    ],
    "use": "magic menu button, normal",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      945,
      2,
@@ -724,7 +724,7 @@
    ],
    "use": "magic menu button, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      945,
      105,
@@ -751,7 +751,7 @@
    ],
    "use": "skill menu button, normal",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1034,
      2,
@@ -778,7 +778,7 @@
    ],
    "use": "skill menu button, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1034,
      105,
@@ -805,7 +805,7 @@
    ],
    "use": "chat_log menu button, normal",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1123,
      2,
@@ -832,7 +832,7 @@
    ],
    "use": "chat_log menu button, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1123,
      105,
@@ -859,7 +859,7 @@
    ],
    "use": "system menu button, normal",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1212,
      2,
@@ -886,7 +886,7 @@
    ],
    "use": "system menu button, hover",
    "source": {
-    "sheet": "gamedialog_sprite_6",
+    "sheet": "action_bar",
     "rect": [
      1212,
      105,

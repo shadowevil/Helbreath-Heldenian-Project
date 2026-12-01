@@ -10,14 +10,28 @@ class ITexture;
 
 namespace hb::shared::text {
 
-// The UI text face: Wine's Tahoma replacement (LGPL 2.1, licence beside it), drawn with a faux bold of
-// bundled_bold_dx: the weight of the panel kit's Tahoma recipes (d-050). No system font is ever used.
+// The UI text face and its bold: Wine's Tahoma replacement (LGPL 2.1, licence beside it). No system font is ever used.
 constexpr const char* bundled_font_path = "fonts/wine_tahoma.ttf";
-// The faux bold: every draw of the bundled font is repeated this many logical px to the right, blended
-// between pixels (the kit recipes' bold_dx)
-constexpr float bundled_bold_dx = 0.5f;
+constexpr const char* bundled_bold_font_path = "fonts/wine_tahoma_bold.ttf";
+// The serif of the titles and the wide buttons, and its bold (OFL 1.1, licence beside it)
+constexpr const char* serif_font_path = "fonts/liberation_serif_regular.ttf";
+constexpr const char* serif_bold_font_path = "fonts/liberation_serif_bold.ttf";
 
 // ============== Basic Types ==============
+
+/// <summary>How heavy a text is drawn (d-109).</summary>
+/// <tags>font weight, semi-bold, bold</tags>
+/// <remarks>Semi-bold is the regular face and a copy whole output pixels to its right, half way to the bold's stems, every
+/// letter spaced by as much; bold is the bold face. A face without a bold file draws regular.</remarks>
+namespace font_weight
+{
+enum type : uint8_t
+{
+    regular,
+    semi_bold,
+    bold
+};
+}
 
 struct TextMetrics
 {
@@ -62,7 +76,13 @@ struct text_run
 {
     int face = 0;             // 0 = the bundled font, otherwise an id from load_face
     int pixel_size = 12;      // FreeType pixel size (PIL's truetype size)
-    float tracking = 0.0f;    // extra logical px after every letter
+    float tracking = 0.0f;    // extra logical px after every letter; a weight or strong rounds it to whole output px
+    font_weight::type weight = font_weight::regular;
+    bool match_caps = false;  // the drawn size matches the capitals' height before the width (a button label)
+    int shrink = 0;           // output px off the character size drawn, for a text that must fit
+    bool strong = false;      // edges as Photoshop's "Strong" antialiasing draws them: the coverage raised to 1 / 2.2
+    bool smooth = false;      // rasterised large, so hardly hinted, and box-filtered, at a fraction of an output px (regular weight, the font's advances)
+    bool pixel_offsets = false;   // draw_run's (dx, dy) are output px, the same distance at every UI scale
 };
 
 /// <summary>A pixel-face run: a TTF traced from a bitmap font, laid out on whole logical pixels exactly as that bitmap font
@@ -110,56 +130,74 @@ public:
 
     /// <summary>fontSize: 0 = use default, nonzero = override for this call only.</summary>
     /// <tags>text width, measure, layout, font size</tags>
-    virtual TextMetrics measure_text(std::string_view text, int fontSize = 0) const = 0;
+    virtual TextMetrics measure_text(std::string_view text, int fontSize = 0,
+                                     font_weight::type weight = font_weight::regular) const = 0;
     /// <summary>The width in logical px that a draw now gives the text: at a scaled UI the glyphs are another size's, whose
     /// width differs from line to line (some are over 10% wider than measure_text's), rounded up; at 1:1 measure_text's.
     /// 0 for an empty text.</summary>
     /// <tags>text width, ui scale, text fit</tags>
-    /// <remarks>For deciding whether a text fits. Layout stays measure_text's (d-050). Neither counts the faux bold or a shadow.</remarks>
-    virtual int measure_drawn_width(std::string_view text, int fontSize = 0) const
+    /// <remarks>For deciding whether a text fits. Layout stays measure_text's (d-050). Both count the weight, neither a shadow.</remarks>
+    virtual int measure_drawn_width(std::string_view text, int fontSize = 0,
+                                    font_weight::type weight = font_weight::regular) const
     {
-        return text.empty() ? 0 : measure_text(text, fontSize).width;
+        return text.empty() ? 0 : measure_text(text, fontSize, weight).width;
     }
-    virtual int get_fitting_char_count(std::string_view text, int maxWidth, int fontSize = 0) const = 0;
+    virtual int get_fitting_char_count(std::string_view text, int maxWidth, int fontSize = 0,
+                                       font_weight::type weight = font_weight::regular) const = 0;
     virtual int get_line_height(int fontSize = 0) const = 0;
 
     /// <summary>fontSize: 0 = use default, nonzero = override for this call only. sf::Font lazily caches glyph pages per
-    /// character size, so per-call size is free. bold is ignored: every draw already carries the faux bold
-    /// (bundled_bold_dx).</summary>
+    /// character size, so per-call size is free.</summary>
     /// <tags>text drawing, font size, glyph cache</tags>
     /// <remarks>Scaled text is rasterised at the window's resolution, never scaled as an image: the character size is the one
-    /// whose width best matches the logical layout (d-050).</remarks>
+    /// whose width best matches the logical layout (d-050). An aligned text's solid_edge: a left-aligned one starts
+    /// at its first solid column when scaled, not its first ink (measure_solid_run).</remarks>
     virtual void draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color,
-                          int fontSize = 0, bool bold = false) = 0;
+                          int fontSize = 0, font_weight::type weight = font_weight::regular) = 0;
     virtual void draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,
-                                 Align alignment = Align::TopLeft, int fontSize = 0, bool bold = false) = 0;
+                                 Align alignment = Align::TopLeft, int fontSize = 0, font_weight::type weight = font_weight::regular,
+                                 bool solid_edge = false) = 0;
     /// <summary>A shadow or highlight copy: the text placed as by draw_text / draw_text_aligned at (x, y), then moved (dx, dy)
     /// logical px as whole output pixels (round(d * ui scale)).</summary>
     /// <tags>text shadow, highlight, offset copy</tags>
     /// <remarks>At a fractional UI scale, x + 1 and x round to output pixels separately, so the copy would sit 1 px from its
     /// text on some lines and 2 on others.</remarks>
     virtual void draw_text_offset(int x, int y, int dx, int dy, std::string_view text, const hb::shared::render::Color& color,
-                                  int fontSize = 0, bool bold = false)
+                                  int fontSize = 0, font_weight::type weight = font_weight::regular)
     {
-        draw_text(x + dx, y + dy, text, color, fontSize, bold);
+        draw_text(x + dx, y + dy, text, color, fontSize, weight);
     }
     virtual void draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, std::string_view text,
                                           const hb::shared::render::Color& color, Align alignment = Align::TopLeft,
-                                          int fontSize = 0, bool bold = false)
+                                          int fontSize = 0, font_weight::type weight = font_weight::regular, bool solid_edge = false)
     {
-        draw_text_aligned(x + dx, y + dy, width, height, text, color, alignment, fontSize, bold);
+        draw_text_aligned(x + dx, y + dy, width, height, text, color, alignment, fontSize, weight, solid_edge);
     }
 
     // Styled runs. load_face returns a face id >= 1 for a TTF file (the same id again for a path and
     // smooth already loaded), or -1 when it cannot be opened. smooth = the glyph texture samples
     // linearly (a fractional origin blends between pixels) rather than nearest; the bundled font is
-    // always smooth, for its faux bold.
+    // always smooth.
     virtual int load_face(const char* path, bool smooth = true) { (void)path; (void)smooth; return -1; }
     virtual ink_box measure_run(std::string_view text, const text_run& run) const { (void)text; (void)run; return {}; }
-    /// <summary>The run with its origin at (x, y): the whole part snapped to an output pixel, the fractional part kept, so
-    /// with a smooth face a +0.5 faux-bold copy blends between pixels. (dx, dy) moves a copy (a shadow or an emboss)
+    /// <summary>The ink box, in logical px, of the glyphs draw_run draws now (measure_run's are the 1:1 ones): another size's,
+    /// hinted for the output pixels.</summary>
+    /// <tags>ink box, ui scale, text fit</tags>
+    virtual ink_box measure_drawn_run(std::string_view text, const text_run& run) const { return measure_run(text, run); }
+    /// <summary>measure_drawn_run, its sides the first and last columns that are solid: a slanted or round letter's ink can
+    /// begin with a column too faint to see, and a column of texts set by it would look ragged.</summary>
+    /// <tags>optical alignment, column edge</tags>
+    virtual ink_box measure_solid_run(std::string_view text, const text_run& run) const { return measure_drawn_run(text, run); }
+    /// <summary>The middle of the capitals (an "H") below a run's origin, in logical px, at the size drawn now.</summary>
+    /// <tags>cap height, vertical centring, ui scale</tags>
+    virtual float drawn_cap_middle(const text_run& run) const { (void)run; return 0.0f; }
+    /// <summary>The character size a run is drawn at now, in output px, before its shrink.</summary>
+    virtual int drawn_size(const text_run& run) const { return run.pixel_size; }
+    /// <summary>The run with its origin at (x, y), snapped to an output pixel. A whole tracking is whole output pixels, so
+    /// every glyph is drawn on the pixels it was hinted for. (dx, dy) moves a copy (a shadow or an emboss)
     /// by logical px from that snapped origin, as draw_text_offset does: a whole number of output pixels, round(d *
-    /// scale), so every copy sits the same distance from the text at any UI scale. color.a is the opacity; additive
+    /// scale), so every copy sits the same distance from the text at any UI scale; with the run's
+    /// pixel_offsets, by output pixels as given. color.a is the opacity; additive
     /// adds the glyphs to the target.</summary>
     /// <tags>text sub-pixel, whole pixel snap, ttf run</tags>
     virtual void draw_run(float x, float y, int dx, int dy, std::string_view text, const text_run& run,

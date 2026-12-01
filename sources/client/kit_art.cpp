@@ -173,6 +173,18 @@ namespace hb::client
 		}
 	}
 
+	kit_art::span kit_art::pixels_x(float x, float w) const
+	{
+		const render::pixel_grid grid = m_renderer->ui_pixel_grid();
+		return {pixel_of((x - grid.x) / grid.unit_x), pixel_of((x + w - grid.x) / grid.unit_x)};
+	}
+
+	kit_art::span kit_art::pixels_y(float y, float h) const
+	{
+		const render::pixel_grid grid = m_renderer->ui_pixel_grid();
+		return {pixel_of((y - grid.y) / grid.unit_y), pixel_of((y + h - grid.y) / grid.unit_y)};
+	}
+
 	kit_art::span kit_art::span_x(float x, float w, bool widen) const
 	{
 		span s{pixel_of((x - m_grid.x) / m_grid.unit_x), pixel_of((x + w - m_grid.x) / m_grid.unit_x)};

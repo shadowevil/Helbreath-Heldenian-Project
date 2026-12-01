@@ -23,14 +23,12 @@ using namespace hb::shared::net;
 
 /// <summary>A button tooltip's x, moved only as far as it takes to stay inside the window.</summary>
 /// <tags>tooltip, layout, window edge</tags>
-/// <remarks>System Menu's tooltip ran past the right edge. The width is the one drawn at the UI scale in force, plus the faux bold and a px for the width's truncation.</remarks>
+/// <remarks>System Menu's tooltip ran past the right edge. The width is the one drawn at the UI scale in force, plus a px for the width's truncation.</remarks>
 
 static int tooltip_x(int x, std::string_view text)
 {
 	const int width = hb::shared::text::measure_drawn_width(GameFont::Default, text);
-	const int bold_pad = static_cast<int>(std::ceil(hb::shared::text::bundled_bold_dx));
-	const int drawn_width = width + bold_pad + 1;
-	return hb::client::ui_edges().clamp_x(x, drawn_width);
+	return hb::client::ui_edges().clamp_x(x, width + 1);
 }
 
 // The HP / MP / SP numbers: Wine Tahoma Bold (GameFont::Numbers), drawn once in white at 85% opacity, normal

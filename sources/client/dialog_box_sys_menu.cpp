@@ -44,12 +44,13 @@ constexpr int restart_y = logout_y - tab_step;
 constexpr int head_x = pane.x + 10;
 constexpr int head_w = pane.w - 30;
 constexpr int label_x = pane.x + 14;
-constexpr int ctl_x = 248;
-constexpr int ctl_w = 140;
+constexpr int label_w = 122;   // the widest label ("World Anti-Aliasing")
+constexpr int ctl_x = label_x + label_w + 4;
+constexpr int ctl_w = 388 - ctl_x;
 constexpr int row_h = 19;
 constexpr int head_h = 16;
 constexpr int first_row_y = pane.y + 12;   // a row's y is its text's cap middle; controls sit 8 px above it
-constexpr int slider_x = ctl_x + 20;   // after the row's on/off box
+constexpr int slider_x = ctl_x + 16;   // after the row's on/off box
 constexpr int slider_w = 116;          // 100 px of travel; the knob centre is 8 px in at volume 0
 constexpr int slider_knob_x = 8;
 constexpr int footer_y = 276;
@@ -300,10 +301,10 @@ void DialogBox_SysMenu::build_popup()
 			hb::client::panel_style{"stone_cloth", "wood_light", "rivet"});
 		popup.inset({14, 14, 287, 58});
 		const int cx = sb.x + popup_w / 2;
-		draw(kit, "field_label", "Keep these display settings?", cx, sb.y + 32, hb::client::text_anchor::cap, role::heading);
+		draw(kit, "section_title", "Keep these display settings?", cx, sb.y + 32, hb::client::text_anchor::cap, role::heading);
 		const uint32_t now = GameClock::get_time_ms();
 		const uint32_t left_ms = m_confirm.deadline_ms > now ? m_confirm.deadline_ms - now : 0;
-		draw(kit, "field_label", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
+		draw(kit, "row_value", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
 			hb::client::text_anchor::cap, role::label);
 	});
 	auto* keep = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::keep, cc::rect{popup_w / 2 - 80, 84, 74, 20});
@@ -356,8 +357,10 @@ void DialogBox_SysMenu::add_volume(cc::panel* page, std::string_view text, volum
 {
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	const int index = static_cast<int>(m_volumes.size());
-	cc::label* label = m_rows.add_label(page, text);
-	row.enabled = page->add<cc::check_box>(m_rows.next_id(), cc::rect{ctl_x, m_rows.row_y() - 7, 13, 13});
+	using rows = hb::client::menu_rows;
+	cc::label* label = m_rows.add_label(page, text, rows::check_top, rows::check_h);
+	row.enabled = page->add<cc::check_box>(m_rows.next_id(),
+		cc::rect{ctl_x, m_rows.row_y() + rows::check_top, rows::check_h, rows::check_h});
 	hb::client::skin_check_box(*row.enabled, kit);
 	m_rows.link(label, row.enabled);
 
@@ -817,7 +820,7 @@ void DialogBox_SysMenu::on_draw()
 	frame.title(title, title_y, kit_layout::title_fill);
 	// The waves 22 px from the title's ink each side, smaller than elsewhere (0.56)
 	const int wave_y = frame.title_cap_middle(title, title_y);
-	const int reach = kit.text_width("title_red", title) / 2 + 22;
+	const int reach = kit.drawn_width("title_red", title) / 2 + 22;
 	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
 	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
 	m_tabs->draw_fields(frame);
@@ -828,9 +831,9 @@ void DialogBox_SysMenu::on_draw()
 	// Footer: a staged display change, else (outside the information page) that changes apply at once. Text stays
 	// opaque under dialog transparency, as the sprite menu's did
 	if (is_display_pending())
-		draw(kit, "field_label", "Display change pending", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
+		draw(kit, "row_value", "Display change pending", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
 	else if (m_tabs->active() != tab::general && !m_confirm.active)
-		draw(kit, "field_label", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
+		draw(kit, "row_value", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
 	m_controls.render();
 	const std::string cut = m_confirm.active ? std::string{} : hb::client::cut_dropdown_text(*m_frame, kit);

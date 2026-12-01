@@ -210,10 +210,9 @@ def _flourish(kit, c, p):
 	tinted_draw(c, mask, x, y, spec["tint"], spec["blend"], spec["opacity"])
 
 
-def _bold_dx(r):
-	"""A recipe's faux-bold offset; "subpixel": false rounds it half up to a whole pixel, as the client does."""
-	dx = r.get("bold_dx", 0)
-	return math.floor(dx + 0.5) if r.get("subpixel", True) is False else dx
+def _face(r):
+	"""A recipe's text_fx face: serif or tahoma, its bold file when the recipe's weight is bold."""
+	return ("serif" if "serif" in r["font"] else "tahoma") + ("_bold" if r.get("weight") == "bold" else "")
 
 
 def _button(kit, c, p):
@@ -237,45 +236,33 @@ def _button(kit, c, p):
 	if p.get("label"):
 		r = kit.doc["text_recipes"][b["label_styles"][p.get("size", "small")]]
 		fill = r["fill_hover" if p.get("state") == "hover" else "fill"]
-		face = "serif" if "serif" in r["font"] else "tahoma"
-		base = {"face": face, "px": r["px"], "tracking": r.get("tracking", 0),
-				"embolden_passes": r.get("bold_passes", "all")}
-		if not r.get("per_word"):
-			text_fx.render(c, (x + w // 2, y + h // 2), p["label"], dict(base, embolden=_bold_dx(r), fill=tuple(fill)),
-						   anchor="cap")
-			return
-		sh = r["draws"][0]
-		under = dict(base, embolden=_bold_dx(r), fill=tuple(int(v * 0.65) for v in fill),
-					 shadow={"dx": sh["dx"], "dy": sh["dy"], "color": sh["color"], "alpha": sh["alpha"]})
-		top = dict(base, fill=tuple(fill))
-		words = p["label"].split()
-		inks = []
-		for wd in words:
-			bb = text_fx.glyph_mask(wd, under)[0].getbbox()
-			inks.append(bb[2] - bb[0])
-		cx = x + (w - (sum(inks) + r["word_gap"] * (len(words) - 1))) // 2
-		for wd, iw in zip(words, inks):
-			text_fx.render(c, (cx, y + h // 2), wd, under, anchor="lcap")
-			text_fx.render(c, (cx, y + h // 2), wd, top, anchor="lcap")
-			cx += iw + r["word_gap"]
+		style = {"face": _face(r), "px": r["px"], "tracking": math.floor(r.get("tracking", 0) + 0.5), "fill": tuple(fill),
+				 "smooth": r.get("antialias") == "smooth"}
+		if len(r["draws"]) > 1:
+			sh = r["draws"][0]
+			style["shadow"] = {"dx": sh["dx"], "dy": sh["dy"], "color": sh["color"], "alpha": sh["alpha"]}
+		text_fx.render(c, (x + w // 2, y + h // 2), p["label"], style, anchor="cap")
 
 
 def _heading(kit, c, p):
 	"""A text recipe (default "heading") with its ink centred on (x, y), x defaulting to the panel centre, and
 	optionally a flourish each side, gap px from the ink, the right one mirrored (kit_dialog::heading / title).
 	The flourishes centre on the text's cap height (cap top to baseline), not its ink box, so descenders do not
-	pull them down (user, 2026-11-24). Normal-blend draws only."""
+	pull them down (user, 2026-11-24)."""
 	r = kit.doc["text_recipes"][p.get("recipe", "heading")]
-	if any(d.get("blend", "normal") != "normal" for d in r["draws"]):
-		raise ValueError("heading: recipe %r has a non-normal blend draw; text_fx draws normal only"
+	look = kit.doc["text_effects"][r["effect"]] if "effect" in r else r
+	draws = look["draws"]
+	if any(d.get("blend", "normal") not in ("normal", "additive") for d in draws):
+		raise ValueError("heading: recipe %r has a blend text_fx does not draw"
 						 % p.get("recipe", "heading"))
-	face = "serif" if "serif" in r["font"] else "tahoma"
-	base = {"face": face, "px": r["px"], "tracking": r.get("tracking", 0), "embolden": _bold_dx(r),
-			"embolden_passes": r.get("bold_passes", "all")}
+	face = _face(r)
+	strong = look.get("antialias") == "strong"
+	base = {"face": face, "px": r["px"], "tracking": round(r.get("tracking", 0)), "semi_bold": r.get("weight") == "semi_bold"}
 	cx, cy = p.get("x", c.width // 2), p["y"]
-	for d in r["draws"]:
-		fill = p.get("fill", r.get("fill")) if d["color"] == "fill" else d["color"]
-		text_fx.render(c, (cx + d["dx"], cy + d["dy"]), p["text"], dict(base, fill=tuple(fill), alpha=d["alpha"]),
+	for d in draws:
+		fill = p.get("fill", r.get("fill", look.get("fill"))) if d["color"] == "fill" else d["color"]
+		text_fx.render(c, (cx + d["dx"], cy + d["dy"]), p["text"],
+					   dict(base, fill=tuple(fill), alpha=d["alpha"], additive=d.get("blend") == "additive", strong=strong),
 					   anchor="mm")
 	if not p.get("flourish"):
 		return

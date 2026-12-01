@@ -9,7 +9,7 @@
   },
   "button_panel": {
    "path": "working/classic_ui/hd/button_panel.png",
-   "sha256": "ab3c279f5a5303b38c146d235ea9e78b50f90b59af9551797928eaac51f767d7"
+   "sha256": "f9e51ff7e38c0501f97f56535604b5a11192cb69977fba950eb027456c0d61a5"
   }
  },
  "compose_order": [
@@ -22,8 +22,8 @@
  "frames": {
   "corner_stone_tl": {
    "image": "panel_kit.png",
-   "x": 836,
-   "y": 260,
+   "x": 2,
+   "y": 518,
    "w": 40,
    "h": 40,
    "size": [
@@ -36,8 +36,8 @@
   },
   "corner_stone_tr": {
    "image": "panel_kit.png",
-   "x": 878,
-   "y": 260,
+   "x": 44,
+   "y": 518,
    "w": 40,
    "h": 40,
    "size": [
@@ -50,7 +50,7 @@
   },
   "corner_stone_bl": {
    "image": "panel_kit.png",
-   "x": 752,
+   "x": 918,
    "y": 260,
    "w": 40,
    "h": 40,
@@ -64,7 +64,7 @@
   },
   "corner_stone_br": {
    "image": "panel_kit.png",
-   "x": 794,
+   "x": 960,
    "y": 260,
    "w": 40,
    "h": 40,
@@ -78,7 +78,7 @@
   },
   "corner_rivet_tl": {
    "image": "panel_kit.png",
-   "x": 2,
+   "x": 170,
    "y": 518,
    "w": 40,
    "h": 37,
@@ -92,7 +92,7 @@
   },
   "corner_rivet_tr": {
    "image": "panel_kit.png",
-   "x": 44,
+   "x": 212,
    "y": 518,
    "w": 40,
    "h": 37,
@@ -106,8 +106,8 @@
   },
   "corner_rivet_bl": {
    "image": "panel_kit.png",
-   "x": 920,
-   "y": 260,
+   "x": 86,
+   "y": 518,
    "w": 40,
    "h": 37,
    "size": [
@@ -120,8 +120,8 @@
   },
   "corner_rivet_br": {
    "image": "panel_kit.png",
-   "x": 962,
-   "y": 260,
+   "x": 128,
+   "y": 518,
    "w": 40,
    "h": 37,
    "size": [
@@ -134,7 +134,7 @@
   },
   "corner_gold_tl": {
    "image": "panel_kit.png",
-   "x": 214,
+   "x": 382,
    "y": 518,
    "w": 46,
    "h": 36,
@@ -148,7 +148,7 @@
   },
   "corner_gold_tr": {
    "image": "panel_kit.png",
-   "x": 126,
+   "x": 294,
    "y": 518,
    "w": 38,
    "h": 37,
@@ -162,7 +162,7 @@
   },
   "corner_gold_bl": {
    "image": "panel_kit.png",
-   "x": 166,
+   "x": 334,
    "y": 518,
    "w": 46,
    "h": 36,
@@ -176,7 +176,7 @@
   },
   "corner_gold_br": {
    "image": "panel_kit.png",
-   "x": 86,
+   "x": 254,
    "y": 518,
    "w": 38,
    "h": 37,
@@ -190,7 +190,7 @@
   },
   "bevel_box": {
    "image": "panel_kit.png",
-   "x": 262,
+   "x": 430,
    "y": 518,
    "w": 32,
    "h": 32,
@@ -204,7 +204,7 @@
   },
   "ring_bevel": {
    "image": "panel_kit.png",
-   "x": 364,
+   "x": 532,
    "y": 518,
    "w": 32,
    "h": 32,
@@ -218,7 +218,7 @@
   },
   "divider_wave": {
    "image": "panel_kit.png",
-   "x": 426,
+   "x": 594,
    "y": 518,
    "w": 57,
    "h": 25,
@@ -232,7 +232,7 @@
   },
   "divider_knot": {
    "image": "panel_kit.png",
-   "x": 752,
+   "x": 866,
    "y": 518,
    "w": 48,
    "h": 14,
@@ -246,7 +246,7 @@
   },
   "divider_eye": {
    "image": "panel_kit.png",
-   "x": 646,
+   "x": 760,
    "y": 518,
    "w": 51,
    "h": 17,
@@ -260,8 +260,8 @@
   },
   "wood_light_top": {
    "image": "panel_kit.png",
-   "x": 921,
-   "y": 518,
+   "x": 25,
+   "y": 560,
    "w": 21,
    "h": 9,
    "size": [
@@ -274,8 +274,8 @@
   },
   "wood_light_bottom": {
    "image": "panel_kit.png",
-   "x": 898,
-   "y": 518,
+   "x": 2,
+   "y": 560,
    "w": 21,
    "h": 9,
    "size": [
@@ -288,7 +288,7 @@
   },
   "wood_light_left": {
    "image": "panel_kit.png",
-   "x": 604,
+   "x": 718,
    "y": 518,
    "w": 9,
    "h": 21,
@@ -302,7 +302,7 @@
   },
   "wood_light_right": {
    "image": "panel_kit.png",
-   "x": 615,
+   "x": 729,
    "y": 518,
    "w": 9,
    "h": 21,
@@ -316,7 +316,7 @@
   },
   "wood_dark_top": {
    "image": "panel_kit.png",
-   "x": 875,
+   "x": 989,
    "y": 518,
    "w": 21,
    "h": 11,
@@ -330,7 +330,7 @@
   },
   "wood_dark_bottom": {
    "image": "panel_kit.png",
-   "x": 852,
+   "x": 966,
    "y": 518,
    "w": 21,
    "h": 11,
@@ -344,7 +344,7 @@
   },
   "wood_dark_left": {
    "image": "panel_kit.png",
-   "x": 626,
+   "x": 740,
    "y": 518,
    "w": 8,
    "h": 21,
@@ -358,7 +358,7 @@
   },
   "wood_dark_right": {
    "image": "panel_kit.png",
-   "x": 636,
+   "x": 750,
    "y": 518,
    "w": 8,
    "h": 21,
@@ -401,7 +401,7 @@
   "btn_box_a": {
    "image": "panel_kit.png",
    "x": 68,
-   "y": 572,
+   "y": 576,
    "w": 30,
    "h": 30,
    "size": [
@@ -415,7 +415,7 @@
   "btn_box_b": {
    "image": "panel_kit.png",
    "x": 108,
-   "y": 572,
+   "y": 576,
    "w": 30,
    "h": 30,
    "size": [
@@ -429,7 +429,7 @@
   "btn_round_plus": {
    "image": "panel_kit.png",
    "x": 276,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -443,7 +443,7 @@
   "btn_round_minus": {
    "image": "panel_kit.png",
    "x": 212,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -457,7 +457,7 @@
   "btn_round_plus_lit": {
    "image": "panel_kit.png",
    "x": 308,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -471,7 +471,7 @@
   "btn_round_minus_lit": {
    "image": "panel_kit.png",
    "x": 244,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -485,7 +485,7 @@
   "btn_sq_up": {
    "image": "panel_kit.png",
    "x": 724,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -499,7 +499,7 @@
   "btn_sq_down": {
    "image": "panel_kit.png",
    "x": 404,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -513,7 +513,7 @@
   "btn_sq_up_dark": {
    "image": "panel_kit.png",
    "x": 756,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -527,7 +527,7 @@
   "btn_sq_down_dark": {
    "image": "panel_kit.png",
    "x": 436,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -541,7 +541,7 @@
   "btn_sq_plus": {
    "image": "panel_kit.png",
    "x": 596,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -555,7 +555,7 @@
   "btn_sq_minus": {
    "image": "panel_kit.png",
    "x": 532,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -569,7 +569,7 @@
   "btn_sq_plus_dark": {
    "image": "panel_kit.png",
    "x": 628,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -583,7 +583,7 @@
   "btn_sq_minus_dark": {
    "image": "panel_kit.png",
    "x": 564,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -597,7 +597,7 @@
   "btn_round_up": {
    "image": "panel_kit.png",
    "x": 340,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -611,7 +611,7 @@
   "btn_round_down": {
    "image": "panel_kit.png",
    "x": 148,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -625,7 +625,7 @@
   "btn_round_up_dark": {
    "image": "panel_kit.png",
    "x": 372,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -639,7 +639,7 @@
   "btn_round_down_dark": {
    "image": "panel_kit.png",
    "x": 180,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -653,7 +653,7 @@
   "arrow_up_small": {
    "image": "panel_kit.png",
    "x": 812,
-   "y": 572,
+   "y": 576,
    "w": 16,
    "h": 16,
    "size": [
@@ -667,7 +667,7 @@
   "arrow_down_small": {
    "image": "panel_kit.png",
    "x": 788,
-   "y": 572,
+   "y": 576,
    "w": 16,
    "h": 16,
    "size": [
@@ -681,7 +681,7 @@
   "ring": {
    "image": "panel_kit.png",
    "x": 8,
-   "y": 572,
+   "y": 576,
    "w": 52,
    "h": 52,
    "size": [
@@ -694,8 +694,8 @@
   },
   "btn_frame_tl": {
    "image": "panel_kit.png",
-   "x": 158,
-   "y": 557,
+   "x": 262,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -708,8 +708,8 @@
   },
   "btn_frame_t": {
    "image": "panel_kit.png",
-   "x": 190,
-   "y": 557,
+   "x": 294,
+   "y": 560,
    "w": 6,
    "h": 3,
    "size": [
@@ -722,8 +722,8 @@
   },
   "btn_frame_tr": {
    "image": "panel_kit.png",
-   "x": 164,
-   "y": 557,
+   "x": 268,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -736,8 +736,8 @@
   },
   "btn_frame_l": {
    "image": "panel_kit.png",
-   "x": 146,
-   "y": 557,
+   "x": 250,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -750,8 +750,8 @@
   },
   "btn_frame_r": {
    "image": "panel_kit.png",
-   "x": 152,
-   "y": 557,
+   "x": 256,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -764,8 +764,8 @@
   },
   "btn_frame_bl": {
    "image": "panel_kit.png",
-   "x": 134,
-   "y": 557,
+   "x": 238,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -778,8 +778,8 @@
   },
   "btn_frame_b": {
    "image": "panel_kit.png",
-   "x": 182,
-   "y": 557,
+   "x": 286,
+   "y": 560,
    "w": 6,
    "h": 3,
    "size": [
@@ -792,8 +792,8 @@
   },
   "btn_frame_br": {
    "image": "panel_kit.png",
-   "x": 140,
-   "y": 557,
+   "x": 244,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -806,36 +806,36 @@
   },
   "btn_face_normal": {
    "image": "panel_kit.png",
-   "x": 571,
-   "y": 518,
-   "w": 25,
-   "h": 25,
+   "x": 803,
+   "y": 260,
+   "w": 81,
+   "h": 54,
    "size": [
-    25,
-    25
+    81,
+    54
    ],
    "group": "btn_face",
-   "use": "button face 25x25, normal; tiled, never stretched",
-   "source": "button_panel 26,2 25x25"
+   "use": "button face 81x54, normal; tiled, never stretched",
+   "source": "button_panel 26,2 81x54"
   },
   "btn_face_hover": {
    "image": "panel_kit.png",
-   "x": 544,
-   "y": 518,
-   "w": 25,
-   "h": 25,
+   "x": 720,
+   "y": 260,
+   "w": 81,
+   "h": 54,
    "size": [
-    25,
-    25
+    81,
+    54
    ],
    "group": "btn_face",
-   "use": "button face 25x25, hover; tiled, never stretched",
-   "source": "button_panel 26,29 25x25"
+   "use": "button face 81x54, hover; tiled, never stretched",
+   "source": "button_panel 26,61 81x54"
   },
   "btn_cap_left": {
    "image": "panel_kit.png",
-   "x": 944,
-   "y": 518,
+   "x": 48,
+   "y": 560,
    "w": 5,
    "h": 7,
    "size": [
@@ -848,8 +848,8 @@
   },
   "btn_cap_right": {
    "image": "panel_kit.png",
-   "x": 951,
-   "y": 518,
+   "x": 55,
+   "y": 560,
    "w": 5,
    "h": 7,
    "size": [
@@ -862,7 +862,7 @@
   },
   "bevel_box_g3": {
    "image": "panel_kit.png",
-   "x": 296,
+   "x": 464,
    "y": 518,
    "w": 32,
    "h": 32,
@@ -876,7 +876,7 @@
   },
   "bevel_box_g3_raised": {
    "image": "panel_kit.png",
-   "x": 330,
+   "x": 498,
    "y": 518,
    "w": 32,
    "h": 32,
@@ -890,8 +890,8 @@
   },
   "rule_dark": {
    "image": "panel_kit.png",
-   "x": 198,
-   "y": 557,
+   "x": 302,
+   "y": 560,
    "w": 24,
    "h": 1,
    "size": [
@@ -904,8 +904,8 @@
   },
   "rule_light": {
    "image": "panel_kit.png",
-   "x": 224,
-   "y": 557,
+   "x": 328,
+   "y": 560,
    "w": 24,
    "h": 1,
    "size": [
@@ -918,7 +918,7 @@
   },
   "vrule_dark": {
    "image": "panel_kit.png",
-   "x": 598,
+   "x": 712,
    "y": 518,
    "w": 1,
    "h": 24,
@@ -932,7 +932,7 @@
   },
   "vrule_light": {
    "image": "panel_kit.png",
-   "x": 601,
+   "x": 715,
    "y": 518,
    "w": 1,
    "h": 24,
@@ -946,7 +946,7 @@
   },
   "ring_bevel_26": {
    "image": "panel_kit.png",
-   "x": 398,
+   "x": 566,
    "y": 518,
    "w": 26,
    "h": 26,
@@ -960,8 +960,8 @@
   },
   "wood_light_top_t6": {
    "image": "panel_kit.png",
-   "x": 90,
-   "y": 557,
+   "x": 194,
+   "y": 560,
    "w": 42,
    "h": 6,
    "size": [
@@ -974,8 +974,8 @@
   },
   "wood_light_bottom_t6": {
    "image": "panel_kit.png",
-   "x": 46,
-   "y": 557,
+   "x": 150,
+   "y": 560,
    "w": 42,
    "h": 6,
    "size": [
@@ -988,7 +988,7 @@
   },
   "wood_light_left_t6": {
    "image": "panel_kit.png",
-   "x": 736,
+   "x": 902,
    "y": 260,
    "w": 6,
    "h": 42,
@@ -1002,7 +1002,7 @@
   },
   "wood_light_right_t6": {
    "image": "panel_kit.png",
-   "x": 744,
+   "x": 910,
    "y": 260,
    "w": 6,
    "h": 42,
@@ -1016,8 +1016,8 @@
   },
   "wood_dark_top_t6": {
    "image": "panel_kit.png",
-   "x": 2,
-   "y": 557,
+   "x": 106,
+   "y": 560,
    "w": 42,
    "h": 6,
    "size": [
@@ -1030,8 +1030,8 @@
   },
   "wood_dark_bottom_t6": {
    "image": "panel_kit.png",
-   "x": 958,
-   "y": 518,
+   "x": 62,
+   "y": 560,
    "w": 42,
    "h": 6,
    "size": [
@@ -1044,7 +1044,7 @@
   },
   "wood_dark_left_t6": {
    "image": "panel_kit.png",
-   "x": 720,
+   "x": 886,
    "y": 260,
    "w": 6,
    "h": 42,
@@ -1058,7 +1058,7 @@
   },
   "wood_dark_right_t6": {
    "image": "panel_kit.png",
-   "x": 728,
+   "x": 894,
    "y": 260,
    "w": 6,
    "h": 42,
@@ -1114,7 +1114,7 @@
   },
   "divider_wave_white": {
    "image": "panel_kit.png",
-   "x": 485,
+   "x": 653,
    "y": 518,
    "w": 57,
    "h": 25,
@@ -1128,7 +1128,7 @@
   },
   "divider_knot_white": {
    "image": "panel_kit.png",
-   "x": 802,
+   "x": 916,
    "y": 518,
    "w": 48,
    "h": 14,
@@ -1142,7 +1142,7 @@
   },
   "divider_eye_white": {
    "image": "panel_kit.png",
-   "x": 699,
+   "x": 813,
    "y": 518,
    "w": 51,
    "h": 17,
@@ -1180,7 +1180,7 @@
   "btn_sq_left": {
    "image": "panel_kit.png",
    "x": 468,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -1194,7 +1194,7 @@
   "btn_sq_right": {
    "image": "panel_kit.png",
    "x": 660,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -1208,7 +1208,7 @@
   "btn_sq_left_dark": {
    "image": "panel_kit.png",
    "x": 500,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -1222,7 +1222,7 @@
   "btn_sq_right_dark": {
    "image": "panel_kit.png",
    "x": 692,
-   "y": 572,
+   "y": 576,
    "w": 24,
    "h": 24,
    "size": [
@@ -1235,8 +1235,8 @@
   },
   "px_black": {
    "image": "panel_kit.png",
-   "x": 170,
-   "y": 557,
+   "x": 274,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -1249,8 +1249,8 @@
   },
   "px_white": {
    "image": "panel_kit.png",
-   "x": 176,
-   "y": 557,
+   "x": 280,
+   "y": 560,
    "w": 4,
    "h": 4,
    "size": [
@@ -1487,19 +1487,23 @@
    ]
   }
  },
- "text_recipes": {
-  "note": "draw lists, bottom to top; each draw = (dx, dy, color, alpha, blend). Faux bold = the same draw again at dx + bold_dx; the client's int positions round 0.5 up to 1. Anchors: cap = the cap height is centred on y; centre in x on the ink width",
-  "title_red": {
-   "font": "liberation_serif_regular.ttf",
-   "px": 17,
-   "anchor": "centre",
+ "text_effects": {
+  "note": "a look several recipes share (their effect): the draws; antialias strong = the coverage raised to 1/2.2; offsets screen_px = dx, dy in screen px at every UI scale",
+  "title": {
+   "antialias": "strong",
+   "offsets": "screen_px",
+   "fill": [
+    239,
+    214,
+    165
+   ],
    "draws": [
     {
      "dx": 1,
      "dy": 1,
      "color": [
-      36,
-      26,
+      33,
+      24,
       24
      ],
      "alpha": 0.75,
@@ -1509,13 +1513,13 @@
      "dx": -1,
      "dy": -1,
      "color": [
-      120,
-      85,
-      75
+      255,
+      255,
+      255
      ],
-     "alpha": 0.35,
+     "alpha": 0.3,
      "blend": "additive",
-     "note": "highlight up-left, outside the glyph (fill covers the overlap)"
+     "note": "rim up-left, outside the glyph (the fill covers the overlap)"
     },
     {
      "dx": 0,
@@ -1524,7 +1528,17 @@
      "alpha": 1.0,
      "blend": "normal"
     }
-   ],
+   ]
+  }
+ },
+ "text_recipes": {
+  "note": "draw lists, bottom to top; each draw = (dx, dy, color, alpha, blend). weight = regular, semi_bold or bold (d-109). Anchors: cap = the cap height is centred on y; centre in x on the ink width",
+  "title_red": {
+   "font": "liberation_serif_regular.ttf",
+   "px": 16,
+   "tracking": 0.8,
+   "anchor": "centre",
+   "effect": "title",
    "fills": {
     "character_info": [
      140,
@@ -1546,50 +1560,19 @@
   "heading": {
    "font": "wine_tahoma.ttf",
    "px": 13,
-   "bold_dx": 0.5,
-   "bold_passes": "all",
-   "draws": [
-    {
-     "dx": 1,
-     "dy": 1,
-     "color": [
-      36,
-      26,
-      24
-     ],
-     "alpha": 0.75,
-     "blend": "normal"
-    },
-    {
-     "dx": -1,
-     "dy": -1,
-     "color": [
-      250,
-      236,
-      200
-     ],
-     "alpha": 0.35,
-     "blend": "normal"
-    },
-    {
-     "dx": 0,
-     "dy": 0,
-     "color": [
-      236,
-      212,
-      164
-     ],
-     "alpha": 1.0,
-     "blend": "normal"
-    }
-   ],
-   "draw_count": 6
+   "weight": "regular",
+   "effect": "title"
+  },
+  "category_title": {
+   "font": "wine_tahoma.ttf",
+   "px": 12,
+   "weight": "semi_bold",
+   "effect": "title"
   },
   "field_label": {
    "font": "wine_tahoma.ttf",
    "px": 12,
-   "bold_dx": 0.5,
-   "bold_passes": "all",
+   "weight": "semi_bold",
    "align": "right",
    "gap_to_value_box": 4,
    "draws": [
@@ -1606,6 +1589,36 @@
     }
    ],
    "draw_count": 2
+  },
+  "section_title": {
+   "font": "wine_tahoma.ttf",
+   "px": 12,
+   "weight": "bold",
+   "draws": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "color": "fill",
+     "alpha": 1.0,
+     "blend": "normal"
+    }
+   ],
+   "draw_count": 1
+  },
+  "row_value": {
+   "font": "wine_tahoma.ttf",
+   "px": 12,
+   "weight": "regular",
+   "draws": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "color": "fill",
+     "alpha": 1.0,
+     "blend": "normal"
+    }
+   ],
+   "draw_count": 1
   },
   "value": {
    "font": "default",
@@ -1628,9 +1641,9 @@
   "small_button_label": {
    "font": "wine_tahoma.ttf",
    "px": 11,
-   "tracking": 1,
-   "bold_dx": 0.5,
-   "bold_passes": "all",
+   "tracking": 0,
+   "weight": "regular",
+   "antialias": "smooth",
    "anchor": "cap",
    "draws": [
     {
@@ -1651,15 +1664,14 @@
     247,
     0
    ],
-   "draw_count": 2
+   "draw_count": 1
   },
   "wide_button_label": {
    "font": "liberation_serif_regular.ttf",
    "px": 18,
    "tracking": 0.5,
-   "word_gap": 8,
+   "weight": "bold",
    "anchor": "cap",
-   "per_word": true,
    "draws": [
     {
      "dx": 1,
@@ -1670,16 +1682,7 @@
       8
      ],
      "alpha": 0.8,
-     "blend": "normal",
-     "bold": true
-    },
-    {
-     "dx": 0,
-     "dy": 0,
-     "color": "fill x 0.65",
-     "alpha": 1.0,
-     "blend": "normal",
-     "bold": true
+     "blend": "normal"
     },
     {
      "dx": 0,
@@ -1689,7 +1692,6 @@
      "blend": "normal"
     }
    ],
-   "bold_dx": 0.5,
    "fill": [
     250,
     240,
@@ -1700,8 +1702,7 @@
     247,
     4
    ],
-   "draw_count_per_word": 5,
-   "layout": "words laid out left to right with word_gap between ink boxes, the run centred in the button"
+   "draw_count": 2
   }
  }
 }

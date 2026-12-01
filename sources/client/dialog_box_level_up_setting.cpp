@@ -25,7 +25,8 @@ void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, s
 	std::string txt;
 	uint32_t time = m_game->m_cur_time;
 
-	put_string(sX + 24, sY + y_offset, label, hb::client::dialog_text::role::value);
+	put_string(sX + 24, sY + y_offset, label,
+		hb::client::dialog_text::style(hb::client::dialog_text::role::value).with_weight(hb::shared::text::font_weight::semi_bold));
 
 	txt = std::format("{}", current_stat);
 	draw_stat_value(sX, sY, stat_box::current, y_offset, txt, hb::client::dialog_text::role::label);

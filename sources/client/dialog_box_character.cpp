@@ -185,7 +185,9 @@ namespace hb::client::character_dialog
 // inset's right edge and take the width the widening added (HH-0172)
 constexpr int frame_w = DialogBox_Character::frame_width;
 constexpr int inner_w = frame_w - 2 * 14;
-constexpr int value_x = 176;
+constexpr hb::client::kit_rect doll_box{18, 104, 102, 169};
+constexpr int label_w = 60;   // the widest label ("Next EXP") and 2 px clear of the doll's box
+constexpr int value_x = doll_box.x + doll_box.w + label_w + 4;
 constexpr int value_w = frame_w - 14 - 3 - value_x;
 constexpr hb::client::kit_rect name_panel{14, 49, inner_w, 34};       // name and status lines
 constexpr hb::client::kit_rect equip_panel{14, 100, inner_w, 178};    // equipment and characteristics group
@@ -215,7 +217,7 @@ static void draw_kit_frame(const hb::client::kit_dialog& d)
 	d.inset(name_panel);
 	d.heading("Equipment & Characteristics", 91);
 	d.inset(equip_panel, "");
-	d.inset({18, 104, 102, 169}, "stone_doll");       // doll box
+	d.inset(doll_box, "stone_doll");
 	d.slot_ring(37, 123);
 	d.slot_ring(101, 183);
 	d.slot_ring(34, 195);

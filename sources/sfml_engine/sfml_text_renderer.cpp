@@ -7,11 +7,13 @@
 #include <SFML/Graphics/Text.hpp>
 #include <SFML/Graphics/VertexArray.hpp>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -49,8 +51,14 @@ bool SFMLTextRenderer::LoadFontFromFile(const char* fontPath)
 
     if (m_font.openFromFile(fontPath))
     {
-        // Smooth, so the faux-bold copy at a fractional offset blends between pixels
         m_font.setSmooth(true);
+        m_font_path = fontPath;
+        m_bold = load_bold(fontPath);
+        m_copies.clear();
+        m_solid_insets.clear();
+        m_strong_pages.clear();
+        m_smooth_faces.clear();
+        m_smooth_pages.clear();
         m_fontLoaded = true;
         m_drawn_widths.clear();
         m_drawn_width_count = 0;
@@ -83,15 +91,15 @@ bool SFMLTextRenderer::IsFontLoaded() const
     return m_fontLoaded;
 }
 
-TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize) const
+TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize, font_weight::type weight) const
 {
     TextMetrics metrics = {0, 0};
 
     if (!m_fontLoaded)
         return metrics;
 
-    sf::Text sfText(m_font, std::string(text), resolve_font_size(fontSize));
-    sf::FloatRect bounds = sfText.getLocalBounds();
+    const glyph_style style = style_of(m_font, {0, static_cast<int>(resolve_font_size(fontSize)), 0.0f, weight}, 1.0f);
+    const sf::FloatRect bounds = ink_of(make_text(style, std::string(text)), style);
 
     metrics.width = static_cast<int>(bounds.size.x);
     metrics.height = static_cast<int>(bounds.size.y);
@@ -99,14 +107,13 @@ TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize) 
     return metrics;
 }
 
-int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize) const
+int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize, font_weight::type weight) const
 {
     if (!m_fontLoaded || text.empty())
         return 0;
-    // As draw_at_output_resolution: 1:1 draws the logical size
-    const float scale = m_renderer ? m_renderer->text_scale() : 1.0f;
-    if (std::abs(scale - 1.0f) < 0.001f)
-        return measure_text(text, fontSize).width;
+    const float scale = drawn_scale();
+    if (scale == 1.0f)
+        return measure_text(text, fontSize, weight).width;
 
     if (scale != m_drawn_width_scale || m_drawn_width_count >= max_drawn_widths)
     {
@@ -115,32 +122,35 @@ int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize) c
         m_drawn_width_scale = scale;
     }
     const unsigned int logical_size = resolve_font_size(fontSize);
-    drawn_widths& widths = m_drawn_widths[logical_size];
+    drawn_widths& widths = m_drawn_widths[{logical_size, weight}];
     if (const auto it = widths.find(text); it != widths.end())
         return it->second;
 
     // Up to the ink's right edge from the draw position: the first glyph's bearing is drawn too
-    const sf::FloatRect ink = sf::Text(m_font, std::string(text), fitted_size(m_font, logical_size, scale)).getLocalBounds();
+    const glyph_style style = style_of(m_font, {0, static_cast<int>(logical_size), 0.0f, weight}, scale);
+    const sf::FloatRect ink = ink_of(make_text(style, std::string(text)), style);
     const int width = static_cast<int>(std::ceil(((std::max)(ink.position.x, 0.0f) + ink.size.x) / scale));
     widths.emplace(text, width);
     m_drawn_width_count++;
     return width;
 }
 
-int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth, int fontSize) const
+int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth, int fontSize,
+                                             font_weight::type weight) const
 {
     if (!m_fontLoaded)
         return 0;
 
     unsigned int resolvedSize = resolve_font_size(fontSize);
     const int len = static_cast<int>(text.size());
-    sf::Text sfText(m_font, "", resolvedSize);
+    const glyph_style style = style_of(m_font, {0, static_cast<int>(resolvedSize), 0.0f, weight}, 1.0f);
+    sf::Text sfText = make_text(style, "");
 
     for (int i = len; i > 0; i--)
     {
         const std::string substr(text.substr(0, static_cast<std::size_t>(i)));
         sfText.setString(substr);
-        sf::FloatRect bounds = sfText.getLocalBounds();
+        const sf::FloatRect bounds = ink_of(sfText, style);
 
         if (bounds.size.x <= static_cast<float>(maxWidth))
             return i;
@@ -158,37 +168,24 @@ int SFMLTextRenderer::get_line_height(int fontSize) const
 }
 
 void SFMLTextRenderer::draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color,
-                                int fontSize, bool bold)
+                                int fontSize, font_weight::type weight)
 {
-    draw_text_offset(x, y, 0, 0, text, color, fontSize, bold);
+    draw_text_offset(x, y, 0, 0, text, color, fontSize, weight);
 }
 
 void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, std::string_view text,
-                                       const hb::shared::render::Color& color, int fontSize, bool bold)
+                                       const hb::shared::render::Color& color, int fontSize, font_weight::type weight)
 {
-    (void)bold;  // every draw carries the faux bold
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     if (!m_fontLoaded || !target)
         return;
 
-    unsigned int logical_size = resolve_font_size(fontSize);
-    sf::Text sfText(m_font, std::string(text), logical_size);
-    sfText.setFillColor(sf::Color(color.r, color.g, color.b));
-
-    draw_bundled(*target, sfText, logical_size, static_cast<float>(x), static_cast<float>(y), output_shift(dx, dy));
+    const glyph_style style = style_of(m_font, {0, static_cast<int>(resolve_font_size(fontSize)), 0.0f, weight}, drawn_scale());
+    draw_styled(*target, style, std::string(text), static_cast<float>(x), static_cast<float>(y), output_shift(dx, dy),
+                sf::Color(color.r, color.g, color.b), hb::shared::render::BlendMode::Alpha);
 }
 
-void SFMLTextRenderer::draw_bundled(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size, float x, float y,
-                                    sf::Vector2f shift) const
-{
-    // The text, then its faux-bold copy bundled_bold_dx logical px to the right, blended between pixels by the
-    // smooth glyph texture: the panel kit recipes' bold_dx with bold_passes "all"
-    draw_at_output_resolution(target, text, logical_size, x, y, sf::RenderStates::Default, shift);
-    draw_at_output_resolution(target, text, logical_size, x, y, sf::RenderStates::Default,
-                              shift + sf::Vector2f{bundled_bold_dx, 0.0f});
-}
-
-sf::Vector2f SFMLTextRenderer::output_shift(int dx, int dy) const
+sf::Vector2f SFMLTextRenderer::output_shift(int dx, int dy, bool pixels) const
 {
     // At 1:1 (and in the world pass) text is placed in logical px, so the shift is too
     const sf::Vector2f shift{static_cast<float>(dx), static_cast<float>(dy)};
@@ -198,40 +195,514 @@ sf::Vector2f SFMLTextRenderer::output_shift(int dx, int dy) const
     const sf::Vector2f scale = m_renderer->output_pixels_per_unit();
     if (scale.x <= 0.0f || scale.y <= 0.0f)
         return shift;
+    if (pixels)
+        return {shift.x / scale.x, shift.y / scale.y};
     return {std::round(shift.x * scale.x) / scale.x, std::round(shift.y * scale.y) / scale.y};
 }
 
-void SFMLTextRenderer::draw_at_output_resolution(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size,
-                                                 float x, float y, const sf::RenderStates& states,
-                                                 sf::Vector2f subpixel) const
+float SFMLTextRenderer::drawn_scale() const
 {
     // 1 in the world pass (world text stays at logical size until Phase 3) and at 800x600
-    float scale = m_renderer->text_scale();
-    if (std::abs(scale - 1.0f) < 0.001f)
-    {
-        text.setPosition(sf::Vector2f{std::round(x), std::round(y)} + subpixel);
-        target.draw(text, states);
-        return;
-    }
-
-    // Rasterise at window resolution: s = ui scale, the character size whose width best fills the logical
-    // layout (fitted_size), drawn at 1/s so the UI view maps it back to logical size. Layout and
-    // measurement stay logical; the glyphs are never scaled as an image (d-050).
-    text.setCharacterSize(fitted_size(text.getFont(), logical_size, scale));
-    text.setScale({1.0f / scale, 1.0f / scale});
-
-    // Snap the origin once to a whole window pixel; sf::Text keeps every glyph of a line on one shared
-    // baseline at an integer offset from it, so glyph y is never snapped on its own
-    text.setPosition(m_renderer->snap_to_output_pixel({x, y}) + subpixel);
-    target.draw(text, states);
+    const float scale = m_renderer ? m_renderer->text_scale() : 1.0f;
+    return std::abs(scale - 1.0f) < 0.001f ? 1.0f : scale;
 }
 
-unsigned int SFMLTextRenderer::fitted_size(const sf::Font& font, unsigned int logical_size, float scale) const
+const sf::Font& SFMLTextRenderer::bold_of(const sf::Font& face) const
+{
+    const auto loaded = std::ranges::find_if(m_faces, [&face](const auto& f) { return f.font.get() == &face; });
+    const sf::Font* bold = nullptr;
+    if (&face == &m_font)
+        bold = m_bold > 0 ? face_font(m_bold) : nullptr;
+    else if (loaded != m_faces.end() && loaded->bold > 0)
+        bold = face_font(loaded->bold);
+    return bold ? *bold : face;
+}
+
+/// <summary>Whether a font page was read back and holds a glyph; false when the driver refused the page.</summary>
+static bool holds(const sf::Image& page, const sf::Glyph& glyph)
+{
+    const sf::IntRect area = glyph.textureRect;
+    if (area.size != sf::Vector2i(glyph.bounds.size) || area.position.x < 0 || area.position.y < 0)
+        return false;
+    const sf::Vector2i end = area.position + area.size;
+    const sf::Vector2i size(page.getSize());
+    return end.x <= size.x && end.y <= size.y;
+}
+
+float SFMLTextRenderer::stem_width(const sf::Font& font, unsigned int size)
+{
+    const sf::Glyph stem = font.getGlyph(U'l', size, false);
+    const sf::FloatRect cap = font.getGlyph(U'H', size, false).bounds;
+    const int row = static_cast<int>(std::floor(cap.position.y + cap.size.y / 2.0f - stem.bounds.position.y));
+    const sf::Image page = font.getTexture(size).copyToImage();
+    if (row < 0 || row >= stem.textureRect.size.y || !holds(page, stem))
+        return 0.0f;
+    int coverage = 0;
+    for (int x = 0; x < stem.textureRect.size.x; x++)
+    {
+        coverage += page.getPixel({static_cast<unsigned int>(stem.textureRect.position.x + x),
+                                   static_cast<unsigned int>(stem.textureRect.position.y + row)}).a;
+    }
+    return static_cast<float>(coverage) / 255.0f;
+}
+
+const SFMLTextRenderer::semi_bold_copy& SFMLTextRenderer::copy_of(const sf::Font& face, unsigned int size, unsigned int bold_size) const
+{
+    const auto [it, is_new] = m_copies.try_emplace({&face, size, bold_size});
+    if (is_new)
+    {
+        // Half the way to the bold's stems; a px that already reaches them is drawn that share opaque
+        constexpr float reached = 0.05f;
+        const float added = stem_width(bold_of(face), bold_size) - stem_width(face, size);
+        it->second.offset = (std::max)(static_cast<int>(std::lround(added / 2.0f)), 1);
+        if (added > 0.0f && static_cast<float>(it->second.offset) >= added - reached)
+            it->second.alpha = added / 2.0f / static_cast<float>(it->second.offset);
+    }
+    return it->second;
+}
+
+void SFMLTextRenderer::drop_other_scales() const
+{
+    const float scale = m_renderer ? m_renderer->ui_scale() : 1.0f;
+    if (scale == m_cache_scale)
+        return;
+    m_copies.clear();
+    m_solid_insets.clear();
+    m_strong_pages.clear();
+    std::erase_if(m_smooth_faces, [](const auto& entry) { return !entry.second.layout; });
+    m_smooth_pages.clear();
+    m_cache_scale = scale;
+}
+
+SFMLTextRenderer::glyph_style SFMLTextRenderer::style_of(const sf::Font& face, const text_run& run, float scale) const
+{
+    drop_other_scales();   // before anything is taken from them
+    const auto logical_size = static_cast<unsigned int>((std::max)(run.pixel_size, 1));
+    const auto size_of = [&](const sf::Font& font)
+    {
+        const unsigned int size = scale == 1.0f ? logical_size : fitted_size(font, logical_size, scale, run.match_caps);
+        return static_cast<unsigned int>((std::max)(static_cast<int>(size) - run.shrink, 1));
+    };
+    const sf::Font& bold = bold_of(face);
+    const font_weight::type weight = &bold == &face ? font_weight::regular : run.weight;
+
+    glyph_style style;
+    if (run.smooth)
+    {
+        const long size = std::lround(static_cast<float>(logical_size) * scale * smooth_factor) - static_cast<long>(run.shrink) * smooth_factor;
+        style.font = &face;
+        style.smooth = static_cast<unsigned int>((std::max)(size, static_cast<long>(smooth_factor)));
+        style.size = (style.smooth + smooth_factor / 2) / smooth_factor;
+        style.spacing = run.tracking * scale;
+        if (scale == 1.0f)
+            m_smooth_faces[{&face, style.smooth}].layout = true;
+        return style;
+    }
+    style.font = weight == font_weight::bold ? &bold : &face;
+    style.size = size_of(*style.font);
+    style.strong = run.strong;
+    style.spacing = weight == font_weight::regular && !run.strong ? run.tracking * scale : std::round(run.tracking * scale);
+    if (weight == font_weight::semi_bold)
+    {
+        const semi_bold_copy& copy = copy_of(face, style.size, size_of(bold));
+        style.copy = copy.offset;
+        style.copy_alpha = copy.alpha;
+        style.spacing += static_cast<float>(copy.offset);
+    }
+    return style;
+}
+
+sf::Text SFMLTextRenderer::make_text(const glyph_style& style, const sf::String& text) const
+{
+    sf::Text sf_text(*style.font, text, style.size);
+    // SFML spaces letters by (space advance / 3) * (factor - 1) px
+    const float space_advance = style.font->getGlyph(U' ', style.size, false).advance;
+    if (style.spacing != 0.0f && space_advance > 0.0f)
+        sf_text.setLetterSpacing(1.0f + 3.0f * style.spacing / space_advance);
+    return sf_text;
+}
+
+/// <summary>Adds a page's area to a list of triangles, at its own size.</summary>
+static void append_quad(sf::VertexArray& quads, sf::Vector2f at, sf::IntRect area)
+{
+    const sf::Vector2f size(area.size);
+    const sf::Vector2f source(area.position);
+    constexpr std::array<sf::Vector2f, 6> corners{{{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}}};
+    for (const sf::Vector2f& c : corners)
+        quads.append({at + size.componentWiseMul(c), sf::Color::White, source + size.componentWiseMul(c)});
+}
+
+const std::string& SFMLTextRenderer::path_of(const sf::Font& font) const
+{
+    const auto loaded = std::ranges::find_if(m_faces, [&font](const auto& f) { return f.font.get() == &font; });
+    return loaded != m_faces.end() ? loaded->path : m_font_path;
+}
+
+const SFMLTextRenderer::smooth_glyphs* SFMLTextRenderer::smooth_glyphs_of(const glyph_style& style, const sf::String& text) const
+{
+    smooth_face& face = m_smooth_faces[{style.font, style.smooth}];
+    std::vector<char32_t> wanted;
+    if (face.glyphs.empty())
+    {
+        for (char32_t letter = U' '; letter <= U'~'; letter++)
+            wanted.push_back(letter);
+    }
+    for (const char32_t letter : text)
+    {
+        if (!face.glyphs.contains(letter))
+            wanted.push_back(letter);
+    }
+    if (wanted.empty())
+        return &face.glyphs;
+    const auto now = std::chrono::steady_clock::now();
+    if (now < face.retry)
+        return nullptr;
+
+    sf::Font font;
+    sf::Image page;
+    bool read = font.openFromFile(path_of(*style.font));
+    if (read)
+    {
+        for (const char32_t letter : wanted)
+            (void)font.getGlyph(letter, style.smooth, false);   // all on the page before it is read back
+        page = font.getTexture(style.smooth).copyToImage();
+        read = std::ranges::all_of(wanted, [&](char32_t letter) { return holds(page, font.getGlyph(letter, style.smooth, false)); });
+    }
+    if (!read)
+    {
+        hb::logger::error("Smooth glyphs not read from {} at {} px: drawn hinted", path_of(*style.font), style.smooth);
+        face.retry = now + retry_after;
+        return nullptr;
+    }
+    for (const char32_t letter : wanted)
+    {
+        smooth_glyph& glyph = face.glyphs[letter];
+        if (!glyph.coverage.empty())
+            continue;
+        const sf::Glyph source = font.getGlyph(letter, style.smooth, false);
+        const sf::IntRect area = source.textureRect;
+        glyph.advance = static_cast<int>(std::lround(source.advance));
+        glyph.box = {sf::Vector2i(static_cast<int>(std::lround(source.bounds.position.x)),
+                                  static_cast<int>(std::lround(source.bounds.position.y))), area.size};
+        for (int y = 0; y < area.size.y; y++)
+        {
+            const std::uint8_t* row = page.getPixelsPtr() + (static_cast<std::size_t>(area.position.y + y) * page.getSize().x + area.position.x) * 4;
+            for (int x = 0; x < area.size.x; x++)
+                glyph.coverage.push_back(row[static_cast<std::size_t>(x) * 4 + 3]);
+        }
+    }
+    return &face.glyphs;
+}
+
+SFMLTextRenderer::smooth_cell SFMLTextRenderer::filtered(const smooth_glyph& glyph, int fraction)
+{
+    smooth_cell cell;
+    if (glyph.coverage.empty())
+        return cell;
+    const auto px_of = [](int large) { return static_cast<int>(std::floor(static_cast<float>(large) / smooth_factor)); };
+    const sf::Vector2i first{glyph.box.position.x + fraction, glyph.box.position.y};
+    const sf::Vector2i last = first + glyph.box.size - sf::Vector2i{1, 1};
+    cell.at = {px_of(first.x), px_of(first.y)};
+    cell.size = sf::Vector2i{px_of(last.x), px_of(last.y)} - cell.at + sf::Vector2i{1, 1};
+    const sf::Vector2i inset = first - cell.at * smooth_factor;
+    std::vector<int> sums(static_cast<std::size_t>(cell.size.x) * cell.size.y);
+    std::size_t from = 0;
+    for (int y = 0; y < glyph.box.size.y; y++)
+    {
+        for (int x = 0; x < glyph.box.size.x; x++)
+            sums[static_cast<std::size_t>((y + inset.y) / smooth_factor) * cell.size.x + (x + inset.x) / smooth_factor] += glyph.coverage[from++];
+    }
+    constexpr int area = smooth_factor * smooth_factor;
+    for (const int sum : sums)
+        cell.coverage.push_back(static_cast<std::uint8_t>((sum + area / 2) / area));
+    return cell;
+}
+
+sf::FloatRect SFMLTextRenderer::smooth_ink(const glyph_style& style, const sf::String& text, const smooth_glyphs& glyphs)
+{
+    const float unit = 1.0f / smooth_factor;
+    float pen = 0.0f;
+    sf::Vector2f least, most;
+    bool inked = false;
+    for (const char32_t letter : text)
+    {
+        const smooth_glyph& glyph = glyphs.at(letter);
+        if (!glyph.coverage.empty())
+        {
+            const sf::Vector2f from{pen + static_cast<float>(glyph.box.position.x) * unit,
+                                    static_cast<float>(style.size) + static_cast<float>(glyph.box.position.y) * unit};
+            const sf::Vector2f to = from + sf::Vector2f(glyph.box.size) * unit;
+            least = inked ? sf::Vector2f{(std::min)(least.x, from.x), (std::min)(least.y, from.y)} : from;
+            most = inked ? sf::Vector2f{(std::max)(most.x, to.x), (std::max)(most.y, to.y)} : to;
+            inked = true;
+        }
+        pen += static_cast<float>(glyph.advance) * unit + style.spacing;
+    }
+    return {least, most - least};
+}
+
+const SFMLTextRenderer::smooth_page* SFMLTextRenderer::smooth_quads(const glyph_style& style, const sf::String& text, int start,
+                                                                    sf::VertexArray& quads) const
+{
+    const smooth_glyphs* const glyphs = smooth_glyphs_of(style, text);
+    if (!glyphs)
+        return nullptr;
+    smooth_page& page = m_smooth_pages[{style.font, style.smooth}];
+    const auto now = std::chrono::steady_clock::now();
+    if (now < page.retry)
+        return nullptr;
+
+    struct placed
+    {
+        const smooth_cell* cell;
+        int x;   // output px
+    };
+    std::vector<placed> letters;
+    bool complete = true;
+    float pen = static_cast<float>(start);
+    for (const char32_t letter : text)
+    {
+        const smooth_glyph& glyph = glyphs->at(letter);
+        const int at = static_cast<int>(std::lround(pen));
+        const int px = static_cast<int>(std::floor(static_cast<float>(at) / smooth_factor));
+        const int fraction = at - px * smooth_factor;
+        const auto [it, is_new] = page.cells.try_emplace({letter, fraction});
+        if (is_new)
+            it->second = filtered(glyph, fraction);
+        complete = complete && !is_new;
+        letters.push_back({&it->second, px});
+        pen += static_cast<float>(glyph.advance) + style.spacing * smooth_factor;
+    }
+
+    if (!complete || page.texture.getSize().x == 0)
+    {
+        constexpr int row_width = 512;
+        sf::Vector2i next;
+        sf::Vector2i size;
+        for (auto& [key, cell] : page.cells)
+        {
+            if (cell.coverage.empty())
+                continue;
+            const sf::Vector2i room = cell.size + sf::Vector2i{2, 2};
+            if (next.x > 0 && next.x + room.x > row_width)
+                next = {0, size.y};
+            cell.area = {next, room};
+            next.x += room.x;
+            size = {(std::max)(size.x, next.x), (std::max)(size.y, next.y + room.y)};
+        }
+        if (size.x <= 0)
+            return nullptr;
+        sf::Image image(sf::Vector2u(size), sf::Color(255, 255, 255, 0));
+        for (const auto& [key, cell] : page.cells)
+        {
+            for (std::size_t i = 0; i < cell.coverage.size(); i++)
+            {
+                const sf::Vector2i at{static_cast<int>(i) % cell.size.x + 1, static_cast<int>(i) / cell.size.x + 1};
+                image.setPixel(sf::Vector2u(cell.area.position + at), sf::Color(255, 255, 255, cell.coverage[i]));
+            }
+        }
+        if (!page.texture.loadFromImage(image))
+        {
+            hb::logger::error("Smooth glyph page not created ({} x {}): drawn hinted", size.x, size.y);
+            page.texture = sf::Texture();
+            page.retry = now + retry_after;
+            return nullptr;
+        }
+        page.texture.setSmooth(style.font->isSmooth());
+    }
+
+    for (const placed& letter : letters)
+    {
+        const smooth_cell& cell = *letter.cell;
+        if (cell.coverage.empty())
+            continue;
+        const sf::Vector2f at{static_cast<float>(letter.x + cell.at.x - 1), static_cast<float>(static_cast<int>(style.size) + cell.at.y - 1)};
+        append_quad(quads, at, cell.area);
+    }
+    return &page;
+}
+
+sf::FloatRect SFMLTextRenderer::run_ink(const glyph_style& style, const sf::String& text) const
+{
+    const smooth_glyphs* const glyphs = style.smooth ? smooth_glyphs_of(style, text) : nullptr;
+    return glyphs ? smooth_ink(style, text, *glyphs) : ink_of(make_text(style, text), style);
+}
+
+const SFMLTextRenderer::strong_page* SFMLTextRenderer::strong_page_of(const glyph_style& style, const sf::String& text) const
+{
+    static const auto curve = []
+    {
+        std::array<std::uint8_t, 256> table{};
+        for (std::size_t i = 0; i < table.size(); i++)
+            table[i] = static_cast<std::uint8_t>(std::lround(std::pow(static_cast<double>(i) / 255.0, 1.0 / 2.2) * 255.0));
+        return table;
+    }();
+
+    strong_page& page = m_strong_pages[{style.font, style.size, style.copy, style.copy_alpha}];
+    const auto now = std::chrono::steady_clock::now();
+    if (now < page.retry)
+        return nullptr;
+    const auto usable = [&page] { return page.texture.getSize().x > 0 ? &page : nullptr; };
+    bool complete = !page.glyphs.empty();
+    if (!complete)
+    {
+        for (char32_t letter = U' '; letter <= U'~'; letter++)
+            page.glyphs.try_emplace(letter);
+    }
+    for (const char32_t letter : text)
+        complete = !page.glyphs.try_emplace(letter).second && complete;
+    if (complete)
+        return usable();
+
+    // Rows of cells: the glyph, its copy's reach to the right and a clear pixel around them
+    constexpr int row_width = 512;
+    sf::Vector2i next;
+    sf::Vector2i size;
+    for (auto& [letter, cell] : page.glyphs)
+    {
+        const sf::IntRect from = style.font->getGlyph(letter, style.size, false).textureRect;
+        cell = {};
+        if (from.size.x <= 0 || from.size.y <= 0)
+            continue;
+        const sf::Vector2i room{from.size.x + style.copy + 2, from.size.y + 2};
+        if (next.x > 0 && next.x + room.x > row_width)
+            next = {0, size.y};
+        cell = {next, room};
+        next.x += room.x;
+        size = {(std::max)(size.x, next.x), (std::max)(size.y, next.y + room.y)};
+    }
+    if (size.x <= 0)
+        return usable();
+
+    const sf::Image source = style.font->getTexture(style.size).copyToImage();
+    const bool read = std::ranges::all_of(page.glyphs, [&](const auto& entry)
+                                          { return holds(source, style.font->getGlyph(entry.first, style.size, false)); });
+    sf::Image image(sf::Vector2u(size), sf::Color(255, 255, 255, 0));
+    for (const auto& [letter, cell] : page.glyphs)
+    {
+        const sf::IntRect from = style.font->getGlyph(letter, style.size, false).textureRect;
+        const auto coverage = [&](int x, int y)
+        {
+            return !read || x < 0 || x >= from.size.x ? 0.0f
+                : static_cast<float>(source.getPixel(sf::Vector2u(from.position + sf::Vector2i{x, y})).a) / 255.0f;
+        };
+        for (int y = 0; y < cell.size.y - 2; y++)
+        {
+            for (int x = 0; x < cell.size.x - 2; x++)
+            {
+                float a = coverage(x, y);
+                if (style.copy > 0)
+                    a = 1.0f - (1.0f - a) * (1.0f - coverage(x - style.copy, y) * style.copy_alpha);
+                const auto level = static_cast<std::size_t>(std::lround(a * 255.0f));
+                image.setPixel(sf::Vector2u(cell.position + sf::Vector2i{x + 1, y + 1}), sf::Color(255, 255, 255, curve[level]));
+            }
+        }
+    }
+    if (!read || !page.texture.loadFromImage(image))
+    {
+        hb::logger::error("Strong glyph page not created ({} x {}): drawn plain", size.x, size.y);
+        page.glyphs.clear();
+        page.texture = sf::Texture();
+        page.retry = now + retry_after;
+        return nullptr;
+    }
+    page.texture.setSmooth(style.font->isSmooth());
+    return &page;
+}
+
+sf::VertexArray SFMLTextRenderer::strong_quads(const sf::String& text, const glyph_style& style, const strong_page& page)
+{
+    sf::VertexArray quads(sf::PrimitiveType::Triangles);
+    float pen = 0.0f;
+    char32_t previous = 0;
+    for (const char32_t letter : text)
+    {
+        const sf::Glyph glyph = style.font->getGlyph(letter, style.size, false);
+        pen += style.font->getKerning(previous, letter, style.size);
+        previous = letter;
+        // As sf::Text: the baseline a character size below the origin
+        const sf::Vector2f at{std::round(pen + glyph.bounds.position.x) - 1.0f,
+                              std::round(static_cast<float>(style.size) + glyph.bounds.position.y) - 1.0f};
+        pen += glyph.advance + style.spacing;
+        const sf::IntRect& cell = page.glyphs.at(letter);
+        if (cell.size.x <= 0)
+            continue;
+        append_quad(quads, at, cell);
+    }
+    return quads;
+}
+
+sf::FloatRect SFMLTextRenderer::ink_of(const sf::Text& text, const glyph_style& style)
+{
+    sf::FloatRect ink = text.getLocalBounds();
+    if (ink.size.x > 0.0f)
+        ink.size.x += static_cast<float>(style.copy);
+    return ink;
+}
+
+void SFMLTextRenderer::draw_styled(sf::RenderTarget& target, const glyph_style& style, const sf::String& text, float x, float y,
+                                   sf::Vector2f shift, sf::Color color, hb::shared::render::BlendMode blend) const
+{
+    // Rasterised at window resolution and drawn at 1/s, so the UI view maps it back to logical size: the glyphs are
+    // never scaled as an image (d-050). The origin is snapped once to a whole window pixel; sf::Text keeps every glyph
+    // of a line on one shared baseline at an integer offset from it, so glyph y is never snapped on its own
+    const float scale = drawn_scale();
+    sf::Text sf_text = make_text(style, text);
+    sf_text.setScale({1.0f / scale, 1.0f / scale});
+    const sf::Vector2f origin = scale == 1.0f ? sf::Vector2f{std::round(x), std::round(y)} : m_renderer->snap_to_output_pixel({x, y});
+    sf::RenderStates states(blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
+
+    // Two copies at a would stack to 1 - (1 - a)^2 where they overlap (2a when additive), nearly all of the glyph. Each
+    // at 1 - sqrt(1 - a) (a / 2) stacks back to a there
+    float alpha = static_cast<float>(color.a) / 255.0f;
+    sf::VertexArray quads(sf::PrimitiveType::Triangles);
+    const sf::Texture* texture = nullptr;   // the page a strong or smooth text is drawn from
+    if (style.smooth)
+    {
+        // The pen starts on a fraction of a px, as given
+        const int start = static_cast<int>(std::lround((x - origin.x) * scale * smooth_factor));
+        if (const smooth_page* const page = smooth_quads(style, text, start, quads))
+            texture = &page->texture;
+    }
+    else if (style.strong)
+    {
+        if (const strong_page* const page = strong_page_of(style, text))
+        {
+            quads = strong_quads(text, style, *page);
+            texture = &page->texture;
+        }
+    }
+    states.texture = texture;
+    const bool copied = style.copy > 0 && !texture;   // a strong page's glyphs hold the copy
+    if (copied)
+        alpha = blend == hb::shared::render::BlendMode::Additive ? alpha * 0.5f : 1.0f - std::sqrt(1.0f - alpha);
+    const auto draw = [&](sf::Vector2f at, float a)
+    {
+        const sf::Color tint(color.r, color.g, color.b, static_cast<std::uint8_t>(a * 255.0f));
+        sf_text.setPosition(at);
+        if (!texture)
+        {
+            sf_text.setFillColor(tint);
+            target.draw(sf_text, states);
+            return;
+        }
+        for (std::size_t i = 0; i < quads.getVertexCount(); i++)
+            quads[i].color = tint;
+        sf::RenderStates placed = states;
+        placed.transform *= sf_text.getTransform();
+        target.draw(quads, placed);
+    };
+    draw(origin + shift, alpha);
+    if (copied)
+        draw(origin + shift + sf::Vector2f{static_cast<float>(style.copy) / scale, 0.0f}, alpha * style.copy_alpha);
+}
+
+unsigned int SFMLTextRenderer::fitted_size(const sf::Font& font, unsigned int logical_size, float scale, bool match_caps) const
 {
     // Hinted widths do not grow in proportion to the size, so floor(logical * s) could come out several
     // percent narrow and the layout drift between resolutions. Of the integer sizes around logical * s,
     // take the one whose reference line, divided by s, is closest to its width at the logical size.
-    const fit_key key{&font, logical_size, static_cast<int>(std::lround(scale * 1000.0f))};
+    const fit_key key{&font, logical_size, static_cast<int>(std::lround(scale * 1000.0f)), match_caps};
     if (const auto it = m_fitted_sizes.find(key); it != m_fitted_sizes.end())
         return it->second;
 
@@ -242,13 +713,24 @@ unsigned int SFMLTextRenderer::fitted_size(const sf::Font& font, unsigned int lo
     };
     const float target = width_at(logical_size) * scale;
     const float exact = static_cast<float>(logical_size) * scale;
+    const auto cap_height = [&font](unsigned int size)
+    {
+        return font.getGlyph(U'H', size, false).bounds.size.y;
+    };
+    // The face's own proportion: hinting can be a row off it at the logical size (serif bold 18: 13 rows for 11.9)
+    constexpr unsigned int design_size = 256;
+    const float design_cap = match_caps ? cap_height(design_size) * exact / static_cast<float>(design_size) : 0.0f;
+    const auto error_at = [&](unsigned int size)
+    {
+        return std::pair{match_caps ? std::abs(cap_height(size) - design_cap) : 0.0f, std::abs(width_at(size) - target)};
+    };
     const long lowest = (std::max)(static_cast<long>(std::floor(exact)) - 1, 1L);
     const long highest = static_cast<long>(std::ceil(exact)) + 1;
     unsigned int best = static_cast<unsigned int>(lowest);
-    float best_error = std::abs(width_at(best) - target);
+    auto best_error = error_at(best);
     for (long size = lowest + 1; size <= highest; size++)
     {
-        const float error = std::abs(width_at(static_cast<unsigned int>(size)) - target);
+        const auto error = error_at(static_cast<unsigned int>(size));
         if (error < best_error)
         {
             best = static_cast<unsigned int>(size);
@@ -265,6 +747,17 @@ unsigned int SFMLTextRenderer::fitted_size(const sf::Font& font, unsigned int lo
     return best;
 }
 
+int SFMLTextRenderer::load_bold(std::string_view path)
+{
+    const char* bold = path == bundled_font_path ? bundled_bold_font_path : path == serif_font_path ? serif_bold_font_path : nullptr;
+    if (!bold)
+        return -1;
+    const int id = load_face(bold, true);
+    if (id < 0)
+        hb::logger::error("Bold font not loaded ({}): {} has no weights", bold, path);
+    return id;
+}
+
 int SFMLTextRenderer::load_face(const char* path, bool smooth)
 {
     if (!path)
@@ -277,9 +770,9 @@ int SFMLTextRenderer::load_face(const char* path, bool smooth)
     auto font = std::make_unique<sf::Font>();
     if (!font->openFromFile(path))
         return -1;
-    // Per face: a recipe's +0.5 faux-bold copy only blends with a smooth glyph texture
     font->setSmooth(smooth);
-    m_faces.push_back({path, smooth, std::move(font)});
+    const int bold = load_bold(path);
+    m_faces.push_back({path, smooth, std::move(font), bold});
     return static_cast<int>(m_faces.size());
 }
 
@@ -292,25 +785,130 @@ const sf::Font* SFMLTextRenderer::face_font(int face_id) const
     return m_faces[static_cast<std::size_t>(face_id - 1)].font.get();
 }
 
-sf::Text SFMLTextRenderer::make_run(const sf::Font& font, const sf::String& text, const text_run& run) const
-{
-    const unsigned int size = static_cast<unsigned int>((std::max)(run.pixel_size, 1));
-    sf::Text sf_text(font, text, size);
-    // SFML spaces letters by (space advance / 3) * (factor - 1) px; solve for the tracking. The factor is
-    // relative to the space advance, so it holds when the run is rasterised at another size.
-    const float space_advance = font.getGlyph(U' ', size, false).advance;
-    if (run.tracking != 0.0f && space_advance > 0.0f)
-        sf_text.setLetterSpacing(1.0f + 3.0f * run.tracking / space_advance);
-    return sf_text;
-}
-
 ink_box SFMLTextRenderer::measure_run(std::string_view text, const text_run& run) const
 {
     const sf::Font* font = face_font(run.face);
     if (!font)
         return {};
-    const sf::FloatRect bounds = make_run(*font, std::string(text), run).getLocalBounds();
+    const glyph_style style = style_of(*font, run, 1.0f);
+    const sf::FloatRect bounds = run_ink(style, std::string(text));
     return {bounds.position.x, bounds.position.y, bounds.position.x + bounds.size.x, bounds.position.y + bounds.size.y};
+}
+
+ink_box SFMLTextRenderer::measure_drawn_run(std::string_view text, const text_run& run) const
+{
+    const sf::Font* font = face_font(run.face);
+    if (!font)
+        return {};
+    const float scale = drawn_scale();
+    const glyph_style style = style_of(*font, run, scale);
+    const sf::FloatRect bounds = run_ink(style, std::string(text));
+    return {bounds.position.x / scale, bounds.position.y / scale, (bounds.position.x + bounds.size.x) / scale,
+            (bounds.position.y + bounds.size.y) / scale};
+}
+
+const SFMLTextRenderer::solid_inset& SFMLTextRenderer::solid_inset_of(const sf::Font& font, unsigned int size, char32_t letter) const
+{
+    letter_insets& insets = m_solid_insets[{&font, size}];
+    if (const auto it = insets.find(letter); it != insets.end())
+        return it->second;
+
+    std::vector<char32_t> wanted{letter};
+    if (insets.empty())
+    {
+        for (char32_t c = U' '; c <= U'~'; c++)
+            wanted.push_back(c);
+    }
+    for (const char32_t c : wanted)
+        (void)font.getGlyph(c, size, false);   // all on the page before it is read back
+    const sf::Image page = font.getTexture(size).copyToImage();
+    for (const char32_t c : wanted)
+    {
+        const sf::Glyph glyph = font.getGlyph(c, size, false);
+        const sf::IntRect area = glyph.textureRect;
+        const bool read = holds(page, glyph);
+        const auto solid = [&](int x)
+        {
+            constexpr int solid_alpha = 96;
+            for (int y = 0; read && y < area.size.y; y++)
+            {
+                if (page.getPixel(sf::Vector2u(area.position + sf::Vector2i{x, y})).a >= solid_alpha)
+                    return true;
+            }
+            return false;
+        };
+        solid_inset inset;
+        while (inset.left < area.size.x && !solid(inset.left))
+            inset.left++;
+        if (inset.left == area.size.x)
+        {
+            inset.left = 0;   // nothing solid (a space)
+        }
+        else
+        {
+            while (!solid(area.size.x - 1 - inset.right))
+                inset.right++;
+        }
+        insets[c] = inset;
+    }
+    return insets.at(letter);
+}
+
+SFMLTextRenderer::solid_inset SFMLTextRenderer::solid_inset_of(const sf::Text& text, const glyph_style& style) const
+{
+    const sf::String& string = text.getString();
+    if (string.isEmpty())
+        return {};
+    return {solid_inset_of(*style.font, style.size, string[0]).left,
+            solid_inset_of(*style.font, style.size, string[string.getSize() - 1]).right};
+}
+
+ink_box SFMLTextRenderer::measure_solid_run(std::string_view text, const text_run& run) const
+{
+    const sf::Font* font = face_font(run.face);
+    if (!font)
+        return {};
+    const float scale = drawn_scale();
+    const glyph_style style = style_of(*font, run, scale);
+    ink_box box = measure_drawn_run(text, run);
+    if (style.smooth)
+        return box;   // no hinting, no faint columns to skip
+    const solid_inset inset = solid_inset_of(make_text(style, std::string(text)), style);
+    box.left += static_cast<float>(inset.left) / scale;
+    box.right -= static_cast<float>(inset.right) / scale;
+    return box;
+}
+
+float SFMLTextRenderer::cap_middle_of(const glyph_style& style) const
+{
+    if (const smooth_glyphs* const glyphs = style.smooth ? smooth_glyphs_of(style, "H") : nullptr)
+    {
+        const sf::IntRect box = glyphs->at(U'H').box;
+        return static_cast<float>(style.size) + (static_cast<float>(box.position.y) + static_cast<float>(box.size.y) / 2.0f) / smooth_factor;
+    }
+    // A text's baseline is its character size below the origin
+    const sf::FloatRect cap = style.font->getGlyph(U'H', style.size, false).bounds;
+    return static_cast<float>(style.size) + cap.position.y + cap.size.y / 2.0f;
+}
+
+float SFMLTextRenderer::drawn_cap_middle(const text_run& run) const
+{
+    const sf::Font* font = face_font(run.face);
+    if (!font)
+        return 0.0f;
+    const float scale = drawn_scale();
+    const glyph_style style = style_of(*font, run, scale);
+    return cap_middle_of(style) / scale;
+}
+
+int SFMLTextRenderer::drawn_size(const text_run& run) const
+{
+    const sf::Font* font = face_font(run.face);
+    if (!font)
+        return run.pixel_size;
+    text_run whole = run;
+    whole.shrink = 0;
+    return static_cast<int>(style_of(*font, whole, drawn_scale()).size);
 }
 
 void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, std::string_view text, const text_run& run,
@@ -321,17 +919,10 @@ void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, std::string_vi
     if (!font || !target)
         return;
 
-    sf::Text sf_text = make_run(*font, std::string(text), run);
-    sf_text.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    const sf::RenderStates states(blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
-    // The whole-pixel part is snapped; the fractional part stays, so a faux-bold copy at +0.5 falls
-    // between pixels and blends (the face's glyph texture is smooth), as in text_fx.py. A copy's offset
-    // is added after the snap in whole output pixels: snapping x + 1 on its own moved it 1 or 2 output
+    // A copy's offset is added after the snap in whole output pixels: snapping x + 1 on its own moved it 1 or 2 output
     // px from the text line by line at a non-integer UI scale (HH-0162)
-    const float base_x = std::floor(x);
-    const float base_y = std::floor(y);
-    draw_at_output_resolution(*target, sf_text, sf_text.getCharacterSize(), base_x, base_y, states,
-                              sf::Vector2f{x - base_x, y - base_y} + output_shift(dx, dy));
+    draw_styled(*target, style_of(*font, run, drawn_scale()), std::string(text), x, y,
+                output_shift(dx, dy, run.pixel_offsets), sf::Color(color.r, color.g, color.b, color.a), blend);
 }
 
 /// <summary>The glyph coverage of a UTF-8 text as the alpha of an image: the ink box plus pad pixels on every side.</summary>
@@ -395,7 +986,7 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_run(std::string_view text, 
     if (text.empty() || !font)
         return nullptr;
 
-    sf::Text sf_text = make_run(*font, utf8_string(text), run);
+    sf::Text sf_text = make_text(style_of(*font, run, 1.0f), utf8_string(text));
     sf::Image image;
     if (!rasterize_coverage(sf_text, pad, image))
         return nullptr;
@@ -420,7 +1011,7 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(std::string_view text,
     if (text.empty() || !font)
         return nullptr;
 
-    sf::Text sf_text = make_run(*font, utf8_string(text), run);
+    sf::Text sf_text = make_text(style_of(*font, run, 1.0f), utf8_string(text));
     sf::Image image;
     if (!rasterize_coverage(sf_text, glow_pad(dilate, blur), image))
         return nullptr;
@@ -754,24 +1345,29 @@ void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, std::strin
 }
 
 void SFMLTextRenderer::draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,
-                                        Align alignment, int fontSize, bool bold)
+                                        Align alignment, int fontSize, font_weight::type weight, bool solid_edge)
 {
-    draw_text_aligned_offset(x, y, width, height, 0, 0, text, color, alignment, fontSize, bold);
+    draw_text_aligned_offset(x, y, width, height, 0, 0, text, color, alignment, fontSize, weight, solid_edge);
 }
 
 void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, std::string_view text,
                                                const hb::shared::render::Color& color, Align alignment, int fontSize,
-                                               bool bold)
+                                               font_weight::type weight, bool solid_edge)
 {
-    (void)bold;  // every draw carries the faux bold
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     if (!m_fontLoaded || !target)
         return;
 
     // Placement uses the logical-size metrics, so aligned text lands exactly where it did at 800x600
-    unsigned int logical_size = resolve_font_size(fontSize);
-    sf::Text sfText(m_font, std::string(text), logical_size);
-    sf::FloatRect bounds = sfText.getLocalBounds();
+    const text_run run{0, static_cast<int>(resolve_font_size(fontSize)), 0.0f, weight};
+    const glyph_style layout = style_of(m_font, run, 1.0f);
+    sf::FloatRect bounds = ink_of(make_text(layout, std::string(text)), layout);
+    const float scale = drawn_scale();
+    const glyph_style style = scale == 1.0f ? layout : style_of(m_font, run, scale);
+    const sf::FloatRect drawn = scale == 1.0f ? bounds : ink_of(make_text(style, std::string(text)), style);
+    // A weight's drawn width is not its 1:1 one scaled: the semi-bold's copy is a whole output pixel at any scale
+    if (weight != font_weight::regular)
+        bounds.size.x = drawn.size.x / scale;
 
     uint8_t hAlign = alignment & Align::HMask;
     uint8_t vAlign = alignment & Align::VMask;
@@ -782,28 +1378,28 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
     else if (hAlign == Align::Right)
         drawX = static_cast<float>(x + width) - bounds.size.x - bounds.position.x;
 
+    // A vertical centre is the capitals', whatever the string's own ink
     float drawY = static_cast<float>(y) - bounds.position.y;
     if (vAlign == Align::VCenter)
-        drawY = static_cast<float>(y) + (static_cast<float>(height) - bounds.size.y) / 2.0f - bounds.position.y;
+        drawY = static_cast<float>(y) + static_cast<float>(height) / 2.0f - cap_middle_of(style) / scale;
     else if (vAlign == Align::Bottom)
         drawY = static_cast<float>(y + height) - bounds.size.y - bounds.position.y;
 
     int pixelX = static_cast<int>(drawX + 0.5f);
-    int pixelY = static_cast<int>(drawY + 0.5f);
+    const float pixelY = vAlign == Align::VCenter && scale != 1.0f ? drawY : static_cast<float>(static_cast<int>(drawY + 0.5f));
 
     // The ink starts where it does at 1:1: the size drawn can have another first-glyph bearing, and by the 1:1 one the
     // ink started up to a px left of its box
     float draw_x = static_cast<float>(pixelX);
-    const float scale = m_renderer->text_scale();
-    if (std::abs(scale - 1.0f) >= 0.001f)
+    if (scale != 1.0f)
     {
-        sfText.setCharacterSize(fitted_size(m_font, logical_size, scale));
-        draw_x += bounds.position.x - sfText.getLocalBounds().position.x / scale;
+        draw_x += bounds.position.x - drawn.position.x / scale;
+        if (solid_edge && hAlign == Align::Left)
+            draw_x -= static_cast<float>(solid_inset_of(make_text(style, std::string(text)), style).left) / scale;
     }
 
-    sfText.setFillColor(sf::Color(color.r, color.g, color.b));
-
-    draw_bundled(*target, sfText, logical_size, draw_x, static_cast<float>(pixelY), output_shift(dx, dy));
+    draw_styled(*target, style, std::string(text), draw_x, pixelY, output_shift(dx, dy),
+                sf::Color(color.r, color.g, color.b), hb::shared::render::BlendMode::Alpha);
 }
 
 void SFMLTextRenderer::begin_batch()

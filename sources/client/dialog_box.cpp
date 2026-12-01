@@ -67,10 +67,10 @@ namespace hb::client::dialog_frame
 		return hb::shared::text::measure_text(GameFont::Default, text, style).width;
 	}
 
-	/// <summary>How far a line's ink can reach right of its measured width (about 2.5 px, rounded up): the faux-bold
-	/// copy, the +1 drop shadow, the measured width's truncation and the draw's rounding.</summary>
-	/// <tags>dialog text, text measurement, faux bold, drop shadow</tags>
-	constexpr int ink_overhang = 3;
+	/// <summary>How far a line's ink can reach right of its measured width (about 2 px): the +1 drop shadow,
+	/// the measured width's truncation and the draw's rounding.</summary>
+	/// <tags>dialog text, text measurement, drop shadow</tags>
+	constexpr int ink_overhang = 2;
 
 	/// <summary>Returns true for a separator line, one character repeated ("=====", never a letter or digit): cutting it
 	/// loses nothing.</summary>
@@ -486,7 +486,7 @@ namespace hb::client::dialog_frame
 	};
 	constexpr stat_box_layout stat_boxes[] = {
 		{74, 18, 73, 20, 146, true},      // points: nothing beside it; up to 126 wide
-		{104, 34, 109, 90, 138, false},   // current: the widest label ("Intelligence") ends at 84; up to 48 wide
+		{104, 34, 109, 98, 138, false},   // current: the widest label ("Intelligence") ends at 96; up to 40 wide
 		{155, 34, 162, 142, 189, false},  // next: 4 px right of the current box, 6 px left of +; up to 47 wide
 	};
 }

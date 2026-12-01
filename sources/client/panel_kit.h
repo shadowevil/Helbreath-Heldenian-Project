@@ -244,25 +244,29 @@ namespace hb::client
 		void check_box(const kit_rect& r, bool checked, bool enabled, const form_style& style = {}, float alpha = 1.0f) const;
 
 		// ---- Text recipes
-		/// <summary>Draws text in a recipe's style, with fill replacing the recipe's "fill" colour (pass the recipe's own via recipe_fill).</summary>
+		/// <summary>Draws text in a recipe's style and weight, with fill replacing the recipe's "fill" colour (pass the recipe's own via recipe_fill).</summary>
+		/// <param name="row_h">With a row's height the capitals are centred in the row, whatever the text; y is its middle (top + row_h / 2).</param>
 		void text(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-			const hb::shared::render::Color& fill, float alpha = 1.0f) const;
+			const hb::shared::render::Color& fill, float alpha = 1.0f, int row_h = 0) const;
 		/// <summary>Draws text with every draw in color (a recipe with fixed colours, such as field_label, recoloured).</summary>
 		/// <tags>drop shadow, ui scale, text recipe</tags>
 		/// <param name="shift">Draws a copy (a drop shadow) that far from the text, laid out at x, y and moved by whole output pixels, so it keeps the same distance at any UI scale.</param>
 		void text_recolored(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-			const hb::shared::render::Color& color, float alpha = 1.0f, kit_point shift = {}) const;
+			const hb::shared::render::Color& color, float alpha = 1.0f, kit_point shift = {}, int row_h = 0) const;
 		hb::shared::render::Color recipe_fill(std::string_view recipe, bool hover = false) const;
-		/// <summary>Returns the ink width of text in a recipe (faux bold included), for auto-sized buttons and flourish gaps.</summary>
+		/// <summary>Returns the ink width of text in a recipe (its weight included), for auto-sized buttons.</summary>
 		int text_width(std::string_view recipe, std::string_view text) const;
 		/// <summary>Returns the y of the cap-height centre (cap top to baseline) of text drawn at y with anchor.</summary>
 		/// <remarks>Side flourishes centre there so they line up with the letters.</remarks>
 		int cap_middle(std::string_view recipe, std::string_view text, int y, text_anchor::type anchor) const;
 		/// <summary>Returns a recipe's face, pixel size and tracking (px and tracking in UI units; {} when the recipe is missing), for baking its text elsewhere.</summary>
 		hb::shared::text::text_run recipe_run(std::string_view recipe) const;
-		/// <summary>Returns the absolute ink box that text drawn at (x, y) with anchor covers.</summary>
-		/// <returns>{} for a per-word recipe or before the text renderer is up.</returns>
-		kit_rect text_ink(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor) const;
+		/// <summary>Returns the width, in UI units, of the glyphs drawn for text now (text_width is the 1:1 layout's), for what is placed beside it.</summary>
+		/// <tags>ui scale, text width, flourish gap</tags>
+		int drawn_width(std::string_view recipe, std::string_view text) const;
+		/// <summary>Returns the ink box, in UI units, of text drawn now at (x, y) with anchor in a recipe placed by its drawn size.</summary>
+		/// <returns>{} before the text renderer is up.</returns>
+		hb::shared::text::ink_box drawn_ink(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor) const;
 		/// <summary>Returns the gap between a field label's right edge and its value box (field_label recipe).</summary>
 		int label_gap() const;
 

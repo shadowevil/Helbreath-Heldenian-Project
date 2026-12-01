@@ -42,8 +42,9 @@ struct TextStyle
 	float alpha = 1.0f;
 	ShadowStyle shadow = ShadowStyle::None;
 	int fontSize = 0;  // 0 = use default size, ignored for bitmap fonts
-	bool bold = false;  // Bold style (TTF only, ignored for bitmap fonts)
+	font_weight::type weight = font_weight::regular;  // TTF only, ignored for bitmap fonts
 	bool useAdditive = false;  // Use additive blending for bright text on dark sprites
+	bool solid_edge = false;   // a left-aligned TTF text's first solid column is at its box's edge when scaled
 
 	constexpr TextStyle() = default;
 
@@ -62,8 +63,8 @@ struct TextStyle
 	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s, int size)
 		: color(c), alpha(a), shadow(s), fontSize(size) {}
 
-	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s, int size, bool additive, bool b = false)
-		: color(c), alpha(a), shadow(s), fontSize(size), bold(b), useAdditive(additive) {}
+	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s, int size, bool additive, font_weight::type w = font_weight::regular)
+		: color(c), alpha(a), shadow(s), fontSize(size), weight(w), useAdditive(additive) {}
 
 	// ============== Factory Methods ==============
 
@@ -106,26 +107,33 @@ struct TextStyle
 	// ============== Modifier Methods ==============
 
 	constexpr TextStyle with_shadow_style(ShadowStyle s) const {
-		return TextStyle(color, alpha, s, fontSize, useAdditive, bold);
+		return TextStyle(color, alpha, s, fontSize, useAdditive, weight);
 	}
 
 	constexpr TextStyle with_alpha(float a) const {
-		return TextStyle(color, a, shadow, fontSize, useAdditive, bold);
+		return TextStyle(color, a, shadow, fontSize, useAdditive, weight);
 	}
 
 	constexpr TextStyle with_font_size(int size) const {
-		return TextStyle(color, alpha, shadow, size, useAdditive, bold);
+		return TextStyle(color, alpha, shadow, size, useAdditive, weight);
 	}
 
 	/// <summary>Create a copy with additive blending enabled Use this for bright text (damage numbers) that needs DDraw-like
 	/// brightness.</summary>
 	/// <tags>damage numbers, additive text, brightness</tags>
 	constexpr TextStyle with_additive() const {
-		return TextStyle(color, alpha, shadow, fontSize, true, bold);
+		return TextStyle(color, alpha, shadow, fontSize, true, weight);
 	}
 
-	constexpr TextStyle with_bold() const {
-		return TextStyle(color, alpha, shadow, fontSize, useAdditive, true);
+	constexpr TextStyle with_weight(font_weight::type w) const {
+		return TextStyle(color, alpha, shadow, fontSize, useAdditive, w);
+	}
+
+	/// <summary>Returns the style for a column of values; the other with_ functions drop it, so it comes last.</summary>
+	constexpr TextStyle with_solid_edge() const {
+		TextStyle style = *this;
+		style.solid_edge = true;
+		return style;
 	}
 };
 
@@ -178,8 +186,7 @@ TextMetrics measure_text(int fontId, std::string_view text);
 
 /// <summary>Measures text as a draw with style lays it out: a TTF font at the style's fontSize (0 = the font's own).</summary>
 /// <tags>text measurement, font size, text fit</tags>
-/// <remarks>The width is the regular weight's, truncated: the text renderer always draws a faux-bold copy (whatever
-/// style.bold says) and measures neither it nor the shadow. Pixel and bitmap fonts have one size, so for those this is
+/// <remarks>The width is truncated; it counts the style's weight, not the shadow. Pixel and bitmap fonts have one size, so for those this is
 /// measure_text(fontId, text).</remarks>
 TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& style);
 
@@ -193,11 +200,11 @@ int measure_drawn_width(int fontId, std::string_view text, const TextStyle& styl
 /// <tags>pixel font, vertical centring, ink bounds, labels</tags>
 void draw_pixel_text_centred(int fontId, int x, int top, int height, std::string_view text, const TextStyle& style);
 
-int get_fitting_char_count(int fontId, std::string_view text, int maxWidth);
+int get_fitting_char_count(int fontId, std::string_view text, int maxWidth, font_weight::type weight = font_weight::regular);
 
 int get_line_height(int fontId);
 
-int measure_wrapped_text_height(int fontId, std::string_view text, int maxWidth);
+int measure_wrapped_text_height(int fontId, std::string_view text, int maxWidth, font_weight::type weight = font_weight::regular);
 
 // ============== Batching ==============
 // For DDraw, text rendering requires DC acquisition. Wrap multiple text calls

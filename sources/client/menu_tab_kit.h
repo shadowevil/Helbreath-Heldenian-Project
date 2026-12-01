@@ -72,7 +72,12 @@ namespace hb::client
 
 		/// <summary>Adds a small heading at the left with a groove rule running from its text to the row's end.</summary>
 		void add_heading(cc::panel* page, std::string_view text);
-		cc::label* add_label(cc::panel* page, std::string_view text);
+		// A check box's rows about a row's y: its label sits on the same ones
+		static constexpr int check_top = -7;
+		static constexpr int check_h = 13;
+
+		/// <summary>Adds a row's label, h high from top about the row's y: the rows its control is on.</summary>
+		cc::label* add_label(cc::panel* page, std::string_view text, int top = -8, int h = 16);
 		cc::check_box* add_check(cc::panel* page, std::string_view text, std::function<void(bool)> on_change);
 		cc::dropdown* add_dropdown(cc::panel* page, std::string_view text, std::function<void(int)> on_change);
 		void add_info(cc::panel* page, std::string_view text, std::function<std::string()> value);

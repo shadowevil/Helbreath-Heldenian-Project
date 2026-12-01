@@ -2,6 +2,7 @@
 #include "fixed_text.h"
 #include "game.h"
 #include "client_items.h"
+#include "dialog_text_styles.h"
 #include "panel_kit.h"
 #include "event_list_manager.h"
 #include "packet_send_helpers.h"
@@ -22,6 +23,21 @@
 using namespace hb::shared::net;
 using namespace hb::shared::item;
 using namespace hb::client::sprite_id;
+
+/// <summary>An item field's name style.</summary>
+/// <tags>shop dialog, field label</tags>
+static hb::shared::text::TextStyle field_style()
+{
+	return hb::client::dialog_text::style(hb::client::dialog_text::role::label)
+		.with_weight(hb::shared::text::font_weight::semi_bold);
+}
+
+// The item page's columns: the names at 90 ("Speed(Min.~Max.)" at speed_name_x) end 2 px left of the values
+constexpr int speed_name_x = 30;
+constexpr int value_x = 148;
+// The quantity's name ends 2 px left of its first digit
+constexpr int quantity_x = 141;
+constexpr int quantity_step = 14;
 
 DialogBox_Shop::DialogBox_Shop(CGame* game)
     : IDialogBox(DialogBoxId::SaleMenu, game)
@@ -159,16 +175,16 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
 
     put_aligned_string(sX + 25, sX + 240, sY + 50, itemInfo2.name, hb::client::dialog_text::role::value);
 
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 78 + 30 - 10, DRAW_DIALOGBOX_SHOP3, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 93 + 30 - 10, DRAW_DIALOGBOX_SHOP6, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 78 + 30 - 10, DRAW_DIALOGBOX_SHOP3, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 93 + 30 - 10, DRAW_DIALOGBOX_SHOP6, field_style());
 
     int cost = calculate_discounted_price(item_index);
     auto shopPrice = std::format(DRAW_DIALOGBOX_SHOP7, cost);
-    put_string(sX + 140, sY + 98, shopPrice, hb::client::dialog_text::role::label);
+    put_string(sX + value_x, sY + 98, shopPrice, hb::client::dialog_text::role::label);
 
     float weight = CItem::weight_to_stones(shop_manager::get().get_item_list()[item_index]->m_weight);
     auto shopWeight = std::format(DRAW_DIALOGBOX_SHOP8, weight);
-    put_string(sX + 140, sY + 113, shopWeight, hb::client::dialog_text::role::label);
+    put_string(sX + value_x, sY + 113, shopWeight, hb::client::dialog_text::role::label);
 
     switch (shop_manager::get().get_item_list()[item_index]->get_equip_pos()) {
     case EquipPos::RightHand:
@@ -226,18 +242,18 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 {
     int temp;
 
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP9, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
-    hb::shared::text::draw_text(GameFont::Default, sX + 40, sY + 160, DRAW_DIALOGBOX_SHOP10, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP9, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + speed_name_x, sY + 160, DRAW_DIALOGBOX_SHOP10, field_style());
 
     auto range = shop_manager::get().get_item_list()[item_index]->get_damage_range();
     auto damage_str = std::format(": {}-{}", range.min, range.max);
-    put_string(sX + 140, sY + 145, damage_str, hb::client::dialog_text::role::label);
+    put_string(sX + value_x, sY + 145, damage_str, hb::client::dialog_text::role::label);
 
     int str_divisor = hb::shared::balance::swing_str_divisor;
     int wups = hb::shared::balance::weight_units_per_stone;
     temp = shop_manager::get().get_item_list()[item_index]->m_weight / wups;
     const std::string temp_buf = std::format(": {}({} ~ {})", static_cast<int>(shop_manager::get().get_item_list()[item_index]->m_swing_speed), temp, shop_manager::get().get_item_list()[item_index]->m_swing_speed * str_divisor);
-    put_string(sX + 140, sY + 160, temp_buf, hb::client::dialog_text::role::label);
+    put_string(sX + value_x, sY + 160, temp_buf, hb::client::dialog_text::role::label);
 
     if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
         auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
@@ -248,9 +264,9 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 
 void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool& flag_red_shown)
 {
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, field_style());
     const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
-    put_string(sX + 140, sY + 145, temp, hb::client::dialog_text::role::label);
+    put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
 
     int wups = hb::shared::balance::weight_units_per_stone;
     if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
@@ -262,9 +278,9 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
 
 void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& flag_stat_low, bool& flag_red_shown)
 {
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, field_style());
     const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
-    put_string(sX + 140, sY + 145, temp, hb::client::dialog_text::role::label);
+    put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
     flag_stat_low = false;
 
     std::string statReq;
@@ -360,14 +376,14 @@ void DialogBox_Shop::draw_level_requirement(short sX, short sY, int item_index, 
 {
     if (shop_manager::get().get_item_list()[item_index]->m_level_requirement != 0) {
         if (player().m_level >= shop_manager::get().get_item_list()[item_index]->m_level_requirement) {
-            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, DRAW_DIALOGBOX_SHOP24, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, DRAW_DIALOGBOX_SHOP24, field_style());
             auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
-            put_string(sX + 140, sY + 190, lvlReq, hb::client::dialog_text::role::label);
+            put_string(sX + value_x, sY + 190, lvlReq, hb::client::dialog_text::role::label);
         }
         else {
-            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, DRAW_DIALOGBOX_SHOP24, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, DRAW_DIALOGBOX_SHOP24, field_style());
             auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
-            put_string(sX + 140, sY + 190, lvlReq, hb::client::dialog_text::role::warning);
+            put_string(sX + value_x, sY + 190, lvlReq, hb::client::dialog_text::role::warning);
             if (flag_red_shown == false) {
                 put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP26, hb::client::dialog_text::role::warning);
                 flag_red_shown = true;
@@ -394,14 +410,15 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
     const hb::client::panel_kit& kit = m_game->get_panel_kit();
     constexpr int offset_x = -6;
     constexpr int offset_y = -5;
-    constexpr int button_x[] = {128, 142, 156, 170};
+    constexpr int button_x[] = {quantity_x - 9, quantity_x - 9 + quantity_step, quantity_x - 9 + 2 * quantity_step,
+        quantity_x - 9 + 3 * quantity_step};
 
     for (int x : button_x)
     {
         kit.piece("btn_sq_plus", sX + x + offset_x, sY + 219 + offset_y);
     }
 
-    hb::shared::text::draw_text(GameFont::Default, sX + 80, sY + 227, DRAW_DIALOGBOX_SHOP27, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+    hb::shared::text::draw_text(GameFont::Default, sX + 80, sY + 227, DRAW_DIALOGBOX_SHOP27, field_style());
 
     if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::SaleMenu && z != 0) {
         m_quantity = m_quantity + z / 60;
@@ -413,11 +430,10 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
         m_quantity = 1;
 
     const std::string temp = std::format("{:04}", m_quantity);
-    constexpr int digit_x[] = {137, 151, 165, 179};
     for (int i = 0; i < 4; i++)
     {
         const std::string_view digit = std::string_view(temp).substr(i, 1);
-        hb::shared::text::draw_text(GameFont::Default, sX + digit_x[i], sY + 227, digit, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+        hb::shared::text::draw_text(GameFont::Default, sX + quantity_x + quantity_step * i, sY + 227, digit, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
     }
 
     for (int x : button_x)

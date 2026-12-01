@@ -147,9 +147,9 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	{
 		std::string countBuf;
 		countBuf = hb::client::format_comma_number(item->m_instance.count);
-		// Moved left when it would reach past the bag's edge (a big stack at the right); 3 px for the bold and shadow
+		// Moved left when it would reach past the bag's edge (a big stack at the right); 2 px for the shadow
 		const int count_w = hb::shared::text::measure_drawn_width(GameFont::Default, countBuf);
-		const int count_x = std::min(drawX + COUNT_OFFSET_X - ITEM_OFFSET_X, baseX + bag_art.w - 3 - count_w);
+		const int count_x = std::min(drawX + COUNT_OFFSET_X - ITEM_OFFSET_X, baseX + bag_art.w - 2 - count_w);
 		hb::shared::text::draw_text(GameFont::Default, count_x, drawY + COUNT_OFFSET_Y - ITEM_OFFSET_Y, countBuf.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDescription));
 	}
 }

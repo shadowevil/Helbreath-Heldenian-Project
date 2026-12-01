@@ -13,8 +13,8 @@
 #include <cstring>
 #include <format>
 
-// The top status bar (and its FRAME breakdown) keeps the thin regular Tahoma, without the UI's 0.5 px faux bold
-// (user, 2026-11-27: "The top bar can remain the thin tahoma font"). Drawn as runs in that face at the size the
+// The top status bar (and its FRAME breakdown) keeps the thin regular Tahoma (user, 2026-11-27: "The top bar
+// can remain the thin tahoma font"). Drawn as runs in that face at the size the
 // bundled font drew it (the TTF size less 2, GDI to FreeType), placed as draw_text / draw_text_aligned placed it.
 constexpr const char* status_face_path = hb::shared::text::bundled_font_path;
 

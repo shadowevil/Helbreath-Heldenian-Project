@@ -320,7 +320,7 @@ protected:
 	};
 
 	/// <summary>Returns the part of x1..x2 a line's measured width may cover under the clip in force, as (left, right):
-	/// short of the clip's right edge by the ink overhang (faux bold, shadow). right &lt;= left when none does.</summary>
+	/// short of the clip's right edge by the ink overhang (shadow, rounding). right &lt;= left when none does.</summary>
 	/// <tags>scissor, clip rect, dialog text</tags>
 	std::pair<int, int> visible_span(int x1, int x2) const;
 	void add_event_list(std::string_view txt, char color = 0, bool dup_allow = true);

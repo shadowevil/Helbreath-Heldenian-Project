@@ -193,8 +193,7 @@ void Screen_CreateAccount::bake_title_glow()
     hb::shared::text::text_run run = kit.recipe_run("title_red");
     if (run.face <= 0)
         return;
-    const hb::client::kit_rect ink = kit.text_ink("title_red", title_text, 0, 0, hb::client::text_anchor::middle);
-    run.pixel_size = static_cast<int>(std::lround(static_cast<float>(run.pixel_size) * scale));
+    run.pixel_size = text->drawn_size(run);
     run.tracking *= scale;
     const int dilate = (std::max)(1, static_cast<int>(std::lround(static_cast<float>(glow_dilate_px) * scale)));
     const float blur = glow_blur_px * scale;
@@ -207,10 +206,8 @@ void Screen_CreateAccount::bake_title_glow()
         return;
     }
 
-    // Placement from the title's centre: the ink box and the pad around it, in UI units
-    const float pad = static_cast<float>(hb::shared::text::ITextRenderer::glow_pad(dilate, blur)) / scale;
-    m_glow_x = static_cast<float>(ink.x) - pad;
-    m_glow_y = static_cast<float>(ink.y) - pad;
+    // The pad around the title's ink, in UI units
+    m_glow_pad = static_cast<float>(hb::shared::text::ITextRenderer::glow_pad(dilate, blur)) / scale;
     m_glow_w = static_cast<float>(m_title_glow->get_width()) / scale;
     m_glow_h = static_cast<float>(m_title_glow->get_height()) / scale;
 }
@@ -221,16 +218,17 @@ void Screen_CreateAccount::draw_title(const hb::client::panel_kit& kit, int cx, 
     // wave flourishes either side as the kit's titles have
     if (m_title_glow)
     {
+        const hb::shared::text::ink_box ink = kit.drawn_ink("title_red", title_text, cx, cy, hb::client::text_anchor::middle);
         // On a whole window pixel, so the baked texels land 1:1 at a fractional UI scale
         const float scale = m_game->m_Renderer->ui_scale();
-        const float x = std::round((static_cast<float>(cx) + m_glow_x) * scale) / scale;
-        const float y = std::round((static_cast<float>(cy) + m_glow_y) * scale) / scale;
+        const float x = std::round((ink.left - m_glow_pad) * scale) / scale;
+        const float y = std::round((ink.top - m_glow_pad) * scale) / scale;
         m_game->m_Renderer->draw_texture_region(m_title_glow.get(), 0.0f, 0.0f,
             static_cast<float>(m_title_glow->get_width()), static_cast<float>(m_title_glow->get_height()),
             x, y, m_glow_w, m_glow_h);
     }
     kit.text("title_red", title_text, cx, cy, hb::client::text_anchor::middle, title_fill);
-    const int reach = kit.text_width("title_red", title_text) / 2 + 14 + kit.flourish_size("divider_wave", 0.56f).x / 2;
+    const int reach = kit.drawn_width("title_red", title_text) / 2 + 14 + kit.flourish_size("divider_wave", 0.56f).x / 2;
     const int fy = kit.cap_middle("title_red", title_text, cy, hb::client::text_anchor::middle);
     kit.flourish("divider_wave", cx - reach, fy, false, 0.56f);
     kit.flourish("divider_wave", cx + reach, fy, true, 0.56f);
@@ -326,7 +324,8 @@ bool Screen_CreateAccount::on_net_response(uint16_t response_type, char* data, u
 
 void Screen_CreateAccount::on_render()
 {
-    auto label_style = hb::shared::text::TextStyle::with_shadow(label_color).with_bold();
+    const auto label_style = hb::shared::text::TextStyle::with_shadow(label_color)
+        .with_weight(hb::shared::text::font_weight::semi_bold);
     auto help_style = hb::shared::text::TextStyle::from_color(help_color);
 
     // m_fit and the form's place are from this frame's on_update (or on_initialize on the frame the screen is switched in)
@@ -343,7 +342,8 @@ void Screen_CreateAccount::on_render()
     for (int i = 0; i < 4; i++)
     {
         const int y = m_form_y + field_y + field_step * i;
-        hb::shared::text::draw_text(GameFont::Default, m_form_x + label_x, y + field_pad_y, labels[i], label_style);
+        hb::shared::text::draw_text(GameFont::Default, m_form_x + label_x, y + field_pad_y, labels[i],
+            label_style);
         kit.inset({m_form_x + field_x, y, field_w, field_h}, {}, field_darken);
     }
     kit.rule(m_form_x + label_x, m_form_y + rule_y, form_w - 2 * label_x);

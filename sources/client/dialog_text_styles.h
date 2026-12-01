@@ -68,12 +68,13 @@ namespace hb::client::dialog_text
 		return hb::shared::text::TextStyle::with_drop_shadow(color(r));
 	}
 
-	/// <summary>Draws a panel-kit text recipe recoloured to the role's colour, over the black drop shadow.</summary>
+	/// <summary>Draws a panel-kit text recipe recoloured to the role's colour, over the black drop shadow;
+	/// row_h as panel_kit::text's.</summary>
 	/// <tags>dialog text, panel kit, drop shadow</tags>
 	inline void draw(const hb::client::panel_kit& kit, std::string_view recipe, std::string_view text, int x, int y,
-		hb::client::text_anchor::type anchor, role::type r, float alpha = 1.0f)
+		hb::client::text_anchor::type anchor, role::type r, float alpha = 1.0f, int row_h = 0)
 	{
-		kit.text_recolored(recipe, text, x, y, anchor, shadow_color, alpha, hb::client::kit_point{1, 1});
-		kit.text_recolored(recipe, text, x, y, anchor, color(r), alpha);
+		kit.text_recolored(recipe, text, x, y, anchor, shadow_color, alpha, hb::client::kit_point{1, 1}, row_h);
+		kit.text_recolored(recipe, text, x, y, anchor, color(r), alpha, {}, row_h);
 	}
 }
