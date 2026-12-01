@@ -73,4 +73,5 @@
 - Added 2026-12-01: "The screens with buttons should probably move into small_buttons or a more universal button system". On the main menu's Log In, New Account and Exit label pictures: "The text here is no longer used - so we can discard that entirely".
 - Added 2026-12-01, on the character select and create screens: "The panels should not have baked on insets - we should be using the 9 slice insets". Adopt the remakes in `helbreath-ui-components` ("These").
 - Added 2026-12-01: "Your recreations are perfect - lets drop the baked UI panels, build it during runtime and then we can drop a few screens and save some storage, screens in question will be main menu, loading screen and create new account screen"; "Exit screen as well can be converted to using the new setup"; the login screen likewise (its blank picture was given). "icon.png" and "logo.png" "should be used on the screens with the darker brown background"; "Our goal is to position everything as it is now".
+- Added 2026-12-01: "minimaps should be their own file".
 - Recorded in: the asset layout ticket.
