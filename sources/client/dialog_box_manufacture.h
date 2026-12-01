@@ -27,6 +27,7 @@ private:
 	void draw_manufacture_waiting(short sX, short sY);
 	void draw_manufacture_in_progress(short sX, short sY);
 	void draw_manufacture_done(short sX, short sY);
+	void add_crafting_result_hint();
 	void draw_crafting_waiting(short sX, short sY);
 	void draw_crafting_in_progress(short sX, short sY);
 	void reset_item_slots();

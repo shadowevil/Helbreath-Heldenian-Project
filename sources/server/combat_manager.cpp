@@ -11,6 +11,7 @@
 #include "magic_manager.h"
 #include "item_manager.h"
 #include "item.h"
+#include "item/magic_gem.h"
 #include "entity_manager.h"
 #include "loot_manager.h"
 #include "delay_event_manager.h"
@@ -2989,8 +2990,8 @@ void CombatManager::attack_absorb_player(attack_context& c)
 	switch (c.hit_point) {
 	case 1:
 		if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] > 0) {
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] >= 80)
-				c.tmp1 = 80.0f;
+			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] >= hb::shared::item::magic_gem::absorption_cap)
+				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
 			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Body)];
 			c.tmp2 = (double)c.iAP_SM;
 			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
@@ -3001,8 +3002,8 @@ void CombatManager::attack_absorb_player(attack_context& c)
 		if ((m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] +
 			m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]) > 0) {
 			if ((m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] +
-				m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]) >= 80)
-				c.tmp1 = 80.0f;
+				m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]) >= hb::shared::item::magic_gem::absorption_cap)
+				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
 			else c.tmp1 = (double)(m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] + m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Boots)]);
 			c.tmp2 = (double)c.iAP_SM;
 			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
@@ -3013,8 +3014,8 @@ void CombatManager::attack_absorb_player(attack_context& c)
 
 	case 3:
 		if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)] > 0) {
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)] >= 80)
-				c.tmp1 = 80.0f;
+			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)] >= hb::shared::item::magic_gem::absorption_cap)
+				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
 			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)];
 			c.tmp2 = (double)c.iAP_SM;
 			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;
@@ -3025,8 +3026,8 @@ void CombatManager::attack_absorb_player(attack_context& c)
 
 	case 4:
 		if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] > 0) {
-			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] >= 80)
-				c.tmp1 = 80.0f;
+			if (m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] >= hb::shared::item::magic_gem::absorption_cap)
+				c.tmp1 = hb::shared::item::magic_gem::absorption_cap;
 			else c.tmp1 = (double)m_game->m_client_list[c.target_h]->m_damage_absorption_armor[to_int(EquipPos::Head)];
 			c.tmp2 = (double)c.iAP_SM;
 			c.tmp3 = (c.tmp1 / 100.0f) * c.tmp2;

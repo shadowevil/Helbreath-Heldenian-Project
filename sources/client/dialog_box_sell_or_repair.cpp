@@ -69,6 +69,7 @@ void DialogBox_SellOrRepair::on_draw()
 
 		auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_id].get());
 		put_name(itemInfo.name, itemInfo.is_special);
+		for (const tooltip_effect& effect : itemInfo.effects) add_hint_line(effect.label + effect.value);
 
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM2, m_sell_price);
 		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
@@ -98,6 +99,7 @@ void DialogBox_SellOrRepair::on_draw()
 		}
 		auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[item_id].get());
 		put_name(itemInfo2.name, itemInfo2.is_special);
+		for (const tooltip_effect& effect : itemInfo2.effects) add_hint_line(effect.label + effect.value);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM2, m_sell_price);
 		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM6, m_secondary_price);

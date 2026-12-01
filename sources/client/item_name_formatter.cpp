@@ -1,4 +1,5 @@
 ﻿#include "item_name_formatter.h"
+#include "item/magic_gem.h"
 #include "fixed_text.h"
 #include "item/item.h"
 #include "lan_eng.h"
@@ -26,6 +27,30 @@ void item_name_formatter::set_multipliers(const uint8_t* prefix, const uint8_t* 
 {
 	m_prefix_multiplier = prefix;
 	m_secondary_multiplier = secondary;
+}
+
+/// <summary>The tooltip line of a magic gem: what the server does with its completion, as a range when that is not known yet.</summary>
+/// <tags>item tooltip, magic gem, completion</tags>
+tooltip_effect hb::client::magic_gem_effect(hb::shared::item::AddEffectType effect, int lowest, int highest)
+{
+	using hb::shared::item::AddEffectType;
+	namespace magic_gem = hb::shared::item::magic_gem;
+	const int low = magic_gem::bonus(effect, lowest);
+	const int high = magic_gem::bonus(effect, highest);
+	const std::string amount = (low == high) ? std::to_string(low) : std::format("{} to {}", low, high);
+	switch (effect)
+	{
+	case AddEffectType::AttackRatio:
+		return { "Hit ratio of weapons and spells ", std::format("+{} (points, not %)", amount) };
+	case AddEffectType::HpRecovery:
+		return { "HP recovered over time ", std::format("+{}%", amount) };
+	case AddEffectType::MagicAbsorb:
+		return { "Magic absorption ", std::format("+{}% (all together at most {}%)", amount, magic_gem::absorption_cap) };
+	case AddEffectType::PhysicalAbsorb:
+		return { "Physical absorption of head, body, arms and legs ", std::format("+{}% (at most {}% each)", amount, magic_gem::absorption_cap) };
+	default:
+		return {};
+	}
 }
 
 CItem* item_name_formatter::get_config(int item_id) const
@@ -114,6 +139,12 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 			result.name = name;
 		else
 			result.name = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM1, data.count, name);
+	}
+
+	const auto effect = static_cast<hb::shared::item::AddEffectType>(cfg->m_item_effect_value1);
+	if (cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::add_effect && hb::shared::item::magic_gem::is_effect(effect))
+	{
+		result.effects.push_back(hb::client::magic_gem_effect(effect, data.special_effect_value2, data.special_effect_value2));
 	}
 
 	type1 = data.prefix_type;

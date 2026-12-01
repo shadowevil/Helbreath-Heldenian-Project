@@ -738,3 +738,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: the crusade-ended notice at login goes only to a player of an earlier crusade, as in 2.20 (HH-0569).
 - Server: an overloaded player may sell when the sale makes them lighter and may give items in a trade, but receives nothing in it (HH-0564, d-127); an emptied offer cancels the trade.
 - Server: a sale's quote and confirm share one price and one set of refusals, and a sale whose gold has no place is refused instead of dropping it (HH-0568).
+- Items: the four magic gems of 3.82 (Magic Diamond, Ruby, Emerald, Sapphire), crafted by recipes 22-25; each gem's tooltip and the crafting window state its effect with the real numbers, and a gem starts at full durability (HH-0567, d-129).
+- Crafting refuses an upgraded ingredient before anything is used up, as 3.82.

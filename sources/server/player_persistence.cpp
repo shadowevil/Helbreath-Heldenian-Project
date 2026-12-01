@@ -70,9 +70,7 @@ static void restore_merien_upgrade_durability(CItem& item)
 	item.m_instance.special_effect_value1 = static_cast<short>(item.m_durability);
 }
 
-/// <summary>Sets a loaded custom-made item's max durability: the stored special_effect_value1 when it is above 0, otherwise the config max raised by its purity (special_effect_value2 percent, minimum 1), which is then stored in special_effect_value1. Other items are left alone.</summary>
-/// <tags>item load, durability, custom made</tags>
-static void restore_loaded_item_durability(CItem& item)
+void set_custom_made_durability(CItem& item)
 {
 	if (!item.m_instance.custom_made) return;
 
@@ -107,7 +105,7 @@ static std::unique_ptr<CItem> make_loaded_item(CGame& game, const Row& row)
 	item->m_instance.cur_durability = static_cast<short>(row.cur_durability);
 	item->load_attributes_from(row);
 
-	restore_loaded_item_durability(*item);
+	set_custom_made_durability(*item);
 	game.m_item_manager->adjust_rare_item_value(item.get());
 	restore_merien_upgrade_durability(*item);
 	if (item->m_instance.cur_durability > item->m_durability) item->m_instance.cur_durability = item->m_durability;

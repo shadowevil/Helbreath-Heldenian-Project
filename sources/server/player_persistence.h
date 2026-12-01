@@ -7,6 +7,7 @@
 #include <optional>
 
 class CGame;
+class CItem;
 
 namespace hb::server::unsaved { class unsaved_sessions; }
 
@@ -14,6 +15,11 @@ namespace hb::server::player_persistence
 {
 
 bool load_player_data_from_db(CGame& game, int client_h);
+
+/// <summary>Sets a custom-made item's max durability: the stored special_effect_value1 when it is above 0, otherwise the config max raised by its purity (special_effect_value2 percent, minimum 1), which is then stored in special_effect_value1. Other items are left alone.</summary>
+/// <tags>item load, crafting, durability, custom made</tags>
+/// <remarks>Run when an item is loaded and when one is crafted, so both show the same maximum.</remarks>
+void set_custom_made_durability(CItem& item);
 
 void init_player_data(CGame& game, int client_h, char * data, uint32_t size);
 

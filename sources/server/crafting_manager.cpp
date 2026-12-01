@@ -2,8 +2,10 @@
 #include "game.h"
 #include "skill_manager.h"
 #include "item_manager.h"
+#include "player_persistence.h"
 #include "portion.h"
 #include "item.h"
+#include "item/magic_gem.h"
 #include "packet/shared_packets.h"
 #include "log.h"
 #include "server_log_channels.h"
@@ -304,6 +306,11 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			{
 				item_purity[i] = -1;
 			}
+			if (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_instance.enchant_bonus != 0)
+			{
+				m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // an upgraded item is no material
+				return;
+			}
 			if ((m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::equipment)
 				&& (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_equip_pos() == EquipPos::Neck))
 			{
@@ -422,10 +429,8 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 	}
 	else
 	{
-		purity = tot / count;
-		tot = (purity * 4) / 5;
-		count = purity - tot;
-		purity = tot + hb::server::random_util::dice(1, count);	// Jewel completion depends off Wares purity
+		const magic_gem::completion_range range = magic_gem::crafted_completion(tot, count);
+		purity = range.lowest - 1 + hb::server::random_util::dice(1, range.highest - range.lowest + 1);	// Jewel completion depends off Wares purity
 		need_log = true;
 	}
 	if (needed_contrib != 0)
@@ -470,6 +475,12 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			{
 				item->m_instance.special_effect_value2 = purity;
 				item->m_instance.custom_made = 1;
+				// Not an oil or an elixir: those read special_effect_value1 as their effect
+				if (item->get_item_type() == hb::shared::item::item_type::equipment)
+				{
+					hb::server::player_persistence::set_custom_made_durability(*item);
+					item->m_instance.cur_durability = item->m_durability;
+				}
 			}
 			item->set_touch_effect_type(TouchEffectType::ID);
 			item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));

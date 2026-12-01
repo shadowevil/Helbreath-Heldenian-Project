@@ -10,6 +10,7 @@
 #include "inventory_manager.h"
 #include "build_item_manager.h"
 #include "item_name_formatter.h"
+#include "item/magic_gem.h"
 #include "item_sprite_metadata.h"
 #include "game_fonts.h"
 #include "global_def.h"
@@ -23,6 +24,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <vector>
 #include <cstdlib>
 #include "screen_on_game.h"
 #include "audio_manager.h"
@@ -617,6 +619,29 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 }
 
+/// <summary>States what the items in the vessel make, when that is a magic gem: its completion and what it will do.</summary>
+/// <tags>crafting, magic gem, hint</tags>
+void DialogBox_Manufacture::add_crafting_result_hint()
+{
+	std::vector<short> ids;
+	int total_purity = 0;
+	for (const int slot : { m_slot_1, m_slot_2, m_slot_3, m_slot_4, m_slot_5, m_slot_6 })
+	{
+		if (slot == -1 || player().m_item_list[slot] == nullptr) continue;
+		const CItem& item = *player().m_item_list[slot];
+		ids.push_back(item.m_id_num);
+		// a Stone of Merien counts as 100% pure, as on the server
+		total_purity += (item.m_id_num == ItemId::StoneOfMerien) ? 100 : item.m_instance.special_effect_value2;
+	}
+	const magic_gem::recipe* recipe = magic_gem::find_recipe(ids);
+	if (recipe == nullptr) return;
+
+	const magic_gem::completion_range completion = magic_gem::crafted_completion(total_purity, static_cast<int>(ids.size()));
+	add_hint_line(std::format("{}, completion {}% to {}%", item_name_formatter::get().format(recipe->gem_id).name, completion.lowest, completion.highest));
+	const tooltip_effect effect = hb::client::magic_gem_effect(recipe->effect, completion.lowest, completion.highest);
+	add_hint_line(effect.label + effect.value);
+}
+
 void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
@@ -625,6 +650,7 @@ void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
 	int adj_y = 8;
 	uint32_t time = m_game->m_cur_time;
 
+	add_crafting_result_hint();
 	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
@@ -669,6 +695,7 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	int adj_y = 8;
 	uint32_t time = m_game->m_cur_time;
 
+	add_crafting_result_hint();
 	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1)

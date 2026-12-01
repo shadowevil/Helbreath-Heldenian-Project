@@ -5,6 +5,7 @@
 #include <array>
 #include <string>
 #include <vector>
+#include "item/item_enums.h"
 #include "item/item_instance_data.h"
 
 class CItem;
@@ -48,6 +49,11 @@ struct ItemNameInfo
 		return effects.back().label + effects.back().value;
 	}
 };
+
+namespace hb::client
+{
+	tooltip_effect magic_gem_effect(hb::shared::item::AddEffectType effect, int lowest, int highest);
+}
 
 class item_name_formatter
 {

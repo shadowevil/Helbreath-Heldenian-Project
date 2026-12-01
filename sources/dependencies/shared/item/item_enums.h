@@ -155,23 +155,26 @@ enum class ItemEffectType : int16_t
 //------------------------------------------------------------------------
 enum class AddEffectType : int16_t
 {
-    MagicResist     = 1,   // Additional magic resistance
+    MagicResist     = 1,   // Magic resistance
     ManaSave        = 2,   // Mana save percentage
-    PoisonResist    = 3,   // Poison resistance
-    CriticalHit     = 4,   // Critical hit chance
-    Poisoning       = 5,   // Poison attack
-    RepairItem      = 6,   // Repair item
-    FireAbsorb      = 7,   // Fire damage absorption
-    IceAbsorb       = 8,   // Ice damage absorption
-    LightAbsorb     = 9,   // Light damage absorption
-    ExpBonus        = 10,  // Experience bonus
-    GoldBonus       = 11,  // Gold drop bonus
-    // 12 unused
-    Summon          = 13,  // Summon creature
-    CancelBuff      = 14,  // Cancel buffs
-    // 15-17 unused
-    SpecialAbility  = 18,  // Special ability
-    ParalysisImmune = 19   // Paralysis immunity
+    PhysicalDamage  = 3,   // Physical damage
+    DefenseRatio    = 4,   // Defense ratio
+    Lucky           = 5,   // Lucky effect
+    MagicDamage     = 6,   // Magic damage
+    AirAbsorb       = 7,   // Air damage absorption
+    EarthAbsorb     = 8,   // Earth damage absorption
+    FireAbsorb      = 9,   // Fire damage absorption
+    WaterAbsorb     = 10,  // Water damage absorption
+    PoisonResist    = 11,  // Poison resistance
+    HitRatio        = 12,  // Physical hit ratio
+    HpRecovery      = 13,  // HP recovery, from the completion (Magic Ruby)
+    AttackRatio     = 14,  // Physical and magic hit ratio, from the completion (Magic Diamond)
+    MagicAbsorb     = 15,  // Magic absorption, from the completion (Magic Emerald)
+    AngelicStr      = 16,  // Angelic pendants
+    AngelicDex      = 17,
+    AngelicInt      = 18,
+    AngelicMag      = 19,
+    PhysicalAbsorb  = 30   // Armor absorption, from the completion (Magic Sapphire)
 };
 
 constexpr int16_t to_int(AddEffectType type) { return static_cast<int16_t>(type); }
@@ -355,6 +358,15 @@ namespace ItemId
     constexpr short LightingBlade = 848;
     constexpr short MagicNecklaceDFp15 = 1086;
     constexpr short MagicNecklaceRM30 = 1101;
+    constexpr short MagicDiamond = 1081;
+    constexpr short MagicRuby = 1082;
+    constexpr short MagicEmerald = 1083;
+    constexpr short MagicSapphire = 1084;
+    constexpr short DiamondWare = 1102;
+    constexpr short RubyWare = 1103;
+    constexpr short SapphireWare = 1104;
+    constexpr short EmeraldWare = 1105;
+    constexpr short CrystalWare = 1106;
     constexpr short AngelicPendantSTR = 1108;
     constexpr short AngelicPendantDEX = 1109;
     constexpr short AngelicPendantINT = 1110;

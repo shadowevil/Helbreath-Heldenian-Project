@@ -27,6 +27,7 @@
 #include "item_name_formatter.h"
 #include "item_durability.h"
 #include "item_tooltip.h"
+#include "item/magic_gem.h"
 #include "config_manager.h"
 #include "balance_constants.h"
 #include "input.h"
@@ -795,6 +796,10 @@ void Screen_OnGame::render_item_tooltip()
     else if (cfg->get_item_sub_type() == item_sub_type::pendant)
     {
         tooltip.add_line("Accessory - Pendant", GameColors::InfoGrayLight);
+    }
+    else if (hb::shared::item::magic_gem::is_gem(cfg->m_id_num))
+    {
+        tooltip.add_line("Accessory - Gem", GameColors::InfoGrayLight);
     }
     else if (cfg->is_accessory())
     {

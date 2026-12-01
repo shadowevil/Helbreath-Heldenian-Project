@@ -8,6 +8,7 @@
 #include "skill_manager.h"
 #include "magic_manager.h"
 #include "item.h"
+#include "item/magic_gem.h"
 #include "combat_manager.h"
 #include "entity_manager.h"
 #include "dynamic_object_manager.h"
@@ -3056,31 +3057,25 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 					break;
 
 				case 13: // Magic Ruby		Characters Hp recovery rate(% applied) added by the purity formula.
-					m_game->m_client_list[client_h]->m_add_hp += (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 5);
+					m_game->m_client_list[client_h]->m_add_hp += magic_gem::bonus(AddEffectType::HpRecovery, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
 					break;
 
 				case 14: // Magic Diamond	Attack probability(physical&magic) added by the purity formula.
-					m_game->m_client_list[client_h]->m_add_attack_ratio += (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 5);
+					m_game->m_client_list[client_h]->m_add_attack_ratio += magic_gem::bonus(AddEffectType::AttackRatio, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
 					break;
 
 				case 15: // Magic Emerald	Magical damage decreased(% applied) by the purity formula.	
-					m_game->m_client_list[client_h]->m_add_abs_magical_defense += (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 10);
-					if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > 80) m_game->m_client_list[client_h]->m_add_abs_magical_defense = 80;
+					m_game->m_client_list[client_h]->m_add_abs_magical_defense += magic_gem::bonus(AddEffectType::MagicAbsorb, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
+					if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > magic_gem::absorption_cap) m_game->m_client_list[client_h]->m_add_abs_magical_defense = magic_gem::absorption_cap;
 					break;
 
 				case 30: // Magic Sapphire	Phisical damage decreased(% applied) by the purity formula.	
-					temp = (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 10);
+					temp = magic_gem::bonus(AddEffectType::PhysicalAbsorb, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
 					m_game->m_client_list[client_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] += temp;
 					m_game->m_client_list[client_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] += temp;
 					m_game->m_client_list[client_h]->m_damage_absorption_armor[to_int(EquipPos::Arms)] += temp;
 					m_game->m_client_list[client_h]->m_damage_absorption_armor[to_int(EquipPos::Leggings)] += temp;
 					break;
-
-					// Functions rates confirm.
-					// Magic Diamond: Completion rate / 5 = Functions rate. ? Maximum 20. (not%)
-					// Magic Ruby: Completion rate / 5 = Functions rate.(%) ? Maximum 20%.
-					// Magic Emerald: Completion rate / 10 = Functions rate.(%) ? Maximum 10%.
-					// Magic Sapphire: Completion rate / 10 = Functions rate.(%) ? Maximum 10%.
 
 				case 16: // Angel STR//AngelicPendant(STR)
 					temp = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
