@@ -1,7 +1,7 @@
 {
   "id": "HH-0465",
   "summary": "Logging out of a fight is instant",
-  "status": "verified",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:53Z",
-  "updated": "2026-12-01T03:20:55Z",
+  "updated": "2026-12-01T04:33:59Z",
   "links": {
     "commits": [
       "f2455d27"
@@ -22,7 +22,7 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A4: the character stays 10 s after its last damage; write the design first. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Plan ready, 2026-11-30:** .claude/design/plans/hh-0465-combat-logout.md. For the user: (1) only player damage (with summons, spells, fields) holds the character? (2) a new hit restarts the 10 s, capped at 30 s? (3) another character of the account: hold the login answer until the body leaves? (4) carry hold, paralysis and poison over a relog? (5) no notice to the attackers? The plan recommends yes to each (pm).\n\n**User, 2026-11-30 (d-119):** answers recorded in decisions/logout-and-saves.md; they change the plan: all damage, a hit cancels, no logout while held, paralysed or poisoned, a disconnect clears them but blocks the login for their remaining time. Plan to be rewritten (pm).\n\n**User, 2026-11-30 (d-119):** any hit cancels a logout, like moving does. A character being forced out cannot move and cannot be hurt until it is gone.\n\n**For the user, 2026-11-30:** who gets the immunity while being forced out: A everyone as quoted; B only who did not end it himself (server disconnects, silent line), otherwise immobile but mortal (pick); C everyone, once per 10 minutes per character (pm).\n\n**User, 2026-11-30 (d-119):** a forced logout cannot be cancelled; option B for immunity.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending. Protocol 7 half waits.\n",
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A4: the character stays 10 s after its last damage; write the design first. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Plan ready, 2026-11-30:** .claude/design/plans/hh-0465-combat-logout.md. For the user: (1) only player damage (with summons, spells, fields) holds the character? (2) a new hit restarts the 10 s, capped at 30 s? (3) another character of the account: hold the login answer until the body leaves? (4) carry hold, paralysis and poison over a relog? (5) no notice to the attackers? The plan recommends yes to each (pm).\n\n**User, 2026-11-30 (d-119):** answers recorded in decisions/logout-and-saves.md; they change the plan: all damage, a hit cancels, no logout while held, paralysed or poisoned, a disconnect clears them but blocks the login for their remaining time. Plan to be rewritten (pm).\n\n**User, 2026-11-30 (d-119):** any hit cancels a logout, like moving does. A character being forced out cannot move and cannot be hurt until it is gone.\n\n**For the user, 2026-11-30:** who gets the immunity while being forced out: A everyone as quoted; B only who did not end it himself (server disconnects, silent line), otherwise immobile but mortal (pick); C everyone, once per 10 minutes per character (pm).\n\n**User, 2026-11-30 (d-119):** a forced logout cannot be cancelled; option B for immunity.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending. Protocol 7 half waits.\n\n**User, 2026-11-30 (d-119):** \"Yes all interaction.\": an immune body takes no interaction of any kind.\n",
   "goals": [
     {
       "id": "G1",
@@ -55,6 +55,13 @@
           "title": "Check live",
           "status": "pending",
           "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Immune body takes no interaction",
+          "status": "active",
+          "started": "2026-12-01T04:33:59Z",
           "done": null
         }
       ]

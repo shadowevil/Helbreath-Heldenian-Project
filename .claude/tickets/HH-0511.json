@@ -1,7 +1,7 @@
 {
   "id": "HH-0511",
   "summary": "Audit: items used up by a use that did nothing",
-  "status": "user_review",
+  "status": "open",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:51:33Z",
-  "updated": "2026-12-01T04:19:43Z",
+  "updated": "2026-12-01T04:33:58Z",
   "links": {
     "commits": [
       "8b136329"
@@ -22,7 +22,7 @@
       "HH-0506"
     ]
   },
-  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n\n**Review, 2026-11-30: PASS** (64ec06d5); lows for the next edit: a dead return true after the aimed switch, an extra blank line. The use_item_handler part waits for the user.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending. The use_item_handler part waits for the user's answers.\n",
+  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n\n**Review, 2026-11-30: PASS** (64ec06d5); lows for the next edit: a dead return true after the aimed switch, an extra blank line. The use_item_handler part waits for the user.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending. The use_item_handler part waits for the user's answers.\n\n**User, 2026-11-30 (d-131):** \"Yes\": an item whose use would do nothing stays in the bag. Starts after HH-0567.\n",
   "comments": [
     {
       "author": "server",

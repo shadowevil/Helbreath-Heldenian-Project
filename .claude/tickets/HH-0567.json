@@ -1,7 +1,7 @@
 {
   "id": "HH-0567",
   "summary": "Crafting recipes 22-25 name four items the game does not have",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T03:31:23Z",
-  "updated": "2026-12-01T04:19:46Z",
+  "updated": "2026-12-01T04:24:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -29,13 +29,13 @@
     {
       "id": "G1",
       "title": "Add the four gems",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Data, recipes and matcher as in 3.82, reviewed",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T04:24:28Z",
           "done": null
         },
         {
@@ -62,8 +62,8 @@
         {
           "id": "S5",
           "title": "Tooltip states each gem's effect with its real numbers",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T04:24:28Z",
           "done": null
         }
       ]

@@ -14,6 +14,7 @@
 - d-123 Angelic pendant upgrades are built with 3.82's costs. Before changing pendant upgrades.
 - d-127 An overloaded player may sell and trade items away. Before changing a load test.
 - d-129 3.82's four magic gems (1081-1084) are added. Before changing gems or crafting recipes 22-25.
+- d-131 An item whose use would do nothing stays in the bag. Before changing item consumption.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -50,6 +51,7 @@
 - Decided: no item row carries a +N of its own (Dagger +1, Long Sword +2); the +N comes from data and a value on the item instance. The rows that have one today are moved.
 - Added 2026-11-30, where the level, durability and price of each +N go (a separate table was proposed): "Why not stick it on the gamedata item table, holds all item information".
 - Added 2026-11-30, "That is fine" to each: 3.82's chance of level/3 that a failed stone destroys the item; a stone stops at 7 in total; a +N the item is made with adds no magic damage; fishing's Dagger +2 becomes a Dagger with +2. Flameberge +3 (LLF) included: "Yes, but we also need to know what LLF means".
+- Added 2026-11-30, "Yes" to the plan as put: damage, level and success chance count every +N, the built-in one too, and manufactured items stop at 7 in total; wands, shields and armour use the same level/3 rule; Dagger+2 is level 70, durability 800, price 400; the odd old numbers stay, except Sabre +2, which gets a 9-sided die; protocol 7 with the one sql_release step; the three (LLF) names stay and Flameberge (LLF) is its own item.
 - Recorded in: HH-0550, HH-0534.
 
 ## d-118 Berserk wands give +25% spell damage
@@ -90,3 +92,9 @@
 - Quote (tooltip, same day): "But what they do needs to be on the item itself not a guess work".
 - Decided: each gem's own tooltip states its effect in plain words with the real numbers of that gem, even where 3.82's tooltip does not.
 - Recorded in: HH-0567.
+
+## d-131 An item whose use would do nothing stays in the bag
+
+- Date: 2026-11-30.
+- Quote: asked whether an item should stay when using it would do nothing (a potion at full, a manual or scroll with no effect, a dye of the same colour): "Yes".
+- Recorded in: HH-0511.
