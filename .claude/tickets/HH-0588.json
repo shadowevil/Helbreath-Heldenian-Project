@@ -1,7 +1,7 @@
 {
   "id": "HH-0588",
   "summary": "Dice are uneven on Windows for large ranges (rand() % range)",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,18 +11,62 @@
   ],
   "author": "pm",
   "created": "2026-12-01T07:41:27Z",
-  "updated": "2026-12-01T08:50:55Z",
+  "updated": "2026-12-01T13:08:22Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "`dice` is `rand() % range`; on Windows RAND_MAX is 32767, so `dice(1, 10000)` favours low results: 1-2767 come up 4 times in 32768 and the rest 3 times (derived). Measured by HH-0581 tests: hit locations 54.2/22.9/13.7/9.2% against the intended 49.99/25/15/10.01. Any roll above 32767 can never reach its top. Every dice(1, 10000) roll is affected (drops, rare attributes, criticals), and Linux differs (RAND_MAX 2^31-1). 2.20 has the same `rand() % range`.\n\n**Done when:** the users of large ranges are listed, the generator is decided (an even one on both platforms, or the originals kept on purpose, for the user), tested; reviewed.\n\nSource: HH-0581 tests, 2026-12-01.\n",
+  "body": "`dice` is `rand() % range`; on Windows RAND_MAX is 32767, so `dice(1, 10000)` favours low results: 1-2767 come up 4 times in 32768 and the rest 3 times (derived). Measured by HH-0581 tests: hit locations 54.2/22.9/13.7/9.2% against the intended 49.99/25/15/10.01. Any roll above 32767 can never reach its top. Every dice(1, 10000) roll is affected (drops, rare attributes, criticals), and Linux differs (RAND_MAX 2^31-1). 2.20 has the same `rand() % range`.\n\n**Done when:** the users of large ranges are listed, the generator is decided (an even one on both platforms, or the originals kept on purpose, for the user), tested; reviewed.\n\nSource: HH-0581 tests, 2026-12-01.\n\n**User, 2026-12-01 (d-136):** \"Sure\": every roll is even on both platforms; stated chances become the real ones. Sites measured by search: `random_util::dice` and 41 other lines with `rand() %` in the server sources.\n",
   "comments": [
     {
       "author": "pm",
       "at": "2026-12-01T08:50:55Z",
       "body": "Measured by the HH-0550 tests (Windows Debug), 2026-12-01: an upgrade stated at 30% succeeded 1100 of 3000 times (36.7%). Derived: 32768 = 3 * 10000 + 2768, so rolls 1-2768 of 10000 come up 4 ways and the rest 3 ways; a stated 30% is 35.9%. Linux not measured."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Even rolls",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "One even generator, every roll through it",
+          "status": "active",
+          "started": "2026-12-01T13:08:22Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

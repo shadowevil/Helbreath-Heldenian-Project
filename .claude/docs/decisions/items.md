@@ -17,6 +17,7 @@
 - d-131 An item whose use would do nothing stays in the bag. Before changing item consumption.
 - d-132 LLF is dropped. Before changing 290, 291, 292 or level requirements.
 - d-133 Absorption: 80 per body part, 90 for armour and shield together, a landed hit does at least 1. Before changing absorption or damage taken.
+- d-137 Item weights that differ from 3.82 are decided case by case. Before changing an item's weight.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -116,3 +117,10 @@
 - Quotes: on 80 or 60 per part: "It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it"; "It ultimately comes down to what makes the most sense." After the audit, to building a total of 90 with at least 1 damage per hit (recommended): "Yes".
 - Decided: each body part stays capped at 80; armour and shield together absorb at most 90; a hit that lands does at least 1 damage. 90 is our own number, taken for what makes sense in play, not from d-055.
 - Recorded in: HH-0581; plan `hh-0581-absorption.md`.
+
+## d-137 Item weights that differ from 3.82 are decided case by case
+
+- Date: 2026-12-01.
+- Quote: on six weights that are not ten times 3.82's: "Would be a case by case basis and how the weights compare to other similar items."
+- Decided: no weight follows 3.82 wholesale; each item is judged against similar items.
+- Recorded in: HH-0590.
