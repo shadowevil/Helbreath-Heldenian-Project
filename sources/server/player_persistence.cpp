@@ -37,6 +37,7 @@
 #include <utility>
 #include <vector>
 #include "login_server.h"
+#include "entity/character_look.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -183,6 +184,18 @@ static void return_kept_items(CGame& game, int client_h)
 	}
 }
 
+/// <summary>Puts a stored look outside what a client can draw back in range. The hair colour stays: a colour with no tint draws untinted, and the hair colour potion leaves the creation range.</summary>
+/// <tags>character load, appearance, validation</tags>
+static void bound_look(character_state& state)
+{
+	namespace look = hb::shared::character_look;
+	if (look::is_gender(state.sex) && look::is_skin(state.skin) && look::is_hair_style(state.hair_style) && look::is_underwear(state.underwear)) return;
+
+	hb::logger::warn<hb::log_channel::security>("Character '{}' is stored with an invalid look: gender={} skin={} hair={} underwear={}",
+		hb::server::escape_log_text(state.character_name), state.sex, state.skin, state.hair_style, state.underwear);
+	look::bound_stored(state.sex, state.skin, state.hair_style, state.underwear);
+}
+
 bool load_player_data_from_db(CGame& game, int client_h)
 {
 	if (game.m_client_list[client_h] == 0) return false;
@@ -261,6 +274,7 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	game.m_client_list[client_h]->m_char_id_num1 = (short)state.id_num1;
 	game.m_client_list[client_h]->m_char_id_num2 = (short)state.id_num2;
 	game.m_client_list[client_h]->m_char_id_num3 = (short)state.id_num3;
+	bound_look(state);
 	game.m_client_list[client_h]->m_sex = (char)state.sex;
 	game.m_client_list[client_h]->m_skin = (char)state.skin;
 	game.m_client_list[client_h]->m_hair_style = (char)state.hair_style;
@@ -480,6 +494,7 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	game.m_client_list[client_h]->m_appearance.hair_style = game.m_client_list[client_h]->m_hair_style;
 	game.m_client_list[client_h]->m_appearance.hair_color = game.m_client_list[client_h]->m_hair_color;
 	game.m_client_list[client_h]->m_appearance.underwear_type = game.m_client_list[client_h]->m_underwear;
+	game.m_client_list[client_h]->m_appearance.skin_color = game.m_client_list[client_h]->m_skin;
 
 	if (game.m_client_list[client_h]->m_char_id_num1 == 0) {
 		int temp1 = 1;

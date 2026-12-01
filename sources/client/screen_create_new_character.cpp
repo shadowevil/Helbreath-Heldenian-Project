@@ -28,6 +28,7 @@
 #include "renderer.h"
 #include "packet/shared_packets.h"
 #include "character_class.h"
+#include "character_look.h"
 #include "char_info.h"
 #include "audio_manager.h"
 #include "sprite_factory.h"
@@ -131,6 +132,11 @@ static void wrap_step(int8_t& value, int delta, int lo, int hi)
 	value = static_cast<int8_t>(v);
 }
 
+static int8_t random_step(int lo, int hi)
+{
+	return static_cast<int8_t>(lo + rand() % (hi - lo + 1));
+}
+
 Screen_CreateNewCharacter::Screen_CreateNewCharacter(CGame* game)
     : IGameScreen(game)
     , m_iNewCharPoint(game->m_creation_stat_points)
@@ -141,11 +147,12 @@ Screen_CreateNewCharacter::Screen_CreateNewCharacter(CGame* game)
 
 void Screen_CreateNewCharacter::on_initialize()
 {
-    m_game->m_new_char.gender = rand() % 2 + 1;
-    m_game->m_new_char.skin_col = rand() % 3 + 1;
-    m_game->m_new_char.hair_style = rand() % 8;
-    m_game->m_new_char.hair_col = 32 + (rand() % 16);
-    m_game->m_new_char.under_col = rand() % 8;
+    namespace look = hb::shared::character_look;
+    m_game->m_new_char.gender = random_step(look::first_gender, look::last_gender);
+    m_game->m_new_char.skin_col = random_step(look::first_skin, look::last_skin);
+    m_game->m_new_char.hair_style = random_step(look::first_hair_style, look::last_hair_style);
+    m_game->m_new_char.hair_col = random_step(look::first_hair_color, look::last_hair_color);
+    m_game->m_new_char.under_col = random_step(look::first_underwear, look::last_underwear);
     m_game->m_new_char.stat_str = static_cast<int8_t>(m_game->m_base_stat_value);
     m_game->m_new_char.stat_vit = static_cast<int8_t>(m_game->m_base_stat_value);
     m_game->m_new_char.stat_dex = static_cast<int8_t>(m_game->m_base_stat_value);
@@ -193,11 +200,11 @@ void Screen_CreateNewCharacter::on_initialize()
     const auto change_row = [this, &nc](int row, int delta) {
         switch (row)
         {
-        case 0: wrap_step(nc.gender, delta, 1, 2); return;
-        case 1: wrap_step(nc.skin_col, delta, 1, 3); return;
-        case 2: wrap_step(nc.hair_style, delta, 0, 7); return;
-        case 3: wrap_step(nc.hair_col, delta, 32, 47); return;   // unified palette hair range
-        case 4: wrap_step(nc.under_col, delta, 0, 7); return;
+        case 0: wrap_step(nc.gender, delta, look::first_gender, look::last_gender); return;
+        case 1: wrap_step(nc.skin_col, delta, look::first_skin, look::last_skin); return;
+        case 2: wrap_step(nc.hair_style, delta, look::first_hair_style, look::last_hair_style); return;
+        case 3: wrap_step(nc.hair_col, delta, look::first_hair_color, look::last_hair_color); return;
+        case 4: wrap_step(nc.under_col, delta, look::first_underwear, look::last_underwear); return;
         default: break;
         }
         int8_t* const stats[] = {&nc.stat_str, &nc.stat_vit, &nc.stat_dex, &nc.stat_int, &nc.stat_mag, &nc.stat_chr};

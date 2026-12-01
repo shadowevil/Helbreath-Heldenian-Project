@@ -749,3 +749,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Monsters: the Fire Wyvern's melee damage row was negative; now 20 to 360, as 3.82 (HH-0583).
 - Monsters: a townsperson called for help by a fleeing creature walks on instead of standing still (HH-0589).
 - Server: at a stop, characters are saved in groups in one transaction, with the single save as the fallback, and the removals of saved players are written as it goes (HH-0505, layer C1).
+- Characters: a majestic stat change lowers HP, MP and SP to the new maximum and no longer fills them, as 3.82, and is refused while dead (HH-0447).
+- Characters: creation refuses looks the client cannot offer, and an invalid stored look is corrected when a character is loaded or listed (HH-0452).
+- Items: the Hair Color Potion steps through the 16 hair colours again, as 2.20 and 3.82 (HH-0459).

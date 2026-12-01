@@ -27,6 +27,7 @@
 #include "db/world_content.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include "entity/character_look.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "string_compat.h"
@@ -2080,7 +2081,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1) {
 			case 1:
 				m_game->m_client_list[client_h]->m_hair_color++;
-				if (m_game->m_client_list[client_h]->m_hair_color > 15) m_game->m_client_list[client_h]->m_hair_color = 0;
+				if (!hb::shared::character_look::is_new_hair_color(m_game->m_client_list[client_h]->m_hair_color)) m_game->m_client_list[client_h]->m_hair_color = hb::shared::character_look::first_hair_color;
 
 				m_game->m_client_list[client_h]->m_appearance.hair_style = m_game->m_client_list[client_h]->m_hair_style;
 				m_game->m_client_list[client_h]->m_appearance.hair_color = m_game->m_client_list[client_h]->m_hair_color;

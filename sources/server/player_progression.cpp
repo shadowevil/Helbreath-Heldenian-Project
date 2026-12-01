@@ -17,6 +17,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "shared_calculations.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -31,7 +32,6 @@ using hb::log_channel;
 namespace sock = hb::shared::net::socket;
 namespace smap = hb::server::map;
 namespace health = hb::server::action::health;
-namespace hp_cause = hb::server::action::hp_cause;
 
 namespace hb::server::player_progression
 {
@@ -107,6 +107,13 @@ void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size
 	const auto* pkt = game.packet_or_refuse<hb::net::PacketRequestStateChange>(client_h, data, msg_size);
 	if (!pkt) return;
 
+	// This message does not pass the common dispatch, which is where the dead are refused
+	if (game.m_client_list[client_h]->m_is_killed)
+	{
+		game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0);
+		return;
+	}
+
 	int16_t str = pkt->str;
 	int16_t vit = pkt->vit;
 	int16_t dex = pkt->dex;
@@ -172,9 +179,11 @@ void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size
 	game.m_client_list[client_h]->m_mag -= mag;
 	game.m_client_list[client_h]->m_charisma -= cChar;
 
-	health::set(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h), hp_cause::restore);
-	game.m_client_list[client_h]->m_mp = hb::server::player_stats::get_max_mp(game, client_h);
-	game.m_client_list[client_h]->m_sp = hb::server::player_stats::get_max_sp(game, client_h);
+	// Lowered to the new maximums, as 3.82; never filled. The client takes a lower HP for a hit, so only MP and SP are told
+	health::limit_to(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h));
+	game.m_client_list[client_h]->m_mp = std::min(game.m_client_list[client_h]->m_mp, hb::server::player_stats::get_max_mp(game, client_h));
+	game.m_client_list[client_h]->m_sp = std::min(game.m_client_list[client_h]->m_sp, hb::server::player_stats::get_max_sp(game, client_h));
+	game.send_notify_msg(0, client_h, Notify::Mp, 0, 0, 0, 0);
 	game.send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 
 	game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);

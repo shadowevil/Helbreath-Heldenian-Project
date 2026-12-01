@@ -34,6 +34,7 @@ using namespace std;
 #include "server_log_channels.h"
 #include "item/item_enums.h"
 #include "character_class.h"
+#include "character_look.h"
 #include "credential_rules.h"
 #include "version.h"
 #include "refusal_log.h"
@@ -125,6 +126,7 @@ namespace hb::server::login
 	static capped_line login_refused_lines{"login refusal"};
 	static capped_line create_character_lines{"create character request"};
 	static capped_line creation_stats_lines{"invalid creation stats"};
+	static capped_line creation_look_lines{"invalid creation look"};
 	static capped_line delete_character_lines{"delete character request"};
 	static capped_line delete_unowned_lines{"unowned character delete"};
 	static capped_line delete_in_game_lines{"delete of a character in the game"};
@@ -488,6 +490,19 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 			send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_stats, h);
 			return;
 		}
+	}
+
+	namespace look = hb::shared::character_look;
+	if (!look::is_gender(req->gender) || !look::is_skin(req->skin) || !look::is_hair_style(req->hairstyle)
+		|| !look::is_new_hair_color(req->haircolor) || !look::is_underwear(req->underware))
+	{
+		if (hb::server::login::note_line(hb::server::login::creation_look_lines))
+			hb::logger::warn<hb::log_channel::security>(
+				"Invalid creation look from account '{}': gender={} skin={} hair={},{} underwear={}", hb::server::escape_log_text(acc),
+				static_cast<int>(req->gender), static_cast<int>(req->skin), static_cast<int>(req->hairstyle),
+				static_cast<int>(req->haircolor), static_cast<int>(req->underware));
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::none, h);
+		return;
 	}
 
 	// Before any database call

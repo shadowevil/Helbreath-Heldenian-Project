@@ -11,6 +11,7 @@
 
 #include "../client.h"
 #include "net_constants.h"
+#include "entity/character_look.h"
 #include "log.h"
 #include "../refusal_log.h"
 #include "../time_utils.h"
@@ -204,12 +205,17 @@ bool list_character_summaries(hb::server::db::player_db* db, std::string_view ac
 	{
 		character_summary row = {};
 		copy_text(row.character_name, stmt->column_string(0));
-		row.appearance.underwear_type = static_cast<uint8_t>(stmt->column_int(1));
+		int underwear = stmt->column_int(1);
+		int hair_style = stmt->column_int(3);
+		int gender = stmt->column_int(5);
+		int skin = stmt->column_int(6);
+		hb::shared::character_look::bound_stored(gender, skin, hair_style, underwear);
+		row.appearance.underwear_type = static_cast<uint8_t>(underwear);
 		row.appearance.hair_color = static_cast<uint8_t>(stmt->column_int(2));
-		row.appearance.hair_style = static_cast<uint8_t>(stmt->column_int(3));
-		row.appearance.skin_color = static_cast<uint8_t>(stmt->column_int(4));
-		row.sex = static_cast<uint16_t>(stmt->column_int(5));
-		row.skin = static_cast<uint16_t>(stmt->column_int(6));
+		row.appearance.hair_style = static_cast<uint8_t>(hair_style);
+		row.appearance.skin_color = static_cast<uint8_t>(skin);
+		row.sex = static_cast<uint16_t>(gender);
+		row.skin = static_cast<uint16_t>(skin);
 		row.level = static_cast<uint16_t>(stmt->column_int(7));
 		row.exp = static_cast<uint32_t>(stmt->column_int(8));
 		copy_text(row.map_name, stmt->column_string(9));

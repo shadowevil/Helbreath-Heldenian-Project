@@ -15,6 +15,9 @@ uint32_t get_level_exp(CGame& game, int level);
 /// <remarks>An unjoined traveler stops at level 19, and a civilian past level 100 is switched to combatant.</remarks>
 bool check_level_up(CGame& game, int client_h);
 
+/// <summary>Takes stat points back into the level-up pool for majestic points; HP, MP and SP are only lowered to the new maximums.</summary>
+/// <tags>majestic, stats</tags>
+/// <remarks>Refused (StateChangeFailed) while dead, and when the amounts, the cost or the limits do not fit.</remarks>
 void state_change_handler(CGame& game, int client_h, char * data, size_t msg_size);
 
 void level_up_settings_handler(CGame& game, int client_h, char * data, size_t msg_size);
