@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T09:24:19Z",
-  "updated": "2026-12-01T13:47:04Z",
+  "updated": "2026-12-01T16:39:07Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,8 @@
       "HH-0550"
     ],
     "blocked_by": [
-      "HH-0556"
+      "HH-0556",
+      "HH-0606"
     ]
   },
   "body": "Four items have weight 90000 in the items sidecar (560 Battle Axe, 580, 581, 760 Hammer; read by the HH-0550 agent), and the item's weight field holds 16 bits, so the server uses 24464 (measured by the HH-0550 tests for Battle Axe +1 and +2). At 90000 the axe would need 900 strength to wear (derived from the required-strength formula), so the intended number is a decision. HH-0550 keeps the present behaviour. Compare the weights of these rows and of their neighbours in 2.20 and 3.82; not yet done. Any other column that is narrowed to a smaller field when items load should be checked too.\n\n**Done when:** compared with 2.20 and 3.82, the number ruled on or taken from the original, a load that truncates a value is refused or logged, tested, reviewed.\n\nSource: HH-0550 test run, 2026-12-01.\n\n**Comparison, 2026-12-01 (agent's report; not re-read by the PM except the cfg numbers below):** two statements above were wrong. Not four rows but 50 are cut (the four are those with exactly 90000), and the strength needed at 90000 is 90, not 900 (`item.h:386` divides by 1000). Weight and strength scale are both ten times the originals, so 9000 in 3.82's item cfg and 90000 here need the same 90 strength (derived). At 24464 the axe needs 25.\n\n**HH-0556 already fixes these 50 rows** (weight and wire weight become `int32_t`; waits for protocol 7). The rows keep their values; 9000 must not be entered.\n\n**What is left for this ticket:** a check at load that a value fits its field and refuses the load naming table, id, column and value (boot already stops on a failed load). It must run over all rows before a reload deletes the live configs, since a refused reload now leaves the server without them. It lands after HH-0556, and the 6 NPC names longer than 20 bytes (74, 75, 76, 77, 101, 102) need a shorter name or only a log line first. Log: `.claude/scratch/editor/hh0590/fit.log`, 542 items, 115 NPCs, 64 spells.\n\n**For the user, not decided:** six rows of 3.82's are not ten times 3.82's weight: 618 Dark Elf's Bow 80000/6000, 707 Dark Knight Full-Helm (M) 85000/1000, 761 Battle Hammer 120000/10000, 762 Giant Battle Hammer 140000/20000, 873 Fire-Bow 70000/6500, 874 Direction-Bow 100000/6500 (ours/3.82).\n\n**User, 2026-12-01 (d-137):** case by case, against similar items. Correction to the list above (PM read the rows): 707 is not a difference. In 3.82 that id is a mage robe (DarkMageRobeM); ours is a full helm, and every full helm here weighs 85000. Left: 618, 761, 762, 873, 874.\n\n**Comparison, 2026-12-01 (agent; weights 618, 761, 762, 873, 874 of 3.82 and the 707 correction read by the PM):** strength needed = weight / 1000. Recommended: 618 stays 80000 (strongest special bow, no level), 873 65000 (3.82; weakest special bow), 874 70000 (between the other two, slowest), 761 stays 120000, 762 stays 140000 (3.82's 200 belongs to a slower, stronger one). Not asked: 843 Barbarian Hammer 200000 is out of line (by the table, weaker and slower than 762 and needing 60 strength more). Waits for the user.\n",
