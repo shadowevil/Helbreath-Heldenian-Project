@@ -1,0 +1,14 @@
+# Decisions: localization
+
+*Cohesive; one ruling. Read before adding or changing text a player sees.*
+
+## Contents
+
+- d-139 All player-facing text comes from a localization table and a client JSONL file, by dotted keys. Before adding or changing player-facing text.
+
+## d-139 All player-facing text is localized by dotted keys
+
+- Date: 2026-12-01.
+- Quote: "We also need to convert both client and server into a tall localization table for all front facing text that goes out to players. Ideally localization should be a table in the database and a jsonl file for the client. All strings should be dot separated following what SDL does for it's keys".
+- Decided: every text a player sees, from client and server, comes from a tall localization table in the database and a JSONL file for the client, under dot-separated keys in SDL's form.
+- Recorded in: the localization ticket.

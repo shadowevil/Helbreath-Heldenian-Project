@@ -23,6 +23,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: path, ids, what it cove
 - `decisions/gameplay-scope.md` - d-054, d-055, d-056, d-057, d-058, d-059, d-060, d-065, d-069, d-083, d-084, d-086, d-087, d-088: Gameplay scope against 3.82. what 3.82 content and chat commands stay in or out against 2.20, magic and weapon rules, 2.20 bugs, prices, fish points, crafting. Before porting or removing original game rules.
 - `decisions/items.md` - d-106, d-111, d-113, d-114, d-123, d-127, d-129, d-131, d-133: Items. what a use consumes, hero capes, Blonde Ore, purity. Before changing item consumption, hero items or capes.
 - `decisions/item-data.md` - d-117, d-118, d-122, d-132, d-137, d-138: Item data. +N, LLF, wands, gendered weapons, weights, requirements. Before changing item rows.
+- `decisions/localization.md` - d-139: Localization. player-facing text by dotted keys, database table and client JSONL. Before adding or changing text a player sees.
 - `decisions/combat.md` - d-134, d-135, d-136: Combat and rolls. weapon skill of an attack, pendant strength and swing speed, even dice. Before changing weapon skills, swing speed or random rolls.
 - `decisions/visibility.md` - d-112: Visibility. what is streamed of an invisible player. Before changing invisibility or entity streaming.
 - `decisions/war-and-crusade.md` - d-068, d-070, d-071, d-072, d-085, d-121, d-124: Crusade and war units. 3.82 war units and their sides and costs, guild-dependent crusade duties. Before changing crusade duties or war-unit summons.

@@ -38,5 +38,6 @@ These standards apply to **all new code** and to **legacy code being actively re
 | Errors (fatal) | Exceptions | `throw std::runtime_error(...)` |
 | Errors (recoverable) | `bool` return | `bool load_map(...)` |
 | Text | `std::string` / `std::string_view`, `std::format`; no C strings, no `memset` (d-089) | `std::string_view name` |
+| Player-facing text | From the localization table / client JSONL by dotted key, never a literal, once its ticket has landed (d-139) | `item.dagger.name` |
 | Code placement | In the subsystem's own header and source, not `CGame` / `game.cpp` (d-090) | `items_client.cpp` |
 | Function size | Short sequence of named calls; a `switch` only dispatches (d-091) | `case msg_id::x: on_x(msg); break;` |
