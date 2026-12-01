@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-01T03:19:48Z",
+  "updated": "2026-12-01T04:19:48Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -61,6 +61,20 @@
           "status": "pending",
           "started": null,
           "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Layer A (committed 0d79d97f)",
+          "status": "done",
+          "started": "2026-12-01T04:19:47Z",
+          "done": "2026-12-01T04:19:48Z"
+        },
+        {
+          "id": "S6",
+          "title": "Layer B (committed f2455d27)",
+          "status": "done",
+          "started": "2026-12-01T04:19:48Z",
+          "done": "2026-12-01T04:19:48Z"
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0560",
   "summary": "Front end: fade the picture edges into the black sides on ultra-wide windows",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "user",
   "created": "2026-12-01T01:48:28Z",
-  "updated": "2026-12-01T03:20:57Z",
+  "updated": "2026-12-01T04:20:01Z",
   "links": {
     "commits": [
       "f2455d27"
@@ -22,12 +22,12 @@
       "HH-0553"
     ]
   },
-  "body": "On a window wider than 16:9 the front-end background is scaled to the height and centred (d-125), and the black side bars start at a hard vertical line.\n\nUser ruling, 2026-11-30: \"We will keep the sides black but lets go ahead and add a proper fade to black instead of leaving it hard lines\" (the question was separate side pictures or black sides).\n\n**Done when:** every front-end screen fades its left and right picture edges smoothly into black on a window wider than 16:9, 16:9 and narrower windows are unchanged pixel for pixel, and menus are not dimmed.\n\nSource: user message, 2026-11-30.\n\n**Implemented (editor, 2026-11-30):** one helper (front_end_backdrop.h/.cpp) draws the picture and its fade, 11% a side, smoothstep; cover_fit is height_fit. Checkpoints 81b9c020 and dacd8443. Debug ca13f743 and Release 43e5dff2 rc 0. Offscreen checks on the live renderer pass. Not run in the client by the editor; awaiting review.\n\n**Review, 2026-11-30:** PASS (HH-0560 diff 3ef77f2c); pixel checks and Debug and Release builds pass. Linux and a live look are open.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n",
+  "body": "On a window wider than 16:9 the front-end background is scaled to the height and centred (d-125), and the black side bars start at a hard vertical line.\n\nUser ruling, 2026-11-30: \"We will keep the sides black but lets go ahead and add a proper fade to black instead of leaving it hard lines\" (the question was separate side pictures or black sides).\n\n**Done when:** every front-end screen fades its left and right picture edges smoothly into black on a window wider than 16:9, 16:9 and narrower windows are unchanged pixel for pixel, and menus are not dimmed.\n\nSource: user message, 2026-11-30.\n\n**Implemented (editor, 2026-11-30):** one helper (front_end_backdrop.h/.cpp) draws the picture and its fade, 11% a side, smoothstep; cover_fit is height_fit. Checkpoints 81b9c020 and dacd8443. Debug ca13f743 and Release 43e5dff2 rc 0. Offscreen checks on the live renderer pass. Not run in the client by the editor; awaiting review.\n\n**Review, 2026-11-30:** PASS (HH-0560 diff 3ef77f2c); pixel checks and Debug and Release builds pass. Linux and a live look are open.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n\n**Live check, 2026-11-30:** tester saw the fade at 2560x1080, 3440x1440 and 1280x720. Closed.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +53,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-01T04:20:01Z",
+          "done": "2026-12-01T04:20:01Z"
         }
       ]
     }

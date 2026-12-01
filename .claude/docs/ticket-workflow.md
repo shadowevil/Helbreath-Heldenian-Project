@@ -7,6 +7,7 @@ Contents: Always - Filing - Status - Comments - With agents - Closing - Viewer.
 ## Always
 
 - **Tickets are how work is tracked** (user, 2026-11-23: "Make sure we are filing tickets as we work, as the tickets are how we keep track of our work"). Every piece of work gets a ticket when it starts, not after.
+- **The Coordinator must keep ticket progress updated** (user, 2026-11-30, d-130: "make it a requirement for yourself to keep ticket progress updated"): at each dispatch, agent report, review result, commit and live check, the same batch of calls runs the matching `step start` / `step done` and status, and the parent's. A turn never ends with the board behind the work.
 - The CLI is the only writer (`python .claude/tools/tickets/tickets.py`, `author.py` for new tickets). Never hand-edit a ticket's JSON.
 - Run `tickets.py validate` after each batch of edits and before any commit that touches `.claude/tickets/`.
 

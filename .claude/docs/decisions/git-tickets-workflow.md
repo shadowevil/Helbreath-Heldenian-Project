@@ -11,6 +11,7 @@
 - d-025 Small tickets as tasks and sub-tasks; in_progress rules, comments, the user views only. Before filing or moving a ticket.
 - d-030 Finish the tickets; park in `user_review` only what screenshots or agents cannot verify. Before waiting on the user.
 - d-051 Only the coordinator runs servers, one at a time; agents run clients only. Before any brief needing a server.
+- d-130 The coordinator must keep ticket progress updated. At every dispatch, report, review, commit and live check.
 
 ## d-014 Git follows the global rules
 
@@ -63,3 +64,10 @@
 - Quote: "Also you need to stop running multiple servers or letting agents run their own server. You control and manage servers. Agents run the clients".
 - Decided: the coordinator (main session) is the only one that starts, stops, redeploys or restarts a game server, and only one runs at a time (the local server in game/server/). Agents never start a server of their own, scratch or WSL included; they run clients against the coordinator's server and ask the coordinator for any server change (a redeploy with their build, a restart, a stopped server for a database write).
 - Recorded in: CLAUDE.md "Testing"; memory local-server-is-mine.
+
+## d-130 The coordinator keeps ticket progress updated
+
+- Date: 2026-11-30.
+- Quote: "Also make it a requirement for yourself to keep ticket progress updated".
+- Decided: keeping status, goals and steps current is a requirement on the coordinator (main session), done at the event itself (dispatch, report, review, commit, live check), never batched later.
+- Recorded in: CLAUDE.md "Workflow"; `.claude/docs/ticket-workflow.md` "Always".
