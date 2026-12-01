@@ -2295,10 +2295,10 @@ bool CombatManager::attack_attacker(attack_context& c)
 		c.wc = m_game->m_client_list[c.attacker_h]->get_equipped_weapon_class();
 
 		c.skill_used = m_game->m_client_list[c.attacker_h]->m_using_weapon_skill;
-		if ((c.is_dash) && (m_game->m_client_list[c.attacker_h]->m_skill_mastery[c.skill_used] != 100) && (c.wc != weapon_class::axe)) {
+		if ((c.is_dash) && CClient::is_skill(c.skill_used) && (m_game->m_client_list[c.attacker_h]->skill_level(c.skill_used) != 100) && (c.wc != weapon_class::axe)) {
 			try
 			{
-				hb::logger::warn<log_channel::security>("Fullswing hack: IP={} player={}, dashing with weapon skill {}", m_game->m_client_list[c.attacker_h]->m_ip_address, m_game->m_client_list[c.attacker_h]->m_char_name, m_game->m_client_list[c.attacker_h]->m_skill_mastery[c.skill_used]);
+				hb::logger::warn<log_channel::security>("Fullswing hack: IP={} player={}, dashing with weapon skill {}", m_game->m_client_list[c.attacker_h]->m_ip_address, m_game->m_client_list[c.attacker_h]->m_char_name, m_game->m_client_list[c.attacker_h]->skill_level(c.skill_used));
 				hb::server::forced_logout::begin(*m_game, c.attacker_h, hb::server::forced_logout::cause::own_fault);
 			}
 			catch (...)

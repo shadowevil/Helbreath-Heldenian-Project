@@ -97,6 +97,20 @@ public:
 		return m_item_list[slot]->get_weapon_class();
 	}
 
+	/// <summary>Whether the number is a skill's. An item or a quest may name none (-1).</summary>
+	/// <tags>skill</tags>
+	static constexpr bool is_skill(int skill)
+	{
+		return skill >= 0 && skill < hb::shared::limits::MaxSkillType;
+	}
+
+	/// <summary>The level of a skill, 0 when the number is no skill's.</summary>
+	/// <tags>skill, mastery</tags>
+	int skill_level(int skill) const
+	{
+		return is_skill(skill) ? m_skill_mastery[skill] : 0;
+	}
+
 	uint32_t m_time, m_hp_time, m_mp_time, m_sp_time, m_auto_save_time, m_hunger_time, m_warm_effect_time;
 	uint32_t m_afk_activity_time;
 

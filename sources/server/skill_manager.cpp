@@ -299,7 +299,7 @@ bool SkillManager::check_total_skill_mastery_points(int client_h, int skill)
 				case 3:
 
 				default:
-					if (m_game->m_client_list[client_h]->m_skill_mastery[m_game->m_client_list[client_h]->m_down_skill_index] > 0) {
+					if (m_game->m_client_list[client_h]->skill_level(m_game->m_client_list[client_h]->m_down_skill_index) > 0) {
 						down_skill_index = m_game->m_client_list[client_h]->m_down_skill_index;
 					}
 					else {
@@ -484,7 +484,7 @@ void SkillManager::taming_handler(int client_h, int skill_num, char map_index, i
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_map_list[map_index] == 0) return;
 
-	skill_level = (int)m_game->m_client_list[client_h]->m_skill_mastery[skill_num];
+	skill_level = m_game->m_client_list[client_h]->skill_level(skill_num);
 	range = skill_level / 12;
 
 	for(int iX = dX - range; iX <= dX + range; iX++)

@@ -763,3 +763,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: config sets are cleared at each login, and a cached set loads only if it is complete and has the hash the server was told (HH-0566).
 - Client: the login wait ends only after 10 s without any byte from the server; large or slow messages, and stalls of the client, no longer cut the player (HH-0566).
 - Server: balance, palette and attribute-type hashes match the client's cache, so they are no longer sent at every login; a first config request in the server's first 30 s is answered; a failed balance send disconnects (HH-0566).
+- Server: spending or moving stat points and reloading the server configuration now all recompute the same things: item effects, the requirements of worn items, HP, MP and SP limits, and swing speed. Taking off a two-handed weapon resets the swing speed (HH-0592).
+- Server: an item or quest without a skill (the Hoe) no longer reads outside the skill list. A dash with no recorded skill is not refused. Stored skill levels and the chosen down skill are limited to valid values when a character loads (HH-0595).

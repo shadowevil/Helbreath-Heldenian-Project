@@ -577,6 +577,17 @@ int ItemManager::add_client_bulk_item_list(int client_h, int item_id, int amount
 	return created;
 }
 
+/// <summary>Sets the swing delay from the worn weapon and the strength; 0 with bare hands.</summary>
+/// <tags>swing speed, weapon, strength</tags>
+static void update_attack_delay(CClient& client)
+{
+	int weapon_index = client.m_item_equipment_status[to_int(EquipPos::RightHand)];
+	if (weapon_index == -1) weapon_index = client.m_item_equipment_status[to_int(EquipPos::TwoHand)];
+	const CItem* weapon = (weapon_index == -1) ? nullptr : client.m_item_list[weapon_index];
+	client.m_status.attack_delay = (weapon == nullptr) ? 0 : static_cast<uint8_t>(
+		hb::shared::calc::attack_delay(weapon->m_swing_speed, client.m_str, client.m_angelic_str));
+}
+
 bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify)
 {
 	char hero_armor_type;
@@ -773,10 +784,7 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 	}
 
 	if (equip_pos == EquipPos::RightHand || equip_pos == EquipPos::TwoHand) {
-		m_game->m_client_list[client_h]->m_status.attack_delay = static_cast<uint8_t>(hb::shared::calc::attack_delay(
-			m_game->m_client_list[client_h]->m_item_list[item_index]->m_swing_speed,
-			m_game->m_client_list[client_h]->m_str,
-			m_game->m_client_list[client_h]->m_angelic_str));
+		update_attack_delay(*m_game->m_client_list[client_h]);
 		m_game->m_client_list[client_h]->m_combo_attack_count = 0;
 	}
 
@@ -818,6 +826,15 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 	validate_equipped_items(client_h);
 	return true;
 
+}
+
+void ItemManager::apply_stat_change(int client_h)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	calc_total_item_effect(client_h, -1, false);
+	validate_equipped_items(client_h);
+	update_attack_delay(*m_game->m_client_list[client_h]);
 }
 
 void ItemManager::validate_equipped_items(int client_h)
@@ -1423,6 +1440,7 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 		break;
 	case EquipPos::TwoHand:
 		m_game->m_client_list[client_h]->m_appearance.weapon_color = 0;
+		m_game->m_client_list[client_h]->m_status.attack_delay = 0;
 		break;
 	case EquipPos::Body:
 		m_game->m_client_list[client_h]->m_appearance.hide_armor = false;
@@ -2967,7 +2985,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 				m_game->m_client_list[client_h]->m_add_physical_damage += temp;
 				m_game->m_client_list[client_h]->m_add_magical_damage += temp;
 
-				m_game->m_client_list[client_h]->m_hit_ratio += m_game->m_client_list[client_h]->m_skill_mastery[m_game->m_client_list[client_h]->m_item_list[item_index]->m_related_skill];
+				m_game->m_client_list[client_h]->m_hit_ratio += m_game->m_client_list[client_h]->skill_level(m_game->m_client_list[client_h]->m_item_list[item_index]->m_related_skill);
 
 				m_game->m_client_list[client_h]->m_using_weapon_skill = m_game->m_client_list[client_h]->m_item_list[item_index]->m_related_skill;
 
@@ -3218,7 +3236,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 					m_game->m_client_list[client_h]->m_attack_bonus_l = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value6;
 				}
 
-				m_game->m_client_list[client_h]->m_hit_ratio += m_game->m_client_list[client_h]->m_skill_mastery[m_game->m_client_list[client_h]->m_item_list[item_index]->m_related_skill];
+				m_game->m_client_list[client_h]->m_hit_ratio += m_game->m_client_list[client_h]->skill_level(m_game->m_client_list[client_h]->m_item_list[item_index]->m_related_skill);
 
 				// Of the prefixes 3.82 gives a bow, only poison is ruled (d-104). The hit itself poisons
 				// (CombatManager::attack_landed_bonuses), and a poison arrow's own level gives way to the prefix.

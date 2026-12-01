@@ -845,9 +845,7 @@ void reprocess_online_player(CGame& game, int client_h)
 	auto* p = game.m_client_list[client_h];
 	if (p == nullptr) return;
 
-	game.m_item_manager->calc_total_item_effect(client_h, -1, false);
-
-	game.m_item_manager->validate_equipped_items(client_h);
+	game.m_item_manager->apply_stat_change(client_h);
 
 	recalculate_levelup_pool(game, *p);
 

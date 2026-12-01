@@ -285,7 +285,7 @@ bool QuestManager::is_offerable(int client_h, int quest_index, int who) const
 	if (quest->m_req_contribution > client.m_contribution) return false;
 
 	if (quest->m_required_skill_num != -1) {
-		if (client.m_skill_mastery[quest->m_required_skill_num] < quest->m_required_skill_level) return false;
+		if (client.skill_level(quest->m_required_skill_num) < quest->m_required_skill_level) return false;
 	}
 
 	if ((m_game->m_is_crusade_mode) && (quest->m_assign_type != 1)) return false;

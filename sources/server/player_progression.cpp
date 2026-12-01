@@ -6,7 +6,6 @@
 #include "entity_stream.h"
 #include "player_modes.h"
 #include "player_stats.h"
-#include "action/health.h"
 #include "map.h"
 #include "net_messages.h"
 #include "server_messages.h"
@@ -17,7 +16,6 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "shared_calculations.h"
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -31,7 +29,6 @@ using namespace hb::shared::item;
 using hb::log_channel;
 namespace sock = hb::shared::net::socket;
 namespace smap = hb::server::map;
-namespace health = hb::server::action::health;
 
 namespace hb::server::player_progression
 {
@@ -179,12 +176,9 @@ void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size
 	game.m_client_list[client_h]->m_mag -= mag;
 	game.m_client_list[client_h]->m_charisma -= cChar;
 
-	// Lowered to the new maximums, as 3.82; never filled. The client takes a lower HP for a hit, so only MP and SP are told
-	health::limit_to(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h));
-	game.m_client_list[client_h]->m_mp = std::min(game.m_client_list[client_h]->m_mp, hb::server::player_stats::get_max_mp(game, client_h));
-	game.m_client_list[client_h]->m_sp = std::min(game.m_client_list[client_h]->m_sp, hb::server::player_stats::get_max_sp(game, client_h));
+	// HP, MP and SP come down to the new maximums, as 3.82; never filled. The client takes a lower HP for a hit, so only MP and SP are told
+	game.m_item_manager->apply_stat_change(client_h);
 	game.send_notify_msg(0, client_h, Notify::Mp, 0, 0, 0, 0);
-	game.send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 
 	game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
 	game.send_notify_msg(0, client_h, Notify::StateChangeSuccess, 0, 0, 0, 0);
@@ -298,18 +292,7 @@ void level_up_settings_handler(CGame& game, int client_h, char* data, size_t msg
 	game.m_client_list[client_h]->m_mag += mag;
 	game.m_client_list[client_h]->m_charisma += cChar;
 
-	game.m_item_manager->calc_total_item_effect(client_h, -1, false);
-
-	short weapon_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
-	if (weapon_index == -1)
-		weapon_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-	if (weapon_index != -1 && game.m_client_list[client_h]->m_item_list[weapon_index] != nullptr)
-	{
-		game.m_client_list[client_h]->m_status.attack_delay = static_cast<uint8_t>(hb::shared::calc::attack_delay(
-			game.m_client_list[client_h]->m_item_list[weapon_index]->m_swing_speed,
-			game.m_client_list[client_h]->m_str,
-			game.m_client_list[client_h]->m_angelic_str));
-	}
+	game.m_item_manager->apply_stat_change(client_h);
 
 	game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
 	game.send_notify_msg(0, client_h, Notify::SettingSuccess, 0, 0, 0, 0);

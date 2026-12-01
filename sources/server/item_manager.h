@@ -78,6 +78,9 @@ public:
 	bool plant_seed_bag(int map_index, int dX, int dY, int item_effect_value1, int item_effect_value2, int client_h);
 
 	bool equip_item_handler(int client_h, short item_index, bool notify = true);
+	/// <summary>Recomputes what depends on the stats after one changed: the item effects (which lower HP, MP and SP to the maximums), the worn items' requirements and the swing delay.</summary>
+	/// <tags>stats, equipment, swing speed</tags>
+	void apply_stat_change(int client_h);
 	void validate_equipped_items(int client_h);
 	void calc_total_item_effect(int client_h, int equip_item_id, bool notify = true);
 	void check_unique_item_equipment(int client_h);

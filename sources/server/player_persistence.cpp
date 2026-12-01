@@ -288,7 +288,7 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	game.m_client_list[client_h]->m_enemy_kill_count = state.enemy_kill_count;
 	game.m_client_list[client_h]->m_player_kill_count = state.pk_count;
 	game.m_client_list[client_h]->m_reward_gold = state.reward_gold;
-	game.m_client_list[client_h]->m_down_skill_index = state.down_skill_index;
+	game.m_client_list[client_h]->m_down_skill_index = CClient::is_skill(state.down_skill_index) ? state.down_skill_index : -1;
 	game.m_client_list[client_h]->m_char_id_num1 = (short)state.id_num1;
 	game.m_client_list[client_h]->m_char_id_num2 = (short)state.id_num2;
 	game.m_client_list[client_h]->m_char_id_num3 = (short)state.id_num3;
@@ -476,7 +476,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	}
 	for (const auto& entry : skillMastery) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxSkillType) {
-			game.m_client_list[client_h]->m_skill_mastery[entry.index] = (unsigned char)entry.value;
+			constexpr int full_mastery = 100;
+			game.m_client_list[client_h]->m_skill_mastery[entry.index] = static_cast<unsigned char>(std::clamp(entry.value, 0, full_mastery));
 		}
 	}
 
