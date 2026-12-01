@@ -13,6 +13,7 @@
 - Decided: the skill level an attack uses, and the one it raises, is that of the weapon the attack was made with, always; no skill of an earlier weapon stays.
 - Added 2026-12-01: "Skill calculation and determination should be at the moment of damage output or swing. So holding onto the said skill equipped should just be metadata not deterministic data". Decided: the skill is determined from the weapon at the swing or the damage; a stored "current weapon skill" decides nothing.
 - Added 2026-12-01, on a weapon swapped between swing and damage: "Weapons should only be able to be swapped after the calculation of the swing. I.e. the return animation". Decided: no weapon goes on or off from the start of a swing until that swing is calculated; from then on (the return animation) it may. Asked whether a swap asked for too early waits and happens as the return animation starts, while forced removals (a broken weapon) stay immediate: "Correct that way it still feels relatively instant".
+- Changed 2026-12-01 (replaces the return animation as the moment): "Instead of being too complicated we can just do it once the animation has finalized". Decided: a swap asked for during a swing waits and happens when the swing animation has ended; forced removals stay immediate.
 - Recorded in: HH-0594.
 
 ## d-135 A strength pendant's strength counts for the worn weapon's swing speed

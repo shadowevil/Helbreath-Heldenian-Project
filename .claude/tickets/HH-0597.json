@@ -1,6 +1,6 @@
 {
   "id": "HH-0597",
-  "summary": "Weapons are swapped only after the swing is calculated (return animation)",
+  "summary": "A weapon swap asked for during a swing waits until its animation has ended",
   "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T13:11:17Z",
-  "updated": "2026-12-01T13:12:34Z",
+  "updated": "2026-12-01T13:13:24Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0594"
     ]
   },
-  "body": "User, 2026-12-01 (d-134): \"Weapons should only be able to be swapped after the calculation of the swing. I.e. the return animation\".\n\nToday (read by the PM): the server calculates the damage of a swing at once, while it handles the attack request (action_handlers.cpp:472-494), so on the server no swap can fall between a swing and its own calculation. The client lets a weapon go on or off at any moment, in the swing too: `equip_item` (inventory_manager.cpp:194) and both take-off places (dialog_box_character.cpp:554, dialog_box_inventory.cpp:639) check nothing about a running attack. Not known yet: where in the swing the client sends the request and shows the damage, whether a quick swap changes the animation or the speed of a swing under way, and other ways a weapon leaves the hand (drop, give, trade, hotkeys, durability, the requirement timer).\n\n**Done when:** no weapon goes on or off from the start of a swing until it is calculated, a swap asked for before that is not lost but done at the return animation, client and server agree, no honest play refused (d-100); tested; reviewed.\n\nSource: user ruling, 2026-12-01.\n\n**User, 2026-12-01:** a swap asked for too early waits and happens as the return animation starts; forced removals stay immediate: \"Correct that way it still feels relatively instant\".\n",
+  "body": "User, 2026-12-01 (d-134): \"Weapons should only be able to be swapped after the calculation of the swing. I.e. the return animation\".\n\nToday (read by the PM): the server calculates the damage of a swing at once, while it handles the attack request (action_handlers.cpp:472-494), so on the server no swap can fall between a swing and its own calculation. The client lets a weapon go on or off at any moment, in the swing too: `equip_item` (inventory_manager.cpp:194) and both take-off places (dialog_box_character.cpp:554, dialog_box_inventory.cpp:639) check nothing about a running attack. Not known yet: where in the swing the client sends the request and shows the damage, whether a quick swap changes the animation or the speed of a swing under way, and other ways a weapon leaves the hand (drop, give, trade, hotkeys, durability, the requirement timer).\n\n**Done when:** no weapon goes on or off from the start of a swing until it is calculated, a swap asked for before that is not lost but done at the return animation, client and server agree, no honest play refused (d-100); tested; reviewed.\n\nSource: user ruling, 2026-12-01.\n\n**User, 2026-12-01:** a swap asked for too early waits and happens as the return animation starts; forced removals stay immediate: \"Correct that way it still feels relatively instant\".\n\n**User, 2026-12-01, replaces the moment:** \"Instead of being too complicated we can just do it once the animation has finalized\". A swap asked for during a swing waits and happens when the swing animation has ended; forced removals stay immediate.\n",
   "goals": [
     {
       "id": "G1",
