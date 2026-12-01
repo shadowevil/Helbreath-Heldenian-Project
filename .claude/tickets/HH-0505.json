@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-01T04:19:48Z",
+  "updated": "2026-12-01T04:55:49Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -75,6 +75,13 @@
           "status": "done",
           "started": "2026-12-01T04:19:48Z",
           "done": "2026-12-01T04:19:48Z"
+        },
+        {
+          "id": "S7",
+          "title": "Layer C1: group saves at a stop (review)",
+          "status": "active",
+          "started": "2026-12-01T04:55:49Z",
+          "done": null
         }
       ]
     }
