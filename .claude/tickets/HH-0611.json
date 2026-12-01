@@ -1,0 +1,24 @@
+{
+  "id": "HH-0611",
+  "summary": "Noisy log lines from changed-row saves (healed order, login letter case)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T19:31:51Z",
+  "updated": "2026-12-01T19:31:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0554"
+    ]
+  },
+  "body": "Both found by reading, not run; the written data is right (db/saved_rows.cpp, as of 2026-12-01). 1) The healed warning in write_tables compares the stored order (by slot) with the build order; if they ever differ, each leave logs a false healed. 2) A login whose name differs in letter case from the stored one rewrites all seven tables at the first save with one warning each.\n\n**Done when:** the comparison is independent of order, and a name in another case is accepted without warnings.\n\nSource: review of HH-0554, 2026-12-01 (L3, L5).\n"
+}

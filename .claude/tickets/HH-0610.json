@@ -1,0 +1,24 @@
+{
+  "id": "HH-0610",
+  "summary": "A read error inside a save does not enter the database-down state",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T19:31:51Z",
+  "updated": "2026-12-01T19:31:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0554"
+    ]
+  },
+  "body": "Since HH-0554 a save reads child rows in read_rows (db/saved_rows.cpp, as of 2026-12-01). is_write is false for SELECT and PRAGMA, so a failed read does not set the write outcome and no probe runs. The save fails as database and the player is blocked or parked: no data is lost, but the down state is not entered and a stop tries every player. Found by reading, not run.\n\n**Done when:** a failed read inside a save counts as a failed write, with a test.\n\nSource: review of HH-0554, 2026-12-01 (L2).\n"
+}
