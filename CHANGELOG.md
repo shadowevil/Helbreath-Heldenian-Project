@@ -736,3 +736,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: the Slates dialog draws the recreated stone tablet art at its own size (HH-0570).
 - Client: a mouse button held through a login or a teleport does not walk the character until it is released, dialogs and items can be dragged on a refused teleport tile, and the leftover billing text is gone from Select Character (HH-0569).
 - Server: the crusade-ended notice at login goes only to a player of an earlier crusade, as in 2.20 (HH-0569).
+- Server: an overloaded player may sell when the sale makes them lighter and may give items in a trade, but receives nothing in it (HH-0564, d-127); an emptied offer cancels the trade.
+- Server: a sale's quote and confirm share one price and one set of refusals, and a sale whose gold has no place is refused instead of dropping it (HH-0568).

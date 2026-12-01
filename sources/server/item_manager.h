@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 
 #include "direction_helpers.h"
 using hb::shared::direction::direction;
@@ -44,8 +45,9 @@ public:
 	bool generate_item_attributes(CItem* item);
 	int roll_attribute_value(int min_val, int max_val);
 
-	bool add_item(int client_h, CItem* item, char mode);
-	bool add_client_item_list(int client_h, CItem* item, int* del_req);
+	/// <param name="load_judged">The caller has judged the load, so the item is taken whatever it weighs.</param>
+	bool add_item(int client_h, CItem* item, char mode, bool load_judged = false);
+	bool add_client_item_list(int client_h, CItem* item, int* del_req, bool load_judged = false);
 	int add_client_bulk_item_list(int client_h, int item_id, int amount);
 	void release_item_handler(int client_h, short item_index, bool notice);
 	int set_item_count(int client_h, int item_index, uint64_t count);
@@ -148,6 +150,13 @@ private:
 	void reset_exchange_offers(int client_h);
 	void record_exchange_offer(int client_h, int item_index, int amount);
 	bool is_offered_in_exchange(int client_h, int item_index) const;
+	int64_t carried_load(int client_h);
+	bool refuse_sale_for_load(int client_h, int item_index, int num, int price);
+	bool refuse_trade_for_load(int giver_h, int receiver_h, int offered_index, int amount, bool tell_receiver);
+	bool is_worn_strength_pendant(int client_h, int item_index) const;
+	bool sale_gold_has_room(int client_h, int item_index, int num) const;
+	std::optional<int> judge_sale(int client_h, int item_index, int num);
+	static int sale_price(const CItem& item, int num, bool neutral);
 	bool exchange_offers_intact(int client_h) const;
 	bool exchange_vacates_slot(int client_h, int item_index) const;
 	int exchange_slots_vacated(int client_h) const;

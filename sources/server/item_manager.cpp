@@ -38,6 +38,7 @@
 #include <chrono>
 #include <format>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -462,20 +463,14 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 }
 
 /// <summary>Adds an item to the client's bag. Returns false when it does not fit (the caller keeps the item). On true, *del_req is 0 when the bag slot now owns the item, or 1 when a stackable item was merged into an existing stack: the count was added there and the caller must delete the item once it has finished with it.</summary>
-bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req)
+bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req, bool load_judged)
 {
 
 	if (m_game->m_client_list[client_h] == 0) return false;
 	if (item == 0) return false;
 
-	if (item->is_stackable()) {
-		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, static_cast<int>(item->m_instance.count))) > hb::server::player_stats::calc_max_load(*m_game, client_h))
-			return false;
-	}
-	else {
-		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, 1)) > hb::server::player_stats::calc_max_load(*m_game, client_h))
-			return false;
-	}
+	const int added_load = item->is_stackable() ? get_item_weight(item, static_cast<int>(item->m_instance.count)) : get_item_weight(item, 1);
+	if (!load_judged && (m_game->m_client_list[client_h]->m_cur_weight_load + added_load) > hb::server::player_stats::calc_max_load(*m_game, client_h)) return false;
 
 	if (item->is_stackable()) {
 		for(int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -2431,18 +2426,122 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 	return 1;
 }
 
+/// <summary>What an attribute of the item adds to its sale price.</summary>
+/// <tags>shop, sell, price</tags>
+static int64_t attribute_sale_price(int64_t price, int multiplier, int value)
+{
+	constexpr std::array<int, 14> percent{ 0, 10, 20, 30, 35, 40, 50, 100, 200, 300, 400, 500, 700, 900 };
+	const double base = static_cast<double>(price) * multiplier;
+	const double share = (value >= 0 && value < static_cast<int>(percent.size())) ? percent[value] / 100.0 : 0.0;
+	const auto added = static_cast<int64_t>(base + base * share);
+	return added - added / 3;
+}
+
+/// <summary>The price multiplier of a prefix type.</summary>
+/// <tags>shop, sell, price, prefix</tags>
+static int prefix_sale_multiplier(int prefix_type)
+{
+	switch (prefix_type)
+	{
+	case 6: case 8: return 2;
+	case 5: return 3;
+	case 1: return 4;
+	case 7: return 5;
+	case 2: return 6;
+	case 3: return 15;
+	case 9: return 20;
+	default: return 1;
+	}
+}
+
+/// <summary>The price multiplier of a secondary attribute type.</summary>
+/// <tags>shop, sell, price, secondary</tags>
+static int secondary_sale_multiplier(int secondary_type)
+{
+	switch (secondary_type)
+	{
+	case 1: case 12: return 2;
+	case 2: case 3: case 4: case 5: case 6: case 7: return 4;
+	case 8: case 9: case 10: case 11: return 6;
+	default: return 1;
+	}
+}
+
+/// <summary>The gold a shop pays for num of the item: half its price, less for wear and more for attributes, from 1 to 1,000,000.</summary>
+/// <tags>shop, sell, price</tags>
+int ItemManager::sale_price(const CItem& item, int num, bool neutral)
+{
+	constexpr int64_t highest = 1000000;
+	const bool wears = item.m_durability > 0;
+	const double wear = wears ? static_cast<double>(item.m_instance.cur_durability) / item.m_durability : 1.0;
+	// Ten times the highest price already pays the highest; a unit held there cannot overflow with any count and attributes
+	const int64_t unit = std::min<int64_t>(wears ? static_cast<int64_t>(wear * 0.5 * item.m_sell_price) : item.m_sell_price / 2, highest * 10);
+	int64_t price = unit * num;
+
+	if (wears)
+	{
+		const hb::shared::item::item_instance_data& data = item.m_instance;
+		int64_t added = 0;
+		if (data.prefix_type != static_cast<uint8_t>(AttributePrefixType::None))
+		{
+			added += attribute_sale_price(price, prefix_sale_multiplier(static_cast<int>(data.prefix_type)), data.prefix_value);
+		}
+		if (data.secondary_type != static_cast<uint8_t>(SecondaryEffectType::None))
+		{
+			added += attribute_sale_price(price, secondary_sale_multiplier(static_cast<int>(data.secondary_type)), data.secondary_value);
+		}
+		price += added;
+	}
+	if (neutral) price /= 2;
+	return static_cast<int>(std::clamp<int64_t>(price, 1, highest));
+}
+
+/// <summary>Judges a shop sale for the quote and for the confirm, and refuses it with a notice before anything is touched.</summary>
+/// <tags>shop, sell, price</tags>
+/// <returns>The price, or nothing when the sale was refused.</returns>
+std::optional<int> ItemManager::judge_sale(int client_h, int item_index, int num)
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	CItem* item = client.m_item_list[item_index];
+	if (item->m_id_num == hb::shared::item::ItemId::Gold || item->m_sell_price == 0)
+	{
+		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_index, 1, 0, item->m_name);
+		return std::nullopt;
+	}
+	if (item->m_durability > 0 && item->m_instance.cur_durability <= 0)
+	{
+		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_index, 2, 0, item->m_name);
+		return std::nullopt;
+	}
+
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
+	const int price = sale_price(*item, num, std::string_view(client.m_location, 4) == "NONE");
+	if (!sale_gold_has_room(client_h, item_index, num))
+	{
+		release_client_slot(client_h, item_index);
+		send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, nullptr, 0);
+		return std::nullopt;
+	}
+	if (refuse_sale_for_load(client_h, item_index, num, price)) return std::nullopt;
+	return price;
+}
+
+/// <summary>Whether the gold of a sale has a place in the bag: gold it joins, a free slot or the slot the sale frees.</summary>
+/// <tags>shop, sell, gold</tags>
+bool ItemManager::sale_gold_has_room(int client_h, int item_index, int num) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	const CItem& sold = *client.m_item_list[item_index];
+	if (!sold.is_stackable() || sold.m_instance.count <= static_cast<uint64_t>(num)) return true;
+	return std::any_of(std::begin(client.m_item_list), std::end(client.m_item_list),
+		[](const CItem* item) { return item == nullptr || item->m_id_num == hb::shared::item::ItemId::Gold; });
+}
+
 void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uint16_t npc_object_id)
 {
-	short remain_life;
-	int   price;
-	double d1, d2, d3;
-	bool   neutral;
-	uint32_t  swe_type, swe_value, add_price1, add_price2, mul1, mul2;
-	CItem* m_pGold;
-
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
-	if ((item_id < 0) || (item_id >= 50)) return;
+	if ((item_id < 0) || (item_id >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
 	// offered slots are locked (HH-0272, H4)
 	if ((num <= 0) || (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) || is_offered_in_exchange(client_h, item_id))
@@ -2459,189 +2558,30 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uin
 		return;
 	}
 	const short sell_to_whom = m_game->m_npc_list[npc_h]->m_type;
-
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
+	if (sell_to_whom != 15 && sell_to_whom != 24)
 	{
-		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
+		release_client_slot(client_h, item_id);
 		return;
 	}
 
-	hb::server::player_stats::calc_total_weight(*m_game, client_h);
+	const std::optional<int> price = judge_sale(client_h, item_id, num);
+	if (!price) return;
 
-	m_pGold = new CItem;
-	init_item_attr(m_pGold, hb::shared::item::ItemId::Gold);
-
-	neutral = false;
-	if (memcmp(m_game->m_client_list[client_h]->m_location, "NONE", 4) == 0) neutral = true;
-	switch (sell_to_whom) {
-	case 15:
-	case 24:
-		if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price == 0) {
-			m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
-			break;
-		}
-
-		if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability > 0) {
-			// Equipment with durability: price scaled by remaining durability
-			remain_life = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.cur_durability;
-
-			if (remain_life == 0) {
-				m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 2, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
-				break;
-			}
-
-			d1 = (double)remain_life;
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability != 0)
-				d2 = (double)m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability;
-			else d2 = 1.0f;
-			d3 = (d1 / d2) * 0.5f;
-			d2 = (double)m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price;
-			d3 = d3 * d2;
-
-			price = (int)d3;
-			price = price * num;
-
-			add_price1 = 0;
-			add_price2 = 0;
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.prefix_type != static_cast<uint8_t>(hb::shared::item::AttributePrefixType::None)) {
-				swe_type = static_cast<int>(m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.prefix_type);
-				swe_value = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.prefix_value;
-
-				switch (swe_type) {
-				case 6: mul1 = 2; break;
-				case 8: mul1 = 2; break;
-				case 5: mul1 = 3; break;
-				case 1: mul1 = 4; break;
-				case 7: mul1 = 5; break;
-				case 2: mul1 = 6; break;
-				case 3: mul1 = 15; break;
-				case 9: mul1 = 20; break;
-				default: mul1 = 1; break;
-				}
-
-				d1 = (double)price * mul1;
-				switch (swe_value) {
-				case 1: d2 = 10.0f; break;
-				case 2: d2 = 20.0f; break;
-				case 3: d2 = 30.0f; break;
-				case 4: d2 = 35.0f; break;
-				case 5: d2 = 40.0f; break;
-				case 6: d2 = 50.0f; break;
-				case 7: d2 = 100.0f; break;
-				case 8: d2 = 200.0f; break;
-				case 9: d2 = 300.0f; break;
-				case 10: d2 = 400.0f; break;
-				case 11: d2 = 500.0f; break;
-				case 12: d2 = 700.0f; break;
-				case 13: d2 = 900.0f; break;
-				default: d2 = 0.0f; break;
-				}
-				d3 = d1 * (d2 / 100.0f);
-
-				add_price1 = (int)(d1 + d3);
-			}
-
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.secondary_type != static_cast<uint8_t>(hb::shared::item::SecondaryEffectType::None)) {
-				swe_type = static_cast<int>(m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.secondary_type);
-				swe_value = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.secondary_value;
-
-				switch (swe_type) {
-				case 1:
-				case 12: mul2 = 2; break;
-
-				case 2:
-				case 3:
-				case 4:
-				case 5:
-				case 6:
-				case 7: mul2 = 4; break;
-
-				case 8:
-				case 9:
-				case 10:
-				case 11: mul2 = 6; break;
-				}
-
-				d1 = (double)price * mul2;
-				switch (swe_value) {
-				case 1: d2 = 10.0f; break;
-				case 2: d2 = 20.0f; break;
-				case 3: d2 = 30.0f; break;
-				case 4: d2 = 35.0f; break;
-				case 5: d2 = 40.0f; break;
-				case 6: d2 = 50.0f; break;
-				case 7: d2 = 100.0f; break;
-				case 8: d2 = 200.0f; break;
-				case 9: d2 = 300.0f; break;
-				case 10: d2 = 400.0f; break;
-				case 11: d2 = 500.0f; break;
-				case 12: d2 = 700.0f; break;
-				case 13: d2 = 900.0f; break;
-				default: d2 = 0.0f; break;
-				}
-				d3 = d1 * (d2 / 100.0f);
-
-				add_price2 = (int)(d1 + d3);
-			}
-
-			price = price + (add_price1 - (add_price1 / 3)) + (add_price2 - (add_price2 / 3));
-
-			if (neutral) price = price / 2;
-			if (price <= 0) price = 1;
-			if (price > 1000000) price = 1000000;
-
-			if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(m_pGold, price) > hb::server::player_stats::calc_max_load(*m_game, client_h)) {
-				m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 4, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
-			}
-			else m_game->send_notify_msg(0, client_h, Notify::SellItemPrice, item_id, remain_life, price, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name, num);
-		}
-		else {
-			// Non-durability items: flat half-price
-			price = m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price / 2;
-			price = price * num;
-
-			if (neutral) price = price / 2;
-			if (price <= 0) price = 1;
-			if (price > 1000000) price = 1000000;
-
-			if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(m_pGold, price) > hb::server::player_stats::calc_max_load(*m_game, client_h)) {
-				m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 4, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
-			}
-			else m_game->send_notify_msg(0, client_h, Notify::SellItemPrice, item_id, 0, price, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name, num);
-		}
-		break;
-
-	default:
-		release_client_slot(client_h, item_id);
-		break;
-	}
-	if (m_pGold != 0) delete m_pGold;
+	const CItem& item = *m_game->m_client_list[client_h]->m_item_list[item_id];
+	const int remain_life = item.m_durability > 0 ? item.m_instance.cur_durability : 0;
+	m_game->send_notify_msg(0, client_h, Notify::SellItemPrice, item_id, remain_life, *price, item.m_name, num);
 }
 
 void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int num)
 {
-	CItem* item_gold;
-	short remain_life;
-	int   price;
-	double d1, d2, d3;
-	uint32_t mul1, mul2, swe_type, swe_value, add_price1, add_price2;
-	int    erase_req, ret;
-	bool   neutral;
-
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
-	if ((item_id < 0) || (item_id >= 50)) return;
+	if ((item_id < 0) || (item_id >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
 	// offered slots are locked (HH-0272, H4)
 	if ((num <= 0) || (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) || is_offered_in_exchange(client_h, item_id))
 	{
 		release_client_slot(client_h, item_id);
-		return;
-	}
-
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
-	{
-		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
 		return;
 	}
 
@@ -2651,195 +2591,42 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 		return;
 	}
 
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price == 0)
+	const std::optional<int> price = judge_sale(client_h, item_id, num);
+	if (!price) return;
+
+	m_game->send_notify_msg(0, client_h, Notify::ItemSold, item_id, 0, 0, 0);
+
+	item_log(ItemLogAction::Sell, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_id]);
+
+	if (m_game->m_client_list[client_h]->m_item_list[item_id]->is_stackable()) {
+		set_item_count(client_h, item_id, m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count - num);
+	}
+	else item_deplete_handler(client_h, item_id, false);
+
+	CItem* item_gold = new CItem;
+	init_item_attr(item_gold, hb::shared::item::ItemId::Gold);
+	item_gold->m_instance.count = *price;
+
+	int erase_req = 0;
+	if (!add_client_item_list(client_h, item_gold, &erase_req, true))
 	{
-		m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 1, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
+		hb::logger::error("Sale by {}: no room for its {} gold, although it was judged", hb::server::escape_log_text(m_game->m_client_list[client_h]->m_char_name), *price);
+		delete item_gold;
 		return;
 	}
 
+	const int ret = send_item_notify_msg(client_h, Notify::ItemObtained, item_gold, 0);
+	if (erase_req == 1) delete item_gold;
+
 	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
-	neutral = false;
-	if (memcmp(m_game->m_client_list[client_h]->m_location, "NONE", 4) == 0) neutral = true;
-
-	price = 0;
-	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability > 0) {
-		// Equipment with durability: price scaled by remaining durability + attribute bonuses
-		remain_life = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.cur_durability;
-
-		if (remain_life <= 0) {
-			m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 2, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
-			return;
-		}
-		else {
-			d1 = (double)remain_life;
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability != 0)
-				d2 = (double)m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability;
-			else d2 = 1.0f;
-			d3 = (d1 / d2) * 0.5f;
-			d2 = (double)m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price;
-			d3 = d3 * d2;
-
-			price = (short)d3;
-			price = price * num;
-
-			add_price1 = 0;
-			add_price2 = 0;
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.prefix_type != static_cast<uint8_t>(hb::shared::item::AttributePrefixType::None)) {
-				swe_type = static_cast<int>(m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.prefix_type);
-				swe_value = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.prefix_value;
-
-				switch (swe_type) {
-				case 6: mul1 = 2; break;
-				case 8: mul1 = 2; break;
-				case 5: mul1 = 3; break;
-				case 1: mul1 = 4; break;
-				case 7: mul1 = 5; break;
-				case 2: mul1 = 6; break;
-				case 3: mul1 = 15; break;
-				case 9: mul1 = 20; break;
-				default: mul1 = 1; break;
-				}
-
-				d1 = (double)price * mul1;
-				switch (swe_value) {
-				case 1: d2 = 10.0f; break;
-				case 2: d2 = 20.0f; break;
-				case 3: d2 = 30.0f; break;
-				case 4: d2 = 35.0f; break;
-				case 5: d2 = 40.0f; break;
-				case 6: d2 = 50.0f; break;
-				case 7: d2 = 100.0f; break;
-				case 8: d2 = 200.0f; break;
-				case 9: d2 = 300.0f; break;
-				case 10: d2 = 400.0f; break;
-				case 11: d2 = 500.0f; break;
-				case 12: d2 = 700.0f; break;
-				case 13: d2 = 900.0f; break;
-				default: d2 = 0.0f; break;
-				}
-				d3 = d1 * (d2 / 100.0f);
-				add_price1 = (int)(d1 + d3);
-			}
-
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.secondary_type != static_cast<uint8_t>(hb::shared::item::SecondaryEffectType::None)) {
-				swe_type = static_cast<int>(m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.secondary_type);
-				swe_value = m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.secondary_value;
-
-				switch (swe_type) {
-				case 1:
-				case 12: mul2 = 2; break;
-
-				case 2:
-				case 3:
-				case 4:
-				case 5:
-				case 6:
-				case 7: mul2 = 4; break;
-
-				case 8:
-				case 9:
-				case 10:
-				case 11: mul2 = 6; break;
-				}
-
-				d1 = (double)price * mul2;
-				switch (swe_value) {
-				case 1: d2 = 10.0f; break;
-				case 2: d2 = 20.0f; break;
-				case 3: d2 = 30.0f; break;
-				case 4: d2 = 35.0f; break;
-				case 5: d2 = 40.0f; break;
-				case 6: d2 = 50.0f; break;
-				case 7: d2 = 100.0f; break;
-				case 8: d2 = 200.0f; break;
-				case 9: d2 = 300.0f; break;
-				case 10: d2 = 400.0f; break;
-				case 11: d2 = 500.0f; break;
-				case 12: d2 = 700.0f; break;
-				case 13: d2 = 900.0f; break;
-				default: d2 = 0.0f; break;
-				}
-				d3 = d1 * (d2 / 100.0f);
-				add_price2 = (int)(d1 + d3);
-			}
-
-			price = price + (add_price1 - (add_price1 / 3)) + (add_price2 - (add_price2 / 3));
-
-			if (neutral) price = price / 2;
-			if (price <= 0) price = 1;
-			if (price > 1000000) price = 1000000; // New 06/05/2004
-
-			m_game->send_notify_msg(0, client_h, Notify::ItemSold, item_id, 0, 0, 0);
-
-			item_log(ItemLogAction::Sell, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_id]);
-
-			if (m_game->m_client_list[client_h]->m_item_list[item_id]->is_stackable()) {
-				set_item_count(client_h, item_id, m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count - num);
-			}
-			else item_deplete_handler(client_h, item_id, false);
-		}
-	}
-	else {
-		// Non-durability items: flat half-price
-		price = m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price / 2;
-		price = price * num;
-
-		if (neutral) price = price / 2;
-		if (price <= 0) price = 1;
-		if (price > 1000000) price = 1000000;
-
-		m_game->send_notify_msg(0, client_h, Notify::ItemSold, item_id, 0, 0, 0);
-
-		item_log(ItemLogAction::Sell, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_id]);
-
-		if (m_game->m_client_list[client_h]->m_item_list[item_id]->is_stackable()) {
-			set_item_count(client_h, item_id, m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count - num);
-		}
-		else item_deplete_handler(client_h, item_id, false);
-	}
-
-	if (price <= 0) return;
-
-	item_gold = new CItem;
-	init_item_attr(item_gold, hb::shared::item::ItemId::Gold);
-	item_gold->m_instance.count = price;
-
-	if (add_client_item_list(client_h, item_gold, &erase_req)) {
-
-		ret = send_item_notify_msg(client_h, Notify::ItemObtained, item_gold, 0);
-		if (erase_req == 1) delete item_gold;
-
-		hb::server::player_stats::calc_total_weight(*m_game, client_h);
-
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			m_game->delete_client(client_h, true, true);
-			break;
-		}
-	}
-	else {
-		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
-			m_game->m_client_list[client_h]->m_y, item_gold);
-
-		hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item_gold);
-
-		hb::server::player_stats::calc_total_weight(*m_game, client_h);
-
-		ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
-
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			m_game->delete_client(client_h, true, true);
-			return;
-		}
+	switch (ret) {
+	case sock::Event::QueueFull:
+	case sock::Event::SocketError:
+	case sock::Event::CriticalError:
+	case sock::Event::SocketClosed:
+		m_game->delete_client(client_h, true, true);
+		break;
 	}
 }
 
@@ -3802,14 +3589,20 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 		release_client_slot(client_h, item_index);
 	}
 	else {
+		// both sides start with no offers and no confirm, whatever an earlier exchange left
+		reset_exchange_offers(client_h);
+		reset_exchange_offers(owner_h);
+		if (refuse_trade_for_load(client_h, owner_h, item_index, amount, false))
+		{
+			release_client_slot(client_h, item_index);
+			return;
+		}
+
 		m_game->m_client_list[client_h]->m_is_exchange_mode = true;
 		m_game->m_client_list[client_h]->m_exchange_h = owner_h;
 		std::memset(m_game->m_client_list[client_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[client_h]->m_exchange_name));
 		strcpy(m_game->m_client_list[client_h]->m_exchange_name, m_game->m_client_list[owner_h]->m_char_name);
 
-		// both sides start with no offers and no confirm, whatever an earlier exchange left
-		reset_exchange_offers(client_h);
-		reset_exchange_offers(owner_h);
 		record_exchange_offer(client_h, item_index, amount);
 
 		m_game->m_client_list[owner_h]->m_is_exchange_mode = true;
@@ -3869,6 +3662,16 @@ bool ItemManager::take_exchange_offer(int client_h, int item_index, int amount)
 				}
 			}
 
+			// The server itself can have used up an offered item meanwhile (an arrow shot, worn-out gear)
+			if (!exchange_offers_intact(client_h))
+			{
+				clear_exchange_status(ex_h);
+				clear_exchange_status(client_h);
+				return false;
+			}
+			// The partner consented to nothing: refused offers must not flood him
+			if (refuse_trade_for_load(client_h, ex_h, item_index, amount, false)) return false;
+
 			record_exchange_offer(client_h, item_index, amount);
 			hb::server::notify_sender::send_exchange_item_notify(*m_game, client_h, client_h, Notify::set_exchange_item, exchange_side::mine,
 				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
@@ -3884,7 +3687,6 @@ bool ItemManager::take_exchange_offer(int client_h, int item_index, int amount)
 void ItemManager::confirm_exchange_item(int client_h)
 {
 	int ex_h;
-	int item_weight_a, item_weight_b, weight_left_a, weight_left_b, amount_left;
 	CItem* item_a[CClient::max_exchange_items], * item_b[CClient::max_exchange_items];
 	CItem* item_acopy[CClient::max_exchange_items], * item_bcopy[CClient::max_exchange_items];
 
@@ -3917,21 +3719,7 @@ void ItemManager::confirm_exchange_item(int client_h)
 						return;
 					}
 
-					weight_left_a = hb::server::player_stats::calc_max_load(*m_game, client_h) - hb::server::player_stats::calc_total_weight(*m_game, client_h);
-					weight_left_b = hb::server::player_stats::calc_max_load(*m_game, ex_h) - hb::server::player_stats::calc_total_weight(*m_game, ex_h);
-
-					item_weight_a = 0;
-					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
-						item_weight_a += get_item_weight(m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]],
-							m_game->m_client_list[client_h]->m_exchange_item_amount[i]);
-					}
-					item_weight_b = 0;
-					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
-						item_weight_b += get_item_weight(m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]],
-							m_game->m_client_list[ex_h]->m_exchange_item_amount[i]);
-					}
-
-					if ((weight_left_a < item_weight_b) || (weight_left_b < item_weight_a)) {
+					if (refuse_trade_for_load(ex_h, client_h, -1, 0, true) || refuse_trade_for_load(client_h, ex_h, -1, 0, true)) {
 						clear_exchange_status(client_h);
 						clear_exchange_status(ex_h);
 						return;
@@ -3993,13 +3781,14 @@ void ItemManager::confirm_exchange_item(int client_h)
 					}
 
 					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
-						add_item(client_h, item_b[i], 0);
+						add_item(client_h, item_b[i], 0, true);
 						item_log(ItemLogAction::Exchange, ex_h, client_h, item_bcopy[i]);
 						delete item_bcopy[i];
 						item_bcopy[i] = 0;
 						if (m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->is_stackable()) {
-							amount_left = static_cast<int>(m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_instance.count) - m_game->m_client_list[ex_h]->m_exchange_item_amount[i];
-							if (amount_left < 0) amount_left = 0;
+							const uint64_t held = m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_instance.count;
+							const uint64_t given = static_cast<uint64_t>(m_game->m_client_list[ex_h]->m_exchange_item_amount[i]);
+							const uint64_t amount_left = held > given ? held - given : 0;
 							set_item_count(ex_h, m_game->m_client_list[ex_h]->m_exchange_item_index[i], amount_left);
 						}
 						else {
@@ -4010,14 +3799,15 @@ void ItemManager::confirm_exchange_item(int client_h)
 					}
 
 					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
-						add_item(ex_h, item_a[i], 0);
+						add_item(ex_h, item_a[i], 0, true);
 						item_log(ItemLogAction::Exchange, client_h, ex_h, item_acopy[i]);
 						delete item_acopy[i];
 						item_acopy[i] = 0;
 
 						if (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->is_stackable()) {
-							amount_left = static_cast<int>(m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_instance.count) - m_game->m_client_list[client_h]->m_exchange_item_amount[i];
-							if (amount_left < 0) amount_left = 0;
+							const uint64_t held = m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_instance.count;
+							const uint64_t given = static_cast<uint64_t>(m_game->m_client_list[client_h]->m_exchange_item_amount[i]);
+							const uint64_t amount_left = held > given ? held - given : 0;
 							set_item_count(client_h, m_game->m_client_list[client_h]->m_exchange_item_index[i], amount_left);
 						}
 						else {
@@ -4064,11 +3854,11 @@ int ItemManager::get_item_space_left(int client_h)
 	return (hb::shared::limits::MaxItems - total_item);
 }
 
-bool ItemManager::add_item(int client_h, CItem* item, char mode)
+bool ItemManager::add_item(int client_h, CItem* item, char mode, bool load_judged)
 {
 	int ret, erase_req;
 
-	if (add_client_item_list(client_h, item, &erase_req)) {
+	if (add_client_item_list(client_h, item, &erase_req, load_judged)) {
 		ret = send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
 		if (erase_req == 1) delete item;
 
@@ -5208,6 +4998,78 @@ namespace
 			(a.prefix_value == b.prefix_value) && (a.secondary_type == b.secondary_type) &&
 			(a.secondary_value == b.secondary_value) && (a.enchant_bonus == b.enchant_bonus);
 	}
+}
+
+/// <summary>The load of everything in the client's bag, worn items included, that no count can overflow.</summary>
+/// <tags>carry capacity, load</tags>
+int64_t ItemManager::carried_load(int client_h)
+{
+	int64_t load = 0;
+	for (CItem* item : m_game->m_client_list[client_h]->m_item_list)
+	{
+		if (item != nullptr) load += hb::server::player_stats::stack_load(get_item_weight(item, 1), item->m_instance.count);
+	}
+	return load;
+}
+
+/// <summary>Refuses, with the sell notice, a sale whose gold would leave the seller over his limit, unless it makes him lighter (d-127).</summary>
+/// <tags>shop, sell, carry capacity</tags>
+/// <param name="num">How many of a stack are sold; an item that is no stack goes whole.</param>
+/// <returns>True when the sale was refused.</returns>
+bool ItemManager::refuse_sale_for_load(int client_h, int item_index, int num, int price)
+{
+	CItem* item = m_game->m_client_list[client_h]->m_item_list[item_index];
+	const uint64_t sold = item->is_stackable() ? static_cast<uint64_t>(num) : item->m_instance.count;
+	const int64_t removed = hb::server::player_stats::stack_load(get_item_weight(item, 1), sold);
+	const int64_t added = hb::server::player_stats::stack_load(
+		get_item_weight(m_game->m_item_config_list[hb::shared::item::ItemId::Gold], 1), static_cast<uint64_t>(price));
+	const bool keeps_bonus = !is_worn_strength_pendant(client_h, item_index);
+	const int64_t max_load = hb::server::player_stats::calc_max_load(*m_game, client_h, keeps_bonus);
+	if (hb::server::player_stats::sale_fits_load(carried_load(client_h), max_load, removed, added)) return false;
+
+	m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_index, 4, 0, item->m_name);
+	return true;
+}
+
+/// <summary>Whether the slot holds a worn angelic pendant of strength, whose bonus to the limit goes with it.</summary>
+/// <tags>carry capacity, angelic pendant</tags>
+bool ItemManager::is_worn_strength_pendant(int client_h, int item_index) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems) || (client.m_item_list[item_index] == nullptr)) return false;
+	return client.m_is_item_equipped[item_index] && client.m_item_list[item_index]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR;
+}
+
+/// <summary>Refuses, with a notice, a trade in which the receiver would take what his load does not allow (d-127). The limit does not count a strength pendant he gives away.</summary>
+/// <tags>exchange, trade, carry capacity</tags>
+/// <param name="offered_index">A further slot of the giver that is about to be offered, or -1.</param>
+/// <param name="tell_receiver">False before the confirm: the receiver has consented to nothing, only the giver asked.</param>
+/// <returns>True when the trade was refused.</returns>
+bool ItemManager::refuse_trade_for_load(int giver_h, int receiver_h, int offered_index, int amount, bool tell_receiver)
+{
+	const CClient& giver = *m_game->m_client_list[giver_h];
+	int64_t received = 0;
+	const auto add_offer = [&](int index, int count)
+	{
+		if ((index < 0) || (index >= hb::shared::limits::MaxItems) || (giver.m_item_list[index] == nullptr)) return;
+		received += hb::server::player_stats::stack_load(get_item_weight(giver.m_item_list[index], 1), static_cast<uint64_t>(count));
+	};
+	for (int i = 0; i < giver.exchange_count; i++) add_offer(giver.m_exchange_item_index[i], giver.m_exchange_item_amount[i]);
+	if (offered_index >= 0) add_offer(offered_index, amount);
+	const bool receives = giver.exchange_count > 0 || offered_index >= 0;
+
+	const CClient& receiver = *m_game->m_client_list[receiver_h];
+	bool keeps_bonus = true;
+	for (int i = 0; i < receiver.exchange_count; i++)
+	{
+		if (is_worn_strength_pendant(receiver_h, receiver.m_exchange_item_index[i])) keeps_bonus = false;
+	}
+	const int64_t max_load = hb::server::player_stats::calc_max_load(*m_game, receiver_h, keeps_bonus);
+	if (hb::server::player_stats::trade_fits_load(carried_load(receiver_h), max_load, receives, received)) return false;
+
+	m_game->send_notify_msg(0, giver_h, Notify::NoticeMsg, 0, 0, 0, "The other player cannot carry more items.");
+	if (tell_receiver) m_game->send_notify_msg(0, receiver_h, Notify::NoticeMsg, 0, 0, 0, "You carry too much to receive this in a trade.");
+	return true;
 }
 
 /// <summary>Whether every offered slot still holds the item recorded at offer time: same id and attributes, and for a stack at least the offered amount (the 2.20 rule), for a single item the same count.</summary>

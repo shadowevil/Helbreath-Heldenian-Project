@@ -18,13 +18,14 @@ using namespace hb::shared::item;
 namespace hb::server::player_stats
 {
 
-int calc_max_load(CGame& game, int client_h)
+int calc_max_load(CGame& game, int client_h, bool with_angelic_str)
 {
 	if (game.m_client_list[client_h] == 0) return 0;
 
+	const int angelic_str = with_angelic_str ? game.m_client_list[client_h]->m_angelic_str : 0;
 	return hb::shared::calc::max_load(game.m_formula_engine,
 		hb::shared::calc::str{(double)game.m_client_list[client_h]->m_str},
-		hb::shared::calc::angelic_str{(double)game.m_client_list[client_h]->m_angelic_str},
+		hb::shared::calc::angelic_str{static_cast<double>(angelic_str)},
 		hb::shared::calc::level{(double)game.m_client_list[client_h]->m_level})
 		* hb::shared::balance::weight_units_per_stone;
 }
