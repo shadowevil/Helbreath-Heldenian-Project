@@ -52,7 +52,7 @@ namespace hb::server::db
 
 	using namespace player_database_detail;
 
-	player_stmt::player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db, bool writes)
+	player_stmt::player_stmt(std::unique_ptr<schemata::driver::CachedStatement> statement, player_db& db, bool writes)
 		: m_statement(std::move(statement)), m_db(&db), m_writes(writes)
 	{
 	}
@@ -68,7 +68,7 @@ namespace hb::server::db
 	{
 		try
 		{
-			m_statement->bind(index - 1, value);
+			(*m_statement)->bind(index - 1, value);
 			return player_ok;
 		}
 		catch (const std::exception& failure)
@@ -83,7 +83,7 @@ namespace hb::server::db
 		try
 		{
 			// a default-constructed view has no data pointer and would bind NULL
-			m_statement->bind(index - 1, value.data() != nullptr ? value : std::string_view(""));
+			(*m_statement)->bind(index - 1, value.data() != nullptr ? value : std::string_view(""));
 			return player_ok;
 		}
 		catch (const std::exception& failure)
@@ -98,7 +98,7 @@ namespace hb::server::db
 		m_text.clear();
 		try
 		{
-			const bool row = m_statement->step();
+			const bool row = (*m_statement)->step();
 			if (m_writes && !row)
 				m_db->note_written();
 			return row ? player_row : player_done;
@@ -115,7 +115,7 @@ namespace hb::server::db
 		m_text.clear();
 		try
 		{
-			m_statement->reset();
+			(*m_statement)->reset();
 		}
 		catch (const std::exception& failure)
 		{
@@ -133,7 +133,7 @@ namespace hb::server::db
 	{
 		try
 		{
-			return has_value(column) ? m_statement->get_int64(column) : 0;
+			return has_value(column) ? (*m_statement)->get_int64(column) : 0;
 		}
 		catch (const std::exception&)
 		{
@@ -145,6 +145,11 @@ namespace hb::server::db
 	{
 		const std::string* cell = text_cell(column);
 		return cell != nullptr ? std::string_view(*cell) : std::string_view();
+	}
+
+	bool player_stmt::is_integer(int column) const
+	{
+		return has_value(column) && (*m_statement)->cell_kind(column) == schemata::driver::CellKind::integer;
 	}
 
 	bool player_stmt::is_null(int column) const
@@ -167,10 +172,10 @@ namespace hb::server::db
 			if (!has_value(column))
 				return nullptr;
 			if (m_text.empty())
-				m_text.resize(static_cast<std::size_t>(m_statement->column_count()));
+				m_text.resize(static_cast<std::size_t>((*m_statement)->column_count()));
 			std::optional<std::string>& cell = m_text.at(static_cast<std::size_t>(column));
 			if (!cell)
-				cell = m_statement->get_string(column);
+				cell = (*m_statement)->get_string(column);
 			return &*cell;
 		}
 		catch (const std::exception&)
@@ -181,14 +186,40 @@ namespace hb::server::db
 
 	bool player_stmt::has_value(int column) const
 	{
-		return column >= 0 && column < m_statement->column_count() && !m_statement->is_null(column);
+		return column >= 0 && column < (*m_statement)->column_count() && !(*m_statement)->is_null(column);
+	}
+
+	player_db::player_db(schemata::driver::Connection& connection) : m_connection(&connection)
+	{
+		static std::uint64_t connections = 0;
+		m_connection_number = ++connections;
+		// More than the statements there are: a save alone has 50 (db/saved_rows.cpp)
+		constexpr std::size_t kept_statements = 256;
+		schemata::driver::StatementCacheOptions cache;
+		cache.max_statements = kept_statements;
+		m_connection->set_statement_cache(cache);
+	}
+
+	void player_db::close_statements()
+	{
+		m_connection->set_statement_cache({});
+	}
+
+	std::optional<rows_version> player_db::current_rows_version()
+	{
+		const std::unique_ptr<player_stmt> stmt = prepare("PRAGMA data_version");
+		if (!stmt || stmt->step() != player_row)
+		{
+			return std::nullopt;
+		}
+		return rows_version{m_connection_number, m_own_row_writes, stmt->column_int64(0)};
 	}
 
 	std::unique_ptr<player_stmt> player_db::prepare(std::string_view sql)
 	{
 		try
 		{
-			return std::make_unique<player_stmt>(m_connection->prepare(sql), *this, is_write(sql));
+			return std::make_unique<player_stmt>(std::make_unique<schemata::driver::CachedStatement>(m_connection->prepare_cached(sql)), *this, is_write(sql));
 		}
 		catch (const std::exception& failure)
 		{
@@ -254,6 +285,7 @@ namespace hb::server::db
 	{
 		m_failure = {};
 		m_in_transaction = run([&] { m_connection->begin(); }, true);
+		++m_transaction;
 		m_wrote = false;
 		return m_in_transaction;
 	}
@@ -263,6 +295,8 @@ namespace hb::server::db
 		const bool done = run([&] { m_connection->commit(); }, true);
 		if (done && m_wrote)
 			m_outcome.committed = true;
+		if (done && m_in_transaction)
+			m_committed_transaction = m_transaction;
 		m_in_transaction = false;
 		m_wrote = false;
 		return done;
@@ -332,6 +366,10 @@ namespace hb::server::db
 	void set_player_connection(schemata::driver::Connection* connection, std::string path)
 	{
 		player_database_detail::g_path = connection != nullptr ? std::move(path) : std::string();
+		if (player_database_detail::g_db != nullptr)
+		{
+			player_database_detail::g_db->close_statements();
+		}
 		player_database_detail::g_db = connection != nullptr ? std::make_unique<player_db>(*connection) : nullptr;
 	}
 

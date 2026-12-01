@@ -754,8 +754,9 @@ void save_all_at_stop(CGame& game, const stop_deadline& deadline, std::size_t gr
 	const std::vector<std::vector<CClient*>> units = stop_units(game, group_size);
 	for (const std::vector<CClient*>& unit : units)
 	{
-		for (const CClient* client : unit)
+		for (CClient* client : unit)
 		{
+			client->m_saved_rows.verify_next();
 			unsaved.block_at_stop(*client);
 		}
 	}

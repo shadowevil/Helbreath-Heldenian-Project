@@ -384,6 +384,7 @@
     <ClInclude Include="db\player_database.h" />
     <ClInclude Include="db\player_health.h" />
     <ClInclude Include="db\player_schema.h" />
+    <ClInclude Include="db\saved_rows.h" />
     <ClInclude Include="db\table_builder.h" />
     <ClInclude Include="db\war_state.h" />
     <ClInclude Include="db\world_content.h" />
@@ -473,6 +474,7 @@
     <ClCompile Include="db\player_database.cpp" />
     <ClCompile Include="db\player_health.cpp" />
     <ClCompile Include="db\player_schema.cpp" />
+    <ClCompile Include="db\saved_rows.cpp" />
     <ClCompile Include="db\war_state.cpp" />
     <ClCompile Include="db\world_content.cpp" />
     <ClCompile Include="db\world_model.cpp" />

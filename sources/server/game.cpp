@@ -284,6 +284,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 		hb::server::player_session::delete_client_relocate(*this, client_h, force_close_conn);
 		hb::server::player_session::delete_client_leave_fight_map(*this, client_h);
 		hb::server::player_session::delete_client_party_exit_on_save(*this, client_h);
+		m_client_list[client_h]->m_saved_rows.verify_next();
 		saved = g_login->save_player_data(*m_client_list[client_h]);
 	}
 	else {

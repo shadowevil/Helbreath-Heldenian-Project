@@ -55,6 +55,7 @@ set(SERVER_SOURCES
     db/player_database.cpp
     db/player_health.cpp
     db/player_schema.cpp
+    db/saved_rows.cpp
     db/war_state.cpp
     db/world_content.cpp
     db/world_model.cpp

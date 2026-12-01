@@ -13,8 +13,8 @@
 
 namespace schemata::driver
 {
+	class CachedStatement;
 	class Connection;
-	class Statement;
 }
 
 namespace hb::server::db
@@ -57,6 +57,17 @@ namespace hb::server::db
 		skipped, // the database is down: nothing was tried
 	};
 
+	/// <summary>Tells whether the rows of characters may have been written by anyone but the save that remembers them.</summary>
+	/// <tags>character save, data version</tags>
+	struct rows_version
+	{
+		std::uint64_t connection = 0; // this process's count of player connections
+		std::uint64_t own_writes = 0; // player_db::mark_rows_unknown() calls
+		std::int64_t data_version = 0; // PRAGMA data_version: changes when another connection commits, not for our own writes
+
+		bool operator==(const rows_version&) const = default;
+	};
+
 	class player_db;
 
 	/// <summary>One prepared statement on player.db (paths.databases.player), owned by the std::unique_ptr that player_db::prepare() returns.</summary>
@@ -66,7 +77,7 @@ namespace hb::server::db
 	{
 	public:
 		// db receives the error of a failed step; it outlives the statement.
-		player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db, bool writes);
+		player_stmt(std::unique_ptr<schemata::driver::CachedStatement> statement, player_db& db, bool writes);
 		~player_stmt();
 		player_stmt(const player_stmt&) = delete;
 		player_stmt& operator=(const player_stmt&) = delete;
@@ -84,6 +95,8 @@ namespace hb::server::db
 		[[nodiscard]] std::int64_t column_int64(int column) const;
 		/// <summary>The column's text, empty for NULL; the view is valid until the next step() or reset().</summary>
 		[[nodiscard]] std::string_view column_string(int column) const;
+		/// <summary>True when the row holds an integer there: no NULL, text, real or blob.</summary>
+		[[nodiscard]] bool is_integer(int column) const;
 		/// <summary>True when the column is NULL or does not exist.</summary>
 		[[nodiscard]] bool is_null(int column) const;
 		/// <summary>The column's text, nullptr for NULL; valid until the next step() or reset().</summary>
@@ -94,7 +107,7 @@ namespace hb::server::db
 		[[nodiscard]] bool has_value(int column) const;
 		[[nodiscard]] const std::string* text_cell(int column) const;
 
-		std::unique_ptr<schemata::driver::Statement> m_statement;
+		std::unique_ptr<schemata::driver::CachedStatement> m_statement;
 		player_db* m_db;
 		bool m_writes;
 		// the row's text, NUL-terminated; cleared by step()
@@ -104,9 +117,10 @@ namespace hb::server::db
 	class player_db
 	{
 	public:
-		explicit player_db(schemata::driver::Connection& connection) : m_connection(&connection) {}
+		explicit player_db(schemata::driver::Connection& connection);
 
 		/// <summary>The prepared statement, or nullptr with last_error() saying why.</summary>
+		/// <remarks>Lent by the connection's statement cache, which takes it back, reset, when it is destroyed; so hold it for one use. One that failed is closed instead.</remarks>
 		[[nodiscard]] std::unique_ptr<player_stmt> prepare(std::string_view sql);
 		/// <summary>One statement without results.</summary>
 		/// <remarks>Transaction control (BEGIN, COMMIT, ROLLBACK, END, SAVEPOINT, RELEASE) is refused: it goes through begin() / commit() / rollback(), so the connection always knows its state. False after recording the error.</remarks>
@@ -133,6 +147,16 @@ namespace hb::server::db
 		void note_written();
 		/// <summary>The outcome of the writes since the last call. A caller reads it between statements, never inside a transaction.</summary>
 		[[nodiscard]] write_outcome take_write_outcome() { return std::exchange(m_outcome, {}); }
+		/// <summary>The number of the open transaction, or of the last one; never 0 after a begin().</summary>
+		[[nodiscard]] std::uint64_t transaction() const { return m_transaction; }
+		/// <summary>The number of the last transaction whose commit worked.</summary>
+		[[nodiscard]] std::uint64_t committed_transaction() const { return m_committed_transaction; }
+		/// <summary>The version of the characters' rows, read inside the open transaction; nullopt when it cannot be read.</summary>
+		[[nodiscard]] std::optional<rows_version> current_rows_version();
+		/// <summary>Called by every writer of a character's numbered rows but the session's own save, so that no session trusts what it remembers (HH-0554).</summary>
+		void mark_rows_unknown() { ++m_own_row_writes; }
+		/// <summary>Closes the prepared statements kept; before the connection closes.</summary>
+		void close_statements();
 
 	private:
 		/// <summary>Runs one connection call, turning an exception into false and last_error().</summary>
@@ -140,6 +164,10 @@ namespace hb::server::db
 		bool run(Action&& action, bool write);
 
 		schemata::driver::Connection* m_connection;
+		std::uint64_t m_connection_number;
+		std::uint64_t m_transaction = 0;
+		std::uint64_t m_committed_transaction = 0;
+		std::uint64_t m_own_row_writes = 0;
 		std::string m_error;
 		player_failure m_failure;
 		write_outcome m_outcome;

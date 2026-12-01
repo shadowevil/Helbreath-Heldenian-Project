@@ -780,6 +780,7 @@ bool insert_character_items(hb::server::db::player_db* db, std::string_view char
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_items("
@@ -839,6 +840,7 @@ bool insert_character_bank_items(hb::server::db::player_db* db, std::string_view
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_bank_items("
@@ -895,6 +897,7 @@ bool insert_character_item_positions(hb::server::db::player_db* db, std::string_
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_item_positions(character_name, slot, pos_x, pos_y) VALUES(?,?,?,?);";
@@ -930,6 +933,7 @@ bool insert_character_item_equips(hb::server::db::player_db* db, std::string_vie
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_item_equips(character_name, slot, is_equipped) VALUES(?,?,?);";
@@ -964,6 +968,7 @@ bool insert_character_magic_mastery(hb::server::db::player_db* db, std::string_v
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_magic_mastery(character_name, magic_index, mastery_value) VALUES(?,?,?);";
@@ -998,6 +1003,7 @@ bool insert_character_skill_mastery(hb::server::db::player_db* db, std::string_v
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_skill_mastery(character_name, skill_index, mastery_value) VALUES(?,?,?);";
@@ -1032,6 +1038,7 @@ bool insert_character_skill_ssn(hb::server::db::player_db* db, std::string_view 
 	{
 		return false;
 	}
+	db->mark_rows_unknown();
 
 	constexpr std::string_view sql =
 		"INSERT INTO character_skill_ssn(character_name, skill_index, ssn_value) VALUES(?,?,?);";
@@ -1175,6 +1182,7 @@ bool delete_character_data(hb::server::db::player_db* db, std::string_view accou
 	}
 
 	constexpr std::string_view sql = "DELETE FROM characters WHERE character_name = ? COLLATE NOCASE AND account_name = ? COLLATE NOCASE;";
+	db->mark_rows_unknown();
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 	{
@@ -1187,19 +1195,85 @@ bool delete_character_data(hb::server::db::player_db* db, std::string_view accou
 	return ok;
 }
 
-bool write_character_rows(hb::server::db::player_db* db, const CClient* client)
+/// <summary>The item columns that bag and bank share, in the order of saved_rows.cpp.</summary>
+static void append_item_cells(row_cells& cells, int slot, const CItem& item)
+{
+	const hb::shared::item::item_instance_data& data = item.m_instance;
+	cells.insert(cells.end(), {slot, item.m_id_num, static_cast<std::int64_t>(data.count), data.touch_effect_type, data.touch_effect_value1,
+		data.touch_effect_value2, data.touch_effect_value3, data.item_color, data.special_effect_value1, data.special_effect_value2,
+		data.special_effect_value3, data.cur_durability, data.custom_made != 0 ? 1 : 0, data.prefix_type, data.prefix_value, data.secondary_type,
+		data.secondary_value, data.enchant_bonus});
+}
+
+/// <summary>The same for a kept row, as it was loaded (HH-0538).</summary>
+template <typename Row>
+static void append_kept_cells(row_cells& cells, const Row& row)
+{
+	cells.insert(cells.end(), {row.slot, row.item_id, row.count, row.touch_effect_type, row.touch_effect_value1, row.touch_effect_value2,
+		row.touch_effect_value3, row.item_color, row.spec_effect_value1, row.spec_effect_value2, row.spec_effect_value3, row.cur_durability,
+		row.custom_made, row.prefix_type, row.prefix_value, row.secondary_type, row.secondary_value, row.enchant_bonus});
+}
+
+/// <summary>A table with one value per index, every index of `values`.</summary>
+template <typename Value, std::size_t Size>
+static row_cells indexed_cells(const Value (&values)[Size])
+{
+	row_cells cells;
+	cells.reserve(Size * 2);
+	for (std::size_t i = 0; i < Size; i++)
+	{
+		cells.insert(cells.end(), {static_cast<std::int64_t>(i), static_cast<std::int64_t>(values[i])});
+	}
+	return cells;
+}
+
+/// <summary>The character's numbered rows as a save writes them.</summary>
+/// <tags>character save, changed rows</tags>
+static character_rows rows_of(const CClient& client)
+{
+	using namespace hb::shared::limits;
+
+	character_rows rows;
+	for (int i = 0; i < MaxItems; i++)
+	{
+		const hb::shared::geometry::GamePoint& position = client.m_item_pos_list[i];
+		if (client.m_item_list[i] != nullptr)
+		{
+			append_item_cells(rows[character_table::items], i, *client.m_item_list[i]);
+			rows[character_table::items].insert(rows[character_table::items].end(), {position.x, position.y, client.m_is_item_equipped[i] ? 1 : 0});
+		}
+		rows[character_table::item_positions].insert(rows[character_table::item_positions].end(), {i, position.x, position.y});
+	}
+	for (const item_row& row : client.m_kept_items)
+	{
+		append_kept_cells(rows[character_table::items], row);
+		rows[character_table::items].insert(rows[character_table::items].end(), {row.pos_x, row.pos_y, row.is_equipped});
+	}
+	for (int i = 0; i < MaxBankItems; i++)
+	{
+		if (client.m_item_in_bank_list[i] != nullptr)
+		{
+			append_item_cells(rows[character_table::bank_items], i, *client.m_item_in_bank_list[i]);
+		}
+	}
+	for (const bank_item_row& row : client.m_kept_bank_items)
+	{
+		append_kept_cells(rows[character_table::bank_items], row);
+	}
+	rows[character_table::item_equips] = indexed_cells(client.m_is_item_equipped);
+	rows[character_table::magic_mastery] = indexed_cells(client.m_magic_mastery);
+	rows[character_table::skill_mastery] = indexed_cells(client.m_skill_mastery);
+	rows[character_table::skill_progress] = indexed_cells(client.m_skill_progress);
+	return rows;
+}
+
+bool write_character_rows(hb::server::db::player_db* db, CClient* client)
 {
 	if (db == nullptr || client == nullptr)
 	{
 		hb::logger::error("SQLite: save snapshot failed, null db or client");
 		return false;
 	}
-
-	// before the caller's rollback clears the error
-	const auto log_failure = [&](std::string_view stage)
-	{
-		hb::logger::error("SQLite: save snapshot failed at [{}]: {}", stage, db->last_error());
-	};
 
 	// Only the character's own row: character_name is the key and the account must be the one that loaded it. A row
 	// that was deleted, or is another account's by now, is never written or created here (HH-0501).
@@ -1316,310 +1390,10 @@ bool write_character_rows(hb::server::db::player_db* db, const CClient* client)
 		return false;
 	}
 
-	constexpr std::string_view deleteItemsSql = "DELETE FROM character_items WHERE character_name = ? COLLATE NOCASE;";
-	constexpr std::string_view deleteBankSql = "DELETE FROM character_bank_items WHERE character_name = ? COLLATE NOCASE;";
-	constexpr std::string_view deletePosSql = "DELETE FROM character_item_positions WHERE character_name = ? COLLATE NOCASE;";
-	constexpr std::string_view deleteEquipSql = "DELETE FROM character_item_equips WHERE character_name = ? COLLATE NOCASE;";
-	constexpr std::string_view deleteMagicSql = "DELETE FROM character_magic_mastery WHERE character_name = ? COLLATE NOCASE;";
-	constexpr std::string_view deleteSkillSql = "DELETE FROM character_skill_mastery WHERE character_name = ? COLLATE NOCASE;";
-	constexpr std::string_view deleteSsnSql = "DELETE FROM character_skill_ssn WHERE character_name = ? COLLATE NOCASE;";
-
-	constexpr std::string_view deleteStatements[] =
-	{
-		deleteItemsSql, deleteBankSql, deletePosSql, deleteEquipSql, deleteMagicSql, deleteSkillSql, deleteSsnSql
-	};
-
-	for (const std::string_view deleteSql : deleteStatements)
-	{
-		if (!(stmt = db->prepare(deleteSql)))
-		{
-			hb::logger::error("SQLite: save snapshot delete prepare failed: {} | SQL: {}", db->last_error(), deleteSql);
-			return false;
-		}
-		bind_text_ok(*stmt, 1, client->m_char_name);
-		int rc = stmt->step();
-		stmt.reset();
-		if (rc != player_done)
-		{
-			hb::logger::error("SQLite: save snapshot delete step failed (rc={}): {} | SQL: {}", rc, db->last_error(), deleteSql);
-			return false;
-		}
-	}
-
-	constexpr std::string_view insertItemSql =
-		"INSERT INTO character_items("
-		" character_name, slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2,"
-		" touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3,"
-		" cur_durability, custom_made, prefix_type, prefix_value, secondary_type, secondary_value,"
-		" enchant_bonus, pos_x, pos_y, is_equipped"
-		") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);";
-
-	if (!(stmt = db->prepare(insertItemSql)))
-	{
-		hb::logger::error("SQLite: save snapshot item insert prepare failed: {}", db->last_error());
-		return false;
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-	{
-		if (client->m_item_list[i] == nullptr)
-		{
-			continue;
-		}
-		stmt->reset();
-		int col = 1;
-		ok = true;
-		ok &= bind_text_ok(*stmt, col++, client->m_char_name);
-		ok &= (stmt->bind_int(col++, i) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_id_num) == player_ok);
-		ok &= (stmt->bind_int64(col++, static_cast<int64_t>(client->m_item_list[i]->m_instance.count)) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.touch_effect_type) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.touch_effect_value1) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.touch_effect_value2) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.touch_effect_value3) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.item_color) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.special_effect_value1) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.special_effect_value2) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.special_effect_value3) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.cur_durability) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.custom_made ? 1 : 0) == player_ok);
-		ok &= (stmt->bind_int(col++, static_cast<int>(client->m_item_list[i]->m_instance.prefix_type)) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.prefix_value) == player_ok);
-		ok &= (stmt->bind_int(col++, static_cast<int>(client->m_item_list[i]->m_instance.secondary_type)) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.secondary_value) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_instance.enchant_bonus) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_pos_list[i].x) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_pos_list[i].y) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_is_item_equipped[i] ? 1 : 0) == player_ok);
-
-		if (ok)
-		{
-			int rc = stmt->step();
-			ok = rc == player_done;
-			if (!ok)
-			{
-				hb::logger::error("SQLite: save snapshot item[{}] step failed (rc={}): {}", i, rc, db->last_error());
-			}
-		}
-		else
-		{
-			hb::logger::error("SQLite: save snapshot item[{}] bind failed", i);
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			return false;
-		}
-	}
-	stmt.reset();
-
-	constexpr std::string_view insertBankSql =
-		"INSERT INTO character_bank_items("
-		" character_name, slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2,"
-		" touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3,"
-		" cur_durability, custom_made, prefix_type, prefix_value, secondary_type, secondary_value,"
-		" enchant_bonus"
-		") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);";
-
-	if (!(stmt = db->prepare(insertBankSql)))
-	{
-		log_failure("bank_items prepare");
-		return false;
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++)
-	{
-		if (client->m_item_in_bank_list[i] == nullptr)
-		{
-			continue;
-		}
-		stmt->reset();
-		int col = 1;
-		ok = true;
-		ok &= bind_text_ok(*stmt, col++, client->m_char_name);
-		ok &= (stmt->bind_int(col++, i) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_id_num) == player_ok);
-		ok &= (stmt->bind_int64(col++, static_cast<int64_t>(client->m_item_in_bank_list[i]->m_instance.count)) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.touch_effect_type) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.touch_effect_value1) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.touch_effect_value2) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.touch_effect_value3) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.item_color) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.special_effect_value1) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.special_effect_value2) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.special_effect_value3) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.cur_durability) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.custom_made ? 1 : 0) == player_ok);
-		ok &= (stmt->bind_int(col++, static_cast<int>(client->m_item_in_bank_list[i]->m_instance.prefix_type)) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.prefix_value) == player_ok);
-		ok &= (stmt->bind_int(col++, static_cast<int>(client->m_item_in_bank_list[i]->m_instance.secondary_type)) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.secondary_value) == player_ok);
-		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_instance.enchant_bonus) == player_ok);
-
-		if (ok)
-		{
-			ok = stmt->step() == player_done;
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			log_failure("bank_items step/bind");
-			return false;
-		}
-	}
-	stmt.reset();
-
-	if (!insert_character_items(db, client->m_char_name, client->m_kept_items)
-		|| !insert_character_bank_items(db, client->m_char_name, client->m_kept_bank_items))
-	{
-		log_failure("kept items");
-		return false;
-	}
-
-	constexpr std::string_view insertPosSql =
-		"INSERT INTO character_item_positions(character_name, slot, pos_x, pos_y)"
-		" VALUES(?,?,?,?);";
-	if (!(stmt = db->prepare(insertPosSql)))
-	{
-		log_failure("item_positions prepare");
-		return false;
-	}
-	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-	{
-		stmt->reset();
-		ok = true;
-		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
-		ok &= (stmt->bind_int(2, i) == player_ok);
-		ok &= (stmt->bind_int(3, client->m_item_pos_list[i].x) == player_ok);
-		ok &= (stmt->bind_int(4, client->m_item_pos_list[i].y) == player_ok);
-		if (ok)
-		{
-			ok = stmt->step() == player_done;
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			log_failure("item_positions step/bind");
-			return false;
-		}
-	}
-	stmt.reset();
-
-	constexpr std::string_view insertEquipSql =
-		"INSERT INTO character_item_equips(character_name, slot, is_equipped)"
-		" VALUES(?,?,?);";
-	if (!(stmt = db->prepare(insertEquipSql)))
-	{
-		log_failure("item_equips prepare");
-		return false;
-	}
-	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-	{
-		stmt->reset();
-		ok = true;
-		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
-		ok &= (stmt->bind_int(2, i) == player_ok);
-		ok &= (stmt->bind_int(3, client->m_is_item_equipped[i] ? 1 : 0) == player_ok);
-		if (ok)
-		{
-			ok = stmt->step() == player_done;
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			log_failure("item_equips step/bind");
-			return false;
-		}
-	}
-	stmt.reset();
-
-	constexpr std::string_view insertMagicSql =
-		"INSERT INTO character_magic_mastery(character_name, magic_index, mastery_value)"
-		" VALUES(?,?,?);";
-	if (!(stmt = db->prepare(insertMagicSql)))
-	{
-		log_failure("magic_mastery prepare");
-		return false;
-	}
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-	{
-		stmt->reset();
-		ok = true;
-		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
-		ok &= (stmt->bind_int(2, i) == player_ok);
-		ok &= (stmt->bind_int(3, client->m_magic_mastery[i]) == player_ok);
-		if (ok)
-		{
-			ok = stmt->step() == player_done;
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			log_failure("magic_mastery step/bind");
-			return false;
-		}
-	}
-	stmt.reset();
-
-	constexpr std::string_view insertSkillSql =
-		"INSERT INTO character_skill_mastery(character_name, skill_index, mastery_value)"
-		" VALUES(?,?,?);";
-	if (!(stmt = db->prepare(insertSkillSql)))
-	{
-		log_failure("skill_mastery prepare");
-		return false;
-	}
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-	{
-		stmt->reset();
-		ok = true;
-		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
-		ok &= (stmt->bind_int(2, i) == player_ok);
-		ok &= (stmt->bind_int(3, client->m_skill_mastery[i]) == player_ok);
-		if (ok)
-		{
-			ok = stmt->step() == player_done;
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			log_failure("skill_mastery step/bind");
-			return false;
-		}
-	}
-	stmt.reset();
-
-	constexpr std::string_view insertSsnSql =
-		"INSERT INTO character_skill_ssn(character_name, skill_index, ssn_value)"
-		" VALUES(?,?,?);";
-	if (!(stmt = db->prepare(insertSsnSql)))
-	{
-		log_failure("skill_ssn prepare");
-		return false;
-	}
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-	{
-		stmt->reset();
-		ok = true;
-		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
-		ok &= (stmt->bind_int(2, i) == player_ok);
-		ok &= (stmt->bind_int(3, client->m_skill_progress[i]) == player_ok);
-		if (ok)
-		{
-			ok = stmt->step() == player_done;
-		}
-		if (!ok)
-		{
-			stmt.reset();
-			log_failure("skill_ssn step/bind");
-			return false;
-		}
-	}
-	stmt.reset();
-	return true;
+	return client->m_saved_rows.write(*db, client->m_char_name, rows_of(*client));
 }
 
-bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client)
+bool save_character_snapshot(hb::server::db::player_db* db, CClient* client)
 {
 	if (db == nullptr || client == nullptr)
 	{
@@ -1637,7 +1411,9 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		return false;
 	}
 	// Schemata's commit() rolls a refused COMMIT back before it throws, so a failure leaves no transaction open.
-	return player_commit(db);
+	const bool committed = player_commit(db);
+	client->m_saved_rows.note_ended(*db);
+	return committed;
 }
 
 row_lookup find_character_name(std::string_view character_name)

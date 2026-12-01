@@ -1285,6 +1285,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 			}
 			// Saved before it is closed: a session whose data cannot be stored stays, or this login would load the older
 			// rows (HH-0503). The player is asked again, and may retry until the save works or the session ends.
+			G_pGame->m_client_list[i]->m_saved_rows.verify_next();
 			if (!local_save_player_data(i))
 			{
 				if (hb::server::login::note_line(hb::server::login::enter_unsaved_lines))
@@ -1398,7 +1399,7 @@ bool LoginServer::save_player_group(const std::vector<CClient*>& clients)
 	if (unsaved.is_down()) return false;
 	for (const CClient* client : clients) unsaved.before_save(client->m_account_name, now);
 
-	const auto write = [&](const CClient* client) {
+	const auto write = [&](CClient* client) {
 		return write_character_rows(db, client) && (!client->m_block_list_dirty || write_block_list(db, client->m_account_name, client->m_blocked_accounts_list));
 	};
 	bool saved = hb::server::db::player_begin(db);
@@ -1407,6 +1408,7 @@ bool LoginServer::save_player_group(const std::vector<CClient*>& clients)
 		saved = false;
 	}
 	saved = saved && hb::server::db::player_commit(db);
+	for (CClient* client : clients) client->m_saved_rows.note_ended(*db);
 	if (!saved) {
 		// The outcome stays in db: the first of the single saves that follow probes for it
 		hb::logger::warn("The save of {} player(s) in one transaction failed and is rolled back", clients.size());
@@ -1655,6 +1657,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	for(int i = 1; i < MaxClients; i++)
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
 			// As in request_enter_game: the session is closed only once its data is stored (HH-0503).
+			game.m_client_list[i]->m_saved_rows.verify_next();
 			if (!g_login->local_save_player_data(i)) {
 				if (note_line(init_unsaved_lines))
 					hb::logger::error<log_channel::security>("Init player refused: char '{}' of account '{}' from {}, the session of char '{}' from {} could not be saved and stays in the game",

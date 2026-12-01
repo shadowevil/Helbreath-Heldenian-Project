@@ -24,6 +24,7 @@
 #include "action/action_state.h"
 #include "entity_stream.h"
 #include "db/player_store.h"
+#include "db/saved_rows.h"
 #include "forced_logout.h"
 using hb::shared::direction::direction;
 using namespace std;
@@ -170,6 +171,7 @@ public:
 	CItem * m_item_in_bank_list[hb::shared::limits::MaxBankItems];
 	std::vector<item_row> m_kept_items;           // stored bag rows that cannot be loaded, saved back as they are (HH-0538)
 	std::vector<bank_item_row> m_kept_bank_items; // the same for the bank
+	hb::server::db::saved_rows m_saved_rows;      // what the database holds of this session's rows (HH-0554)
 	
 	bool  m_is_item_equipped[hb::shared::limits::MaxItems];
 	short m_item_equipment_status[hb::shared::item::DEF_MAXITEMEQUIPPOS];

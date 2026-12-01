@@ -235,12 +235,16 @@ bool insert_character_skill_mastery(hb::server::db::player_db* db, std::string_v
 bool insert_character_skill_ssn(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& values);
 bool insert_account_record(hb::server::db::player_db* db, const account_record& data);
 bool insert_character_record(hb::server::db::player_db* db, const character_record& data);
+// Every writer of the seven tables of character rows (db/saved_rows.h) is in player_store.cpp, and it either takes the
+// session, as the save does, or calls player_db::mark_rows_unknown(): a session remembers what it stored and would
+// not write it again. A session that another one of its character has replaced never saves after that one has loaded.
+
 /// <summary>Saves a character's whole state (character row, items, bank, positions, equips, magic and skill values) in one transaction that rolls back on any failure.</summary>
 /// <tags>character save, snapshot, player db</tags>
-bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client);
-/// <summary>The rows of save_character_snapshot alone, inside the caller's transaction, which the caller rolls back when this returns false.</summary>
+bool save_character_snapshot(hb::server::db::player_db* db, CClient* client);
+/// <summary>The rows of save_character_snapshot alone, inside the caller's transaction, which the caller rolls back when this returns false, and after whose end it calls m_saved_rows.note_ended(). Numbered rows are written only when they changed; the character row always, as exactly one row must be there (HH-0501).</summary>
 /// <tags>character save, snapshot, group save, player db</tags>
-bool write_character_rows(hb::server::db::player_db* db, const CClient* client);
+bool write_character_rows(hb::server::db::player_db* db, CClient* client);
 /// <summary>Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.</summary>
 /// <remarks>Scoped to the owning account because player.db holds every account's characters in one table.</remarks>
 bool delete_character_data(hb::server::db::player_db* db, std::string_view account_name, std::string_view character_name);

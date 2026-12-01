@@ -28,7 +28,7 @@ _Proposal 2, 2026-11-30 (server editor), for d-126, with the review's P1 to P9. 
 
 **1. What is remembered.** `saved_rows`, a member of `CClient`: per table the cells as bound (64-bit), the slot first. A relog, a takeover or a new login starts with none; a parked session keeps its own. *Derived:* about 22 KB with bag and bank at 50; a bank of 2000 is the worst case, about 320 KB, twice that only between `write()` and the commit or failure (P9).
 
-**2. Unknown is the resting state (P1).** `write()` moves the remembered rows out and drops an old pending **before its first statement**. The rows of now are *pending*, tagged with the number of their transaction (`player_db` counts the begins and remembers the last one committed). `note_committed(db)`, called once the COMMIT worked, adopts pending only if its transaction is the last committed one; `note_failed()` frees it. Who forgets either leaves *unknown*: slower, never wrong.
+**2. Unknown is the resting state (P1).** `write()` moves the remembered rows out and drops an old pending **before its first statement**. The rows of now are *pending*, tagged with the number of their transaction (`player_db` counts the begins and remembers the last one committed). `note_ended(db)`, called after the COMMIT or its failure, adopts pending if its transaction is the last committed one and frees it otherwise. Who forgets it leaves *unknown*: slower, never wrong.
 
 **3. Remembered rows are trusted only at the version they were stored at (P3, P4).** Read inside the transaction: `PRAGMA data_version` (changes when another connection commits), the number of our connection, and a count of the other writers of these tables. Any difference: unknown. So a hand edit of an online character, from any connection, is found and overwritten by the next save, as today; the earlier "unsupported" is withdrawn. The other writers (`insert_character_*`, `delete_character_data`) call `player_db::mark_rows_unknown()`; the rule stands in `player_store.h`: every writer of the seven tables is in `player_store.cpp` and takes the session or calls it. A replaced session never saves after the new one has loaded; a group refuses one character twice (C1).
 
@@ -67,6 +67,13 @@ On copies of player.db; a unit driver without `wmain.obj`.
 9. Today's t_db, t_game, t_stop unchanged.
 10. Measure: the table above before and after, groups of 1, 10 and 50; a stop of 1999.
 11. Mutants: each clause above left out, a value missing in the comparison and in the DO UPDATE list, batch boundaries, a forgotten group member.
+
+## Known limits (review of 2026-12-01)
+
+- Any other connection's commit to `player.db`, operator tools included, makes every online session read its rows once at its next save (L4).
+- Follow-up (L2): a failed read in `read_rows` does not set the write outcome, so a read error alone never makes a down state.
+- Follow-up (L3): the "healed" comparison holds the stored order against the order the rows are built in.
+- Follow-up (L5): a login name in other letter case rewrites all seven tables once, with a warning each.
 
 ## Beyond this ticket (proposals, not planned)
 
