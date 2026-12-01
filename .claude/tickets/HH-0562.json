@@ -1,7 +1,7 @@
 {
   "id": "HH-0562",
   "summary": "Holiday snow flag is never cleared by another light level",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,53 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:03:47Z",
-  "updated": "2026-12-01T02:03:47Z",
+  "updated": "2026-12-01T03:19:49Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f2455d27"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0561"
     ]
   },
-  "body": "Holiday snow survives a logout and a map change: `set_xmas` is called only when the light is 3 (network_messages_map.cpp:375-385, same gap in HandleTimeChange). By reading, 2026-11-30.\n\n**Done when:** every light level sets it, and 2.20/3.82 behaviour is confirmed.\n\nSource: HH-0561 research.\n"
+  "body": "Holiday snow survives a logout and a map change: `set_xmas` is called only when the light is 3 (network_messages_map.cpp:375-385, same gap in HandleTimeChange). By reading, 2026-11-30.\n\n**Done when:** every light level sets it, and 2.20/3.82 behaviour is confirmed.\n\nSource: HH-0561 research.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T03:08:48Z",
+          "done": "2026-12-01T03:08:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

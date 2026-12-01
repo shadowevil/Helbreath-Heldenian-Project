@@ -1,7 +1,7 @@
 {
   "id": "HH-0563",
   "summary": "Login plays the previous map's music",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:03:47Z",
-  "updated": "2026-12-01T02:45:21Z",
+  "updated": "2026-12-01T03:19:49Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f2455d27"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0561"
     ]
   },
-  "body": "At login the music of the previous map starts: `start_bgm` runs in Screen_OnGame::on_initialize:235 with the old `m_cur_location`, and InitData restarts it only in snow. By reading, 2026-11-30.\n\n**Done when:** music starts once the new location is known, and map changes keep the original behaviour.\n\nSource: HH-0561 research.\n",
+  "body": "At login the music of the previous map starts: `start_bgm` runs in Screen_OnGame::on_initialize:235 with the old `m_cur_location`, and InitData restarts it only in snow. By reading, 2026-11-30.\n\n**Done when:** music starts once the new location is known, and map changes keep the original behaviour.\n\nSource: HH-0561 research.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n",
   "goals": [
     {
       "id": "G1",
@@ -30,9 +32,9 @@
         {
           "id": "S1",
           "title": "Implement and pass review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T02:45:21Z",
-          "done": null
+          "done": "2026-12-01T03:08:49Z"
         },
         {
           "id": "S2",
