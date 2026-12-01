@@ -1,7 +1,7 @@
 {
   "id": "HH-0468",
   "summary": "A silent client becomes immune after 7 s",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:55Z",
-  "updated": "2026-12-01T12:14:09Z",
+  "updated": "2026-12-01T13:01:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A8: remove the rule. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n",
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A8: remove the rule. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**2026-12-01:** staged (d1e6fa97): 316 checks, 0 failed, 26 of 26 mutants. By design a silent player can be hurt and killed between 7 and 30 s (plan A8, approved). Deploy Server.exe and server.json together: an old `timing.lag_protection_ms` in a config refuses the boot.\n",
   "goals": [
     {
       "id": "G1",
@@ -30,15 +30,15 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T12:14:08Z",
-          "done": null
+          "done": "2026-12-01T13:01:34Z"
         },
         {
           "id": "S2",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T13:01:35Z",
           "done": null
         },
         {
