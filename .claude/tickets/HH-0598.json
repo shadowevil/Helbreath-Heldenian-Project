@@ -1,0 +1,24 @@
+{
+  "id": "HH-0598",
+  "summary": "A spawn with fewer than ten waypoints reads before the waypoint list",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T14:22:53Z",
+  "updated": "2026-12-01T14:22:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0588"
+    ]
+  },
+  "body": "`find_spawn_position` (entity_manager.cpp:370-371) picks one of ten entries with `dice(1, 10) - 1`: with fewer than ten waypoints it reads `m_waypoint_list[-1]` about as often as entries are missing, and it draws x and y from two separate picks. `SeqWaypoint` has the same fault with one waypoint at creation and in `calc_next_waypoint_destination`. By reading (HH-0588 report). No `map_npcs` row has fewer than ten today (measured in the sidecars).\n\n**Done when:** a waypoint index is always a real entry and x and y come from one pick; tested; reviewed.\n\nSource: HH-0588 report, 2026-12-01.\n"
+}

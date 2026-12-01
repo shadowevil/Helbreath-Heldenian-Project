@@ -1,7 +1,7 @@
 {
   "id": "HH-0588",
   "summary": "Dice are uneven on Windows for large ranges (rand() % range)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T07:41:27Z",
-  "updated": "2026-12-01T13:48:07Z",
+  "updated": "2026-12-01T14:22:53Z",
   "links": {
     "commits": [],
     "files": [],
