@@ -10,6 +10,7 @@
 - d-114 A Merien stone raises a manufactured bar or coal to 100% purity (3.82). Before changing upgrades of materials.
 - d-117 Items carry no baked +N: the value is data on the item instance. Before adding or naming an item with +N.
 - d-118 Berserk wands 861 and 862: +25% spell damage on every spell. Before changing a wand's damage.
+- d-122 Dark Mage Magic Staff: one item (732, no W), 714 removed, weapons have no gender. Before adding a gendered weapon.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -52,3 +53,11 @@
 - Quote: "Yes Berserk wands should give +25% spell damage for all spells."
 - Decided: 861 and 862 give +25% on all spells (3.82's halved bonus for some spells is not taken).
 - Recorded in: HH-0540.
+
+## d-122 One Dark Mage Magic Staff
+
+- Date: 2026-11-30.
+- Quote: "I am not sure why Dark Mage Magic Staff has a (W) variant - weapons are not gender specific. We should drop the W, drop the +1 melee on 732 and remove 714".
+- Decided: 732 is "Dark Mage Magic Staff" without its +1 melee bonus; 714 is removed and becomes 732 where a player has one.
+- Added 2026-11-30: "Drop the +1 melee on 738 increase mana save to 30%" (Dark Mage Magic Wand, 28% before).
+- Recorded in: HH-0540, HH-0533.

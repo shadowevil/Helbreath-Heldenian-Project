@@ -1,6 +1,6 @@
-# HH-0505: the block file, the operator and the stop
+# HH-0505: the block file and the operator
 
-_Sections 8, 9 and 11 of `../hh-0505-failed-save.md`._
+_Sections 8 and 9 of `../hh-0505-failed-save.md`. The stop: `stop.md`._
 
 ## 8. The file
 
@@ -51,17 +51,3 @@ _Sections 8, 9 and 11 of `../hh-0505-failed-save.md`._
 All are console only and logged on the security channel. There is no retry command; the timer does it.
 
 **Startup option** `--discard-bad-blocks`: the same as `discard-bad`, once, at that start. Needed because the console can be absent: on Linux it reads stdin through `select`/`read` and `ServerConsole::init` fails when `tcgetattr` does (stdin is not a terminal: a service, a pipe, nohup), and on Windows when there is no console input handle; a server started that way has no commands. `wmain.cpp` already reads an option before anything starts (`--write-config-template`). For the same reason `--accept-unsaved <account>:<time>` does what `unsaved accept` does for one block, at the start; the time is the block's, as the log prints it. Left in a service file, neither may work twice: the start is **refused** when no such block exists (account and time), and when `--discard-bad-blocks` finds nothing unknown. Both options may be given together, and `--accept-unsaved` more than once: `--discard-bad-blocks` runs first, every option is checked before anything is changed, and one that matches nothing refuses the start with nothing changed. So does `--discard-bad-blocks` on a file that cannot be read, and `--accept-unsaved` alone on a damaged file (its removal could not be written). A service that restarts by itself then loops on the refused start, on purpose, until the option is taken out of its file.
-
-## 11. The stop
-
-**Layer A** (scheduled stop, Ctrl-C, window close, the auto-reboot):
-1. If the database is down, one fresh probe. It works: down is cleared and everyone is saved normally. It fails: the blocks of all who are online are written in one batch, with the parked already there, and nothing more is tried in that save pass. A retry that succeeds later (the 20 s countdown) saves the player and removes the block.
-2. Otherwise players are saved one by one. A `database` failure runs the probe. It works: that player's block joins the batch and the loop goes on. It fails: the blocks of that player and of everyone not yet saved are written in one batch, and the loop stops. An own-data failure joins the batch and the loop goes on. The batch is written before the next player's save (the order rule in section 8), and the last one before the databases close.
-3. A block is removed when its player is saved. While the database works, each parked session gets one try too, until 2.5 s after the stop's saves began; the block file is written before those tries and after them.
-4. The stop line reports saved and failed, and names account, character, level and time since the last good save of each blocked account, and whether the block is on disk.
-
-No wait at a scheduled stop: the 20 s final countdown already runs the retry. The auto-reboot keeps the store (to confirm in A: no parked item points at an item config freed by `game.init`).
-
-**Layer B, the timing:** the blocks of *all* online players are written in one batch first, whatever the state, and then cleared as each is saved (in memory, one removal batch at the end), so a kill at any point leaves blocks and not old rows. A deadline is checked between players: 2.5 s of the 4.5 s that Windows gives, the rest for closing. One more try only if time remains. Layer A looks at its deadline only between retries, so one that starts late into a fresh lock can pass 4.5 s (only removals are lost): B bounds it.
-
-**What A leaves to B:** a kill during slow but successful saves, with no failure yet, leaves the unsaved players unblocked, as today.

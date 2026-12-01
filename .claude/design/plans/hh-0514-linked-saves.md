@@ -51,6 +51,8 @@ _Proposal 1, 2026-11-30 (server editor). By reading unless marked. Nothing is ed
 
 **Why not simpler.** *Save both at the trade only:* the ground stays open. *Block at the first failed save (the ticket's idea):* decision 2; it does nothing for HH-0514. *Refuse transfers with a session whose save failed:* reaches honest play.
 
+**For C, from A/B:** eight points and the stop, `hh-0514-linked-saves/from-a-b.md`; read before coding or reviewing C2 or C3.
+
 ## Layers and files
 
 | Layer | What | Files |

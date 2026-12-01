@@ -40,4 +40,12 @@ _The Coordinator runs the server, on a copy of player.db; agents run clients. Fa
 28. The block file fails (read-only, full) while saves of other accounts go on: the failure is logged, the saves continue, the batch is retried every 5 s and not per save, and the stop log names the accounts that are not on disk.
 
 **Layer B**
-29. Window close with 50 online on a slow disk and no failure: everyone is saved or blocked.
+29. A kill after the block batch, after the k-th commit, around a removal batch and at the end: after the restart each player is saved or blocked, never old and unblocked; blocked with good rows are at most those of the last 100 ms.
+30. Deadline passed before the first save, in the middle, during the retries, appearing in mid-loop; none: everyone saved, however long.
+31. A lock at the start and at player 10, released in between, with the event's lock wait; the whole stop measured.
+32. One bad row among 20; all bad; down at the start and back at the probe.
+33. The block file read-only, damaged, missing at the stop: the saves go on, the log names those not on disk. An online account blocked for another character (a put-back file) keeps that block.
+34. B5: block, save, fail again: the time is the save's.
+35. Measured with 50, 500 and 1999 players, Debug and Release: batch, saves, removals, the pool's stop, the close of the databases.
+36. With clients: window close, logoff, Ctrl-C and then close; Linux SIGTERM and kill -9.
+37. Mutants: the batch after the first save, a removal before its commit, the deadline ignored, a deadline for Ctrl-C, the lock wait not lowered, B5 reverted.

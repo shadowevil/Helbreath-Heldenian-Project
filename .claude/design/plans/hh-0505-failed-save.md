@@ -2,7 +2,8 @@
 
 _Proposal 4, 2026-11-30 (server editor), after three design reviews. Everything is by reading unless marked._
 
-- `hh-0505-failed-save/block-file.md` - the file that carries the blocks across a restart, the console, the startup option, the stop; read before coding or reviewing section 8, 9 or 11.
+- `hh-0505-failed-save/block-file.md` - the file that carries the blocks across a restart, the console, the startup option; read before coding or reviewing section 8 or 9.
+- `hh-0505-failed-save/stop.md` - the stop and all of Layer B; read before coding or reviewing section 11.
 - `hh-0505-failed-save/tests.md` - the tests; read before testing a layer.
 
 ## Today
@@ -44,7 +45,7 @@ _Proposal 4, 2026-11-30 (server editor), after three design reviews. Everything 
 **7. No count of sessions closes entry.** For a disk that is nearly full and lets the probe pass, storage failures of *consecutive* saves from *different* accounts are counted, each account once until it saves. At 5, entry closes. Any committed save resets the count and opens it. It also opens 60 s after the last account was newly counted, so bad accounts that stay bad cannot hold it shut with nobody else online. On reopening the count goes to zero and the list of counted accounts is kept: only accounts not on it can close entry again. An account leaves the list when a save of it commits, and when its block is accepted (section 9). A crowd of bad sessions cannot keep the count while one honest player saves. 200 parked is only a log threshold (an error line every minute).
 - Bounds: nothing is dropped. Parked sessions are at most those online when the database went down, plus one per account with a failure of its own. Size of one: measured in layer A.
 
-**8. The file**, **9. the operator**, **11. the stop:** `hh-0505-failed-save/block-file.md`. In short: each block is written twice in different regions, flushed between; either copy means blocked; a batch of a tick or a stop is one write per copy, on disk before another account's save commits; both copies bad means nobody is admitted until an operator says so.
+**8. The file**, **9. the operator:** `hh-0505-failed-save/block-file.md`; **11. the stop:** `hh-0505-failed-save/stop.md`. In short: each block is written twice in different regions, flushed between; either copy means blocked; a batch of a tick or a stop is one write per copy, on disk before another account's save commits; both copies bad means nobody is admitted until an operator says so.
 
 **10. Config clamps** run after `apply_server_config`, so refusing them would leave the limits live and the rows unclamped. The clamp becomes a function of a `CClient&` that never sends (the online caller sends afterwards through its index) and is applied to the parked too. The SQL clamps cover the accounts blocked from the file. No reload is refused.
 
@@ -58,6 +59,6 @@ _Proposal 4, 2026-11-30 (server editor), after three design reviews. Everything 
 
 - **Layer 0:** `db/player_store.cpp`, `login_server.cpp/.h`.
 - **Layer A:** new `unsaved_sessions.*`, `unsaved_file.*`, `unsaved_retry.*`, `db/player_health.*`, `cmd_unsaved.*` with CMakeLists.txt and both vcxproj files; `db/player_database.*` (error type, codes), `db/database_set.cpp` (timeout), `db/player_store.*`, `login_server.*`, `game.cpp/.h`, `player_persistence.*`, `game_timer.cpp`, `wmain.cpp`, `server_config.cpp`, both save-all commands, `cmd_shutdown.cpp`, the console command list, `build_tools/deploy.py`.
-- **Layer B:** `wmain.cpp`, `player_persistence.*`, `unsaved_*`.
+- **Layer B:** `wmain.cpp`, `player_persistence.*`, `unsaved_*`, `db/player_database.*`.
 
 Order: 0, A (file and set, then the save result and down, then park and gates), B. Each is reviewed.
