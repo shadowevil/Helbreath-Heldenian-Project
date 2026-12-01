@@ -1,6 +1,6 @@
 {
   "id": "HH-0572",
-  "summary": "C:/Program Files/Git/event heldenian start 2 starts type 1",
+  "summary": "GM command /event heldenian start 2 starts type 1",
   "status": "open",
   "severity": "low",
   "owner_area": "server",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:54:32Z",
-  "updated": "2026-12-01T04:54:32Z",
+  "updated": "2026-12-01T04:54:42Z",
   "links": {
     "commits": [],
     "files": [],
