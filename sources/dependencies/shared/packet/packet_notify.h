@@ -461,7 +461,9 @@ namespace net {
 		int16_t range;
 		char reward_name[hb::shared::limits::ItemNameLen];
 		char target_name[hb::shared::limits::NpcNameLen];
+		char text_key[64];
 	};
+	static_assert(sizeof(PacketNotifyNpcTalk) == 151);
 
 	struct HB_PACKED PacketNotifyMapStatusEntry {
 		uint8_t type;

@@ -4,15 +4,19 @@
 #include "game.h"
 #include "item.h"
 #include "item_manager.h"
+#include "entity/owner_type.h"
 #include "packet/shared_packets.h"
 #include "time_utils.h"
 #include "wire_text.h"
 #include "db/text_copy.h"
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <utility>
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -22,6 +26,44 @@ namespace hb::server::notify_sender
 {
 
 using hb::server::db::copy_text;
+
+constexpr std::array<std::pair<int, std::string_view>, 25> npc_talk_keys{{
+	{ 1, "quest.talk.monster_hunt" },
+	{ 7, "quest.talk.scout" },
+	{ hb::shared::owner::Slime, "quest.talk.rear_invasion" },
+	{ 101, "quest.talk.unfinished" },
+	{ 102, "quest.talk.foreign_citizen" },
+	{ 103, "quest.talk.criminal" },
+	{ 104, "quest.talk.none_available" },
+
+	{ 131, "npc.guildhall_officer.talk" },
+	{ 132, "npc.shop_keeper.talk" },
+	{ 133, "npc.blacksmith.talk" },
+	{ 134, "npc.cityhall_officer.talk" },
+	{ 135, "npc.warehouse_keeper.talk" },
+	{ 136, "npc.sorcerer.talk" },
+	{ 130 + hb::shared::owner::Guard, "npc.guard.talk" },
+	{ 130 + hb::shared::owner::Unicorn, "npc.unicorn.talk" },
+	{ 130 + hb::shared::owner::McGaffin, "npc.mcgaffin.talk" },
+	{ 130 + hb::shared::owner::Perry, "npc.perry.talk" },
+	{ 130 + hb::shared::owner::Devlin, "npc.devlin.talk" },
+	{ 200, "npc.guard.talk_aresden_to_citizen" },
+	{ 201, "npc.guard.talk_elvine_to_aresden" },
+	{ 202, "npc.guard.talk_aresden_to_elvine" },
+	{ 203, "npc.guard.talk_elvine_to_citizen" },
+	{ 204, "npc.guard.talk_aresden_to_traveller" },
+	{ 205, "npc.guard.talk_elvine_to_traveller" },
+	{ 206, "npc.guard.talk_default_to_traveller" },
+}};
+
+/// <summary>Selects the cached text for an NPC greeting or quest response.</summary>
+static std::string npc_talk_key(int talk_code)
+{
+	const auto found = std::ranges::find(npc_talk_keys, talk_code, &std::pair<int, std::string_view>::first);
+	if (found != npc_talk_keys.end())
+		return std::string(found->second);
+	return "npc_talk." + std::to_string(talk_code);
+}
 
 /// <summary>Writes a notify's text argument into a packet field: the text up to its terminator, always terminated, the rest zero; nullptr writes an empty field.</summary>
 /// <tags>notify, text, wire field, security</tags>
@@ -1185,6 +1227,7 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 		pkt.range = static_cast<int16_t>(v9);
 		write_notify_text(pkt.reward_name, string);
 		write_notify_text(pkt.target_name, string2);
+		copy_text(pkt.text_key, npc_talk_key(pkt.type));
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;

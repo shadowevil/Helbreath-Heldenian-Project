@@ -801,3 +801,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 Moved the offline game-art tools off the old loose sprites folder. Map rendering and previews now use staged asset atlases while preserving existing structure shadows.
 
 Moved Crusade, Help and loading-screen text into the client localization catalog. Server news opens without a loose text file, and the client deploy no longer copies the legacy contents and sprite folders.
+
+NPC dialogue now uses keys selected by the server and resolved from the client's login cache.

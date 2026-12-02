@@ -3,7 +3,6 @@
 #include "game.h"
 #include "panel_kit.h"
 #include "game_fonts.h"
-#include "entity/owner_type.h"
 #include "server_text.h"
 #include "text_lib_ext.h"
 #include "input.h"
@@ -12,12 +11,9 @@
 #include "screen_on_game.h"
 #include "audio_manager.h"
 #include <algorithm>
-#include <array>
 #include <cstddef>
-#include <format>
 #include <string>
 #include <string_view>
-#include <utility>
 
 
 
@@ -172,58 +168,19 @@ PressResult DialogBox_NpcTalk::on_press()
 
 bool DialogBox_NpcTalk::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
-	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);
 	m_scroll_view = 0;
-	m_text_line_count = load_talk_text(static_cast<int>(v1));
+	m_text_line_count = load_talk_text(string);
 	m_dialog_id = static_cast<int>(v1) + 20;
 	return true;
 }
 
-/// <summary>The server localization key of each NPC talk code: the code the server's NpcTalk carries (quest
-/// offers 1-100, quest answers 101-104, an NPC's own talk 130 + its talk code, guard greetings 200-206), and the
-/// codes the client opens the talk with itself (quest prize 114 and 124, the magic shop's 480).</summary>
-/// <tags>npc talk, quest, localization, server text</tags>
-static constexpr std::array<std::pair<int, std::string_view>, 28> npc_talk_keys{ {
-	{ 1, "quest.talk.monster_hunt" },
-	{ 7, "quest.talk.scout" },
-	{ hb::shared::owner::Slime, "quest.talk.rear_invasion" },
-	{ 101, "quest.talk.unfinished" },
-	{ 102, "quest.talk.foreign_citizen" },
-	{ 103, "quest.talk.criminal" },
-	{ 104, "quest.talk.none_available" },
-	{ 114, "quest.talk.completed" },
-	{ 124, "quest.talk.overburdened" },
-	{ 131, "npc.guildhall_officer.talk" },
-	{ 132, "npc.shop_keeper.talk" },
-	{ 133, "npc.blacksmith.talk" },
-	{ 134, "npc.cityhall_officer.talk" },
-	{ 135, "npc.warehouse_keeper.talk" },
-	{ 136, "npc.sorcerer.talk" },
-	{ 130 + hb::shared::owner::Guard, "npc.guard.talk" },
-	{ 130 + hb::shared::owner::Unicorn, "npc.unicorn.talk" },
-	{ 130 + hb::shared::owner::McGaffin, "npc.mcgaffin.talk" },
-	{ 130 + hb::shared::owner::Perry, "npc.perry.talk" },
-	{ 130 + hb::shared::owner::Devlin, "npc.devlin.talk" },
-	{ 200, "npc.guard.talk_aresden_to_citizen" },
-	{ 201, "npc.guard.talk_elvine_to_aresden" },
-	{ 202, "npc.guard.talk_aresden_to_elvine" },
-	{ 203, "npc.guard.talk_elvine_to_citizen" },
-	{ 204, "npc.guard.talk_aresden_to_traveller" },
-	{ 205, "npc.guard.talk_elvine_to_traveller" },
-	{ 206, "npc.guard.talk_default_to_traveller" },
-	{ 480, "npc.magic_tower.talk" },
-} };
-
-int DialogBox_NpcTalk::load_talk_text(int code)
+int DialogBox_NpcTalk::load_talk_text(std::string_view key)
 {
 	auto& lines = m_game->on_game()->m_msg_text_list2;
 	for (std::string& line : lines) line.clear();
 
-	const auto found = std::ranges::find(npc_talk_keys, code, &std::pair<int, std::string_view>::first);
-	const std::string text = found != npc_talk_keys.end()
-		? hb::client::server_text::text(found->second)
-		: std::format("npc_talk.{}", code);   // no key for the code: shown as one, as a missing key is
+	const std::string text = hb::client::server_text::text(key);
 
 	// One row per non-empty line of the text, as the contents files were read
 	int count = 0;

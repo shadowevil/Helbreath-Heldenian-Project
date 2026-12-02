@@ -230,7 +230,7 @@ bool DialogBox_MagicShop::on_enable(int type, int64_t v1, int v2, std::string_vi
 {
 	if (is_enabled()) return true;
 	if (player().m_skill_mastery[4] == 0) {
-		enable_dialog_box(DialogBoxId::NpcTalk, 0, 480, 0);
+		enable_dialog_box(DialogBoxId::NpcTalk, 0, 480, 0, "npc.magic_tower.talk");
 		return false;
 	}
 	m_mode = 0;

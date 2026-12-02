@@ -56,7 +56,8 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 	const short npc_type = pkt->type;
 	const std::string_view target_name = hb::client::read_fixed_text(pkt->target_name).substr(0, 20);
 
-	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, pkt->response, npc_type, 0);
+	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, pkt->response, npc_type, 0,
+		hb::client::read_fixed_text(pkt->text_key));
 	if (npc_type < 1 || npc_type > 100) return;
 
 	// A quest offer: after the giver's words, the quest's details and the question, each a line of the talk text

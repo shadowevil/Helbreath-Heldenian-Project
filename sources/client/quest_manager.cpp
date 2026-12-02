@@ -65,7 +65,7 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 		m_game->on_game()->m_quest.range = 0;
 		m_game->on_game()->m_quest.current_count = 0;
 		m_game->on_game()->m_quest.is_quest_completed = false;
-		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 110, 0);
+		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 110, 0, "quest.talk.completed");
 		int index = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcTalk>(DialogBoxId::NpcTalk)->m_text_line_count;
 		if (index < 0 || index + 3 >= game_limits::max_text_dlg_lines) return;
 
@@ -95,7 +95,7 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 		add_line({});
 		add_line(contribution_line);
 	}
-	else m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 120, 0);
+	else m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 120, 0, "quest.talk.overburdened");
 }
 
 void quest_manager::handle_quest_completed(char* data, uint32_t msg_size)
