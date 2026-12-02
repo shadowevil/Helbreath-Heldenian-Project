@@ -111,6 +111,34 @@ struct ink_box
     float bottom = 0.0f;
 };
 
+/// <summary>An engraved look inside a run's glyphs: the edge whose outside lies down and right is lit toward white,
+/// the edge whose outside lies up and left is darkened. Nothing is drawn outside the glyphs.</summary>
+/// <tags>text bevel, engraved label, inner highlight</tags>
+/// <remarks>A pixel of coverage A gets light * (1 - A(x + offset, y + offset)) of white and is darkened by
+/// dark * (1 - A(x - offset, y - offset)), the neighbours sampled bilinearly (the old main menu labels: 0.425 and 0.452
+/// at 1 px, HH-0609).</remarks>
+struct text_bevel
+{
+    float light = 0.0f;    // 0..1
+    float dark = 0.0f;     // 0..1
+    float offset = 1.0f;   // texture px
+    float embolden = 0.0f; // a fake bold, applied before the bevel: texture px each glyph's coverage is smeared to the
+                           // right (the texture grows by that much on the right; add it to the run's tracking)
+    bool enabled() const { return light > 0.0f || dark > 0.0f; }
+};
+
+/// <summary>The two textures of a bevelled run. face: the shaded glyphs, (1 - darkening) * (1 - lighting) grey with
+/// the coverage as alpha, to be tinted with the face colour and alpha-blended. light: white with coverage * lighting as
+/// alpha, to be added on top. Together they give face * shade + white * lighting over the backdrop for any tint.</summary>
+namespace bevel_layer
+{
+    enum type
+    {
+        face,
+        light
+    };
+}
+
 /// <summary>The text renderer behind text_lib.</summary>
 /// <tags>text renderer, NUL contract</tags>
 /// <remarks>Every text parameter here, in IRenderer and in IBitmapFont is drawn whole: a NUL in it is not an end (text_lib cuts its
@@ -240,6 +268,16 @@ public:
                                                     const hb::shared::render::Color& color, int dilate, float blur)
     {
         (void)text; (void)run; (void)color; (void)dilate; (void)blur;
+        return nullptr;
+    }
+    /// <summary>One layer of a bevelled run (see bevel_layer and text_bevel): the same size and placement as a bake_run of
+    /// the run at pad. text is UTF-8, as for bake_run. nullptr when the face or text is unusable; the caller owns the
+    /// texture.</summary>
+    /// <tags>text bevel, engraved label, text baking</tags>
+    virtual hb::shared::render::ITexture* bake_bevel(std::string_view text, const text_run& run, const text_bevel& bevel,
+                                                     bevel_layer::type layer, int pad = 2)
+    {
+        (void)text; (void)run; (void)bevel; (void)layer; (void)pad;
         return nullptr;
     }
     static int glow_pad(int dilate, float blur)

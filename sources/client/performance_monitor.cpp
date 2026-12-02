@@ -91,17 +91,50 @@ double FrameTiming::s_stageTimeMS[FrameTiming::STAGE_COUNT] = { 0 };
 double FrameTiming::s_stageAccumMS[FrameTiming::STAGE_COUNT] = { 0 };
 double FrameTiming::s_stageAvgMS[FrameTiming::STAGE_COUNT] = { 0 };
 
+hb::shared::render::IRenderer* FrameTiming::s_draw_source = nullptr;
+FrameTiming::draw_count FrameTiming::s_stageDrawStart[FrameTiming::STAGE_COUNT];
+FrameTiming::draw_count FrameTiming::s_stageDraws[FrameTiming::STAGE_COUNT];
+FrameTiming::draw_count FrameTiming::s_stageDrawAccum[FrameTiming::STAGE_COUNT];
+double FrameTiming::s_stageAvgDraws[FrameTiming::STAGE_COUNT] = { 0 };
+double FrameTiming::s_stageAvgSwitches[FrameTiming::STAGE_COUNT] = { 0 };
+FrameTiming::TimePoint FrameTiming::s_excludedStart;
+FrameTiming::draw_count FrameTiming::s_excludedDrawStart;
+double FrameTiming::s_excludedMS = 0.0;
+FrameTiming::draw_count FrameTiming::s_excludedDraws;
+
+void FrameTiming::clear_stages()
+{
+	s_profileFrameCount = 0;
+	std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
+	std::fill(s_stageAccumMS, s_stageAccumMS + STAGE_COUNT, 0.0);
+	std::fill(s_stageAvgMS, s_stageAvgMS + STAGE_COUNT, 0.0);
+	std::fill(s_stageDraws, s_stageDraws + STAGE_COUNT, draw_count{});
+	std::fill(s_stageDrawAccum, s_stageDrawAccum + STAGE_COUNT, draw_count{});
+	std::fill(s_stageAvgDraws, s_stageAvgDraws + STAGE_COUNT, 0.0);
+	std::fill(s_stageAvgSwitches, s_stageAvgSwitches + STAGE_COUNT, 0.0);
+}
+
 void FrameTiming::initialize()
 {
 	s_lastFrame = Clock::now();
 	s_deltaTime = 0.0;
 	s_accumulator = 0.0;
-	s_profileFrameCount = 0;
-
 	s_profilingEnabled = false;
-	std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
-	std::fill(s_stageAccumMS, s_stageAccumMS + STAGE_COUNT, 0.0);
-	std::fill(s_stageAvgMS, s_stageAvgMS + STAGE_COUNT, 0.0);
+	clear_stages();
+}
+
+void FrameTiming::set_draw_source(hb::shared::render::IRenderer* renderer)
+{
+	s_draw_source = renderer;
+}
+
+FrameTiming::draw_count FrameTiming::read_draws()
+{
+	if (!s_draw_source)
+		return {};
+	s_draw_source->flush_ui_batch();
+	const hb::shared::render::draw_stats stats = s_draw_source->get_draw_stats();
+	return {stats.draws, stats.texture_switches};
 }
 
 void FrameTiming::begin_frame()
@@ -116,8 +149,29 @@ void FrameTiming::begin_frame()
 	if (s_profilingEnabled)
 	{
 		std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
+		std::fill(s_stageDraws, s_stageDraws + STAGE_COUNT, draw_count{});
+		s_excludedMS = 0.0;
+		s_excludedDraws = {};
 		begin_profile(ProfileStage::FrameTotal);
 	}
+}
+
+void FrameTiming::begin_excluded()
+{
+	if (!s_profilingEnabled)
+		return;
+	s_excludedDrawStart = read_draws();   // the game's queued quads stay counted
+	s_excludedStart = Clock::now();
+}
+
+void FrameTiming::end_excluded()
+{
+	if (!s_profilingEnabled)
+		return;
+	const draw_count drawn = read_draws();   // the span's own queued quads go with it
+	s_excludedMS += std::chrono::duration<double, std::milli>(Clock::now() - s_excludedStart).count();
+	s_excludedDraws.draws += drawn.draws - s_excludedDrawStart.draws;
+	s_excludedDraws.switches += drawn.switches - s_excludedDrawStart.switches;
 }
 
 void FrameTiming::end_frame(bool rendered)
@@ -126,10 +180,16 @@ void FrameTiming::end_frame(bool rendered)
 	if (s_profilingEnabled && rendered)
 	{
 		end_profile(ProfileStage::FrameTotal);
+		const int total = static_cast<int>(ProfileStage::FrameTotal);
+		s_stageTimeMS[total] = (std::max)(0.0, s_stageTimeMS[total] - s_excludedMS);
+		s_stageDraws[total].draws -= (std::min)(s_excludedDraws.draws, s_stageDraws[total].draws);
+		s_stageDraws[total].switches -= (std::min)(s_excludedDraws.switches, s_stageDraws[total].switches);
 
 		for (int i = 0; i < STAGE_COUNT; i++)
 		{
 			s_stageAccumMS[i] += s_stageTimeMS[i];
+			s_stageDrawAccum[i].draws += s_stageDraws[i].draws;
+			s_stageDrawAccum[i].switches += s_stageDraws[i].switches;
 		}
 		s_profileFrameCount++;
 	}
@@ -151,6 +211,9 @@ void FrameTiming::end_frame(bool rendered)
 			{
 				s_stageAvgMS[i] = s_stageAccumMS[i] / s_profileFrameCount;
 				s_stageAccumMS[i] = 0.0;
+				s_stageAvgDraws[i] = static_cast<double>(s_stageDrawAccum[i].draws) / s_profileFrameCount;
+				s_stageAvgSwitches[i] = static_cast<double>(s_stageDrawAccum[i].switches) / s_profileFrameCount;
+				s_stageDrawAccum[i] = {};
 			}
 			s_profileFrameCount = 0;
 		}
@@ -170,12 +233,7 @@ double FrameTiming::get_delta_time_ms()
 void FrameTiming::set_profiling_enabled(bool enabled)
 {
 	if (enabled && !s_profilingEnabled)
-	{
-		s_profileFrameCount = 0;
-		std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
-		std::fill(s_stageAccumMS, s_stageAccumMS + STAGE_COUNT, 0.0);
-		std::fill(s_stageAvgMS, s_stageAvgMS + STAGE_COUNT, 0.0);
-	}
+		clear_stages();
 	s_profilingEnabled = enabled;
 }
 
@@ -190,6 +248,7 @@ void FrameTiming::begin_profile(ProfileStage stage)
 	int idx = static_cast<int>(stage);
 	if (idx >= 0 && idx < STAGE_COUNT)
 	{
+		s_stageDrawStart[idx] = read_draws();
 		s_stageStart[idx] = Clock::now();
 	}
 }
@@ -200,10 +259,25 @@ void FrameTiming::end_profile(ProfileStage stage)
 	int idx = static_cast<int>(stage);
 	if (idx >= 0 && idx < STAGE_COUNT)
 	{
+		const draw_count drawn = read_draws();   // the flush it makes is the stage's own work, so it is timed
 		auto now = Clock::now();
 		auto elapsed = std::chrono::duration<double, std::milli>(now - s_stageStart[idx]);
 		s_stageTimeMS[idx] += elapsed.count();  // += allows nested/multiple calls
+		s_stageDraws[idx].draws += drawn.draws - s_stageDrawStart[idx].draws;
+		s_stageDraws[idx].switches += drawn.switches - s_stageDrawStart[idx].switches;
 	}
+}
+
+double FrameTiming::get_profile_avg_draws(ProfileStage stage)
+{
+	const int idx = static_cast<int>(stage);
+	return idx >= 0 && idx < STAGE_COUNT ? s_stageAvgDraws[idx] : 0.0;
+}
+
+double FrameTiming::get_profile_avg_switches(ProfileStage stage)
+{
+	const int idx = static_cast<int>(stage);
+	return idx >= 0 && idx < STAGE_COUNT ? s_stageAvgSwitches[idx] : 0.0;
 }
 
 double FrameTiming::get_profile_time_ms(ProfileStage stage)
@@ -276,6 +350,14 @@ void performance_monitor::update_history()
 }
 
 void performance_monitor::render(hb::shared::render::IRenderer* renderer, int latency_ms)
+{
+	// The overlay measures the game, never itself (HH-0618 G4)
+	FrameTiming::begin_excluded();
+	draw_overlay(renderer, latency_ms);
+	FrameTiming::end_excluded();
+}
+
+void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, int latency_ms)
 {
 	auto& config = config_manager::get();
 	bool show_fps = config.is_show_fps_enabled();
@@ -374,14 +456,8 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		bool in_panel = false;
 		if (was_hover)
 		{
-			int bc = static_cast<int>(ProfileStage::COUNT) - 1;
-			int pw = graph_width + panel_padding * 2;
-			int ph = panel_padding + graph_height + 8
-			       + bc * panel_line_height + 4 + panel_line_height + panel_padding;
-			const int ppx = edges.clamp_x(fi.x - 4, pw);
-
-			in_panel = hb::shared::input::point_in_rect(
-				mx, my, ppx, bar_height, pw, ph);
+			const int ppx = edges.clamp_x(fi.x - 4, panel_width);
+			in_panel = hb::shared::input::point_in_rect(mx, my, ppx, bar_height, panel_width, panel_height);
 		}
 
 		m_hover_active = in_trigger || in_panel;
@@ -427,21 +503,15 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 		{255, 100, 100},   // Flip
 	};
 
-	int breakdown_count = static_cast<int>(ProfileStage::COUNT) - 1; // exclude FrameTotal
-
 	int py = bar_height;
-	int pw = graph_width + panel_padding * 2;
-	int ph = panel_padding + graph_height + 8
-	       + breakdown_count * panel_line_height
-	       + 4 + panel_line_height + panel_padding;
 
 	// Clamp to the window (the same rule as the hover test)
-	const int px = hb::client::ui_edges().clamp_x(anchor_x, pw);
+	const int px = hb::client::ui_edges().clamp_x(anchor_x, panel_width);
 
-	renderer->draw_rect_filled(px, py, pw, ph,
+	renderer->draw_rect_filled(px, py, panel_width, panel_height,
 	                           hb::shared::render::Color(0, 0, 0, 210));
 
-	renderer->draw_rect_filled(px, py, pw, 1,
+	renderer->draw_rect_filled(px, py, panel_width, 1,
 	                           hb::shared::render::Color(255, 255, 255, 25));
 
 	int gx = px + panel_padding;
@@ -525,36 +595,55 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	int tx = px + panel_padding;
 	int ty = gy + graph_height + 8;
 
-	int value_col = tx + 100;
+	// Columns: time, draw calls, texture switches (per drawn frame, averaged over about a second)
+	const int ms_col = tx + 90;
+	const int draws_col = tx + 160;
+	const int switches_col = tx + 215;
+	const hb::shared::render::Color header_color{150, 150, 160};
+	draw_status_text(ms_col, ty, "ms", header_color, true, font_size);
+	draw_status_text(draws_col, ty, "draws", header_color, true, font_size);
+	draw_status_text(switches_col, ty, "tex sw", header_color, true, font_size);
+	ty += panel_line_height;
 
-	for (int i = 0; i < breakdown_count; i++)
+	const auto draw_row = [&](std::string_view name, const hb::shared::render::Color& name_color, double ms, double draws,
+		double switches, const hb::shared::render::Color& value_color)
 	{
-		ProfileStage stage = static_cast<ProfileStage>(i);
-		double avg_ms = FrameTiming::get_profile_avg_time_ms(stage);
-
-		renderer->draw_rect_filled(tx, ty + 2, 8, 8, stage_colors[i]);
-
-		draw_status_text(tx + 12, ty, FrameTiming::get_stage_name(stage), stage_colors[i], true, font_size);
-
-		int whole = static_cast<int>(avg_ms);
-		int frac = static_cast<int>((avg_ms - whole) * 100);
-		std::string value = std::format("{}.{:02}ms", whole, frac);
-
-		draw_status_text(value_col, ty, value.c_str(), text_color, true, font_size);
-
+		draw_status_text(tx + 12, ty, name, name_color, true, font_size);
+		draw_status_text(ms_col, ty, std::format("{:.2f}", ms), value_color, true, font_size);
+		draw_status_text(draws_col, ty, std::format("{}", std::lround(draws)), value_color, true, font_size);
+		draw_status_text(switches_col, ty, std::format("{}", std::lround(switches)), value_color, true, font_size);
 		ty += panel_line_height;
+	};
+
+	double staged_draws = 0.0, staged_switches = 0.0;
+	for (int i = 0; i < breakdown_rows; i++)
+	{
+		const ProfileStage stage = static_cast<ProfileStage>(i);
+		const double draws = FrameTiming::get_profile_avg_draws(stage);
+		const double switches = FrameTiming::get_profile_avg_switches(stage);
+		staged_draws += draws;
+		staged_switches += switches;
+		renderer->draw_rect_filled(tx, ty + 2, 8, 8, stage_colors[i]);
+		draw_row(FrameTiming::get_stage_name(stage), stage_colors[i], FrameTiming::get_profile_avg_time_ms(stage), draws,
+			switches, text_color);
 	}
+
+	// Draws outside every stage (the cursor, fades, screens without stages; never this overlay): the total less the stages' sum
+	const double total_draws = FrameTiming::get_profile_avg_draws(ProfileStage::FrameTotal);
+	const double total_switches = FrameTiming::get_profile_avg_switches(ProfileStage::FrameTotal);
+	const hb::shared::render::Color other_color{160, 160, 160};
+	draw_status_text(tx + 12, ty, "Other", other_color, true, font_size);
+	draw_status_text(draws_col, ty, std::format("{}", std::lround((std::max)(0.0, total_draws - staged_draws))), text_color,
+		true, font_size);
+	draw_status_text(switches_col, ty, std::format("{}", std::lround((std::max)(0.0, total_switches - staged_switches))),
+		text_color, true, font_size);
+	ty += panel_line_height;
 
 	renderer->draw_rect_filled(tx, ty, graph_width, 1,
 	                           hb::shared::render::Color(255, 255, 255, 30));
 	ty += 4;
 
-	double total = FrameTiming::get_profile_avg_time_ms(ProfileStage::FrameTotal);
-	int tw = static_cast<int>(total);
-	int tf = static_cast<int>((total - tw) * 100);
-	std::string total_text = std::format("{}.{:02}ms", tw, tf);
-
 	const hb::shared::render::Color total_color{255, 255, 200};
-	draw_status_text(tx + 12, ty, "Total", total_color, true, font_size);
-	draw_status_text(value_col, ty, total_text.c_str(), total_color, true, font_size);
+	draw_row("Total", total_color, FrameTiming::get_profile_avg_time_ms(ProfileStage::FrameTotal), total_draws,
+		total_switches, total_color);
 }

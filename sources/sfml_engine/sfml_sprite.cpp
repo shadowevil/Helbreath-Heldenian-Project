@@ -61,11 +61,12 @@ public:
     /// <tags>sprite smoothing, ui smoothing, quad draw</tags>
     void draw(sf::RenderTarget& target, const sf::Sprite& sprite, sf::RenderStates states) const
     {
-        if (m_renderer)
-            m_renderer->note_sprite_draw();
         if (!m_active)
         {
-            target.draw(sprite, states);
+            if (m_renderer)
+                m_renderer->submit(target, sprite, &sprite.getTexture(), states);
+            else
+                target.draw(sprite, states);
             return;
         }
         const sf::IntRect rect = sprite.getTextureRect();
@@ -82,7 +83,7 @@ public:
         states.texture = &m_texture;
         if (states.shader == nullptr && states.blendMode == sf::BlendAlpha)
             states.shader = m_renderer->ui_aa_shader(m_texture);
-        target.draw(quad, 4, sf::PrimitiveType::TriangleStrip, states);
+        m_renderer->submit(target, quad, 4, sf::PrimitiveType::TriangleStrip, states);
     }
 
     scoped_ui_smoothing(const scoped_ui_smoothing&) = delete;
@@ -344,9 +345,10 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         states.transform = transform;
         states.blendMode = sf::BlendAlpha;
 
-        target->draw(sprite, states);
         if (m_renderer)
-            m_renderer->note_sprite_draw();
+            m_renderer->submit(*target, sprite, &sprite.getTexture(), states);
+        else
+            target->draw(sprite, states);
 
         m_boundRect.left = drawX;
         m_boundRect.top = static_cast<int>(baseY - shadowHeight);

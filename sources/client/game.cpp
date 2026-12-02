@@ -256,6 +256,7 @@ bool CGame::on_start()
 		config_manager::get().is_background_fps_throttle_enabled() ? 5 : 0);
 
 #ifdef _DEBUG
+	FrameTiming::set_draw_source(m_Renderer);
 	FrameTiming::set_profiling_enabled(true);
 #endif
 
@@ -322,6 +323,7 @@ void CGame::on_uninitialize()
 	hb::shared::sprite::Sprites::set_factory(nullptr);
 	m_sprite_factory.reset();
 
+	FrameTiming::set_draw_source(nullptr);
 	hb::shared::render::Renderer::Destroy();
 	m_Renderer = nullptr;
 }

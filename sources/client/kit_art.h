@@ -92,11 +92,23 @@ namespace hb::client
 			int w = 0, h = 0;   // units
 		};
 
+		/// <summary>A shared texture the bakes are packed into on shelves (HH-0618), so a dialog's pieces draw from one
+		/// texture and the renderer batches them into a few draw calls. A bake larger than a page gets a page of its own.</summary>
+		/// <tags>atlas page, shelf packing, ui batch</tags>
+		struct page
+		{
+			std::unique_ptr<hb::shared::render::ITexture> texture;
+			int width = 0, height = 0;
+			int shelf_y = 0, shelf_h = 0, cursor_x = 0;   // the open shelf
+			std::size_t bytes = 0;
+			std::chrono::steady_clock::time_point used{};   // the latest draw of any bake on it
+		};
+
 		struct baked
 		{
-			std::unique_ptr<hb::shared::render::ITexture> texture;   // null: the art there is fully transparent, or failed
-			std::size_t bytes = 0;
-			std::chrono::steady_clock::time_point used{};
+			page* on = nullptr;   // null: the art there is fully transparent, or failed
+			int x = 0, y = 0;     // the bake's top-left on its page, inside its replicated one-pixel border
+			std::chrono::steady_clock::time_point used{};   // read for pixel-less entries (evict_page)
 			std::chrono::steady_clock::time_point retry_at{};
 			bool failed = false;
 		};
@@ -106,15 +118,24 @@ namespace hb::client
 		span span_y(float y, float h, bool widen = true) const;
 		void begin();
 		void flush();
-		void evict();
+		/// <summary>Drops the pixel-less entries idle past evict_after, then frees the page drawn least lately, with its
+		/// bakes, if none of them was drawn within evict_after; true when a page went.</summary>
+		bool evict_page();
+		/// <summary>Room for a w x h block: the open shelf of the newest page, a new shelf, or a new page; nullptr when no
+		/// page can be made.</summary>
+		page* place(int w, int h, int& x, int& y);
 		void render_bake(const source& src, bool mirror, hb::shared::render::image_pixels& out) const;
 		const baked* bake(const source& src, int w, int h, bool mirror);
 		void put(const source& src, int x, int y, int w, int h, const span& clip_x, const span& clip_y, const art_look& look, bool mirror = false);
+		/// <summary>Draws part of a bake: src_* in its own pixels, dst_* window pixels.</summary>
+		void draw_baked(const baked& made, float src_x, float src_y, float src_w, float src_h,
+			float dst_x, float dst_y, float dst_w, float dst_h, const art_look& look) const;
 
 		hb::shared::render::IRenderer* m_renderer = nullptr;   // not owned
 		hb::shared::render::image_pixels m_pixels;
 		std::map<std::array<int, 7>, baked> m_bakes;   // source rect, drawn size, mirrored
-		std::size_t m_bytes = 0;
+		std::vector<std::unique_ptr<page>> m_pages;    // the newest last
+		std::size_t m_bytes = 0;                       // every page's
 		std::vector<tile_size> m_ahead;
 		bool m_ahead_done = false;
 		hb::shared::render::pixel_grid m_grid;         // the grid baked for; scale 0: none

@@ -62,7 +62,7 @@ namespace hb::client
 		float offset_y = 0.0f;
 		double draw_objects_ms = 0.0;
 		double background_ms = 0.0;       // the map tile stage (draw_background)
-		std::uint32_t background_draws = 0;  // sprite draw calls it submitted (IRenderer::get_sprite_draw_count)
+		std::uint32_t background_draws = 0;  // draw calls it submitted (IRenderer::get_draw_stats)
 
 		// the tracked entity (arm's object_id) as drawn this frame; found false leaves the rest zero
 		bool tracked_found = false;

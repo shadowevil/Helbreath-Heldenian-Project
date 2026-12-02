@@ -4,6 +4,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <utility>
 #include <vector>
 
 void bleed_transparent_rgb(sf::Image& image, unsigned int rings)
@@ -155,8 +157,31 @@ SFMLTexture::SFMLTexture(const sf::Image& image, bool smooth)
     }
 }
 
+/// <summary>The one release hook (set_release_hook).</summary>
+static std::function<void(const sf::Texture&)>& release_hook()
+{
+    static std::function<void(const sf::Texture&)> hook;
+    return hook;
+}
+
+void SFMLTexture::set_release_hook(std::function<void(const sf::Texture&)> hook)
+{
+    release_hook() = std::move(hook);
+}
+
 SFMLTexture::~SFMLTexture()
 {
+    if (release_hook())
+        release_hook()(get_display_texture());
+}
+
+bool SFMLTexture::write_pixels(int x, int y, int w, int h, const std::uint8_t* rgba)
+{
+    if (!m_image_mode || !rgba || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > m_width || y + h > m_height)
+        return false;
+    m_texture.update(rgba, {static_cast<unsigned int>(w), static_cast<unsigned int>(h)},
+                     {static_cast<unsigned int>(x), static_cast<unsigned int>(y)});
+    return true;
 }
 
 uint16_t SFMLTexture::get_width() const
@@ -230,6 +255,9 @@ void SFMLTexture::clear(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 
 void SFMLTexture::set_smooth(bool smooth)
 {
+    // Quads already queued from it keep the sampling they were queued with
+    if (release_hook())
+        release_hook()(get_display_texture());
     if (m_image_mode)
     {
         m_texture.setSmooth(smooth);

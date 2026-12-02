@@ -27,3 +27,10 @@
 - Quote: "Smooth, keep it" (asked after trying the deployed C3 camera: is it smooth, and is moving at 1x too soft? The options were to keep the continuous sub-pixel shift, or to snap it to whole pixels for sharpness).
 - Decided: the world is composited at the camera's sub-pixel offset at every scale. While moving, the scene may be slightly soft (measured about 11% lower edge strength at 1x) and the followed player up to 0.5 output px off whole pixels. At rest the offset is exactly 0 and frames are pixel-sharp. Do not snap the composite offset to the pixel grid.
 - Recorded in: HH-0239 (C3, 600b83d1).
+
+## d-142 Everything that can be batched is batched
+
+- Date: 2026-12-02.
+- Quote: "Absolutely, everything that can be batched should be batched" (on the HH-0618 survey: text into the UI batch). On the rest of the ranked list: rect fills and lines, "If you want to adopt SDL's lightning method then please do so - it's a more realistic version anyway"; the world sprite vertex queue (weather, effects, lights, inventory items), "Perfect lets do that"; shadows on shared pages drawn in a pre-pass, "Sounds good".
+- Decided: every draw that can share a batch goes through one: UI text glyphs, rect fills and lines, world sprites (weather, effects, lights, items) through a vertex queue, and object shadows on shared pages drawn in a pre-pass that keeps their order against trees. Lightning may adopt SDL's method. Draw order and pixels must not change except where the lightning method is replaced.
+- Recorded in: HH-0618 (G5).

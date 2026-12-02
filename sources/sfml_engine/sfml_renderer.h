@@ -76,11 +76,20 @@ public:
         ++m_texture_load_count;
         m_texture_load_ms += ms;
     }
-    uint64_t get_sprite_draw_count() const override { return m_sprite_draw_count; }
+    hb::shared::render::draw_stats get_draw_stats() const override { return m_draw_stats; }
+    void flush_ui_batch() override;
     double get_pacing_spin_ms() const override { return m_pacing_spin_ms; }
-    /// <summary>Called by SFMLSprite for each draw call it submits.</summary>
-    /// <tags>draw call stats, debug overlay</tags>
-    void note_sprite_draw() { ++m_sprite_draw_count; }
+
+    /// <summary>The one way anything of this backend draws onto a target (the renderer, sprites, text): flushes the UI
+    /// batch so its quads stay underneath, counts the draw, and counts a texture switch when texture differs from the
+    /// last draw's.</summary>
+    /// <tags>draw calls, texture switches, ui batch, profiler</tags>
+    /// <remarks>texture is what the draw binds (nullptr for none): an sf::Sprite's or sf::Text's own texture is not in
+    /// states, so callers name it. Off-screen bakes (a glyph raster, a screenshot copy) do not come through here.</remarks>
+    void submit(sf::RenderTarget& target, const sf::Drawable& drawable, const sf::Texture* texture,
+                const sf::RenderStates& states = sf::RenderStates::Default);
+    void submit(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count, sf::PrimitiveType type,
+                const sf::RenderStates& states);
 
     void draw_pixel(int x, int y, const hb::shared::render::Color& color) override;
     void draw_line(int x0, int y0, int x1, int y1, const hb::shared::render::Color& color,
@@ -115,6 +124,8 @@ public:
     hb::shared::render::ITexture* create_texture_from_rgba(const hb::shared::render::image_pixels& pixels,
                                                            hb::shared::render::texture_filter filter) override;
     void destroy_texture(hb::shared::render::ITexture* texture) override;
+    bool update_texture(hb::shared::render::ITexture* texture, int x, int y,
+                        const hb::shared::render::image_pixels& pixels) override;
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha) override;
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
@@ -361,7 +372,10 @@ private:
     std::chrono::steady_clock::time_point m_lastPresentedFrameTime;
     uint64_t m_texture_load_count = 0;
     double m_texture_load_ms = 0.0;
-    uint64_t m_sprite_draw_count = 0;
+    hb::shared::render::draw_stats m_draw_stats;
+    const sf::Texture* m_last_draw_texture = nullptr;   // compared, never dereferenced
+    /// <summary>Counts one submitted draw and its texture switch (submit, the batch flushes).</summary>
+    void count_draw(const sf::Texture* texture);
     double m_pacing_spin_ms = 0.0;
     void pace_until(std::chrono::steady_clock::time_point deadline);  // precise_sleep_until, its spin counted
 
@@ -375,6 +389,20 @@ private:
         std::vector<sf::Vertex> vertices;
         std::size_t count = 0;
     };
+    /// <summary>The UI batch (HH-0618): draw_texture_region's quads, in order, while they share a target, a display texture
+    /// and a blend; drawn as one call by flush_ui_batch.</summary>
+    /// <tags>ui batch, vertex array, draw order</tags>
+    /// <remarks>The vertex storage is kept across flushes. Flushed before every other draw (submit), before any view, clip
+    /// or target change, and when its texture is destroyed (SFMLTexture's release hook).</remarks>
+    struct ui_batch
+    {
+        sf::RenderTarget* target = nullptr;
+        const sf::Texture* texture = nullptr;
+        sf::BlendMode blend = sf::BlendAlpha;
+        std::vector<sf::Vertex> vertices;   // Triangles, six per quad
+    };
+    ui_batch m_ui_batch;
+
     std::vector<tile_bucket> m_tile_buckets;
     std::size_t m_tile_bucket_count = 0;
     std::size_t m_tile_bucket_last = 0;  // the bucket the last tile went to: neighbouring tiles mostly share a sheet

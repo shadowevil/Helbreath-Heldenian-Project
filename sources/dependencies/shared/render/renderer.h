@@ -37,6 +37,14 @@ struct world_offset
     float y = 0.0f;
 };
 
+/// <summary>Draw-call totals (IRenderer::get_draw_stats).</summary>
+/// <tags>draw calls, texture switches, profiler</tags>
+struct draw_stats
+{
+    uint64_t draws = 0;
+    uint64_t texture_switches = 0;
+};
+
 /// <summary>How presents are paced this frame (IRenderer::get_frame_pacing).</summary>
 /// <tags>frame pacing, vsync, display clock, present</tags>
 struct frame_pacing
@@ -173,11 +181,15 @@ public:
     /// <tags>vram, memory use, texture cache, debug overlay</tags>
     virtual uint64_t get_resident_gpu_bytes() const { return 0; }
     virtual uint64_t get_resident_cpu_bytes() const { return 0; }
-    /// <summary>Running total since start: draw calls the backend submitted for sprite art (one per sprite draw today; a
-    /// batched draw counts once).</summary>
-    /// <tags>draw calls, batching, debug overlay</tags>
-    /// <remarks>A stage's share is the difference between two reads.</remarks>
-    virtual uint64_t get_sprite_draw_count() const { return 0; }
+    /// <summary>Running totals since start: every draw call the backend submitted (sprites, text, primitives, UI art; a
+    /// batched draw counts once), and how many of them bound a different texture from the draw before.</summary>
+    /// <tags>draw calls, texture switches, batching, debug overlay, profiler</tags>
+    /// <remarks>A stage's share is the difference between two reads, after flush_ui_batch so its queued quads count.</remarks>
+    virtual draw_stats get_draw_stats() const { return {}; }
+    /// <summary>Draws the UI quads draw_texture_region has queued (see there). Any other draw, and any clip, view or target
+    /// change, flushes them first on its own; call it only to settle a count or a timing at a boundary.</summary>
+    /// <tags>ui batch, flush, profiler</tags>
+    virtual void flush_ui_batch() {}
     /// <summary>Running total since start: ms wait_frame spent spinning on the CPU for the last part of its waits.</summary>
     /// <tags>frame pacing, cpu spin, debug overlay</tags>
     virtual double get_pacing_spin_ms() const { return 0.0; }
@@ -244,10 +256,18 @@ public:
     virtual ITexture* create_texture_from_rgba(const image_pixels& pixels,
                                                texture_filter filter = texture_filter::smooth) = 0;
     virtual void destroy_texture(ITexture* texture) = 0;
+    /// <summary>Overwrites the pixels of a display texture (create_texture_from_pixels and the like) from (x, y), its
+    /// filtering and size unchanged: a texture packed with several pieces gains one. False when the pixels do not fit
+    /// inside it or it is a render target.</summary>
+    /// <tags>texture upload, atlas page, sub-rect</tags>
+    virtual bool update_texture(ITexture* texture, int x, int y, const image_pixels& pixels) = 0;
     /// <summary>Draw part of a texture from create_texture_from_file on the current target, sampled with the texture's own
     /// filtering. src_* in texture pixels, dst_* in logical units. alpha is opacity (1 = opaque), the same meaning as
     /// DrawParams::m_alpha.</summary>
-    /// <tags>ui art, texture sampling, atlas, alpha</tags>
+    /// <tags>ui art, texture sampling, atlas, alpha, ui batch</tags>
+    /// <remarks>Batched (HH-0618): a run of these from one display texture in one blend becomes one draw call, in the order
+    /// given (never regrouped, as UI art overlaps). The run ends at any other draw, a texture or blend change, and any
+    /// clip, view or target change, so dialog clipping (d-082) holds. A texture freed while queued is drawn first.</remarks>
     virtual void draw_texture_region(ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                                      float dst_x, float dst_y, float dst_w, float dst_h, float alpha = 1.0f) = 0;
     /// <summary>The same with a vertex colour and blend mode (see draw_tint).</summary>

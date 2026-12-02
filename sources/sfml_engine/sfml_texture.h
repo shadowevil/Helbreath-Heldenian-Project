@@ -9,6 +9,7 @@
 #include <SFML/Graphics/Texture.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <cstdint>
+#include <functional>
 
 namespace sf { class Image; }
 
@@ -66,6 +67,16 @@ public:
     sf::RenderTexture* GetRenderTexture() { return m_image_mode ? nullptr : &m_renderTexture; }
 
     bool is_image_mode() const { return m_image_mode; }
+
+    /// <summary>Image mode: overwrites w x h RGBA pixels from (x, y); false when they do not fit or in render-target mode.</summary>
+    /// <tags>texture upload, atlas page, sub-rect</tags>
+    bool write_pixels(int x, int y, int w, int h, const std::uint8_t* rgba);
+
+    /// <summary>Called with the display texture of every SFMLTexture as it is destroyed, before its storage goes, and
+    /// before set_smooth changes its sampling: the renderer draws a batch still queued from it (SFMLRenderer's UI
+    /// batch). One hook; an empty function clears it.</summary>
+    /// <tags>texture lifetime, ui batch, release hook</tags>
+    static void set_release_hook(std::function<void(const sf::Texture&)> hook);
 
 private:
     sf::Texture m_texture;

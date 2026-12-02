@@ -73,6 +73,8 @@ public:
                                            const hb::shared::render::Color& color, int pad = 2) override;
     hb::shared::render::ITexture* bake_glow(std::string_view text, const text_run& run,
                                             const hb::shared::render::Color& color, int dilate, float blur) override;
+    hb::shared::render::ITexture* bake_bevel(std::string_view text, const text_run& run, const text_bevel& bevel,
+                                             bevel_layer::type layer, int pad = 2) override;
 
     int load_pixel_face(const char* path, int pixel_size) override;
     int measure_pixel_run(std::string_view text, const pixel_run& run) const override;

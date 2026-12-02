@@ -716,14 +716,14 @@ void SFMLTextRenderer::draw_styled(sf::RenderTarget& target, const glyph_style& 
         if (!texture)
         {
             sf_text.setFillColor(tint);
-            target.draw(sf_text, states);
+            m_renderer->submit(target, sf_text, &style.font->getTexture(style.size), states);
             return;
         }
         for (std::size_t i = 0; i < quads.getVertexCount(); i++)
             quads[i].color = tint;
         sf::RenderStates placed = states;
         placed.transform *= sf_text.getTransform();
-        target.draw(quads, placed);
+        m_renderer->submit(target, quads, placed.texture, placed);
     };
     draw(origin + shift, alpha);
     if (copied)
@@ -988,6 +988,20 @@ sf::String utf8_string(std::string_view text)
     return sf::String::fromUtf8(text.data(), text.data() + text.size());
 }
 
+/// <summary>An image's alpha as a row-major plane of coverage, 0..1.</summary>
+/// <tags>glyph, coverage, glow, bevel</tags>
+std::vector<float> coverage_plane(const sf::Image& image)
+{
+    const sf::Vector2u size = image.getSize();
+    std::vector<float> plane(static_cast<std::size_t>(size.x) * size.y);
+    for (unsigned int y = 0; y < size.y; y++)
+    {
+        for (unsigned int x = 0; x < size.x; x++)
+            plane[static_cast<std::size_t>(y) * size.x + x] = static_cast<float>(image.getPixel({x, y}).a) / 255.0f;
+    }
+    return plane;
+}
+
 /// <summary>One separable pass over a width x height plane of alpha: each sample becomes the maximum (dilate) or the
 /// weighted sum (blur) of its neighbours along one axis; horizontal or vertical.</summary>
 /// <tags>text blur, dilation, glow, outline</tags>
@@ -1051,12 +1065,7 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(std::string_view text,
         return nullptr;
 
     const sf::Vector2u size = image.getSize();
-    std::vector<float> plane(static_cast<std::size_t>(size.x) * size.y);
-    for (unsigned int y = 0; y < size.y; y++)
-    {
-        for (unsigned int x = 0; x < size.x; x++)
-            plane[static_cast<std::size_t>(y) * size.x + x] = static_cast<float>(image.getPixel({x, y}).a) / 255.0f;
-    }
+    std::vector<float> plane = coverage_plane(image);
 
     // Dilate by a square window, then blur with a Gaussian; the pad leaves room for both
     const auto maximum = [](float best, float sample, int) { return (std::max)(best, sample); };
@@ -1088,6 +1097,80 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(std::string_view text,
         {
             const float coverage = (std::min)(plane[static_cast<std::size_t>(y) * size.x + x], 1.0f);
             image.setPixel({x, y}, sf::Color(color.r, color.g, color.b, static_cast<std::uint8_t>(coverage * static_cast<float>(color.a))));
+        }
+    }
+    return new SFMLTexture(image, true);
+}
+
+/// <summary>A width x height plane of coverage sampled bilinearly at (x, y); zero outside it.</summary>
+/// <tags>bilinear, coverage, bevel</tags>
+float sample_plane(const std::vector<float>& plane, unsigned int width, unsigned int height, float x, float y)
+{
+    const auto at = [&](int px, int py)
+    {
+        if (px < 0 || py < 0 || px >= static_cast<int>(width) || py >= static_cast<int>(height))
+            return 0.0f;
+        return plane[static_cast<std::size_t>(py) * width + static_cast<std::size_t>(px)];
+    };
+    const float fx = std::floor(x);
+    const float fy = std::floor(y);
+    const int x0 = static_cast<int>(fx);
+    const int y0 = static_cast<int>(fy);
+    const float tx = x - fx;
+    const float ty = y - fy;
+    const float top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx;
+    const float bottom = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
+    return top + (bottom - top) * ty;
+}
+
+hb::shared::render::ITexture* SFMLTextRenderer::bake_bevel(std::string_view text, const text_run& run, const text_bevel& bevel,
+                                                           bevel_layer::type layer, int pad)
+{
+    const sf::Font* font = face_font(run.face);
+    if (text.empty() || !font)
+        return nullptr;
+
+    sf::Text sf_text = make_text(style_of(*font, run, 1.0f), utf8_string(text));
+    sf::Image image;
+    if (!rasterize_coverage(sf_text, pad, image))
+        return nullptr;
+
+    // The fake bold: every pixel takes the most coverage found from itself to embolden px to its left
+    const sf::Vector2u thin_size = image.getSize();
+    const std::vector<float> thin = coverage_plane(image);
+    const float embolden = (std::max)(bevel.embolden, 0.0f);
+    const sf::Vector2u size(thin_size.x + static_cast<unsigned int>(std::ceil(embolden)), thin_size.y);
+    std::vector<float> plane(static_cast<std::size_t>(size.x) * size.y);
+    for (unsigned int y = 0; y < size.y; y++)
+    {
+        for (unsigned int x = 0; x < size.x; x++)
+        {
+            const float fx = static_cast<float>(x);
+            const float fy = static_cast<float>(y);
+            float coverage = sample_plane(thin, thin_size.x, thin_size.y, fx - embolden, fy);
+            for (int k = 0; static_cast<float>(k) <= embolden; k++)
+                coverage = (std::max)(coverage, sample_plane(thin, thin_size.x, thin_size.y, fx - static_cast<float>(k), fy));
+            plane[static_cast<std::size_t>(y) * size.x + x] = coverage;
+        }
+    }
+
+    image.resize(size);
+    for (unsigned int y = 0; y < size.y; y++)
+    {
+        for (unsigned int x = 0; x < size.x; x++)
+        {
+            const float coverage = plane[static_cast<std::size_t>(y) * size.x + x];
+            const float fx = static_cast<float>(x);
+            const float fy = static_cast<float>(y);
+            const float lit = std::clamp(bevel.light * (1.0f - sample_plane(plane, size.x, size.y, fx + bevel.offset, fy + bevel.offset)), 0.0f, 1.0f);
+            if (layer == bevel_layer::light)
+            {
+                image.setPixel({x, y}, sf::Color(255, 255, 255, static_cast<std::uint8_t>(std::lround(coverage * lit * 255.0f))));
+                continue;
+            }
+            const float dark = std::clamp(bevel.dark * (1.0f - sample_plane(plane, size.x, size.y, fx - bevel.offset, fy - bevel.offset)), 0.0f, 1.0f);
+            const auto shade = static_cast<std::uint8_t>(std::lround((1.0f - dark) * (1.0f - lit) * 255.0f));
+            image.setPixel({x, y}, sf::Color(shade, shade, shade, static_cast<std::uint8_t>(std::lround(coverage * 255.0f))));
         }
     }
     return new SFMLTexture(image, true);
@@ -1376,7 +1459,7 @@ void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, std::strin
     }
 
     if (quads.getVertexCount() > 0)
-        target->draw(quads, states);
+        m_renderer->submit(*target, quads, states.texture, states);
 }
 
 void SFMLTextRenderer::draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,

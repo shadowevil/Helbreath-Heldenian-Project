@@ -603,13 +603,13 @@ void Screen_OnGame::on_render()
     FrameTiming::begin_profile(ProfileStage::draw_background);
 #ifdef DEF_CLAUDE_TESTING
     const auto background_start = std::chrono::steady_clock::now();
-    const uint64_t background_draws_before = m_game->m_Renderer->get_sprite_draw_count();
+    const uint64_t background_draws_before = m_game->m_Renderer->get_draw_stats().draws;
 #endif
     draw_background(m_sDivX, m_sModX, m_sDivY, m_sModY);
 #ifdef DEF_CLAUDE_TESTING
     hb::client::frame_trace::get().note_background(
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - background_start).count(),
-        m_game->m_Renderer->get_sprite_draw_count() - background_draws_before);
+        m_game->m_Renderer->get_draw_stats().draws - background_draws_before);
 #endif
     FrameTiming::end_profile(ProfileStage::draw_background);
 

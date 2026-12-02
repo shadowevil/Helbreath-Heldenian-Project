@@ -1082,9 +1082,10 @@ namespace hb::client
 		inset(r, style.field, enabled ? style.field_darken : style.field_darken_disabled, alpha);
 		const Color& color = !enabled ? style.text_disabled : (open ? style.text_open : style.text);
 		const kit_rect value_rect = dropdown_value_rect(r, enabled, open, style);
-		clipped_text(value_rect, value, color, alpha);
+		// The arrow stands right of the value's rect, so it goes before the text and joins the inset's UI batch
 		if (const kit_data::piece* p = m_data->find(dropdown_arrow(enabled, open)))
 			m_data->draw(p, value_rect.x + value_rect.w + 1, r.y + (r.h - p->h) / 2, alpha);
+		clipped_text(value_rect, value, color, alpha);
 	}
 
 	kit_rect panel_kit::dropdown_value_rect(const kit_rect& r, bool enabled, bool open, const form_style& style) const
@@ -1385,8 +1386,9 @@ namespace hb::client
 	{
 		const int cx = m_origin.x + m_size.x / 2;
 		const int cy = m_origin.y + y;
-		m_kit.text("title_red", text, cx, cy, text_anchor::middle, fill, m_alpha);
+		// The flourishes stand clear of the text, so they go first and join the kit art drawn before (one UI batch)
 		side_flourishes("title_red", text, cx, cy, flourish, gap, style);
+		m_kit.text("title_red", text, cx, cy, text_anchor::middle, fill, m_alpha);
 	}
 
 	void kit_dialog::side_flourishes(std::string_view recipe, std::string_view text, int cx, int cy,
@@ -1405,8 +1407,8 @@ namespace hb::client
 	{
 		const int cx = m_origin.x + m_size.x / 2;
 		const int cy = m_origin.y + y;
-		m_kit.text("heading", text, cx, cy, text_anchor::middle, m_kit.recipe_fill("heading"), m_alpha);
 		side_flourishes("heading", text, cx, cy, flourish, gap, style);
+		m_kit.text("heading", text, cx, cy, text_anchor::middle, m_kit.recipe_fill("heading"), m_alpha);
 	}
 
 	void kit_dialog::field(std::string_view label, const kit_rect& box) const

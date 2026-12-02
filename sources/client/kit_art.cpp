@@ -21,10 +21,15 @@ namespace hb::client
 	constexpr std::chrono::seconds retry_after{1};
 	constexpr float scale_tolerance = 0.001f;
 
-	// Past either limit the bakes not drawn lately go; those on screen always stay, so a large window may exceed it
+	// Past the limit a new page first frees the page drawn least lately, when none of its bakes was drawn within
+	// evict_after; pages on screen always stay, so a large window may exceed it
 	constexpr std::size_t max_bake_bytes = 96u * 1024u * 1024u;
-	constexpr std::size_t max_bakes = 4096;
 	constexpr std::chrono::seconds evict_after{2};
+
+	// Bakes share pages this size (HH-0618); each keeps a one-pixel border, its edge pixels repeated, so a stretched
+	// draw (a fill, the last bakes during a resize) never samples a neighbour
+	constexpr int page_size = 2048;
+	constexpr int page_border = 1;
 
 	/// <summary>True when a draw hides what is under it, so widening it to a pixel doubles nothing.</summary>
 	static bool is_opaque(const art_look& look)
@@ -116,21 +121,73 @@ namespace hb::client
 	void kit_art::flush()
 	{
 		m_bakes.clear();
+		m_pages.clear();
 		m_bytes = 0;
 	}
 
-	void kit_art::evict()
+	bool kit_art::evict_page()
 	{
-		for (auto it = m_bakes.begin(); it != m_bakes.end();)
+		// Entries with no pixels (fully transparent art, a failed bake) hold no page: they go once idle
+		std::erase_if(m_bakes, [this](const auto& entry) { return !entry.second.on && m_now - entry.second.used >= evict_after; });
+
+		const auto oldest = std::min_element(m_pages.begin(), m_pages.end(),
+			[](const std::unique_ptr<page>& a, const std::unique_ptr<page>& b) { return a->used < b->used; });
+		if (oldest == m_pages.end() || m_now - (*oldest)->used < evict_after)
+			return false;
+		const page* const gone = oldest->get();
+		std::erase_if(m_bakes, [gone](const auto& entry) { return entry.second.on == gone; });
+		m_bytes -= gone->bytes;
+		m_pages.erase(oldest);
+		return true;
+	}
+
+	kit_art::page* kit_art::place(int w, int h, int& x, int& y)
+	{
+		if (!m_pages.empty())
 		{
-			if (m_now - it->second.used < evict_after)
+			page& open = *m_pages.back();
+			if (open.cursor_x + w > open.width)
 			{
-				++it;
-				continue;
+				open.shelf_y += open.shelf_h;
+				open.shelf_h = 0;
+				open.cursor_x = 0;
 			}
-			m_bytes -= it->second.bytes;
-			it = m_bakes.erase(it);
+			if (open.cursor_x + w <= open.width && open.shelf_y + h <= open.height)
+			{
+				x = open.cursor_x;
+				y = open.shelf_y;
+				open.cursor_x += w;
+				open.shelf_h = (std::max)(open.shelf_h, h);
+				return &open;
+			}
 		}
+
+		// A block larger than a page gets a page of exactly its size, kept out of the open position
+		const bool own = w > page_size || h > page_size;
+		const std::size_t page_bytes = static_cast<std::size_t>(own ? w : page_size) * static_cast<std::size_t>(own ? h : page_size) * 4;
+		while (m_bytes + page_bytes > max_bake_bytes && evict_page())
+		{
+		}
+		auto made = std::make_unique<page>();
+		made->width = own ? w : page_size;
+		made->height = own ? h : page_size;
+		render::image_pixels blank;
+		blank.width = made->width;
+		blank.height = made->height;
+		blank.rgba.assign(page_bytes, 0);
+		made->texture.reset(m_renderer->create_texture_from_pixels(blank));
+		if (!made->texture)
+			return nullptr;
+		made->bytes = page_bytes;
+		made->used = m_now;
+		made->cursor_x = w;
+		made->shelf_h = h;
+		m_bytes += made->bytes;
+		x = 0;
+		y = 0;
+		page* const placed = made.get();
+		m_pages.insert(own ? m_pages.begin() : m_pages.end(), std::move(made));
+		return placed;
 	}
 
 	void kit_art::bake_ahead(const source& src, int tile_w, int tile_h)
@@ -213,13 +270,13 @@ namespace hb::client
 		{
 			found->second.used = m_now;
 			if (!found->second.failed)
+			{
+				if (found->second.on)
+					found->second.on->used = m_now;
 				return &found->second;
+			}
 			if (m_now < found->second.retry_at)
 				return nullptr;
-		}
-		else if (m_bytes > max_bake_bytes || m_bakes.size() >= max_bakes)
-		{
-			evict();
 		}
 
 		baked& made = m_bakes[key];
@@ -237,8 +294,34 @@ namespace hb::client
 		out.width = w;
 		out.height = h;
 		render_bake(src, mirror, out);
-		made.texture.reset(m_renderer->create_texture_from_pixels(out));
-		if (!made.texture)
+
+		// The bake inside its border, the edge pixels repeated outward
+		render::image_pixels framed;
+		framed.width = w + 2 * page_border;
+		framed.height = h + 2 * page_border;
+		framed.rgba.resize(static_cast<std::size_t>(framed.width) * static_cast<std::size_t>(framed.height) * 4);
+		const std::size_t row_bytes = static_cast<std::size_t>(w) * 4;
+		const std::size_t framed_row_bytes = static_cast<std::size_t>(framed.width) * 4;
+		for (int y = 0; y < framed.height; y++)
+		{
+			// Raw pointers, as in render_bake: a Debug build's checked access per pixel would stall the draw
+			const std::uint8_t* const from = out.rgba.data() + row_bytes * static_cast<std::size_t>(std::clamp(y - page_border, 0, h - 1));
+			std::uint8_t* const to = framed.rgba.data() + framed_row_bytes * static_cast<std::size_t>(y);
+			for (int b = 0; b < page_border; b++)
+			{
+				std::copy_n(from, 4, to + b * 4);
+				std::copy_n(from + row_bytes - 4, 4, to + framed_row_bytes - (b + 1) * 4);
+			}
+			std::copy_n(from, row_bytes, to + page_border * 4);
+		}
+
+		int at_x = 0, at_y = 0;
+		page* const on = place(framed.width, framed.height, at_x, at_y);
+		const bool written = on && m_renderer->update_texture(on->texture.get(), at_x, at_y, framed);
+		made.on = written ? on : nullptr;
+		made.x = at_x + page_border;
+		made.y = at_y + page_border;
+		if (!made.on)
 		{
 			made.retry_at = m_now + retry_after;
 			if (!made.failed && m_failed_scale != m_grid.scale)
@@ -252,8 +335,7 @@ namespace hb::client
 		if (made.failed)
 			m_failed_scale = 0.0f;
 		made.failed = false;
-		made.bytes = out.rgba.size();
-		m_bytes += made.bytes;
+		made.on->used = m_now;
 		return &made;
 	}
 
@@ -326,12 +408,19 @@ namespace hb::client
 		if (x0 >= x1 || y0 >= y1)
 			return;
 		const baked* made = bake(src, w, h, mirror);
-		if (!made || !made->texture)
+		if (!made || !made->on)
 			return;
 		const float pw = static_cast<float>(x1 - x0), ph = static_cast<float>(y1 - y0);
-		m_renderer->draw_texture_region(made->texture.get(), static_cast<float>(x0 - x), static_cast<float>(y0 - y), pw, ph,
-			m_grid.x + static_cast<float>(x0) * m_grid.unit_x, m_grid.y + static_cast<float>(y0) * m_grid.unit_y,
-			pw * m_grid.unit_x, ph * m_grid.unit_y, look.alpha, look.tint);
+		draw_baked(*made, static_cast<float>(x0 - x), static_cast<float>(y0 - y), pw, ph, static_cast<float>(x0),
+			static_cast<float>(y0), pw, ph, look);
+	}
+
+	void kit_art::draw_baked(const baked& made, float src_x, float src_y, float src_w, float src_h,
+		float dst_x, float dst_y, float dst_w, float dst_h, const art_look& look) const
+	{
+		m_renderer->draw_texture_region(made.on->texture.get(), static_cast<float>(made.x) + src_x,
+			static_cast<float>(made.y) + src_y, src_w, src_h, m_grid.x + dst_x * m_grid.unit_x, m_grid.y + dst_y * m_grid.unit_y,
+			dst_w * m_grid.unit_x, dst_h * m_grid.unit_y, look.alpha, look.tint);
 	}
 
 	void kit_art::draw(const source& src, const art_rect& dst, const art_look& look, bool mirror)
@@ -405,10 +494,9 @@ namespace hb::client
 		if (sx.size() <= 0 || sy.size() <= 0)
 			return;
 		const baked* made = bake({src.x, src.y, 1, 1}, 1, 1, false);
-		if (!made || !made->texture)
+		if (!made || !made->on)
 			return;
-		m_renderer->draw_texture_region(made->texture.get(), 0.0f, 0.0f, 1.0f, 1.0f,
-			m_grid.x + static_cast<float>(sx.from) * m_grid.unit_x, m_grid.y + static_cast<float>(sy.from) * m_grid.unit_y,
-			static_cast<float>(sx.size()) * m_grid.unit_x, static_cast<float>(sy.size()) * m_grid.unit_y, look.alpha, look.tint);
+		draw_baked(*made, 0.0f, 0.0f, 1.0f, 1.0f, static_cast<float>(sx.from), static_cast<float>(sy.from),
+			static_cast<float>(sx.size()), static_cast<float>(sy.size()), look);
 	}
 }

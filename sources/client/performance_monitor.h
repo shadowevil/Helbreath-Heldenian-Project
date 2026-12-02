@@ -50,6 +50,22 @@ public:
 	static double get_profile_avg_time_ms(ProfileStage stage);  // Averaged over ~1 second
 	static std::string_view get_stage_name(ProfileStage stage);
 
+	/// <summary>The renderer whose draw calls the stages count (IRenderer::get_draw_stats); nullptr counts none.</summary>
+	/// <tags>draw calls, texture switches, profiler</tags>
+	/// <remarks>Each stage flushes the renderer's UI batch at its end, so its queued quads count, and take their time, in
+	/// the stage that queued them.</remarks>
+	static void set_draw_source(hb::shared::render::IRenderer* renderer);
+	/// <summary>Draw calls and texture switches per drawn frame, averaged like get_profile_avg_time_ms.</summary>
+	static double get_profile_avg_draws(ProfileStage stage);
+	static double get_profile_avg_switches(ProfileStage stage);
+
+	/// <summary>Brackets work the profile must not see (the performance overlay itself, HH-0618 G4): its time, draws
+	/// and switches are taken out of FrameTotal, so no stage, Other or Total counts them. Call outside every stage;
+	/// pairs do not nest.</summary>
+	/// <tags>profiler, overlay, exclusion</tags>
+	static void begin_excluded();
+	static void end_excluded();
+
 private:
 	using Clock = std::chrono::steady_clock;
 	using TimePoint = std::chrono::steady_clock::time_point;
@@ -67,6 +83,29 @@ private:
 	static double s_stageTimeMS[STAGE_COUNT];     // Current frame timing
 	static double s_stageAccumMS[STAGE_COUNT];    // Accumulated for averaging
 	static double s_stageAvgMS[STAGE_COUNT];      // Averaged timing (updated each second)
+
+	/// <summary>One stage's draw calls and texture switches: a running count, or the totals read at its start.</summary>
+	struct draw_count
+	{
+		uint64_t draws = 0;
+		uint64_t switches = 0;
+	};
+	/// <summary>Zeroes every stage's timing and draw counts: this frame's, the accumulated and the averages.</summary>
+	static void clear_stages();
+	/// <summary>The draw source's totals now, after flushing its UI batch; zero without a source.</summary>
+	static draw_count read_draws();
+	static hb::shared::render::IRenderer* s_draw_source;
+	static draw_count s_stageDrawStart[STAGE_COUNT];
+	static draw_count s_stageDraws[STAGE_COUNT];       // Current frame
+	static draw_count s_stageDrawAccum[STAGE_COUNT];   // Accumulated for averaging
+	static double s_stageAvgDraws[STAGE_COUNT];
+	static double s_stageAvgSwitches[STAGE_COUNT];
+
+	// The excluded span open now, and this frame's excluded totals (begin_excluded)
+	static TimePoint s_excludedStart;
+	static draw_count s_excludedDrawStart;
+	static double s_excludedMS;
+	static draw_count s_excludedDraws;
 };
 
 /// <summary>Compact overlay bar at the top of the viewport showing FPS, latency and frame timing as float-left items.</summary>
@@ -98,6 +137,13 @@ private:
 	static constexpr int graph_width = 280;
 	static constexpr int graph_history_size = 120; // seconds of history for line graph
 
+	// The hover panel: the graph, a column header, a row per stage (FrameTotal excluded), a row for draws outside every
+	// stage, a rule and the total
+	static constexpr int breakdown_rows = static_cast<int>(ProfileStage::COUNT) - 1;
+	static constexpr int panel_width = graph_width + panel_padding * 2;
+	static constexpr int panel_height = panel_padding + graph_height + 8 + (breakdown_rows + 2) * panel_line_height
+		+ 4 + panel_line_height + panel_padding;
+
 	struct bar_item
 	{
 		std::string text;
@@ -119,5 +165,7 @@ private:
 	double m_accum_timer = 0.0;
 
 	void update_history();  // Called each frame, pushes averaged sample each second
+	/// <summary>The overlay's drawing; render brackets it so the profile never counts it.</summary>
+	void draw_overlay(hb::shared::render::IRenderer* renderer, int latency_ms);
 	void render_hover_panel(hb::shared::render::IRenderer* renderer, int anchor_x);
 };

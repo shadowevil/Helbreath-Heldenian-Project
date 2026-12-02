@@ -137,10 +137,17 @@ SFMLRenderer::SFMLRenderer()
 {
     m_world_clip = hb::shared::render::unbounded_clip;
     m_screen_clip = m_world_clip;
+    // A texture freed or re-filtered with UI quads still queued from it: draw them first
+    SFMLTexture::set_release_hook([this](const sf::Texture& texture)
+    {
+        if (m_ui_batch.texture == &texture)
+            flush_ui_batch();
+    });
 }
 
 SFMLRenderer::~SFMLRenderer()
 {
+    SFMLTexture::set_release_hook({});
     shutdown();
 }
 
@@ -344,6 +351,8 @@ sf::FloatRect SFMLRenderer::inset_source(sf::FloatRect src, sf::Vector2u texture
 
 void SFMLRenderer::SetRenderWindow(sf::RenderWindow* window)
 {
+    // The old window may be gone already: a batch queued for it is dropped, never drawn
+    m_ui_batch.vertices.clear();
     m_render_window = window;
     m_vsync_window_changed = true;  // a new context: the next set_vsync_watch judges vsync afresh
     if (!window)
@@ -666,6 +675,7 @@ double SFMLRenderer::GetFramerateLimit() const
 
 void SFMLRenderer::begin_frame()
 {
+    flush_ui_batch();
     if (m_render_window)
     {
         (void)m_render_window->setActive(true);
@@ -792,6 +802,9 @@ void SFMLRenderer::route_to_screen()
 
 void SFMLRenderer::apply_target_view()
 {
+    // Queued UI quads draw under the view and scissor they were queued under
+    flush_ui_batch();
+
     // Before the first frame the output rects are unset; compute them so the views stay finite
     if (m_output_size.x <= 0.0f || m_output_size.y <= 0.0f)
         update_output_rects();
@@ -900,8 +913,7 @@ void SFMLRenderer::flush_tile_batch()
         {
             sf::RenderStates states(sf::BlendAlpha);
             states.texture = bucket.texture;
-            m_target->draw(bucket.vertices.data(), bucket.count, sf::PrimitiveType::Triangles, states);
-            note_sprite_draw();
+            submit(*m_target, bucket.vertices.data(), bucket.count, sf::PrimitiveType::Triangles, states);
         }
         bucket.texture = nullptr;
         bucket.count = 0;
@@ -910,11 +922,49 @@ void SFMLRenderer::flush_tile_batch()
     m_tile_bucket_last = 0;
 }
 
+void SFMLRenderer::count_draw(const sf::Texture* texture)
+{
+    ++m_draw_stats.draws;
+    if (texture != m_last_draw_texture)
+    {
+        ++m_draw_stats.texture_switches;
+        m_last_draw_texture = texture;
+    }
+}
+
+void SFMLRenderer::submit(sf::RenderTarget& target, const sf::Drawable& drawable, const sf::Texture* texture,
+                          const sf::RenderStates& states)
+{
+    flush_ui_batch();
+    count_draw(texture);
+    target.draw(drawable, states);
+}
+
+void SFMLRenderer::submit(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count, sf::PrimitiveType type,
+                          const sf::RenderStates& states)
+{
+    flush_ui_batch();
+    count_draw(states.texture);
+    target.draw(vertices, count, type, states);
+}
+
+void SFMLRenderer::flush_ui_batch()
+{
+    if (m_ui_batch.vertices.empty())
+        return;
+    sf::RenderStates states(m_ui_batch.blend);
+    states.texture = m_ui_batch.texture;
+    count_draw(m_ui_batch.texture);
+    m_ui_batch.target->draw(m_ui_batch.vertices.data(), m_ui_batch.vertices.size(), sf::PrimitiveType::Triangles, states);
+    m_ui_batch.vertices.clear();
+}
+
 void SFMLRenderer::begin_world()
 {
     if (m_in_world || !m_texturesCreated)
         return;
 
+    flush_ui_batch();
     flush_tile_batch();
     fit_world_target();
 
@@ -978,6 +1028,7 @@ void SFMLRenderer::set_world_draw_offset(float x, float y)
 /// <remarks>Also reached from end_frame and fill_output, so a batch left queued on either target is drawn before they go on.</remarks>
 void SFMLRenderer::end_world(float offset_x, float offset_y)
 {
+    flush_ui_batch();
     flush_tile_batch();
     if (!m_in_world)
         return;
@@ -1021,7 +1072,7 @@ void SFMLRenderer::end_world(float offset_x, float offset_y)
             m_world_aa_shader.setUniform("band", aa_band(m_anti_aliasing.world, art_pixel_texels));
             states.shader = &m_world_aa_shader;
         }
-        m_render_window->draw(world_quad, 4, sf::PrimitiveType::TriangleStrip, states);
+        submit(*m_render_window, world_quad, 4, sf::PrimitiveType::TriangleStrip, states);
 
         const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(false);
     }
@@ -1041,7 +1092,7 @@ void SFMLRenderer::fill_output(const hb::shared::render::Color& color)
     m_render_window->setView(output_view());
     sf::RectangleShape rect(m_output_size);
     rect.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    m_render_window->draw(rect);
+    submit(*m_render_window, rect, nullptr);
 
     apply_target_view();
 }
@@ -1187,7 +1238,7 @@ void SFMLRenderer::draw_pixel(int x, int y, const hb::shared::render::Color& col
     sf::RectangleShape pixel({1.0f, 1.0f});
     pixel.setPosition({static_cast<float>(x), static_cast<float>(y)});
     pixel.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    m_target->draw(pixel);
+    submit(*m_target, pixel, nullptr);
 }
 
 void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
@@ -1210,7 +1261,7 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
         sf::RectangleShape rect({width, height});
         rect.setPosition({left, top});
         rect.setFillColor(lineColor);
-        m_target->draw(rect, states);
+        submit(*m_target, rect, nullptr, states);
         return;
     }
 
@@ -1232,7 +1283,7 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
         band[3].position = end + across;
         for (std::size_t i = 0; i < 4; ++i)
             band[i].color = lineColor;
-        m_target->draw(band, states);
+        submit(*m_target, band, nullptr, states);
         return;
     }
 
@@ -1242,7 +1293,7 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
     line[1].position = sf::Vector2f(static_cast<float>(x1), static_cast<float>(y1));
     line[1].color = lineColor;
 
-    m_target->draw(line, states);
+    submit(*m_target, line, nullptr, states);
 }
 
 void SFMLRenderer::draw_rect_filled(int x, int y, int w, int h, const hb::shared::render::Color& color)
@@ -1252,7 +1303,7 @@ void SFMLRenderer::draw_rect_filled(int x, int y, int w, int h, const hb::shared
     sf::RectangleShape rect({static_cast<float>(w), static_cast<float>(h)});
     rect.setPosition({static_cast<float>(x), static_cast<float>(y)});
     rect.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    m_target->draw(rect);
+    submit(*m_target, rect, nullptr);
 }
 
 void SFMLRenderer::draw_rect_filled_to_edges(int x, int y, int w, int h, const hb::shared::render::Color& color)
@@ -1276,7 +1327,7 @@ void SFMLRenderer::draw_rect_filled_to_edges(int x, int y, int w, int h, const h
     sf::RectangleShape rect({right - left, bottom - top});
     rect.setPosition({left, top});
     rect.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    m_target->draw(rect);
+    submit(*m_target, rect, nullptr);
 }
 
 void SFMLRenderer::draw_gradient_rect(float x, float y, float w, float h, const hb::shared::render::Color& left,
@@ -1291,7 +1342,7 @@ void SFMLRenderer::draw_gradient_rect(float x, float y, float w, float h, const 
     quad[1] = {{x + w, y}, to};
     quad[2] = {{x, y + h}, from};
     quad[3] = {{x + w, y + h}, to};
-    m_target->draw(quad);
+    submit(*m_target, quad, nullptr);
 }
 
 void SFMLRenderer::draw_rect_outline(int x, int y, int w, int h, const hb::shared::render::Color& color, int thickness)
@@ -1308,22 +1359,22 @@ void SFMLRenderer::draw_rect_outline(int x, int y, int w, int h, const hb::share
     sf::RectangleShape top({fw, ft});
     top.setPosition({fx, fy});
     top.setFillColor(c);
-    m_target->draw(top);
+    submit(*m_target, top, nullptr);
 
     sf::RectangleShape bottom({fw, ft});
     bottom.setPosition({fx, fy + fh - ft});
     bottom.setFillColor(c);
-    m_target->draw(bottom);
+    submit(*m_target, bottom, nullptr);
 
     sf::RectangleShape left({ft, fh - 2.0f * ft});
     left.setPosition({fx, fy + ft});
     left.setFillColor(c);
-    m_target->draw(left);
+    submit(*m_target, left, nullptr);
 
     sf::RectangleShape right({ft, fh - 2.0f * ft});
     right.setPosition({fx + fw - ft, fy + ft});
     right.setFillColor(c);
-    m_target->draw(right);
+    submit(*m_target, right, nullptr);
 }
 
 /// <summary>Generates rounded rect corner points into an array, deduplicating coincident points.</summary>
@@ -1408,7 +1459,7 @@ void SFMLRenderer::draw_rounded_rect_filled(int x, int y, int w, int h, int radi
     fan[count + 1].position = pts[0];
     fan[count + 1].color = c;
 
-    m_target->draw(fan);
+    submit(*m_target, fan, nullptr);
 }
 
 void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int radius,
@@ -1483,7 +1534,7 @@ void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int rad
     strip[totalPts * 2 + 1].position = strip[1].position;
     strip[totalPts * 2 + 1].color = sfColor;
 
-    m_target->draw(strip);
+    submit(*m_target, strip, nullptr);
 }
 
 void SFMLRenderer::begin_text_batch()
@@ -1700,22 +1751,41 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
 
     // A quad with float texture coordinates, so the destination can be fractional and the texture's
     // smoothing/mipmaps do the resampling.
-    sf::VertexArray quad(sf::PrimitiveType::TriangleStrip, 4);
-    quad[0].position = {dst_x, dst_y};
-    quad[1].position = {dst_x + dst_w, dst_y};
-    quad[2].position = {dst_x, dst_y + dst_h};
-    quad[3].position = {dst_x + dst_w, dst_y + dst_h};
-    quad[0].texCoords = {src_x, src_y};
-    quad[1].texCoords = {src_x + src_w, src_y};
-    quad[2].texCoords = {src_x, src_y + src_h};
-    quad[3].texCoords = {src_x + src_w, src_y + src_h};
-    for (std::size_t i = 0; i < 4; i++)
-        quad[i].color = vertex_color;
+    const sf::Vertex top_left{{dst_x, dst_y}, vertex_color, {src_x, src_y}};
+    const sf::Vertex top_right{{dst_x + dst_w, dst_y}, vertex_color, {src_x + src_w, src_y}};
+    const sf::Vertex bottom_left{{dst_x, dst_y + dst_h}, vertex_color, {src_x, src_y + src_h}};
+    const sf::Vertex bottom_right{{dst_x + dst_w, dst_y + dst_h}, vertex_color, {src_x + src_w, src_y + src_h}};
 
     // BlendAdd is dst + src * src_alpha: the kit's additive rule (dst + tint * mask * opacity).
-    sf::RenderStates states(tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
-    states.texture = &display;
-    m_target->draw(quad, states);
+    const sf::BlendMode blend = tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha;
+
+    // A render target's texture can be drawn into again before a flush: it draws at once
+    if (!sfml_texture->is_image_mode())
+    {
+        const sf::Vertex strip[4] = {top_left, top_right, bottom_left, bottom_right};
+        sf::RenderStates states(blend);
+        states.texture = &display;
+        submit(*m_target, strip, 4, sf::PrimitiveType::TriangleStrip, states);
+        return;
+    }
+
+    if (!m_ui_batch.vertices.empty()
+        && (m_ui_batch.target != m_target || m_ui_batch.texture != &display || m_ui_batch.blend != blend))
+        flush_ui_batch();
+    m_ui_batch.target = m_target;
+    m_ui_batch.texture = &display;
+    m_ui_batch.blend = blend;
+    m_ui_batch.vertices.insert(m_ui_batch.vertices.end(),
+                               {top_left, top_right, bottom_left, top_right, bottom_right, bottom_left});
+}
+
+bool SFMLRenderer::update_texture(hb::shared::render::ITexture* texture, int x, int y,
+                                  const hb::shared::render::image_pixels& pixels)
+{
+    if (!texture || pixels.width <= 0 || pixels.height <= 0
+        || pixels.rgba.size() != static_cast<std::size_t>(pixels.width) * static_cast<std::size_t>(pixels.height) * 4)
+        return false;
+    return static_cast<SFMLTexture*>(texture)->write_pixels(x, y, pixels.width, pixels.height, pixels.rgba.data());
 }
 
 void SFMLRenderer::set_clip_area(int x, int y, int w, int h)
@@ -1756,6 +1826,7 @@ bool SFMLRenderer::screenshot(const char* filename, const std::function<void()>&
     m_target = &stamped;
     apply_target_view();
     overlay();
+    flush_ui_batch();
     stamped.display();
     route_to_screen();
 

@@ -31,15 +31,20 @@ constexpr float item_scale = 1.3f;
 constexpr float item_plate_w = plate_w * item_scale;
 constexpr float item_plate_h = plate_h * item_scale;
 
-// The labels as the old sheet drew them (measured, unscaled sheet px): widths 111, 246 and 72 fit Copperplate CC Bold
-// small caps at 29 px with 1.2 px spacing; the capitals' baseline 9 px below the label row's middle
+// The labels as the old sheet drew them (measured, unscaled sheet px): Copperplate CC Bold small caps at 29.5 px,
+// widened by a 0.5 px fake bold (the old labels' ink, 1.01x) with 1.2 px gaps (ink boxes 111x21, 242x21, 67x21 for
+// the old 109x21, 244x21, 70x22); the capitals' baseline 9 px below the row's middle
 constexpr std::string_view label_face_path = "general/fonts/copperplate_cc_bold.otf";
-constexpr float label_big_px = 29.0f;
+constexpr float label_big_px = 29.5f;
 constexpr float label_small_ratio = 0.82f;
 constexpr float label_spacing = 1.2f;
+constexpr float label_embolden = 0.5f;
 constexpr float label_baseline = 9.0f;
-// The classic drop shadow, a black copy 1 original px right and down (2 art px), as the login labels (d-034)
-constexpr float label_shadow = 2.0f;
+// The old labels have no drop shadow. They are engraved inside the letters (measured from the old sheet, HH-0609):
+// white at 42.5% on the lower-right 1 sheet px edge, the upper-left 1 px edge darkened by 45.2%
+constexpr float label_rim = 1.0f;
+constexpr float label_light = 0.425f;
+constexpr float label_dark = 0.452f;
 constexpr hb::shared::render::Color label_black{0, 0, 0};
 constexpr hb::shared::render::Color label_gold{255, 181, 0};
 
@@ -72,10 +77,18 @@ static float item_centre_x(int index)
 	return classic_art_x + (static_cast<float>(r.x) + static_cast<float>(r.w) / 2.0f) * classic_art_scale;
 }
 
-static float item_centre_y(int index)
+static float classic_centre_y(int index)
 {
 	const cc::rect& r = items[static_cast<size_t>(index)].classic;
 	return (static_cast<float>(r.y) + static_cast<float>(r.h) / 2.0f) * classic_art_scale;
+}
+
+// The menu keeps the original's proportions at the plates' scale (user, 2026-12-02): the distance from the group's
+// middle grows by item_scale with the plates
+static float item_centre_y(int index)
+{
+	const float middle = (classic_centre_y(0) + classic_centre_y(static_cast<int>(items.size()) - 1)) / 2.0f;
+	return middle + (classic_centre_y(index) - middle) * item_scale;
 }
 
 Screen_MainMenu::Screen_MainMenu(CGame* game)
@@ -134,6 +147,7 @@ void Screen_MainMenu::bake_labels()
 	style.big_px = label_big_px * item_scale * window_per_art;
 	style.small_ratio = label_small_ratio;
 	style.spacing_px = label_spacing * item_scale * window_per_art;
+	style.bevel = {label_light, label_dark, label_rim * item_scale * window_per_art, label_embolden * item_scale * window_per_art};
 	for (std::size_t i = 0; i < items.size(); i++)
 		m_labels[i].bake(hb::client::tr(items[i].label_key), style, ui_scale);
 }
@@ -175,7 +189,7 @@ void Screen_MainMenu::draw_item(int index, bool highlighted) const
 			hb::shared::render::draw_tint{hb::shared::render::Color::White(), hb::shared::render::BlendMode::Additive});
 	}
 	m_labels[static_cast<size_t>(index)].draw(*renderer, m_fit.x(centre_x), m_fit.y(centre_y + label_baseline * item_scale),
-		hb::client::small_caps_label::anchor::centre, highlighted ? label_gold : label_black, 1.0f, label_shadow * scale, false);
+		hb::client::small_caps_label::anchor::centre, highlighted ? label_gold : label_black, 1.0f, 0.0f, false);
 }
 
 void Screen_MainMenu::on_update()
