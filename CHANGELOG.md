@@ -817,3 +817,5 @@ Moved fixed text across game dialogs, tooltips and client notices into the local
 Localized character selection and creation help, shared button captions, and chat history and notification formatting.
 
 Localized formatted client text with named values and singular and plural cooldown messages. Magic study and skill training now use server-selected localization keys.
+
+Localized item transaction notices using cached templates and structured item references so names retain affixes and upgrades. City Hall menus and confirmations now use the client localization catalog.

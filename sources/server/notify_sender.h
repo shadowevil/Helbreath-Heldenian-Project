@@ -1,9 +1,13 @@
 #pragma once
 
+#include <concepts>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string_view>
 #include <variant>
+
+#include "packet/packet_notify.h"
 
 class CGame;
 class CItem;
@@ -11,12 +15,31 @@ class CItem;
 namespace hb::server::notify_sender
 {
 
-/// <summary>A named text or integer value for a cached server template.</summary>
+/// <summary>A named text, number or item reference for a cached server template.</summary>
 struct notice_value
 {
 	std::string_view name;
-	std::variant<std::string_view, std::int64_t> value;
+	std::variant<std::string_view, std::int64_t, std::uint64_t, hb::net::PacketNoticeItemName> value;
+
+	notice_value(std::string_view name, std::string_view text) : name(name), value(text) {}
+	notice_value(std::string_view name, hb::net::PacketNoticeItemName item) : name(name), value(item) {}
+
+	template <std::signed_integral Number>
+	notice_value(std::string_view name, Number number) : name(name), value(static_cast<std::int64_t>(number)) {}
+
+	template <std::unsigned_integral Number>
+	notice_value(std::string_view name, Number number) : name(name), value(static_cast<std::uint64_t>(number)) {}
 };
+
+/// <summary>Snapshots the instance fields that affect a displayed item name.</summary>
+/// <remarks>Pass an explicit count when the reference describes a portion of the item stack.</remarks>
+hb::net::PacketNoticeItemName item_name(const CItem& item, std::optional<std::uint64_t> count = std::nullopt);
+
+/// <summary>References the cached base name of an item.</summary>
+hb::net::PacketNoticeItemName base_item_name(std::int16_t item_id);
+
+/// <summary>References the cached name with its made-with bonus.</summary>
+hb::net::PacketNoticeItemName made_item_name(std::int16_t item_id, int made_plus);
 
 /// <summary>Sends a notice key and its named values to a client that has received its login cache.</summary>
 /// <remarks>Text values are read during the call, then copied into the packet.</remarks>
@@ -25,6 +48,8 @@ void send_notice(CGame& game, int client_h, std::string_view key, std::initializ
 /// <summary>Sends a notice whose cached .one or .other template is selected using count.</summary>
 /// <remarks>The sender supplies the reserved {count} value separately from the other arguments.</remarks>
 void send_counted_notice(CGame& game, int client_h, std::string_view key, std::int64_t count,
+	std::initializer_list<notice_value> values = {});
+void send_counted_notice(CGame& game, int client_h, std::string_view key, std::uint64_t count,
 	std::initializer_list<notice_value> values = {});
 
 /// <summary>Sends Notify::ItemAttributeChange (PacketNotifyItemAttributes) with the item's attributes and special effect values.</summary>

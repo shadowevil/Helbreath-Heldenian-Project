@@ -119,7 +119,7 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 	bool is_gold = (item_id == hb::shared::item::ItemId::Gold);
 	if (!is_gold && amount > 1000) amount = 1000;
 
-	const auto item_name = hb::server::wire_text(game->m_item_config_list[item_id]->m_name);
+	const auto item_name = hb::server::notify_sender::base_item_name(static_cast<std::int16_t>(item_id));
 	bool true_stack = game->m_item_config_list[item_id]->is_stackable() || is_gold;
 
 	int created = 0;

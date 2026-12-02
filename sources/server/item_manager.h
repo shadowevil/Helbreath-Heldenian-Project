@@ -97,8 +97,8 @@ public:
 	void set_exchange_item(int client_h, int item_index, int amount);
 	/// <summary>Records and shows the offer. False when it was refused or the trade was cancelled.</summary>
 	bool take_exchange_offer(int client_h, int item_index, int amount);
-	/// <summary>Answers a refused request with the slot's unchanged count, the message the client unlocks the slot by.</summary>
-	void release_client_slot(int client_h, int item_index, hb::net::item_count_reply::type reply = hb::net::item_count_reply::released);
+	/// <summary>Returns whether the socket accepted the unchanged count that unlocks the slot after a refusal.</summary>
+	bool release_client_slot(int client_h, int item_index, hb::net::item_count_reply::type reply = hb::net::item_count_reply::released);
 	void refuse_item_use(int client_h, int item_index);
 	void note_unknown_use(int client_h, int item_index);
 	void end_invisibility(int client_h);
@@ -155,6 +155,14 @@ public:
 	void get_angel_handler(int client_h, char* data, std::size_t msg_size);
 
 private:
+	struct item_count_update
+	{
+		int weight;
+		bool reply_accepted;
+	};
+
+	/// <summary>Updates a bag slot and reports its unit weight and acceptance of a nonzero count reply.</summary>
+	item_count_update set_item_count_and_report(int client_h, int item_index, uint64_t count);
 	bool is_stocked_by(int npc_h, short item_id, int made_plus) const;
 	void log_purchase_refusal(int client_h, const char* reason, int item_id, int made_plus, int num);
 	void reset_exchange_offers(int client_h);

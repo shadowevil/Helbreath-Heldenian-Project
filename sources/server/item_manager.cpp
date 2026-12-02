@@ -2,6 +2,7 @@
 #include "game.h"
 #include "packet_guard.h"
 #include "notify_sender.h"
+#include "wire_text.h"
 #include "owner_type.h"
 #include "status_effect_manager.h"
 #include "war_manager.h"
@@ -73,6 +74,67 @@ using namespace hb::server::npc;
 using namespace hb::server::skill;
 
 extern char G_cData50000[50000];
+
+/// <summary>Checks whether the socket accepted the item state packet before sending its notice.</summary>
+static bool item_state_packet_accepted(int result)
+{
+	return result >= 0 || result == sock::Event::Block;
+}
+
+/// <summary>References an item's name as printed for a split drop or completed give.</summary>
+static hb::net::PacketNoticeItemName made_item_notice_name(const CItem& item)
+{
+	return hb::server::notify_sender::made_item_name(item.m_id_num, item.m_instance.made_plus());
+}
+
+/// <summary>Sends the slot result without treating a send failure as a client disconnect.</summary>
+static bool send_item_slot_result(CGame& game, int client_h, uint16_t type, int item_index, uint64_t count,
+	uint32_t reply = 0)
+{
+	CClient* client = game.m_client_list[client_h];
+	if (client == nullptr) return false;
+
+	// Check the batch separately so its Block result cannot mask a rejected slot packet.
+	const int batch_result = client->m_socket->close_batch();
+	const int result = hb::server::notify_sender::send_items_notify(game, 0, client_h, type,
+		item_index, count, reply, "", 0, 0, 0, 0, 0, 0, nullptr);
+	return item_state_packet_accepted(batch_result) && item_state_packet_accepted(result);
+}
+
+/// <summary>Removes the given slot and tells the giver where the item went.</summary>
+static void send_full_give_result(CGame& game, int client_h, int item_index, int amount,
+	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release)
+{
+	if (!send_item_slot_result(game, client_h, Notify::GiveItemFinEraseItem, item_index, amount)) return;
+
+	if (show_release)
+		hb::server::notify_sender::send_notice(game, client_h, "notice.item.equipment_released", {{"item", item}});
+
+	std::string_view key = "notice.item.give.recipient";
+	if (recipient.empty()) key = "notice.item.give.transfer_failed";
+	else if (recipient == "Howard") key = "notice.item.give.warehouse_keeper";
+	else if (recipient == "William") key = "notice.item.give.guildhall_officer";
+	else if (recipient == "Kennedy") key = "notice.item.give.cityhall_officer";
+	else if (recipient == "Tom") key = "notice.item.give.blacksmith_keeper";
+
+	const auto count = static_cast<std::int64_t>(amount);
+	if (key == "notice.item.give.recipient")
+		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}, {"recipient", recipient}});
+	else
+		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}});
+}
+
+/// <summary>Unlocks the retained bag slot and displays the give refusal.</summary>
+static void send_give_refusal(CGame& game, int client_h, int item_index, int amount, std::string_view recipient)
+{
+	const CClient* client = game.m_client_list[client_h];
+	if (client == nullptr || client->m_item_list[item_index] == nullptr) return;
+
+	const auto item = hb::server::notify_sender::item_name(*client->m_item_list[item_index]);
+	if (send_item_slot_result(game, client_h, Notify::CannotGiveItem, item_index, amount))
+		hb::server::notify_sender::send_notice(game, client_h, "notice.item.give.dropped_for_recipient",
+			{{"item", item}, {"recipient", recipient}});
+}
 
 static std::string format_item_info(CItem* item)
 {
@@ -349,9 +411,9 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 			return;
 		}
 
-		m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count -= amount;
-
-		set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
+		const auto dropped_item = made_item_notice_name(*m_game->m_client_list[client_h]->m_item_list[item_index]);
+		const auto remaining = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count - amount;
+		const auto count_update = set_item_count_and_report(client_h, item_index, remaining);
 
 		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 			m_game->m_client_list[client_h]->m_y, item);
@@ -364,10 +426,14 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 		hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
-		m_game->send_notify_msg(0, client_h, Notify::DropItemFinCountChanged, item_index, amount, 0, 0);
+		if (count_update.reply_accepted)
+			hb::server::notify_sender::send_counted_notice(*m_game, client_h, "notice.item.threw_count",
+				static_cast<std::int64_t>(amount), {{"item", dropped_item}});
 	}
 	else {
 
+		const auto dropped_item = hb::server::notify_sender::item_name(*m_game->m_client_list[client_h]->m_item_list[item_index]);
+		const bool alive = m_game->m_client_list[client_h]->m_hp > 0;
 		release_item_handler(client_h, item_index, true);
 
 		if (m_game->m_client_list[client_h]->m_is_item_equipped[item_index])
@@ -396,7 +462,12 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 		m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
 		m_game->m_client_list[client_h]->m_is_item_equipped[item_index] = false;
 
-		m_game->send_notify_msg(0, client_h, Notify::DropItemFinEraseItem, item_index, amount, 0, 0);
+		if (send_item_slot_result(*m_game, client_h, Notify::DropItemFinEraseItem, item_index, amount))
+		{
+			std::string_view key = "notice.item.threw_item";
+			if (!alive) key = amount < 2 ? "notice.item.dropped_indefinite" : "notice.item.dropped";
+			hb::server::notify_sender::send_notice(*m_game, client_h, key, {{"item", dropped_item}});
+		}
 
 		m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 	}
@@ -571,7 +642,10 @@ int ItemManager::add_client_bulk_item_list(int client_h, int item_id, int amount
 		pkt.header.msg_type = Notify::ItemObtainedBulk;
 		pkt.item_count = static_cast<uint16_t>(created);
 		pkt.item = ItemManager::item_instance_of(*first_item);
-		m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		const auto gained_item = hb::server::notify_sender::item_name(*first_item);
+		const int ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (item_state_packet_accepted(ret))
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.obtained", {{"item", gained_item}});
 	}
 
 	return created;
@@ -980,6 +1054,8 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 					pkt.header.msg_type = Notify::NotEnoughGold;
 					pkt.item_index = -1;
 					ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+					if (item_state_packet_accepted(ret))
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.shop.insufficient_gold");
 				}
 				switch (ret) {
 				case sock::Event::QueueFull:
@@ -1082,7 +1158,8 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	int ret, erase_req;
 	bool merged_into_stack = false;
 	short owner_h = 0;
-	char owner_type = 0, char_name[hb::shared::limits::NpcNameLen];
+	char owner_type = 0;
+	std::string recipient;
 	CItem* item = nullptr;
 
 	if (m_game->m_client_list[client_h] == 0) return;
@@ -1094,23 +1171,23 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		return;
 	}
 	// An offered slot is locked (HH-0272, H4), and the target is found by its id and its server tile before anything
-	// moves. These refusals, and a split whose new item cannot be made (below), are answered by a notice, because
-	// CannotGiveItem's text says the item was dropped to the ground.
+	// moves. These refusals and a split whose new item cannot be made keep the item in the bag, so the count
+	// reply unlocks it before the notice.
 	if (m_game->m_client_list[client_h]->m_is_on_server_change || is_offered_in_exchange(client_h, item_index)
 		|| !hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) {
-		hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.cannot_give_now");
-		release_client_slot(client_h, item_index);
+		if (release_client_slot(client_h, item_index))
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.cannot_give_now");
 		return;
 	}
 	// A deposit the bank will not take is refused before the item is unequipped, split or leaves the bag
 	if ((owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) // Warehouse Keeper
 		&& !can_bank_item(client_h)) {
-		m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-		release_client_slot(client_h, item_index);
+		if (release_client_slot(client_h, item_index))
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.deposit_limit");
 		return;
 	}
 
-	std::memset(char_name, 0, sizeof(char_name));
+	const auto given_item = made_item_notice_name(*m_game->m_client_list[client_h]->m_item_list[item_index]);
 
 	if ((m_game->m_client_list[client_h]->m_item_list[item_index]->is_stackable()) &&
 		(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count > static_cast<uint64_t>(amount))) {
@@ -1118,8 +1195,8 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		item = new CItem;
 		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) == false) {
 			delete item;
-			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.cannot_give_now");
-			release_client_slot(client_h, item_index);
+			if (release_client_slot(client_h, item_index))
+				hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.cannot_give_now");
 			return;
 		}
 		else {
@@ -1133,8 +1210,8 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			if (!set_item_to_bank_item(client_h, item)) {
 				delete item;
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
-				m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-				release_client_slot(client_h, item_index);
+				if (release_client_slot(client_h, item_index))
+					hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.deposit_limit");
 				return;
 			}
 			set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
@@ -1142,10 +1219,11 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			return;
 		}
 
-		set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
+		const auto count_update = set_item_count_and_report(client_h, item_index,
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
 
 		if (owner_type == hb::shared::owner_class::Player) {
-			memcpy(char_name, m_game->m_client_list[owner_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
+			recipient = hb::server::wire_text(m_game->m_client_list[owner_h]->m_char_name).substr(0, hb::shared::limits::CharNameLen - 1);
 
 			if (owner_h == client_h) {
 				delete item;
@@ -1164,7 +1242,9 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 					break;
 				}
 
-				m_game->send_notify_msg(0, client_h, Notify::GiveItemFinCountChanged, item_index, amount, 0, char_name);
+				if (count_update.reply_accepted)
+					hb::server::notify_sender::send_counted_notice(*m_game, client_h, "notice.item.give.count_changed",
+						static_cast<std::int64_t>(amount), {{"item", given_item}, {"recipient", recipient}});
 			}
 			else {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
@@ -1189,16 +1269,16 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 					break;
 				}
 
-				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+				send_give_refusal(*m_game, client_h, item_index, amount, recipient);
 			}
 
 		}
 		else {
-			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
+			recipient = hb::server::wire_text(m_game->m_npc_list[owner_h]->m_npc_name).substr(0, hb::shared::limits::NpcNameLen - 1);
 
 			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
 			set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
-			m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+			send_give_refusal(*m_game, client_h, item_index, amount, recipient);
 			delete item;
 			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 			return;
@@ -1207,12 +1287,13 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	else {
 
 		release_item_handler(client_h, item_index, true);
+		const bool show_release = m_game->m_client_list[client_h]->m_is_item_equipped[item_index];
 
 		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
 			m_game->m_client_list[client_h]->m_arrow_index = -1;
 
 		if (owner_type == hb::shared::owner_class::Player) {
-			memcpy(char_name, m_game->m_client_list[owner_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
+			recipient = hb::server::wire_text(m_game->m_client_list[owner_h]->m_char_name).substr(0, hb::shared::limits::CharNameLen - 1);
 			item = m_game->m_client_list[client_h]->m_item_list[item_index];
 
 			{
@@ -1254,18 +1335,17 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						break;
 					}
 
-					std::memset(char_name, 0, sizeof(char_name));
+					recipient.clear();
 				}
 			}
 		}
 		else {
-			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
+			recipient = hb::server::wire_text(m_game->m_npc_list[owner_h]->m_npc_name).substr(0, hb::shared::limits::NpcNameLen - 1);
 
 			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
 				if (!set_item_to_bank_item(client_h, item_index)) {
-					if (m_game->m_client_list[client_h] == nullptr) return;
-					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-					release_client_slot(client_h, item_index);
+					if (release_client_slot(client_h, item_index))
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.deposit_limit");
 					return;
 				}
 			}
@@ -1280,16 +1360,16 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 					m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-				std::memset(char_name, 0, sizeof(char_name));
+				recipient.clear();
 			}
 			else {
-				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+				send_give_refusal(*m_game, client_h, item_index, amount, recipient);
 				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 				return;
 			}
 		}
 
-		m_game->send_notify_msg(0, client_h, Notify::GiveItemFinEraseItem, item_index, amount, 0, char_name);
+		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release);
 
 		if (m_game->m_client_list[client_h] == 0) return;
 
@@ -1303,13 +1383,13 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 }
 
-void ItemManager::release_client_slot(int client_h, int item_index, hb::net::item_count_reply::type reply)
+bool ItemManager::release_client_slot(int client_h, int item_index, hb::net::item_count_reply::type reply)
 {
 	const CClient* client = m_game->m_client_list[client_h];
-	if (client == nullptr || item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
+	if (client == nullptr || item_index < 0 || item_index >= hb::shared::limits::MaxItems) return false;
 	const CItem* item = client->m_item_list[item_index];
-	if (item == nullptr) return;
-	m_game->send_notify_msg(0, client_h, Notify::set_item_count, item_index, item->m_instance.count, reply, 0);
+	if (item == nullptr) return false;
+	return send_item_slot_result(*m_game, client_h, Notify::set_item_count, item_index, item->m_instance.count, reply);
 }
 
 /// <summary>Answers a potion or scroll whose use would do nothing: the client frees the item and its item use, and keeps the item (d-131).</summary>
@@ -1348,22 +1428,28 @@ void ItemManager::end_invisibility(int client_h)
 
 int ItemManager::set_item_count(int client_h, int item_index, uint64_t count)
 {
-	uint16_t weight;
+	return set_item_count_and_report(client_h, item_index, count).weight;
+}
 
-	if (m_game->m_client_list[client_h] == 0) return -1;
-	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return -1;
+ItemManager::item_count_update ItemManager::set_item_count_and_report(int client_h, int item_index, uint64_t count)
+{
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return {-1, false};
 
-	weight = get_item_weight(m_game->m_client_list[client_h]->m_item_list[item_index], 1);//m_game->m_client_list[client_h]->m_item_list[item_index]->m_weight;
+	CItem* item = client->m_item_list[item_index];
+	if (item == nullptr) return {-1, false};
 
-	if (count == 0) {
+	const auto weight = static_cast<uint16_t>(get_item_weight(item, 1));
+	if (count == 0)
+	{
 		item_deplete_handler(client_h, item_index, false);
-	}
-	else {
-		m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count = count;
-		m_game->send_notify_msg(0, client_h, Notify::set_item_count, item_index, count, (char)true, 0);
+		return {weight, false};
 	}
 
-	return weight;
+	item->m_instance.count = count;
+	const bool accepted = send_item_slot_result(*m_game, client_h, Notify::set_item_count, item_index, count,
+		hb::net::item_count_reply::released);
+	return {weight, accepted};
 }
 
 uint64_t ItemManager::get_item_count_by_id(int client_h, short item_id)
@@ -1520,6 +1606,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 			return;
 		}
 
+		const auto retrieved_item = hb::server::notify_sender::item_name(*m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]);
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->is_stackable()) {
 			// As 2.20, the withdrawal joins a stack that is offered in an exchange too: a second stack of gold beside it
 			// would not be seen by get_item_count_by_id, and the offered amount is recorded, so a larger count is safe
@@ -1527,7 +1614,9 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 				if ((m_game->m_client_list[client_h]->m_item_list[i] != 0) &&
 					(m_game->m_client_list[client_h]->m_item_list[i]->get_item_type() == m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->get_item_type()) &&
 					(m_game->m_client_list[client_h]->m_item_list[i]->m_id_num == m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_id_num)) {
-					set_item_count(client_h, i, m_game->m_client_list[client_h]->m_item_list[i]->m_instance.count + m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_instance.count);
+					const auto count_update = set_item_count_and_report(client_h, i,
+						m_game->m_client_list[client_h]->m_item_list[i]->m_instance.count
+						+ m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_instance.count);
 
 					delete m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index];
 					m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index] = 0;
@@ -1550,6 +1639,8 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 
 					ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+					if (count_update.reply_accepted && item_state_packet_accepted(ret))
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.retrieved_item", {{"item", retrieved_item}});
 
 					switch (ret) {
 					case sock::Event::QueueFull:
@@ -1593,6 +1684,8 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 
 					ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pktConfirm), sizeof(pktConfirm));
+					if (item_state_packet_accepted(ret))
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.retrieved_item", {{"item", retrieved_item}});
 					switch (ret) {
 					case sock::Event::QueueFull:
 					case sock::Event::SocketError:
@@ -2830,6 +2923,8 @@ void ItemManager::req_repair_item_cofirm_handler(int client_h, char item_id)
 				pkt.header.msg_type = Notify::NotEnoughGold;
 				pkt.item_index = static_cast<int8_t>(item_id);
 				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+				if (item_state_packet_accepted(ret))
+					hb::server::notify_sender::send_notice(*m_game, client_h, "notice.shop.insufficient_gold");
 			}
 			switch (ret) {
 			case sock::Event::QueueFull:
@@ -3885,6 +3980,8 @@ void ItemManager::confirm_exchange_item(int client_h)
 					}
 
 					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
+						const int item_index = m_game->m_client_list[ex_h]->m_exchange_item_index[i];
+						const auto given_item = made_item_notice_name(*m_game->m_client_list[ex_h]->m_item_list[item_index]);
 						add_item(client_h, item_b[i], 0, true);
 						item_log(ItemLogAction::Exchange, ex_h, client_h, item_bcopy[i]);
 						delete item_bcopy[i];
@@ -3896,13 +3993,16 @@ void ItemManager::confirm_exchange_item(int client_h)
 							set_item_count(ex_h, m_game->m_client_list[ex_h]->m_exchange_item_index[i], amount_left);
 						}
 						else {
-							release_item_handler(ex_h, m_game->m_client_list[ex_h]->m_exchange_item_index[i], true);
-							m_game->send_notify_msg(0, ex_h, Notify::GiveItemFinEraseItem, m_game->m_client_list[ex_h]->m_exchange_item_index[i], m_game->m_client_list[ex_h]->m_exchange_item_amount[i], 0, m_game->m_client_list[client_h]->m_char_name);
-							m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]] = 0;
+							release_item_handler(ex_h, item_index, true);
+							send_full_give_result(*m_game, ex_h, item_index, m_game->m_client_list[ex_h]->m_exchange_item_amount[i], given_item,
+								hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name), m_game->m_client_list[ex_h]->m_is_item_equipped[item_index]);
+							m_game->m_client_list[ex_h]->m_item_list[item_index] = nullptr;
 						}
 					}
 
 					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
+						const int item_index = m_game->m_client_list[client_h]->m_exchange_item_index[i];
+						const auto given_item = made_item_notice_name(*m_game->m_client_list[client_h]->m_item_list[item_index]);
 						add_item(ex_h, item_a[i], 0, true);
 						item_log(ItemLogAction::Exchange, client_h, ex_h, item_acopy[i]);
 						delete item_acopy[i];
@@ -3915,9 +4015,10 @@ void ItemManager::confirm_exchange_item(int client_h)
 							set_item_count(client_h, m_game->m_client_list[client_h]->m_exchange_item_index[i], amount_left);
 						}
 						else {
-							release_item_handler(client_h, m_game->m_client_list[client_h]->m_exchange_item_index[i], true);
-							m_game->send_notify_msg(0, client_h, Notify::GiveItemFinEraseItem, m_game->m_client_list[client_h]->m_exchange_item_index[i], m_game->m_client_list[client_h]->m_exchange_item_amount[i], 0, m_game->m_client_list[ex_h]->m_char_name);
-							m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]] = 0;
+							release_item_handler(client_h, item_index, true);
+							send_full_give_result(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_exchange_item_amount[i], given_item,
+								hb::server::wire_text(m_game->m_client_list[ex_h]->m_char_name), m_game->m_client_list[client_h]->m_is_item_equipped[item_index]);
+							m_game->m_client_list[client_h]->m_item_list[item_index] = nullptr;
 						}
 					}
 
@@ -3999,7 +4100,10 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 		pkt.is_new = 1;
 		pkt.is_equipped = 0;
 		pkt.item = ItemManager::item_instance_of(*item);
+		const auto gained_item = hb::server::notify_sender::item_name(*item);
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (item_state_packet_accepted(ret))
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.obtained", {{"item", gained_item}});
 	}
 	break;
 
@@ -4012,7 +4116,10 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 		pkt.is_new = 1;
 		pkt.item = ItemManager::item_instance_of(*item);
 		pkt.cost = static_cast<uint32_t>(v1);
+		const auto purchased_item = hb::server::notify_sender::item_name(*item);
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (item_state_packet_accepted(ret))
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.purchased", {{"item", purchased_item}, {"gold", pkt.cost}});
 	}
 	break;
 
@@ -4022,6 +4129,11 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (item_state_packet_accepted(ret))
+		{
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.inventory_limit");
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.bag_full");
+		}
 	}
 	break;
 	}
@@ -4039,7 +4151,13 @@ int ItemManager::send_item_banked(int client_h, int bank_index, CItem* item, boo
 	pkt.bank_index = static_cast<uint16_t>(bank_index);
 	pkt.is_new = is_new ? 1 : 0;
 	pkt.item = ItemManager::item_instance_of(*item);
-	return m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	const auto banked_item = hb::server::notify_sender::item_name(*item);
+	const int ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	if (is_new && item_state_packet_accepted(ret))
+	{
+		hb::server::notify_sender::send_counted_notice(*m_game, client_h, "notice.bank.deposited_item", banked_item.count, {{"item", banked_item}});
+	}
+	return ret;
 }
 
 bool ItemManager::check_item_receive_condition(int client_h, CItem* item)
@@ -6039,6 +6157,8 @@ void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 			pkt.header.msg_type = Notify::NotEnoughGold;
 			pkt.item_index = -1;
 			ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+			if (item_state_packet_accepted(ret))
+				hb::server::notify_sender::send_notice(*m_game, client_h, "notice.shop.insufficient_gold");
 		}
 		switch (ret) {
 		case sock::Event::QueueFull:

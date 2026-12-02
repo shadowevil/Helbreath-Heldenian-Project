@@ -9,6 +9,7 @@
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include "localization.h"
+#include "server_text.h"
 #include "log.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_bank.h"
@@ -167,10 +168,6 @@ namespace NetworkMessageHandlers {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemBought>(data, msg_size);
 		if (!pkt) return;
 
-		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
-		const std::string txt = std::format(NOTIFYMSG_ITEMPURCHASED, info.name, static_cast<uint32_t>(pkt->cost));
-		event_list_manager::get().add_event(txt.c_str(), 10);
-
 		if (merge_received_stack(game, pkt->item) >= 0) return;
 		place_received_item(game, pkt->item);
 	}
@@ -180,9 +177,6 @@ namespace NetworkMessageHandlers {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemGained>(data, msg_size);
 		if (!pkt) return;
 
-		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
-		const std::string txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
 		game->m_map_data->set_item(game->m_player->m_player_x, game->m_player->m_player_y, 0, {}, false);
@@ -202,9 +196,6 @@ namespace NetworkMessageHandlers {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemsGained>(data, msg_size);
 		if (!pkt) return;
 
-		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
-		const std::string txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
 		// Each copy takes its own slot (no stack merge).
@@ -230,7 +221,6 @@ namespace NetworkMessageHandlers {
 	void HandleItemDurabilityEnd(CGame* game, char* data, uint32_t msg_size)
 	{
 		short item_index;
-		std::string txt;
 
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemSlot>(data, msg_size);
 		if (!pkt) return;
@@ -238,9 +228,6 @@ namespace NetworkMessageHandlers {
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
 
-		auto itemInfo = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
-		txt = std::format(NOTIFYMSG_ITEM_DURABILITY_END1, itemInfo.name.c_str());
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		inventory_manager::get().clear_worn_position(item_index);
 		game->m_is_item_equipped[item_index] = false;
 		game->m_player->m_item_list[item_index]->m_instance.cur_durability = 0;
@@ -251,7 +238,6 @@ namespace NetworkMessageHandlers {
 	void HandleItemReleased(CGame* game, char* data, uint32_t msg_size)
 	{
 		short item_index;
-		std::string txt;
 
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemSlot>(data, msg_size);
 		if (!pkt) return;
@@ -259,9 +245,6 @@ namespace NetworkMessageHandlers {
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
 
-		auto itemInfo2 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
-		txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo2.name.c_str());
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		game->m_is_item_equipped[item_index] = false;
 		inventory_manager::get().clear_worn_position(item_index);
 
@@ -298,7 +281,6 @@ namespace NetworkMessageHandlers {
 	{
 		short  item_index;
 		bool   is_use_item_result;
-		std::string txt;
 
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemDepletedEraseItem>(data, msg_size);
 		if (!pkt) return;
@@ -307,44 +289,32 @@ namespace NetworkMessageHandlers {
 		if (!game->m_player->m_item_list[item_index]) return;
 		is_use_item_result = (pkt->use_result != 0);
 
-		auto itemInfo3 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
+		const CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 
-		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
-
-		if (game->m_is_item_equipped[item_index] == true) {
-			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo3.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-
+		// An explicit release clears this flag first. If only the client still shows the item worn,
+		// keep the local release event when removing that slot.
+		if (game->m_is_item_equipped[item_index])
+		{
+			const auto info = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
+			event_list_manager::get().add_event(hb::client::server_text::format("notice.item.equipment_released",
+				{{"item", info.name}}), 10);
 			game->m_is_item_equipped[item_index] = false;
 		}
 
-		if (cfg && (cfg->is_stackable())) {
-			txt = std::format(NOTIFYMSG_ITEMDEPlETED_ERASEITEM2, itemInfo3.name.c_str());
-		}
-		else if (cfg) {
-			auto eff = cfg->get_item_effect_type();
-			if (eff == ItemEffectType::HP || eff == ItemEffectType::SP || eff == ItemEffectType::MP || eff == ItemEffectType::HPStock) {
-				if (is_use_item_result == true) {
-					txt = std::format(NOTIFYMSG_ITEMDEPlETED_ERASEITEM4, itemInfo3.name.c_str());
-					if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 3))
-						audio_manager::get().play_game_sound(sound_type::character, 19, 0);
-					if ((game->m_player->m_player_type >= 4) && (game->m_player->m_player_type <= 6))
-						audio_manager::get().play_game_sound(sound_type::character, 20, 0);
-				}
+		if (cfg && !cfg->is_stackable() && is_use_item_result)
+		{
+			if (is_consumable_effect_type(cfg->get_item_effect_type()))
+			{
+				if (game->m_player->m_player_type >= 1 && game->m_player->m_player_type <= 3)
+					audio_manager::get().play_game_sound(sound_type::character, 19, 0);
+				if (game->m_player->m_player_type >= 4 && game->m_player->m_player_type <= 6)
+					audio_manager::get().play_game_sound(sound_type::character, 20, 0);
 			}
-			else if (cfg->get_item_type() == item_type::consumable || cfg->get_item_sub_type() == item_sub_type::target) {
-				if (is_use_item_result == true) {
-					txt = std::format(NOTIFYMSG_ITEMDEPlETED_ERASEITEM3, itemInfo3.name.c_str());
-				}
-			}
-			else {
-				if (is_use_item_result == true) {
-					txt = std::format(NOTIFYMSG_ITEMDEPlETED_ERASEITEM6, itemInfo3.name.c_str());
-					audio_manager::get().play_game_sound(sound_type::effect, 10, 0);
-				}
+			else if (cfg->get_item_type() != item_type::consumable && cfg->get_item_sub_type() != item_sub_type::target)
+			{
+				audio_manager::get().play_game_sound(sound_type::effect, 10, 0);
 			}
 		}
-		if (!txt.empty()) event_list_manager::get().add_event(txt.c_str(), 10);
 
 		if (is_use_item_result == true) game->on_game()->release_item_use();
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
@@ -353,86 +323,32 @@ namespace NetworkMessageHandlers {
 
 	void HandleDropItemFin_EraseItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		int amount;
-		short  item_index;
-		std::string txt;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinEraseItem>(data, msg_size);
 		if (!pkt) return;
-		item_index = static_cast<short>(pkt->item_index);
-		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
+		const auto item_index = pkt->item_index;
+		if (item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
-		amount = static_cast<int>(pkt->amount);
 
-		auto itemInfo4 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
-
-		if (game->m_is_item_equipped[item_index] == true)
-		{
-			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo4.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			game->m_is_item_equipped[item_index] = false;
-		}
-		if (game->m_player->m_hp > 0)
-		{
-			txt = std::format(NOTIFYMSG_THROW_ITEM2, itemInfo4.name.c_str());
-		}
-		else
-		{
-			if (amount < 2)
-				txt = std::format(NOTIFYMSG_DROPITEMFIN_ERASEITEM3, itemInfo4.name.c_str());
-			else
-			{
-				txt = std::format(NOTIFYMSG_DROPITEMFIN_ERASEITEM5, itemInfo4.name.c_str());
-			}
-		}
-		event_list_manager::get().add_event(txt.c_str(), 10);
+		game->m_is_item_equipped[item_index] = false;
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
 		build_item_manager::get().update_available_recipes();
 	}
 
 	void HandleGiveItemFin_EraseItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		int amount;
-		short  item_index;
-		std::string txt;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinEraseItem>(data, msg_size);
 		if (!pkt) return;
-		item_index = static_cast<short>(pkt->item_index);
-		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
+		const auto item_index = pkt->item_index;
+		if (item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
-		amount = static_cast<int>(pkt->amount);
 
-		const std::string_view name = hb::client::read_fixed_text(pkt->name);
-
-		const std::string item_name = item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name;
-
-		if (game->m_is_item_equipped[item_index] == true) {
-			txt = std::format(ITEM_EQUIPMENT_RELEASED, item_name);
-			event_list_manager::get().add_event(txt.c_str(), 10);
-
-			game->m_is_item_equipped[item_index] = false;
-		}
-		if (name.empty()) txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM2, amount, item_name);
-		else {
-			if (name == "Howard")
-				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM3, amount, item_name);
-			else if (name == "William")
-				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM4, amount, item_name);
-			else if (name == "Kennedy")
-				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM5, amount, item_name);
-			else if (name == "Tom")
-				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM7, amount, item_name);
-			else txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM8, amount, item_name, name);
-		}
-		event_list_manager::get().add_event(txt.c_str(), 10);
+		game->m_is_item_equipped[item_index] = false;
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
 		build_item_manager::get().update_available_recipes();
 	}
 
 	void HandleItemRepaired(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string txt;
 		uint32_t item_id, life;
 
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRepaired>(data, msg_size);
@@ -444,11 +360,6 @@ namespace NetworkMessageHandlers {
 
 		game->m_player->m_item_list[item_id]->m_instance.cur_durability = static_cast<uint16_t>(life);
 		inventory_manager::get().release_reply(item_id);
-		auto itemInfo5 = item_name_formatter::get().format(game->m_player->m_item_list[item_id].get());
-
-		txt = std::format(NOTIFYMSG_ITEMREPAIRED1, itemInfo5.name.c_str());
-
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 	}
 
@@ -514,147 +425,44 @@ namespace NetworkMessageHandlers {
 
 	void HandleCannotRepairItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string txt;
-
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRefused>(data, msg_size);
 		if (!pkt) return;
-		const auto v1 = pkt->item_index;
-		const auto v2 = pkt->reason;
-		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
-		if (!game->m_player->m_item_list[v1]) { inventory_manager::get().release_reply(v1); return; }
-		auto itemInfo6 = item_name_formatter::get().format(game->m_player->m_item_list[v1].get());
+		const auto item_index = pkt->item_index;
+		if (item_index >= hb::shared::limits::MaxItems) return;
 
-		switch (v2) {
-		case 1:
-			txt = std::format(NOTIFYMSG_CANNOT_REPAIR_ITEM1, itemInfo6.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			break;
-		case 2:
-			txt = std::format(NOTIFYMSG_CANNOT_REPAIR_ITEM2, itemInfo6.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			break;
-		}
-		inventory_manager::get().release_reply(v1);
+		inventory_manager::get().release_reply(item_index);
 	}
 
 	void HandleCannotSellItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string txt;
-
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRefused>(data, msg_size);
 		if (!pkt) return;
-		const auto v1 = pkt->item_index;
-		const auto v2 = pkt->reason;
-		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
-		if (!game->m_player->m_item_list[v1]) { inventory_manager::get().release_reply(v1); return; }
+		const auto item_index = pkt->item_index;
+		if (item_index >= hb::shared::limits::MaxItems) return;
 
-		auto itemInfo7 = item_name_formatter::get().format(game->m_player->m_item_list[v1].get());
-
-		switch (v2) {
-		case 1:
-			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM1, itemInfo7.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			break;
-
-		case 2:
-			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM2, itemInfo7.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			break;
-
-		case 3:
-			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM3, itemInfo7.name.c_str());
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			event_list_manager::get().add_event(hb::client::tr("notice.item.sell.citizenship_required"), 10);
-			break;
-
-		case 4:
-			event_list_manager::get().add_event(hb::client::tr("notice.item.sell.bag_full"), 10);
-			event_list_manager::get().add_event(hb::client::tr("notice.item.sell.reduce_bag_weight"), 10);
-			break;
-		}
-		inventory_manager::get().release_reply(v1);
+		inventory_manager::get().release_reply(item_index);
 	}
 
 	void HandleCannotGiveItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string txt;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveRefused>(data, msg_size);
 		if (!pkt) return;
 		const auto item_index = pkt->item_index;
 		if (item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
-		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
-		auto itemInfo8 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
-		txt = std::format(NOTIFYMSG_CANNOT_GIVE_ITEM2, itemInfo8.name.c_str(), name);
-
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		inventory_manager::get().release_reply(item_index);
 	}
 
 	void HandleItemColorChange(CGame* game, char* data, uint32_t msg_size)
 	{
-		short item_index, item_color;
-		std::string txt;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemColorChange>(data, msg_size);
-		if (!pkt) return;
-		item_index = static_cast<short>(pkt->item_index);
-		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
-		item_color = static_cast<short>(pkt->item_color);
-
-		if (game->m_player->m_item_list[item_index] != 0) {
-			auto itemInfo9 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
-			if (item_color != -1) {
-				game->m_player->m_item_list[item_index]->m_instance.item_color = static_cast<uint8_t>(item_color);
-				txt = std::format(NOTIFYMSG_ITEMCOLOR_CHANGE1, itemInfo9.name.c_str());
-				event_list_manager::get().add_event(txt.c_str(), 10);
-			}
-			else {
-				txt = std::format(NOTIFYMSG_ITEMCOLOR_CHANGE2, itemInfo9.name.c_str());
-				event_list_manager::get().add_event(txt.c_str(), 10);
-			}
-		}
-	}
-
-	void HandleDropItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size)
-	{
-		std::string txt;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinCountChanged>(data, msg_size);
 		if (!pkt) return;
 		const auto item_index = pkt->item_index;
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
-		if (!game->m_player->m_item_list[item_index]) return;
-		const auto amount = static_cast<int>(pkt->amount);
 
-		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name);
-
-		event_list_manager::get().add_event(txt.c_str(), 10);
-	}
-
-	void HandleGiveItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size)
-	{
-		std::string txt;
-
-		uint16_t item_index;
-		int amount;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinCountChanged>(data, msg_size);
-		if (!pkt) return;
-		item_index = pkt->item_index;
-		if (item_index >= hb::shared::limits::MaxItems) return;
-		if (!game->m_player->m_item_list[item_index]) return;
-		amount = static_cast<int>(pkt->amount);
-
-		const std::string_view name = hb::client::read_fixed_text(pkt->name);
-
-		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name, name);
-		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num, game->m_player->m_item_list[item_index]->m_instance.made_plus()).name, name);
-		event_list_manager::get().add_event(txt.c_str(), 10);
+		if (auto& item = game->m_player->m_item_list[item_index]; item && pkt->item_color != -1)
+			item->m_instance.item_color = static_cast<uint8_t>(pkt->item_color);
 	}
 
 	/// <summary>Fills one exchange slot from an offer: the amount, colour, durability, the derived maximum and performance, the item and owner names, and the instance data.</summary>
@@ -764,7 +572,6 @@ namespace NetworkMessageHandlers {
 	void HandleNotEnoughGold(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
-		event_list_manager::get().add_event(hb::client::tr("notice.shop.insufficient_gold"), 10);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNotEnoughGold>(data, msg_size);
 		if (!pkt) return;
 		if (pkt->item_index >= 0 && pkt->item_index < hb::shared::limits::MaxItems) {
@@ -774,8 +581,6 @@ namespace NetworkMessageHandlers {
 
 	void HandleCannotCarryMoreItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		event_list_manager::get().add_event(hb::client::tr("notice.item.inventory_limit"), 10);
-		event_list_manager::get().add_event(hb::client::tr("notice.item.bag_full"), 10);
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 
@@ -1039,8 +844,6 @@ namespace NetworkMessageHandlers {
 
 	void retrieve_item_handler(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string txt;
-
 		int j;
 		// Any reply ends the wait, also one that cannot be applied
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
@@ -1056,11 +859,6 @@ namespace NetworkMessageHandlers {
 			const bool indexes_valid = (bank_item_index >= 0) && (bank_item_index < hb::shared::limits::MaxBankItems)
 				&& (item_index >= 0) && (item_index < hb::shared::limits::MaxItems);
 			if (indexes_valid && game->m_player->m_bank_list[bank_item_index] != 0) {
-				auto itemInfo = item_name_formatter::get().format(game->m_player->m_bank_list[bank_item_index].get());
-
-				txt = std::format(RETIEVE_ITEM_HANDLER4, itemInfo.name.c_str());//""You took out %s."
-				event_list_manager::get().add_event(txt.c_str(), 10);
-
 				CItem* cfg_bank = hb::client::get_item_config(game, game->m_player->m_bank_list[bank_item_index]->m_id_num);
 				const bool stackable = !cfg_bank || cfg_bank->is_stackable();
 

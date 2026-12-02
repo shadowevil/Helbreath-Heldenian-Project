@@ -386,13 +386,10 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::SellItemPrice:
 	case Notify::CannotRepairItem:
 	case Notify::CannotSellItem:
-	case Notify::CannotItemToBank:
 	case Notify::set_item_count:
 	case Notify::ItemDepletedEraseItem:
-	case Notify::DropItemFinCountChanged:
 	case Notify::DropItemFinEraseItem:
 	case Notify::CannotGiveItem:
-	case Notify::GiveItemFinCountChanged:
 	case Notify::GiveItemFinEraseItem:
 	case Notify::RepairAllPrices:
 	case Notify::ItemReleased:

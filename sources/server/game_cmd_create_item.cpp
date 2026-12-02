@@ -1,7 +1,6 @@
 #include "game_cmd_create_item.h"
 #include "game.h"
 #include "notify_sender.h"
-#include "wire_text.h"
 #include "item_manager.h"
 #include "item.h"
 #include "item/item_enums.h"
@@ -38,7 +37,6 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	bool is_gold = (item_id == hb::shared::item::ItemId::Gold);
 	if (!is_gold && amount > 1000) amount = 1000;
 
-	const auto item_name = hb::server::wire_text(game->m_item_config_list[item_id]->m_name);
 	bool true_stack = game->m_item_config_list[item_id]->is_stackable() || is_gold;
 
 	int created = 0;
@@ -76,7 +74,8 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	}
 
 	hb::server::notify_sender::send_counted_notice(*game, client_h, "notice.gm.create_item.created", static_cast<std::int64_t>(created),
-		{{"item", item_name}, {"item_id", static_cast<std::int64_t>(item_id)}});
+		{{"item", hb::server::notify_sender::base_item_name(static_cast<std::int16_t>(item_id))},
+		 {"item_id", static_cast<std::int64_t>(item_id)}});
 
 	return true;
 }

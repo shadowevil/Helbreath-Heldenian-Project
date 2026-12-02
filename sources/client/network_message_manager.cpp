@@ -34,7 +34,6 @@ namespace NetworkMessageHandlers {
 
 	// Bank
 	void HandleItemToBank(CGame* game, char* data, uint32_t msg_size);
-	void HandleCannotItemToBank(CGame* game, char* data, uint32_t msg_size);
 
 	// Slates
 	void HandleSlateCreateSuccess(CGame* game, char* data, uint32_t msg_size);
@@ -91,8 +90,6 @@ namespace NetworkMessageHandlers {
 	void HandleItemDepleted_EraseItem(CGame* game, char* data, uint32_t msg_size);
 	void HandleDropItemFin_EraseItem(CGame* game, char* data, uint32_t msg_size);
 	void HandleGiveItemFin_EraseItem(CGame* game, char* data, uint32_t msg_size);
-	void HandleDropItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size);
-	void HandleGiveItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size);
 	void HandleItemRepaired(CGame* game, char* data, uint32_t msg_size);
 	void HandleRepairItemPrice(CGame* game, char* data, uint32_t msg_size);
 	void HandleRepairAllPrices(CGame* game, char* data, uint32_t msg_size);
@@ -245,8 +242,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		// Items - Drop/Give
 		case Notify::DropItemFinEraseItem: NetworkMessageHandlers::HandleDropItemFin_EraseItem(m_game, data, msg_size); return true;
 		case Notify::GiveItemFinEraseItem: NetworkMessageHandlers::HandleGiveItemFin_EraseItem(m_game, data, msg_size); return true;
-		case Notify::DropItemFinCountChanged: NetworkMessageHandlers::HandleDropItemFin_CountChanged(m_game, data, msg_size); return true;
-		case Notify::GiveItemFinCountChanged: NetworkMessageHandlers::HandleGiveItemFin_CountChanged(m_game, data, msg_size); return true;
 
 		// Items - Repair/Sell
 		case Notify::ItemRepaired: NetworkMessageHandlers::HandleItemRepaired(m_game, data, msg_size); return true;
@@ -277,7 +272,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 		// Bank
 		case Notify::ItemToBank: NetworkMessageHandlers::HandleItemToBank(m_game, data, msg_size); return true;
-		case Notify::CannotItemToBank: NetworkMessageHandlers::HandleCannotItemToBank(m_game, data, msg_size); return true;
 
 		// Exchange
 		case Notify::ExchangeItemComplete: NetworkMessageHandlers::HandleExchangeItemComplete(m_game, data, msg_size); return true;

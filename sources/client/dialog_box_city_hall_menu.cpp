@@ -53,17 +53,17 @@ void DialogBox_CityHallMenu::on_draw()
 
 void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x)
 {
-	draw_menu_link(player().m_citizen == false, link_citizenship, sX, sY + 70, size_x, DRAW_DIALOGBOX_CITYHALL_MENU1);
-	draw_menu_link(player().m_reward_gold > 0, link_reward_gold, sX, sY + 95, size_x, DRAW_DIALOGBOX_CITYHALL_MENU4);
-	draw_menu_link((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), link_hero_items, sX, sY + 120, size_x, DRAW_DIALOGBOX_CITYHALL_MENU8);
-	draw_menu_link(m_game->on_game()->m_quest.quest_type != 0, link_cancel_quest, sX, sY + 145, size_x, DRAW_DIALOGBOX_CITYHALL_MENU11);
+	draw_menu_link(player().m_citizen == false, link_citizenship, sX, sY + 70, size_x, hb::client::tr("ui.cityhall.menu.request_citizenship"));
+	draw_menu_link(player().m_reward_gold > 0, link_reward_gold, sX, sY + 95, size_x, hb::client::tr("ui.cityhall.menu.claim_prize_gold"));
+	draw_menu_link((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), link_hero_items, sX, sY + 120, size_x, hb::client::tr("ui.cityhall.menu.claim_hero_items"));
+	draw_menu_link(m_game->on_game()->m_quest.quest_type != 0, link_cancel_quest, sX, sY + 145, size_x, hb::client::tr("ui.cityhall.menu.cancel_quest"));
 
 	draw_menu_link((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0) && ((player().m_hunter == true) || (player().m_level < 100)),
-		link_change_playmode, sX, sY + 170, size_x, DRAW_DIALOGBOX_CITYHALL_MENU56);
-	draw_menu_link((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0), link_teleport, sX, sY + 195, size_x, DRAW_DIALOGBOX_CITYHALL_MENU69);
-	draw_menu_link(m_game->on_game()->m_is_crusade_mode && player().m_citizen, link_crusade_role, sX, sY + 220, size_x, DRAW_DIALOGBOX_CITYHALL_MENU14);
+		link_change_playmode, sX, sY + 170, size_x, hb::client::tr("ui.cityhall.menu.change_play_mode"));
+	draw_menu_link((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0), link_teleport, sX, sY + 195, size_x, hb::client::tr("ui.cityhall.teleport.dungeon_level_two"));
+	draw_menu_link(m_game->on_game()->m_is_crusade_mode && player().m_citizen, link_crusade_role, sX, sY + 220, size_x, hb::client::tr("ui.cityhall.menu.change_crusade_role"));
 
-	draw_line(sX, sY + 270, size_x, DRAW_DIALOGBOX_CITYHALL_MENU17, hb::client::dialog_text::role::value);
+	draw_line(sX, sY + 270, size_x, hb::client::tr("ui.cityhall.menu.select_item"), hb::client::dialog_text::role::value);
 }
 
 void DialogBox_CityHallMenu::draw_line(short sX, int y, short size_x, std::string_view text, hb::client::dialog_text::role::type role)
@@ -126,23 +126,23 @@ void DialogBox_CityHallMenu::draw_ok(short sX, short sY)
 
 void DialogBox_CityHallMenu::DrawMode1_CitizenshipWarning(short sX, short sY, short size_x)
 {
-	draw_line(sX, sY + 80, size_x, DRAW_DIALOGBOX_CITYHALL_MENU18, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 95, size_x, DRAW_DIALOGBOX_CITYHALL_MENU19, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 110, size_x, DRAW_DIALOGBOX_CITYHALL_MENU20, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU21, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 140, size_x, DRAW_DIALOGBOX_CITYHALL_MENU22, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 155, size_x, DRAW_DIALOGBOX_CITYHALL_MENU23, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 170, size_x, DRAW_DIALOGBOX_CITYHALL_MENU24, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 200, size_x, DRAW_DIALOGBOX_CITYHALL_MENU25, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 215, size_x, DRAW_DIALOGBOX_CITYHALL_MENU26, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 230, size_x, DRAW_DIALOGBOX_CITYHALL_MENU27, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 80, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_1"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 95, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_2"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 110, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_3"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 125, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_4"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 140, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_5"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 155, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_6"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 170, size_x, hb::client::tr("ui.cityhall.citizenship.benefits.line_7"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 200, size_x, hb::client::tr("ui.cityhall.citizenship.confirm.line_1"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 215, size_x, hb::client::tr("ui.cityhall.citizenship.confirm.line_2"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 230, size_x, hb::client::tr("ui.cityhall.citizenship.confirm.line_3"), hb::client::dialog_text::role::label);
 
 	draw_yes_no(sX, sY);
 }
 
 void DialogBox_CityHallMenu::DrawMode2_OfferingCitizenship(short sX, short sY, short size_x)
 {
-	draw_line(sX, sY + 140, size_x, DRAW_DIALOGBOX_CITYHALL_MENU28, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 140, size_x, hb::client::tr("ui.cityhall.citizenship.offering"), hb::client::dialog_text::role::label);
 }
 
 void DialogBox_CityHallMenu::DrawMode3_CitizenshipSuccess(short sX, short sY, short size_x)
@@ -165,38 +165,38 @@ void DialogBox_CityHallMenu::DrawMode5_RewardGold(short sX, short sY, short size
 {
 	std::string txt;
 
-	draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU33, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 125, size_x, hb::client::tr("ui.cityhall.reward.offer_intro"), hb::client::dialog_text::role::label);
 	txt = hb::client::tr("ui.cityhall.reward.amount_line", {{"gold", std::format("{}", player().m_reward_gold)}});
 	put_aligned_string(sX, sX + size_x, sY + 140, txt, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 155, size_x, DRAW_DIALOGBOX_CITYHALL_MENU35, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 155, size_x, hb::client::tr("ui.cityhall.reward.offer_confirm"), hb::client::dialog_text::role::label);
 
 	draw_yes_no(sX, sY);
 }
 
 std::string DialogBox_CityHallMenu::hero_combatant_cape_text()
 {
-	return std::format("Hero's Combatant Cape (EK {})", hero_combatant_cape_kills);
+	return hb::client::tr("ui.cityhall.hero.combatant_cape", {{"enemy_kills", std::to_string(hero_combatant_cape_kills)}});
 }
 
 void DialogBox_CityHallMenu::DrawMode7_HeroItems(short sX, short sY, short size_x)
 {
-	draw_line(sX, sY + 60, size_x, DRAW_DIALOGBOX_CITYHALL_MENU46, hb::client::dialog_text::role::value);
+	draw_line(sX, sY + 60, size_x, hb::client::tr("ui.cityhall.hero.available_items"), hb::client::dialog_text::role::value);
 
 	// Hero's Cape (EK 300)
-	draw_hero_item(player().m_enemy_kill_count >= 300, sX, sY, size_x, 0, DRAW_DIALOGBOX_CITYHALL_MENU47);
+	draw_hero_item(player().m_enemy_kill_count >= 300, sX, sY, size_x, 0, hb::client::tr("ui.cityhall.hero.cape"));
 	draw_hero_item(player().m_enemy_kill_count >= hero_combatant_cape_kills, sX, sY, size_x, 1, hero_combatant_cape_text());
 	// Hero's Helm (EK 150 - Contrib 20)
-	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 20), sX, sY, size_x, 2, DRAW_DIALOGBOX_CITYHALL_MENU48);
+	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 20), sX, sY, size_x, 2, hb::client::tr("ui.cityhall.hero.helm"));
 	// Hero's Cap (EK 100 - Contrib 20)
-	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 20), sX, sY, size_x, 3, DRAW_DIALOGBOX_CITYHALL_MENU49);
+	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 20), sX, sY, size_x, 3, hb::client::tr("ui.cityhall.hero.cap"));
 	// Hero's Armor (EK 300 - Contrib 30)
-	draw_hero_item((player().m_enemy_kill_count >= 300) && (player().m_contribution >= 30), sX, sY, size_x, 4, DRAW_DIALOGBOX_CITYHALL_MENU50);
+	draw_hero_item((player().m_enemy_kill_count >= 300) && (player().m_contribution >= 30), sX, sY, size_x, 4, hb::client::tr("ui.cityhall.hero.armor"));
 	// Hero's Robe (EK 200 - Contrib 20)
-	draw_hero_item((player().m_enemy_kill_count >= 200) && (player().m_contribution >= 20), sX, sY, size_x, 5, DRAW_DIALOGBOX_CITYHALL_MENU51);
+	draw_hero_item((player().m_enemy_kill_count >= 200) && (player().m_contribution >= 20), sX, sY, size_x, 5, hb::client::tr("ui.cityhall.hero.robe"));
 	// Hero's Hauberk (EK 100 - Contrib 10)
-	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), sX, sY, size_x, 6, DRAW_DIALOGBOX_CITYHALL_MENU52);
+	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), sX, sY, size_x, 6, hb::client::tr("ui.cityhall.hero.hauberk"));
 	// Hero's Leggings (EK 150 - Contrib 15)
-	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 15), sX, sY, size_x, 7, DRAW_DIALOGBOX_CITYHALL_MENU53);
+	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 15), sX, sY, size_x, 7, hb::client::tr("ui.cityhall.hero.leggings"));
 }
 
 void DialogBox_CityHallMenu::draw_hero_item(bool enabled, short sX, short sY, short size_x, int row, std::string_view text)
@@ -218,8 +218,8 @@ void DialogBox_CityHallMenu::draw_hero_item(bool enabled, short sX, short sY, sh
 
 void DialogBox_CityHallMenu::DrawMode8_CancelQuest(short sX, short sY, short size_x)
 {
-	draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU54, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 140, size_x, DRAW_DIALOGBOX_CITYHALL_MENU55, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 125, size_x, hb::client::tr("ui.cityhall.quest.cancel.line_1"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 140, size_x, hb::client::tr("ui.cityhall.quest.cancel.line_2"), hb::client::dialog_text::role::label);
 
 	draw_yes_no(sX, sY);
 }
@@ -227,20 +227,19 @@ void DialogBox_CityHallMenu::DrawMode8_CancelQuest(short sX, short sY, short siz
 void DialogBox_CityHallMenu::DrawMode9_ChangePlayMode(short sX, short sY, short size_x)
 {
 	if (player().m_hunter)
-		draw_line(sX, sY + 53, size_x, DRAW_DIALOGBOX_CITYHALL_MENU57, hb::client::dialog_text::role::selected);
+		draw_line(sX, sY + 53, size_x, hb::client::tr("ui.cityhall.civilian.current_mode"), hb::client::dialog_text::role::selected);
 	else
-		draw_line(sX, sY + 53, size_x, DRAW_DIALOGBOX_CITYHALL_MENU58, hb::client::dialog_text::role::selected);
+		draw_line(sX, sY + 53, size_x, hb::client::tr("ui.cityhall.combatant.current_mode"), hb::client::dialog_text::role::selected);
 
 	put_wrapped_string(sX, sX + size_x, sY + 78, hb::client::tr("ui.cityhall.civilian.safety_hint"), hb::client::dialog_text::role::label);
 	hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 108, hb::client::tr("ui.cityhall.civilian.label"), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
-	draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU61, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 140, size_x, DRAW_DIALOGBOX_CITYHALL_MENU62, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 155, size_x, DRAW_DIALOGBOX_CITYHALL_MENU63, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 125, size_x, hb::client::tr("ui.cityhall.civilian.description.line_1"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 140, size_x, hb::client::tr("ui.cityhall.civilian.description.line_2"), hb::client::dialog_text::role::label);
 	hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 177, hb::client::tr("ui.cityhall.combatant.label"), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
-	draw_line(sX, sY + 194, size_x, DRAW_DIALOGBOX_CITYHALL_MENU65, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 209, size_x, DRAW_DIALOGBOX_CITYHALL_MENU66, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 224, size_x, DRAW_DIALOGBOX_CITYHALL_MENU67, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 252, size_x, DRAW_DIALOGBOX_CITYHALL_MENU68, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 194, size_x, hb::client::tr("ui.cityhall.combatant.description.line_1"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 209, size_x, hb::client::tr("ui.cityhall.combatant.description.line_2"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 224, size_x, hb::client::tr("ui.cityhall.combatant.description.line_3"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 252, size_x, hb::client::tr("ui.cityhall.play_mode.confirm"), hb::client::dialog_text::role::label);
 
 	draw_yes_no(sX, sY);
 }
@@ -253,8 +252,8 @@ void DialogBox_CityHallMenu::DrawMode10_TeleportMenu(short sX, short sY, short s
 
 	if (teleport_manager::get().get_map_count() > 0)
 	{
-		draw_line(sX, sY + 50, size_x, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::role::label);
-		draw_line(sX, sY + 110, size_x, DRAW_DIALOGBOX_CITYHALL_MENU72, hb::client::dialog_text::role::label);
+		draw_line(sX, sY + 50, size_x, hb::client::tr("ui.cityhall.teleport.dungeon_level_two"), hb::client::dialog_text::role::label);
+		draw_line(sX, sY + 110, size_x, hb::client::tr("ui.cityhall.teleport.confirm"), hb::client::dialog_text::role::label);
 		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, hb::client::tr("ui.cityhall.civilian.restricted_areas"), hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
 		for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
@@ -271,20 +270,20 @@ void DialogBox_CityHallMenu::DrawMode10_TeleportMenu(short sX, short sY, short s
 	}
 	else if (teleport_manager::get().get_map_count() == -1)
 	{
-		draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU73, hb::client::dialog_text::role::label);
-		draw_line(sX, sY + 150, size_x, DRAW_DIALOGBOX_CITYHALL_MENU74, hb::client::dialog_text::role::label);
-		draw_line(sX, sY + 175, size_x, DRAW_DIALOGBOX_CITYHALL_MENU75, hb::client::dialog_text::role::label);
+		draw_line(sX, sY + 125, size_x, hb::client::tr("ui.cityhall.teleport.searching.line_1"), hb::client::dialog_text::role::label);
+		draw_line(sX, sY + 150, size_x, hb::client::tr("ui.cityhall.teleport.searching.line_2"), hb::client::dialog_text::role::label);
+		draw_line(sX, sY + 175, size_x, hb::client::tr("ui.cityhall.teleport.searching.line_3"), hb::client::dialog_text::role::label);
 	}
 	else
 	{
-		draw_line(sX, sY + 175, size_x, DRAW_DIALOGBOX_CITYHALL_MENU76, hb::client::dialog_text::role::label);
+		draw_line(sX, sY + 175, size_x, hb::client::tr("ui.cityhall.teleport.no_destination"), hb::client::dialog_text::role::label);
 	}
 }
 
 void DialogBox_CityHallMenu::DrawMode11_HeroItemConfirm(short sX, short sY, short size_x)
 {
 	put_aligned_string(sX, sX + size_x - 1, sY + 125, m_cTakeHeroItemName, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 260, size_x, DRAW_DIALOGBOX_CITYHALL_MENU46A, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 260, size_x, hb::client::tr("ui.cityhall.hero.confirm"), hb::client::dialog_text::role::label);
 
 	draw_yes_no(sX, sY);
 }
@@ -442,14 +441,14 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 	if (m_game->m_cur_focus < 1 || m_game->m_char_list[m_game->m_cur_focus - 1] == nullptr)
 		return false;
 
-	if (click_hero_cape(sX, sY, 0, ItemId::AresdenHeroCape, ItemId::ElvineHeroCape, DRAW_DIALOGBOX_CITYHALL_MENU47)) return true;
+	if (click_hero_cape(sX, sY, 0, ItemId::AresdenHeroCape, ItemId::ElvineHeroCape, hb::client::tr("ui.cityhall.hero.cape"))) return true;
 	if (click_hero_cape(sX, sY, 1, ItemId::AresdenHeroCombatantCape, ItemId::ElvineHeroCombatantCape, hero_combatant_cape_text())) return true;
-	if (click_hero_item(sX, sY, 2, 403, DRAW_DIALOGBOX_CITYHALL_MENU48)) return true;
-	if (click_hero_item(sX, sY, 3, 407, DRAW_DIALOGBOX_CITYHALL_MENU49)) return true;
-	if (click_hero_item(sX, sY, 4, 411, DRAW_DIALOGBOX_CITYHALL_MENU50)) return true;
-	if (click_hero_item(sX, sY, 5, 415, DRAW_DIALOGBOX_CITYHALL_MENU51)) return true;
-	if (click_hero_item(sX, sY, 6, 419, DRAW_DIALOGBOX_CITYHALL_MENU52)) return true;
-	if (click_hero_item(sX, sY, 7, 423, DRAW_DIALOGBOX_CITYHALL_MENU53)) return true;
+	if (click_hero_item(sX, sY, 2, 403, hb::client::tr("ui.cityhall.hero.helm"))) return true;
+	if (click_hero_item(sX, sY, 3, 407, hb::client::tr("ui.cityhall.hero.cap"))) return true;
+	if (click_hero_item(sX, sY, 4, 411, hb::client::tr("ui.cityhall.hero.armor"))) return true;
+	if (click_hero_item(sX, sY, 5, 415, hb::client::tr("ui.cityhall.hero.robe"))) return true;
+	if (click_hero_item(sX, sY, 6, 419, hb::client::tr("ui.cityhall.hero.hauberk"))) return true;
+	if (click_hero_item(sX, sY, 7, 423, hb::client::tr("ui.cityhall.hero.leggings"))) return true;
 
 	return false;
 }

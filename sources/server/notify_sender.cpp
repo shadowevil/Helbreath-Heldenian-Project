@@ -3,6 +3,7 @@
 #include <cstring>
 #include "game.h"
 #include "item.h"
+#include "item/item_instance_data.h"
 #include "item_manager.h"
 #include "entity/owner_type.h"
 #include "packet/shared_packets.h"
@@ -29,6 +30,26 @@ namespace hb::server::notify_sender
 using hb::server::db::copy_text;
 namespace notice_wire = hb::net::notice_wire;
 
+hb::net::PacketNoticeItemName item_name(const CItem& item, std::optional<std::uint64_t> count)
+{
+	const auto& data = item.to_instance_data();
+	return { item.m_id_num, count.value_or(data.count), data.custom_made, data.prefix_type, data.enchant_bonus };
+}
+
+hb::net::PacketNoticeItemName base_item_name(std::int16_t item_id)
+{
+	return { item_id, 1, 0, 0, 0 };
+}
+
+hb::net::PacketNoticeItemName made_item_name(std::int16_t item_id, int made_plus)
+{
+	hb::shared::item::item_instance_data data;
+	data.set_made_plus(made_plus);
+	auto name = base_item_name(item_id);
+	name.enchant_bonus = data.enchant_bonus;
+	return name;
+}
+
 /// <summary>Appends one length-delimited notice argument within the shared wire limits.</summary>
 static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_value& argument)
 {
@@ -36,8 +57,7 @@ static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_v
 
 	hb::net::PacketNoticeArgument header{};
 	header.name_size = static_cast<std::uint8_t>(argument.name.size());
-	std::int64_t number{};
-	const void* value_data = &number;
+	const void* value_data;
 	if (const auto* text = std::get_if<std::string_view>(&argument.value))
 	{
 		if (text->size() > notice_wire::max_text_size || text->find('\0') != std::string_view::npos) return false;
@@ -45,11 +65,24 @@ static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_v
 		header.value_size = static_cast<std::uint16_t>(text->size());
 		value_data = text->data();
 	}
-	else
+	else if (const auto* signed_number = std::get_if<std::int64_t>(&argument.value))
 	{
 		header.type = notice_wire::value_type::integer;
-		header.value_size = sizeof(number);
-		number = std::get<std::int64_t>(argument.value);
+		header.value_size = sizeof(*signed_number);
+		value_data = signed_number;
+	}
+	else if (const auto* unsigned_number = std::get_if<std::uint64_t>(&argument.value))
+	{
+		header.type = notice_wire::value_type::unsigned_integer;
+		header.value_size = sizeof(*unsigned_number);
+		value_data = unsigned_number;
+	}
+	else
+	{
+		const auto& item = std::get<hb::net::PacketNoticeItemName>(argument.value);
+		header.type = notice_wire::value_type::item_name;
+		header.value_size = sizeof(item);
+		value_data = &item;
 	}
 
 	if (writer.size() + sizeof(header) + header.name_size + header.value_size > notice_wire::max_packet_size)
@@ -65,7 +98,7 @@ static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_v
 
 /// <summary>Encodes and sends a notice after the recipient's localization cache has been enqueued.</summary>
 static void send_notice_packet(CGame& game, int client_h, std::string_view key,
-	std::initializer_list<notice_value> values, std::optional<std::int64_t> count)
+	std::initializer_list<notice_value> values, std::optional<notice_value> count)
 {
 	if (client_h < 0 || client_h >= MaxClients) return;
 	const CClient* client = game.m_client_list[client_h];
@@ -84,7 +117,7 @@ static void send_notice_packet(CGame& game, int client_h, std::string_view key,
 	hb::net::PacketWriter writer;
 	writer.AppendBytes(&header, sizeof(header));
 	writer.AppendBytes(key.data(), key.size());
-	if (count && !append_notice_argument(writer, { notice_wire::count_name, *count })) return;
+	if (count && !append_notice_argument(writer, *count)) return;
 	for (auto argument = values.begin(); argument != values.end(); ++argument)
 	{
 		const bool duplicate = std::any_of(values.begin(), argument,
@@ -106,7 +139,13 @@ void send_notice(CGame& game, int client_h, std::string_view key, std::initializ
 void send_counted_notice(CGame& game, int client_h, std::string_view key, std::int64_t count,
 	std::initializer_list<notice_value> values)
 {
-	send_notice_packet(game, client_h, key, values, count);
+	send_notice_packet(game, client_h, key, values, notice_value{ notice_wire::count_name, count });
+}
+
+void send_counted_notice(CGame& game, int client_h, std::string_view key, std::uint64_t count,
+	std::initializer_list<notice_value> values)
+{
+	send_notice_packet(game, client_h, key, values, notice_value{ notice_wire::count_name, count });
 }
 
 constexpr std::array<std::pair<int, std::string_view>, 25> npc_talk_keys{{
@@ -571,6 +610,78 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 	return ret;
 }
 
+/// <summary>Finds the still-live slot when the original item result packet was accepted.</summary>
+static const CItem* item_after_accepted_result(const CGame& game, int client_h, uint64_t item_index, int result)
+{
+	if (result < 0 && result != hb::shared::net::socket::Event::Block) return nullptr;
+	if (item_index >= hb::shared::limits::MaxItems) return nullptr;
+
+	const CClient* client = game.m_client_list[client_h];
+	return client != nullptr ? client->m_item_list[item_index] : nullptr;
+}
+
+/// <summary>Sends a named item notice while the slot still contains the original instance.</summary>
+static void send_item_result_notice(CGame& game, int client_h, uint64_t item_index, int result, std::string_view key)
+{
+	const CItem* item = item_after_accepted_result(game, client_h, item_index, result);
+	if (item != nullptr) send_notice(game, client_h, key, {{"item", item_name(*item)}});
+}
+
+/// <summary>Reports a depleted stack or the result of consuming a single-use item.</summary>
+static void send_item_depletion_notice(CGame& game, int client_h, uint64_t item_index, int result, bool used)
+{
+	using namespace hb::shared::item;
+
+	const CItem* item = item_after_accepted_result(game, client_h, item_index, result);
+	if (item == nullptr || item->m_id_num <= 0 || item->m_id_num >= MaxItemTypes) return;
+	const CItem* config = game.m_item_config_list[item->m_id_num];
+	if (config == nullptr) return;
+
+	std::string_view key;
+	if (config->is_stackable()) key = "notice.item.exhausted";
+	else if (!used) return;
+	else if (is_consumable_effect_type(config->get_item_effect_type())) key = "notice.item.eaten";
+	else if (config->get_item_type() == item_type::consumable || config->get_item_sub_type() == item_sub_type::target)
+		key = "notice.item.used";
+	else key = "notice.item.broken";
+
+	send_notice(game, client_h, key, {{"item", item_name(*item)}});
+}
+
+/// <summary>Reports the shop's refusal after its state packet releases the slot.</summary>
+static void send_item_refusal_notice(CGame& game, int client_h, uint64_t item_index, int result, uint16_t type, uint16_t reason)
+{
+	const CItem* item = item_after_accepted_result(game, client_h, item_index, result);
+	if (item == nullptr) return;
+
+	if (type == Notify::CannotRepairItem)
+	{
+		if (reason == 1)
+			send_notice(game, client_h, "notice.item.repair.unnecessary", {{"item", item_name(*item)}});
+		else if (reason == 2)
+			send_notice(game, client_h, "notice.item.repair.unavailable_here", {{"item", item_name(*item)}});
+		return;
+	}
+
+	switch (reason)
+	{
+	case 1:
+		send_notice(game, client_h, "notice.item.sell.unavailable_here", {{"item", item_name(*item)}});
+		break;
+	case 2:
+		send_notice(game, client_h, "notice.item.sell.exhausted", {{"item", item_name(*item)}});
+		break;
+	case 3:
+		send_notice(game, client_h, "notice.item.sell.unavailable", {{"item", item_name(*item)}});
+		send_notice(game, client_h, "notice.item.sell.citizenship_required");
+		break;
+	case 4:
+		send_notice(game, client_h, "notice.item.sell.bag_full");
+		send_notice(game, client_h, "notice.item.sell.reduce_bag_weight");
+		break;
+	}
+}
+
 int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
 {
 	int ret = 0;
@@ -665,6 +776,8 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.item_index = static_cast<int16_t>(v1);
 		pkt.item_color = static_cast<int16_t>(v2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		send_item_result_notice(game, to_h, pkt.item_index, ret,
+			pkt.item_color == -1 ? "notice.item.dye_failed" : "notice.item.dyed");
 		break;
 	}
 
@@ -733,6 +846,7 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.item_id = static_cast<uint32_t>(v1);
 		pkt.life = static_cast<uint32_t>(v2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		send_item_result_notice(game, to_h, pkt.item_id, ret, "notice.item.repaired");
 		break;
 	}
 
@@ -771,17 +885,9 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.item_index = static_cast<uint16_t>(v1);
 		pkt.reason = static_cast<uint16_t>(v2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		send_item_refusal_notice(game, to_h, pkt.item_index, ret, msg_type, pkt.reason);
 		break;
 	}
-
-	case Notify::CannotItemToBank:
-	{
-		hb::net::PacketNotifyEmpty pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
 
 	case Notify::set_item_count:
 	{
@@ -803,17 +909,7 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.item_index = static_cast<uint16_t>(v1);
 		pkt.use_result = static_cast<uint16_t>(v2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		break;
-	}
-
-	case Notify::DropItemFinCountChanged:
-	{
-		hb::net::PacketNotifyDropItemFinCountChanged pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.item_index = static_cast<uint16_t>(v1);
-		pkt.amount = static_cast<int32_t>(v2);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		send_item_depletion_notice(game, to_h, pkt.item_index, ret, pkt.use_result != 0);
 		break;
 	}
 
@@ -829,25 +925,15 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 	}
 
 	case Notify::CannotGiveItem:
-	case Notify::GiveItemFinCountChanged:
-		if (msg_type == Notify::GiveItemFinCountChanged) {
-			hb::net::PacketNotifyGiveItemFinCountChanged pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.item_index = static_cast<uint16_t>(v1);
-			pkt.amount = static_cast<int32_t>(v2);
-			write_notify_text(pkt.name, string);
-			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-		else {
-			hb::net::PacketNotifyGiveRefused pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.item_index = static_cast<uint16_t>(v1);
-			write_notify_text(pkt.name, string);
-			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
+	{
+		hb::net::PacketNotifyGiveRefused pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		write_notify_text(pkt.name, string);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
+	}
 
 	case Notify::GiveItemFinEraseItem:
 	{
@@ -895,6 +981,8 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.item_index = static_cast<uint16_t>(v2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		send_item_result_notice(game, to_h, pkt.item_index, ret,
+			msg_type == Notify::ItemReleased ? "notice.item.equipment_released" : "notice.item.durability_ended");
 		break;
 	}
 

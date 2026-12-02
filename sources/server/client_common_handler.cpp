@@ -538,7 +538,7 @@ static void tester_create_item(CGame& game, int client_h, char* data, std::size_
 	if (created > 0)
 	{
 		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.tester.items_created", static_cast<std::int64_t>(created),
-			{{"item", hb::server::wire_text(game.m_item_config_list[item_id]->m_name)},
+			{{"item", hb::server::notify_sender::base_item_name(static_cast<std::int16_t>(item_id))},
 			 {"item_id", static_cast<std::int64_t>(item_id)}});
 	}
 	else

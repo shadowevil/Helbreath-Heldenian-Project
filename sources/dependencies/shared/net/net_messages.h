@@ -190,7 +190,7 @@ namespace Notify
 		Skill                                   = 0x0B23,
 		ServerChange                            = 0x0B24,
 		set_item_count                            = 0x0B25,
-		CannotItemToBank                        = 0x0B26,
+		CannotItemToBank                        = 0x0B26, // Reserved since protocol 11
 		MagicEffectOn                           = 0x0B27,
 		MagicEffectOff                          = 0x0B28,
 		SkillUsingEnd                           = 0x0B2A,
@@ -234,8 +234,8 @@ namespace Notify
 		cancel_exchange_item                      = 0x0B60,
 		ExchangeItemComplete                    = 0x0B61,
 		CannotGiveItem                          = 0x0B62,
-		GiveItemFinCountChanged                 = 0x0B63,
-		DropItemFinCountChanged                 = 0x0B64,
+		GiveItemFinCountChanged                 = 0x0B63, // Reserved since protocol 11
+		DropItemFinCountChanged                 = 0x0B64, // Reserved since protocol 11
 		ItemColorChange                         = 0x0B65,
 		QuestContents                           = 0x0B66,
 		QuestAborted                            = 0x0B67,

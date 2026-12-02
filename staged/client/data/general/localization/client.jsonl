@@ -261,7 +261,6 @@
 {"key": "notice.ability.released", "enUS": "Special ability has been released."}
 {"key": "notice.ability.use", "enUS": "Use special ability!"}
 {"key": "notice.action.canceled", "enUS": "Canceled"}
-{"key": "notice.bank.deposit_limit", "enUS": "You cannot deposit items any more."}
 {"key": "notice.combat.death.exit_instruction", "enUS": "to start again, or click the Log Out button to exit."}
 {"key": "notice.combat.death.restart_instruction", "enUS": "You have died!  Click the restart button in system menu "}
 {"key": "notice.combat.safe_attack.disabled", "enUS": "Safe attack mode inactivated."}
@@ -310,17 +309,12 @@
 {"key": "notice.hunger.onset", "enUS": "You are feeling hunger..."}
 {"key": "notice.hunger.starving", "enUS": "You are starving..."}
 {"key": "notice.hunger.very_hungry", "enUS": "You are very hungry..."}
-{"key": "notice.item.bag_full", "enUS": " Your bag is full."}
 {"key": "notice.item.durability_exhausted", "enUS": "The item is exhausted. Fix it to use it."}
 {"key": "notice.item.female_restricted", "enUS": "The item is not for female."}
 {"key": "notice.item.insufficient_level", "enUS": "Your level is too low to use it."}
 {"key": "notice.item.insufficient_strength", "enUS": "The item is too heavy to equip, need more STR."}
-{"key": "notice.item.inventory_limit", "enUS": "You can't carry anymore items."}
 {"key": "notice.item.locked", "enUS": "This item is currently in use."}
 {"key": "notice.item.male_restricted", "enUS": "The item is not for male."}
-{"key": "notice.item.sell.bag_full", "enUS": "You can't sell anymore items because your bag is full."}
-{"key": "notice.item.sell.citizenship_required", "enUS": "You should get a citizenship to sell this item."}
-{"key": "notice.item.sell.reduce_bag_weight", "enUS": "Try again after removing weight off your bag."}
 {"key": "notice.item.skill_active", "enUS": "You can't use the item while using current skill."}
 {"key": "notice.item.unavailable", "enUS": "The item is not available."}
 {"key": "notice.item_upgrade.available", "enUS": "Item upgrade is possible."}
@@ -371,7 +365,6 @@
 {"key": "notice.quest.completed", "enUS": "Congratulations! You completed your quest!"}
 {"key": "notice.recall.time_expired", "enUS": "Time has run out, you are forced to recall"}
 {"key": "notice.screenshot.save_failed", "enUS": "Unable to save anymore screenshots."}
-{"key": "notice.shop.insufficient_gold", "enUS": "Not enough Gold."}
 {"key": "notice.skill.ability_failed", "enUS": "You failed the ability attempt."}
 {"key": "notice.skill.ability_succeeded", "enUS": "You succeeded in using the ability!"}
 {"key": "notice.skill.stopped", "enUS": "Stopped using the skill."}
@@ -838,3 +831,45 @@
 {"key": "ui.shop.strength_requirement", "enUS": "Available for above Str {strength}"}
 {"key": "ui.shop.vitality_requirement", "enUS": "Available for above Vit {vitality}"}
 {"key": "ui.shop.weight_value", "enUS": ": {weight} Stone"}
+{"key": "ui.cityhall.citizenship.benefits.line_1", "enUS": "If you become a citizen, the level"}
+{"key": "ui.cityhall.citizenship.benefits.line_2", "enUS": "restriction as a traveller is removed."}
+{"key": "ui.cityhall.citizenship.benefits.line_3", "enUS": "You can buy and sell almost all items"}
+{"key": "ui.cityhall.citizenship.benefits.line_4", "enUS": "which are produced in town. Also, by"}
+{"key": "ui.cityhall.citizenship.benefits.line_5", "enUS": "repelling enemies of opposing city you"}
+{"key": "ui.cityhall.citizenship.benefits.line_6", "enUS": "can get prize gold. You can also"}
+{"key": "ui.cityhall.citizenship.benefits.line_7", "enUS": "join any guilds."}
+{"key": "ui.cityhall.citizenship.confirm.line_1", "enUS": "Would you do your duty"}
+{"key": "ui.cityhall.citizenship.confirm.line_2", "enUS": "and responsibility as a"}
+{"key": "ui.cityhall.citizenship.confirm.line_3", "enUS": "citizen of our town?"}
+{"key": "ui.cityhall.citizenship.offering", "enUS": "Offering Citizenship..."}
+{"key": "ui.cityhall.civilian.current_mode", "enUS": "*You are a civilian now*"}
+{"key": "ui.cityhall.civilian.description.line_1", "enUS": "You are safe from enemy and"}
+{"key": "ui.cityhall.civilian.description.line_2", "enUS": "able to level up in peace."}
+{"key": "ui.cityhall.combatant.current_mode", "enUS": "*You are a combatant now*"}
+{"key": "ui.cityhall.combatant.description.line_1", "enUS": "You're not safe from enemy."}
+{"key": "ui.cityhall.combatant.description.line_2", "enUS": "You cannot be protected"}
+{"key": "ui.cityhall.combatant.description.line_3", "enUS": "in Combatant mode."}
+{"key": "ui.cityhall.hero.armor", "enUS": "Hero's Armor (EK 300 - Contrib 30)"}
+{"key": "ui.cityhall.hero.available_items", "enUS": "Here are the available HERO's items :"}
+{"key": "ui.cityhall.hero.cap", "enUS": "Hero's Cap (EK 100 - Contrib 20)"}
+{"key": "ui.cityhall.hero.cape", "enUS": "Hero's Cape (EK 300)"}
+{"key": "ui.cityhall.hero.combatant_cape", "enUS": "Hero's Combatant Cape (EK {enemy_kills})"}
+{"key": "ui.cityhall.hero.confirm", "enUS": "Would you like to receive this item?"}
+{"key": "ui.cityhall.hero.hauberk", "enUS": "Hero's Hauberk (EK 100 - Contrib 10)"}
+{"key": "ui.cityhall.hero.helm", "enUS": "Hero's Helm (EK 150 - Contrib 20)"}
+{"key": "ui.cityhall.hero.leggings", "enUS": "Hero's Leggings (EK 150 - Contrib 15)"}
+{"key": "ui.cityhall.hero.robe", "enUS": "Hero's Robe (EK 200 - Contrib 20)"}
+{"key": "ui.cityhall.menu.cancel_quest", "enUS": "Cancel the Quest."}
+{"key": "ui.cityhall.menu.change_crusade_role", "enUS": "Change the part of total war."}
+{"key": "ui.cityhall.menu.change_play_mode", "enUS": "Change the play mode."}
+{"key": "ui.cityhall.menu.claim_hero_items", "enUS": "Take the HERO's items."}
+{"key": "ui.cityhall.menu.claim_prize_gold", "enUS": "Take the Prize Gold."}
+{"key": "ui.cityhall.menu.request_citizenship", "enUS": "Citizenship request."}
+{"key": "ui.cityhall.menu.select_item", "enUS": "Select an Item you want."}
+{"key": "ui.cityhall.play_mode.confirm", "enUS": "Would you like to change play mode?"}
+{"key": "ui.cityhall.quest.cancel.line_1", "enUS": "Do you want to cancel"}
+{"key": "ui.cityhall.quest.cancel.line_2", "enUS": "current quest?"}
+{"key": "ui.cityhall.reward.offer_confirm", "enUS": "you wish to receive this now?"}
+{"key": "ui.cityhall.reward.offer_intro", "enUS": "The prize gold for your"}
+{"key": "ui.cityhall.teleport.confirm", "enUS": "Would you like to teleport?"}
+{"key": "ui.cityhall.teleport.dungeon_level_two", "enUS": "Teleporting to dungeon level 2."}

@@ -122,11 +122,11 @@ namespace NetworkMessageHandlers
 	/// <tags>network, protocol, dispatch, config, ping</tags>
 	void game_recv_msg_handler(CGame* game, uint32_t msg_size, char* data);
 
-	/// <summary>Drops notices queued while waiting for localization when a new game session starts.</summary>
+	/// <summary>Clears notices waiting for cache data when a new game session starts.</summary>
 	/// <tags>notice, localization, login</tags>
 	void clear_pending_notices();
 
-	/// <summary>Displays queued notices in receive order once the current Localization set is complete.</summary>
+	/// <summary>Displays queued notices in receive order once localization and any required item configuration are ready.</summary>
 	/// <tags>notice, localization, cache</tags>
 	void flush_pending_notices(CGame* game);
 

@@ -304,6 +304,8 @@ namespace net {
 		{
 			text = 0,
 			integer = 1,
+			unsigned_integer = 2,
+			item_name = 3,
 		};
 
 		/// <summary>Checks the dotted snake_case syntax of a server localization key.</summary>
@@ -342,7 +344,7 @@ namespace net {
 	static_assert(sizeof(PacketNotifyNoticeMsg) == sizeof(PacketHeader) + 4);
 
 	/// <summary>One notice argument, followed by name_size bytes of name and value_size bytes of value.</summary>
-	/// <remarks>Text is length-delimited. An integer is a signed 64-bit value in packet byte order.</remarks>
+	/// <remarks>Text is length-delimited; signed and unsigned integers use 64 bits.</remarks>
 	struct HB_PACKED PacketNoticeArgument
 	{
 		std::uint8_t name_size;
@@ -350,6 +352,17 @@ namespace net {
 		std::uint16_t value_size;
 	};
 	static_assert(sizeof(PacketNoticeArgument) == 4);
+
+	/// <summary>The fields needed to format an item name from the recipient's item cache.</summary>
+	struct HB_PACKED PacketNoticeItemName
+	{
+		std::int16_t item_id;
+		std::uint64_t count;
+		std::uint8_t custom_made;
+		std::uint8_t prefix_type;
+		std::uint8_t enchant_bonus;
+	};
+	static_assert(sizeof(PacketNoticeItemName) == 13);
 
 	struct HB_PACKED PacketNotifyTimeChange {
 		PacketHeader header;
