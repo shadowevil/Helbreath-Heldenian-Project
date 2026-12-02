@@ -67,7 +67,7 @@ Configs hold only what the game needs (d): all of them in `general/config/` (t: 
 - Six `.hba` files, one per pack, HBA1 by hba-lib's spec, zstd level 9, no encryption (p). Used like Blizzard's MPQ: the base set does not change, a patch is a small archive on top of the mount stack.
 - A PNG with a `.frames.json` becomes a spritesheet entry (raw RGBA pixels and its frame table); the `.frames.json` is not stored and unpack writes it back; any other PNG becomes an image entry; a WAV is stored whole; JSON, JSONL, fonts and the minimaps' JPGs are data entries. Entry paths are the tree's, with folder and extension.
 - Measured (t): 336.3 MB after the repack, 3041 spritesheet entries; every entry equal to the tree; unpack gives back every JSON and `.frames.json` byte for byte. hbacli verify accepts all six and its inspect shows the frame tables. Against the loose tree, decoding is 4.4 times faster and an uncached disk read 7 times. One archive or several makes no difference in loading; several make a save or a repack touch one pack.
-- entities.hba is 108.2 MB after the repack: over hba-lib's 104,857,600 volume size, so it needs splitting or a higher cap (Open 4).
+- entities.hba is 108.2 MB after the repack; no split needed (Open 4).
 - **Frames go into the archive (d, t):** the record is our x, y, w, h, pivot_x, pivot_y. Tiles and rooms (grids) and single-frame UI pictures stay image entries.
 
 ## Text and data (d-139)
@@ -89,7 +89,7 @@ Configs hold only what the game needs (d): all of them in `general/config/` (t: 
 - One `asset_library` in `sources/dependencies/shared/assets/`: mounts the archives, reads master.json and the configs in general/config, hands out sprites, fonts, sounds and files by id. A missing or malformed manifest, or a file it names, stops the client with a message naming it. No second path (d-049).
 - Loading: open an archive, process it, close it, one pack at a time (the user's loading process); sprites stay lazy where they are today, which needs the archive kept open. Which packs are which is settled by measuring in the client.
 - hba-lib is linked as a prebuilt library, on Windows and Linux. It is the user's own repository: we consume it and report faults.
-- `hba_pack.py` still lacks: splitting, patch archives. A `--check` in the builds and deploy: stray, missing, duplicate or wrongly cased files, unknown ids, frames outside their picture, stale hashes.
+- `hba_pack.py` still lacks patch archives. A `--check` in the builds and deploy: stray, missing, duplicate or wrongly cased files, unknown ids, frames outside their picture, stale hashes.
 - Deploy ships the seven archives, not the tree.
 
 ## Order of work
@@ -109,8 +109,8 @@ Each wave: the pack's loader, the client cut over in the same commit, both build
 
 1. **Models (equipment):** name its pictures and drop the pak manifests as the other packs do (recommended), or keep as is? With it the spellings: `bastad_sword`, `_+1`, the `_ms.20` wands.
 2. **Hashes** checked in the build and by deploy, not at client start (recommended; archives check each entry as it is read).
-3. **How hba-lib reaches this repository:** prebuilt library and headers in `sources/dependencies` (recommended), or its sources.
-4. **Split cap:** none (recommended while players get patch archives), or a number.
+3. Decided: hba-lib as a prebuilt library and headers in `sources/dependencies/external/hba`, external like schemata (d).
+4. Decided: no split cap. The 100 MB limit is GitHub's, and built archives are not committed (d).
 5. **Minimap JPGs:** stay JPG (recommended, 5.8 MB), or pixels like the rest.
 6. Wide 48x33 buttons keep or squares (recommended keep); 48 empty object cells; music names (`maintm` to `main_theme`); placeholder names of the crusade units and buttons; talk text for McGaffin, Perry and Devlin.
 
