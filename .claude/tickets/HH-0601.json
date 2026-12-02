@@ -1,7 +1,7 @@
 {
   "id": "HH-0601",
   "summary": "Localization: all player-facing text by dotted key, database table and client JSONL (d-139)",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,17 +11,19 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-01T21:19:16Z",
+  "updated": "2026-12-02T04:12:09Z",
   "links": {
     "commits": [],
-    "files": [],
+    "files": [
+      ".claude/design/plans/hh-0601-localization.md"
+    ],
     "tickets": [],
     "blocks": [
       "HH-0613",
       "HH-0614"
     ]
   },
-  "body": "User, 2026-12-01 (d-139): all text players see, client and server, moves to a tall localization table in the database and a JSONL file for the client, with dot-separated keys as in SDL.\n\nSDL's form, read in `C:/Users/ShadowEvil/source/Helbreath-SDL` (read-only, located): table `localization (key, locale, text, date_updated)`, primary key `(key, locale)` (`Helbreath/stage/server/db/world/0029_unified_localization.sql`); key `<identifier>.<entity>.<field>`, snake_case parts, for example `item.dagger.name`, `effect.heal.description`, built by `key()` in `Helbreath-Demo/source/src/shared/game/localization.h`; locale `enUS`. SDL's client keeps its own UI text in `lang.json` with keys like `demo.window_title` and `{n}` placeholders (`src/client/lang.h`); an unknown key shows itself and warns once. The server never resolves a key into text on the wire.\n\nHere: `sources/client/lan_eng.h` has about 1375 define/constexpr lines (measured by grep, not all are text); about 53 server send sites carry literal text by a rough grep (lower bound). Not known: literals drawn directly in the client, and text kept in item, NPC, spell and quest rows.\n\nNot decided: whether the server's table text reaches the client from a generated JSONL or over the config sync; which locales come first; whether log, admin console and GM command text count; the wire change (key plus arguments in place of text) and its protocol step.\n\n**Done when:** an inventory of every player-facing text exists; the plan is approved by the user; no player-facing literal is left in client or server, and a check fails the build or the review on a new one or on a missing key.\n\nSource: user, 2026-12-01.\n\n**User, 2026-12-01:** asked whether the server should send a text key and values, with the client looking up the words: \"Yes, as SDL does\". Still open: how the table reaches the client, the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** \"Server side text should come in as cache upon login. Client side localization can live in the client natively\". So the table holds the server's text and goes to the client with the cached data at login (d-073); the client's own text is in the JSONL shipped with it, and is not in the table. The plan covers text needed before the cache arrives (login refusals, for example), which has to be in the client's file. Still open: the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** on starting with enUS as the only locale: \"Yes, enUS only\". Still open: GM replies, the protocol step.\n\n**User, 2026-12-01:** on whether GM command replies count: \"Everything that would be sent over the wire should be a cache of localization and a key sent over the wire for the instance for the client to do a look up\". So GM replies are included; server logs and the server console are not on the wire. PM's reading, for the plan: text people type (chat, player and guild names) has no key and travels as a value. Still open: the protocol step.\n\n**User, 2026-12-01:** \"Fallback just showing the key\". A key with no text shows the key itself.\n\n**User, 2026-12-01:** \"The only thing that does not need to be in the localization is logging - things that are rendered on screen are required\". The inventory covers everything the client renders: login and menu screens, dialogs, debug and tester overlays and GM screens included. PM's reading: the server console is logging.\n\n**User, 2026-12-01:** \"We can use the localization to format chat output and alike systems\". Chat lines (shout, guild, party, whisper) and similar output are entries with placeholders, for example `chat.whisper.format` = `{name}: {text}` (example key, not decided). For the plan and its tests: typed text is substituted once and never read as a format or a key, so a player typing `{name}` or a key sees just that.\n\n**User, 2026-12-01:** the text field is named by locale (\"text should be `enUS` or `en**`\"); game messages, crusade and help texts are client localization; quest texts come from the server as cache. First entries drafted in `staged/client/data_trial/general/localization/client.jsonl` (68) and `_dev/server_localization/server.jsonl` (8), see HH-0609.\n",
+  "body": "User, 2026-12-01 (d-139): all text players see, client and server, moves to a tall localization table in the database and a JSONL file for the client, with dot-separated keys as in SDL.\n\nSDL's form, read in `C:/Users/ShadowEvil/source/Helbreath-SDL` (read-only, located): table `localization (key, locale, text, date_updated)`, primary key `(key, locale)` (`Helbreath/stage/server/db/world/0029_unified_localization.sql`); key `<identifier>.<entity>.<field>`, snake_case parts, for example `item.dagger.name`, `effect.heal.description`, built by `key()` in `Helbreath-Demo/source/src/shared/game/localization.h`; locale `enUS`. SDL's client keeps its own UI text in `lang.json` with keys like `demo.window_title` and `{n}` placeholders (`src/client/lang.h`); an unknown key shows itself and warns once. The server never resolves a key into text on the wire.\n\nHere: `sources/client/lan_eng.h` has about 1375 define/constexpr lines (measured by grep, not all are text); about 53 server send sites carry literal text by a rough grep (lower bound). Not known: literals drawn directly in the client, and text kept in item, NPC, spell and quest rows.\n\nNot decided: whether the server's table text reaches the client from a generated JSONL or over the config sync; which locales come first; whether log, admin console and GM command text count; the wire change (key plus arguments in place of text) and its protocol step.\n\n**Done when:** an inventory of every player-facing text exists; the plan is approved by the user; no player-facing literal is left in client or server, and a check fails the build or the review on a new one or on a missing key.\n\nSource: user, 2026-12-01.\n\n**User, 2026-12-01:** asked whether the server should send a text key and values, with the client looking up the words: \"Yes, as SDL does\". Still open: how the table reaches the client, the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** \"Server side text should come in as cache upon login. Client side localization can live in the client natively\". So the table holds the server's text and goes to the client with the cached data at login (d-073); the client's own text is in the JSONL shipped with it, and is not in the table. The plan covers text needed before the cache arrives (login refusals, for example), which has to be in the client's file. Still open: the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** on starting with enUS as the only locale: \"Yes, enUS only\". Still open: GM replies, the protocol step.\n\n**User, 2026-12-01:** on whether GM command replies count: \"Everything that would be sent over the wire should be a cache of localization and a key sent over the wire for the instance for the client to do a look up\". So GM replies are included; server logs and the server console are not on the wire. PM's reading, for the plan: text people type (chat, player and guild names) has no key and travels as a value. Still open: the protocol step.\n\n**User, 2026-12-01:** \"Fallback just showing the key\". A key with no text shows the key itself.\n\n**User, 2026-12-01:** \"The only thing that does not need to be in the localization is logging - things that are rendered on screen are required\". The inventory covers everything the client renders: login and menu screens, dialogs, debug and tester overlays and GM screens included. PM's reading: the server console is logging.\n\n**User, 2026-12-01:** \"We can use the localization to format chat output and alike systems\". Chat lines (shout, guild, party, whisper) and similar output are entries with placeholders, for example `chat.whisper.format` = `{name}: {text}` (example key, not decided). For the plan and its tests: typed text is substituted once and never read as a format or a key, so a player typing `{name}` or a key sees just that.\n\n**User, 2026-12-01:** the text field is named by locale (\"text should be `enUS` or `en**`\"); game messages, crusade and help texts are client localization; quest texts come from the server as cache. First entries drafted in `staged/client/data_trial/general/localization/client.jsonl` (68) and `_dev/server_localization/server.jsonl` (8), see HH-0609.\n\n**User, 2026-12-01:** \"Remember server localization gets cached and sent to the client, so we're not duplicating on the client\". The server's text exists only in the server table and reaches the client through the login cache. The client file carries none of it. Client-side copies of server-owned text (item, NPC, spell, quest and map names, and the like) are duplicates to remove. The client JSONL holds only the client's own text, plus what is needed before the cache arrives.\n",
   "comments": [
     {
       "author": "pm",
@@ -33,34 +35,34 @@
     {
       "id": "G1",
       "title": "Inventory and plan",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Inventory every player-facing text, client and server",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-02T03:33:02Z",
+          "done": "2026-12-02T03:39:59Z"
         },
         {
           "id": "S2",
           "title": "Plan: keys, table, JSONL, wire change; user's OK",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-02T03:39:59Z",
+          "done": "2026-12-02T04:12:08Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Conversion",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Localization table and client JSONL",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-02T04:12:09Z",
           "done": null
         },
         {
