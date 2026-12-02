@@ -15,14 +15,21 @@ class CItem;
 namespace hb::server::notify_sender
 {
 
-/// <summary>A named text, number or item reference for a cached server template.</summary>
+/// <summary>References a display name in the recipient's server localization cache.</summary>
+struct localized_name_key
+{
+	std::string_view key;
+};
+
+/// <summary>A named value for a cached server template.</summary>
 struct notice_value
 {
 	std::string_view name;
-	std::variant<std::string_view, std::int64_t, std::uint64_t, hb::net::PacketNoticeItemName> value;
+	std::variant<std::string_view, std::int64_t, std::uint64_t, hb::net::PacketNoticeItemName, localized_name_key> value;
 
 	notice_value(std::string_view name, std::string_view text) : name(name), value(text) {}
 	notice_value(std::string_view name, hb::net::PacketNoticeItemName item) : name(name), value(item) {}
+	notice_value(std::string_view name, localized_name_key display_name) : name(name), value(display_name) {}
 
 	template <std::signed_integral Number>
 	notice_value(std::string_view name, Number number) : name(name), value(static_cast<std::int64_t>(number)) {}
@@ -42,7 +49,7 @@ hb::net::PacketNoticeItemName base_item_name(std::int16_t item_id);
 hb::net::PacketNoticeItemName made_item_name(std::int16_t item_id, int made_plus);
 
 /// <summary>Sends a notice key and its named values to a client that has received its login cache.</summary>
-/// <remarks>Text values are read during the call, then copied into the packet.</remarks>
+/// <remarks>Text and key values are copied into the packet during the call.</remarks>
 void send_notice(CGame& game, int client_h, std::string_view key, std::initializer_list<notice_value> values = {});
 
 /// <summary>Sends a notice whose cached .one or .other template is selected using count.</summary>

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,6 +30,7 @@ namespace hb::server::db
 		bool bind_text(int index, std::string_view value);
 		/// <summary>Returns true when a row is ready; false at the end or on an error.</summary>
 		bool step();
+		[[nodiscard]] bool failed() const { return m_failed; }
 		[[nodiscard]] int column_int(int column) const;
 		[[nodiscard]] double column_double(int column) const;
 		/// <summary>Returns the column text, empty for NULL; the view is valid until the next step() or the statement's end.</summary>
@@ -44,6 +46,7 @@ namespace hb::server::db
 		[[nodiscard]] const std::string* text_cell(int column) const;
 
 		std::unique_ptr<schemata::driver::Statement> m_statement;
+		mutable bool m_failed = false;
 		// the row's text, NUL-terminated; cleared by step()
 		mutable std::vector<std::optional<std::string>> m_text;
 	};
@@ -60,6 +63,8 @@ namespace hb::server::db
 
 		/// <summary>Prepares the SQL; nullptr when it does not prepare, and last_error() then says why.</summary>
 		[[nodiscard]] std::unique_ptr<content_statement> prepare(std::string_view sql);
+		/// <summary>Reads related world tables from one snapshot and commits only if the reader succeeds.</summary>
+		[[nodiscard]] bool read_snapshot(const std::function<bool()>& read);
 		[[nodiscard]] const std::string& last_error() const { return m_error; }
 
 	private:

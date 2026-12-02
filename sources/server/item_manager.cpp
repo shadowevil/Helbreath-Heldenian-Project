@@ -2138,8 +2138,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 
 		case ItemEffectType::StudyMagic:
 			v1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1;
-			if (m_game->m_magic_config_list[v1] != 0)
-				is_used = m_game->m_magic_manager->request_study_magic_handler(client_h, m_game->m_magic_config_list[v1]->m_name, false);
+			is_used = m_game->m_magic_manager->request_study_magic_handler(client_h, v1, false);
 			if (!is_used) hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.manual_no_learning");
 			break;
 

@@ -2,6 +2,8 @@
 
 
 #include "common_types.h"
+
+#include <string>
 #include "magic_types.h"
 
 namespace hb::server::config { constexpr int MaxMagicEffects = 100; }
@@ -11,7 +13,6 @@ class CMagic
 public:
 	inline CMagic()
 	{
-		std::memset(m_name, 0, sizeof(m_name));
 		m_attribute = 0;
 	}
 
@@ -19,7 +20,7 @@ public:
 	{
 	}
 
-	char m_name[31];
+	std::string m_name_key;
 
 	short m_type;
 	uint32_t m_delay_time, m_last_time;

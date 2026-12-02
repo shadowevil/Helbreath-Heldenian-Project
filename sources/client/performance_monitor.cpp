@@ -7,6 +7,7 @@
 #include "text_lib.h"
 #include "render_constants.h"
 #include "input.h"
+#include "localization.h"
 #include <string_view>
 #include <algorithm>
 #include <cmath>
@@ -359,19 +360,19 @@ std::string_view FrameTiming::get_stage_name(ProfileStage stage)
 {
 	switch (stage)
 	{
-	case ProfileStage::update:           return "update";
-	case ProfileStage::ClearBuffer:      return "ClearBuf";
-	case ProfileStage::draw_background:   return "Background";
-	case ProfileStage::draw_effect_lights: return "Lights";
-	case ProfileStage::draw_objects:      return "Objects";
-	case ProfileStage::draw_effects:      return "Effects";
-	case ProfileStage::DrawWeather:      return "Weather";
-	case ProfileStage::DrawChat:         return "Chat";
-	case ProfileStage::DrawDialogs:      return "Dialogs";
-	case ProfileStage::DrawMisc:         return "Misc";
-	case ProfileStage::Flip:             return "Flip";
-	case ProfileStage::FrameTotal:       return "Total";
-	default:                             return "Unknown";
+	case ProfileStage::update:           return hb::client::tr("ui.performance.stage.update");
+	case ProfileStage::ClearBuffer:      return hb::client::tr("ui.performance.stage.clear_buffer");
+	case ProfileStage::draw_background:   return hb::client::tr("ui.performance.stage.background");
+	case ProfileStage::draw_effect_lights: return hb::client::tr("ui.performance.stage.lights");
+	case ProfileStage::draw_objects:      return hb::client::tr("ui.performance.stage.objects");
+	case ProfileStage::draw_effects:      return hb::client::tr("ui.performance.stage.effects");
+	case ProfileStage::DrawWeather:      return hb::client::tr("ui.performance.stage.weather");
+	case ProfileStage::DrawChat:         return hb::client::tr("ui.performance.stage.chat");
+	case ProfileStage::DrawDialogs:      return hb::client::tr("ui.performance.stage.dialogs");
+	case ProfileStage::DrawMisc:         return hb::client::tr("ui.performance.stage.misc");
+	case ProfileStage::Flip:             return hb::client::tr("ui.performance.stage.flip");
+	case ProfileStage::FrameTotal:       return hb::client::tr("ui.performance.stage.total");
+	default:                             return hb::client::tr("ui.performance.stage.unknown");
 	}
 }
 
@@ -446,7 +447,7 @@ void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, 
 	if (show_fps)
 	{
 		uint32_t fps = renderer->get_fps();
-		std::string text = std::format("FPS {}", fps);
+		std::string text = hb::client::tr("ui.performance.bar.fps", {{"fps", std::to_string(fps)}});
 
 		hb::shared::render::Color color;
 		if (fps >= 50)      color = {100, 255, 100};
@@ -464,14 +465,14 @@ void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, 
 
 		if (latency_ms >= 0)
 		{
-			text = std::format("PING {}ms", latency_ms);
+			text = hb::client::tr("ui.performance.bar.ping", {{"milliseconds", std::to_string(latency_ms)}});
 			if (latency_ms < 80)       color = {100, 255, 100};
 			else if (latency_ms < 150)  color = {255, 255, 100};
 			else                        color = {255, 100, 100};
 		}
 		else
 		{
-			text = "PING --";
+			text = hb::client::tr("ui.performance.bar.ping_unavailable");
 			color = {120, 120, 120};
 		}
 
@@ -486,7 +487,9 @@ void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, 
 		double total_ms = FrameTiming::get_profile_avg_time_ms(ProfileStage::FrameTotal);
 		int whole = static_cast<int>(total_ms);
 		int frac = static_cast<int>((total_ms - whole) * 10);
-		std::string text = show_profiling ? std::format("FRAME {}.{}ms", whole, frac) : std::string("FRAME --");
+		std::string text = show_profiling
+			? hb::client::tr("ui.performance.bar.frame", {{"whole", std::to_string(whole)}, {"tenths", std::to_string(frac)}})
+			: hb::client::tr("ui.performance.bar.frame_unavailable");
 
 		hb::shared::render::Color color{200, 220, 255};
 		int w = status_text_width(text.c_str(), font_size);
@@ -620,12 +623,12 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	if (16.67 <= max_ms)
 	{
 		int ry60 = gy + graph_height - static_cast<int>((16.67 / max_ms) * graph_height);
-		draw_status_text(gx + 2, ry60 - panel_line_height, "60fps", ref_color, false, font_size);
+		draw_status_text(gx + 2, ry60 - panel_line_height, hb::client::tr("ui.performance.graph.guide_60_fps"), ref_color, false, font_size);
 	}
 	if (33.33 <= max_ms)
 	{
 		int ry30 = gy + graph_height - static_cast<int>((33.33 / max_ms) * graph_height);
-		draw_status_text(gx + 2, ry30 - panel_line_height, "30fps", ref_color, false, font_size);
+		draw_status_text(gx + 2, ry30 - panel_line_height, hb::client::tr("ui.performance.graph.guide_30_fps"), ref_color, false, font_size);
 	}
 
 	if (sample_count >= 2)
@@ -678,11 +681,11 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	const int text_ms_col = tx + 194;
 	const int text_draws_col = tx + 240;
 	const hb::shared::render::Color header_color{150, 150, 160};
-	draw_status_text(ms_col, ty, "ms", header_color, true, font_size);
-	draw_status_text(draws_col, ty, "draws", header_color, true, font_size);
-	draw_status_text(switches_col, ty, "tex sw", header_color, true, font_size);
-	draw_status_text(text_ms_col, ty, "txt ms", header_color, true, font_size);
-	draw_status_text(text_draws_col, ty, "txt dr", header_color, true, font_size);
+	draw_status_text(ms_col, ty, hb::client::tr("ui.performance.column.milliseconds"), header_color, true, font_size);
+	draw_status_text(draws_col, ty, hb::client::tr("ui.performance.column.draws"), header_color, true, font_size);
+	draw_status_text(switches_col, ty, hb::client::tr("ui.performance.column.texture_switches"), header_color, true, font_size);
+	draw_status_text(text_ms_col, ty, hb::client::tr("ui.performance.column.text_milliseconds"), header_color, true, font_size);
+	draw_status_text(text_draws_col, ty, hb::client::tr("ui.performance.column.text_draws"), header_color, true, font_size);
 	ty += panel_line_height;
 
 	struct row_values
@@ -726,12 +729,12 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	const row_values total = values_of(ProfileStage::FrameTotal);
 	const row_values other{0.0, (std::max)(0.0, total.draws - staged.draws), (std::max)(0.0, total.switches - staged.switches),
 		(std::max)(0.0, total.text_ms - staged.text_ms), (std::max)(0.0, total.text_draws - staged.text_draws)};
-	draw_row("Other", hb::shared::render::Color{160, 160, 160}, other, text_color, false);
+	draw_row(hb::client::tr("ui.performance.stage.other"), hb::shared::render::Color{160, 160, 160}, other, text_color, false);
 
 	renderer->draw_rect_filled(tx, ty, graph_width, 1,
 	                           hb::shared::render::Color(255, 255, 255, 30));
 	ty += 4;
 
 	const hb::shared::render::Color total_color{255, 255, 200};
-	draw_row("Total", total_color, total, total_color, true);
+	draw_row(hb::client::tr("ui.performance.stage.total"), total_color, total, total_color, true);
 }

@@ -18,6 +18,7 @@
 #include "../misc.h"
 #include "../player.h"
 #include "../screen_on_game.h"
+#include "../server_text.h"
 #include "../teleport_manager.h"
 #include "game/action/action_def.h"
 #include "game/action/cast_range.h"
@@ -467,7 +468,8 @@ static void execute_cast(CGame* game, uint16_t /*action_type*/)
 	game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
 	if (const CMagic* magic = hb::client::magic_config(game, game->m_casting_magic_type))
 	{
-		text = std::format("{}!", magic->m_name);
+		text = hb::client::tr("floating.magic.cast_name",
+			{{"spell", hb::client::server_text::text(magic->m_name_key)}});
 		game->get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, GameClock::get_time_ms(),
 			game->m_player->m_player_object_id, game->m_map_data.get());
 	}

@@ -6,6 +6,7 @@
 #include "game.h"
 #include "global_def.h"
 #include "map_names.h"
+#include "localization.h"
 #include "sprite_id.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
@@ -14,26 +15,14 @@
 #include "text_lib_ext.h"
 #include <string_view>
 #include <algorithm>
-#include <format>
+#include <iterator>
+#include <string>
 #include "input.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
 
 using namespace hb::shared::net;
 using namespace hb::client::sprite_id;
-
-const DialogBox_TesterMenu::action_entry DialogBox_TesterMenu::actions[action_count] = {
-	{ "Reset stats" },
-	{ "Add 100 contribution" },
-	{ "Add 100 majestics" },
-	{ "Add 100 eks" },
-	{ "Add 1m gold" },
-	{ "Add 100 crits" },
-	{ "Max all skills" },
-	{ "Set level" },
-	{ "Create item" },
-	{ "Teleport" },
-};
 
 DialogBox_TesterMenu::DialogBox_TesterMenu(CGame* game)
 	: IDialogBox(DialogBoxId::TesterMenu, game)
@@ -60,6 +49,19 @@ void DialogBox_TesterMenu::draw_main_menu(short sX, short sY, short /*size_x*/)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
+	const std::string_view action_labels[] = {
+		hb::client::tr("ui.tester_menu.action.reset_stats"),
+		hb::client::tr("ui.tester_menu.action.add_contribution"),
+		hb::client::tr("ui.tester_menu.action.add_majestics"),
+		hb::client::tr("ui.tester_menu.action.add_eks"),
+		hb::client::tr("ui.tester_menu.action.add_gold"),
+		hb::client::tr("ui.tester_menu.action.add_crits"),
+		hb::client::tr("ui.tester_menu.action.max_skills"),
+		hb::client::tr("ui.tester_menu.action.set_level"),
+		hb::client::tr("ui.tester_menu.action.create_item"),
+		hb::client::tr("ui.tester_menu.action.teleport"),
+	};
+	static_assert(std::size(action_labels) == action_count);
 	int hovered = get_hovered_row(sX, sY, mouse_x, mouse_y, action_count);
 	for (int i = 0; i < action_count; i++)
 	{
@@ -67,7 +69,7 @@ void DialogBox_TesterMenu::draw_main_menu(short sX, short sY, short /*size_x*/)
 		auto color = (i == hovered) ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
 		hb::shared::text::draw_text_aligned(GameFont::Default,
 			sX + row_x1, y, (sX + row_x2) - (sX + row_x1), 15,
-			actions[i].label,
+			action_labels[i],
 			hb::client::dialog_text::style(color),
 			hb::shared::text::Align::TopCenter);
 	}
@@ -84,7 +86,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	// Level display: the standard font over the kit frame (as the page's other text)
-	auto level_str = std::format("Level: {}", m_selected_level);
+	auto level_str = hb::client::tr("ui.tester_menu.level.selected", {{"level", std::to_string(m_selected_level)}});
 	put_aligned_string(sX, sX + size_x, sY + 100, level_str, hb::client::dialog_text::role::value);
 
 	constexpr int btn_w = 40;
@@ -111,7 +113,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	bool apply_hover = (mouse_x >= apply_x && mouse_x <= apply_x + 50 && mouse_y >= apply_y && mouse_y <= apply_y + 18);
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		apply_x, apply_y, 50, 15,
-		"Apply",
+		hb::client::tr("ui.button.apply"),
 		hb::client::dialog_text::style(apply_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
@@ -120,7 +122,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	bool back_hover = (mouse_x >= back_x && mouse_x <= back_x + 50 && mouse_y >= back_y && mouse_y <= back_y + 18);
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		back_x, back_y, 50, 15,
-		"Back",
+		hb::client::tr("ui.button.back"),
 		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 }
@@ -134,19 +136,20 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 
 	if (m_map_count == 0)
 	{
-		put_aligned_string(sX, sX + size_x, sY + 40, "Loading maps...", hb::client::dialog_text::role::value);
+		put_aligned_string(sX, sX + size_x, sY + 40, hb::client::tr("ui.tester_menu.teleport.loading_maps"), hb::client::dialog_text::role::value);
 	}
 	else
 	{
-		auto status = std::format("{} maps - click to teleport", m_map_count);
+		auto status = hb::client::localization::get().count("ui.tester_menu.teleport.map_count", m_map_count);
 		put_aligned_string(sX, sX + size_x, sY + 35, status.c_str(), hb::client::dialog_text::role::value);
 
 		if (m_map_count > visible_map_rows)
 		{
-			auto scroll_info = std::format("[{}-{} of {}]",
-				m_map_scroll + 1,
-				std::min(m_map_scroll + visible_map_rows, m_map_count),
-				m_map_count);
+			auto scroll_info = hb::client::tr("ui.tester_menu.teleport.map_range", {
+				{"first", std::to_string(m_map_scroll + 1)},
+				{"last", std::to_string(std::min(m_map_scroll + visible_map_rows, m_map_count))},
+				{"total", std::to_string(m_map_count)},
+			});
 			put_aligned_string(sX, sX + size_x, sY + 48, scroll_info.c_str(), hb::client::dialog_text::role::value);
 		}
 
@@ -171,7 +174,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 	bool back_hover = (mouse_x >= back_x && mouse_x <= back_x + 50 && mouse_y >= back_y && mouse_y <= back_y + 18);
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		back_x, back_y, 50, 15,
-		"Back",
+		hb::client::tr("ui.button.back"),
 		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 }
@@ -186,7 +189,9 @@ void DialogBox_TesterMenu::on_draw()
 	short size_x = m_size_x;
 
 	// The panel kit frame (as the skill dialog's, the same Game2 frame 0) with the standard red title
-	std::string_view title = m_page == 0 ? "Tester Menu" : (m_page == 1 ? "Set Level" : "Teleport");
+	const std::string_view title = m_page == 0
+		? hb::client::tr("ui.tester_menu.title")
+		: m_page == 1 ? hb::client::tr("ui.tester_menu.level.title") : hb::client::tr("ui.tester_menu.action.teleport");
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{sX, sY});
 	kit.title(title, 20, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(kit_layout::tall_panel);

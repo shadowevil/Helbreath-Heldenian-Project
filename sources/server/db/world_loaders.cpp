@@ -1,9 +1,15 @@
 #include "world_loaders.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <format>
+#include <limits>
+#include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
 #include "../item.h"
 #include "formula_engine.h"
@@ -18,6 +24,8 @@
 #include "../quest.h"
 #include "../skill.h"
 #include "log.h"
+#include "packet/packet_config_cache.h"
+#include "packet/packet_notify.h"
 #include "text_copy.h"
 #include "../string_compat.h"
 #include "../map.h"
@@ -499,7 +507,6 @@ bool load_color_palette(hb::server::db::content_source& db, std::vector<color_pa
 
 bool load_localization(hb::server::db::content_source& db, std::vector<localization_entry>& out)
 {
-	out.clear();
 	if (!db) return false;
 
 	auto stmt = db.prepare(R"(SELECT "key", "enUS" FROM localization ORDER BY "key";)");
@@ -509,12 +516,14 @@ bool load_localization(hb::server::db::content_source& db, std::vector<localizat
 		return false;
 	}
 
+	std::vector<localization_entry> entries;
 	while (stmt->step())
 	{
-		out.push_back({ std::string(stmt->column_string(0)), std::string(stmt->column_string(1)) });
+		entries.push_back({ std::string(stmt->column_string(0)), std::string(stmt->column_string(1)) });
 	}
 
-	stmt.reset();
+	if (stmt->failed()) return false;
+	out = std::move(entries);
 	hb::logger::log("- {} localization entries loaded", out.size());
 	return true;
 }
@@ -579,21 +588,13 @@ bool load_attribute_secondary_types(hb::server::db::content_source& db, std::vec
 	return true;
 }
 
-bool load_magic_configs(hb::server::db::content_source& db, CGame* game)
+using magic_config_set = std::array<std::unique_ptr<CMagic>, hb::shared::limits::MaxMagicType>;
+
+/// <summary>Reads a complete candidate magic config set without changing the active set.</summary>
+static bool read_magic_configs(hb::server::db::content_source& db, magic_config_set& configs)
 {
-	if (!db || game == nullptr)
-	{
-		return false;
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-	{
-		delete game->m_magic_config_list[i];
-		game->m_magic_config_list[i] = nullptr;
-	}
-
 	constexpr std::string_view sql =
-		"SELECT magic_id, name, magic_type, delay_time, last_time, value1, value2, value3,"
+		"SELECT magic_id, name_key, magic_type, delay_time, last_time, value1, value2, value3,"
 		" value4, value5, value6, value7, value8, value9, value10, value11, value12,"
 		" int_limit, gold_cost, category, attribute"
 		" FROM magic_configs ORDER BY magic_id;";
@@ -607,14 +608,21 @@ bool load_magic_configs(hb::server::db::content_source& db, CGame* game)
 	while (stmt->step())
 	{
 		int col = 0;
-		int magicId = stmt->column_int(col++);
-		if (magicId < 0 || magicId >= hb::shared::limits::MaxMagicType)
+		int magic_id = stmt->column_int(col++);
+		if (magic_id < 0 || magic_id >= hb::shared::limits::MaxMagicType)
 		{
 			continue;
 		}
 
-		CMagic* magic = new CMagic();
-		hb::server::db::copy_text(magic->m_name, stmt->column_string(col++));
+		const auto name_key = stmt->column_string(col++);
+		if (!name_key.starts_with("magic.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
+		{
+			hb::logger::warn("magic_configs: invalid localization name key for ID {}", magic_id);
+			return false;
+		}
+
+		auto magic = std::make_unique<CMagic>();
+		magic->m_name_key = name_key;
 		magic->m_type = (short)stmt->column_int(col++);
 		magic->m_delay_time = (uint32_t)stmt->column_int(col++);
 		magic->m_last_time = (uint32_t)stmt->column_int(col++);
@@ -635,28 +643,38 @@ bool load_magic_configs(hb::server::db::content_source& db, CGame* game)
 		magic->m_category = (char)stmt->column_int(col++);
 		magic->m_attribute = stmt->column_int(col++);
 
-		game->m_magic_config_list[magicId] = magic;
+		configs[magic_id] = std::move(magic);
 	}
 
-	stmt.reset();
+	return !stmt->failed();
+}
+
+/// <summary>Publishes a checked magic config set while keeping the existing game ownership convention.</summary>
+static void publish_magic_configs(CGame& game, magic_config_set& configs)
+{
+	for (std::size_t index = 0; index < configs.size(); ++index)
+	{
+		delete game.m_magic_config_list[index];
+		game.m_magic_config_list[index] = configs[index].release();
+	}
+}
+
+bool load_magic_configs(hb::server::db::content_source& db, CGame* game)
+{
+	if (!db || game == nullptr) return false;
+	magic_config_set configs;
+	if (!read_magic_configs(db, configs)) return false;
+	publish_magic_configs(*game, configs);
 	return true;
 }
 
-bool load_skill_configs(hb::server::db::content_source& db, CGame* game)
+using skill_config_set = std::array<std::unique_ptr<CSkill>, hb::shared::limits::MaxSkillType>;
+
+/// <summary>Reads a complete candidate skill config set without changing the active set.</summary>
+static bool read_skill_configs(hb::server::db::content_source& db, skill_config_set& configs)
 {
-	if (!db || game == nullptr)
-	{
-		return false;
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-	{
-		delete game->m_skill_config_list[i];
-		game->m_skill_config_list[i] = nullptr;
-	}
-
 	constexpr std::string_view sql =
-		"SELECT skill_id, name, skill_type, value1, value2, value3, value4, value5, value6,"
+		"SELECT skill_id, name_key, skill_type, value1, value2, value3, value4, value5, value6,"
 		" is_useable, use_method"
 		" FROM skill_configs ORDER BY skill_id;";
 
@@ -669,14 +687,21 @@ bool load_skill_configs(hb::server::db::content_source& db, CGame* game)
 	while (stmt->step())
 	{
 		int col = 0;
-		int skillId = stmt->column_int(col++);
-		if (skillId < 0 || skillId >= hb::shared::limits::MaxSkillType)
+		int skill_id = stmt->column_int(col++);
+		if (skill_id < 0 || skill_id >= hb::shared::limits::MaxSkillType)
 		{
 			continue;
 		}
 
-		CSkill* skill = new CSkill();
-		hb::server::db::copy_text(skill->m_name, stmt->column_string(col++));
+		const auto name_key = stmt->column_string(col++);
+		if (!name_key.starts_with("skill.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
+		{
+			hb::logger::warn("skill_configs: invalid localization name key for ID {}", skill_id);
+			return false;
+		}
+
+		auto skill = std::make_unique<CSkill>();
+		skill->m_name_key = name_key;
 		skill->m_type = (short)stmt->column_int(col++);
 		skill->m_value_1 = (short)stmt->column_int(col++);
 		skill->m_value_2 = (short)stmt->column_int(col++);
@@ -687,10 +712,106 @@ bool load_skill_configs(hb::server::db::content_source& db, CGame* game)
 		skill->m_is_useable = (stmt->column_int(col++) != 0);
 		skill->m_use_method = (char)stmt->column_int(col++);
 
-		game->m_skill_config_list[skillId] = skill;
+		configs[skill_id] = std::move(skill);
 	}
 
-	stmt.reset();
+	return !stmt->failed();
+}
+
+/// <summary>Publishes a checked skill config set while keeping the existing game ownership convention.</summary>
+static void publish_skill_configs(CGame& game, skill_config_set& configs)
+{
+	for (std::size_t index = 0; index < configs.size(); ++index)
+	{
+		delete game.m_skill_config_list[index];
+		game.m_skill_config_list[index] = configs[index].release();
+	}
+}
+
+bool load_skill_configs(hb::server::db::content_source& db, CGame* game)
+{
+	if (!db || game == nullptr) return false;
+	skill_config_set configs;
+	if (!read_skill_configs(db, configs)) return false;
+	publish_skill_configs(*game, configs);
+	return true;
+}
+
+/// <summary>Checks that the full catalog can be represented by the existing wire format.</summary>
+static bool valid_reload_catalog(const std::vector<localization_entry>& catalog)
+{
+	if (catalog.empty() || catalog.size() > std::numeric_limits<std::uint16_t>::max()) return false;
+
+	constexpr std::size_t entry_capacity = hb::shared::limits::ConfigPageSize
+		- sizeof(hb::net::PacketLocalizationConfigHeader) - sizeof(hb::net::PacketLocalizationEntryHeader);
+	return std::ranges::all_of(catalog, [](const localization_entry& entry)
+	{
+		return hb::net::notice_wire::valid_key(entry.key) && !entry.text.empty()
+			&& entry.text.find('\0') == std::string::npos
+			&& entry.text.size() <= entry_capacity - entry.key.size();
+	});
+}
+
+/// <summary>Reloads the named config sets and their server catalog as one checked world snapshot.</summary>
+bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool magic, bool skills)
+{
+	std::vector<localization_entry> catalog;
+	magic_config_set spell_configs;
+	skill_config_set skill_configs;
+	if (!db.read_snapshot([&]
+	{
+		return load_localization(db, catalog) && valid_reload_catalog(catalog)
+			&& (!magic || read_magic_configs(db, spell_configs)) && (!skills || read_skill_configs(db, skill_configs));
+	}))
+	{
+		hb::logger::warn("Localized config reload could not read or validate the world snapshot: {}",
+			db.last_error().empty() ? "empty or invalid catalog or config rows" : db.last_error());
+		return false;
+	}
+
+	std::unordered_set<std::string_view> keys;
+	for (const auto& entry : catalog)
+	{
+		if (!keys.insert(entry.key).second)
+		{
+			hb::logger::warn("Localized config reload failed: duplicate key {}", entry.key);
+			return false;
+		}
+	}
+	const auto has_name = [&](const auto& config)
+	{
+		return config == nullptr || keys.contains(config->m_name_key);
+	};
+	if ((magic && !std::ranges::all_of(spell_configs, has_name))
+		|| (skills && !std::ranges::all_of(skill_configs, has_name)))
+	{
+		hb::logger::warn("Localized config reload failed: a candidate name is absent from the catalog");
+		return false;
+	}
+
+	// Clients still draw their previous config entries while the new pages arrive.
+	// Keep only those old names which the incoming catalog omits.
+	std::unordered_set<std::string_view> prior_names;
+	const auto record_prior_name = [&](const auto* config)
+	{
+		if (config != nullptr && !keys.contains(config->m_name_key)) prior_names.insert(config->m_name_key);
+	};
+	std::ranges::for_each(game.m_magic_config_list, record_prior_name);
+	std::ranges::for_each(game.m_skill_config_list, record_prior_name);
+	for (const auto& entry : game.m_localization)
+	{
+		if (prior_names.erase(entry.key) != 0) catalog.push_back(entry);
+	}
+	if (!prior_names.empty() || !valid_reload_catalog(catalog))
+	{
+		hb::logger::warn("Localized config reload failed: an active name cannot be retained");
+		return false;
+	}
+	std::ranges::sort(catalog, {}, &localization_entry::key);
+
+	game.m_localization = std::move(catalog);
+	if (magic) publish_magic_configs(game, spell_configs);
+	if (skills) publish_skill_configs(game, skill_configs);
 	return true;
 }
 

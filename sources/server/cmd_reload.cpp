@@ -1,8 +1,6 @@
 #include "cmd_reload.h"
 #include "server_console.h"
 #include "game.h"
-#include "skill_manager.h"
-#include "magic_manager.h"
 #include "item_manager.h"
 #include "log.h"
 #include "server_log_channels.h"
@@ -93,21 +91,33 @@ static void reload_config_and_formulas(CGame* game, const reload_targets& target
 }
 
 /// <summary>Notifies the clients, reloads each asked content kind and pushes the reload to the clients.</summary>
-static void reload_content(CGame* game, const reload_targets& targets)
+static bool reload_content(CGame* game, const reload_targets& targets)
 {
-	if (targets.items || targets.magic || targets.skills || targets.npcs || targets.shops || targets.formulas || targets.colors || targets.attribute_types)
-		hb::server::config_reload::send_config_reload_notification(*game, targets.items, targets.magic, targets.skills, targets.npcs, targets.formulas, targets.colors, targets.attribute_types);
+	const bool named_configs_requested = targets.magic || targets.skills;
+	const bool localization = named_configs_requested
+		&& hb::server::config_reload::reload_magic_and_skills(*game, targets.magic, targets.skills);
+	const bool magic = targets.magic && localization;
+	const bool skills = targets.skills && localization;
+	const bool push = targets.items || magic || skills || targets.npcs || targets.shops
+		|| targets.formulas || targets.colors || targets.attribute_types;
+	if (push)
+	{
+		hb::server::config_reload::send_config_reload_notification(*game, targets.items, magic, skills, targets.npcs,
+			targets.formulas, targets.colors, targets.attribute_types, localization);
+	}
 
 	if (targets.items)           game->m_item_manager->reload_item_configs();
-	if (targets.magic)           game->m_magic_manager->reload_magic_configs();
-	if (targets.skills)          game->m_skill_manager->reload_skill_configs();
 	if (targets.npcs)            hb::server::config_reload::reload_npc_configs(*game);
 	if (targets.shops)           hb::server::config_reload::reload_shop_configs(*game);
 	if (targets.colors)          hb::server::config_reload::reload_color_palette(*game);
 	if (targets.attribute_types) hb::server::config_distribution::reload_attribute_types(*game);
 
-	if (targets.items || targets.magic || targets.skills || targets.npcs || targets.formulas || targets.colors || targets.attribute_types)
-		hb::server::config_reload::push_config_reload_to_clients(*game, targets.items, targets.magic, targets.skills, targets.npcs, targets.formulas, targets.colors, targets.attribute_types);
+	if (push)
+	{
+		hb::server::config_reload::push_config_reload_to_clients(*game, targets.items, magic, skills, targets.npcs,
+			targets.formulas, targets.colors, targets.attribute_types, localization);
+	}
+	return !named_configs_requested || localization;
 }
 
 void CmdReload::execute(CGame* game, const char* args)
@@ -125,7 +135,11 @@ void CmdReload::execute(CGame* game, const char* args)
 
 	reload_config_and_formulas(game, targets);
 
-	reload_content(game, targets);
+	if (!reload_content(game, targets))
+	{
+		hb::console::error("Magic and Skill reload refused; the active configs and server catalog are unchanged");
+		return;
+	}
 
 	hb::console::success("Reload complete: {}", args);
 	hb::logger::log<hb::log_channel::commands>("reload {}", args);

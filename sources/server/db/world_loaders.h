@@ -64,6 +64,8 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game);
 bool load_summon_thresholds(hb::server::db::content_source& db, CGame* game);
 bool load_magic_configs(hb::server::db::content_source& db, CGame* game);
 bool load_skill_configs(hb::server::db::content_source& db, CGame* game);
+/// <summary>Replaces the requested config sets with a validated snapshot of their names.</summary>
+bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool magic, bool skills);
 bool load_quest_configs(hb::server::db::content_source& db, CGame* game);
 bool load_portion_configs(hb::server::db::content_source& db, CGame* game);
 bool load_build_item_configs(hb::server::db::content_source& db, CGame* game);

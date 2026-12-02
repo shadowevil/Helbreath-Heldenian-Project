@@ -95,7 +95,6 @@ namespace hp_cause = hb::server::action::hp_cause;
 /// <summary>ReqStudyMagic: the spell by its id; a bad id is refused and logged.</summary>
 static void request_study_magic(CGame& game, int client_h, char* data, std::size_t msg_size)
 {
-	// The spell by its id; the handler still takes the name it shares with the manuscript path.
 	const auto* req = game.packet_or_refuse<hb::net::PacketRequestStudyMagic>(client_h, data, msg_size);
 	if (req == nullptr) return;
 	if ((req->magic_id >= hb::shared::limits::MaxMagicType) || (game.m_magic_config_list[req->magic_id] == nullptr))
@@ -103,7 +102,7 @@ static void request_study_magic(CGame& game, int client_h, char* data, std::size
 		hb::server::packet_guard::log_target_refusal(game, client_h, "Study magic", "no such spell", req->magic_id);
 		return;
 	}
-	game.m_magic_manager->request_study_magic_handler(client_h, game.m_magic_config_list[req->magic_id]->m_name);
+	game.m_magic_manager->request_study_magic_handler(client_h, req->magic_id);
 }
 
 /// <summary>RequestAcceptJoinParty: 0 = no, 1 = yes; anything else is dropped.</summary>

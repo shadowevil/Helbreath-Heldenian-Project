@@ -39,6 +39,7 @@ namespace hb::server::db
 		}
 		catch (const std::exception&)
 		{
+			m_failed = true;
 			return false;
 		}
 	}
@@ -52,6 +53,7 @@ namespace hb::server::db
 		}
 		catch (const std::exception&)
 		{
+			m_failed = true;
 			return 0;
 		}
 	}
@@ -64,6 +66,7 @@ namespace hb::server::db
 		}
 		catch (const std::exception&)
 		{
+			m_failed = true;
 			return 0.0;
 		}
 	}
@@ -76,7 +79,15 @@ namespace hb::server::db
 
 	bool content_statement::is_null(int column) const
 	{
-		return !has_value(column);
+		try
+		{
+			return !has_value(column);
+		}
+		catch (const std::exception&)
+		{
+			m_failed = true;
+			return true;
+		}
 	}
 
 	const unsigned char* content_statement::column_text(int column) const
@@ -102,6 +113,7 @@ namespace hb::server::db
 		}
 		catch (const std::exception&)
 		{
+			m_failed = true;
 			return nullptr;
 		}
 	}
@@ -111,6 +123,30 @@ namespace hb::server::db
 	bool content_statement::has_value(int column) const
 	{
 		return column >= 0 && column < m_statement->column_count() && !m_statement->is_null(column);
+	}
+
+	bool content_source::read_snapshot(const std::function<bool()>& read)
+	{
+		if (m_connection == nullptr) return false;
+		bool begun = false;
+		try
+		{
+			m_connection->begin();
+			begun = true;
+			if (!read())
+			{
+				m_connection->rollback();
+				return false;
+			}
+			m_connection->commit();
+			return true;
+		}
+		catch (const std::exception& failure)
+		{
+			if (begun) m_connection->rollback();
+			m_error = failure.what();
+			return false;
+		}
 	}
 
 	std::unique_ptr<content_statement> content_source::prepare(std::string_view sql)

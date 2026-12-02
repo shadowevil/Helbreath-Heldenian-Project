@@ -9,15 +9,12 @@
 #include "fishing_manager.h"
 #include "packet/shared_packets.h"
 #include "skill.h"
-#include "db/world_loaders.h"
-#include "db/world_content.h"
 #include "log.h"
 #include "random_util.h"
 #include "entity_stream.h"
 #include "config_distribution.h"
 #include "net_constants.h"
 #include "notify_sender.h"
-#include "wire_text.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -28,88 +25,12 @@ using namespace hb::shared::direction;
 namespace sock = hb::shared::net::socket;
 using namespace hb::server::skill;
 
-extern char G_cData50000[50000];
-
 static char _tmp_cCorpseX[] = { 0,  1, 1, 1, 0, -1, -1, -1, 0, 0, 0, 0 };
 static char _tmp_cCorpseY[] = { -1, -1, 0, 1, 1,  1,  0, -1, 0, 0, 0 };
 
 bool SkillManager::send_client_skill_configs(int client_h)
 {
-	if (m_game->m_client_list[client_h] == 0) {
-		return false;
-	}
-
-	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
-	constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
-	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
-
-	int totalSkills = 0;
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++) {
-		if (m_game->m_skill_config_list[i] != 0) {
-			totalSkills++;
-		}
-	}
-
-	int skillsSent = 0;
-	int packetIndex = 0;
-
-	do
-	{
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketSkillConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::SkillConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalSkills = static_cast<uint16_t>(totalSkills);
-		pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-		auto* entries = reinterpret_cast<hb::net::PacketSkillConfigEntry*>(G_cData50000 + headerSize);
-
-		uint16_t entriesInPacket = 0;
-		int skipped = 0;
-
-		for(int i = 0; i < hb::shared::limits::MaxSkillType && entriesInPacket < maxEntriesPerPacket; i++) {
-			if (m_game->m_skill_config_list[i] == 0) {
-				continue;
-			}
-
-			if (skipped < skillsSent) {
-				skipped++;
-				continue;
-			}
-
-			const CSkill* skill = m_game->m_skill_config_list[i];
-			auto& entry = entries[entriesInPacket];
-
-			entry.skillId = static_cast<int16_t>(i);
-			std::memset(entry.name, 0, sizeof(entry.name));
-			std::snprintf(entry.name, sizeof(entry.name), "%s", skill->m_name);
-			entry.useable = skill->m_is_useable ? 1 : 0;
-			entry.useMethod = skill->m_use_method;
-
-			entriesInPacket++;
-		}
-
-		pktHeader->skillCount = entriesInPacket;
-		size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-		int ret = m_game->m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send skill configs: Client({}) Packet({})", client_h, packetIndex);
-			m_game->delete_client(client_h, true, true);
-			return false;
-		}
-
-		skillsSent += entriesInPacket;
-		packetIndex++;
-	} while (skillsSent < totalSkills);
-
-	return true;
+	return hb::server::config_distribution::send_client_skill_configs(*m_game, client_h);
 }
 
 bool SkillManager::train_skill_response(bool success, int client_h, int skill_num, int skill_level)
@@ -148,9 +69,9 @@ bool SkillManager::train_skill_response(bool success, int client_h, int skill_nu
 		const auto* skill_config = m_game->m_skill_config_list[skill_num];
 		if ((ret >= 0 || ret == sock::Event::Block) && skill_config != nullptr)
 		{
-			const auto skill_name = hb::server::wire_text(skill_config->m_name).substr(0, hb::shared::limits::ItemNameLen - 1);
+			const hb::server::notify_sender::localized_name_key skill_name{skill_config->m_name_key};
 			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.skill.learned",
-				{{"skill", skill_name}, {"level", static_cast<std::int64_t>(skill_level)}});
+				{{"skill", skill_name}, {"level", skill_level}});
 		}
 		return true;
 	}
@@ -606,34 +527,6 @@ void SkillManager::skill_check(int target_h) {
 	while ((m_game->m_client_list[target_h]->m_str * 2) < m_game->m_client_list[target_h]->m_skill_mastery[0]) {
 		m_game->m_client_list[target_h]->m_skill_mastery[0]--;
 	}
-}
-
-void SkillManager::reload_skill_configs()
-{
-	hb::server::db::content_source configDb = hb::server::db::open_world_content();
-	if (!configDb)
-	{
-		hb::logger::log("Skill config reload failed: {} unavailable", hb::server::db::world_content_file());
-		return;
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-	{
-		if (m_game->m_skill_config_list[i] != 0)
-		{
-			delete m_game->m_skill_config_list[i];
-			m_game->m_skill_config_list[i] = 0;
-		}
-	}
-
-	if (!load_skill_configs(configDb, m_game))
-	{
-		hb::logger::log("Skill config reload failed");
-		return;
-	}
-
-	hb::server::config_distribution::compute_config_hashes(*m_game);
-	hb::logger::log("Skill configs reloaded successfully");
 }
 
 void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)

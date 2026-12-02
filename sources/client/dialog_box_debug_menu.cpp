@@ -5,6 +5,7 @@
 #include "client_npc_config.h"
 #include "asset_library.h"
 #include "log.h"
+#include "localization.h"
 #include "dialog_box_manager.h"
 #include "global_def.h"
 #include "audio_manager.h"
@@ -18,9 +19,7 @@
 #include "player.h"
 #include "game/action/action_def.h"
 #include <algorithm>
-#include <cctype>
 #include <cmath>
-#include <format>
 #include <iterator>
 #include <string>
 
@@ -56,9 +55,6 @@ static hb::client::menu_layout page_layout()
 }
 
 constexpr int tune_speeds[] = {100, 50, 25, 10, 5};   // percent of the clip's speed
-constexpr std::string_view tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
-	"North-West"};
-
 namespace hb::client::debug_menu_controls
 {
 	namespace control_id
@@ -75,31 +71,24 @@ static void play_click()
 	audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 }
 
-/// <summary>The action's clip key in title case ("get_item" -> "Get Item"), or "Action n" for an id with no key.</summary>
-/// <tags>debug menu, animation, action name</tags>
+/// <summary>Returns the display label for a numeric animation action slot.</summary>
 static std::string tune_action_name(int action)
 {
-	const hb::shared::action::action_def* row = hb::shared::action::find_def(action);
-	if (row == nullptr || row->name.empty())
+	switch (action)
 	{
-		return std::format("Action {}", action);
+	case hb::shared::action::Type::stop: return hb::client::tr("ui.debug_menu.animation.action_name.stop");
+	case hb::shared::action::Type::Move: return hb::client::tr("ui.debug_menu.animation.action_name.move");
+	case hb::shared::action::Type::Run: return hb::client::tr("ui.debug_menu.animation.action_name.run");
+	case hb::shared::action::Type::Attack: return hb::client::tr("ui.debug_menu.animation.action_name.attack");
+	case hb::shared::action::Type::Magic: return hb::client::tr("ui.debug_menu.animation.action_name.magic");
+	case hb::shared::action::Type::GetItem: return hb::client::tr("ui.debug_menu.animation.action_name.get_item");
+	case hb::shared::action::Type::Damage: return hb::client::tr("ui.debug_menu.animation.action_name.damage");
+	case hb::shared::action::Type::DamageMove: return hb::client::tr("ui.debug_menu.animation.action_name.damage_move");
+	case hb::shared::action::Type::AttackMove: return hb::client::tr("ui.debug_menu.animation.action_name.attack_move");
+	case hb::shared::action::Type::Dying: return hb::client::tr("ui.debug_menu.animation.action_name.dying");
+	default:
+		return hb::client::tr("ui.debug_menu.animation.action_fallback", {{"action", std::to_string(action)}});
 	}
-	std::string label(row->name);
-	bool word_start = true;
-	for (char& c : label)
-	{
-		if (c == '_')
-		{
-			c = ' ';
-			word_start = true;
-		}
-		else if (word_start)
-		{
-			c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-			word_start = false;
-		}
-	}
-	return label;
 }
 
 DialogBox_DebugMenu::DialogBox_DebugMenu(CGame* game)
@@ -131,15 +120,16 @@ void DialogBox_DebugMenu::build_controls()
 	geo.tab_bottom = tab_column.y + tab_column.h - 6;
 	m_tabs = std::make_unique<hb::client::menu_tab_kit>(m_game->get_panel_kit(), m_rows, m_frame, geo, &m_alpha);
 
-	m_tabs->add_tab("Animation", [this](cc::panel* page) { build_animation(page); });
+	m_tabs->add_tab(hb::client::tr("ui.debug_menu.animation.tab"), [this](cc::panel* page) { build_animation(page); });
 	// Overflow check: set test_tab_count above 8 to add that many placeholder tabs (a heading and a long page of rows)
 	for (int i = 1; i <= test_tab_count; i++)
 	{
-		m_tabs->add_tab(std::format("Test {}", i), [this, i](cc::panel* page)
+		m_tabs->add_tab(hb::client::tr("ui.debug_menu.test.tab_label", {{"tab", std::to_string(i)}}), [this, i](cc::panel* page)
 		{
-			m_rows.add_heading(page, "Placeholder");
+			m_rows.add_heading(page, hb::client::tr("ui.debug_menu.test.placeholder"));
 			for (int row = 1; row <= 6 + i; row++)
-				m_rows.add_info(page, std::format("Row {}", row), [i] { return std::format("Tab {}", i); });
+				m_rows.add_info(page, hb::client::tr("ui.debug_menu.test.row_label", {{"row", std::to_string(row)}}),
+					[i] { return hb::client::tr("ui.debug_menu.test.row_value", {{"tab", std::to_string(i)}}); });
 		});
 	}
 	m_tabs->finish();
@@ -155,17 +145,17 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 			static_cast<hb::shared::direction::direction>(std::max(0, m_tune_dir->selected()) + 1), speed / 100.0, view.loop());
 	};
 
-	m_rows.add_heading(page, "Animation Tuning");
-	m_tune_entity = m_rows.add_dropdown(page, "Entity", [this, rehold, &view](int i)
+	m_rows.add_heading(page, hb::client::tr("ui.debug_menu.animation.heading"));
+	m_tune_entity = m_rows.add_dropdown(page, hb::client::tr("ui.debug_menu.animation.entity"), [this, rehold, &view](int i)
 	{
 		if (i >= 1 && i <= static_cast<int>(m_tune_ids.size()))
 			rehold(m_tune_ids[i - 1]);
 		else
 			view.release();
 	});
-	m_tune_entity->set_options({"None"});
+	m_tune_entity->set_options({hb::client::tr("ui.debug_menu.animation.no_entity")});
 
-	m_tune_action = m_rows.add_dropdown(page, "Action", [rehold, &view](int)
+	m_tune_action = m_rows.add_dropdown(page, hb::client::tr("ui.debug_menu.animation.action"), [rehold, &view](int)
 	{
 		if (view.object_id() != 0)
 			rehold(view.object_id());
@@ -175,30 +165,42 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 		actions.push_back(tune_action_name(action));
 	m_tune_action->set_options(std::move(actions), hb::shared::action::Type::Attack);
 
-	m_tune_dir = m_rows.add_dropdown(page, "Facing", [rehold, &view](int)
+	m_tune_dir = m_rows.add_dropdown(page, hb::client::tr("ui.debug_menu.animation.facing"), [rehold, &view](int)
 	{
 		if (view.object_id() != 0)
 			rehold(view.object_id());
 	});
-	m_tune_dir->set_options(std::vector<std::string>(std::begin(tune_dirs), std::end(tune_dirs)), 4);
+	m_tune_dir->set_options({
+		hb::client::tr("ui.debug_menu.animation.facing.north"),
+		hb::client::tr("ui.debug_menu.animation.facing.north_east"),
+		hb::client::tr("ui.debug_menu.animation.facing.east"),
+		hb::client::tr("ui.debug_menu.animation.facing.south_east"),
+		hb::client::tr("ui.debug_menu.animation.facing.south"),
+		hb::client::tr("ui.debug_menu.animation.facing.south_west"),
+		hb::client::tr("ui.debug_menu.animation.facing.west"),
+		hb::client::tr("ui.debug_menu.animation.facing.north_west"),
+	}, 4);
 
-	m_tune_speed = m_rows.add_dropdown(page, "Speed", [&view](int i)
+	m_tune_speed = m_rows.add_dropdown(page, hb::client::tr("ui.debug_menu.animation.speed"), [&view](int i)
 	{
 		view.set_speed(tune_speeds[std::clamp(i, 0, static_cast<int>(std::size(tune_speeds)) - 1)] / 100.0);
 	});
 	std::vector<std::string> speeds;
 	for (const int speed : tune_speeds)
-		speeds.push_back(std::format("{}%", speed));
+		speeds.push_back(hb::client::tr("ui.debug_menu.animation.speed_option", {{"value", std::to_string(speed)}}));
 	m_tune_speed->set_options(std::move(speeds));
 
-	m_rows.track(m_rows.add_check(page, "Loop", [&view](bool on) { view.set_loop(on); }), [&view] { return view.loop(); });
-	m_rows.track(m_rows.add_check(page, "Paused", [&view](bool on) { view.set_paused(on); }), [&view] { return view.paused(); });
-	m_rows.add_info(page, "Frame", [&view]
+	m_rows.track(m_rows.add_check(page, hb::client::tr("ui.debug_menu.animation.loop"), [&view](bool on) { view.set_loop(on); }), [&view] { return view.loop(); });
+	m_rows.track(m_rows.add_check(page, hb::client::tr("ui.debug_menu.animation.paused"), [&view](bool on) { view.set_paused(on); }), [&view] { return view.paused(); });
+	m_rows.add_info(page, hb::client::tr("ui.debug_menu.animation.frame"), [&view]
 	{
-		return view.object_id() != 0 ? std::format("{} ({} ms a frame)", view.frame(), view.frame_ms()) : std::string("-");
+		return view.object_id() != 0
+			? hb::client::tr("ui.debug_menu.animation.frame_readout", {
+				{"frame", std::to_string(view.frame())}, {"milliseconds", std::to_string(view.frame_ms())}})
+			: std::string("-");
 	});
 
-	m_rows.add_label(page, "Step Frame");
+	m_rows.add_label(page, hb::client::tr("ui.debug_menu.animation.step_frame"));
 	for (const int step : {-1, 1})
 	{
 		m_rows.add_button(page, step < 0 ? ctl_x : ctl_x + 36, {32, 18}, step < 0 ? "<" : ">")->set_on_click([&view, step](int)
@@ -208,8 +210,8 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 	}
 	m_rows.skip_row(1);   // a button is taller than a row
 
-	m_rows.add_label(page, "Clips");
-	m_rows.add_button(page, ctl_x, hb::client::regular_button, "Reload")->set_on_click([this, &view](int)
+	m_rows.add_label(page, hb::client::tr("ui.debug_menu.animation.clips"));
+	m_rows.add_button(page, ctl_x, hb::client::regular_button, hb::client::tr("ui.debug_menu.animation.reload"))->set_on_click([this, &view](int)
 	{
 		bool loaded = false;
 		try
@@ -221,12 +223,12 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 			hb::logger::error("animations reload: {}", e.what());
 		}
 		view.restart();
-		m_tune_reload = loaded ? "Loaded" : "Failed (see the log)";
+		m_tune_reload = loaded ? hb::client::tr("ui.debug_menu.animation.reload_success") : hb::client::tr("ui.debug_menu.animation.reload_failed");
 	});
 	m_rows.skip_row(2);
-	m_rows.add_button(page, ctl_x, hb::client::regular_button, "Release")->set_on_click([&view](int) { view.release(); });
+	m_rows.add_button(page, ctl_x, hb::client::regular_button, hb::client::tr("ui.debug_menu.animation.release"))->set_on_click([&view](int) { view.release(); });
 	m_rows.skip_row();
-	m_rows.add_info(page, "Last Reload", [this] { return m_tune_reload; });
+	m_rows.add_info(page, hb::client::tr("ui.debug_menu.animation.last_reload"), [this] { return m_tune_reload; });
 }
 
 // =============================================================================
@@ -249,7 +251,8 @@ void DialogBox_DebugMenu::sync_animation()
 					continue;
 				const std::string_view name = cell.m_npc_config_id >= 0 ? hb::client::get_npc_config_name_by_id(m_game, cell.m_npc_config_id)
 					: std::string_view(cell.m_owner_name);
-				found.emplace_back(cell.m_object_id, std::format("{} #{}", name, cell.m_object_id));
+				found.emplace_back(cell.m_object_id, hb::client::tr("ui.debug_menu.animation.entity_option",
+					{{"name", name}, {"object_id", std::to_string(cell.m_object_id)}}));
 			}
 		}
 		std::sort(found.begin(), found.end());
@@ -258,7 +261,7 @@ void DialogBox_DebugMenu::sync_animation()
 			ids.push_back(entry.first);
 		if (ids != m_tune_ids)
 		{
-			std::vector<std::string> labels{"None"};
+			std::vector<std::string> labels{hb::client::tr("ui.debug_menu.animation.no_entity")};
 			for (auto& entry : found)
 				labels.push_back(std::move(entry.second));
 			m_tune_ids = std::move(ids);
@@ -341,7 +344,7 @@ void DialogBox_DebugMenu::on_draw()
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	const hb::client::kit_dialog frame(kit, hb::client::kit_point{dlg_w, dlg_h}, hb::client::kit_point{m_x, m_y}, m_alpha,
 		hb::client::panel_style{"stone_cloth", "wood_light", "gold"});
-	constexpr std::string_view title = "Debug Menu";
+	const std::string_view title = hb::client::tr("ui.debug_menu.title");
 	frame.title(title, title_y, kit_layout::title_fill);
 	const int wave_y = frame.title_cap_middle(title, title_y);
 	const int reach = kit.drawn_width("title_red", title) / 2 + 22;

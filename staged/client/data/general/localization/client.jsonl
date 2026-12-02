@@ -982,3 +982,94 @@
 {"key": "ui.system_menu.information.server_time_format", "enUS": "{hour}:{minute}:{second} UTC"}
 {"key": "ui.system_menu.tab.gameplay", "enUS": "Gameplay"}
 {"key": "ui.system_menu.title", "enUS": "System Menu"}
+{"key": "ui.button.back", "enUS": "Back"}
+{"key": "ui.debug_menu.animation.action", "enUS": "Action"}
+{"key": "ui.debug_menu.animation.action_fallback", "enUS": "Action {action}"}
+{"key": "ui.debug_menu.animation.clips", "enUS": "Clips"}
+{"key": "ui.debug_menu.animation.entity", "enUS": "Entity"}
+{"key": "ui.debug_menu.animation.entity_option", "enUS": "{name} #{object_id}"}
+{"key": "ui.debug_menu.animation.facing", "enUS": "Facing"}
+{"key": "ui.debug_menu.animation.facing.east", "enUS": "East"}
+{"key": "ui.debug_menu.animation.facing.north", "enUS": "North"}
+{"key": "ui.debug_menu.animation.facing.north_east", "enUS": "North-East"}
+{"key": "ui.debug_menu.animation.facing.north_west", "enUS": "North-West"}
+{"key": "ui.debug_menu.animation.facing.south", "enUS": "South"}
+{"key": "ui.debug_menu.animation.facing.south_east", "enUS": "South-East"}
+{"key": "ui.debug_menu.animation.facing.south_west", "enUS": "South-West"}
+{"key": "ui.debug_menu.animation.facing.west", "enUS": "West"}
+{"key": "ui.debug_menu.animation.frame", "enUS": "Frame"}
+{"key": "ui.debug_menu.animation.frame_readout", "enUS": "{frame} ({milliseconds} ms a frame)"}
+{"key": "ui.debug_menu.animation.heading", "enUS": "Animation Tuning"}
+{"key": "ui.debug_menu.animation.last_reload", "enUS": "Last Reload"}
+{"key": "ui.debug_menu.animation.loop", "enUS": "Loop"}
+{"key": "ui.debug_menu.animation.no_entity", "enUS": "None"}
+{"key": "ui.debug_menu.animation.paused", "enUS": "Paused"}
+{"key": "ui.debug_menu.animation.release", "enUS": "Release"}
+{"key": "ui.debug_menu.animation.reload", "enUS": "Reload"}
+{"key": "ui.debug_menu.animation.reload_failed", "enUS": "Failed (see the log)"}
+{"key": "ui.debug_menu.animation.reload_success", "enUS": "Loaded"}
+{"key": "ui.debug_menu.animation.speed", "enUS": "Speed"}
+{"key": "ui.debug_menu.animation.speed_option", "enUS": "{value}%"}
+{"key": "ui.debug_menu.animation.step_frame", "enUS": "Step Frame"}
+{"key": "ui.debug_menu.animation.tab", "enUS": "Animation"}
+{"key": "ui.debug_menu.test.placeholder", "enUS": "Placeholder"}
+{"key": "ui.debug_menu.test.row_label", "enUS": "Row {row}"}
+{"key": "ui.debug_menu.test.row_value", "enUS": "Tab {tab}"}
+{"key": "ui.debug_menu.test.tab_label", "enUS": "Test {tab}"}
+{"key": "ui.debug_menu.title", "enUS": "Debug Menu"}
+{"key": "ui.performance.bar.fps", "enUS": "FPS {fps}"}
+{"key": "ui.performance.bar.frame", "enUS": "FRAME {whole}.{tenths}ms"}
+{"key": "ui.performance.bar.frame_unavailable", "enUS": "FRAME --"}
+{"key": "ui.performance.bar.ping", "enUS": "PING {milliseconds}ms"}
+{"key": "ui.performance.bar.ping_unavailable", "enUS": "PING --"}
+{"key": "ui.performance.column.draws", "enUS": "draws"}
+{"key": "ui.performance.column.milliseconds", "enUS": "ms"}
+{"key": "ui.performance.column.text_draws", "enUS": "txt dr"}
+{"key": "ui.performance.column.text_milliseconds", "enUS": "txt ms"}
+{"key": "ui.performance.column.texture_switches", "enUS": "tex sw"}
+{"key": "ui.performance.graph.guide_30_fps", "enUS": "30fps"}
+{"key": "ui.performance.graph.guide_60_fps", "enUS": "60fps"}
+{"key": "ui.performance.stage.background", "enUS": "Background"}
+{"key": "ui.performance.stage.chat", "enUS": "Chat"}
+{"key": "ui.performance.stage.clear_buffer", "enUS": "ClearBuf"}
+{"key": "ui.performance.stage.dialogs", "enUS": "Dialogs"}
+{"key": "ui.performance.stage.effects", "enUS": "Effects"}
+{"key": "ui.performance.stage.flip", "enUS": "Flip"}
+{"key": "ui.performance.stage.lights", "enUS": "Lights"}
+{"key": "ui.performance.stage.misc", "enUS": "Misc"}
+{"key": "ui.performance.stage.objects", "enUS": "Objects"}
+{"key": "ui.performance.stage.other", "enUS": "Other"}
+{"key": "ui.performance.stage.total", "enUS": "Total"}
+{"key": "ui.performance.stage.unknown", "enUS": "Unknown"}
+{"key": "ui.performance.stage.update", "enUS": "update"}
+{"key": "ui.performance.stage.weather", "enUS": "Weather"}
+{"key": "ui.status_overlay.level_up", "enUS": "Level Up!"}
+{"key": "ui.status_overlay.tester", "enUS": "Tester"}
+{"key": "ui.tester_menu.action.add_contribution", "enUS": "Add 100 contribution"}
+{"key": "ui.tester_menu.action.add_crits", "enUS": "Add 100 crits"}
+{"key": "ui.tester_menu.action.add_eks", "enUS": "Add 100 eks"}
+{"key": "ui.tester_menu.action.add_gold", "enUS": "Add 1m gold"}
+{"key": "ui.tester_menu.action.add_majestics", "enUS": "Add 100 majestics"}
+{"key": "ui.tester_menu.action.create_item", "enUS": "Create item"}
+{"key": "ui.tester_menu.action.max_skills", "enUS": "Max all skills"}
+{"key": "ui.tester_menu.action.reset_stats", "enUS": "Reset stats"}
+{"key": "ui.tester_menu.action.set_level", "enUS": "Set level"}
+{"key": "ui.tester_menu.action.teleport", "enUS": "Teleport"}
+{"key": "ui.tester_menu.level.selected", "enUS": "Level: {level}"}
+{"key": "ui.tester_menu.level.title", "enUS": "Set Level"}
+{"key": "ui.tester_menu.teleport.loading_maps", "enUS": "Loading maps..."}
+{"key": "ui.tester_menu.teleport.map_count.one", "enUS": "{count} map - click to teleport"}
+{"key": "ui.tester_menu.teleport.map_count.other", "enUS": "{count} maps - click to teleport"}
+{"key": "ui.tester_menu.teleport.map_range", "enUS": "[{first}-{last} of {total}]"}
+{"key": "ui.tester_menu.title", "enUS": "Tester Menu"}
+{"key": "ui.debug_menu.animation.action_name.stop", "enUS": "Stop"}
+{"key": "ui.debug_menu.animation.action_name.move", "enUS": "Move"}
+{"key": "ui.debug_menu.animation.action_name.run", "enUS": "Run"}
+{"key": "ui.debug_menu.animation.action_name.attack", "enUS": "Attack"}
+{"key": "ui.debug_menu.animation.action_name.magic", "enUS": "Magic"}
+{"key": "ui.debug_menu.animation.action_name.get_item", "enUS": "Get Item"}
+{"key": "ui.debug_menu.animation.action_name.damage", "enUS": "Damage"}
+{"key": "ui.debug_menu.animation.action_name.damage_move", "enUS": "Damage Move"}
+{"key": "ui.debug_menu.animation.action_name.attack_move", "enUS": "Attack Move"}
+{"key": "ui.debug_menu.animation.action_name.dying", "enUS": "Dying"}
+{"key": "floating.magic.cast_name", "enUS": "{spell}!"}

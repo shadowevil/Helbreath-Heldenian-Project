@@ -3,10 +3,16 @@
 #pragma once
 
 #include "local_cache_manager.h"
+#include "packet/packet_notify.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <memory>
+#include <span>
+#include <string_view>
+#include <utility>
 
 class CGame;
 
@@ -36,6 +42,70 @@ namespace hb::client
 		uint32_t last_wait_check_ms = 0;
 
 		set_progress& of(ConfigCacheType type) { return sets[static_cast<std::size_t>(type)]; }
+	};
+
+	/// <summary>Stages the bounded Magic or Skills list until every page has been validated.</summary>
+	template<class Config, std::size_t capacity>
+	class named_config_download
+	{
+	public:
+		/// <summary>Discards an incomplete send and waits for a new first page.</summary>
+		bool reject_page(config_progress::set_progress& progress)
+		{
+			m_pending = {};
+			m_total = 0;
+			progress.next_page = 0;
+			progress.received = 0;
+			return false;
+		}
+
+		/// <summary>Validates an in-order page and replaces the active list on the final page.</summary>
+		template<class WireEntry, class ReadId, class ReadConfig>
+		bool read_page(config_progress::set_progress& progress, const config_page& page,
+			std::span<const char> payload, std::string_view key_prefix, ReadId read_id, ReadConfig read_config,
+			std::array<std::unique_ptr<Config>, capacity>& active)
+		{
+			if (page.total > capacity || page.count > page.total || payload.size() != page.count * sizeof(WireEntry)
+				|| (page.count == 0 && (page.index != 0 || page.total != 0)))
+				return reject_page(progress);
+
+			if (page.index == 0)
+			{
+				m_pending = {};
+				m_total = page.total;
+			}
+			else if (page.index != progress.next_page || page.total != m_total || page.count > page.total - progress.received)
+			{
+				return reject_page(progress);
+			}
+
+			for (uint32_t i = 0; i < page.count; ++i)
+			{
+				WireEntry entry{};
+				std::memcpy(&entry, payload.data() + i * sizeof(WireEntry), sizeof(WireEntry));
+				const int id = read_id(entry);
+				if (id < 0 || static_cast<std::size_t>(id) >= capacity || m_pending[id]
+					|| entry.name_key_size > sizeof(entry.name_key))
+					return reject_page(progress);
+
+				const std::string_view key(entry.name_key, entry.name_key_size);
+				if (!key.starts_with(key_prefix) || !hb::net::notice_wire::valid_localized_name_key(key))
+					return reject_page(progress);
+
+				auto config = std::make_unique<Config>();
+				config->m_name_key = key;
+				read_config(entry, *config);
+				m_pending[id] = std::move(config);
+			}
+
+			const uint32_t previous_count = page.index == 0 ? 0 : progress.received;
+			if (previous_count + page.count == page.total) active = std::move(m_pending);
+			return true;
+		}
+
+	private:
+		std::array<std::unique_ptr<Config>, capacity> m_pending;
+		uint32_t m_total = 0;
 	};
 
 	/// <summary>Counts one applied page of a config set and adds it to the set's local cache, which is saved with the last page. A page out of order drops what came before it; the set then needs a new send from its first page.</summary>

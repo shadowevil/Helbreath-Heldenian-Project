@@ -12,6 +12,7 @@
 #include <format>
 #include <string>
 #include "screen_on_game.h"
+#include "server_text.h"
 #include "audio_manager.h"
 
 using namespace hb::shared::net;
@@ -52,7 +53,7 @@ void DialogBox_Skill::on_draw()
 		for (i = 0; i < 17; i++)
 			if (((i + m_scroll_position) < hb::shared::limits::MaxSkillType) && (m_game->m_skill_cfg_list[i + m_scroll_position] != 0))
 			{
-				std::string temp = m_game->m_skill_cfg_list[i + m_scroll_position]->m_name;
+				std::string temp = hb::client::server_text::text(m_game->m_skill_cfg_list[i + m_scroll_position]->m_name_key);
 				std::ranges::replace(temp, '-', ' ');
 				temp2 = std::format("{:3}%", m_game->m_skill_cfg_list[i + m_scroll_position]->m_level);
 				// The 3.82 row colours (Game.cpp DrawDialogBox_Skill): white under the cursor, dark blue at rest, near-black when unusable

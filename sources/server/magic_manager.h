@@ -20,7 +20,6 @@ public:
 	void set_game(CGame* game) { m_game = game; }
 
 	bool send_client_magic_configs(int client_h);
-	void reload_magic_configs();
 
 	/// <summary>Handles one cast of a spell or magic item: admission, aim, mana, fail rolls and the spell's effect.</summary>
 	/// <tags>spell, cast, mana</tags>
@@ -32,8 +31,7 @@ public:
 	int client_motion_magic_handler(int client_h, short sX, short sY, direction dir);
 
 	/// <summary>Teaches a spell, bought or from a manual; false when nothing was learned, so a manual is kept (d-131).</summary>
-	bool request_study_magic_handler(int client_h, const char* name, bool is_purchase = true);
-	int get_magic_number(char* magic_name, int* req_int, int* cost);
+	bool request_study_magic_handler(int client_h, int magic_id, bool is_purchase = true);
 	void get_magic_ability_handler(int client_h);
 
 	int get_weather_magic_bonus_effect(short type, char wheather_status);

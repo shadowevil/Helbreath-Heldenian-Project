@@ -7,6 +7,7 @@
 #include "misc.h"
 #include "lan_eng.h"
 #include "localization.h"
+#include "server_text.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "audio_manager.h"
@@ -88,7 +89,7 @@ void DialogBox_MagicShop::draw_spell_list(short sX, short sY)
 		if ((m_game->m_magic_cfg_list[c_pivot + i] != nullptr) &&
 			(m_game->m_magic_cfg_list[c_pivot + i]->m_is_visible))
 		{
-			std::string txt = m_game->m_magic_cfg_list[c_pivot + i]->m_name;
+			std::string txt = hb::client::server_text::text(m_game->m_magic_cfg_list[c_pivot + i]->m_name_key);
 			std::ranges::replace(txt, '-', ' ');
 
 			// The 3.82 colouring (d-048): learned dim, hovered white, the rest navy

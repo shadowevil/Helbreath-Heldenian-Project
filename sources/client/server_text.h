@@ -25,11 +25,14 @@ namespace hb::client::server_text
 	/// <tags>localization, server text, plural, placeholder</tags>
 	std::string format_count(std::string_view key, std::int64_t count, std::initializer_list<localization::value_pair> values = {});
 
-	/// <summary>Drops every server text (a new login's set replaces it).</summary>
+	/// <summary>Drops the active server texts and any partial catalog from the previous login.</summary>
 	/// <tags>localization, server text, login</tags>
 	void clear();
 
-	/// <summary>Reads one Localization config page into the server texts and caches it locally; returns whether the page was well formed.</summary>
+	/// <summary>Stages one Localization page and publishes a live catalog when its final page validates.</summary>
 	/// <tags>localization, server text, config cache, protocol</tags>
 	bool cache_process_localization_config(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Publishes a complete catalog replay or discards an incomplete cache read.</summary>
+	void finish_cache_replay(bool complete);
 }

@@ -77,6 +77,13 @@ static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_v
 		header.value_size = sizeof(*unsigned_number);
 		value_data = unsigned_number;
 	}
+	else if (const auto* display_name = std::get_if<localized_name_key>(&argument.value))
+	{
+		if (!notice_wire::valid_localized_name_key(display_name->key)) return false;
+		header.type = notice_wire::value_type::localized_name_key;
+		header.value_size = static_cast<std::uint16_t>(display_name->key.size());
+		value_data = display_name->key.data();
+	}
 	else
 	{
 		const auto& item = std::get<hb::net::PacketNoticeItemName>(argument.value);

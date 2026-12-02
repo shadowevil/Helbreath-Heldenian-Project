@@ -7,6 +7,12 @@ class CGame;
 namespace hb::server::config_distribution
 {
 
+/// <summary>Sends spell config pages in cache hash order.</summary>
+bool send_client_magic_configs(CGame& game, int client_h);
+
+/// <summary>Sends skill config pages in cache hash order.</summary>
+bool send_client_skill_configs(CGame& game, int client_h);
+
 bool send_client_npc_configs(CGame& game, int client_h);
 
 void build_magic_manual_index(CGame& game);

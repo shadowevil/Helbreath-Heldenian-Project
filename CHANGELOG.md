@@ -825,3 +825,5 @@ The test client launcher now supports an explicit scratch working directory and 
 Map titles now come from the server localization cache, including arrival notices and tester destinations. Localized the account creation screen, password and delete confirmations, and connection wait text.
 
 Localized Scan results while preserving the existing chat and history behavior. System Menu labels, display options, and the revert countdown now use the client catalog.
+
+Localized Magic and Skill names and notices, and made live config reloads publish a validated localization catalog before the dependent names. Localized Debug and Tester menus, status overlays, and performance labels.

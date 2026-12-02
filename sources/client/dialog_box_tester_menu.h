@@ -26,13 +26,6 @@ private:
 	static constexpr int row_x1 = 20;
 	static constexpr int row_x2 = 238;
 
-	struct action_entry
-	{
-		std::string_view label;
-	};
-
-	static const action_entry actions[action_count];
-
 	/// <summary>The index (plus scroll) of the list row under the mouse, or -1; each row's hit box is its full height.</summary>
 	/// <tags>tester menu, hit test, row</tags>
 	int get_hovered_row(short sX, short sY, short mouse_x, short mouse_y, int count, int scroll = 0, int row_h = row_height) const;

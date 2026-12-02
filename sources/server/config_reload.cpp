@@ -41,6 +41,15 @@ void local_update_configs(CGame& game, char config_type)
 	}
 }
 
+bool reload_magic_and_skills(CGame& game, bool magic, bool skills)
+{
+	auto db = hb::server::db::open_world_content();
+	if (!db || !reload_localized_configs(db, game, magic, skills)) return false;
+
+	hb::server::config_distribution::compute_config_hashes(game);
+	return true;
+}
+
 void reload_npc_configs(CGame& game)
 {
 	hb::server::db::content_source configDb = hb::server::db::open_world_content();
@@ -94,7 +103,7 @@ void reload_shop_configs(CGame& game)
 		hb::logger::log("Shop configs reloaded (no shop data found)");
 }
 
-void send_config_reload_notification(CGame& game, bool items, bool magic, bool skills, bool npcs, bool balance, bool colors, bool attribute_types)
+void send_config_reload_notification(CGame& game, bool items, bool magic, bool skills, bool npcs, bool balance, bool colors, bool attribute_types, bool localization)
 {
 	hb::net::PacketNotifyConfigReload pkt{};
 	pkt.header.msg_id = MsgId::NotifyConfigReload;
@@ -106,7 +115,7 @@ void send_config_reload_notification(CGame& game, bool items, bool magic, bool s
 	pkt.reload_balance = balance ? 1 : 0;
 	pkt.reload_color_palette = colors ? 1 : 0;
 	pkt.reload_attribute_types = attribute_types ? 1 : 0;
-	// reload_recipes and reload_localization stay 0: reserved until a live reload of those sets exists
+	pkt.reload_localization = localization ? 1 : 0;
 
 	for(int i = 1; i < MaxClients; i++)
 	{
@@ -115,20 +124,21 @@ void send_config_reload_notification(CGame& game, bool items, bool magic, bool s
 	}
 }
 
-void push_config_reload_to_clients(CGame& game, bool items, bool magic, bool skills, bool npcs, bool balance, bool colors, bool attribute_types)
+void push_config_reload_to_clients(CGame& game, bool items, bool magic, bool skills, bool npcs, bool balance, bool colors, bool attribute_types, bool localization)
 {
 	int count = 0;
 	for(int i = 1; i < MaxClients; i++)
 	{
 		if (game.m_client_list[i] != 0 && game.m_client_list[i]->m_is_init_complete)
 		{
-			if (items)   game.m_item_manager->send_client_item_configs(i);
-			if (magic)   game.m_magic_manager->send_client_magic_configs(i);
-			if (skills)  game.m_skill_manager->send_client_skill_configs(i);
-			if (npcs)    hb::server::config_distribution::send_client_npc_configs(game, i);
-			if (balance) hb::server::config_distribution::send_client_balance_config(game, i);
-			if (colors)  hb::server::config_distribution::send_client_color_palette(game, i);
-			if (attribute_types) hb::server::config_distribution::send_client_attribute_types(game, i);
+			if (localization && !hb::server::config_distribution::send_client_localization(game, i)) continue;
+			if (items && !game.m_item_manager->send_client_item_configs(i)) continue;
+			if (magic && !game.m_magic_manager->send_client_magic_configs(i)) continue;
+			if (skills && !game.m_skill_manager->send_client_skill_configs(i)) continue;
+			if (npcs && !hb::server::config_distribution::send_client_npc_configs(game, i)) continue;
+			if (balance && !hb::server::config_distribution::send_client_balance_config(game, i)) continue;
+			if (colors && !hb::server::config_distribution::send_client_color_palette(game, i)) continue;
+			if (attribute_types && !hb::server::config_distribution::send_client_attribute_types(game, i)) continue;
 			count++;
 		}
 	}

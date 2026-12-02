@@ -6,7 +6,6 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
@@ -27,9 +26,9 @@ std::string_view DialogBox_StatusOverlay::label(entry kind)
 {
 	switch (kind)
 	{
-	case entry::level_up: return "Level Up!";
-	case entry::restart: return "Restart";
-	case entry::tester: return "Tester";
+	case entry::level_up: return hb::client::tr("ui.status_overlay.level_up");
+	case entry::restart: return hb::client::tr("ui.button.restart");
+	case entry::tester: return hb::client::tr("ui.status_overlay.tester");
 	}
 	return "";
 }

@@ -221,7 +221,8 @@ namespace hb::server::db
 			{
 				table_builder t("magic_configs");
 				t.integer("magic_id").key();
-				t.text("name");
+				t.text("name_key");
+				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
 				t.integer("magic_type");
 				t.integer("delay_time");
 				t.integer("last_time");
@@ -355,7 +356,8 @@ namespace hb::server::db
 			{
 				table_builder t("skill_configs");
 				t.integer("skill_id").key();
-				t.text("name");
+				t.text("name_key");
+				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
 				t.integer("skill_type");
 				t.integer("value1");
 				t.integer("value2");

@@ -625,6 +625,49 @@ def check_map_titles(catalogs, errors):
         errors.append(f"{CLIENT_CATALOG}: map title key {key!r} belongs in {SERVER_CATALOG}")
 
 
+def check_config_names(catalogs, errors):
+    # Config rows can share a name key, such as the inactive skill placeholders.
+    for kind in ("magic", "skill"):
+        path = SERVER_CATALOG.with_name(f"{kind}_configs.data.sql")
+        row_pattern = re.compile(
+            rf"""INSERT INTO "{kind}_configs" \("{kind}_id", "name_key", [^)]+\) VALUES \((\d+), '([^']*)', .+\);"""
+        )
+        required = set()
+        seen_ids = set()
+        for line_number, line in enumerate((ROOT / path).read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            location = f"{path}:{line_number}"
+            row = row_pattern.fullmatch(line)
+            if row is None:
+                errors.append(f"{location}: expected a {kind} INSERT with a name_key")
+                continue
+            config_id, key = int(row[1]), row[2]
+            if config_id in seen_ids:
+                errors.append(f"{location}: duplicate {kind} ID {config_id}")
+            seen_ids.add(config_id)
+            if len(key) > 96 or not DOTTED_KEY.fullmatch(key) or not (
+                key.startswith(f"{kind}.") and key.endswith(".name")
+            ):
+                errors.append(f"{location}: invalid {kind} name key {key!r}")
+                continue
+            required.add(key)
+            if key not in catalogs[SERVER_CATALOG]:
+                errors.append(f"{location}: missing {kind} name key {key!r} in {SERVER_CATALOG}")
+
+        if not required:
+            errors.append(f"{path}: no {kind} name keys")
+            continue
+
+        def name_keys(catalog):
+            return {key for key in catalogs[catalog] if key.startswith(f"{kind}.") and key.endswith(".name")}
+
+        for key in sorted(name_keys(SERVER_CATALOG) - required):
+            errors.append(f"{SERVER_CATALOG}: {kind} name key {key!r} has no config row")
+        for key in sorted(name_keys(CLIENT_CATALOG)):
+            errors.append(f"{CLIENT_CATALOG}: {kind} name key {key!r} belongs in {SERVER_CATALOG}")
+
+
 def check_lookup(location, catalog, key, suffixes, catalogs, errors):
     if not isinstance(key, str) or not DOTTED_KEY.fullmatch(key):
         errors.append(f"{location}: invalid dotted localization key {key!r}")
@@ -646,6 +689,7 @@ def main():
         for key in sorted(catalogs[CLIENT_CATALOG] & catalogs[SERVER_CATALOG]):
             errors.append(f"{CLIENT_CATALOG}: key {key!r} also exists in {SERVER_CATALOG}")
         check_map_titles(catalogs, errors)
+        check_config_names(catalogs, errors)
         source_checks(catalogs, errors)
         try:
             for lookup in screen_lookups(screen_config):

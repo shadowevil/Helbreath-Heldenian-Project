@@ -17,6 +17,7 @@
 #include "lan_eng.h"
 #include "localization.h"
 #include "screen_on_game.h"
+#include "server_text.h"
 #include <cstdint>
 #include <format>
 #include <string>
@@ -189,8 +190,8 @@ namespace hb::client
 						return;
 					}
 					G_cTxt = hb::client::tr("notice.hotkey.magic_assigned",
-						{{"spell_name", std::format("{}", magic->m_name)},
-						 {"function_key", std::format("{}", index)}});// %s) [F%d])
+						{{"spell_name", hb::client::server_text::text(magic->m_name_key)},
+						 {"function_key", std::to_string(index)}});
 					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				}
 			}

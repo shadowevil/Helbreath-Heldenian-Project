@@ -259,11 +259,13 @@ namespace net {
 		uint32_t owner;
 	};
 
-	struct HB_PACKED PacketNotifyMagicStudySuccess {
+	/// <summary>Updates spell mastery after successful study.</summary>
+	struct HB_PACKED PacketNotifyMagicStudySuccess
+	{
 		PacketHeader header;
-		uint8_t magic_id;
-		char magic_name[30];
+		std::uint8_t magic_id;
 	};
+	static_assert(sizeof(PacketNotifyMagicStudySuccess) == sizeof(PacketHeader) + 1);
 
 	struct HB_PACKED PacketNotifyMagicStudyFail {
 		PacketHeader header;
@@ -306,6 +308,7 @@ namespace net {
 			integer = 1,
 			unsigned_integer = 2,
 			item_name = 3,
+			localized_name_key = 4,
 		};
 
 		/// <summary>Checks the dotted snake_case syntax of a server localization key.</summary>
@@ -322,6 +325,12 @@ namespace net {
 				key.remove_prefix(dot + 1);
 			}
 			return false;
+		}
+
+		/// <summary>Checks that a bounded server localization key identifies a display name.</summary>
+		constexpr bool valid_localized_name_key(std::string_view key)
+		{
+			return key.ends_with(".name") && valid_key(key);
 		}
 
 		/// <summary>Checks the snake_case name of a template placeholder.</summary>
@@ -344,7 +353,7 @@ namespace net {
 	static_assert(sizeof(PacketNotifyNoticeMsg) == sizeof(PacketHeader) + 4);
 
 	/// <summary>One notice argument, followed by name_size bytes of name and value_size bytes of value.</summary>
-	/// <remarks>Text is length-delimited; signed and unsigned integers use 64 bits.</remarks>
+	/// <remarks>Text and localized display-name keys are length-delimited. Integers use 64 bits.</remarks>
 	struct HB_PACKED PacketNoticeArgument
 	{
 		std::uint8_t name_size;

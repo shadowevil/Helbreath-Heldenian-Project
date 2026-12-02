@@ -230,6 +230,8 @@ public:
 	std::unique_ptr<effect_manager> m_effect_manager;
 	std::array<std::unique_ptr<CMagic>, hb::shared::limits::MaxMagicType> m_magic_cfg_list;
 	std::array<std::unique_ptr<CSkill>, hb::shared::limits::MaxSkillType> m_skill_cfg_list;
+	hb::client::named_config_download<CMagic, hb::shared::limits::MaxMagicType> m_magic_config_download;
+	hb::client::named_config_download<CSkill, hb::shared::limits::MaxSkillType> m_skill_config_download;
 	std::string m_ex_id;
 
 	std::array<std::unique_ptr<CCharInfo>, 4> m_char_list;

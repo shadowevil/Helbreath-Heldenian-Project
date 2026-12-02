@@ -15,7 +15,7 @@ public:
 	{
 	}
 
-	std::string m_name;
+	std::string m_name_key;
 	int  m_value_1 = 0, m_value_2 = 0, m_value_3 = 0;
 	// CLEROTH
 	int m_value_4 = 0;

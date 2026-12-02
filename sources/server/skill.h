@@ -3,6 +3,8 @@
 
 #include "common_types.h"
 
+#include <string>
+
 
 
 namespace hb::server::skill
@@ -24,7 +26,6 @@ class CSkill
 public:
 	inline CSkill()
 	{
-		std::memset(m_name, 0, sizeof(m_name));
 		m_is_useable = false;
 		m_use_method = 0;
 	}
@@ -33,7 +34,7 @@ public:
 	{
 	}
 
-	char m_name[42];
+	std::string m_name_key;
 
 	short m_type;
 	short m_value_1, m_value_2, m_value_3, m_value_4, m_value_5, m_value_6;

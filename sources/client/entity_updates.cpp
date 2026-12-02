@@ -22,6 +22,7 @@
 #include "packet/packet_entity.h"
 #include "packet/shared_packets.h"
 #include "screen_on_game.h"
+#include "server_text.h"
 
 #include <algorithm>
 #include <array>
@@ -161,7 +162,7 @@ namespace hb::client
 		game->get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(ev.object_id));
 		if (const CMagic* magic = hb::client::magic_config(game, ev.value1))
 		{
-			const std::string text = std::format("{}!", magic->m_name);
+			const std::string text = tr("floating.magic.cast_name", {{"spell", server_text::text(magic->m_name_key)}});
 			game->get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, game->m_cur_time,
 				hb::shared::object_id::ToRealID(ev.object_id), game->m_map_data.get());
 		}
@@ -201,7 +202,7 @@ namespace hb::client
 		{
 			if (const CMagic* magic = hb::client::magic_config(game, ev.value3))
 			{
-				event_list_manager::get().add_event(magic->m_name.c_str(), 10);
+				event_list_manager::get().add_event(server_text::text(magic->m_name_key), 10);
 			}
 		}
 	}

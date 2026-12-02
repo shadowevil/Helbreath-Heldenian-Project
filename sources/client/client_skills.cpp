@@ -4,12 +4,15 @@
 #include "event_list_manager.h"
 #include "lan_eng.h"
 #include "localization.h"
-#include "packet/shared_packets.h"
+#include "net_constants.h"
+#include "packet/packet_skill_config.h"
 #include "screen_on_game.h"
 #include "skill.h"
 
 #include <cstddef>
-#include <memory>
+#include <cstdint>
+#include <cstring>
+#include <span>
 
 using namespace hb::shared::action;
 
@@ -17,46 +20,33 @@ namespace hb::client
 {
 	bool cache_process_skill_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
+		auto& progress = game->m_config_progress.of(ConfigCacheType::Skills);
+		auto& download = game->m_skill_config_download;
+		hb::net::PacketSkillConfigHeader header{};
+		if (msg_size < sizeof(header) || msg_size > hb::shared::limits::ConfigPageSize)
+			return download.reject_page(progress);
+		std::memcpy(&header, data, sizeof(header));
 
-		if (msg_size < headerSize) {
+		const config_page page{header.packetIndex, header.skillCount, header.totalSkills};
+		const std::span<const char> payload(data + sizeof(header), msg_size - sizeof(header));
+		if (!download.read_page<hb::net::PacketSkillConfigEntry>(progress, page, payload, "skill.",
+			[](const hb::net::PacketSkillConfigEntry& entry) { return entry.skillId; },
+			[](const hb::net::PacketSkillConfigEntry& entry, CSkill& skill)
+			{
+				skill.m_is_useable = (entry.useable != 0);
+				skill.m_use_method = entry.useMethod;
+			}, game->m_skill_cfg_list))
 			return false;
-		}
 
-		const auto* pktHeader = reinterpret_cast<const hb::net::PacketSkillConfigHeader*>(data);
-		uint16_t skillCount = pktHeader->skillCount;
-		uint16_t totalSkills = pktHeader->totalSkills;
-
-		if (msg_size < headerSize + (skillCount * entrySize)) {
-			return false;
-		}
-
-		const auto* entries = reinterpret_cast<const hb::net::PacketSkillConfigEntry*>(data + headerSize);
-
-		for (uint16_t i = 0; i < skillCount; i++) {
-			const auto& entry = entries[i];
-			int skillId = entry.skillId;
-
-			if (skillId < 0 || skillId >= hb::shared::limits::MaxSkillType) {
-				continue;
+		record_config_page(game, ConfigCacheType::Skills, page, data, msg_size);
+		if (progress.next_page == 0)
+		{
+			for (std::size_t id = 0; id < game->m_skill_cfg_list.size(); ++id)
+			{
+				if (auto& skill = game->m_skill_cfg_list[id])
+					skill->m_level = game->m_player->m_skill_mastery[id];
 			}
-
-			if (game->m_skill_cfg_list[skillId] != 0) {
-				game->m_skill_cfg_list[skillId].reset();
-			}
-
-			game->m_skill_cfg_list[skillId] = std::make_unique<CSkill>();
-			CSkill* skill = game->m_skill_cfg_list[skillId].get();
-			skill->m_name = entry.name;
-			skill->m_is_useable = (entry.useable != 0);
-			skill->m_use_method = entry.useMethod;
-			// Apply mastery level if already received from init_item_list
-			skill->m_level = static_cast<int>(game->m_player->m_skill_mastery[skillId]);
 		}
-
-		hb::client::record_config_page(game, ConfigCacheType::Skills, { pktHeader->packetIndex, skillCount, totalSkills }, data, msg_size);
-
 		return true;
 	}
 

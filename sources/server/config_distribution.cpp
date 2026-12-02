@@ -14,6 +14,7 @@
 #include "log.h"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -203,6 +204,82 @@ std::vector<std::vector<char>> build_item_config_packets(const CGame& game)
 	return packets;
 }
 
+/// <summary>Packs fixed-size spell or skill config entries in cache hash order.</summary>
+template <typename Header, typename Entry>
+static std::vector<std::vector<char>> build_name_config_packets(const std::vector<Entry>& entries, std::uint32_t message_id)
+{
+	constexpr std::size_t header_size = sizeof(Header);
+	constexpr std::size_t entry_size = sizeof(Entry);
+	constexpr std::size_t per_packet = (hb::shared::limits::ConfigPageSize - header_size) / entry_size;
+	static_assert(per_packet > 0);
+
+	std::vector<std::vector<char>> packets;
+	std::size_t first = 0;
+	do
+	{
+		const std::size_t count = (std::min)(per_packet, entries.size() - first);
+		const Header header{
+			{message_id, MsgType::Confirm},
+			static_cast<std::uint16_t>(count),
+			static_cast<std::uint16_t>(entries.size()),
+			static_cast<std::uint16_t>(packets.size())
+		};
+
+		auto& packet = packets.emplace_back(header_size + count * entry_size);
+		std::memcpy(packet.data(), &header, header_size);
+		if (count != 0) std::memcpy(packet.data() + header_size, entries.data() + first, count * entry_size);
+		first += count;
+	} while (first < entries.size());
+	return packets;
+}
+
+/// <summary>Builds the same pages for spell config delivery and cache hashing.</summary>
+static std::vector<std::vector<char>> build_magic_config_packets(const CGame& game)
+{
+	std::vector<hb::net::PacketMagicConfigEntry> entries;
+	for (int id = 0; id < hb::shared::limits::MaxMagicType; ++id)
+	{
+		const auto* magic = game.m_magic_config_list[id];
+		if (magic == nullptr) continue;
+
+		hb::net::PacketMagicConfigEntry entry{};
+		entry.magicId = static_cast<std::int16_t>(id);
+		entry.name_key_size = static_cast<std::uint8_t>(magic->m_name_key.size());
+		std::copy(magic->m_name_key.begin(), magic->m_name_key.end(), entry.name_key);
+		entry.manaCost = magic->m_value_1;
+		entry.intLimit = magic->m_intelligence_limit;
+		entry.goldCost = magic->m_gold_cost;
+		entry.visible = magic->m_gold_cost >= 0 ? 1 : 0;
+		entry.magicType = magic->m_type;
+		entry.aoeRadiusX = magic->m_value_2;
+		entry.aoeRadiusY = magic->m_value_3;
+		entry.dynamicPattern = magic->m_value_11;
+		entry.dynamicRadius = magic->m_value_12;
+		entries.push_back(entry);
+	}
+	return build_name_config_packets<hb::net::PacketMagicConfigHeader>(entries, MsgId::MagicConfigContents);
+}
+
+/// <summary>Builds the same pages for skill config delivery and cache hashing.</summary>
+static std::vector<std::vector<char>> build_skill_config_packets(const CGame& game)
+{
+	std::vector<hb::net::PacketSkillConfigEntry> entries;
+	for (int id = 0; id < hb::shared::limits::MaxSkillType; ++id)
+	{
+		const auto* skill = game.m_skill_config_list[id];
+		if (skill == nullptr) continue;
+
+		hb::net::PacketSkillConfigEntry entry{};
+		entry.skillId = static_cast<std::int16_t>(id);
+		entry.name_key_size = static_cast<std::uint8_t>(skill->m_name_key.size());
+		std::copy(skill->m_name_key.begin(), skill->m_name_key.end(), entry.name_key);
+		entry.useable = skill->m_is_useable ? 1 : 0;
+		entry.useMethod = skill->m_use_method;
+		entries.push_back(entry);
+	}
+	return build_name_config_packets<hb::net::PacketSkillConfigHeader>(entries, MsgId::SkillConfigContents);
+}
+
 std::vector<std::vector<char>> build_recipe_config_packets(const CGame& game)
 {
 	std::vector<hb::net::PacketRecipeConfigEntry> entries;
@@ -334,6 +411,16 @@ static bool send_config_packets(CGame& game, int client_h, std::vector<std::vect
 	return true;
 }
 
+bool send_client_magic_configs(CGame& game, int client_h)
+{
+	return send_config_packets(game, client_h, build_magic_config_packets(game), "magic");
+}
+
+bool send_client_skill_configs(CGame& game, int client_h)
+{
+	return send_config_packets(game, client_h, build_skill_config_packets(game), "skill");
+}
+
 bool send_client_recipe_configs(CGame& game, int client_h)
 {
 	return send_config_packets(game, client_h, build_recipe_config_packets(game), "recipe");
@@ -358,122 +445,8 @@ void compute_config_hashes(CGame& game)
 		game.m_config_hash[0] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}
 
-	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
-
-		std::vector<uint8_t> allData;
-		int totalMagics = 0;
-		for(int i = 0; i < hb::shared::limits::MaxMagicType; i++) {
-			if (game.m_magic_config_list[i] != 0) totalMagics++;
-		}
-
-		int magicsSent = 0;
-		int packetIndex = 0;
-		do
-		{
-			char buf[hb::shared::limits::ConfigPageSize]{};
-			auto* pktHeader = reinterpret_cast<hb::net::PacketMagicConfigHeader*>(buf);
-			pktHeader->header.msg_id = MsgId::MagicConfigContents;
-			pktHeader->header.msg_type = MsgType::Confirm;
-			pktHeader->totalMagics = static_cast<uint16_t>(totalMagics);
-			pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-			auto* entries = reinterpret_cast<hb::net::PacketMagicConfigEntry*>(buf + headerSize);
-			uint16_t entriesInPacket = 0;
-			int skipped = 0;
-
-			for(int i = 0; i < hb::shared::limits::MaxMagicType && entriesInPacket < maxEntriesPerPacket; i++) {
-				if (game.m_magic_config_list[i] == 0) continue;
-				if (skipped < magicsSent) { skipped++; continue; }
-
-				const CMagic* magic = game.m_magic_config_list[i];
-				auto& entry = entries[entriesInPacket];
-				entry.magicId = static_cast<int16_t>(i);
-				std::memset(entry.name, 0, sizeof(entry.name));
-				std::snprintf(entry.name, sizeof(entry.name), "%s", magic->m_name);
-				entry.manaCost = magic->m_value_1;
-				entry.intLimit = magic->m_intelligence_limit;
-				entry.goldCost = magic->m_gold_cost;
-				entry.visible = (magic->m_gold_cost >= 0) ? 1 : 0;
-				entry.magicType = magic->m_type;
-				entry.aoeRadiusX = magic->m_value_2;
-				entry.aoeRadiusY = magic->m_value_3;
-				entry.dynamicPattern = magic->m_value_11;
-				entry.dynamicRadius = magic->m_value_12;
-				entriesInPacket++;
-			}
-
-			pktHeader->magicCount = entriesInPacket;
-			size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-			uint16_t len = static_cast<uint16_t>(packetSize);
-			const uint8_t* lenBytes = reinterpret_cast<const uint8_t*>(&len);
-			allData.push_back(lenBytes[0]);
-			allData.push_back(lenBytes[1]);
-			allData.insert(allData.end(), reinterpret_cast<uint8_t*>(buf), reinterpret_cast<uint8_t*>(buf) + packetSize);
-
-			magicsSent += entriesInPacket;
-			packetIndex++;
-		} while (magicsSent < totalMagics);
-		game.m_config_hash[1] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
-	}
-
-	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
-
-		std::vector<uint8_t> allData;
-		int totalSkills = 0;
-		for(int i = 0; i < hb::shared::limits::MaxSkillType; i++) {
-			if (game.m_skill_config_list[i] != 0) totalSkills++;
-		}
-
-		int skillsSent = 0;
-		int packetIndex = 0;
-		do
-		{
-			char buf[hb::shared::limits::ConfigPageSize]{};
-			auto* pktHeader = reinterpret_cast<hb::net::PacketSkillConfigHeader*>(buf);
-			pktHeader->header.msg_id = MsgId::SkillConfigContents;
-			pktHeader->header.msg_type = MsgType::Confirm;
-			pktHeader->totalSkills = static_cast<uint16_t>(totalSkills);
-			pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-			auto* entries = reinterpret_cast<hb::net::PacketSkillConfigEntry*>(buf + headerSize);
-			uint16_t entriesInPacket = 0;
-			int skipped = 0;
-
-			for(int i = 0; i < hb::shared::limits::MaxSkillType && entriesInPacket < maxEntriesPerPacket; i++) {
-				if (game.m_skill_config_list[i] == 0) continue;
-				if (skipped < skillsSent) { skipped++; continue; }
-
-				const CSkill* skill = game.m_skill_config_list[i];
-				auto& entry = entries[entriesInPacket];
-				entry.skillId = static_cast<int16_t>(i);
-				std::memset(entry.name, 0, sizeof(entry.name));
-				std::snprintf(entry.name, sizeof(entry.name), "%s", skill->m_name);
-				entry.useable = skill->m_is_useable ? 1 : 0;
-				entry.useMethod = skill->m_use_method;
-				entriesInPacket++;
-			}
-
-			pktHeader->skillCount = entriesInPacket;
-			size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-			uint16_t len = static_cast<uint16_t>(packetSize);
-			const uint8_t* lenBytes = reinterpret_cast<const uint8_t*>(&len);
-			allData.push_back(lenBytes[0]);
-			allData.push_back(lenBytes[1]);
-			allData.insert(allData.end(), reinterpret_cast<uint8_t*>(buf), reinterpret_cast<uint8_t*>(buf) + packetSize);
-
-			skillsSent += entriesInPacket;
-			packetIndex++;
-		} while (skillsSent < totalSkills);
-		game.m_config_hash[2] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
-	}
+	game.m_config_hash[1] = hash_config_packets(build_magic_config_packets(game));
+	game.m_config_hash[2] = hash_config_packets(build_skill_config_packets(game));
 
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);

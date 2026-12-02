@@ -212,14 +212,20 @@ namespace hb::client
 	{
 		struct replay_context { CGame* game; config_processor process; };
 		replay_context context{ game, config_processors[static_cast<std::size_t>(type)] };
-		game->m_config_progress.of(type) = {};
+		auto& progress = game->m_config_progress.of(type);
+		progress = {};
 		const bool replayed = LocalCacheManager::get().replay_from_cache(type, [](char* data, uint32_t size, void* ctx)
 		{
 			auto* replay = static_cast<replay_context*>(ctx);
 			return replay->process(replay->game, data, size);
 		}, &context);
-		if (!replayed) game->m_config_progress.of(type) = {};
-		return game->m_config_progress.of(type).complete;
+		if (!replayed) progress = {};
+		if (type == ConfigCacheType::Localization)
+		{
+			server_text::finish_cache_replay(progress.complete);
+			if (!progress.complete) progress = {};
+		}
+		return progress.complete;
 	}
 
 	bool try_replay_cache_for_config(CGame* game, int type)
@@ -386,7 +392,13 @@ namespace hb::client
 	void config_page_handler(CGame* game, ConfigCacheType type, char* data, uint32_t msg_size)
 	{
 		const auto index = static_cast<std::size_t>(type);
-		config_processors[index](game, data, msg_size);
+		const bool accepted = config_processors[index](game, data, msg_size);
+		if (accepted && type == ConfigCacheType::Localization && game->m_configs_ready && game->m_init_data_ready)
+		{
+			const auto& progress = game->m_config_progress.of(type);
+			if (progress.complete && progress.next_page == 0)
+				game->m_map_message = map_names::get_display_title(game->m_map_name);
+		}
 		if (index < std::size(game->m_config_retry)) game->m_config_retry[index] = CGame::ConfigRetryLevel::None;
 		check_configs_ready_and_enter_game(game);
 	}

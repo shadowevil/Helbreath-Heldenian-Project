@@ -2,61 +2,43 @@
 #include "config_sync.h"
 #include "game.h"
 #include "magic.h"
-#include "packet/shared_packets.h"
+#include "net_constants.h"
+#include "packet/packet_magic_config.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <memory>
+#include <cstring>
+#include <span>
 
 namespace hb::client
 {
 	bool cache_process_magic_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
+		auto& progress = game->m_config_progress.of(ConfigCacheType::Magic);
+		auto& download = game->m_magic_config_download;
+		hb::net::PacketMagicConfigHeader header{};
+		if (msg_size < sizeof(header) || msg_size > hb::shared::limits::ConfigPageSize)
+			return download.reject_page(progress);
+		std::memcpy(&header, data, sizeof(header));
 
-		if (msg_size < headerSize) {
+		const config_page page{header.packetIndex, header.magicCount, header.totalMagics};
+		const std::span<const char> payload(data + sizeof(header), msg_size - sizeof(header));
+		if (!download.read_page<hb::net::PacketMagicConfigEntry>(progress, page, payload, "magic.",
+			[](const hb::net::PacketMagicConfigEntry& entry) { return entry.magicId; },
+			[](const hb::net::PacketMagicConfigEntry& entry, CMagic& magic)
+			{
+				magic.m_value_1 = entry.manaCost;
+				magic.m_value_2 = entry.intLimit;
+				magic.m_value_3 = (entry.goldCost >= 0) ? entry.goldCost : -entry.goldCost;
+				magic.m_is_visible = (entry.visible != 0);
+				magic.m_type = entry.magicType;
+				magic.m_aoe_radius_x = entry.aoeRadiusX;
+				magic.m_aoe_radius_y = entry.aoeRadiusY;
+				magic.m_dynamic_pattern = entry.dynamicPattern;
+				magic.m_dynamic_radius = entry.dynamicRadius;
+			}, game->m_magic_cfg_list))
 			return false;
-		}
 
-		const auto* pktHeader = reinterpret_cast<const hb::net::PacketMagicConfigHeader*>(data);
-		uint16_t magicCount = pktHeader->magicCount;
-		uint16_t totalMagics = pktHeader->totalMagics;
-
-		if (msg_size < headerSize + (magicCount * entrySize)) {
-			return false;
-		}
-
-		const auto* entries = reinterpret_cast<const hb::net::PacketMagicConfigEntry*>(data + headerSize);
-
-		for (uint16_t i = 0; i < magicCount; i++) {
-			const auto& entry = entries[i];
-			int magicId = entry.magicId;
-
-			if (magicId < 0 || magicId >= hb::shared::limits::MaxMagicType) {
-				continue;
-			}
-
-			if (game->m_magic_cfg_list[magicId] != 0) {
-				game->m_magic_cfg_list[magicId].reset();
-			}
-
-			game->m_magic_cfg_list[magicId] = std::make_unique<CMagic>();
-			CMagic* magic = game->m_magic_cfg_list[magicId].get();
-			magic->m_name = entry.name;
-			magic->m_value_1 = entry.manaCost;
-			magic->m_value_2 = entry.intLimit;
-			magic->m_value_3 = (entry.goldCost >= 0) ? entry.goldCost : -entry.goldCost;
-			magic->m_is_visible = (entry.visible != 0);
-			magic->m_type = entry.magicType;
-			magic->m_aoe_radius_x = entry.aoeRadiusX;
-			magic->m_aoe_radius_y = entry.aoeRadiusY;
-			magic->m_dynamic_pattern = entry.dynamicPattern;
-			magic->m_dynamic_radius = entry.dynamicRadius;
-		}
-
-		hb::client::record_config_page(game, ConfigCacheType::Magic, { pktHeader->packetIndex, magicCount, totalMagics }, data, msg_size);
-
+		record_config_page(game, ConfigCacheType::Magic, page, data, msg_size);
 		return true;
 	}
 

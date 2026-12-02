@@ -13,6 +13,7 @@
 #include "text_lib_ext.h"
 #include "lan_eng.h"
 #include "localization.h"
+#include "server_text.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
 #include <algorithm>
@@ -100,7 +101,7 @@ void DialogBox_Magic::on_draw()
 	{
 		if ((player().m_magic_mastery[c_pivot + i] != 0) && (m_game->m_magic_cfg_list[c_pivot + i] != 0))
 		{
-			std::string txt = m_game->m_magic_cfg_list[c_pivot + i]->m_name;
+			std::string txt = hb::client::server_text::text(m_game->m_magic_cfg_list[c_pivot + i]->m_name_key);
 			std::ranges::replace(txt, '-', ' ');
 
 			mana_cost = magic_casting_system::get().get_mana_cost(c_pivot + i);

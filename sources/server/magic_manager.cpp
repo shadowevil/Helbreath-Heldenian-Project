@@ -17,8 +17,6 @@
 #include "packet/shared_packets.h"
 #include "object_id_range.h"
 #include "skill.h"
-#include "db/world_loaders.h"
-#include "db/world_content.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "action/health.h"
@@ -47,8 +45,6 @@ namespace hp_cause = hb::server::action::hp_cause;
 using namespace hb::server::npc;
 using namespace hb::server::skill;
 
-extern char G_cData50000[50000];
-
 static int _tmp_iMCProb[] = { 0, 300, 250, 200, 150, 100, 80, 70, 60, 50, 40 };
 static int _tmp_iMLevelPenalty[] = { 0,   5,   5,   8,   8,  10, 14, 28, 32, 36, 40 };
 
@@ -57,88 +53,7 @@ static constexpr int spell_ice_attack_ratio = 0;
 
 bool MagicManager::send_client_magic_configs(int client_h)
 {
-	if (m_game->m_client_list[client_h] == 0) {
-		return false;
-	}
-
-	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
-	constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
-	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
-
-	int totalMagics = 0;
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++) {
-		if (m_game->m_magic_config_list[i] != 0) {
-			totalMagics++;
-		}
-	}
-
-	int magicsSent = 0;
-	int packetIndex = 0;
-
-	do
-	{
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketMagicConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::MagicConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalMagics = static_cast<uint16_t>(totalMagics);
-		pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-		auto* entries = reinterpret_cast<hb::net::PacketMagicConfigEntry*>(G_cData50000 + headerSize);
-
-		uint16_t entriesInPacket = 0;
-		int skipped = 0;
-
-		for(int i = 0; i < hb::shared::limits::MaxMagicType && entriesInPacket < maxEntriesPerPacket; i++) {
-			if (m_game->m_magic_config_list[i] == 0) {
-				continue;
-			}
-
-			if (skipped < magicsSent) {
-				skipped++;
-				continue;
-			}
-
-			const CMagic* magic = m_game->m_magic_config_list[i];
-			auto& entry = entries[entriesInPacket];
-
-			entry.magicId = static_cast<int16_t>(i);
-			std::memset(entry.name, 0, sizeof(entry.name));
-			std::snprintf(entry.name, sizeof(entry.name), "%s", magic->m_name);
-			entry.manaCost = magic->m_value_1;
-			entry.intLimit = magic->m_intelligence_limit;
-			entry.goldCost = magic->m_gold_cost;
-			entry.visible = (magic->m_gold_cost >= 0) ? 1 : 0;
-			entry.magicType = magic->m_type;
-			entry.aoeRadiusX = magic->m_value_2;
-			entry.aoeRadiusY = magic->m_value_3;
-			entry.dynamicPattern = magic->m_value_11;
-			entry.dynamicRadius = magic->m_value_12;
-
-			entriesInPacket++;
-		}
-
-		pktHeader->magicCount = entriesInPacket;
-		size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-		int ret = m_game->m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send magic configs: Client({}) Packet({})", client_h, packetIndex);
-			m_game->delete_client(client_h, true, true);
-			return false;
-		}
-
-		magicsSent += entriesInPacket;
-		packetIndex++;
-	} while (magicsSent < totalMagics);
-
-	return true;
+	return hb::server::config_distribution::send_client_magic_configs(*m_game, client_h);
 }
 
 int MagicManager::client_motion_magic_handler(int client_h, short sX, short sY, direction dir)
@@ -2807,68 +2722,29 @@ bool MagicManager::player_magic_delayed(player_cast_context& c)
 	return true;
 }
 
-bool MagicManager::request_study_magic_handler(int client_h, const char* name, bool is_purchase)
+/// <summary>Studies the spell identified by its config ID through a tower purchase or manuscript.</summary>
+bool MagicManager::request_study_magic_handler(int client_h, int magic_id, bool is_purchase)
 {
-	char magic_name[31];
-	uint64_t gold_count;
-	int req_int, cost, ret;
-	bool magic = true;
+	if (client_h < 0 || client_h >= MaxClients) return false;
+	auto* client = m_game->m_client_list[client_h];
+	if (client == nullptr || !client->m_is_init_complete) return false;
+	if (magic_id < 0 || magic_id >= hb::shared::limits::MaxMagicType) return false;
 
-	if (m_game->m_client_list[client_h] == 0) return false;
-	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return false;
+	const auto* spell = m_game->m_magic_config_list[magic_id];
+	if (spell == nullptr || client->m_magic_mastery[magic_id] != 0) return false;
 
-	std::memset(magic_name, 0, sizeof(magic_name));
-	memcpy(magic_name, name, 30);
+	const auto cost = spell->m_gold_cost;
+	const auto required_intelligence = spell->m_intelligence_limit;
+	const auto gold_count = is_purchase ?
+		m_game->m_item_manager->get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold) : 0;
+	// Tower purchases require a spell for sale and enough gold. Manuscripts do not charge gold.
+	const bool can_study = !is_purchase || (cost >= 0 && static_cast<std::uint64_t>(cost) <= gold_count
+		&& client->m_is_inside_wizard_tower);
+	const hb::server::notify_sender::localized_name_key spell_name{spell->m_name_key};
 
-	ret = get_magic_number(magic_name, &req_int, &cost);
-	if (ret == -1) {
-
-	}
-	else {
-		if (is_purchase) {
-			if (m_game->m_magic_config_list[ret]->m_gold_cost < 0) magic = false;
-			gold_count = m_game->m_item_manager->get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold);
-			if (static_cast<uint64_t>(cost) > gold_count)  magic = false;
-			// Bought spells are studied only in a wizard tower (a "wzdtwr" map, either town's), as in 2.20
-			// (m_bIsOnTower, d-074). The magician who sells them stands only there. A refusal sends a cached notice.
-			if (m_game->m_client_list[client_h]->m_is_inside_wizard_tower == false) magic = false;
-		}
-		if (m_game->m_client_list[client_h]->m_magic_mastery[ret] != 0) return false;
-		const auto spell_name = hb::server::wire_text(magic_name);
-
-		if ((req_int <= (m_game->m_client_list[client_h]->m_int + m_game->m_client_list[client_h]->m_angelic_int)) && (magic)) {
-
-			if (is_purchase) m_game->m_item_manager->set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, gold_count - cost);
-
-			hb::server::player_stats::calc_total_weight(*m_game, client_h);
-
-			m_game->m_client_list[client_h]->m_magic_mastery[ret] = 1;
-
-			{
-
-				hb::net::PacketNotifyMagicStudySuccess pkt{};
-				pkt.header.msg_id = MsgId::Notify;
-				pkt.header.msg_type = Notify::MagicStudySuccess;
-				pkt.magic_id = static_cast<uint8_t>(ret);
-				spell_name.copy(pkt.magic_name, sizeof(pkt.magic_name)); // a 30-character name fills the field, with no terminator
-				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
-
-			switch (ret) {
-			case sock::Event::QueueFull:
-			case sock::Event::SocketError:
-			case sock::Event::CriticalError:
-			case sock::Event::SocketClosed:
-				m_game->delete_client(client_h, true, true);
-				break;
-			}
-			if (ret >= 0 || ret == sock::Event::Block)
-			{
-				hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.learned", {{"spell", spell_name}});
-			}
-			return true;
-		}
-		else if (cost > 0)
+	if (required_intelligence > client->m_int + client->m_angelic_int || !can_study)
+	{
+		if (cost > 0)
 		{
 			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.insufficient_gold_or_intelligence",
 				{{"spell", spell_name}});
@@ -2877,31 +2753,38 @@ bool MagicManager::request_study_magic_handler(int client_h, const char* name, b
 		{
 			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.failed", {{"spell", spell_name}});
 			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.required_intelligence",
-				{{"intelligence", static_cast<std::int64_t>(req_int)}});
+				{{"intelligence", required_intelligence}});
 		}
+		return false;
 	}
-	return false;
-}
 
-int MagicManager::get_magic_number(char* magic_name, int* req_int, int* cost)
-{
-	
-	char tmp_name[31];
+	if (is_purchase)
+	{
+		m_game->m_item_manager->set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold,
+			gold_count - static_cast<std::uint64_t>(cost));
+	}
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
+	client->m_magic_mastery[magic_id] = 1;
 
-	std::memset(tmp_name, 0, sizeof(tmp_name));
-	strcpy(tmp_name, magic_name);
-
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-		if (m_game->m_magic_config_list[i] != 0) {
-			if (memcmp(tmp_name, m_game->m_magic_config_list[i]->m_name, 30) == 0) {
-				*req_int = (int)m_game->m_magic_config_list[i]->m_intelligence_limit;
-				*cost = (int)m_game->m_magic_config_list[i]->m_gold_cost;
-
-				return i;
-			}
-		}
-
-	return -1;
+	hb::net::PacketNotifyMagicStudySuccess packet{};
+	packet.header.msg_id = MsgId::Notify;
+	packet.header.msg_type = Notify::MagicStudySuccess;
+	packet.magic_id = static_cast<std::uint8_t>(magic_id);
+	const int result = client->m_socket->send_msg(reinterpret_cast<char*>(&packet), sizeof(packet));
+	switch (result)
+	{
+	case sock::Event::QueueFull:
+	case sock::Event::SocketError:
+	case sock::Event::CriticalError:
+	case sock::Event::SocketClosed:
+		m_game->delete_client(client_h, true, true);
+		break;
+	}
+	if (result >= 0 || result == sock::Event::Block)
+	{
+		hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.learned", {{"spell", spell_name}});
+	}
+	return true;
 }
 
 int MagicManager::get_weather_magic_bonus_effect(short type, char wheather_status)
@@ -2940,32 +2823,4 @@ void MagicManager::get_magic_ability_handler(int client_h)
 	m_game->m_client_list[client_h]->m_skill_mastery[4] = 20;
 	m_game->send_notify_msg(0, client_h, Notify::Skill, 4, m_game->m_client_list[client_h]->m_skill_mastery[4], 0, 0);
 	m_game->m_skill_manager->check_total_skill_mastery_points(client_h, 4);
-}
-
-void MagicManager::reload_magic_configs()
-{
-	hb::server::db::content_source configDb = hb::server::db::open_world_content();
-	if (!configDb)
-	{
-		hb::logger::log("Magic config reload failed: {} unavailable", hb::server::db::world_content_file());
-		return;
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-	{
-		if (m_game->m_magic_config_list[i] != 0)
-		{
-			delete m_game->m_magic_config_list[i];
-			m_game->m_magic_config_list[i] = 0;
-		}
-	}
-
-	if (!load_magic_configs(configDb, m_game))
-	{
-		hb::logger::log("Magic config reload failed");
-		return;
-	}
-
-	hb::server::config_distribution::compute_config_hashes(*m_game);
-	hb::logger::log("Magic configs reloaded successfully");
 }

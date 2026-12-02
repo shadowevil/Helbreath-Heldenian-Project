@@ -6,6 +6,7 @@
 #include "dialog_box_skill.h"
 #include "lan_eng.h"
 #include "localization.h"
+#include "server_text.h"
 #include <cstdio>
 #include <cmath>
 #include <format>
@@ -27,12 +28,9 @@ namespace NetworkMessageHandlers {
 
 	void HandleMagicStudySuccess(CGame* game, char* data, uint32_t msg_size)
 	{
-		char magic_num;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMagicStudySuccess>(data, msg_size);
-		if (!pkt) return;
-		magic_num = static_cast<char>(pkt->magic_id);
-		if (magic_num < 0 || magic_num >= hb::shared::limits::MaxMagicType) return;
-		game->m_player->m_magic_mastery[magic_num] = 1;
+		if (!pkt || pkt->magic_id >= hb::shared::limits::MaxMagicType) return;
+		game->m_player->m_magic_mastery[pkt->magic_id] = 1;
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
 	}
 
@@ -62,7 +60,7 @@ namespace NetworkMessageHandlers {
 		if (!game->m_skill_cfg_list[skill_index]) return;
 		value = static_cast<short>(pkt->skill_value);
 		game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
-		const auto& skill_name = game->m_skill_cfg_list[skill_index]->m_name;
+		const std::string skill_name = hb::client::server_text::text(game->m_skill_cfg_list[skill_index]->m_name_key);
 		const int level = game->m_skill_cfg_list[skill_index]->m_level;
 		if (level < value)
 		{

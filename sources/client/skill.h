@@ -18,7 +18,7 @@ public:
 	{
 	}
 
-	std::string m_name;
+	std::string m_name_key;
 
 	int  m_level;
 	bool m_is_useable;

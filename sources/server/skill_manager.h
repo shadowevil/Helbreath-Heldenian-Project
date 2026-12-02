@@ -19,7 +19,6 @@ public:
 
 	/// <summary>Reloads the skill config list from the world database and recomputes the config hashes.</summary>
 	/// <tags>config, reload</tags>
-	void reload_skill_configs();
 
 	void use_skill_handler(int client_h, int v1);
 

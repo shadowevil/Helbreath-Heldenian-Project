@@ -113,7 +113,12 @@ void clear_pending_notices()
 	notices.bytes = 0;
 }
 
-using notice_value = std::variant<std::string_view, std::int64_t, std::uint64_t, hb::net::PacketNoticeItemName>;
+struct localized_name_key
+{
+	std::string_view key;
+};
+
+using notice_value = std::variant<std::string_view, std::int64_t, std::uint64_t, hb::net::PacketNoticeItemName, localized_name_key>;
 
 struct notice_argument
 {
@@ -153,6 +158,10 @@ static bool read_notice_value(notice_wire::value_type type, std::string_view byt
 		return read_notice_scalar<std::uint64_t>(bytes, value);
 	case notice_wire::value_type::item_name:
 		return read_notice_scalar<hb::net::PacketNoticeItemName>(bytes, value);
+	case notice_wire::value_type::localized_name_key:
+		if (!notice_wire::valid_localized_name_key(bytes)) return false;
+		value = localized_name_key{bytes};
+		return true;
 	}
 	return false;
 }
@@ -199,11 +208,15 @@ static bool read_notice_arguments(std::string_view payload, std::uint8_t argumen
 	return payload.empty() && counted == has_count;
 }
 
-/// <summary>Resolves a notice value, using caller-owned storage for numbers and item names.</summary>
+/// <summary>Resolves a notice value, using caller-owned storage for numbers and names.</summary>
 static std::string_view resolve_notice_value(const notice_value& value, std::string& storage)
 {
 	if (const auto* text = std::get_if<std::string_view>(&value)) return *text;
-	if (const auto* signed_number = std::get_if<std::int64_t>(&value))
+	if (const auto* localized = std::get_if<localized_name_key>(&value))
+	{
+		storage = hb::client::server_text::text(localized->key);
+	}
+	else if (const auto* signed_number = std::get_if<std::int64_t>(&value))
 	{
 		storage = std::to_string(*signed_number);
 	}

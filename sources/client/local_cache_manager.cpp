@@ -158,7 +158,10 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 		std::memcpy(&pktLen, payload.data() + offset, 2);
 		offset += 2;
 
-		if (offset + pktLen > payload.size()) break;
+		if (pktLen > payload.size() - offset) {
+			m_bIsReplaying = false;
+			return false;
+		}
 
 		if (!cb(reinterpret_cast<char*>(payload.data() + offset), pktLen, ctx)) {
 			m_bIsReplaying = false;
@@ -168,7 +171,7 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 	}
 
 	m_bIsReplaying = false;
-	return true;
+	return offset == payload.size();
 }
 
 void LocalCacheManager::reset_accumulator(ConfigCacheType type)
