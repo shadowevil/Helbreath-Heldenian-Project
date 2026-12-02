@@ -223,10 +223,10 @@ void Screen_CreateAccount::draw_title(const hb::client::panel_kit& kit, int cx, 
             x, y, m_glow_w, m_glow_h);
     }
     kit.text("title_red", title_text, cx, cy, hb::client::text_anchor::middle, title_fill);
-    const int reach = kit.drawn_width("title_red", title_text) / 2 + 14 + kit.flourish_size("divider_wave", 0.56f).x / 2;
+    const int reach = kit.drawn_width("title_red", title_text) / 2 + 14 + kit.flourish_size("divider_wave", 0.336f).x / 2;
     const int fy = kit.cap_middle("title_red", title_text, cy, hb::client::text_anchor::middle);
-    kit.flourish("divider_wave", cx - reach, fy, false, 0.56f);
-    kit.flourish("divider_wave", cx + reach, fy, true, 0.56f);
+    kit.flourish("divider_wave", cx - reach, fy, false, 0.336f);
+    kit.flourish("divider_wave", cx + reach, fy, true, 0.336f);
 }
 
 void Screen_CreateAccount::on_uninitialize()

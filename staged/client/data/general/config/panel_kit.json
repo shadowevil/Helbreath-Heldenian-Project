@@ -617,22 +617,22 @@
 	},
 	"flourishes": {
 		"divider_knot": {
-			"scale": 0.66,
+			"scale": 0.396,
 			"tint": [40, 29, 16],
 			"blend": "normal",
 			"opacity": 1.0,
 			"emboss": null
 		},
 		"divider_wave": {
-			"scale": 0.46,
+			"scale": 0.276,
 			"tint": [40, 29, 16],
 			"blend": "normal",
 			"opacity": 1.0,
 			"emboss": null,
-			"scale_sys_menu": 0.56
+			"scale_sys_menu": 0.336
 		},
 		"divider_eye": {
-			"scale": 1.0,
+			"scale": 0.481,
 			"tint": [40, 29, 16],
 			"blend": "normal",
 			"opacity": 1.0,

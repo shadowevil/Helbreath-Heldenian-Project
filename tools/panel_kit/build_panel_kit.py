@@ -70,9 +70,9 @@ PANEL_PARTS = {
 	"corner_gold_br": (298, 54, 42, 42, "corner_gold", "rounded gold corner with pin, bottom-right"),
 	"bevel_box": (344, 0, 36, 36, "bevel", "inset bevel outline 32x32, raw sheet alpha (<= 59); use bevel_box_g3"),
 	"ring_bevel": (436, 40, 42, 42, "bevel", "sunken bevelled circle 32x32, raw sheet alpha; use ring_bevel_26"),
-	"divider_wave": (384, 0, 60, 30, "flourish", "wave flourish, black mask (System Menu / History titles)"),
-	"divider_knot": (444, 2, 60, 26, "flourish", "knotted flourish, black mask (Name & Status heading)"),
-	"divider_eye": (504, 0, 56, 20, "flourish", "eye scroll flourish, black mask (Commander / Soldier menus)"),
+	"divider_wave": (640, 6, 103, 50, "flourish", "wave flourish, black mask (System Menu / History titles)"),
+	"divider_knot": (648, 66, 88, 36, "flourish", "knotted flourish, black mask (Name & Status heading)"),
+	"divider_eye": (635, 113, 114, 44, "flourish", "eye scroll flourish, black mask (Commander / Soldier menus)"),
 	"wood_light_top": (355, 42, 21, 9, "wood_light", "light grooved wood bar, top edge, raw 9 px"),
 	"wood_light_bottom": (355, 72, 21, 9, "wood_light", "light grooved wood bar, bottom edge, raw 9 px"),
 	"wood_light_left": (346, 51, 9, 21, "wood_light", "light grooved wood bar, left edge, raw 9 px"),
@@ -374,10 +374,10 @@ def recipes():
 			"note": "black alpha masks; colour is a runtime parameter (user: colourable at runtime). tint = colour "
 					"the mask takes; blend normal = alpha, additive = dst + tint * a * opacity; emboss = the mask "
 					"drawn first at (+1, +1) in emboss_color",
-			"divider_knot": {"scale": 0.66, "tint": FLOURISH_BLACK, "blend": "normal", "opacity": 1.0, "emboss": None},
-			"divider_wave": {"scale": 0.46, "tint": FLOURISH_BLACK, "blend": "normal", "opacity": 1.0, "emboss": None,
-							 "scale_sys_menu": 0.56},
-			"divider_eye": {"scale": 1.0, "tint": FLOURISH_BLACK, "blend": "normal", "opacity": 1.0, "emboss": None,
+			"divider_knot": {"scale": 0.396, "tint": FLOURISH_BLACK, "blend": "normal", "opacity": 1.0, "emboss": None},
+			"divider_wave": {"scale": 0.276, "tint": FLOURISH_BLACK, "blend": "normal", "opacity": 1.0, "emboss": None,
+							 "scale_sys_menu": 0.336},
+			"divider_eye": {"scale": 0.481, "tint": FLOURISH_BLACK, "blend": "normal", "opacity": 1.0, "emboss": None,
 							"note": "not tuned against an original yet"},
 			"style_rule": "tint / blend / opacity / emboss above are the defaults (black, like the originals); a dialog "
 						  "may override them per title or heading at runtime",

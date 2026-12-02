@@ -79,12 +79,15 @@ public:
 	bool is_show_latency_enabled() const { return m_show_latency; }
 	int get_detail_level() const { return m_detail_level; }
 	bool is_dialog_transparency_enabled() const { return m_dialog_trans; }
+	/// <summary>Whether the pixel faces are hinted (Font Hinting, default on; HH-0621).</summary>
+	bool is_font_hinting_enabled() const { return m_font_hinting; }
 	bool is_running_mode_enabled() const { return m_running_mode; }
 
 	void set_show_fps_enabled(bool enabled);
 	void set_show_latency_enabled(bool enabled);
 	void set_detail_level(int level);
 	void set_dialog_transparency_enabled(bool enabled);
+	void set_font_hinting_enabled(bool enabled);
 	void set_running_mode_enabled(bool enabled);
 
 	bool is_mouse_capture_enabled() const { return m_capture_mouse; }
@@ -166,6 +169,7 @@ private:
 	bool m_show_latency;
 	int m_detail_level;
 	bool m_dialog_trans;
+	bool m_font_hinting;
 	bool m_running_mode;
 	bool m_capture_mouse;
 	bool m_background_fps_throttle;

@@ -21,6 +21,9 @@
 #include <vector>
 
 class SFMLRenderer;
+// FreeType's handles, opaque here (sfml_text_renderer.cpp includes FreeType)
+struct FT_LibraryRec_;
+struct FT_FaceRec_;
 
 namespace hb::shared::text {
 
@@ -89,6 +92,7 @@ public:
     void end_batch() override;
 
     void set_text_timing(bool on) override;
+    void set_font_hinting(bool on) override;
     text_stats get_text_stats() const override;
 
 private:
@@ -126,27 +130,57 @@ private:
     static constexpr char32_t pixel_first_char = U' ';
     static constexpr std::size_t pixel_glyph_count = 95;
 
+    struct ft_library_release
+    {
+        void operator()(FT_LibraryRec_* library) const;
+    };
+    struct ft_face_release
+    {
+        void operator()(FT_FaceRec_* face) const;
+    };
+
+    /// <summary>A character's layout in a pixel face: the same at every size and either hinting (HH-0621).</summary>
     struct pixel_glyph
     {
         bool present = false;     // the face maps the character
-        int advance = 0;          // logical px
-        sf::IntRect mask;         // the 1:1 mask in the face's atlas (empty for a glyph with no ink)
-        sf::Vector2i offset;      // the mask's top-left from the pen position on the baseline, logical px
-        sf::IntRect ink;          // the mask's inked pixels (its edge rows and columns can be empty), mask px
+        int advance = 0;          // logical px: the unhinted advance at the face's pixel size, rounded
+    };
+
+    /// <summary>A glyph's coverage in a strike's atlas.</summary>
+    struct strike_glyph
+    {
+        sf::IntRect rect;         // in the atlas (empty for a glyph with no ink)
+        sf::Vector2i offset;      // the bitmap's top-left from the pen position on the baseline, strike px
+        sf::IntRect ink;          // its pixels at half coverage or more, rect px (empty when none)
+    };
+
+    /// <summary>A pixel face rasterised by FreeType at one pixel size, antialiased, hinted or not (HH-0621, d-143).</summary>
+    /// <tags>pixel font, freetype, glyph atlas, hinting</tags>
+    struct pixel_strike
+    {
+        sf::Texture atlas;        // white, alpha = coverage; drawn nearest, one texel per target pixel
+        std::array<strike_glyph, pixel_glyph_count> glyphs;
     };
 
     struct pixel_face
     {
         std::string path;
         int pixel_size = 16;
-        std::unique_ptr<sf::Font> font;   // scaled draws, nearest sampled
-        std::shared_ptr<const std::vector<std::uint8_t>> bytes;   // the font file, which font reads from for its life
-        sf::Texture atlas;                // 1:1 masks: white, alpha 0 or 255
+        std::unique_ptr<sf::Font> font;   // fitted_size's cap measure for the scaled size
+        std::shared_ptr<const std::vector<std::uint8_t>> bytes;   // the font file, which font and ft read from for their life
+        std::unique_ptr<FT_FaceRec_, ft_face_release> ft;
         std::array<pixel_glyph, pixel_glyph_count> glyphs;
+        // By pixel size: the face's own (1:1) and the output sizes the scaled UI draws at; all of the hinting in force
+        mutable std::map<unsigned int, pixel_strike> strikes;
     };
 
     /// <summary>The face for a pixel run's face id, or nullptr when it is not loaded.</summary>
     const pixel_face* pixel_face_at(int face_id) const;
+    /// <summary>The face's strike at a pixel size under the hinting in force, rasterised on first use; nullptr when
+    /// FreeType fails.</summary>
+    const pixel_strike* strike_of(const pixel_face& face, unsigned int size) const;
+    /// <summary>Rasterises every glyph of the face at a pixel size into a new strike; false when FreeType or the upload fails.</summary>
+    static bool build_strike(const pixel_face& face, unsigned int size, bool hinted, pixel_strike& out);
     /// <summary>The glyph for a byte, or nullptr for a space, a byte outside ' '..'~' or a character the face lacks.</summary>
     static const pixel_glyph* pixel_glyph_for(const pixel_face& face, char c);
     /// <summary>Lay out a pixel run: visit(c, glyph, pen) for each glyph at its pen position (logical px from the run's
@@ -309,6 +343,8 @@ private:
     bool m_fontLoaded;
     unsigned int m_font_size;     // Default SFML character size (GDI-adjusted)
     std::vector<face> m_faces;    // load_face fonts; face id = index + 1
+    std::unique_ptr<FT_LibraryRec_, ft_library_release> m_ft;   // before the faces, so it outlives their ft
+    bool m_font_hinting = true;
     std::vector<std::unique_ptr<pixel_face>> m_pixel_faces;  // load_pixel_face fonts; face id = index + 1
     sf::VertexArray m_pixel_quads{sf::PrimitiveType::Triangles};  // draw_pixel_run's quads, reused per call
     mutable std::vector<sf::Vertex> m_text_glyphs;                 // draw_styled's sf::Text glyphs, reused per pass

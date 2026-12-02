@@ -6,6 +6,8 @@
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Text.hpp>
 #include <SFML/Graphics/VertexArray.hpp>
+#include <ft2build.h>
+#include FT_FREETYPE_H
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -1264,56 +1266,8 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_bevel(std::string_view text
     return new SFMLTexture(image, true);
 }
 
-// The 1:1 masks are point-sampled from the glyphs rasterised at this many times the face's pixel size:
-// odd, so every logical pixel's block has a centre texel, and large, so the auto-hinter SFML forces
-// (FT_LOAD_FORCE_AUTOHINT) moves an edge by well under a logical pixel
-constexpr int pixel_oversample = 21;
-// Masks are packed in rows no wider than this
+// Strike glyphs are packed in rows no wider than this
 constexpr int pixel_atlas_row = 512;
-
-struct pixel_mask
-{
-    sf::Vector2i offset;            // top-left from the pen position on the baseline, logical px
-    sf::Vector2i size;
-    std::vector<std::uint8_t> on;   // size.x * size.y, row major, 1 where the pixel is ink
-};
-
-/// <summary>One glyph's 1:1 mask: each logical pixel takes the coverage at the centre of its oversample block, at half coverage or more.</summary>
-/// <tags>glyph, mask, pixel font</tags>
-/// <remarks>The grid is anchored at the pen position and baseline (not at the glyph's box).</remarks>
-pixel_mask sample_mask(const sf::Glyph& glyph, const sf::Image& page)
-{
-    pixel_mask mask;
-    const sf::Vector2i box_pos(glyph.bounds.position);
-    const sf::Vector2i box_size(glyph.bounds.size);
-    if (box_size.x <= 0 || box_size.y <= 0)
-        return mask;
-
-    const auto floor_div = [](int value) { return value >= 0 ? value / pixel_oversample : -((-value + pixel_oversample - 1) / pixel_oversample); };
-    const sf::Vector2i first(floor_div(box_pos.x), floor_div(box_pos.y));
-    const sf::Vector2i last(floor_div(box_pos.x + box_size.x - 1), floor_div(box_pos.y + box_size.y - 1));
-    mask.offset = first;
-    mask.size = last - first + sf::Vector2i(1, 1);
-    mask.on.assign(static_cast<std::size_t>(mask.size.x) * static_cast<std::size_t>(mask.size.y), 0);
-
-    for (int py = 0; py < mask.size.y; py++)
-    {
-        const int sy = (first.y + py) * pixel_oversample + pixel_oversample / 2 - box_pos.y;
-        if (sy < 0 || sy >= box_size.y)
-            continue;
-        for (int px = 0; px < mask.size.x; px++)
-        {
-            const int sx = (first.x + px) * pixel_oversample + pixel_oversample / 2 - box_pos.x;
-            if (sx < 0 || sx >= box_size.x)
-                continue;
-            const sf::Vector2u texel(static_cast<unsigned int>(glyph.textureRect.position.x + sx),
-                                     static_cast<unsigned int>(glyph.textureRect.position.y + sy));
-            if (page.getPixel(texel).a >= 128)
-                mask.on[static_cast<std::size_t>(py) * static_cast<std::size_t>(mask.size.x) + static_cast<std::size_t>(px)] = 1;
-        }
-    }
-    return mask;
-}
 
 /// <summary>Two triangles of a textured quad: dest in target units, src in texels.</summary>
 void append_quad(sf::VertexArray& quads, sf::FloatRect dest, sf::FloatRect src, sf::Color color)
@@ -1347,85 +1301,50 @@ int SFMLTextRenderer::load_pixel_face(const char* path, int pixel_size)
     pf->bytes = open_font(*pf->font, path);
     if (!pf->bytes)
         return -1;
-    // Scaled glyphs are drawn texel for output pixel on a snapped origin, so nearest loses nothing
-    pf->font->setSmooth(false);
 
-    // The large raster comes from a font of its own, so its glyph page is freed once the masks are taken
-    sf::Font large;
-    if (!large.openFromMemory(pf->bytes->data(), pf->bytes->size()))
+    // FreeType reads the same bytes as the sf::Font; the advances are the unhinted design widths, rounded, so the
+    // hinting setting never moves the layout
+    FT_Face opened = nullptr;
+    if (!m_ft)
+    {
+        FT_Library library = nullptr;
+        if (FT_Init_FreeType(&library) != 0)
+        {
+            hb::logger::error("FreeType did not start: pixel font {} not loaded", path);
+            return -1;
+        }
+        m_ft.reset(library);
+    }
+    if (FT_New_Memory_Face(m_ft.get(), pf->bytes->data(), static_cast<FT_Long>(pf->bytes->size()), 0, &opened) != 0)
+    {
+        hb::logger::error("FreeType cannot open pixel font {}", path);
         return -1;
-    const unsigned int large_size = static_cast<unsigned int>(pixel_size * pixel_oversample);
-    std::array<sf::Glyph, pixel_glyph_count> large_glyphs;
+    }
+    pf->ft.reset(opened);
+    if (FT_Set_Pixel_Sizes(opened, 0, static_cast<FT_UInt>(pixel_size)) != 0)
+    {
+        hb::logger::error("FreeType cannot size pixel font {} at {} px", path, pixel_size);
+        return -1;
+    }
+    bool advance_logged = false;
     for (std::size_t i = 0; i < pixel_glyph_count; i++)
     {
         const char32_t code = pixel_first_char + static_cast<char32_t>(i);
         pixel_glyph& g = pf->glyphs[i];
-        g.present = code != U' ' && pf->font->hasGlyph(code);
+        g.present = code != U' ' && FT_Get_Char_Index(opened, code) != 0;
         if (!g.present)
             continue;
-        large_glyphs[i] = large.getGlyph(code, large_size, false);
-        // The design advances are whole pixels at pixel_size; the hinted large advance rounds back to them
-        g.advance = static_cast<int>(std::lround(large_glyphs[i].advance / static_cast<float>(pixel_oversample)));
-    }
-    // One read of the page, after every glyph is on it (a page that grows keeps earlier glyphs in place)
-    const sf::Image page = large.getTexture(large_size).copyToImage();
-
-    std::array<pixel_mask, pixel_glyph_count> masks;
-    sf::Vector2i cursor(0, 0);
-    int row_height = 0;
-    int atlas_width = 1;
-    for (std::size_t i = 0; i < pixel_glyph_count; i++)
-    {
-        if (!pf->glyphs[i].present)
-            continue;
-        masks[i] = sample_mask(large_glyphs[i], page);
-        const sf::Vector2i size = masks[i].size;
-        if (size.x <= 0 || size.y <= 0)
-            continue;
-        if (cursor.x > 0 && cursor.x + size.x > pixel_atlas_row)
+        if (FT_Load_Char(opened, code, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP) == 0)
+            g.advance = static_cast<int>(std::lround(static_cast<double>(opened->glyph->linearHoriAdvance) / 65536.0));
+        else if (!advance_logged)
         {
-            cursor = {0, cursor.y + row_height + 1};
-            row_height = 0;
-        }
-        pf->glyphs[i].mask = sf::IntRect(cursor, size);
-        pf->glyphs[i].offset = masks[i].offset;
-        sf::Vector2i ink_min = size;
-        sf::Vector2i ink_max(-1, -1);
-        for (int y = 0; y < size.y; y++)
-        {
-            for (int x = 0; x < size.x; x++)
-            {
-                if (!masks[i].on[static_cast<std::size_t>(y) * static_cast<std::size_t>(size.x) + static_cast<std::size_t>(x)])
-                    continue;
-                ink_min = {(std::min)(ink_min.x, x), (std::min)(ink_min.y, y)};
-                ink_max = {(std::max)(ink_max.x, x), (std::max)(ink_max.y, y)};
-            }
-        }
-        if (ink_max.x >= 0)
-            pf->glyphs[i].ink = sf::IntRect(ink_min, ink_max - ink_min + sf::Vector2i(1, 1));
-        cursor.x += size.x + 1;
-        row_height = (std::max)(row_height, size.y);
-        atlas_width = (std::max)(atlas_width, cursor.x);
-    }
-
-    sf::Image atlas(sf::Vector2u(static_cast<unsigned int>(atlas_width), static_cast<unsigned int>(cursor.y + row_height + 1)),
-                    sf::Color::Transparent);
-    for (std::size_t i = 0; i < pixel_glyph_count; i++)
-    {
-        const sf::IntRect rect = pf->glyphs[i].mask;
-        for (int y = 0; y < rect.size.y; y++)
-        {
-            for (int x = 0; x < rect.size.x; x++)
-            {
-                if (masks[i].on[static_cast<std::size_t>(y) * static_cast<std::size_t>(rect.size.x) + static_cast<std::size_t>(x)])
-                    atlas.setPixel({static_cast<unsigned int>(rect.position.x + x), static_cast<unsigned int>(rect.position.y + y)},
-                                   sf::Color::White);
-            }
+            hb::logger::error("FreeType cannot load glyph {} of pixel font {}: its advance is 0", static_cast<unsigned>(code), path);
+            advance_logged = true;
         }
     }
-    if (!pf->atlas.loadFromImage(atlas))
+    // The 1:1 strike now, so the first draw does not rasterise it
+    if (!strike_of(*pf, static_cast<unsigned int>(pixel_size)))
         return -1;
-    pf->atlas.setSmooth(false);
 
     m_pixel_faces.push_back(std::move(pf));
     return static_cast<int>(m_pixel_faces.size());
@@ -1436,6 +1355,117 @@ const SFMLTextRenderer::pixel_face* SFMLTextRenderer::pixel_face_at(int face_id)
     if (face_id < 1 || face_id > static_cast<int>(m_pixel_faces.size()))
         return nullptr;
     return m_pixel_faces[static_cast<std::size_t>(face_id - 1)].get();
+}
+
+void SFMLTextRenderer::ft_library_release::operator()(FT_LibraryRec_* library) const
+{
+    FT_Done_FreeType(library);
+}
+
+void SFMLTextRenderer::ft_face_release::operator()(FT_FaceRec_* face) const
+{
+    FT_Done_Face(face);
+}
+
+const SFMLTextRenderer::pixel_strike* SFMLTextRenderer::strike_of(const pixel_face& face, unsigned int size) const
+{
+    if (const auto found = face.strikes.find(size); found != face.strikes.end())
+        return &found->second;
+    pixel_strike made;
+    if (!build_strike(face, size, m_font_hinting, made))
+    {
+        hb::logger::error("Pixel font {} not rasterised at {} px", face.path, size);
+        return nullptr;
+    }
+    return &face.strikes.emplace(size, std::move(made)).first->second;
+}
+
+bool SFMLTextRenderer::build_strike(const pixel_face& face, unsigned int size, bool hinted, pixel_strike& out)
+{
+    FT_Face ft = face.ft.get();
+    if (!ft || FT_Set_Pixel_Sizes(ft, 0, size) != 0)
+        return false;
+    // Hinted is FreeType's default hinter (the face's own instructions, else the auto-hinter), as the user chose (d-143)
+    const FT_Int32 flags = FT_LOAD_RENDER | FT_LOAD_NO_BITMAP | (hinted ? FT_LOAD_TARGET_NORMAL : FT_LOAD_NO_HINTING);
+
+    std::array<std::vector<std::uint8_t>, pixel_glyph_count> coverage;
+    sf::Vector2i cursor(0, 0);
+    int row_height = 0;
+    int atlas_width = 1;
+    for (std::size_t i = 0; i < pixel_glyph_count; i++)
+    {
+        if (!face.glyphs[i].present || FT_Load_Char(ft, pixel_first_char + static_cast<FT_ULong>(i), flags) != 0)
+            continue;
+        const FT_GlyphSlot slot = ft->glyph;
+        const FT_Bitmap& bitmap = slot->bitmap;
+        const sf::Vector2i bitmap_size(static_cast<int>(bitmap.width), static_cast<int>(bitmap.rows));
+        if (bitmap.pixel_mode != FT_PIXEL_MODE_GRAY || bitmap_size.x <= 0 || bitmap_size.y <= 0)
+            continue;
+        if (cursor.x > 0 && cursor.x + bitmap_size.x > pixel_atlas_row)
+        {
+            cursor = {0, cursor.y + row_height + 1};
+            row_height = 0;
+        }
+        strike_glyph& g = out.glyphs[i];
+        g.rect = sf::IntRect(cursor, bitmap_size);
+        g.offset = {slot->bitmap_left, -slot->bitmap_top};
+        sf::Vector2i ink_min = bitmap_size;
+        sf::Vector2i ink_max(-1, -1);
+        std::vector<std::uint8_t>& cells = coverage[i];
+        cells.reserve(static_cast<std::size_t>(bitmap_size.x) * static_cast<std::size_t>(bitmap_size.y));
+        for (int y = 0; y < bitmap_size.y; y++)
+        {
+            const unsigned char* row = bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch;
+            for (int x = 0; x < bitmap_size.x; x++)
+            {
+                cells.push_back(row[x]);
+                if (row[x] < 128)
+                    continue;
+                ink_min = {(std::min)(ink_min.x, x), (std::min)(ink_min.y, y)};
+                ink_max = {(std::max)(ink_max.x, x), (std::max)(ink_max.y, y)};
+            }
+        }
+        if (ink_max.x >= 0)
+            g.ink = sf::IntRect(ink_min, ink_max - ink_min + sf::Vector2i(1, 1));
+        cursor.x += bitmap_size.x + 1;
+        row_height = (std::max)(row_height, bitmap_size.y);
+        atlas_width = (std::max)(atlas_width, cursor.x);
+    }
+
+    sf::Image atlas(sf::Vector2u(static_cast<unsigned int>(atlas_width), static_cast<unsigned int>(cursor.y + row_height + 1)),
+                    sf::Color(255, 255, 255, 0));
+    for (std::size_t i = 0; i < pixel_glyph_count; i++)
+    {
+        const sf::IntRect rect = out.glyphs[i].rect;
+        for (int y = 0; y < rect.size.y; y++)
+        {
+            for (int x = 0; x < rect.size.x; x++)
+            {
+                const std::uint8_t alpha = coverage[i][static_cast<std::size_t>(y) * static_cast<std::size_t>(rect.size.x) + static_cast<std::size_t>(x)];
+                atlas.setPixel({static_cast<unsigned int>(rect.position.x + x), static_cast<unsigned int>(rect.position.y + y)},
+                               sf::Color(255, 255, 255, alpha));
+            }
+        }
+    }
+    if (!out.atlas.loadFromImage(atlas))
+        return false;
+    out.atlas.setSmooth(false);
+    return true;
+}
+
+void SFMLTextRenderer::set_font_hinting(bool on)
+{
+    if (on == m_font_hinting)
+        return;
+    // Glyphs queued from the strikes dropped here draw first
+    if (m_renderer)
+        m_renderer->flush_ui_batch();
+    m_font_hinting = on;
+    for (const auto& face : m_pixel_faces)
+    {
+        face->strikes.clear();
+        (void)strike_of(*face, static_cast<unsigned int>(face->pixel_size));
+    }
 }
 
 const SFMLTextRenderer::pixel_glyph* SFMLTextRenderer::pixel_glyph_for(const pixel_face& face, char c)
@@ -1478,12 +1508,14 @@ ink_box SFMLTextRenderer::measure_pixel_ink(std::string_view text, const pixel_r
 {
     const timed_scope timing(*this);
     const pixel_face* face = pixel_face_at(run.face);
-    if (!face)
+    const pixel_strike* strike = face ? strike_of(*face, static_cast<unsigned int>(face->pixel_size)) : nullptr;
+    if (!strike)
         return {};
     bool any = false;
     ink_box box;
-    for_each_pixel_glyph(*face, text, run, [&](char, const pixel_glyph& g, int pen)
+    for_each_pixel_glyph(*face, text, run, [&](char c, const pixel_glyph&, int pen)
     {
+        const strike_glyph& g = strike->glyphs[static_cast<unsigned char>(c) - pixel_first_char];
         if (g.ink.size.x <= 0)
             return;
         const sf::Vector2i origin(pen + g.offset.x + g.ink.position.x, run.baseline + g.offset.y + g.ink.position.y);
@@ -1515,38 +1547,43 @@ void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, std::strin
 
     if (std::abs(scale - 1.0f) < 0.001f)
     {
-        // 1:1 (and the world pass): the masks on whole logical pixels, as the bitmap glyphs drew
+        // 1:1 (and the world pass): the face's own strike on whole logical pixels, as the bitmap glyphs drew
+        const pixel_strike* strike = strike_of(*face, static_cast<unsigned int>(face->pixel_size));
+        if (!strike)
+            return;
         const int whole_y = static_cast<int>(std::floor(y));
-        for_each_pixel_glyph(*face, text, run, [&](char, const pixel_glyph& g, int pen)
+        for_each_pixel_glyph(*face, text, run, [&](char c, const pixel_glyph&, int pen)
         {
-            if (g.mask.size.x <= 0)
+            const strike_glyph& g = strike->glyphs[static_cast<unsigned char>(c) - pixel_first_char];
+            if (g.rect.size.x <= 0)
                 return;
             const sf::Vector2f pos(static_cast<float>(x + dx + pen + g.offset.x),
                                    static_cast<float>(whole_y + dy + run.baseline + g.offset.y));
-            append_quad(quads, sf::FloatRect(pos, sf::Vector2f(g.mask.size)), sf::FloatRect(g.mask), fill);
+            append_quad(quads, sf::FloatRect(pos, sf::Vector2f(g.rect.size)), sf::FloatRect(g.rect), fill);
         });
-        states.texture = &face->atlas;
+        states.texture = &strike->atlas;
     }
     else
     {
-        // Scaled: each glyph rasterised at the output resolution and drawn at 1/scale, its pen position
-        // (whole logical px) snapped to a whole output pixel; the baseline is the same for every glyph
-        // sf::Font keeps a glyph page per character size and never frees one; this stays small because only
-        // the few UI scales a session uses (one per window size) ever reach here
+        // Scaled: the strike at the output resolution, each glyph drawn at 1/scale (one texel per output pixel), its
+        // pen position (whole logical px) snapped to a whole output pixel; the baseline is the same for every glyph.
+        // A strike is kept per size: only the few UI scales a session uses (one per window size) reach here
         const unsigned int size = fitted_size(*face->font, static_cast<unsigned int>(face->pixel_size), scale);
+        const pixel_strike* strike = strike_of(*face, size);
+        if (!strike)
+            return;
         const sf::Vector2f shift = output_shift(dx, dy);
         for_each_pixel_glyph(*face, text, run, [&](char c, const pixel_glyph&, int pen)
         {
-            const sf::Glyph& glyph = face->font->getGlyph(static_cast<char32_t>(static_cast<unsigned char>(c)), size, false);
-            if (glyph.bounds.size.x <= 0.0f || glyph.bounds.size.y <= 0.0f)
+            const strike_glyph& g = strike->glyphs[static_cast<unsigned char>(c) - pixel_first_char];
+            if (g.rect.size.x <= 0)
                 return;
             const sf::Vector2f origin = m_renderer->snap_to_output_pixel(
                 {static_cast<float>(x + pen), y + static_cast<float>(run.baseline)}) + shift;
-            append_quad(quads, sf::FloatRect(origin + glyph.bounds.position / scale, glyph.bounds.size / scale),
-                        sf::FloatRect(glyph.textureRect), fill);
+            append_quad(quads, sf::FloatRect(origin + sf::Vector2f(g.offset) / scale, sf::Vector2f(g.rect.size) / scale),
+                        sf::FloatRect(g.rect), fill);
         });
-        // After every getGlyph: a new glyph can grow the page
-        states.texture = &face->font->getTexture(size);
+        states.texture = &strike->atlas;
     }
 
     if (quads.getVertexCount() > 0)

@@ -241,6 +241,8 @@ bool CGame::on_start()
 	// The saved anti-aliasing strengths reach the renderer before any scaled draw (HH-0206, HH-0216); the system
 	// menu applies later changes itself
 	m_Renderer->set_anti_aliasing(config_manager::get().get_anti_aliasing());
+	// And the Font Hinting setting before the loading screen rasterises the pixel faces (HH-0621)
+	hb::shared::text::GetTextRenderer()->set_font_hinting(config_manager::get().is_font_hinting_enabled());
 
 	// The display model was applied at realize (and mirrored into the renderer when it linked). Persist
 	// what took effect (a folded mode, an exclusive rate), but keep the saved size: the start-up snap and

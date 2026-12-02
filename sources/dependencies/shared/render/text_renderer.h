@@ -298,6 +298,10 @@ public:
     /// zero) when nothing has ink.</summary>
     /// <tags>pixel font, text bounds, ink box</tags>
     virtual ink_box measure_pixel_ink(std::string_view text, const pixel_run& run) const { (void)text; (void)run; return {}; }
+    /// <summary>Whether the pixel faces are hinted (the player's Font Hinting setting, default on; HH-0621). A change
+    /// re-rasterises them; their layout (advances, baselines) stays the same.</summary>
+    /// <tags>pixel font, hinting, settings</tags>
+    virtual void set_font_hinting(bool on) { (void)on; }
     /// <summary>The run at (x, y), moved (dx, dy) logical px as whole output pixels (as draw_text_offset). y may be
     /// fractional: scaled, it lands on the nearest output pixel; at 1:1 it is floored. color.a is the opacity;
     /// additive adds the glyphs to the target.</summary>

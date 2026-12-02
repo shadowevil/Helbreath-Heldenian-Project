@@ -2291,52 +2291,52 @@
 			"sha256": "4fafda8759fcb00110036f7a887de304b3dd68734be019334d567508eb5c5fdb"
 		},
 		"panel_kit/flourishes/divider_eye.frames.json": {
-			"size": 112,
-			"sha256": "0232a159d516120c2e990990efec4b8bb5b368db794c288e70501f28fe1786ab"
+			"size": 113,
+			"sha256": "73945754ec43292c6a87946b6633862a7a624f9df8fd5da3f3b7f33418abb256"
 		},
 		"panel_kit/flourishes/divider_eye.png": {
-			"size": 1183,
-			"sha256": "a15ea4a3cabbb0acd0eff1826b6d288f034f797ae698259680ed15efcf55a152"
+			"size": 2938,
+			"sha256": "b6b1a41c60ca30f6a6847843d908c4d5e66715b3a83203e7825f771e269b87b4"
 		},
 		"panel_kit/flourishes/divider_eye_white.frames.json": {
-			"size": 112,
-			"sha256": "0232a159d516120c2e990990efec4b8bb5b368db794c288e70501f28fe1786ab"
+			"size": 113,
+			"sha256": "73945754ec43292c6a87946b6633862a7a624f9df8fd5da3f3b7f33418abb256"
 		},
 		"panel_kit/flourishes/divider_eye_white.png": {
-			"size": 1198,
-			"sha256": "5ba71ecd1eed51533a711a7f37291511b08fa9496f1b6b9c78352f15f71af968"
+			"size": 1753,
+			"sha256": "cfaacb8f7ca5ceac6588dee850e8c9515daca9c0a212d59349b2dfb80b7d71a2"
 		},
 		"panel_kit/flourishes/divider_knot.frames.json": {
 			"size": 112,
-			"sha256": "de8562390e2f4ea84b4ff38fe8a868e11e522f68af764fbe496ac8d3595a3abe"
+			"sha256": "8e8bac6470b853e13956dbc6e730608496dd51fd898e05a79473714dbe003067"
 		},
 		"panel_kit/flourishes/divider_knot.png": {
-			"size": 1335,
-			"sha256": "ee76875a8144155ab7f1a414bbc64f924c256f976abae3ad4a131a5bd497df95"
+			"size": 1344,
+			"sha256": "f7df6d884ae6d88460511a267ddd25be09f4706bd18b261bf903db1e349b9531"
 		},
 		"panel_kit/flourishes/divider_knot_white.frames.json": {
 			"size": 112,
-			"sha256": "de8562390e2f4ea84b4ff38fe8a868e11e522f68af764fbe496ac8d3595a3abe"
+			"sha256": "8e8bac6470b853e13956dbc6e730608496dd51fd898e05a79473714dbe003067"
 		},
 		"panel_kit/flourishes/divider_knot_white.png": {
-			"size": 1428,
-			"sha256": "0ef30aa22df53451709853be915f8a0b9a1337507f1ab553bc91e333bcc0d634"
+			"size": 1302,
+			"sha256": "2a4b09f1c5706564505d7c11d55dba91cd07a9eee53e3ff4d75215a1097e485f"
 		},
 		"panel_kit/flourishes/divider_wave.frames.json": {
 			"size": 112,
-			"sha256": "9337a00d15cb80906e1b4fd76ec569c4fd445f92e44854cfe38a8a1ecf357988"
+			"sha256": "b28a19a9d0b7edc617c91d54843c36bd4f546e4ca6d5997930fefe3b442af97e"
 		},
 		"panel_kit/flourishes/divider_wave.png": {
-			"size": 1835,
-			"sha256": "6c535ffc4ab65757d3108e6e693d2eef6a5de3aa591c29781bbffc9881d679fe"
+			"size": 4520,
+			"sha256": "fb656b067deae5edb77100e836342459410ca23e6b7df490cf74184d26c6273d"
 		},
 		"panel_kit/flourishes/divider_wave_white.frames.json": {
 			"size": 112,
-			"sha256": "9337a00d15cb80906e1b4fd76ec569c4fd445f92e44854cfe38a8a1ecf357988"
+			"sha256": "b28a19a9d0b7edc617c91d54843c36bd4f546e4ca6d5997930fefe3b442af97e"
 		},
 		"panel_kit/flourishes/divider_wave_white.png": {
-			"size": 1818,
-			"sha256": "2c3ef5939fce10d3dd97ab0f1991cfa3911f78938c785d68a25fb51d1ed2c4c3"
+			"size": 2372,
+			"sha256": "d168bf3b94e689fad7b8d28d89573113dd68fb7cf68d7d0f477e13010f2bf77f"
 		},
 		"panel_kit/util/px_black.frames.json": {
 			"size": 110,

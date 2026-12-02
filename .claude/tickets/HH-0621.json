@@ -1,7 +1,7 @@
 {
   "id": "HH-0621",
   "summary": "Small TTF faces: native size antialiased rendering, hinting a player setting (replaces the 21x method)",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-02T15:01:10Z",
-  "updated": "2026-12-02T15:07:12Z",
+  "updated": "2026-12-02T16:08:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,56 @@
       "HH-0620"
     ]
   },
-  "body": "The six small TTF faces (game_fonts.h pixel_fonts: Black Chancery lining, AvQest, Deathblow, Woundcut, Scratchmark, Wine Tahoma Bold) load through SFMLTextRenderer::load_pixel_face, which renders each glyph at 21x and point-samples it back to 1:1 (pixel_oversample, sfml_text_renderer.cpp ~1182-1290 as of 2026-12-02). That costs 50-290 ms per font on the loading screen (HH-0620 G6).\n\nAn offline comparison (Pillow, default hinting, 2026-12-02, .claude/scratch/researcher/font_native/) found native monochrome rendering matches for Deathblow, Woundcut and Scratchmark (17-24 of 94 glyphs differ, widths equal) but not for AvQest, Black Chancery and Wine Tahoma Bold (90-93 glyphs differ, thinner strokes; 5 and 11 widths differ). Hinting could not be turned off there.\n\nUser, 2026-12-02: \"Honestly I would need to see it in the client natively maybe in the debug menu add a toggle between them so I can see\".\n\nBuild a debug-menu toggle that switches the six faces at runtime between: (1) the current 21x method, (2) native size monochrome through FreeType directly with hinting off, (3) the same with hinting on. Switching rebuilds the faces' glyph atlases in place, so the user can compare in the world and the menus. User, 2026-12-02: \"Maybe with a small preview window as well\": the tab also shows a small preview of every face (sample line and digits) in the selected mode, at 1:1 and at the current UI scale. The debug menu is a Debug-build dialog (DEF_CLAUDE_TESTING) opened in game with Ctrl+Shift+D (screen_on_game_hotkeys.cpp:56); the toggle is a new tab there. The toggle is an evaluation tool: once the user decides, the losing paths and the toggle are removed (d-049, no parallel paths).\n\n**Done when:** the toggle is in the debug menu, all three modes render every face in the client, switching needs no restart, both platforms build, and the user has looked; then the user's choice is recorded and the other paths are removed.\n\nSource: user request, 2026-12-02; comparison report .claude/scratch/researcher/font_native/report.md.\n\n**Rescoped, 2026-12-02 (d-143):** user, after the offline comparison: \"I will say option C looks the cleanest of them all but we should have an option to turn off hinting for users who don't want it but I think that is the best option\"; the setting turns off \"Hinting only\"; \"Switch straight to C\". New scope: the six faces render at native size antialiased (C), the 21x method is removed, and a player setting (default on) turns FreeType hinting off. No debug toggle. Done when: C renders every face in the client at 1:1 and scaled, the hinting setting works live and persists, the 21x code is gone, load ms per face measured, both platforms build, and the user has looked.\n"
+  "body": "The six small TTF faces (game_fonts.h pixel_fonts: Black Chancery lining, AvQest, Deathblow, Woundcut, Scratchmark, Wine Tahoma Bold) load through SFMLTextRenderer::load_pixel_face, which renders each glyph at 21x and point-samples it back to 1:1 (pixel_oversample, sfml_text_renderer.cpp ~1182-1290 as of 2026-12-02). That costs 50-290 ms per font on the loading screen (HH-0620 G6).\n\nAn offline comparison (Pillow, default hinting, 2026-12-02, .claude/scratch/researcher/font_native/) found native monochrome rendering matches for Deathblow, Woundcut and Scratchmark (17-24 of 94 glyphs differ, widths equal) but not for AvQest, Black Chancery and Wine Tahoma Bold (90-93 glyphs differ, thinner strokes; 5 and 11 widths differ). Hinting could not be turned off there.\n\nUser, 2026-12-02: \"Honestly I would need to see it in the client natively maybe in the debug menu add a toggle between them so I can see\".\n\nBuild a debug-menu toggle that switches the six faces at runtime between: (1) the current 21x method, (2) native size monochrome through FreeType directly with hinting off, (3) the same with hinting on. Switching rebuilds the faces' glyph atlases in place, so the user can compare in the world and the menus. User, 2026-12-02: \"Maybe with a small preview window as well\": the tab also shows a small preview of every face (sample line and digits) in the selected mode, at 1:1 and at the current UI scale. The debug menu is a Debug-build dialog (DEF_CLAUDE_TESTING) opened in game with Ctrl+Shift+D (screen_on_game_hotkeys.cpp:56); the toggle is a new tab there. The toggle is an evaluation tool: once the user decides, the losing paths and the toggle are removed (d-049, no parallel paths).\n\n**Done when:** the toggle is in the debug menu, all three modes render every face in the client, switching needs no restart, both platforms build, and the user has looked; then the user's choice is recorded and the other paths are removed.\n\nSource: user request, 2026-12-02; comparison report .claude/scratch/researcher/font_native/report.md.\n\n**Rescoped, 2026-12-02 (d-143):** user, after the offline comparison: \"I will say option C looks the cleanest of them all but we should have an option to turn off hinting for users who don't want it but I think that is the best option\"; the setting turns off \"Hinting only\"; \"Switch straight to C\". New scope: the six faces render at native size antialiased (C), the 21x method is removed, and a player setting (default on) turns FreeType hinting off. No debug toggle. Done when: C renders every face in the client at 1:1 and scaled, the hinting setting works live and persists, the 21x code is gone, load ms per face measured, both platforms build, and the user has looked.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-12-02T16:08:46Z",
+      "body": "HH-0621 done (both platforms build, live-checked, uncommitted; bak 9d031be5).\n- The six pixel faces rasterise through FreeType 2.13.2 at native size, antialiased (white, alpha = coverage). Hinted = FreeType's default hinter (option C), unhinted = FT_LOAD_NO_HINTING. The 21x masks are removed. sf::Font stays only for fitted_size's scaled-size pick.\n- Strikes are kept per pixel size: the face's own (1:1) and the output sizes the scaled UI draws at, so the scaled path is covered too. A hinting change flushes the batch, drops the strikes and rebuilds the 1:1 strike live.\n- Layout: advances are the unhinted design width rounded, so toggling never moves text. Changes from the 21x advances: Black Chancery 'T' 14->13; AvQest 'A' 14->13, 'H' 13->12, 'U' 16->15; Wine Tahoma Bold 'J' 5->6; others none. Baselines are from game_fonts.h, unchanged. Ink boxes (measure_pixel_ink) move by 1-2 px on 33-48 glyphs for AvQest, Black Chancery and Wine Tahoma Bold; Deathblow and Woundcut are unchanged, Scratchmark changes only on '>'.\n- Load ms per face, Debug, before -> after (measured, loading-screen log): Black Chancery 264-283 -> 106 (first face; it carries a one-time cost); AvQest 159-181 -> 3; Deathblow 134-149 -> 3; Woundcut 128-152 -> 3; Scratchmark 43-49 -> 2; Wine Tahoma Bold 48-49 -> 2.\n- Setting: Font Hinting checkbox (System Menu > Graphics > Quality, after Transparency), display.fontHinting in settings.json, default on, applied at startup (game.cpp) and live.\n- Headers: WSL's 2.13.2 tree in sources/dependencies/freetype/include plus LICENSE (Debian copyright file, FTL included); the include path is in SFMLEngine.vcxproj. Linux uses find_package(Freetype) in client/CMakeLists.txt.\n- Screenshots: .claude/scratch/editor/hh0621/ (game_scaled_hinted, game_scaled_unhinted, game_1x_hinted, game_1x_unhinted, menu_scaled_hinted, final_sysmenu). Hinted and unhinted differ on the HUD numbers (433 px at 1:1, 788 px scaled). Not captured: the main menu unhinted and the main menu at 1:1.\n- Also: the sys_menu wave flourish scale changed 0.56 -> 0.336 for HH-0624."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Native-size antialiased pixel faces with a hinting setting",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Vendor FreeType 2.13.2 headers, include paths",
+          "status": "done",
+          "started": "2026-12-02T15:46:38Z",
+          "done": "2026-12-02T16:00:53Z"
+        },
+        {
+          "id": "S2",
+          "title": "FreeType strikes by size and hinting replace the 21x masks",
+          "status": "done",
+          "started": "2026-12-02T16:00:54Z",
+          "done": "2026-12-02T16:00:54Z"
+        },
+        {
+          "id": "S3",
+          "title": "Old vs new metrics logged in one launch, then 21x code removed",
+          "status": "done",
+          "started": "2026-12-02T16:00:54Z",
+          "done": "2026-12-02T16:00:54Z"
+        },
+        {
+          "id": "S4",
+          "title": "Font Hinting setting: config, live apply, System Menu checkbox",
+          "status": "done",
+          "started": "2026-12-02T16:00:54Z",
+          "done": "2026-12-02T16:00:54Z"
+        },
+        {
+          "id": "S5",
+          "title": "One-launch checks and screenshots, both builds",
+          "status": "done",
+          "started": "2026-12-02T16:00:55Z",
+          "done": "2026-12-02T16:08:46Z"
+        }
+      ]
+    }
+  ]
 }

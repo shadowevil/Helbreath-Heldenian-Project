@@ -456,6 +456,13 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 	m_detail->set_options({"Low", "Normal", "High"});
 	check("Transparency", [] { return config_manager::get().is_dialog_transparency_enabled(); },
 		[](bool on) { config_manager::get().set_dialog_transparency_enabled(on); });
+	// Hints the pixel faces (HH-0621); off keeps them antialiased, only unhinted. Applies at once
+	check("Font Hinting", [] { return config_manager::get().is_font_hinting_enabled(); }, [](bool on)
+	{
+		config_manager::get().set_font_hinting_enabled(on);
+		if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
+			text->set_font_hinting(on);
+	});
 	// On = a zoomed tier (mid or in), off = the whole map
 	check("Map Zoom", [] { return config_manager::get().get_minimap_zoom_level() > 0; },
 		[](bool on) { config_manager::get().set_minimap_zoom_level(on ? 1 : 0); });
@@ -845,11 +852,12 @@ void DialogBox_SysMenu::on_draw()
 		hb::client::panel_style{"stone_cloth", "wood_light", "gold"});
 	constexpr std::string_view title = "System Menu";
 	frame.title(title, title_y, kit_layout::title_fill);
-	// The waves 22 px from the title's ink each side, smaller than elsewhere (0.56)
+	// The waves 22 px from the title's ink each side, smaller than elsewhere: 0.336 keeps their old 32 px with the
+	// higher-resolution art (HH-0624)
 	const int wave_y = frame.title_cap_middle(title, title_y);
 	const int reach = kit.drawn_width("title_red", title) / 2 + 22;
-	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
-	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
+	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.336f);
+	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.336f);
 	m_tabs->draw_fields(frame);
 	// The pages keep their rows inside the pane themselves (menu_tab_kit); an open list and the popup may cover the
 	// whole menu, never the world

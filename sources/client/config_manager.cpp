@@ -91,6 +91,7 @@ void config_manager::set_defaults()
 	m_show_latency = false;
 	m_detail_level = 2;
 	m_dialog_trans = false;
+	m_font_hinting = true;
 	m_running_mode = false;
 	m_capture_mouse = true;
 	m_background_fps_throttle = true;
@@ -228,6 +229,10 @@ bool config_manager::load(const char* filename)
 			if (display.contains("dialogTransparency"))
 			{
 				m_dialog_trans = display["dialogTransparency"].get<bool>();
+			}
+			if (display.contains("fontHinting"))
+			{
+				m_font_hinting = display["fontHinting"].get<bool>();
 			}
 			if (display.contains("runningMode"))
 			{
@@ -368,6 +373,7 @@ bool config_manager::save(const char* filename)
 	j["display"]["showLatency"] = m_show_latency;
 	j["display"]["detailLevel"] = m_detail_level;
 	j["display"]["dialogTransparency"] = m_dialog_trans;
+	j["display"]["fontHinting"] = m_font_hinting;
 	j["display"]["runningMode"] = m_running_mode;
 	j["display"]["windowMode"] = std::string(render::window_mode_key(m_display.mode));
 	j["display"]["lastFullscreenMode"] = std::string(render::window_mode_key(m_last_fullscreen_mode));
@@ -602,6 +608,16 @@ void config_manager::set_dialog_transparency_enabled(bool enabled)
 	if (m_dialog_trans != enabled)
 	{
 		m_dialog_trans = enabled;
+		m_dirty = true;
+		save();
+	}
+}
+
+void config_manager::set_font_hinting_enabled(bool enabled)
+{
+	if (m_font_hinting != enabled)
+	{
+		m_font_hinting = enabled;
 		m_dirty = true;
 		save();
 	}

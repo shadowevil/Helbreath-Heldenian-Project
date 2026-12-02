@@ -161,6 +161,10 @@ endif()
 
 # SFMLEngine needs SFML headers
 target_link_libraries(SFMLEngine PRIVATE SFML::Graphics SFML::Window SFML::System)
+# The pixel faces rasterise through FreeType directly (HH-0621): the system's. SFML 3 builds with SFML_USE_SYSTEM_DEPS on
+# Linux, so it links this same libfreetype, whether SFML is installed or fetched
+find_package(Freetype REQUIRED)
+target_link_libraries(SFMLEngine PRIVATE Freetype::Freetype)
 
 # ---------------------------------------------------------------------------
 # Link libraries
