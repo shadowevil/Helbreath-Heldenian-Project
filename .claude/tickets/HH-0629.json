@@ -1,0 +1,24 @@
+{
+  "id": "HH-0629",
+  "summary": "Settings: warn that Unlimited fps raises power use",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T18:30:39Z",
+  "updated": "2026-12-02T18:30:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0628"
+    ]
+  },
+  "body": "When the player picks the Unlimited fps setting with VSync off, show a short popup saying it keeps a CPU core and the GPU busy, so Task Manager rates the power use as high, and that VSync or an fps cap keeps power low.\n\nUser request, 2026-12-02: \"we should probably add a popup stating that unlimited will increase power consumption\".\n\nMeasured context (HH-0628, Release, 2026-12-02): Unlimited with VSync off used about 134% of one core in the world.\n\n**Done when:** choosing Unlimited (with VSync off) in the settings shows the notice once per change, the notice uses CControls and the standard dialog look, and Debug and Release build.\n\nSource: HH-0628 conversation, 2026-12-02.\n"
+}
