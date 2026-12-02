@@ -1,0 +1,43 @@
+HBA archive toolkit - license
+==============================
+
+TODO: choose and finalize the license for the HBA toolkit code. This placeholder
+uses the MIT License for the first-party HBA sources (the C++ hb::hba library and
+hbacli, and the C# Hba.Core library and hbacs CLI). Replace the copyright holder
+and confirm this choice before publishing.
+
+--------------------------------------------------------------------------------
+MIT License (placeholder for the first-party HBA code)
+
+Copyright (c) 2026 TODO-copyright-holder
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Bundled third-party components (their own licenses apply, unchanged):
+
+- zstd  (Meta/Facebook)  - BSD-3-Clause and GPLv2 dual license. The full text is
+  bundled at external/zstd/LICENSE. Vendored zstd 1.5.6.
+- xxHash (Yann Collet)   - BSD-2-Clause. The license text is carried in the header
+  itself at external/xxhash/xxhash.h.
+- nlohmann/json          - MIT. Header-only, at external/nlohmann_json/include/.
+
+C# NuGet dependencies (System.IO.Hashing, ZstdSharp.Port, SkiaSharp, and - in the
+separate Workshop repo - Avalonia, NAudio, etc.) are fetched at build time and
+retain their own upstream licenses; they are not vendored in this tree.

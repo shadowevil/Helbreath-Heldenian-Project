@@ -178,3 +178,14 @@ target_link_libraries(HelbreathClient PRIVATE
     X11::X11
     ${CMAKE_DL_LIBS}
 )
+
+# hba-lib (external, prebuilt; HH-0616): archives of the client's assets. libhba then libzstd, then OpenSSL's
+# libcrypto (AES-256-GCM for encrypted archives).
+set(HB_HBA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/external/hba)
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
+target_include_directories(HelbreathClient PRIVATE ${HB_HBA_DIR}/include)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_link_libraries(HelbreathClient PRIVATE ${HB_HBA_DIR}/lib/linux/x64/libhbad.a ${HB_HBA_DIR}/lib/linux/x64/libzstdd.a OpenSSL::Crypto)
+else()
+    target_link_libraries(HelbreathClient PRIVATE ${HB_HBA_DIR}/lib/linux/x64/libhba.a ${HB_HBA_DIR}/lib/linux/x64/libzstd.a OpenSSL::Crypto)
+endif()
