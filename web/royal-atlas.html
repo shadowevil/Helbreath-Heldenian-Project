@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Set out from Aresden or Elvine, explore the Helbreath world and download the Heldenian client.">
+  <title>Helbreath | Beyond the Gates</title>
+  <link rel="icon" href="assets/mark.webp">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="server-config.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body class="player-site royal-atlas game-edition" data-site>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-header></header>
+  <main id="main">
+    <section class="atlas-hero" aria-labelledby="hero-title">
+      <div class="shell frontier-shell">
+        <div class="atlas-intro">
+          <p class="eyebrow"><span data-server-name>Heldenian Project</span> / Helbreath 3.82</p>
+          <h1 id="hero-title">Beyond<br>the <em>gates.</em></h1>
+          <p>Step out of the city and into a world of rival kingdoms, roaming monsters, and dungeons worth bringing friends for.</p>
+          <div class="actions"><a class="button primary" href="#play">Download the game</a><a class="button secondary" href="#gameplay">Explore the realm</a></div>
+        </div>
+      </div>
+    </section>
+    <div class="shell atlas-body">
+      <section class="section realms" id="gameplay" aria-labelledby="realms-heading">
+        <header class="section-title"><h2 id="realms-heading">Two cities. One rivalry.</h2><p>See the capitals built from the game's original tiles and scenery.</p></header>
+        <div class="realm-grid" data-gallery-images></div>
+      </section>
+      <section class="section" id="world" data-section="world"></section>
+      <div class="atlas-columns">
+        <section class="section" id="guide" data-section="guide"></section>
+        <section class="section" id="events" data-section="events"></section>
+      </div>
+      <section class="section" id="news" data-section="news"></section>
+      <section class="section" id="play" data-section="play"></section>
+    </div>
+  </main>
+  <footer class="site-footer" data-footer></footer>
+  <noscript><p class="no-script">Enable JavaScript to use the map explorer and view server details.</p></noscript>
+</body>
+</html>

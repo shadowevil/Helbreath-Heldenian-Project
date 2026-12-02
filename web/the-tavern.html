@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Meet the monsters, explore the game world and download Helbreath from the Pixel Forge.">
+  <title>Helbreath | Pixel Forge</title>
+  <link rel="icon" href="assets/mark.webp">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="server-config.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body class="player-site the-tavern game-edition" data-site>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-header></header>
+  <main id="main">
+    <div class="shell tavern-shell">
+      <section class="tavern-hero" aria-labelledby="hero-title">
+        <div class="tavern-intro">
+          <p class="eyebrow"><span data-server-name>Heldenian Project</span> / Helbreath 3.82</p>
+          <h1 id="hero-title">Hunt.<br>Forge.<br><em>Fight.</em></h1>
+          <p>Build a character from the ground up. Hunt for loot, work your skills, and test your gear against monsters and rival players.</p>
+          <div class="actions"><a class="button primary" href="#play">Download the game</a><a class="button secondary" href="#gameplay">Meet the monsters</a></div>
+        </div>
+        <div class="pixel-stage" aria-hidden="true">
+          <img class="pixel-stage-world" src="assets/middleland-terrain.webp" width="1200" height="800" alt="">
+          <img class="pixel-stage-dragon" src="assets/creature-dragon.webp" width="153" height="132" alt="">
+          <span>Middleland terrain / Dragon sprite</span>
+        </div>
+      </section>
+      <section class="section bestiary-section" id="gameplay" data-bestiary></section>
+      <section class="pixel-loop" aria-label="Ways to play">
+        <a href="#world"><img src="assets/mage.webp" alt="" width="600" height="813" loading="lazy"><span>Hunt and explore</span></a>
+        <a href="#guide"><img src="assets/hammer.webp" alt="" width="141" height="480" loading="lazy"><span>Build your character</span></a>
+        <a href="#events"><img src="assets/sword-cross.webp" alt="" width="350" height="463" loading="lazy"><span>Fight for your city</span></a>
+      </section>
+      <div class="tavern-columns">
+        <div class="tavern-main">
+          <section class="section" id="news" data-section="news"></section>
+          <section class="section" id="guide" data-section="guide"></section>
+          <section class="section" id="world" data-section="world"></section>
+        </div>
+        <aside class="tavern-sidebar" aria-label="Server and events">
+          <section class="section" id="play" data-section="play"></section>
+          <section class="section" id="events" data-section="events"></section>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer" data-footer></footer>
+  <noscript><p class="no-script">Enable JavaScript to use the map explorer and view server details.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Enter the Heldenian War Room, explore the game modes and get ready to fight for your city.">
+  <title>Helbreath | War Room</title>
+  <link rel="icon" href="assets/mark.webp">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="server-config.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body class="player-site war-ledger game-edition" data-site>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-header></header>
+  <main id="main">
+    <div class="shell ledger-shell">
+      <section class="ledger-hero" aria-labelledby="hero-title">
+        <img class="ledger-golem" src="assets/golem.webp" width="520" height="408" alt="">
+        <div class="ledger-intro">
+          <p class="eyebrow">Helbreath 3.82 / <span data-server-name>Heldenian Project</span></p>
+          <h1 id="hero-title">Enter the<br>War Room.</h1>
+          <p>From guild skirmishes to city-wide wars. Pick your fight, plan your push, and take the field.</p>
+          <div class="actions"><a class="button primary" href="#play">Download the game</a><a class="button secondary" href="#gameplay">View game modes</a></div>
+        </div>
+      </section>
+      <section class="section mode-section" id="gameplay" data-modes></section>
+      <div class="ledger-grid">
+        <section class="section" id="events" data-section="events"></section>
+        <section class="section" id="news" data-section="news"></section>
+        <section class="section" id="world" data-section="world"></section>
+        <section class="section" id="guide" data-section="guide"></section>
+        <section class="section ledger-play" id="play" data-section="play"></section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer" data-footer></footer>
+  <noscript><p class="no-script">Enable JavaScript to use the map explorer and view server details.</p></noscript>
+</body>
+</html>
