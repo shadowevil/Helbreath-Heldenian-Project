@@ -104,12 +104,11 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	const bool magic_cache_valid = cache_valid(exReq->magic_config_hash, 1);
 	const bool skill_cache_valid = cache_valid(exReq->skill_config_hash, 2);
 	const bool npc_cache_valid = cache_valid(exReq->npc_config_hash, 3);
-	const bool map_cache_valid = cache_valid(exReq->map_config_hash, 4);
-	const bool balance_cache_valid = cache_valid(exReq->balance_config_hash, 5);
-	const bool color_palette_cache_valid = cache_valid(exReq->color_palette_config_hash, 6);
-	const bool attribute_type_cache_valid = cache_valid(exReq->attribute_type_config_hash, 7);
-	const bool recipe_cache_valid = cache_valid(exReq->recipe_config_hash, 8);
-	const bool localization_cache_valid = cache_valid(exReq->localization_config_hash, 9);
+	const bool balance_cache_valid = cache_valid(exReq->balance_config_hash, 4);
+	const bool color_palette_cache_valid = cache_valid(exReq->color_palette_config_hash, 5);
+	const bool attribute_type_cache_valid = cache_valid(exReq->attribute_type_config_hash, 6);
+	const bool recipe_cache_valid = cache_valid(exReq->recipe_config_hash, 7);
+	const bool localization_cache_valid = cache_valid(exReq->localization_config_hash, 8);
 
 	{
 		hb::net::PacketResponseConfigCacheStatus cacheStatus{};
@@ -119,7 +118,6 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 		cacheStatus.magic_cache_valid = magic_cache_valid ? 1 : 0;
 		cacheStatus.skill_cache_valid = skill_cache_valid ? 1 : 0;
 		cacheStatus.npc_cache_valid = npc_cache_valid ? 1 : 0;
-		cacheStatus.map_cache_valid = map_cache_valid ? 1 : 0;
 		cacheStatus.balance_cache_valid = balance_cache_valid ? 1 : 0;
 		cacheStatus.color_palette_cache_valid = color_palette_cache_valid ? 1 : 0;
 		cacheStatus.attribute_type_cache_valid = attribute_type_cache_valid ? 1 : 0;
@@ -133,7 +131,6 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	if (!magic_cache_valid)   game.m_magic_manager->send_client_magic_configs(client_h);
 	if (!skill_cache_valid)   game.m_skill_manager->send_client_skill_configs(client_h);
 	if (!npc_cache_valid)     hb::server::config_distribution::send_client_npc_configs(game, client_h);
-	if (!map_cache_valid)     hb::server::config_distribution::send_client_map_configs(game, client_h);
 	if (!balance_cache_valid) hb::server::config_distribution::send_client_balance_config(game, client_h);
 	if (!color_palette_cache_valid) hb::server::config_distribution::send_client_color_palette(game, client_h);
 	if (!attribute_type_cache_valid) hb::server::config_distribution::send_client_attribute_types(game, client_h);

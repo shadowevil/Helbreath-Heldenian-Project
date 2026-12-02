@@ -61,7 +61,7 @@ void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
 		for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 		{
 			teleportBuf = hb::client::tr("ui.cityhall.teleport.destination_quote",
-				{{"map_name", std::format("{}", hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name)},
+				{{"map_name", hb::client::map_names::get_display_title(teleport_manager::get().get_list()[i].mapname)},
 				 {"gold_cost", std::format("{}", teleport_manager::get().get_list()[i].cost)}});
 			if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
 				put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button_hover);

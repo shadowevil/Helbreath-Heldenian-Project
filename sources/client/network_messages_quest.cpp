@@ -74,7 +74,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 			add_line(text::text("quest.offer.location_anywhere"));
 			return;
 		}
-		add_line(text::format("quest.offer.map", { { "map", std::string(hb::client::map_names::get_official_map(game, target_name).name) } }));
+		add_line(text::format("quest.offer.map", { { "map", hb::client::map_names::get_display_title(target_name) } }));
 		if (pkt->x != 0)
 			add_line(text::format_count("quest.offer.position", pkt->range, { { "x", std::to_string(pkt->x) }, { "y", std::to_string(pkt->y) } }));
 		add_line(text::format_count("quest.offer.contribution", pkt->contribution));
@@ -103,7 +103,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 		if (target_name.starts_with("NONE"))
 			add_line(text::text("quest.offer.teleport_unknown"));
 		else
-			add_line(text::format("quest.offer.teleport_destination", { { "map", std::string(hb::client::map_names::get_official_map(game, target_name).name) } }));
+			add_line(text::format("quest.offer.teleport_destination", { { "map", hb::client::map_names::get_display_title(target_name) } }));
 		question_type = 2;
 		break;
 	}

@@ -6,7 +6,6 @@
 #include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "input.h"
 #include "asio_socket.h"
@@ -119,27 +118,27 @@ void Overlay_ChangePassword::handle_submit()
     const auto& account_name = m_game->m_account_name;
     if (account_name.empty())
     {
-        m_error_msg = "No account loaded.";
+        m_error_msg = hb::client::tr("ui.change_password.error.no_account");
         return;
     }
     if (tb_old->text().empty())
     {
-        m_error_msg = "Please enter your current password.";
+        m_error_msg = hb::client::tr("ui.change_password.error.current_password_required");
         return;
     }
     if (!hb::shared::credentials::is_valid_new_password(tb_new->text()))
     {
-        m_error_msg = new_password_rule_text;
+        m_error_msg = hb::client::tr("ui.account.password_rule");
         return;
     }
     if (tb_new->text() != tb_conf->text())
     {
-        m_error_msg = "Password confirmation does not match.";
+        m_error_msg = hb::client::tr("ui.change_password.error.confirmation_mismatch");
         return;
     }
     if (tb_old->text() == tb_new->text())
     {
-        m_error_msg = "New password must be different from current.";
+        m_error_msg = hb::client::tr("ui.change_password.error.password_unchanged");
         return;
     }
     m_error_msg.clear();
@@ -192,7 +191,7 @@ void Overlay_ChangePassword::on_render()
         constexpr hb::client::kit_rect content_panel{16, 31, 302, 207};
         const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::change_password_size, hb::client::kit_point{dlgX, dlgY},
             1.0f, kit_frame_style(kit_frame::rivet_box));
-        kit.title("Change Password", 21, kit_layout::title_fill, "divider_wave", 14);
+        kit.title(hb::client::tr("ui.button.change_password"), 21, kit_layout::title_fill, "divider_wave", 14);
         kit.inset(content_panel);
         for (int i = 0; i < 4; i++)
             kit.inset(hb::client::kit_rect{157, 37 + 24 * i, 107, 20});

@@ -7,7 +7,6 @@
 #include "login_session.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "input.h"
 #include "asio_socket.h"
@@ -93,7 +92,7 @@ void Overlay_QueryDeleteCharacter::on_render()
     }
 
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, "Delete Character", 42);
+    draw_centered_notice_frame(dlgX, dlgY, hb::client::tr("ui.button.delete_character"), 42);
 
     put_string(dlgX + 53, dlgY + 70, hb::client::tr("ui.delete_character.character_name"), GameColors::UIBlack);
     put_string(dlgX + 173, dlgY + 74, "__________", GameColors::UIBlack);

@@ -17,7 +17,6 @@ namespace hb::shared::limits
 	constexpr int AccountPassLen       = 11;   // 10 chars + null (wire size is 10)
 	constexpr int AccountEmailLen      = 51;   // 50 chars + null
 	constexpr int MapNameLen           = 11;   // 10 chars + null
-	constexpr int MapDisplayNameLen    = 31;   // 30 chars + null
 	constexpr int MaxMagicType         = 100;
 	constexpr int MaxSkillType         = 60;
 	constexpr int MaxNpcConfigs        = 200;

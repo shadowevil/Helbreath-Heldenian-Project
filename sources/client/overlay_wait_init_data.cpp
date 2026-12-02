@@ -4,12 +4,10 @@
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "input.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
-#include <format>
 using namespace hb::client::sprite_id;
 
 Overlay_WaitInitData::Overlay_WaitInitData(CGame* game)
@@ -46,15 +44,14 @@ void Overlay_WaitInitData::on_update()
 
 void Overlay_WaitInitData::on_render()
 {
-    std::string G_cTxt;
     uint32_t time = GameClock::get_time_ms();
     uint32_t elapsed = time - m_dwStartTime;
 
     if (elapsed >= 3000)
     {
         int dlgX, dlgY;
-        G_cTxt = std::format("Waiting for response... {}sec", elapsed / 1000);
-        draw_centered_notice_frame(dlgX, dlgY, G_cTxt, 72);
+        const auto title = hb::client::localization::get().count("ui.connect.wait_init.elapsed", elapsed / 1000);
+        draw_centered_notice_frame(dlgX, dlgY, title, 72);
 
         if (elapsed > 7000)
         {

@@ -58,18 +58,18 @@ namespace hb::client
 	/// <tags>attribute types, prefix, secondary, config, cache, protocol</tags>
 	bool cache_process_attribute_types(CGame* game, char* data, uint32_t msg_size);
 
-	/// <summary>Returns whether a config type (items, magic, skills, npcs or maps) has come, with entries or without; if not, steps its recovery: replay the local cache, then ask the server, then give up to the connection-lost screen after a timeout.</summary>
+	/// <summary>Returns whether a config type (items, magic, skills or NPCs) has come, with entries or without; if not, steps its recovery: replay the local cache, then ask the server, then give up to the connection-lost screen after a timeout.</summary>
 	/// <tags>config, cache replay, retry, server request, timeout</tags>
 	/// <remarks>Each call advances one retry level and returns false until the entries are present.</remarks>
 	bool ensure_config_loaded(CGame* game, ConfigCacheType config);
 
-	/// <summary>Replays the local cache of a config type (0 items, 1 magic, 2 skills, 3 npcs, 4 maps); returns whether it succeeded.</summary>
+	/// <summary>Replays the local cache of a config type (0 items, 1 magic, 2 skills, 3 NPCs); returns whether it succeeded.</summary>
 	/// <tags>config, cache replay</tags>
 	bool try_replay_cache_for_config(CGame* game, int type);
 
 	/// <summary>Asks the server for the configs marked true.</summary>
 	/// <tags>config, server request, protocol</tags>
-	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs = false, bool maps = false, bool balance = false, bool color_palette = false, bool attribute_types = false, bool recipes = false, bool localization = false);
+	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs = false, bool balance = false, bool color_palette = false, bool attribute_types = false, bool recipes = false, bool localization = false);
 
 	/// <summary>Restarts the config wait, marks the configs ready once every page of every set has arrived, an empty page included, and clears the waiting overlay if the init data is in too.</summary>
 	/// <tags>config, login, loading, waiting overlay</tags>

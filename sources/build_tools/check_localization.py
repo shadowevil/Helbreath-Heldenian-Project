@@ -19,10 +19,13 @@ ROOT = Path(__file__).resolve().parents[2]
 CLIENT_DATA = Path("staged/client/data/general")
 CLIENT_CATALOG = CLIENT_DATA / "localization/client.jsonl"
 SERVER_CATALOG = Path("sources/database/gamedata/localization.data.sql")
+MAP_INVENTORY = Path("sources/database/mapinfo/maps.data.sql")
 # Each row records [path, sink, 1-based argument, literal text, count].
 # Remove rows or reduce counts when these existing literals are localized.
 LITERAL_BASELINE = Path("sources/build_tools/localization_literal_baseline.jsonl")
 DOTTED_KEY = re.compile(r"[a-z0-9_]+(?:\.[a-z0-9_]+)+")
+MAP_ROW = re.compile(r"^INSERT INTO \"maps\" \(\"map_name\", [^)]*\) VALUES \('([A-Za-z0-9_]{1,10})', ")
+
 
 # Literal-bearing declarations used by consumers that pass a variable to a lookup.
 # Each initializer contains keys only, along with its non-string fields.
@@ -588,6 +591,40 @@ def screen_lookups(path):
                 yield f"{path} ({name}, layer {index})", CLIENT_CATALOG, layer.get("key"), ("",)
 
 
+def check_map_titles(catalogs, errors):
+    # The world seed sidecar has one INSERT per map. Map titles are looked up by
+    # an ASCII-lowercased gameplay ID and must also exist for inactive maps.
+    required = set()
+    inventory = (ROOT / MAP_INVENTORY).read_text(encoding="utf-8")
+    for line_number, line in enumerate(inventory.splitlines(), start=1):
+        if not line:
+            continue
+        location = f"{MAP_INVENTORY}:{line_number}"
+        row = MAP_ROW.match(line)
+        if row is None:
+            errors.append(f"{location}: expected a maps INSERT with a canonical map ID")
+            continue
+        key = f"map.{row[1].lower()}.name"
+        if key in required:
+            errors.append(f"{location}: map ID resolves to duplicate title key {key!r}")
+        required.add(key)
+
+    if not required:
+        errors.append(f"{MAP_INVENTORY}: no canonical map IDs")
+        return
+
+    def title_keys(catalog):
+        return {key for key in catalogs[catalog] if key.startswith("map.") and key.endswith(".name")}
+
+    server_keys = title_keys(SERVER_CATALOG)
+    for key in sorted(required - server_keys):
+        errors.append(f"{SERVER_CATALOG}: missing map title key {key!r}")
+    for key in sorted(server_keys - required):
+        errors.append(f"{SERVER_CATALOG}: map title key {key!r} has no canonical map ID")
+    for key in sorted(title_keys(CLIENT_CATALOG)):
+        errors.append(f"{CLIENT_CATALOG}: map title key {key!r} belongs in {SERVER_CATALOG}")
+
+
 def check_lookup(location, catalog, key, suffixes, catalogs, errors):
     if not isinstance(key, str) or not DOTTED_KEY.fullmatch(key):
         errors.append(f"{location}: invalid dotted localization key {key!r}")
@@ -608,6 +645,7 @@ def main():
         }
         for key in sorted(catalogs[CLIENT_CATALOG] & catalogs[SERVER_CATALOG]):
             errors.append(f"{CLIENT_CATALOG}: key {key!r} also exists in {SERVER_CATALOG}")
+        check_map_titles(catalogs, errors)
         source_checks(catalogs, errors)
         try:
             for lookup in screen_lookups(screen_config):

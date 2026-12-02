@@ -111,72 +111,6 @@ bool send_client_npc_configs(CGame& game, int client_h)
 	return true;
 }
 
-bool send_client_map_configs(CGame& game, int client_h)
-{
-	if (game.m_client_list[client_h] == 0) {
-		return false;
-	}
-
-	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
-	constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
-	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
-
-	int totalMaps = 0;
-	for (int i = 0; i < MaxMaps; i++) {
-		if (game.m_map_list[i] != 0 && game.m_map_list[i]->m_display_name[0] != '\0') totalMaps++;
-	}
-
-	int mapsSent = 0;
-	int packetIndex = 0;
-
-	do
-	{
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketMapConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::MapConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalMaps = static_cast<uint16_t>(totalMaps);
-		pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-		auto* entries = reinterpret_cast<hb::net::PacketMapConfigEntry*>(G_cData50000 + headerSize);
-
-		uint16_t entriesInPacket = 0;
-		int skipped = 0;
-
-		for (int i = 0; i < MaxMaps && entriesInPacket < maxEntriesPerPacket; i++) {
-			if (game.m_map_list[i] == 0 || game.m_map_list[i]->m_display_name[0] == '\0') continue;
-			if (skipped < mapsSent) { skipped++; continue; }
-
-			auto& entry = entries[entriesInPacket];
-			std::memset(&entry, 0, sizeof(entry));
-			std::snprintf(entry.map_name, sizeof(entry.map_name), "%s", game.m_map_list[i]->m_name);
-			std::snprintf(entry.display_name, sizeof(entry.display_name), "%s", game.m_map_list[i]->m_display_name);
-			entriesInPacket++;
-		}
-
-		pktHeader->mapCount = entriesInPacket;
-		size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-		int ret = game.m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send map configs: Client({}) Packet({})", client_h, packetIndex);
-			game.delete_client(client_h, true, true);
-			return false;
-		}
-
-		mapsSent += entriesInPacket;
-		packetIndex++;
-	} while (mapsSent < totalMaps);
-
-	return true;
-}
-
 void build_magic_manual_index(CGame& game)
 {
 	game.m_magic_to_manual_item.clear();
@@ -595,75 +529,22 @@ void compute_config_hashes(CGame& game)
 		game.m_config_hash[3] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}
 
-	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
-
-		std::vector<uint8_t> allData;
-		int totalMaps = 0;
-		for (int i = 0; i < MaxMaps; i++) {
-			if (game.m_map_list[i] != 0 && game.m_map_list[i]->m_display_name[0] != '\0') totalMaps++;
-		}
-
-		int mapsSent = 0;
-		int packetIndex = 0;
-		do
-		{
-			char buf[hb::shared::limits::ConfigPageSize]{};
-			auto* pktHeader = reinterpret_cast<hb::net::PacketMapConfigHeader*>(buf);
-			pktHeader->header.msg_id = MsgId::MapConfigContents;
-			pktHeader->header.msg_type = MsgType::Confirm;
-			pktHeader->totalMaps = static_cast<uint16_t>(totalMaps);
-			pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-			auto* entries = reinterpret_cast<hb::net::PacketMapConfigEntry*>(buf + headerSize);
-			uint16_t entriesInPacket = 0;
-			int skipped = 0;
-
-			for (int i = 0; i < MaxMaps && entriesInPacket < maxEntriesPerPacket; i++) {
-				if (game.m_map_list[i] == 0 || game.m_map_list[i]->m_display_name[0] == '\0') continue;
-				if (skipped < mapsSent) { skipped++; continue; }
-
-				auto& entry = entries[entriesInPacket];
-				std::memset(&entry, 0, sizeof(entry));
-				std::snprintf(entry.map_name, sizeof(entry.map_name), "%s", game.m_map_list[i]->m_name);
-				std::snprintf(entry.display_name, sizeof(entry.display_name), "%s", game.m_map_list[i]->m_display_name);
-				entriesInPacket++;
-			}
-
-			pktHeader->mapCount = entriesInPacket;
-			size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-			uint16_t len = static_cast<uint16_t>(packetSize);
-			const uint8_t* lenBytes = reinterpret_cast<const uint8_t*>(&len);
-			allData.push_back(lenBytes[0]);
-			allData.push_back(lenBytes[1]);
-			allData.insert(allData.end(), reinterpret_cast<uint8_t*>(buf), reinterpret_cast<uint8_t*>(buf) + packetSize);
-
-			mapsSent += entriesInPacket;
-			packetIndex++;
-		} while (mapsSent < totalMaps);
-		game.m_config_hash[4] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
-	}
-
 	compute_balance_hash(game);
 	compute_color_palette_hash(game);
 	compute_attribute_types_hash(game);
-	game.m_config_hash[8] = hash_config_packets(build_recipe_config_packets(game));
-	game.m_config_hash[9] = hash_config_packets(build_localization_config_packets(game));
+	game.m_config_hash[7] = hash_config_packets(build_recipe_config_packets(game));
+	game.m_config_hash[8] = hash_config_packets(build_localization_config_packets(game));
 
 	hb::logger::log("Config hashes computed:");
 	hb::logger::log("- Items: {}", game.m_config_hash[0]);
 	hb::logger::log("- Magic: {}", game.m_config_hash[1]);
 	hb::logger::log("- Skills: {}", game.m_config_hash[2]);
 	hb::logger::log("- Npcs: {}", game.m_config_hash[3]);
-	hb::logger::log("- Maps: {}", game.m_config_hash[4]);
-	hb::logger::log("- Balance: {}", game.m_config_hash[5]);
-	hb::logger::log("- ColorPalette: {}", game.m_config_hash[6]);
-	hb::logger::log("- AttributeTypes: {}", game.m_config_hash[7]);
-	hb::logger::log("- Recipes: {}", game.m_config_hash[8]);
-	hb::logger::log("- Localization: {}", game.m_config_hash[9]);
+	hb::logger::log("- Balance: {}", game.m_config_hash[4]);
+	hb::logger::log("- ColorPalette: {}", game.m_config_hash[5]);
+	hb::logger::log("- AttributeTypes: {}", game.m_config_hash[6]);
+	hb::logger::log("- Recipes: {}", game.m_config_hash[7]);
+	hb::logger::log("- Localization: {}", game.m_config_hash[8]);
 }
 
 /// <summary>Adds one packet to the bytes a config set is hashed over, as the client's cache holds it: a 2-byte length, then the packet.</summary>
@@ -681,7 +562,7 @@ void compute_balance_hash(CGame& game)
 	auto serialized = game.m_formula_engine.serialize();
 	if (serialized.empty())
 	{
-		game.m_config_hash[5].clear();
+		game.m_config_hash[4].clear();
 	}
 	else
 	{
@@ -694,7 +575,7 @@ void compute_balance_hash(CGame& game)
 
 		std::vector<uint8_t> cached;
 		append_cached_packet(cached, packet.data(), packet.size());
-		game.m_config_hash[5] = hb::shared::util::sha256(cached.data(), cached.size());
+		game.m_config_hash[4] = hb::shared::util::sha256(cached.data(), cached.size());
 	}
 }
 
@@ -766,7 +647,7 @@ void compute_color_palette_hash(CGame& game)
 		packetIndex++;
 	} while (colorsSent < totalColors);
 
-	game.m_config_hash[6] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
+	game.m_config_hash[5] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 }
 
 bool send_client_color_palette(CGame& game, int client_h)
@@ -920,7 +801,7 @@ void compute_attribute_types_hash(CGame& game)
 		append_cached_packet(allData, buf, packetSize);
 	}
 
-	game.m_config_hash[7] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
+	game.m_config_hash[6] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 }
 
 bool send_client_attribute_types(CGame& game, int client_h)

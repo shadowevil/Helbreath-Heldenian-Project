@@ -83,7 +83,7 @@ namespace NetworkMessageHandlers {
 		const std::string_view txt = hb::client::read_fixed_text(pkt->map_name);
 
 		std::string msgBuf;
-		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, hb::client::map_names::get_official_map(game, txt).name);
+		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, hb::client::map_names::get_display_title(txt));
 		hb::client::set_top_msg(game, msgBuf.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
@@ -291,7 +291,7 @@ namespace NetworkMessageHandlers {
 	void init_data_response_handler(CGame* game, char* packet_data, uint32_t msg_size)
 	{
 		short pivot_x = 0, pivot_y = 0;
-		std::string text, prev_location;
+		std::string prev_location;
 
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
 		if (!pkt) return;
@@ -353,9 +353,7 @@ namespace NetworkMessageHandlers {
 
 		game->m_player->m_is_gm_mode = game->m_player->m_playerStatus.gm_mode;
 		game->m_map_name = hb::client::read_fixed_text(pkt->map_name);
-		const hb::client::map_names::official_map official_map = hb::client::map_names::get_official_map(game, game->m_map_name);
-		game->m_map_index = official_map.index;
-		game->m_map_message = official_map.name;
+		game->m_map_index = hb::client::map_names::get_picture_index(game->m_map_name);
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_GuideMap>(DialogBoxId::GuideMap)->load_map(game->m_map_name);
 		if (game->m_map_index < 0)
 		{
@@ -452,8 +450,6 @@ namespace NetworkMessageHandlers {
 
 		game->m_Camera.snap_to((game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
 		read_map_data(game, pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor, map_data_size);
-		text = std::format(INITDATA_RESPONSE_HANDLER1, game->m_map_message);
-		event_list_manager::get().add_event(text.c_str(), 10);
 
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_x = 150;
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_y = 130;
@@ -469,7 +465,9 @@ namespace NetworkMessageHandlers {
 
 		// Screen_OnGame is already active — clear the waiting overlay when all data is ready
 		game->m_init_data_ready = true;
-		if (game->m_configs_ready) {
+		if (game->m_configs_ready)
+		{
+			hb::client::map_names::show_current_map(*game);
 			GameModeManager::clear_overlay();
 		}
 

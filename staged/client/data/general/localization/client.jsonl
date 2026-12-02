@@ -873,3 +873,33 @@
 {"key": "ui.cityhall.reward.offer_intro", "enUS": "The prize gold for your"}
 {"key": "ui.cityhall.teleport.confirm", "enUS": "Would you like to teleport?"}
 {"key": "ui.cityhall.teleport.dungeon_level_two", "enUS": "Teleporting to dungeon level 2."}
+{"key": "ui.account.password_rule", "enUS": "Use 8 to 10 letters, digits, symbols or spaces."}
+{"key": "ui.change_password.error.confirmation_mismatch", "enUS": "Password confirmation does not match."}
+{"key": "ui.change_password.error.current_password_required", "enUS": "Please enter your current password."}
+{"key": "ui.change_password.error.no_account", "enUS": "No account loaded."}
+{"key": "ui.change_password.error.password_unchanged", "enUS": "New password must be different from current."}
+{"key": "ui.connect.wait_init.elapsed.one", "enUS": "Waiting for response... {count}sec"}
+{"key": "ui.connect.wait_init.elapsed.other", "enUS": "Waiting for response... {count}sec"}
+{"key": "ui.create_account.confirm", "enUS": "Confirm"}
+{"key": "ui.create_account.email", "enUS": "Email"}
+{"key": "ui.create_account.error.account_invalid.line_1", "enUS": "The account has special characters."}
+{"key": "ui.create_account.error.account_invalid.line_2", "enUS": "Use 1 to 10 letters and numbers."}
+{"key": "ui.create_account.error.account_required", "enUS": "Please insert the account name."}
+{"key": "ui.create_account.error.confirm_required", "enUS": "Please confirm the password."}
+{"key": "ui.create_account.error.email_required", "enUS": "Please enter the E-Mail address."}
+{"key": "ui.create_account.error.password_invalid", "enUS": "The password cannot be used."}
+{"key": "ui.create_account.error.password_mismatch.line_1", "enUS": "Password and pass-confirm missmatch."}
+{"key": "ui.create_account.error.password_mismatch.line_2", "enUS": "Please enter your password and pass-"}
+{"key": "ui.create_account.error.password_mismatch.line_3", "enUS": "confirm to be the same."}
+{"key": "ui.create_account.error.password_required", "enUS": "Please insert the password."}
+{"key": "ui.create_account.help.account.line_1", "enUS": "Enter your account ID."}
+{"key": "ui.create_account.help.account.line_2", "enUS": "( Only letters and numbers )"}
+{"key": "ui.create_account.help.cancel", "enUS": "Back to main menu."}
+{"key": "ui.create_account.help.clear", "enUS": "Clear all."}
+{"key": "ui.create_account.help.confirm", "enUS": "Confirm the password."}
+{"key": "ui.create_account.help.create", "enUS": "Create an account with your input."}
+{"key": "ui.create_account.help.email.line_1", "enUS": "Enter your E-mail address."}
+{"key": "ui.create_account.help.email.line_2", "enUS": "You should enter a correct E-mail address"}
+{"key": "ui.create_account.help.email.line_3", "enUS": "to confirm the account owner."}
+{"key": "ui.create_account.help.password", "enUS": "Enter your account password."}
+{"key": "notice.map.arrival", "enUS": "This is {map_name}."}

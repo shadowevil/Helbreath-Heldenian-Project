@@ -5,6 +5,7 @@
 #include "dialog_box_tester_menu.h"
 #include "game.h"
 #include "global_def.h"
+#include "map_names.h"
 #include "sprite_id.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
@@ -160,10 +161,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 				m_game->m_Renderer->draw_rect_filled(list_x, row_y, list_w, map_row_height - 1, hb::shared::render::Color(90, 75, 45, 180));
 			int y = row_y + (map_row_height - 15) / 2;
 			auto color = (idx == hovered) ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
-			std::string_view label = hb::client::read_fixed_text(m_maps[idx].name);
-			auto it = m_game->m_map_display_names.find(std::string(label));
-			if (it != m_game->m_map_display_names.end() && !it->second.empty())
-				label = it->second;
+			const std::string label = hb::client::map_names::get_full_display_title(hb::client::read_fixed_text(m_maps[idx].name));
 			put_aligned_string(list_x, list_x + list_w, y, label, color);
 		}
 	}

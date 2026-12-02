@@ -651,7 +651,6 @@ namespace hb::server::db
 				t.integer("energy_sphere_auto_creation").defaults("0");
 				t.integer("pk_mode").defaults("0");
 				t.integer("attack_enabled").defaults("1");
-				t.text("display_name").defaults("''");
 				model.add_table(t.take());
 			}
 

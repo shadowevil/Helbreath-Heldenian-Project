@@ -16,7 +16,6 @@
 #include <string>
 #include <string_view>
 #include <format>
-#include <unordered_map>
 
 #include <functional>
 #ifdef DEF_CLAUDE_TESTING
@@ -313,7 +312,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::string m_mc_name;
 	std::string m_map_name;
 	std::string m_map_message;
-	std::unordered_map<std::string, std::string> m_map_display_names;
 	char m_map_index;
 	char m_cur_focus, m_max_focus;
 	char m_arrow_pressed;
@@ -345,7 +343,7 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	hb::client::config_progress m_config_progress;   // what has arrived of each config set since the login
 
 	enum class ConfigRetryLevel : uint8_t { None = 0, CacheTried = 1, ServerRequested = 2, Failed = 3 };
-	ConfigRetryLevel m_config_retry[5]{};  // indexed by ConfigCacheType (Items=0, Magic=1, Skills=2, Npcs=3, Maps=4)
+	ConfigRetryLevel m_config_retry[4]{};  // indexed by ConfigCacheType (Items=0, Magic=1, Skills=2, Npcs=3)
 	uint32_t m_config_request_time = 0;
 	static constexpr uint32_t CONFIG_REQUEST_TIMEOUT_MS = 10000;
 

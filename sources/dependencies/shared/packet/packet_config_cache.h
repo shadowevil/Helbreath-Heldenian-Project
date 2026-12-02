@@ -19,7 +19,6 @@ namespace net {
 		char magic_config_hash[65];
 		char skill_config_hash[65];
 		char npc_config_hash[65];
-		char map_config_hash[65];
 		char balance_config_hash[65];
 		char color_palette_config_hash[65];
 		char attribute_type_config_hash[65];
@@ -35,7 +34,6 @@ namespace net {
 		uint8_t magic_cache_valid;
 		uint8_t skill_cache_valid;
 		uint8_t npc_cache_valid;
-		uint8_t map_cache_valid;
 		uint8_t balance_cache_valid;
 		uint8_t color_palette_cache_valid;
 		uint8_t attribute_type_cache_valid;
@@ -49,7 +47,6 @@ namespace net {
 		uint8_t reload_magic;
 		uint8_t reload_skills;
 		uint8_t reload_npcs;
-		uint8_t reload_maps;
 		uint8_t reload_balance;
 		uint8_t reload_color_palette;
 		uint8_t reload_attribute_types;
@@ -73,7 +70,6 @@ namespace net {
 		uint8_t request_magic;
 		uint8_t request_skills;
 		uint8_t request_npcs;
-		uint8_t request_maps;
 		uint8_t request_balance;
 		uint8_t request_color_palette;
 		uint8_t request_attribute_types;
@@ -119,23 +115,12 @@ namespace net {
 		uint16_t text_size;
 	};
 
-	struct HB_PACKED PacketMapConfigHeader {
-		PacketHeader header;
-		uint16_t mapCount;
-		uint16_t totalMaps;
-		uint16_t packetIndex;
-	};
-
-	struct HB_PACKED PacketMapConfigEntry {
-		char map_name[hb::shared::limits::MapNameLen];
-		char display_name[hb::shared::limits::MapDisplayNameLen];
-	};
 	HB_PACK_END
 
-	static_assert(sizeof(PacketRequestInitDataHashes) == 656, "PacketRequestInitDataHashes wire size changed");
-	static_assert(sizeof(PacketResponseConfigCacheStatus) == sizeof(PacketHeader) + 10, "PacketResponseConfigCacheStatus wire size changed");
-	static_assert(sizeof(PacketNotifyConfigReload) == sizeof(PacketHeader) + 10, "PacketNotifyConfigReload wire size changed");
-	static_assert(sizeof(PacketRequestConfigData) == sizeof(PacketHeader) + 10, "PacketRequestConfigData wire size changed");
+	static_assert(sizeof(PacketRequestInitDataHashes) == 591, "PacketRequestInitDataHashes wire size changed");
+	static_assert(sizeof(PacketResponseConfigCacheStatus) == sizeof(PacketHeader) + 9, "PacketResponseConfigCacheStatus wire size changed");
+	static_assert(sizeof(PacketNotifyConfigReload) == sizeof(PacketHeader) + 9, "PacketNotifyConfigReload wire size changed");
+	static_assert(sizeof(PacketRequestConfigData) == sizeof(PacketHeader) + 9, "PacketRequestConfigData wire size changed");
 	static_assert(sizeof(PacketRecipeConfigHeader) == sizeof(PacketHeader) + 6, "PacketRecipeConfigHeader wire size changed");
 	static_assert(sizeof(PacketRecipeConfigEntry) == 87, "PacketRecipeConfigEntry wire size changed");
 	static_assert(sizeof(PacketLocalizationConfigHeader) == sizeof(PacketHeader) + 6, "PacketLocalizationConfigHeader wire size changed");

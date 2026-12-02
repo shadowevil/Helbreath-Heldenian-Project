@@ -185,7 +185,6 @@ namespace NetworkMessageHandlers {
 			hb::client::write_fixed_text(req.magic_config_hash, cache.get_hash(ConfigCacheType::Magic));
 			hb::client::write_fixed_text(req.skill_config_hash, cache.get_hash(ConfigCacheType::Skills));
 			hb::client::write_fixed_text(req.npc_config_hash, cache.get_hash(ConfigCacheType::Npcs));
-			hb::client::write_fixed_text(req.map_config_hash, cache.get_hash(ConfigCacheType::Maps));
 			hb::client::write_fixed_text(req.balance_config_hash, cache.get_hash(ConfigCacheType::BalanceConfig));
 			hb::client::write_fixed_text(req.color_palette_config_hash, cache.get_hash(ConfigCacheType::ColorPalette));
 			hb::client::write_fixed_text(req.attribute_type_config_hash, cache.get_hash(ConfigCacheType::AttributeTypes));

@@ -121,7 +121,7 @@ void DialogBox_Quest::draw_place(short sX, short sY, short size_x)
 		put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 	}
 	else {
-		txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_official_map(m_game, m_game->on_game()->m_quest.target_name).name);
+		txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_display_title(m_game->on_game()->m_quest.target_name));
 		put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 
 		if (m_game->on_game()->m_quest.x != 0) {

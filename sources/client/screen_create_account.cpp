@@ -8,7 +8,7 @@
 #include "asio_socket.h"
 #include "credential_rules.h"
 #include "misc.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "overlay_log_res_msg.h"
@@ -62,8 +62,6 @@ constexpr hb::shared::render::Color title_fill{240, 228, 204};
 constexpr hb::shared::render::Color title_glow{10, 6, 4};
 constexpr hb::shared::render::Color help_color{255, 181, 0};
 constexpr float field_darken = 0.55f;
-
-constexpr std::string_view title_text = "New Account";
 
 // The glow's look at 1x (a 5 px square dilate, a 2.5 px blur, 85% opaque); baked at the window's resolution
 constexpr int glow_dilate_px = 2;
@@ -144,7 +142,7 @@ void Screen_CreateAccount::on_initialize()
             auto* tb = m_controls.find_as<cc::textbox>(id);
             if (tb && !tb->is_valid()) { all_valid = false; break; }
         }
-        draw_button(c, "Create", all_valid && c.is_highlighted());
+        draw_button(c, hb::client::tr("ui.button.create"), all_valid && c.is_highlighted());
     });
 
     auto* btn_clear = m_controls.add<cc::button>(BTN_CLEAR, cc::rect{0, 0, 1, 1});
@@ -158,14 +156,14 @@ void Screen_CreateAccount::on_initialize()
         m_controls.set_focus(TXT_ACCOUNT);
     });
     btn_clear->set_render_handler([draw_button](const cc::control& c) {
-        draw_button(c, "Clear", c.is_highlighted());
+        draw_button(c, hb::client::tr("ui.button.clear"), c.is_highlighted());
     });
 
     auto* btn_cancel = m_controls.add<cc::button>(BTN_CANCEL, cc::rect{0, 0, 1, 1});
     btn_cancel->set_on_click([this](int) { hb::client::change_game_mode(m_game, GameMode::MainMenu); });
     btn_cancel->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
     btn_cancel->set_render_handler([draw_button](const cc::control& c) {
-        draw_button(c, "Cancel", c.is_highlighted());
+        draw_button(c, hb::client::tr("ui.button.cancel"), c.is_highlighted());
     });
 
     m_controls.set_focus_order({TXT_ACCOUNT, TXT_PASSWORD, TXT_CONFIRM, TXT_EMAIL,
@@ -194,7 +192,7 @@ void Screen_CreateAccount::bake_title_glow()
     const float blur = glow_blur_px * scale;
     hb::shared::render::Color color = title_glow;
     color.a = static_cast<uint8_t>(glow_alpha * 255.0f);
-    m_title_glow.reset(text->bake_glow(title_text, run, color, dilate, blur));
+    m_title_glow.reset(text->bake_glow(hb::client::tr("ui.main_menu.new_account"), run, color, dilate, blur));
     if (!m_title_glow)
     {
         hb::logger::error("Create account title glow not rendered");
@@ -211,6 +209,7 @@ void Screen_CreateAccount::draw_title(const hb::client::panel_kit& kit, int cx, 
 {
     // "New Account" in the kit serif title with a soft dark glow behind it (user, 2026-11-25: variant D), the
     // wave flourishes either side as the kit's titles have
+    const auto& title_text = hb::client::tr("ui.main_menu.new_account");
     if (m_title_glow)
     {
         const hb::shared::text::ink_box ink = kit.drawn_ink("title_red", title_text, cx, cy, hb::client::text_anchor::middle);
@@ -329,7 +328,12 @@ void Screen_CreateAccount::on_render()
     // The form on the tablet: kit title, labels, inset fields and rule; the controls draw the text and buttons
     const hb::client::panel_kit& kit = m_game->get_panel_kit();
     draw_title(kit, m_form_x + form_w / 2, m_form_y + title_y);
-    static constexpr std::string_view labels[] = {"Account", "Password", "Confirm", "Email"};
+    const std::string_view labels[] = {
+        hb::client::tr("ui.login.account"),
+        hb::client::tr("ui.login.password"),
+        hb::client::tr("ui.create_account.confirm"),
+        hb::client::tr("ui.create_account.email"),
+    };
     for (int i = 0; i < 4; i++)
     {
         const int y = m_form_y + field_y + field_step * i;
@@ -351,20 +355,20 @@ void Screen_CreateAccount::on_render()
     switch (focused)
     {
     case TXT_ACCOUNT:
-        help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT1);
-        help(1, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT2);
+        help(0, hb::client::tr("ui.create_account.help.account.line_1"));
+        help(1, hb::client::tr("ui.create_account.help.account.line_2"));
         break;
     case TXT_PASSWORD:
-        help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT4);
-        help(1, new_password_rule_text);
+        help(0, hb::client::tr("ui.create_account.help.password"));
+        help(1, hb::client::tr("ui.account.password_rule"));
         break;
     case TXT_CONFIRM:
-        help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT8);
+        help(0, hb::client::tr("ui.create_account.help.confirm"));
         break;
     case TXT_EMAIL:
-        help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT21);
-        help(1, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT22);
-        help(2, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT23);
+        help(0, hb::client::tr("ui.create_account.help.email.line_1"));
+        help(1, hb::client::tr("ui.create_account.help.email.line_2"));
+        help(2, hb::client::tr("ui.create_account.help.email.line_3"));
         break;
     case BTN_CREATE:
     {
@@ -384,32 +388,32 @@ void Screen_CreateAccount::on_render()
 
         switch (flag)
         {
-        case 0: help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT33); break;
-        case 1: help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT35); break;
-        case 2: help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT38); break;
-        case 3: help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT42); break;
-        case 5: help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT50); break;
+        case 0: help(0, hb::client::tr("ui.create_account.help.create")); break;
+        case 1: help(0, hb::client::tr("ui.create_account.error.account_required")); break;
+        case 2: help(0, hb::client::tr("ui.create_account.error.password_required")); break;
+        case 3: help(0, hb::client::tr("ui.create_account.error.confirm_required")); break;
+        case 5: help(0, hb::client::tr("ui.create_account.error.email_required")); break;
         case 6:
-            help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT52);
-            help(1, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT53);
+            help(0, hb::client::tr("ui.create_account.error.account_invalid.line_1"));
+            help(1, hb::client::tr("ui.create_account.error.account_invalid.line_2"));
             break;
         case 7:
-            help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT56);
-            help(1, new_password_rule_text);
+            help(0, hb::client::tr("ui.create_account.error.password_invalid"));
+            help(1, hb::client::tr("ui.account.password_rule"));
             break;
         case 9:
-            help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT63);
-            help(1, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT64);
-            help(2, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT65);
+            help(0, hb::client::tr("ui.create_account.error.password_mismatch.line_1"));
+            help(1, hb::client::tr("ui.create_account.error.password_mismatch.line_2"));
+            help(2, hb::client::tr("ui.create_account.error.password_mismatch.line_3"));
             break;
         }
         break;
     }
     case BTN_CLEAR:
-        help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT80);
+        help(0, hb::client::tr("ui.create_account.help.clear"));
         break;
     case BTN_CANCEL:
-        help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT81);
+        help(0, hb::client::tr("ui.create_account.help.cancel"));
         break;
     }
 

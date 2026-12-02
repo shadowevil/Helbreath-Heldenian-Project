@@ -39,7 +39,6 @@ namespace MsgId
 		MagicConfigContents                     = 0x0FA314E0,
 		SkillConfigContents                     = 0x0FA314E1,
 		NpcConfigContents                       = 0x0FA314E4,
-		MapConfigContents                       = 0x0FA314E6,
 		BalanceConfigContents                   = 0x0FA314E7,
 		ColorPaletteConfigContents              = 0x0FA314E9,
 		AttributeTypeConfigContents             = 0x0FA314EA,

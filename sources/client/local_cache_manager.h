@@ -6,17 +6,16 @@
 
 enum class ConfigCacheType : uint8_t
 {
-	Items         = 0,
-	Magic         = 1,
-	Skills        = 2,
-	Npcs          = 3,
-	Maps          = 4,
-	BalanceConfig  = 5,
-	ColorPalette   = 6,
-	AttributeTypes = 7,
-	Recipes        = 8,
-	Localization   = 9,
-	COUNT          = 10
+	Items          = 0,
+	Magic          = 1,
+	Skills         = 2,
+	Npcs           = 3,
+	BalanceConfig  = 4,
+	ColorPalette   = 5,
+	AttributeTypes = 6,
+	Recipes        = 7,
+	Localization   = 8,
+	COUNT          = 9
 };
 
 class LocalCacheManager

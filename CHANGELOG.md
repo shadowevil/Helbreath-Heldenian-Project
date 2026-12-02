@@ -821,3 +821,5 @@ Localized formatted client text with named values and singular and plural cooldo
 Localized item transaction notices using cached templates and structured item references so names retain affixes and upgrades. City Hall menus and confirmations now use the client localization catalog.
 
 The test client launcher now supports an explicit scratch working directory and backs up settings from that directory.
+
+Map titles now come from the server localization cache, including arrival notices and tester destinations. Localized the account creation screen, password and delete confirmations, and connection wait text.

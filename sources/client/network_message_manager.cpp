@@ -519,9 +519,6 @@ namespace NetworkMessageHandlers
 		case MsgId::NpcConfigContents:
 			hb::client::config_page_handler(game, ConfigCacheType::Npcs, data, msg_size);
 			break;
-		case MsgId::MapConfigContents:
-			hb::client::config_page_handler(game, ConfigCacheType::Maps, data, msg_size);
-			break;
 		case MsgId::BalanceConfigContents:
 			hb::client::config_page_handler(game, ConfigCacheType::BalanceConfig, data, msg_size);
 			break;

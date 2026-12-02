@@ -84,7 +84,6 @@ static void handle_request_config_data(CGame& game, int client_h, char* data, si
 	if (reqPkt->request_magic)   game.m_magic_manager->send_client_magic_configs(client_h);
 	if (reqPkt->request_skills)  game.m_skill_manager->send_client_skill_configs(client_h);
 	if (reqPkt->request_npcs)    hb::server::config_distribution::send_client_npc_configs(game, client_h);
-	if (reqPkt->request_maps)    hb::server::config_distribution::send_client_map_configs(game, client_h);
 	if (reqPkt->request_balance) hb::server::config_distribution::send_client_balance_config(game, client_h);
 	if (reqPkt->request_color_palette) hb::server::config_distribution::send_client_color_palette(game, client_h);
 	if (reqPkt->request_attribute_types) hb::server::config_distribution::send_client_attribute_types(game, client_h);

@@ -68,7 +68,7 @@ bool load_map_base_settings(hb::server::db::content_source& db, std::string_view
 		" max_fish, max_mineral, fixed_day_mode, recall_impossible,"
 		" apocalypse_map, apocalypse_mob_gen_type, citizen_limit, is_fight_zone,"
 		" heldenian_map, heldenian_mode_map, mob_event_amount, energy_sphere_auto_creation, pk_mode,"
-		" attack_enabled, display_name"
+		" attack_enabled"
 		" FROM maps WHERE map_name = ? COLLATE NOCASE;";
 
 	auto stmt = db.prepare(sql);
@@ -105,8 +105,7 @@ bool load_map_base_settings(hb::server::db::content_source& db, std::string_view
 		map->m_mob_event_amount = static_cast<short>(stmt->column_int(col++));
 		map->m_is_energy_sphere_auto_creation = stmt->column_int(col++) != 0;
 		col++; // pk_mode - read but no direct member
-		map->m_is_attack_enabled = stmt->column_int(col++) != 0;
-		copy_text(map->m_display_name, stmt->column_string(col++));
+		map->m_is_attack_enabled = stmt->column_int(col) != 0;
 		ok = true;
 	}
 

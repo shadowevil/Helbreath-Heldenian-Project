@@ -67,7 +67,7 @@ void DialogBox_Constructor::draw_main(short sX, short sY)
 	{
 		std::string locationBuf;
 		locationBuf = hb::client::tr("ui.crusade.constructor.construction_location",
-			{{"map_name", std::format("{}", hb::client::map_names::get_official_map(m_game, m_game->m_construct_map_name).name)},
+			{{"map_name", hb::client::map_names::get_display_title(m_game->m_construct_map_name)},
 			 {"x", std::format("{}", player().m_construct_loc_x)},
 			 {"y", std::format("{}", player().m_construct_loc_y)}});
 		put_crusade_status(sX, sY, 40, locationBuf);
