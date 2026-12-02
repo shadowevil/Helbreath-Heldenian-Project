@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-02T13:22:49Z",
-  "updated": "2026-12-02T17:07:08Z",
+  "updated": "2026-12-02T17:17:57Z",
   "links": {
     "commits": [],
     "files": [],
@@ -47,6 +47,11 @@
       "author": "client",
       "at": "2026-12-02T17:07:08Z",
       "body": "G5 S2 (world sprites into the batch) edited, not committed. SFMLSprite's plain draws (no shader, current target) now queue their quad through a new SFMLRenderer::draw_sprite instead of submit; batch runs also key on the texture's filtering when queued, which the flush puts back for the draw (so additive draws that smooth a sheet for one draw batch correctly); a sprite sheet's destruction now flushes quads queued from it (SFMLTexture::release). Skewed sprite shadows (m_shadow), AdditiveOffset (shader) draws and DrawToSurface still submit. New Debug bridge command weather_test {type 0-6}.\n\nMeasured, Debug 2560x1080, Elvine (241,109), one overlay read per scene, HEAD+weather_test vs new (ms / draws / tex sw):\n- Town: Objects 1.29/51/27 -> 1.01/27/24.\n- Effect burst (effect_test x60): Effects 5.16/186/34 -> 2.76/21/20; Lights 0.25/8/1 -> 0.17/3/1; Objects 1.18/50/27 -> 0.88/27/23.\n- Rain (weather_test 2): Weather 1.27/112/1 -> 0.35/1/0.\nTown pixel compare against HEAD (panel and FPS bar masked): differences only on a moving rabbit and its shadow, a moving white speck and the pulsing Tester label (two HEAD frames differ by more). Effects and rain random: visual check only, look the same. Windows Debug and Linux client builds succeed."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T17:17:57Z",
+      "body": "G5 S3 (shadows) edited, not committed. The loading worker now packs every object shadow mask onto shared pages (shelf packing, 2048 px, 1 px gap, page trimmed to use); the main thread makes each page's texture with its first image, keeping the HH-0620 split. Elvine: 124 shadows on 1 page, textures 14 -> 5 ms (measured, load log). Shadows keep their draw slots; no new pre-pass (the under-objects pass already runs first and now batches). Skewed sprite shadows (m_shadow) go through SFMLRenderer::draw_sprite, so they batch in their slot.\nMeasured, Debug 2560x1080, Elvine (241,109), two overlay reads per build, e7bc6854 vs new: Objects 0.79-0.83 ms / 25 draws / 23 tex sw -> 0.62-0.64 ms / 12 / 12.\nPixel compare (panel and FPS bar masked): differences only on a passer-by walking through and its shadow, and the pulsing Tester label; the player, its skewed shadow, tree and building shadows are identical. Windows Debug and Linux client builds succeed."
     }
   ],
   "goals": [
@@ -184,8 +189,8 @@
         {
           "id": "S3",
           "title": "Shadow masks on pages, drawn in a pre-pass",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-02T17:17:57Z",
           "done": null
         },
         {

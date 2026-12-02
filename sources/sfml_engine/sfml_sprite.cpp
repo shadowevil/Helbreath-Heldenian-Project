@@ -345,8 +345,9 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         states.transform = transform;
         states.blendMode = sf::BlendAlpha;
 
+        // In its slot, batched with its neighbours where the target allows (SFMLRenderer::draw_sprite)
         if (m_renderer)
-            m_renderer->submit(*target, sprite, &sprite.getTexture(), states);
+            m_renderer->draw_sprite(*target, sprite, states);
         else
             target->draw(sprite, states);
 
