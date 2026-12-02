@@ -122,3 +122,96 @@
 {"key": "ui.main_menu.log_in", "enUS": "Log In"}
 {"key": "ui.main_menu.new_account", "enUS": "New Account"}
 {"key": "ui.select_character.title", "enUS": "Character List"}
+{"key": "crusade.game_message.aresden_s_grand_magic_generator_was_activated_soon_the_magic", "enUS": "Aresden's Grand magic generator was activated. Soon the magic bombing starts. Evacuate!"}
+{"key": "crusade.game_message.soon_meteor_strike_bombing_will_start_evacuate", "enUS": "Soon Meteor Strike bombing will start. Evacuate!"}
+{"key": "crusade.game_message.it_s_about_the_elvine_s_magic_attack", "enUS": "It's about the Elvine's magic attack"}
+{"key": "crusade.game_message.aresden_s_damage_content", "enUS": "Aresden's damage content"}
+{"key": "crusade.game_message.quantity_of_building_destroyed", "enUS": "Quantity of building destroyed:"}
+{"key": "crusade.game_message.building_damaged", "enUS": "Building damaged:"}
+{"key": "crusade.game_message.quantity_of_death", "enUS": "Quantity of death:"}
+{"key": "crusade.game_message.it_s_about_the_aresden_s_magic_attack", "enUS": "It's about the Aresden's magic attack"}
+{"key": "crusade.game_message.elvine_s_damage_content", "enUS": "Elvine's damage content"}
+{"key": "crusade.game_message.the_battle_has_started_between_aresden_and_elvine", "enUS": "The battle has started between Aresden and Elvine!"}
+{"key": "crusade.game_message.aresden_s_grand_magic_generator_was_activated", "enUS": "Aresden's Grand Magic generator was activated."}
+{"key": "crusade.game_message.elvine_s_grand_magic_generator_was_activated", "enUS": "Elvine's Grand Magic generator was activated."}
+{"key": "crusade.game_message.limit_of_buildings_destroy_one_and_rebuild", "enUS": "Limit of buildings! Destroy one and rebuild."}
+{"key": "crusade.game_message.warfare_unit_recall_points", "enUS": "Warfare unit recall points"}
+{"key": "crusade.game_message.the_commander_didn_t_set_the_build_position_yet", "enUS": "The commander didn't set the build position yet."}
+{"key": "crusade.game_message.the_commander_didn_t_set_the_teleport_location_yet", "enUS": "The commander didn't set the teleport location yet."}
+{"key": "crusade.game_message.you_can_not_use_this_ability_indicated_on_the_map", "enUS": "You can not use this ability indicated on the map while the map is opened."}
+{"key": "crusade.game_message.meteor_strike", "enUS": "Meteor Strike"}
+{"key": "crusade.game_message.you_are_too_close_with_the_other_building_select_another", "enUS": "You are too close with the other building. Select another place."}
+{"key": "crusade.game_message.you_can_only_construct_the_building_near_the_mark_move", "enUS": "You can only construct the building near the mark. Move to a close place of the mark."}
+{"key": "crusade.game_message.construction_quantity_limit", "enUS": "Construction quantity limit"}
+{"key": "crusade.game_message.all_out_war_contribution", "enUS": "All out war contribution"}
+{"key": "crusade.game_message.congratulations_your_nation", "enUS": "Congratulations! Your nation"}
+{"key": "crusade.game_message.was_victory_in_the_battle", "enUS": "was victory in the battle!"}
+{"key": "crusade.game_message.as_a_victorious_citizen", "enUS": "As a victorious citizen"}
+{"key": "crusade.game_message.you_will_receive", "enUS": "You will receive"}
+{"key": "crusade.game_message.a_prize", "enUS": "a prize"}
+{"key": "crusade.game_message.experience_point_of_the_battle_contribution", "enUS": "Experience point of the battle contribution:"}
+{"key": "crusade.game_message.unfortunately_your_country", "enUS": "Unfortunately! Your country"}
+{"key": "crusade.game_message.have_lost_the_all_out_war", "enUS": "have lost the all out war."}
+{"key": "crusade.game_message.as_a_losser_citizen", "enUS": "As a losser citizen"}
+{"key": "crusade.game_message.the_prize_that_accomplishes", "enUS": "the prize that accomplishes"}
+{"key": "crusade.game_message.will_not_be_given", "enUS": "will not be given."}
+{"key": "crusade.game_message.i_hope_you_to_win", "enUS": "I hope you to win"}
+{"key": "crusade.game_message.in_the_next_battle", "enUS": "in the next battle"}
+{"key": "crusade.game_message.all_out_war_finished", "enUS": "All out war finished!"}
+{"key": "crusade.game_message.there_was_a_draw_in_the", "enUS": "There was a draw in the"}
+{"key": "crusade.game_message.battle", "enUS": "battle"}
+{"key": "crusade.game_message.aresden_was_victorious", "enUS": "Aresden was victorious"}
+{"key": "crusade.game_message.and_put_an_end_to_the_war", "enUS": "and put an end to the war"}
+{"key": "crusade.game_message.elvine_was_victorious", "enUS": "Elvine was victorious"}
+{"key": "crusade.game_message.congratulations", "enUS": "Congratulations!"}
+{"key": "crusade.game_message.unfortunately", "enUS": "Unfortunately,"}
+{"key": "crusade.game_message.the_battle_that_you_have_participated", "enUS": "The battle that you have participated"}
+{"key": "crusade.game_message.is_already_finished", "enUS": "is already finished"}
+{"key": "crusade.game_message.done", "enUS": "done"}
+{"key": "crusade.game_message.you_must_connect_after_finishing", "enUS": "You must connect after finishing"}
+{"key": "crusade.game_message.the_previous_and_before_starting", "enUS": "the previous and before starting"}
+{"key": "crusade.game_message.the_next_battle_so_you_can_receive", "enUS": "the next battle so you can receive"}
+{"key": "crusade.game_message.the_prize", "enUS": "the prize"}
+{"key": "crusade.game_message.the_elvine_aresden_war_have_finished", "enUS": "The Elvine-Aresden war have finished"}
+{"key": "crusade.game_message.buildings_left", "enUS": "Buildings left:"}
+{"key": "crusade.game_message.you_didn_t_damage_the_enemy_building", "enUS": "You didn't damage the enemy building"}
+{"key": "crusade.game_message.with_the_magic_attack_you_must_infiltrate", "enUS": "with the magic attack. You must infiltrate"}
+{"key": "crusade.game_message.to_the_enemy_country_and_destroy", "enUS": "to the enemy country and destroy"}
+{"key": "crusade.game_message.the_magic_shield_generator", "enUS": "the 'Magic shield generator'"}
+{"key": "crusade.game_message.you_have_destroyed_the_enemy_s_building", "enUS": "You have destroyed the enemy's building"}
+{"key": "crusade.game_message.if_you_destroy_all_buildings_you_have_the", "enUS": "if you destroy all buildings you have the"}
+{"key": "crusade.game_message.posibility_to_win_in_the_battle", "enUS": "posibility to win in the battle"}
+{"key": "crusade.game_message.you_damaged_the_enemy_s_building_with", "enUS": "You damaged the enemy's building with"}
+{"key": "crusade.game_message.the_magic_attack_if_you_continue", "enUS": "the magic attack. If you continue"}
+{"key": "crusade.game_message.the_enemy_s_building_will_be_destroyed", "enUS": "the enemy's building will be destroyed."}
+{"key": "crusade.game_message.the_enemy_s_magic_attack_didn_t_give", "enUS": "The enemy's magic attack didn't give"}
+{"key": "crusade.game_message.any_damage_in_our_forces_building", "enUS": "any damage in our forces building"}
+{"key": "crusade.game_message.if_you_want_to_stop_enemies_attack", "enUS": "If you want to stop enemies attack"}
+{"key": "crusade.game_message.you_must_destroy_enemy_s_mana_collectors", "enUS": "You must destroy enemy's Mana Collectors"}
+{"key": "crusade.game_message.in_the_middleland_near_the_magic_stone", "enUS": "in the middleland,"}
+{"key": "crusade.game_message.the_enemy_s_attack_have_destroyed", "enUS": "The enemy's attack have destroyed"}
+{"key": "crusade.game_message.our_forces_buildings", "enUS": "our forces buildings!"}
+{"key": "crusade.game_message.if_all_buildings", "enUS": "If all buildings"}
+{"key": "crusade.game_message.are_destroyed_you_will_fail_to_victory", "enUS": "are destroyed you will fail to victory"}
+{"key": "crusade.game_message.in_the_all_out_war_to_stop_their_attack", "enUS": "in the all out war. To stop their attack"}
+{"key": "crusade.game_message.you_must_destroy_the_mana_collector_situated", "enUS": "you must destroy the mana collector situated"}
+{"key": "crusade.game_message.in_the_middleland_near", "enUS": "in the middleland near"}
+{"key": "crusade.game_message.to_the_mana_stone", "enUS": "to the Mana Stone."}
+{"key": "crusade.game_message.our_buildings_were_damaged_by", "enUS": "Our buildings were damaged by"}
+{"key": "crusade.game_message.the_enemly_forces_if_all", "enUS": "the enemly forces! If all"}
+{"key": "crusade.game_message.buildings_are_destroyed", "enUS": "buildings are destroyed,"}
+{"key": "crusade.game_message.you_will_fail_to_victory", "enUS": "you will fail to victory."}
+{"key": "crusade.game_message.to_stop_enemy_s_attack_you", "enUS": "To stop enemy's attack you"}
+{"key": "crusade.game_message.must_destroy_the_enemy_s_mana", "enUS": "must destroy the enemy's mana"}
+{"key": "crusade.game_message.collector_near_the_mana_stone", "enUS": "collector near the mana stone"}
+{"key": "crusade.game_message.situated_in_the_middleland", "enUS": "situated in the middleland."}
+{"key": "crusade.game_message.elvine_s_grand_magic_generator_was_activated_soon_the_magic", "enUS": "Elvine's Grand magic generator was activated. Soon the magic bombing starts. Evacuate!"}
+{"key": "crusade.game_message.quest_has_started_you_can_see_quest_info_by_pressing", "enUS": "Quest has started. You can see quest info by pressing 'Quest' button in character menu."}
+{"key": "news.unavailable", "enUS": "No news is available."}
+{"key": "crusade.game_message.near_the_mana_stone", "enUS": "near the Mana Stone."}
+{"key": "ui.loading.label", "enUS": "Loading Data ..."}
+{"key": "ui.loading.error.title", "enUS": "ERROR"}
+{"key": "ui.loading.error.worker_start", "enUS": "Unable to start the loading thread: {detail}"}
+{"key": "ui.loading.error.game_art", "enUS": "Unable to load game art: {detail}"}
+{"key": "ui.loading.error.interface", "enUS": "Unable to load the interface kits ({files})"}
+{"key": "ui.loading.error.world_art", "enUS": "Unable to load the world art ({files})"}

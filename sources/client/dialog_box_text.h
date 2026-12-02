@@ -2,6 +2,8 @@
 
 #include "dialog_box.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 class DialogBox_Text : public IDialogBox
@@ -16,12 +18,16 @@ public:
 
 	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 
+	/// <summary>Stores the latest server news for the Help menu.</summary>
+	void set_news(std::string_view text);
+
 	char m_mode{};
 	short m_scroll_view{};
 
 private:
 	void draw_row(int x1, int x2, int y, std::string_view row);
 
+	std::optional<std::string> m_news;
 	wrapped_lines m_rows;   // m_msg_text_list as drawn
 
 	static constexpr ui_rect btn_close{155, 293, 73, 19};

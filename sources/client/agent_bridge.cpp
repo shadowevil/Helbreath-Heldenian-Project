@@ -5,6 +5,9 @@
 
 #include "game.h"
 #include "net_link.h"
+#include "net_messages.h"
+#include "network_message_manager.h"
+#include "fixed_text.h"
 #include "asset_library.h"
 #include "action/action_controller.h"
 #include "entity_updates.h"
@@ -38,6 +41,7 @@
 #include "dialog_box_manufacture.h"
 #include "packet/shared_packets.h"
 #include "packet/packet_entity.h"
+#include "packet/packet_notify.h"
 #include "packet_send_helpers.h"
 #include <algorithm>
 #include <array>
@@ -3491,6 +3495,44 @@ namespace hb::client
 		return index >= 0 && index < hb::shared::limits::MaxItems && game.m_player->m_item_list[index] != nullptr;
 	}
 
+	/// <summary>Runs the defending-town report through the normal incoming notification handler.</summary>
+	static void show_crusade_report_test(CGame& game, std::string_view action, nlohmann::json& result)
+	{
+		const CPlayer& player = *game.m_player;
+		const std::string_view map_name = player.m_aresden ? "aresden" : "elvine";
+		hb::net::PacketNotifyGrandMagicReport packet{};
+		packet.header.msg_id = hb::shared::net::MsgId::Notify;
+		packet.header.msg_type = hb::shared::net::Notify::grand_magic_result;
+		write_fixed_text(packet.map_name, map_name);
+		if (action == "crusade_report_destroyed")
+			packet.crashed_structures = 1;
+		if (action != "crusade_report_no_damage")
+			packet.structure_damage = 25;
+		packet.active_structures = 2;
+
+		auto& dialogs = game.on_game()->get_dialog_box_manager();
+		dialogs.disable_dialog_box(DialogBoxId::Text);
+		NetworkMessageManager incoming(&game);
+		incoming.process_message(packet.header.msg_id, reinterpret_cast<char*>(&packet), sizeof(packet));
+		result["map"] = map_name;
+		result["dialog_open"] = dialogs.is_enabled(DialogBoxId::Text);
+		result["lines"] = game.on_game()->m_msg_text_list;
+	}
+
+	/// <summary>Runs the Elvine warning through the normal incoming notification handler.</summary>
+	static void show_elvine_bombing_warning_test(CGame& game, nlohmann::json& result)
+	{
+		constexpr std::int16_t elvine_bombing_phase = 3;
+		hb::net::PacketNotifyMeteorStrikeComing packet{};
+		packet.header.msg_id = hb::shared::net::MsgId::Notify;
+		packet.header.msg_type = hb::shared::net::Notify::meteor_strike_coming;
+		packet.phase = elvine_bombing_phase;
+
+		NetworkMessageManager incoming(&game);
+		incoming.process_message(packet.header.msg_id, reinterpret_cast<char*>(&packet), sizeof(packet));
+		result["text"] = game.on_game()->m_top_msg;
+	}
+
 	/// <summary>Runs dialog_test (HH-0092): opens a dialog in a state a test character cannot reach, with made-up client-side values.
 	/// It sends nothing itself and changes nothing on the server. Close it with close_window, then restore.</summary>
 	/// <tags>dialog_test, crusade, manufacture</tags>
@@ -3501,6 +3543,8 @@ namespace hb::client
 	/// level_up {points, pending}: level-up with points to spend (hover a + to light it); pending adds strength.
 	/// crusade {role}: the soldier (1), constructor (2) or commander (3) dialog.
 	/// manufacture {progress, items}: a recipe as buildable, with items (inventory indices) in its slots.
+	/// crusade_report_no_damage, crusade_report_destroyed, crusade_report_damaged: show the signed-in
+	/// citizen's defending-town report. elvine_bombing_warning: show the Elvine top-screen warning.
 	/// restore: puts back the level-up points, pending strength and majestic points it changed.</remarks>
 	bool agent_bridge::run_dialog_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
@@ -3514,6 +3558,19 @@ namespace hb::client
 		CPlayer& player = *active_game.m_player;
 		const auto action = args.find("action");
 		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		if (name == "crusade_report_no_damage" || name == "crusade_report_destroyed" || name == "crusade_report_damaged")
+		{
+			if (!player.m_citizen)
+				error = "a Crusade defender report needs an Aresden or Elvine citizen";
+			else
+				show_crusade_report_test(active_game, name, result);
+			return true;
+		}
+		if (name == "elvine_bombing_warning")
+		{
+			show_elvine_bombing_warning_test(active_game, result);
+			return true;
+		}
 		const auto hold = [&]
 		{
 			if (!g_dialog_test_held.held)
@@ -3640,7 +3697,8 @@ namespace hb::client
 		}
 		else
 		{
-			error = "'action' must be \"item_upgrade\", \"majestic\", \"level_up\", \"crusade\", \"manufacture\" or \"restore\"";
+			error = "'action' must be item_upgrade, majestic, level_up, crusade, manufacture, restore, "
+				"crusade_report_no_damage, crusade_report_destroyed, crusade_report_damaged or elvine_bombing_warning";
 			return true;
 		}
 		result["lu_point"] = player.m_lu_point;

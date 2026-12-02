@@ -103,8 +103,8 @@
 			"sha256": "aa2bcb3b8a6022bccdbff0bc959c786455323756c8777e4774c9706925559f1c"
 		},
 		"localization/client.jsonl": {
-			"size": 23852,
-			"sha256": "5580229dd742c5d0991c1061d9167ed9b9a57c4b801dfcce1349960cb9909b43"
+			"size": 33558,
+			"sha256": "5655c0375fa46190e6aeedb1fe23acb1b8cd7cc803777d6a926d82df2807e540"
 		},
 		"master.json": {
 			"size": 272,

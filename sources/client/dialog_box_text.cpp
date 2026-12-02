@@ -3,6 +3,7 @@
 #include "game.h"
 #include "panel_kit.h"
 #include "dialog_text_content.h"
+#include "localization.h"
 #include "input.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -112,12 +113,22 @@ PressResult DialogBox_Text::on_press()
 	return PressResult::Normal;
 }
 
+void DialogBox_Text::set_news(std::string_view text)
+{
+	m_news.emplace(text);
+}
+
 bool DialogBox_Text::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	// A typed request replaces the contents of an open dialog (crusade start text over the login text); type 0 keeps it
 	if (is_enabled() && type == 0) return true;
 	switch (type) {
 	case 0:
+		m_mode = 0;
+		m_scroll_view = 0;
+		break;
+	case 1000:
+		hb::client::set_dialog_text(m_game, m_news ? *m_news : hb::client::tr("news.unavailable"));
 		m_mode = 0;
 		m_scroll_view = 0;
 		break;

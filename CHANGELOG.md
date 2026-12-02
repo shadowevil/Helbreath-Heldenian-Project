@@ -799,3 +799,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - **HH-0628:** with VSync on, the client no longer keeps a CPU core busy. After each present it sleeps until 3 ms before the refresh and lets glFinish wait out the rest, instead of letting the NVIDIA GL driver spin in the kernel for the whole wait. Measured (Release, 60 Hz, VSync on): world 98% to 22% of one core, main menu 18% to about 11%; the overlay's Flip stage now holds the wait. The monitor rate is re-read about once a second, so a window moved to another monitor paces at its rate. Linux links OpenGL for glFinish.
 
 Moved the offline game-art tools off the old loose sprites folder. Map rendering and previews now use staged asset atlases while preserving existing structure shadows.
+
+Moved Crusade, Help and loading-screen text into the client localization catalog. Server news opens without a loose text file, and the client deploy no longer copies the legacy contents and sprite folders.

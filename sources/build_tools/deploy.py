@@ -399,7 +399,8 @@ def collect_sources(target, config, platform, bin_root):
 		if not base.is_dir():
 			continue
 		for dirpath, dirnames, filenames in os.walk(base):
-			dirnames[:] = sorted(d for d in dirnames if not d.startswith(".git"))
+			excluded = {"contents", "sprites"} if target == "client" and not prefix and Path(dirpath) == base else set()
+			dirnames[:] = sorted(d for d in dirnames if not d.startswith(".git") and d.lower() not in excluded)
 			for name in sorted(filenames):
 				if name.startswith(".git"):
 					continue

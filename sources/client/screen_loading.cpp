@@ -16,6 +16,7 @@
 #include "sprite_load_interface.h"
 #include "effect_sprites.h"
 #include "load_timing.h"
+#include "localization.h"
 #include "loading_worker.h"
 #include "renderer_factory.h"
 #include "log.h"
@@ -30,7 +31,6 @@
 #include <system_error>
 #include <utility>
 
-constexpr std::string_view loading_label = "Loading Data ...";
 constexpr int label_pad = 2;  // transparent texture pixels around the baked label's ink
 /// <summary>Main-thread time per frame for the steps' main halves; a step that starts inside it may run past it.</summary>
 constexpr std::chrono::milliseconds apply_budget{6};
@@ -88,6 +88,7 @@ void Screen_Loading::on_initialize()
 		const hb::shared::text::text_run run{text->load_face("general/fonts/liberation_serif_regular.ttf"), label_pixel_size};
 		if (run.face > 0)
 		{
+			const auto& loading_label = hb::client::tr("ui.loading.label");
 			m_label_white.reset(text->bake_run(loading_label, run, label_white, label_pad));
 			m_label_gold.reset(text->bake_run(loading_label, run, label_gold, label_pad));
 		}
@@ -120,7 +121,7 @@ void Screen_Loading::on_initialize()
 	}
 	catch (const std::system_error& ex)
 	{
-		fail("worker start", std::string("Unable to start the loading thread: ") + ex.what());
+		fail("worker start", hb::client::tr("ui.loading.error.worker_start", {{"detail", ex.what()}}));
 	}
 }
 
@@ -166,7 +167,8 @@ void Screen_Loading::on_update()
 	{
 		// The worker stopped at the job that threw: the first one not completed
 		const std::size_t failed_step = m_worker->completed();
-		fail(failed_step < steps().size() ? steps()[failed_step].name : "worker", "Unable to load game art: " + *error);
+		fail(failed_step < steps().size() ? steps()[failed_step].name : "worker",
+			hb::client::tr("ui.loading.error.game_art", {{"detail", *error}}));
 		return;
 	}
 
@@ -196,7 +198,7 @@ void Screen_Loading::on_update()
 	}
 	catch (const std::exception& ex)
 	{
-		fail(table[m_step].name, std::string("Unable to load game art: ") + ex.what());
+		fail(table[m_step].name, hb::client::tr("ui.loading.error.game_art", {{"detail", ex.what()}}));
 		return;
 	}
 	m_apply_ms.push_back(hb::client::ms_since(update_start));
@@ -210,7 +212,7 @@ void Screen_Loading::fail(std::string_view step, const std::string& message)
 	hb::logger::error("Loading step {} failed: {}", step, message);
 	m_state = load_state::failed;
 	stop_loading();
-	hb::shared::render::Window::show_error("ERROR", message.c_str());
+	hb::shared::render::Window::show_error(hb::client::tr("ui.loading.error.title").c_str(), message.c_str());
 	hb::client::change_game_mode(m_game, GameMode::Null);
 }
 
@@ -297,7 +299,8 @@ bool Screen_Loading::apply_interface(clock::time_point)
 	clock::time_point started = clock::now();
 	if (!m_game->load_ui_kits())
 	{
-		fail("interface", "Unable to load the interface kits (general/config/panel_kit.json, user_interface.json)");
+		fail("interface", hb::client::tr("ui.loading.error.interface",
+			{{"files", "general/config/panel_kit.json, user_interface.json"}}));
 		return false;
 	}
 	const double kits_ms = hb::client::ms_since(started);
@@ -328,7 +331,8 @@ bool Screen_Loading::apply_world(clock::time_point)
 	// Ground tiles, rooms and objects from world.hba (tiles.json, rooms.json, objects.json); without them no map draws
 	if (!m_world_parsed)
 	{
-		fail("world", "Unable to load the world art (general/config/tiles.json, rooms.json, objects.json)");
+		fail("world", hb::client::tr("ui.loading.error.world_art",
+			{{"files", "general/config/tiles.json, rooms.json, objects.json"}}));
 		return false;
 	}
 	hb::client::world_art::get().install(*m_game, m_world);

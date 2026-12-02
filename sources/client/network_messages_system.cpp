@@ -24,7 +24,7 @@
 #include "net_link.h"
 #include "net_messages.h"
 #include <cstdlib>
-#include <fstream>
+#include "dialog_box_text.h"
 
 using namespace hb::shared::net;
 namespace NetworkMessageHandlers {
@@ -253,14 +253,10 @@ void noticement_handler(CGame* game, char* data, uint32_t msg_size)
 	case MsgType::Reject:
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseNoticementText>(data, msg_size);
 		if (!pkt) return;
-		{
-			std::ofstream file("contents/contents1000.txt");
-			if (!file) return;
-			// The text runs to its NUL or the message's end, whichever comes first.
-			file << hb::client::read_fixed_text({ pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text) });
-		}
-		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_x = 20;
-		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_y = 65;
+		auto* dialog = game->get_dialog_box_manager().get_dialog_as<DialogBox_Text>(DialogBoxId::Text);
+		dialog->set_news(hb::client::read_fixed_text({ pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text) }));
+		dialog->m_x = 20;
+		dialog->m_y = 65;
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
 		break;
 	}
