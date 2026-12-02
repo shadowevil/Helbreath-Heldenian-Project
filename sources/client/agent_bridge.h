@@ -232,6 +232,7 @@ namespace hb::client
 		bool run_motion_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_entity_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_effect_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_weather_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_send_packet(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 
 		/// <summary>World helpers: a tile's centre, the tile under a point, and the entities on a loaded map cell.</summary>

@@ -963,7 +963,13 @@ void SFMLRenderer::flush_ui_batch()
         count_draw(run.texture);
         if (run.text)
             ++m_draw_stats.text_draws;
+        // Queued textures are never const objects (sheets, pages, render textures); only their sampling is touched here
+        auto* const refiltered = run.texture && run.texture->isSmooth() != run.smooth ? const_cast<sf::Texture*>(run.texture) : nullptr;
+        if (refiltered)
+            refiltered->setSmooth(run.smooth);
         m_ui_batch.target->draw(run.vertices.data(), run.vertices.size(), run.primitive, states);
+        if (refiltered)
+            refiltered->setSmooth(!run.smooth);
         run.vertices.clear();
         run.pieces.clear();
     }
@@ -989,7 +995,7 @@ bool SFMLRenderer::overlaps(const ui_run& run, const sf::FloatRect& rect)
     return shares_area(run.bounds) && std::any_of(run.pieces.begin(), run.pieces.end(), shares_area);
 }
 
-SFMLRenderer::ui_run& SFMLRenderer::ui_run_for(const sf::Texture* texture, const sf::BlendMode& blend,
+SFMLRenderer::ui_run& SFMLRenderer::ui_run_for(const sf::Texture* texture, bool smooth, const sf::BlendMode& blend,
                                                sf::PrimitiveType primitive, const sf::FloatRect& piece)
 {
     // Back from the newest run: the first with these states that nothing after it overlaps
@@ -997,7 +1003,7 @@ SFMLRenderer::ui_run& SFMLRenderer::ui_run_for(const sf::Texture* texture, const
     for (std::size_t i = m_ui_batch.run_count; i > oldest; i--)
     {
         ui_run& run = m_ui_batch.runs[i - 1];
-        if (run.texture == texture && run.blend == blend && run.primitive == primitive)
+        if (run.texture == texture && run.smooth == smooth && run.blend == blend && run.primitive == primitive)
             return run;
         if (overlaps(run, piece))
             break;
@@ -1006,6 +1012,7 @@ SFMLRenderer::ui_run& SFMLRenderer::ui_run_for(const sf::Texture* texture, const
         m_ui_batch.runs.emplace_back();
     ui_run& made = m_ui_batch.runs[m_ui_batch.run_count++];
     made.texture = texture;
+    made.smooth = smooth;
     made.blend = blend;
     made.primitive = primitive;
     made.text = false;
@@ -1818,6 +1825,32 @@ void SFMLRenderer::queue_triangles(sf::RenderTarget& target, const sf::Vertex* v
     queue_vertices(target, vertices, count, sf::PrimitiveType::Triangles, states, text);
 }
 
+void SFMLRenderer::draw_sprite(sf::RenderTarget& target, const sf::Sprite& sprite, sf::RenderStates states)
+{
+    if (&target != m_target || states.shader)
+    {
+        submit(target, sprite, &sprite.getTexture(), states);
+        return;
+    }
+    // sf::Sprite's strip: local corners at the rect's absolute size, texture coordinates over the rect (a negative size mirrors)
+    const sf::FloatRect rect(sprite.getTextureRect());
+    const sf::Vector2f size(std::abs(rect.size.x), std::abs(rect.size.y));
+    const float left = rect.position.x;
+    const float top = rect.position.y;
+    const float right = left + rect.size.x;
+    const float bottom = top + rect.size.y;
+    const sf::Color color = sprite.getColor();
+    const sf::Vertex top_left{{0.0f, 0.0f}, color, {left, top}};
+    const sf::Vertex bottom_left{{0.0f, size.y}, color, {left, bottom}};
+    const sf::Vertex top_right{{size.x, 0.0f}, color, {right, top}};
+    const sf::Vertex bottom_right{size, color, {right, bottom}};
+    // The strip's two triangles, sharing its bottom-left to top-right diagonal
+    const sf::Vertex triangles[6] = {top_left, bottom_left, top_right, top_right, bottom_left, bottom_right};
+    states.transform *= sprite.getTransform();
+    states.texture = &sprite.getTexture();
+    queue_triangles(target, triangles, 6, states);
+}
+
 void SFMLRenderer::queue_vertices(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count,
                                   sf::PrimitiveType type, const sf::RenderStates& states, bool text)
 {
@@ -1854,7 +1887,7 @@ void SFMLRenderer::queue_vertices(sf::RenderTarget& target, const sf::Vertex* ve
     }
 
     const sf::FloatRect piece(low, high - low);
-    ui_run& run = ui_run_for(states.texture, states.blendMode, type, piece);
+    ui_run& run = ui_run_for(states.texture, states.texture && states.texture->isSmooth(), states.blendMode, type, piece);
     run.text = run.text || text;
     run.vertices.insert(run.vertices.end(), m_ui_placed.begin(), m_ui_placed.end());
     if (run.pieces.empty())

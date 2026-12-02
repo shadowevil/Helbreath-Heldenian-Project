@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-02T13:22:49Z",
-  "updated": "2026-12-02T16:24:36Z",
+  "updated": "2026-12-02T17:07:08Z",
   "links": {
     "commits": [],
     "files": [],
@@ -42,6 +42,11 @@
       "author": "client",
       "at": "2026-12-02T16:24:36Z",
       "body": "G5 step 4 (lightning, Helbreath-SDL method): draw_thunder_effect now builds a midpoint-displaced channel (5 splits, wander 18, roughness 0.62, seeded from the call's arguments) and draws it as additive quads of a 16 px soft strip, blue glow pass then white core, through a new IRenderer::draw_texture_quad that queues into the UI batch. New Debug bridge command effect_test spawns an effect by type. Live check: LIGHTNING_BOLT (151) captured with a jagged white core, blue glow and the strand sprite (.claude/scratch/editor/hh0618/bolt/). Before look not capturable (old exe gone). Windows build verified. Draw count during a bolt unverified (derived: 64 quads per channel, one texture and blend, so one batched run)."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T17:07:08Z",
+      "body": "G5 S2 (world sprites into the batch) edited, not committed. SFMLSprite's plain draws (no shader, current target) now queue their quad through a new SFMLRenderer::draw_sprite instead of submit; batch runs also key on the texture's filtering when queued, which the flush puts back for the draw (so additive draws that smooth a sheet for one draw batch correctly); a sprite sheet's destruction now flushes quads queued from it (SFMLTexture::release). Skewed sprite shadows (m_shadow), AdditiveOffset (shader) draws and DrawToSurface still submit. New Debug bridge command weather_test {type 0-6}.\n\nMeasured, Debug 2560x1080, Elvine (241,109), one overlay read per scene, HEAD+weather_test vs new (ms / draws / tex sw):\n- Town: Objects 1.29/51/27 -> 1.01/27/24.\n- Effect burst (effect_test x60): Effects 5.16/186/34 -> 2.76/21/20; Lights 0.25/8/1 -> 0.17/3/1; Objects 1.18/50/27 -> 0.88/27/23.\n- Rain (weather_test 2): Weather 1.27/112/1 -> 0.35/1/0.\nTown pixel compare against HEAD (panel and FPS bar masked): differences only on a moving rabbit and its shadow, a moving white speck and the pulsing Tester label (two HEAD frames differ by more). Effects and rain random: visual check only, look the same. Windows Debug and Linux client builds succeed."
     }
   ],
   "goals": [
@@ -172,8 +177,8 @@
         {
           "id": "S2",
           "title": "World sprites through a vertex queue (weather, effects, lights, items)",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-02T17:04:50Z",
           "done": null
         },
         {

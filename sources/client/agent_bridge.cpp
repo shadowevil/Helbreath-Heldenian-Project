@@ -24,6 +24,7 @@
 #include "dialog_box_manager.h"
 #include "audio_manager.h"
 #include "teleport_manager.h"
+#include "weather_manager.h"
 #include "cursor_target.h"
 #include "action_id.h"
 #include "game/action/action_def.h"
@@ -232,6 +233,7 @@ namespace hb::client
 		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
 		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame x y radius"},
 		{"effect_test", &agent_bridge::run_effect_test, "type sx sy dx dy frame"},
+		{"weather_test", &agent_bridge::run_weather_test, "type"},
 		{"send_packet", &agent_bridge::run_send_packet, "sub_type payload x y dir v1 v2 v3 v4 text msg_id msg_type hex"},
 	};
 
@@ -4157,6 +4159,24 @@ namespace hb::client
 		result["type"] = type;
 		result["from"] = {sx, sy};
 		result["to"] = {dx, dy};
+		return true;
+	}
+
+	/// <summary>Starts client weather of a type (1-3 rain, 4-6 snow) or stops it (0), as the server's weather notice
+	/// would, so weather draws can be measured without waiting for the server to change it.</summary>
+	bool agent_bridge::run_weather_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		if (!active_game.m_player)
+		{
+			error = "not in game";
+			return true;
+		}
+		int type = 0;
+		if (!read_int(args, "type", true, 0, 6, type, error))
+			return true;
+		weather_manager::get().set_weather(type != 0, static_cast<char>(type));
+		result["type"] = type;
+		result["active"] = weather_manager::get().is_active();
 		return true;
 	}
 }

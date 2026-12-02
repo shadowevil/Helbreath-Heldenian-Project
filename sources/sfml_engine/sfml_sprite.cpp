@@ -64,7 +64,7 @@ public:
         if (!m_active)
         {
             if (m_renderer)
-                m_renderer->submit(target, sprite, &sprite.getTexture(), states);
+                m_renderer->draw_sprite(target, sprite, states);
             else
                 target.draw(sprite, states);
             return;

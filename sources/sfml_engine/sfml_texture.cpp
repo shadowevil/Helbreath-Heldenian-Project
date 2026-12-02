@@ -169,10 +169,15 @@ void SFMLTexture::set_release_hook(std::function<void(const sf::Texture&)> hook)
     release_hook() = std::move(hook);
 }
 
-SFMLTexture::~SFMLTexture()
+void SFMLTexture::release(const sf::Texture& texture)
 {
     if (release_hook())
-        release_hook()(get_display_texture());
+        release_hook()(texture);
+}
+
+SFMLTexture::~SFMLTexture()
+{
+    release(get_display_texture());
 }
 
 bool SFMLTexture::write_pixels(int x, int y, int w, int h, const std::uint8_t* rgba)

@@ -10,6 +10,7 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Shader.hpp>
+#include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Vertex.hpp>
 #include <cstddef>
 #include <vector>
@@ -93,12 +94,18 @@ public:
     /// <summary>Adds triangles (count a multiple of 3) to the UI batch in order, their positions moved through
     /// states.transform; the batch runs on while target, texture and blend stay the same (see draw_texture_region).</summary>
     /// <tags>ui batch, triangles, text glyphs</tags>
-    /// <remarks>Runs key on texture, blend and primitive only: a draw with a shader, a stencil or pixel texture
-    /// coordinates cannot share them and is submitted on its own. The caller must flush (flush_ui_batch) before it
+    /// <remarks>Runs key on texture (and its filtering when queued), blend and primitive only: a draw with a shader, a
+    /// stencil or pixel texture coordinates cannot share them and is submitted on its own. The caller must flush (flush_ui_batch) before it
     /// changes the pixels the queued vertices read, such as re-laying a glyph page. text: the triangles are text glyphs,
     /// so the draws of their runs also count as text draws (draw_stats::text_draws).</remarks>
     void queue_triangles(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count, const sf::RenderStates& states,
                          bool text = false);
+    /// <summary>Draws an sf::Sprite (HH-0618 world batch): queued into the batch as the two triangles of its strip when it
+    /// goes to the current target with no shader, else submitted on its own.</summary>
+    /// <tags>world batch, sprite, draw calls</tags>
+    /// <remarks>Another target (a texture surface, SFMLSprite::DrawToSurface) is displayed and read right after without a
+    /// flush, so it draws at once. The queued corners go through the same CPU transform SFML gives a 4-vertex draw.</remarks>
+    void draw_sprite(sf::RenderTarget& target, const sf::Sprite& sprite, sf::RenderStates states);
     /// <summary>Drops whatever is queued without drawing it: for an owner of textures the batch may read that is going
     /// away when its target may be gone too (the text renderer's destructor, SetRenderWindow).</summary>
     void discard_ui_batch();
@@ -418,6 +425,7 @@ private:
         sf::BlendMode blend = sf::BlendAlpha;
         sf::PrimitiveType primitive = sf::PrimitiveType::Triangles;   // or Lines
         bool text = false;                  // it holds text glyphs (queue_triangles)
+        bool smooth = false;                // the texture's filtering when queued, put back for the draw (a sprite smooths its sheet for one draw)
         std::vector<sf::Vertex> vertices;
         std::vector<sf::FloatRect> pieces;  // the bounds of each queued piece, in target view units
         sf::FloatRect bounds;               // all of them
@@ -442,7 +450,7 @@ private:
                         const sf::RenderStates& states, bool text = false);
     /// <summary>The run a piece with these states and bounds joins: an earlier one when nothing after it overlaps, else a
     /// new run at the end.</summary>
-    ui_run& ui_run_for(const sf::Texture* texture, const sf::BlendMode& blend, sf::PrimitiveType primitive,
+    ui_run& ui_run_for(const sf::Texture* texture, bool smooth, const sf::BlendMode& blend, sf::PrimitiveType primitive,
                        const sf::FloatRect& piece);
     /// <summary>True when any piece of the run shares area with rect (edges that only touch do not).</summary>
     static bool overlaps(const ui_run& run, const sf::FloatRect& rect);

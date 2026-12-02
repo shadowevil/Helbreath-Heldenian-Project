@@ -52,6 +52,8 @@ std::unique_ptr<sfml_sheet> sfml_sheet::create(sf::Image image, int art_scale, s
 
 sfml_sheet::~sfml_sheet()
 {
+	// Sprite quads still queued from the sheet draw before its texture goes
+	SFMLTexture::release(m_texture);
 	s_resident_gpu_bytes -= m_gpu_bytes;
 	s_resident_cpu_bytes -= m_cpu_bytes;
 }

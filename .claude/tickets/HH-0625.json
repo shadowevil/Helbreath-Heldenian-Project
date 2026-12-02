@@ -1,0 +1,24 @@
+{
+  "id": "HH-0625",
+  "summary": "Lightning: port Helbreath-SDL's leader/surge phases, forks, per-spell settings and storm flash 1:1",
+  "status": "wont_do",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T17:09:41Z",
+  "updated": "2026-12-02T17:09:49Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0618"
+    ]
+  },
+  "body": "HH-0618 step 4 (a19706b4) ported Helbreath-SDL's lightning look (midpoint-displaced channel, core 2 px, glow 11 px, glow colour 90,90,220 at 45%, additive soft strips, white-hot core at 1.5x width) but not its behaviour. Missing, compared with C:\\Users\\ShadowEvil\\source\\Helbreath-SDL\\Helbreath\\src\\client (read-only reference) as of 2026-12-02:\n- the leader and surge phases: a dim leader at leader_alpha 0.5, then the surge runs down the channel over the spell's surge_seconds (spell_player.cpp ~960-970, bolt_geometry.h for_each_bolt_quad lit_fraction);\n- forks branching off the main channel with fewer splits and less wander (spell_player.cpp ~1003-1021);\n- per-spell settings from data: splits, wander, roughness, surge timing (spell_player.cpp ~321);\n- the thunderstorm flash ageing bloom, dim, shrink (weather.cpp ~295).\nOurs: fixed 5 splits (32 segments), fully lit from the first frame, the original game's thin side strands instead of forks.\n\nUser, 2026-12-02, asked whether the drawing is 1:1 with SDL's version, then: \"Yes please\" (to porting it as its own ticket after shadows).\n\n**Done when:** our lightning spells and thunderstorm strikes follow SDL's phases, forks and per-spell settings 1:1 (the data in our own format), still drawn through the UI batch; captured side by side with SDL's behaviour; both platforms build; live-checked in one client launch (d-144, d-145).\n\nSource: user, 2026-12-02; comparison of weather_manager.cpp with SDL bolt_geometry.h and spell_player.cpp.\n\nNot doing, 2026-12-02. User: \"Actually nvm\" / \"Its good the way it is\". The ported look from a19706b4 stays as is.\n"
+}

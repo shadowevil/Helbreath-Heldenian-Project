@@ -77,6 +77,10 @@ public:
     /// batch). One hook; an empty function clears it.</summary>
     /// <tags>texture lifetime, ui batch, release hook</tags>
     static void set_release_hook(std::function<void(const sf::Texture&)> hook);
+    /// <summary>Runs the release hook for texture as it goes: an SFMLTexture's own, or a bare sf::Texture the batch can
+    /// also read (a sprite sheet's, hb::shared::sprite::sfml_sheet).</summary>
+    /// <tags>texture lifetime, ui batch, release hook</tags>
+    static void release(const sf::Texture& texture);
 
 private:
     sf::Texture m_texture;
