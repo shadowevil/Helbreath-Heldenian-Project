@@ -1,4 +1,5 @@
 #include "game.h"
+#include "asset_library.h"
 #include "game_mode_manager.h"
 #include "net_link.h"
 #include "network_message_manager.h"
@@ -131,6 +132,17 @@ bool CGame::on_initialize()
 	hb::logger::initialize("logs");
 	hb::logger::log("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
 
+	try
+	{
+		hb::client::asset_library::get().open("data");
+	}
+	catch (const std::exception& e)
+	{
+		hb::logger::error("asset archives not opened: {}", e.what());
+		hb::shared::render::Window::show_error("ERROR", ("The asset archives cannot be opened: " + std::string(e.what())).c_str());
+		return false;
+	}
+
 	auto* window = get_window();
 	window->set_title(std::format("Helbreath {}", hb::shared::version::version_string(hb::shared::version::component::client)).c_str());
 
@@ -214,8 +226,12 @@ bool CGame::on_start()
 		return false;
 	}
 
-	// The text renderer loads the bundled font (hb::shared::text::bundled_font_path) itself;
-	// without it no text can render, so refuse to start.
+	// Every font is read from the asset archives; setting the byte source loads the bundled font
+	// (hb::shared::text::bundled_font_path). Without it no text can render, so refuse to start.
+	if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
+	{
+		text->set_byte_source([](std::string_view path) { return hb::client::asset_library::get().read_shared(path); });
+	}
 	if (!hb::shared::text::GetTextRenderer() || !hb::shared::text::GetTextRenderer()->IsFontLoaded())
 	{
 		hb::logger::error("Unable to load default font {}", hb::shared::text::bundled_font_path);

@@ -1,5 +1,6 @@
 ﻿#include "map_data.h"
 #include "floating_text_manager.h"
+#include "asset_library.h"
 #include "client_items.h"
 #include "aura_renderer.h"
 #include "owner_type.h"
@@ -176,7 +177,7 @@ CMapData::CMapData(class CGame* game)
 	std::fill(std::begin(m_object_id_cache_loc_y), std::end(m_object_id_cache_loc_y), 0);
 	m_dynamic_object_frame_time = m_frame_time = GameClock::get_time_ms();
 
-	hb::client::animation::library::get().load("data/general/config/animations.json");   // HH-0140: the NPC frame table and PlayerAnim live in this data
+	hb::client::animation::library::get().load(hb::client::asset_library::get().read_text("general/config/animations.json"));   // HH-0140: the NPC frame table and PlayerAnim live in this data
 }
 
 void CMapData::init()

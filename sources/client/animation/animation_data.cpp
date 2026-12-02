@@ -8,7 +8,6 @@
 #include "owner_type.h"
 
 #include <algorithm>
-#include <fstream>
 #include <memory>
 #include <string_view>
 
@@ -314,22 +313,14 @@ const clip& library::find(int owner_type, int action) const
 	return playing < 0 ? none : m_clips[owner_type][playing];
 }
 
-bool library::load(const std::string& path)
+bool library::load(std::string_view json_text)
 {
-	std::ifstream file(path);
-	if (!file.is_open())
-	{
-		hb::logger::error("animations: cannot open {}; entities keep the clips they had (built-in 3.82 tables before the "
-			"first load)", path);
-		return false;
-	}
-
 	auto next = std::make_unique<clip_table>();
 	auto builtin = std::make_unique<clip_table>();
 	fill_builtin_clips(*builtin);
 	try
 	{
-		const json root = json::parse(file);
+		const json root = json::parse(json_text);
 		const json& kinds = root.at("kinds");
 
 		// The default kind first, for every NPC owner type; then the built-in player clips, so data without a player
@@ -374,8 +365,8 @@ bool library::load(const std::string& path)
 	}
 	catch (const json::exception& e)
 	{
-		hb::logger::error("animations: {} is malformed ({}); entities keep the clips they had (built-in 3.82 tables "
-			"before the first load)", path, e.what());
+		hb::logger::error("animations: animations.json is malformed ({}); entities keep the clips they had (built-in 3.82 "
+			"tables before the first load)", e.what());
 		return false;
 	}
 

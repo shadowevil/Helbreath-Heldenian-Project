@@ -31,6 +31,7 @@ public:
     explicit SFMLTextRenderer(SFMLRenderer* renderer);
     ~SFMLTextRenderer() override = default;
 
+    void set_byte_source(byte_source source) override;
     bool LoadFontFromFile(const char* fontPath) override;
 
     void SetFontSize(int size) override;
@@ -89,6 +90,7 @@ private:
         std::string path;
         bool smooth = true;
         std::unique_ptr<sf::Font> font;
+        std::shared_ptr<const std::vector<std::uint8_t>> bytes;   // the font file, which font reads from for its life
         int bold = -1;   // its bold's face id, or -1
     };
 
@@ -110,6 +112,7 @@ private:
         std::string path;
         int pixel_size = 16;
         std::unique_ptr<sf::Font> font;   // scaled draws, nearest sampled
+        std::shared_ptr<const std::vector<std::uint8_t>> bytes;   // the font file, which font reads from for its life
         sf::Texture atlas;                // 1:1 masks: white, alpha 0 or 255
         std::array<pixel_glyph, pixel_glyph_count> glyphs;
     };
@@ -197,6 +200,12 @@ private:
     static sf::FloatRect smooth_ink(const glyph_style& style, const sf::String& text, const smooth_glyphs& glyphs);
     /// <summary>The file a loaded font came from.</summary>
     const std::string& path_of(const sf::Font& font) const;
+    /// <summary>The bytes a loaded font reads from.</summary>
+    const std::shared_ptr<const std::vector<std::uint8_t>>& bytes_of(const sf::Font& font) const;
+    /// <summary>Opens font from the byte source's bytes at path and returns them (keep them as long as font lives), or nullptr when
+    /// the file is absent or not a font.</summary>
+    /// <remarks>Throws std::runtime_error when no byte source is set.</remarks>
+    std::shared_ptr<const std::vector<std::uint8_t>> open_font(sf::Font& font, std::string_view path) const;
     /// <summary>A text's ink from its origin, in its style's px.</summary>
     sf::FloatRect run_ink(const glyph_style& style, const sf::String& text) const;
     /// <summary>A style's glyphs, the semi-bold's copy in their coverage, their alpha through the strong curve.</summary>
@@ -266,6 +275,8 @@ private:
     SFMLRenderer* m_renderer;     // Not owned
     sf::Font m_font;             // Owned font (client-loaded or default)
     std::string m_font_path;
+    std::shared_ptr<const std::vector<std::uint8_t>> m_font_bytes;   // the bytes m_font reads from
+    byte_source m_byte_source;
     int m_bold = -1;             // its bold's face id, or -1
     bool m_fontLoaded;
     unsigned int m_font_size;     // Default SFML character size (GDI-adjusted)

@@ -58,7 +58,7 @@ class item_sprite_manager
 public:
 	static item_sprite_manager& get();
 
-	bool load(const std::string& json_path);
+	bool load(std::string_view json_text);
 	const item_sprite_entry* find(int16_t display_id) const;
 	bool has(int16_t display_id) const;
 	size_t count() const { return m_entries.size(); }

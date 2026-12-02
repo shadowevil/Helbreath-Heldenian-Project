@@ -59,7 +59,7 @@ public:
 	void stop_sound(sound_type type, int index);
 	void stop_all_sounds();
 
-	/// <summary>Streams data/general/music/&lt;trackName&gt;.wav on a loop, replacing the current track; does nothing for the track already playing or while music is disabled.</summary>
+	/// <summary>Plays general/music/&lt;trackName&gt;.wav from the asset archive on a loop, replacing the current track; does nothing for the track already playing or while music is disabled.</summary>
 	/// <tags>music</tags>
 	void play_music(const char* trackName);
 	void stop_music();
@@ -158,7 +158,9 @@ private:
 	std::array<active_sound, AUDIO_MAX_ACTIVE_SOUNDS> m_active_sounds;
 	uint32_t m_sound_order = 0;
 
-	// Background music sound (still uses resource manager - single file, streamed)
+	// Background music: the track's bytes, the decoder reading them, and the sound playing the decoder (released in that order)
+	std::shared_ptr<const std::vector<uint8_t>> m_bgm_bytes;
+	ma_decoder m_bgm_decoder;
 	ma_sound m_bgm_sound;
 	bool m_bgm_loaded = false;
 

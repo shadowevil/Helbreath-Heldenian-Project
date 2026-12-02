@@ -1,6 +1,6 @@
 // animation_data.h: animation clips per entity kind, one schema for players and NPCs (HH-0140, d-042).
 //
-// The clips are presentation data, loaded from data/general/config/animations.json (source: staged/client/), so they can
+// The clips are presentation data, loaded from general/config/animations.json (source: staged/client/), so they can
 // be tuned without a code change. Gameplay timing stays in the shared action table (game/action/action_def.h); the
 // player clips start out equal to it.
 //
@@ -88,12 +88,12 @@ class library
 public:
 	static library& get();
 
-	/// <summary>Reads the file and replaces every clip. On a missing or malformed file it logs an error,
+	/// <summary>Parses animations.json text and replaces every clip. On malformed text it logs an error,
 	/// keeps the clips it had (before the first load: the built-in clips, players from the shared
 	/// action table and NPCs from the old NPC table) and returns false.</summary>
 	/// <tags>animations.json, clip library</tags>
 	/// <remarks>May be called again to reload.</remarks>
-	bool load(const std::string& path);
+	bool load(std::string_view json_text);
 
 	/// <summary>The action whose clip plays for an owner type's action: the action itself, or stop for a
 	/// player action with no clip (an empty cell or an id out of range); -1 for an owner type or

@@ -1,4 +1,6 @@
 #include "audio_manager.h"
+#include "asset_library.h"
+#include "log.h"
 #include "resolution_config.h"
 #include "game.h"
 #include "screen_on_game.h"
@@ -457,15 +459,28 @@ void audio_manager::play_music(const char* trackName)
 	if (!m_music_enabled)
 		return;
 
-	std::string filename = std::string("data/general/music/") + trackName + ".wav";
-
-	// Streamed from disk: music files are large
-	ma_uint32 flags = MA_SOUND_FLAG_STREAM;
-	ma_result result = ma_sound_init_from_file(&m_engine, filename.c_str(), flags, NULL, NULL, &m_bgm_sound);
-
-	if (result != MA_SUCCESS)
+	const std::string entry = std::string("general/music/") + trackName + ".wav";
+	try
 	{
-		m_bgm_loaded = false;
+		m_bgm_bytes = std::make_shared<const std::vector<uint8_t>>(hb::client::asset_library::get().read(entry));
+	}
+	catch (const std::exception& e)
+	{
+		hb::logger::error("music not read: {}", e.what());
+		return;
+	}
+
+	if (ma_decoder_init_memory(m_bgm_bytes->data(), m_bgm_bytes->size(), nullptr, &m_bgm_decoder) != MA_SUCCESS)
+	{
+		hb::logger::error("music not decoded: {}", entry);
+		m_bgm_bytes.reset();
+		return;
+	}
+
+	if (ma_sound_init_from_data_source(&m_engine, &m_bgm_decoder, 0, nullptr, &m_bgm_sound) != MA_SUCCESS)
+	{
+		ma_decoder_uninit(&m_bgm_decoder);
+		m_bgm_bytes.reset();
 		return;
 	}
 
@@ -484,6 +499,8 @@ void audio_manager::stop_music()
 	{
 		ma_sound_stop(&m_bgm_sound);
 		ma_sound_uninit(&m_bgm_sound);
+		ma_decoder_uninit(&m_bgm_decoder);
+		m_bgm_bytes.reset();
 		m_bgm_loaded = false;
 	}
 	m_current_music_track.clear();

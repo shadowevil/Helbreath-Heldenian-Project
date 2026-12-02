@@ -4,7 +4,6 @@
 #include "log.h"
 
 #include <string_view>
-#include <fstream>
 
 using json = nlohmann::json;
 
@@ -27,19 +26,12 @@ item_sprite_manager& item_sprite_manager::get()
 	return instance;
 }
 
-bool item_sprite_manager::load(const std::string& json_path)
+bool item_sprite_manager::load(std::string_view json_text)
 {
-	std::ifstream file(json_path);
-	if (!file.is_open())
-	{
-		hb::logger::warn("ItemSpriteMetadata: failed to open {}", json_path);
-		return false;
-	}
-
 	json root;
 	try
 	{
-		root = json::parse(file);
+		root = json::parse(json_text);
 	}
 	catch (const json::parse_error& e)
 	{
@@ -100,7 +92,7 @@ bool item_sprite_manager::load(const std::string& json_path)
 		m_entries[entry.id] = std::move(entry);
 	}
 
-	hb::logger::log("ItemSpriteMetadata: loaded {} entries from {}", m_entries.size(), json_path);
+	hb::logger::log("ItemSpriteMetadata: loaded {} entries", m_entries.size());
 	return true;
 }
 

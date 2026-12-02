@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,7 +37,31 @@ SFMLTextRenderer::SFMLTextRenderer(SFMLRenderer* renderer)
     , m_fontLoaded(false)
     , m_font_size(12)  // Default size to match GDI rendering
 {
+}
+
+void SFMLTextRenderer::set_byte_source(byte_source source)
+{
+    m_byte_source = std::move(source);
     LoadDefaultFont();
+}
+
+std::shared_ptr<const std::vector<std::uint8_t>> SFMLTextRenderer::open_font(sf::Font& font, std::string_view path) const
+{
+    if (!m_byte_source)
+        throw std::runtime_error("text renderer: no byte source set, cannot load font " + std::string(path));
+    std::shared_ptr<const std::vector<std::uint8_t>> bytes;
+    try
+    {
+        bytes = m_byte_source(path);
+    }
+    catch (const std::exception& e)
+    {
+        hb::logger::error("Font {} not read: {}", path, e.what());
+        return nullptr;
+    }
+    if (!bytes || !font.openFromMemory(bytes->data(), bytes->size()))
+        return nullptr;
+    return bytes;
 }
 
 bool SFMLTextRenderer::LoadDefaultFont()
@@ -49,8 +74,9 @@ bool SFMLTextRenderer::LoadFontFromFile(const char* fontPath)
     if (!fontPath)
         return false;
 
-    if (m_font.openFromFile(fontPath))
+    if (auto bytes = open_font(m_font, fontPath))
     {
+        m_font_bytes = std::move(bytes);
         m_font.setSmooth(true);
         m_font_path = fontPath;
         m_bold = load_bold(fontPath);
@@ -338,6 +364,12 @@ const std::string& SFMLTextRenderer::path_of(const sf::Font& font) const
     return loaded != m_faces.end() ? loaded->path : m_font_path;
 }
 
+const std::shared_ptr<const std::vector<std::uint8_t>>& SFMLTextRenderer::bytes_of(const sf::Font& font) const
+{
+    const auto loaded = std::ranges::find_if(m_faces, [&font](const auto& f) { return f.font.get() == &font; });
+    return loaded != m_faces.end() ? loaded->bytes : m_font_bytes;
+}
+
 const SFMLTextRenderer::smooth_glyphs* SFMLTextRenderer::smooth_glyphs_of(const glyph_style& style, const sf::String& text) const
 {
     smooth_face& face = m_smooth_faces[{style.font, style.smooth}];
@@ -358,9 +390,10 @@ const SFMLTextRenderer::smooth_glyphs* SFMLTextRenderer::smooth_glyphs_of(const 
     if (now < face.retry)
         return nullptr;
 
+    const auto font_bytes = bytes_of(*style.font);
     sf::Font font;
     sf::Image page;
-    bool read = font.openFromFile(path_of(*style.font));
+    bool read = font_bytes && font.openFromMemory(font_bytes->data(), font_bytes->size());
     if (read)
     {
         for (const char32_t letter : wanted)
@@ -768,11 +801,12 @@ int SFMLTextRenderer::load_face(const char* path, bool smooth)
             return static_cast<int>(i) + 1;
     }
     auto font = std::make_unique<sf::Font>();
-    if (!font->openFromFile(path))
+    auto bytes = open_font(*font, path);
+    if (!bytes)
         return -1;
     font->setSmooth(smooth);
     const int bold = load_bold(path);
-    m_faces.push_back({path, smooth, std::move(font), bold});
+    m_faces.push_back({path, smooth, std::move(font), std::move(bytes), bold});
     return static_cast<int>(m_faces.size());
 }
 
@@ -1139,14 +1173,15 @@ int SFMLTextRenderer::load_pixel_face(const char* path, int pixel_size)
     pf->path = path;
     pf->pixel_size = pixel_size;
     pf->font = std::make_unique<sf::Font>();
-    if (!pf->font->openFromFile(path))
+    pf->bytes = open_font(*pf->font, path);
+    if (!pf->bytes)
         return -1;
     // Scaled glyphs are drawn texel for output pixel on a snapped origin, so nearest loses nothing
     pf->font->setSmooth(false);
 
     // The large raster comes from a font of its own, so its glyph page is freed once the masks are taken
     sf::Font large;
-    if (!large.openFromFile(path))
+    if (!large.openFromMemory(pf->bytes->data(), pf->bytes->size()))
         return -1;
     const unsigned int large_size = static_cast<unsigned int>(pixel_size * pixel_oversample);
     std::array<sf::Glyph, pixel_glyph_count> large_glyphs;

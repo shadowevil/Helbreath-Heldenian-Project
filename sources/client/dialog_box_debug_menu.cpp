@@ -3,6 +3,8 @@
 #ifdef DEF_CLAUDE_TESTING
 #include "game.h"
 #include "client_npc_config.h"
+#include "asset_library.h"
+#include "log.h"
 #include "dialog_box_manager.h"
 #include "global_def.h"
 #include "audio_manager.h"
@@ -209,7 +211,15 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 	m_rows.add_label(page, "Clips");
 	m_rows.add_button(page, ctl_x, hb::client::regular_button, "Reload")->set_on_click([this, &view](int)
 	{
-		const bool loaded = tune::library::get().load("data/general/config/animations.json");
+		bool loaded = false;
+		try
+		{
+			loaded = tune::library::get().load(hb::client::asset_library::get().read_text("general/config/animations.json"));
+		}
+		catch (const std::exception& e)
+		{
+			hb::logger::error("animations reload: {}", e.what());
+		}
 		view.restart();
 		m_tune_reload = loaded ? "Loaded" : "Failed (see the log)";
 	});

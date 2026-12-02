@@ -345,6 +345,7 @@
     <ClInclude Include="tile_spr.h" />
     <ClInclude Include="config_manager.h" />
     <ClInclude Include="local_cache_manager.h" />
+    <ClInclude Include="asset_library.h" />
     <ClInclude Include="audio_manager.h" />
     <ClInclude Include="chat_command_manager.h" />
     <ClInclude Include="combat_system.h" />
@@ -620,6 +621,7 @@
     <ClCompile Include="map_names.cpp" />
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="..\dependencies\shared\render\application.cpp" />
+    <ClCompile Include="asset_library.cpp" />
     <ClCompile Include="audio_manager.cpp" />
     <ClCompile Include="chat_command_manager.cpp" />
     <ClCompile Include="combat_system.cpp" />

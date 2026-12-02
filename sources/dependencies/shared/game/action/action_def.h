@@ -4,7 +4,7 @@
 //
 // This table is GAMEPLAY timing: the durations the client and server agree on. Client sprite
 // presentation is separate: the client's animation clips (client/animation/, loaded from
-// data/general/config/animations.json, HH-0140) start out equal to these rows and use them as the built-in
+// general/config/animations.json, HH-0140) start out equal to these rows and use them as the built-in
 // player clips, but tuning the clips never touches this table.
 //
 // Rows are plain aggregates with no logic so they can later be loaded from data.
@@ -110,7 +110,7 @@ struct action_def
 	bool interruptible;           // taking damage cancels it (client controller, spell interrupt; server action_state)
 	bool blocking;                // the local player cannot quick-turn while it plays (client action controller)
 	uint16_t post_action_hold_ms; // after the action ends, movement (Move, Run) waits this long; other actions do not
-	std::string_view name;        // the action's key in data/general/config/animations.json; empty = not a clip key
+	std::string_view name;        // the action's key in general/config/animations.json; empty = not a clip key
 	step_kind::type step;         // a step (Move, Run) or not
 	frame_mod_kind::type frame_mod;
 	budget_kind::type budget_rule;

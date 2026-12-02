@@ -84,6 +84,9 @@
     <ClInclude Include="action_id_client.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="asset_library.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="audio_manager.h">
       <Filter>Managers</Filter>
     </ClInclude>
@@ -843,6 +846,9 @@
     <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="asset_library.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
     <ClCompile Include="audio_manager.cpp">
       <Filter>Managers</Filter>
     </ClCompile>

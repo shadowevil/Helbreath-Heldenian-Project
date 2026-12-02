@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <string_view>
+#include <vector>
 #include "primitive_types.h"
 
 namespace hb::shared::render {
@@ -11,11 +14,11 @@ class ITexture;
 namespace hb::shared::text {
 
 // The UI text face and its bold: Wine's Tahoma replacement (LGPL 2.1, licence beside it). No system font is ever used.
-constexpr const char* bundled_font_path = "data/general/fonts/wine_tahoma.ttf";
-constexpr const char* bundled_bold_font_path = "data/general/fonts/wine_tahoma_bold.ttf";
+constexpr const char* bundled_font_path = "general/fonts/wine_tahoma.ttf";
+constexpr const char* bundled_bold_font_path = "general/fonts/wine_tahoma_bold.ttf";
 // The serif of the titles and the wide buttons, and its bold (OFL 1.1, licence beside it)
-constexpr const char* serif_font_path = "data/general/fonts/liberation_serif_regular.ttf";
-constexpr const char* serif_bold_font_path = "data/general/fonts/liberation_serif_bold.ttf";
+constexpr const char* serif_font_path = "general/fonts/liberation_serif_regular.ttf";
+constexpr const char* serif_bold_font_path = "general/fonts/liberation_serif_bold.ttf";
 
 // ============== Basic Types ==============
 
@@ -117,9 +120,17 @@ class ITextRenderer
 public:
     virtual ~ITextRenderer() = default;
 
+    /// <summary>Where font bytes come from: the bytes of the asset at a font path, kept alive by the shared_ptr; throws when absent.</summary>
+    using byte_source = std::function<std::shared_ptr<const std::vector<std::uint8_t>>(std::string_view path)>;
+
+    /// <summary>Sets the byte source every font is opened from, and loads bundled_font_path.</summary>
+    /// <tags>font loading, assets, startup</tags>
+    /// <remarks>Must be called before any font loads; loading a font without a source throws std::runtime_error.</remarks>
+    virtual void set_byte_source(byte_source source) = 0;
+
     /// <summary>Font loading - client calls these to set up fonts Returns true on success.</summary>
     /// <tags>font loading, ttf, startup</tags>
-    /// <remarks>The engine loads bundled_font_path itself at construction.</remarks>
+    /// <remarks>fontPath is a path in the byte source.</remarks>
     virtual bool LoadFontFromFile(const char* fontPath) = 0;
 
     virtual void SetFontSize(int size) = 0;

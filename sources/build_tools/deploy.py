@@ -9,7 +9,8 @@ Run by sources/build.ps1 and the build_*_linux.sh scripts after a successful bui
 
 Sources, per target (relative to the repo root):
 	client  bin/client/<config>/<exe>     -> game/client/
-	        staged/client/**              -> game/client/**
+	        staged/client/**              -> game/client/**           (except data/, which ships as archives)
+	        build/hba/client/*.hba        -> game/client/data/*.hba   (build_archives.py packs staged/client/data)
 	        staged/shared/mapdata/**      -> game/client/mapdata/**   (game.cpp loads "mapdata/<map>.amd")
 	server  bin/server/<config>/<exe>     -> game/server/
 	        staged/server/**              -> game/server/**
@@ -69,7 +70,7 @@ BACKUP_DIR = "backup"
 BACKUP_KEEP = 5
 TEMP_SUFFIX = ".deploy_tmp"
 HASH_CHUNK = 1 << 20
-MANIFEST_GROUPS = ("staged", "bin-windows", "bin-linux")
+MANIFEST_GROUPS = ("staged", "archives", "bin-windows", "bin-linux")
 
 CONFIGS = ("Debug", "Release", "ReleaseWithDebugInfo")
 PLATFORMS = ("windows", "linux")
@@ -113,6 +114,13 @@ BIN_FILES = {
 STAGED_SOURCES = {
 	"client": (("client", ""), ("shared/mapdata", "mapdata")),
 	"server": (("server", ""), ("shared/mapdata", "mapdata")),
+}
+# The client's asset archives (HH-0609): staged/client/data/<pack>/ is their source and never ships loose; the
+# build packs it into build/hba/client/<pack>.hba (sources/build_tools/hba/build_archives.py), shipped as
+# game/client/data/<pack>.hba. (staged subtree skipped, archive folder under the repo, destination prefix)
+ARCHIVE_SOURCES = {
+	"client": (("data", "build/hba/client", "data"),),
+	"server": (),
 }
 # Data migrations of the Schemata databases (HH-0144): (source folder under the repo, destination prefix,
 # file suffix). Shipped like staged files (group "staged"): sources/database/<kind>/data/*.sql ->
@@ -397,9 +405,19 @@ def collect_sources(target, config, platform, bin_root):
 					continue
 				src = Path(dirpath) / name
 				rel = src.relative_to(base).as_posix()
+				if not prefix and any(rel.startswith(skip + "/") for skip, _, _ in ARCHIVE_SOURCES[target]):
+					continue
 				if prefix:
 					rel = prefix + "/" + rel
 				add(rel, src, "staged")
+
+	for _, folder, prefix in ARCHIVE_SOURCES[target]:
+		base = REPO_ROOT / folder
+		names = sorted(n for n in os.listdir(base) if n.endswith(".hba")) if base.is_dir() else []
+		if "general.hba" not in names:
+			raise PlanError("%s has no general.hba: build the archives first (sources/build_tools/hba/build_archives.py)" % base)
+		for name in names:
+			add(prefix + "/" + name, base / name, "archives")
 
 	# one flat folder each: Schemata reads only the files directly in migrations/<kind>/
 	for folder, prefix, suffix in MIGRATION_SOURCES[target]:
@@ -779,7 +797,7 @@ def main():
 
 	game_root = args.game_root.resolve()
 	targets = ("client", "server") if args.target == "all" else (args.target,)
-	groups_run = ("staged", "bin-" + args.platform)
+	groups_run = ("staged", "archives", "bin-" + args.platform)
 	stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
 	# Lock every target first (a real run only), then read its manifest and plan, so no other deploy can

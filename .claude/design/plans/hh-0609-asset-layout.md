@@ -21,7 +21,7 @@ Tags: (d) decided by the user, (t) built in the trial and checked by hash or pix
 
 - `staged/client/data/` is the real tree: wave by wave the packs arrive there and the old folders go (HH-0615 first: fonts, music, config). `staged/client/data_trial/` is the trial: 5537 files, untracked; **no code reads it**. Deploy copies all of `staged/client`, so move it out of `staged` before any deploy.
 - `working/archive/data_trial/archive/` holds what nothing uses; `working/archive/data_trial/_dev/` maps every new name to today's file and holds the server text draft (d). Neither is in git.
-- `.claude/tools/hba/` (hba_pack.py, sheet_repack.py) packs, repacks, verifies; output in `.claude/scratch/pm/hba_trial/`.
+- `sources/build_tools/hba/` (hba_pack.py, sheet_repack.py, build_archives.py) packs, repacks, verifies, into `build/hba/client/`.
 - The scripts that built the trial are in `.claude/scratch/pm/` (gitignored). Each move into `staged` has to be repeatable by a tracked tool (p).
 
 ## Tree (d, t)

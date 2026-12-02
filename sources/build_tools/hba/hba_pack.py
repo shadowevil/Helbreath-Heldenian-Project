@@ -474,7 +474,7 @@ def main():
 	s.add_argument("archive")
 	s = sub.add_parser("selftest")
 	s.set_defaults(fn=cmd_selftest)
-	s.add_argument("--scratch", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scratch", "hba_selftest"))
+	s.add_argument("--scratch", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".claude", "scratch", "hba_selftest"))
 	s.add_argument("--every", type=int, default=7)
 	a = p.parse_args()
 	if getattr(a, "jobs", 1) < 1:
