@@ -1,6 +1,7 @@
 #include "dialog_box_confirm_exchange.h"
 #include "dialog_box_exchange.h"
 #include "game.h"
+#include "localization.h"
 #include "packet_send_helpers.h"
 
 #include "input.h"
@@ -24,7 +25,7 @@ void DialogBox_ConfirmExchange::on_draw()
 	switch (m_mode)
 	{
 	case mode::question:
-		put_string(sX + 35, sY + 30, "Do you really want to exchange?", hb::client::dialog_text::role::body);
+		put_string(sX + 35, sY + 30, hb::client::tr("ui.exchange.confirm.prompt"), hb::client::dialog_text::role::body);
 
 		if (mouse_in(btn_yes))
 			draw_text_button(sX + 30, sY + 55, 19);
@@ -38,7 +39,7 @@ void DialogBox_ConfirmExchange::on_draw()
 		break;
 
 	case mode::waiting:
-		put_string(sX + 45, sY + 36, "Waiting for response...", hb::client::dialog_text::role::body);
+		put_string(sX + 45, sY + 36, hb::client::tr("ui.exchange.confirm.waiting"), hb::client::dialog_text::role::body);
 		break;
 	}
 }

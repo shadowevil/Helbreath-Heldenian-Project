@@ -1,5 +1,6 @@
 #include "dialog_box_resurrect.h"
 #include "game.h"
+#include "localization.h"
 #include "input.h"
 #include "packet/shared_packets.h"
 #include "screen_on_game.h"
@@ -19,8 +20,8 @@ void DialogBox_Resurrect::on_draw()
 
 	draw_kit_background(kit_frame::gold_box, sX, sY, 270, 104);   // the Game1 frame 2 box's size
 
-	put_string(sX + 50, sY + 20, "Someone intend to resurrect you.", hb::client::dialog_text::role::body);
-	put_string(sX + 80, sY + 35, "Will you revive here?", hb::client::dialog_text::role::body);
+	put_string(sX + 50, sY + 20, hb::client::tr("ui.resurrect.offer"), hb::client::dialog_text::role::body);
+	put_string(sX + 80, sY + 35, hb::client::tr("ui.resurrect.confirm"), hb::client::dialog_text::role::body);
 
 	if (mouse_in(btn_yes))
 		draw_text_button(sX + 30, sY + 55, 19);

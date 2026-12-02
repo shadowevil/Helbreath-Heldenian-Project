@@ -3,10 +3,11 @@
 #include "cursor_target.h"
 #include "game.h"
 #include "global_def.h"
-#include "lan_eng.h"
+#include "localization.h"
+#include "map_names.h"
 #include <algorithm>
 #include <cmath>
-#include <format>
+#include <string>
 #include "input.h"
 
 
@@ -137,60 +138,62 @@ void DialogBox_GuideMap::draw_map(short sX, short sY)
 
 void DialogBox_GuideMap::draw_location_tooltip(short mouse_x, short mouse_y, int shX, int shY)
 {
-	std::string G_cTxt = std::format("{}, {}", shX, shY);
+	using hb::client::tr;
+
+	std::string caption = tr("ui.guide_map.coordinates", {{"x", std::to_string(shX)}, {"y", std::to_string(shY)}});
 
 	if (m_game->m_map_index == 11)
 	{
-		if (shX > 46 && shX < 66 && shY > 107 && shY < 127) G_cTxt = DEF_MSG_MAPNAME_MAGICTOWER;
-		else if (shX > 103 && shX < 123 && shY > 86 && shY < 116) G_cTxt = DEF_MSG_MAPNAME_GUILDHALL;
-		else if (shX > 176 && shX < 196 && shY > 62 && shY < 82) G_cTxt = DEF_MSG_MAPNAME_CATH;
-		else if (shX > 135 && shX < 155 && shY > 113 && shY < 133) G_cTxt = DEF_MSG_MAPNAME_CITYHALL;
-		else if (shX > 97 && shX < 117 && shY > 175 && shY < 195) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
-		else if (shX > 223 && shX < 243 && shY > 124 && shY < 144) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
-		else if (shX > 118 && shX < 138 && shY > 157 && shY < 177) G_cTxt = DEF_MSG_MAPNAME_SHOP;
-		else if (shX > 148 && shX < 178 && shY > 188 && shY < 208) G_cTxt = DEF_MSG_MAPNAME_BLACKSMITH;
-		else if (shX > 69 && shX < 89 && shY > 199 && shY < 219) G_cTxt = DEF_MSG_MAPNAME_DUNGEON;
-		else if (shX > 21 && shX < 41 && shY > 266 && shY < 286) G_cTxt = DEF_MSG_MAPNAME_HUNT;
-		else if (shX > 20 && shX < 40 && shY > 13 && shY < 33) G_cTxt = DEF_MSG_MAPNAME_ML;
-		else if (shX > 246 && shX < 266 && shY > 16 && shY < 36) G_cTxt = DEF_MSG_MAPNAME_ML;
-		else if (shX > 265 && shX < 285 && shY > 195 && shY < 215) G_cTxt = DEF_MSG_MAPNAME_FARM;
-		else if (shX > 88 && shX < 108 && shY > 150 && shY < 170) G_cTxt = DEF_MSG_MAPNAME_CMDHALL;
+		if (shX > 46 && shX < 66 && shY > 107 && shY < 127) caption = tr("ui.guide_map.landmark.magic_shop");
+		else if (shX > 103 && shX < 123 && shY > 86 && shY < 116) caption = tr("ui.guide_map.landmark.guild_hall");
+		else if (shX > 176 && shX < 196 && shY > 62 && shY < 82) caption = tr("ui.guide_map.landmark.church");
+		else if (shX > 135 && shX < 155 && shY > 113 && shY < 133) caption = tr("ui.guide_map.landmark.city_hall");
+		else if (shX > 97 && shX < 117 && shY > 175 && shY < 195) caption = tr("ui.guide_map.landmark.warehouse");
+		else if (shX > 223 && shX < 243 && shY > 124 && shY < 144) caption = tr("ui.guide_map.landmark.warehouse");
+		else if (shX > 118 && shX < 138 && shY > 157 && shY < 177) caption = tr("ui.guide_map.landmark.shop");
+		else if (shX > 148 && shX < 178 && shY > 188 && shY < 208) caption = tr("ui.guide_map.landmark.blacksmith");
+		else if (shX > 69 && shX < 89 && shY > 199 && shY < 219) caption = tr("ui.guide_map.landmark.dungeon");
+		else if (shX > 21 && shX < 41 && shY > 266 && shY < 286) caption = tr("ui.guide_map.landmark.hunt_zone_entrance");
+		else if (shX > 20 && shX < 40 && shY > 13 && shY < 33) caption = tr("ui.guide_map.landmark.middleland_entrance");
+		else if (shX > 246 && shX < 266 && shY > 16 && shY < 36) caption = tr("ui.guide_map.landmark.middleland_entrance");
+		else if (shX > 265 && shX < 285 && shY > 195 && shY < 215) caption = tr("ui.guide_map.landmark.farm_entrance");
+		else if (shX > 88 && shX < 108 && shY > 150 && shY < 170) caption = hb::client::map_names::get_full_display_title("cmdhall_1");
 	}
 	else if (m_game->m_map_index == 3)
 	{
-		if (shX > 170 && shX < 190 && shY > 65 && shY < 85) G_cTxt = DEF_MSG_MAPNAME_MAGICTOWER;
-		else if (shX > 67 && shX < 87 && shY > 130 && shY < 150) G_cTxt = DEF_MSG_MAPNAME_GUILDHALL;
-		else if (shX > 121 && shX < 141 && shY > 66 && shY < 86) G_cTxt = DEF_MSG_MAPNAME_CATH;
-		else if (shX > 135 && shX < 155 && shY > 117 && shY < 137) G_cTxt = DEF_MSG_MAPNAME_CITYHALL;
-		else if (shX > 190 && shX < 213 && shY > 118 && shY < 138) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
-		else if (shX > 73 && shX < 103 && shY > 165 && shY < 185) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
-		else if (shX > 217 && shX < 237 && shY > 142 && shY < 162) G_cTxt = DEF_MSG_MAPNAME_SHOP;
-		else if (shX > 216 && shX < 256 && shY > 99 && shY < 119) G_cTxt = DEF_MSG_MAPNAME_BLACKSMITH;
-		else if (shX > 251 && shX < 271 && shY > 73 && shY < 93) G_cTxt = DEF_MSG_MAPNAME_DUNGEON;
-		else if (shX > 212 && shX < 232 && shY > 13 && shY < 33) G_cTxt = DEF_MSG_MAPNAME_HUNT;
-		else if (shX > 16 && shX < 36 && shY > 262 && shY < 282) G_cTxt = DEF_MSG_MAPNAME_ML;
-		else if (shX > 244 && shX < 264 && shY > 248 && shY < 268) G_cTxt = DEF_MSG_MAPNAME_ML;
-		else if (shX > 264 && shX < 284 && shY > 177 && shY < 207) G_cTxt = DEF_MSG_MAPNAME_FARM;
-		else if (shX > 207 && shX < 227 && shY > 79 && shY < 99) G_cTxt = DEF_MSG_MAPNAME_CMDHALL;
+		if (shX > 170 && shX < 190 && shY > 65 && shY < 85) caption = tr("ui.guide_map.landmark.magic_shop");
+		else if (shX > 67 && shX < 87 && shY > 130 && shY < 150) caption = tr("ui.guide_map.landmark.guild_hall");
+		else if (shX > 121 && shX < 141 && shY > 66 && shY < 86) caption = tr("ui.guide_map.landmark.church");
+		else if (shX > 135 && shX < 155 && shY > 117 && shY < 137) caption = tr("ui.guide_map.landmark.city_hall");
+		else if (shX > 190 && shX < 213 && shY > 118 && shY < 138) caption = tr("ui.guide_map.landmark.warehouse");
+		else if (shX > 73 && shX < 103 && shY > 165 && shY < 185) caption = tr("ui.guide_map.landmark.warehouse");
+		else if (shX > 217 && shX < 237 && shY > 142 && shY < 162) caption = tr("ui.guide_map.landmark.shop");
+		else if (shX > 216 && shX < 256 && shY > 99 && shY < 119) caption = tr("ui.guide_map.landmark.blacksmith");
+		else if (shX > 251 && shX < 271 && shY > 73 && shY < 93) caption = tr("ui.guide_map.landmark.dungeon");
+		else if (shX > 212 && shX < 232 && shY > 13 && shY < 33) caption = tr("ui.guide_map.landmark.hunt_zone_entrance");
+		else if (shX > 16 && shX < 36 && shY > 262 && shY < 282) caption = tr("ui.guide_map.landmark.middleland_entrance");
+		else if (shX > 244 && shX < 264 && shY > 248 && shY < 268) caption = tr("ui.guide_map.landmark.middleland_entrance");
+		else if (shX > 264 && shX < 284 && shY > 177 && shY < 207) caption = tr("ui.guide_map.landmark.farm_entrance");
+		else if (shX > 207 && shX < 227 && shY > 79 && shY < 99) caption = hb::client::map_names::get_full_display_title("cmdhall_2");
 	}
 	else if (m_game->m_map_index == 5)
 	{
-		if (shX > 62 && shX < 82 && shY > 187 && shY < 207) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
-		else if (shX > 81 && shX < 101 && shY > 169 && shY < 189) G_cTxt = DEF_MSG_MAPNAME_SHOP;
-		else if (shX > 101 && shX < 131 && shY > 180 && shY < 200) G_cTxt = DEF_MSG_MAPNAME_BLACKSMITH;
-		else if (shX > 130 && shX < 150 && shY > 195 && shY < 215) G_cTxt = DEF_MSG_MAPNAME_DUNGEON;
-		else if (shX > 86 && shX < 106 && shY > 139 && shY < 159) G_cTxt = DEF_MSG_MAPNAME_BARRACK;
+		if (shX > 62 && shX < 82 && shY > 187 && shY < 207) caption = tr("ui.guide_map.landmark.warehouse");
+		else if (shX > 81 && shX < 101 && shY > 169 && shY < 189) caption = tr("ui.guide_map.landmark.shop");
+		else if (shX > 101 && shX < 131 && shY > 180 && shY < 200) caption = tr("ui.guide_map.landmark.blacksmith");
+		else if (shX > 130 && shX < 150 && shY > 195 && shY < 215) caption = tr("ui.guide_map.landmark.dungeon");
+		else if (shX > 86 && shX < 106 && shY > 139 && shY < 159) caption = tr("ui.guide_map.landmark.barrack");
 	}
 	else if (m_game->m_map_index == 6)
 	{
-		if (shX > 30 && shX < 50 && shY > 80 && shY < 100) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
-		else if (shX > 55 && shX < 85 && shY > 80 && shY < 100) G_cTxt = DEF_MSG_MAPNAME_BLACKSMITH;
-		else if (shX > 52 && shX < 72 && shY > 80 && shY < 100) G_cTxt = DEF_MSG_MAPNAME_SHOP;
-		else if (shX > 70 && shX < 90 && shY > 60 && shY < 80) G_cTxt = DEF_MSG_MAPNAME_DUNGEON;
-		else if (shX > 45 && shX < 65 && shY > 123 && shY < 143) G_cTxt = DEF_MSG_MAPNAME_BARRACK;
+		if (shX > 30 && shX < 50 && shY > 80 && shY < 100) caption = tr("ui.guide_map.landmark.warehouse");
+		else if (shX > 55 && shX < 85 && shY > 80 && shY < 100) caption = tr("ui.guide_map.landmark.blacksmith");
+		else if (shX > 52 && shX < 72 && shY > 80 && shY < 100) caption = tr("ui.guide_map.landmark.shop");
+		else if (shX > 70 && shX < 90 && shY > 60 && shY < 80) caption = tr("ui.guide_map.landmark.dungeon");
+		else if (shX > 45 && shX < 65 && shY > 123 && shY < 143) caption = tr("ui.guide_map.landmark.barrack");
 	}
 
-	put_string(mouse_x - 10, mouse_y - 13, G_cTxt.c_str(), hb::client::dialog_text::role::selected);
+	put_string(mouse_x - 10, mouse_y - 13, caption.c_str(), hb::client::dialog_text::role::selected);
 }
 
 void DialogBox_GuideMap::on_draw()

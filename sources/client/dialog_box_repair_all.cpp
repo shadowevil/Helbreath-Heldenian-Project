@@ -1,5 +1,6 @@
 #include "dialog_box_repair_all.h"
 #include "game.h"
+#include "localization.h"
 #include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -8,7 +9,6 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "input.h"
-#include <format>
 #include <string>
 
 using namespace hb::shared::net;
@@ -38,7 +38,7 @@ void DialogBox_RepairAll::on_draw()
 			int idx = m_game->m_repair_all[i + m_scroll_offset].index;
 			auto* item = player().m_item_list[idx].get();
 			if (!item) continue;
-			txt = std::format(" - Cost: {}", m_game->m_repair_all[i + m_scroll_offset].price);
+			txt = hb::client::tr("ui.repair_all.item_cost", {{"cost", std::to_string(m_game->m_repair_all[i + m_scroll_offset].price)}});
 
 			put_string_keep_tail(sX + 30, sY + 45 + i * 15, item_name_formatter::get().format(item->m_id_num, item->m_instance.made_plus()).name, txt, hb::client::dialog_text::role::value);
 		}
@@ -77,12 +77,12 @@ void DialogBox_RepairAll::on_draw()
 		else
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
 
-		txt = std::format("Total cost : {}", m_game->totalPrice);
+		txt = hb::client::tr("ui.repair_all.total_cost", {{"cost", std::to_string(m_game->totalPrice)}});
 		put_string(sX + 30, sY + 270, txt.c_str(), hb::client::dialog_text::role::value);
 	}
 	else
 	{
-		put_aligned_string(sX, sX + size_x, sY + 140, "There are no items to repair.", hb::client::dialog_text::role::value);
+		put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.repair_all.empty"), hb::client::dialog_text::role::value);
 
 		if (mouse_in(btn_cancel))
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);

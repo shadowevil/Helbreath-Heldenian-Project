@@ -829,3 +829,5 @@ Localized Scan results while preserving the existing chat and history behavior. 
 Localized Magic and Skill names and notices, and made live config reloads publish a validated localization catalog before the dependent names. Localized Debug and Tester menus, status overlays, and performance labels.
 
 Localized Commander controls, HUD tooltips, stat dialogs, movement health feedback and logout notices.
+
+Localized character stats, chat history, repair dialog, and Guide Map landmarks and coordinates. Moved additional exchange, fishing, NPC talk, and resurrection captions to the client catalog.

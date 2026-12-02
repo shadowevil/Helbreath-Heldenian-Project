@@ -15,7 +15,6 @@
 #include "item_sprite_metadata.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include <format>
 #include <string>
@@ -48,7 +47,7 @@ constexpr int column_h = panel_y + panel_h - pad - column_y;
 static void draw_exchange_frame(const hb::client::panel_kit& kit, int sX, int sY)
 {
 	const hb::client::kit_dialog dialog(kit, frame_size, hb::client::kit_point{sX, sY});
-	dialog.title("Exchange Item", 16, kit_layout::title_fill, "divider_wave", 14);
+	dialog.title(hb::client::tr("ui.exchange.title"), 16, kit_layout::title_fill, "divider_wave", 14);
 	for (const int panel_x : panel_xs)
 	{
 		dialog.inset({panel_x, panel_y, panel_w, panel_h});
@@ -88,7 +87,7 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.awaiting_offer_response.line_1"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.awaiting_offer_response.line_2"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.awaiting_offer_response.line_3"), hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 == -1) && (m_slots[4].v1 != -1)) {
 			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.incoming_offer.line_1"), hb::client::dialog_text::role::label);
@@ -97,7 +96,7 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.incoming_offer.line_4"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.incoming_offer.line_5"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.incoming_offer.line_6"), hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
 			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.ready_instructions.line_1"), hb::client::dialog_text::role::label);
@@ -107,15 +106,15 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.ready_instructions.line_5"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.ready_instructions.line_6"), hb::client::dialog_text::role::label);
 			if (mouse_in(btn_exchange))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 			else
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		}
 		if (mouse_in(btn_cancel)
 			&& (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ConfirmExchange) == false))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, hb::client::tr("ui.button.cancel"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, hb::client::tr("ui.button.cancel"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		break;
 
 	case mode::confirmed:
@@ -284,7 +283,7 @@ bool DialogBox_Exchange::on_item_drop()
 		dropDlg->m_drop_x = player().m_player_x + 1;
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1000;
-		dropDlg->m_target_name.clear();
+		dropDlg->m_target_name = std::string{};
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_id,
 			static_cast<int64_t>(player().m_item_list[item_id]->m_instance.count), 0);
 	}

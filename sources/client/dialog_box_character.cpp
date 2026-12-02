@@ -14,11 +14,11 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <string>
 #include <iterator>
@@ -170,12 +170,7 @@ constexpr hb::client::flourish_style warm_knots{{196, 176, 126}, true, 0.5f};
 
 namespace hb::client::character_dialog
 {
-	// Label and value box rows, dialog-relative; on_draw centres each value in its box
-	struct row
-	{
-		std::string_view label;
-		hb::client::kit_rect box;
-	};
+	// Value boxes are dialog-relative and ordered by row_id.
 	namespace row_id
 	{
 		enum type : uint8_t { level, exp, next_exp, health, mana, stamina, max_load, ek_count, str, dex, intel, mag,
@@ -197,14 +192,21 @@ constexpr int stat_w = 35;
 constexpr int stat_x0 = 51;
 constexpr int stat_x2 = frame_w - 14 - 3 - stat_w;
 constexpr int stat_x1 = (stat_x0 + stat_x2) / 2;
-constexpr hb::client::character_dialog::row rows[] = {
-	{"Level", {value_x, 104, value_w, 17}}, {"EXP", {value_x, 122, value_w, 17}},
-	{"Next EXP", {value_x, 140, value_w, 17}}, {"Health", {value_x, 170, value_w, 17}},
-	{"Mana", {value_x, 187, value_w, 17}}, {"Stamina", {value_x, 205, value_w, 17}},
-	{"Max.Load", {value_x, 238, value_w, 17}}, {"EK.Count", {value_x, 255, value_w, 17}},
-	{"Str.", {stat_x0, 281, stat_w, 18}}, {"Dex.", {stat_x0, 300, stat_w, 18}},
-	{"Int.", {stat_x1, 281, stat_w, 18}}, {"Mag.", {stat_x1, 300, stat_w, 18}},
-	{"Vit.", {stat_x2, 281, stat_w, 18}}, {"Chr.", {stat_x2, 300, stat_w, 18}},
+constexpr hb::client::kit_rect value_boxes[] = {
+	{value_x, 104, value_w, 17},
+	{value_x, 122, value_w, 17},
+	{value_x, 140, value_w, 17},
+	{value_x, 170, value_w, 17},
+	{value_x, 187, value_w, 17},
+	{value_x, 205, value_w, 17},
+	{value_x, 238, value_w, 17},
+	{value_x, 255, value_w, 17},
+	{stat_x0, 281, stat_w, 18},
+	{stat_x0, 300, stat_w, 18},
+	{stat_x1, 281, stat_w, 18},
+	{stat_x1, 300, stat_w, 18},
+	{stat_x2, 281, stat_w, 18},
+	{stat_x2, 300, stat_w, 18},
 };
 
 /// <summary>Draws the dialog's frame and fixed art from the panel kit at the original sprite's positions, in dialog coordinates.</summary>
@@ -213,18 +215,35 @@ constexpr hb::client::character_dialog::row rows[] = {
 static void draw_kit_frame(const hb::client::kit_dialog& d)
 {
 	constexpr hb::shared::render::Color title_fill{140, 8, 8};
-	d.title("Character Info.", 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
-	d.heading("Name & Status", 40, "divider_knot", 6, &warm_knots);
+	d.title(hb::client::tr("ui.character.title"), 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
+	d.heading(hb::client::tr("ui.character.name_status_heading"), 40, "divider_knot", 6, &warm_knots);
 	d.inset(name_panel);
-	d.heading("Equipment & Characteristics", 91);
+	d.heading(hb::client::tr("ui.character.equipment_heading"), 91);
 	d.inset(equip_panel, "");
 	d.inset(doll_box, "stone_doll");
 	d.slot_ring(37, 123);
 	d.slot_ring(101, 183);
 	d.slot_ring(34, 195);
 
-	for (const hb::client::character_dialog::row& r : rows)
-		d.field(r.label, r.box);
+	const std::string_view labels[] = {
+		hb::client::tr("ui.character.field.level"),
+		hb::client::tr("ui.character.field.experience"),
+		hb::client::tr("ui.character.field.next_experience"),
+		hb::client::tr("ui.character.field.health"),
+		hb::client::tr("ui.character.field.mana"),
+		hb::client::tr("ui.character.field.stamina"),
+		hb::client::tr("ui.character.field.max_load"),
+		hb::client::tr("ui.character.field.enemy_kill_count"),
+		hb::client::tr("ui.character.field.strength"),
+		hb::client::tr("ui.character.field.dexterity"),
+		hb::client::tr("ui.character.field.intelligence"),
+		hb::client::tr("ui.character.field.magic"),
+		hb::client::tr("ui.character.field.vitality"),
+		hb::client::tr("ui.character.field.charisma"),
+	};
+	static_assert(std::size(labels) == std::size(value_boxes));
+	for (std::size_t i = 0; i < std::size(value_boxes); ++i)
+		d.field(labels[i], value_boxes[i]);
 
 	d.rule(14, 322, inner_w);
 }
@@ -300,7 +319,7 @@ void DialogBox_Character::on_draw()
 
 	clip_content(sX, sY, name_panel);
 	std::string txt2;
-	std::string infoBuf = player().m_player_name + " : ";
+	std::string infoBuf = hb::client::tr("ui.character.name_prefix", {{"name", player().m_player_name}});
 
 	if (player().m_pk_count > 0) {
 		txt2 = hb::client::tr("ui.character.criminal_status", {{"pk_count", std::format("{}", player().m_pk_count)}});
@@ -328,23 +347,23 @@ void DialogBox_Character::on_draw()
 	std::string statusBuf;
 	if (!player().m_citizen)
 	{
-		statusBuf = DRAW_DIALOGBOX_CHARACTER7;
+		statusBuf = hb::client::tr("ui.citizenship.traveller");
 	}
 	else
 	{
 		statusBuf = player().m_hunter
-			? (player().m_aresden ? DEF_MSG_ARECIVIL : DEF_MSG_ELVCIVIL)
-			: (player().m_aresden ? DEF_MSG_ARESOLDIER : DEF_MSG_ELVSOLDIER);
+			? (player().m_aresden ? hb::client::tr("ui.citizenship.aresden_civilian") : hb::client::tr("ui.citizenship.elvine_civilian"))
+			: (player().m_aresden ? hb::client::tr("ui.citizenship.aresden_combatant") : hb::client::tr("ui.citizenship.elvine_combatant"));
 	}
 	put_aligned_string(sX, sX + frame_width + 5, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
 
 	clip_frame(sX, sY, {frame_width, frame_height});
 	const auto put_value = [&](hb::client::character_dialog::row_id::type id, const std::string& text) {
-		draw_value(sX, sY, rows[id].box, text, hb::client::dialog_text::role::label);
+		draw_value(sX, sY, value_boxes[id], text, hb::client::dialog_text::role::label);
 	};
 	// A stat boosted by an angelic is shown with the bonus, in the modified-stat colour
 	const auto put_stat = [&](hb::client::character_dialog::row_id::type id, int base, int angelic_bonus) {
-		draw_value(sX, sY, rows[id].box, std::format("{}", base + angelic_bonus),
+		draw_value(sX, sY, value_boxes[id], std::format("{}", base + angelic_bonus),
 			angelic_bonus == 0 ? hb::client::dialog_text::role::label : hb::client::dialog_text::role::positive);
 	};
 
@@ -396,9 +415,9 @@ void DialogBox_Character::on_draw()
 	}
 
 	clip_frame(sX, sY, {frame_width, frame_height});
-	draw_hover_button(kit, sX, sY, btn_quest.x, btn_quest.y, mouse_x, mouse_y, "Quest");
-	draw_hover_button(kit, sX, sY, btn_party.x, btn_party.y, mouse_x, mouse_y, "Party");
-	draw_hover_button(kit, sX, sY, btn_levelup.x, btn_levelup.y, mouse_x, mouse_y, "Level Set.");
+	draw_hover_button(kit, sX, sY, btn_quest.x, btn_quest.y, mouse_x, mouse_y, hb::client::tr("ui.button.quest"));
+	draw_hover_button(kit, sX, sY, btn_party.x, btn_party.y, mouse_x, mouse_y, hb::client::tr("ui.button.party"));
+	draw_hover_button(kit, sX, sY, btn_levelup.x, btn_levelup.y, mouse_x, mouse_y, hb::client::tr("ui.button.level_set"));
 }
 
 void DialogBox_Character::draw_male_character(short sX, short sY, short mouse_x, short mouse_y,

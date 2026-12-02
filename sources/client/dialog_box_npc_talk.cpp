@@ -1,6 +1,7 @@
 #include "dialog_box_npc_talk.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "localization.h"
 #include "panel_kit.h"
 #include "game_fonts.h"
 #include "server_text.h"
@@ -72,9 +73,9 @@ void DialogBox_NpcTalk::draw_buttons(short sX, short sY)
 
 	case mode::next:
 		if (mouse_in(link_next))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 190, sY + 270, "Next", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 190, sY + 270, hb::client::tr("ui.button.next"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 190, sY + 270, "Next", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 190, sY + 270, hb::client::tr("ui.button.next"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		break;
 	}
 }

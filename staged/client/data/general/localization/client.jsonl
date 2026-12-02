@@ -1102,3 +1102,52 @@
 {"key": "ui.hud.tooltip.inventory", "enUS": "Inventory"}
 {"key": "ui.hud.tooltip.magics", "enUS": "Magics"}
 {"key": "ui.noticement.safe_logout_default", "enUS": "You should find a safe place to logout."}
+{"key": "ui.button.exchange", "enUS": "Exchange"}
+{"key": "ui.button.next", "enUS": "Next"}
+{"key": "ui.character.equipment_heading", "enUS": "Equipment & Characteristics"}
+{"key": "ui.character.field.charisma", "enUS": "Chr."}
+{"key": "ui.character.field.dexterity", "enUS": "Dex."}
+{"key": "ui.character.field.enemy_kill_count", "enUS": "EK.Count"}
+{"key": "ui.character.field.experience", "enUS": "EXP"}
+{"key": "ui.character.field.health", "enUS": "Health"}
+{"key": "ui.character.field.intelligence", "enUS": "Int."}
+{"key": "ui.character.field.level", "enUS": "Level"}
+{"key": "ui.character.field.magic", "enUS": "Mag."}
+{"key": "ui.character.field.mana", "enUS": "Mana"}
+{"key": "ui.character.field.max_load", "enUS": "Max.Load"}
+{"key": "ui.character.field.next_experience", "enUS": "Next EXP"}
+{"key": "ui.character.field.stamina", "enUS": "Stamina"}
+{"key": "ui.character.field.strength", "enUS": "Str."}
+{"key": "ui.character.field.vitality", "enUS": "Vit."}
+{"key": "ui.character.name_prefix", "enUS": "{name} : "}
+{"key": "ui.character.name_status_heading", "enUS": "Name & Status"}
+{"key": "ui.character.title", "enUS": "Character Info."}
+{"key": "ui.chat_history.title", "enUS": "History"}
+{"key": "ui.citizenship.aresden_civilian", "enUS": "Aresden Civilian"}
+{"key": "ui.citizenship.aresden_combatant", "enUS": "Aresden Combatant"}
+{"key": "ui.citizenship.elvine_civilian", "enUS": "Elvine Civilian"}
+{"key": "ui.citizenship.elvine_combatant", "enUS": "Elvine Combatant"}
+{"key": "ui.citizenship.traveller", "enUS": "Traveller"}
+{"key": "ui.exchange.confirm.prompt", "enUS": "Do you really want to exchange?"}
+{"key": "ui.exchange.confirm.waiting", "enUS": "Waiting for response..."}
+{"key": "ui.exchange.title", "enUS": "Exchange Item"}
+{"key": "ui.fishing.catch_chance", "enUS": "{percent} %"}
+{"key": "ui.fishing.try_now", "enUS": "Try Now!"}
+{"key": "ui.repair_all.empty", "enUS": "There are no items to repair."}
+{"key": "ui.repair_all.item_cost", "enUS": " - Cost: {cost}"}
+{"key": "ui.repair_all.total_cost", "enUS": "Total cost : {cost}"}
+{"key": "ui.resurrect.confirm", "enUS": "Will you revive here?"}
+{"key": "ui.resurrect.offer", "enUS": "Someone intend to resurrect you."}
+{"key": "ui.guide_map.landmark.barrack", "enUS": "Barrack"}
+{"key": "ui.guide_map.landmark.blacksmith", "enUS": "BlackSmith"}
+{"key": "ui.guide_map.landmark.church", "enUS": "Church"}
+{"key": "ui.guide_map.landmark.city_hall", "enUS": "Cityhall"}
+{"key": "ui.guide_map.landmark.dungeon", "enUS": "Dungeon"}
+{"key": "ui.guide_map.landmark.farm_entrance", "enUS": "The entrance to the Farm"}
+{"key": "ui.guide_map.landmark.guild_hall", "enUS": "GuildHall"}
+{"key": "ui.guide_map.landmark.hunt_zone_entrance", "enUS": "The entrance to the Hunt-Zone"}
+{"key": "ui.guide_map.landmark.magic_shop", "enUS": "Magicshop"}
+{"key": "ui.guide_map.landmark.middleland_entrance", "enUS": "The entrance to the Middle Land"}
+{"key": "ui.guide_map.landmark.shop", "enUS": "Shop"}
+{"key": "ui.guide_map.landmark.warehouse", "enUS": "Warehouse"}
+{"key": "ui.guide_map.coordinates", "enUS": "{x}, {y}"}

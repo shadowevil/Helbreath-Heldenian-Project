@@ -9,7 +9,6 @@
 #include "game_fonts.h"
 #include "global_def.h"
 #include "text_lib_ext.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include <string_view>
 #include <format>
@@ -52,13 +51,13 @@ void DialogBox_Fishing::on_draw()
 
 		put_string(sX + 97, sY + 43, hb::client::tr("ui.fishing.probability"), hb::client::dialog_text::role::value);
 
-		txt = std::format("{} %", m_catch_chance);
+		txt = hb::client::tr("ui.fishing.catch_chance", {{"percent", std::to_string(m_catch_chance)}});
 		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::client::bitmap1_text::style(hb::client::bitmap1_text::fishing_chance));
 
 		if (mouse_in(btn_try_now))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, hb::client::tr("ui.fishing.try_now"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, hb::client::tr("ui.fishing.try_now"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		break;
 	}
 }
