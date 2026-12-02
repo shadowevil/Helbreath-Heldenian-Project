@@ -1,0 +1,3662 @@
+{
+	"format": 2,
+	"pack": "entities",
+	"files": {
+		"creatures/abaddon/attack.frames.json": {
+			"size": 2396,
+			"sha256": "2394c4b3b83dfa056edc237bfa4f1e07f3dbe9c1d31cd24de3d876b7c5c9786d"
+		},
+		"creatures/abaddon/attack.png": {
+			"size": 6910998,
+			"sha256": "369e5454274494a8dfb89c6891b4fc3b55f42aced2e153e04f93bcaa907f45be"
+		},
+		"creatures/abaddon/death.frames.json": {
+			"size": 2330,
+			"sha256": "a1b17afa4cabc52fec076765389a9d7c8d80e489dca5c11615f5f8f1c4c0cfa4"
+		},
+		"creatures/abaddon/death.png": {
+			"size": 5570977,
+			"sha256": "cf8662edbaab342fa04e04eab6771e6b1021920a5416803b087d8799b68e2c22"
+		},
+		"creatures/abaddon/stand.frames.json": {
+			"size": 2410,
+			"sha256": "ede1f283d87f57dae8b15206965237ce0ddeaa8f502b1b74e9ebd23db21320f8"
+		},
+		"creatures/abaddon/stand.png": {
+			"size": 6117401,
+			"sha256": "f4376786fbf8043b98af96ad7b3ff5c66ee97e567d49e7262bca3a9e2ce2a61d"
+		},
+		"creatures/abaddon/walk.frames.json": {
+			"size": 2410,
+			"sha256": "92fd20e7ce29c77c75eef9af5f2df8d1b552bf6c049471838423a61c9bb1ae55"
+		},
+		"creatures/abaddon/walk.png": {
+			"size": 6753434,
+			"sha256": "25e164ee7b54078f2ca1d7eca263ed2d49c75a94b9a3e7d2b114a5b6b569b2f5"
+		},
+		"creatures/beholder/attack.frames.json": {
+			"size": 3410,
+			"sha256": "96e21387edcc49df95f0c1dcb5b0e55f519a02990af725f4e73d67bbb048db68"
+		},
+		"creatures/beholder/attack.png": {
+			"size": 523572,
+			"sha256": "bcab933b3e69ec7bc0e0aeaccd49c5cc22a29b8a26f60bc85821ed628a69fc10"
+		},
+		"creatures/beholder/death.frames.json": {
+			"size": 2191,
+			"sha256": "639274e3d1df250398969faee51813a40374b99bbabfec9efd1791d9cc149e02"
+		},
+		"creatures/beholder/death.png": {
+			"size": 623807,
+			"sha256": "d0d78321dcb470d454f84a717e28615ec6c9f9c4456dced9273561a1e1e2bd65"
+		},
+		"creatures/beholder/hurt.frames.json": {
+			"size": 2102,
+			"sha256": "fe596cf2040ec3feadd7de53bee4cd45c14dad1d71ef133c61fdee1921dcfed0"
+		},
+		"creatures/beholder/hurt.png": {
+			"size": 279731,
+			"sha256": "e4d89eb67e122ba301db8fabcaf8ccafff8f821ec50eb20313f0071b3e9078d2"
+		},
+		"creatures/beholder/stand.frames.json": {
+			"size": 2104,
+			"sha256": "14807414e315dd07b2b6512aa04baf4d68a73e969ed809feed2e244f6b1d8e47"
+		},
+		"creatures/beholder/stand.png": {
+			"size": 297481,
+			"sha256": "5008536164be4a99522381dbf12d0bbfed8e8b131c7622f9f8b0a6482e5fe0e7"
+		},
+		"creatures/beholder/walk.frames.json": {
+			"size": 2182,
+			"sha256": "2a52705f286378f26a3f898d019e83e3cb216efdddd7ca42b969a6e19da50301"
+		},
+		"creatures/beholder/walk.png": {
+			"size": 309586,
+			"sha256": "d05b35412f1c348590be5014ecf9d4a6bb606435834e11d71a365145485310b7"
+		},
+		"creatures/cannibal_plant/attack.frames.json": {
+			"size": 2087,
+			"sha256": "798d10ca9fab959900c82e9fd9bc21718543057f45e70bc9ce54f031f32aacf3"
+		},
+		"creatures/cannibal_plant/attack.png": {
+			"size": 288422,
+			"sha256": "ef7d5957753b5a2af5ccfb4a49c8eda2e5b58d706d264423189304b4be41f65c"
+		},
+		"creatures/cannibal_plant/death.frames.json": {
+			"size": 2084,
+			"sha256": "2f58c3f5484553fdd1db361fa6b3b22518495948dffa2751cd879b82dd68d33c"
+		},
+		"creatures/cannibal_plant/death.png": {
+			"size": 283435,
+			"sha256": "c2fd4a1d04ef4daaa4a8c21735357ba7059b3c0f4ecbebb1c6f73c4d83dd8fa1"
+		},
+		"creatures/cannibal_plant/hurt.frames.json": {
+			"size": 2085,
+			"sha256": "b8f4ed14607a4623d9695ef541db57bb9972fa74b0f949051de9cc593d0a72cc"
+		},
+		"creatures/cannibal_plant/hurt.png": {
+			"size": 288421,
+			"sha256": "81a6aef4198ec0d57de669518a6f61a47b455cecae5384a96c2298ce7b6924cf"
+		},
+		"creatures/cannibal_plant/stand.frames.json": {
+			"size": 2086,
+			"sha256": "d26b906b9cc85eab05fc421bda560d18bd970dcdf8bc01c02a99940a574df95d"
+		},
+		"creatures/cannibal_plant/stand.png": {
+			"size": 259646,
+			"sha256": "e73145eeaf6946ac28ef34e325f187f11936ee04571567728eb107cb070d14af"
+		},
+		"creatures/cannibal_plant/walk.frames.json": {
+			"size": 2079,
+			"sha256": "4c0d6e986b083e37ea6fd8229c7a0e0ee3e22b65d6049c0ca9759983c3e85c3f"
+		},
+		"creatures/cannibal_plant/walk.png": {
+			"size": 263718,
+			"sha256": "7c7edda4c954cc82cf4a28eca9a00479f49478fe5f97914a3038481a7d8447e2"
+		},
+		"creatures/cat/attack.frames.json": {
+			"size": 1998,
+			"sha256": "3a22a399671e874856350bb6faacb39e875d54bee20b5bac9fbfeefd31acc643"
+		},
+		"creatures/cat/attack.png": {
+			"size": 52565,
+			"sha256": "26a0f0eafad8183cf7d0b96a45c5b5bd673123303ee2cf275317247e57f1ad83"
+		},
+		"creatures/cat/death.frames.json": {
+			"size": 1977,
+			"sha256": "ba3012184c4f93081530a60f37f27ee5d7e4e586c69ef1cb55133125337c8eec"
+		},
+		"creatures/cat/death.png": {
+			"size": 46670,
+			"sha256": "130fda12b8089f0ae3c74eadbd5db54367d926625d8850bfefccd7ad1d12bd2a"
+		},
+		"creatures/cat/hurt.frames.json": {
+			"size": 1986,
+			"sha256": "a4c4f7f57bb7cd8f47212aa1a4167881c946787d66f9800a237553dc6a07755b"
+		},
+		"creatures/cat/hurt.png": {
+			"size": 44055,
+			"sha256": "24db44ceecdbb1e4c8f4fa28f1ef25c95fba6a62dea9820d6a7fe7caae21a7e0"
+		},
+		"creatures/cat/stand.frames.json": {
+			"size": 1982,
+			"sha256": "48d7df496c3d8e6abb924bf97abf20aa4f7c678196990eb1da2eca3485ca9b52"
+		},
+		"creatures/cat/stand.png": {
+			"size": 42838,
+			"sha256": "0c8452044741858f15deab6a82bcb348d19877ac80f2ac945d7cc014de77413d"
+		},
+		"creatures/cat/walk.frames.json": {
+			"size": 1981,
+			"sha256": "1516ca639d488ec19ef478525862940d55814163cf3140adf5e03ce125503889"
+		},
+		"creatures/cat/walk.png": {
+			"size": 49915,
+			"sha256": "41545462a70654dd83663f4f32e8a9a3852d8214a46c85d475305941eef91294"
+		},
+		"creatures/centaur/attack.frames.json": {
+			"size": 2208,
+			"sha256": "fe3d16d72dbab5b5a3e081ad19083e035f66d544043b8345ef806594366ed95e"
+		},
+		"creatures/centaur/attack.png": {
+			"size": 567737,
+			"sha256": "b9653d1f3de90f4a9adea045168ae7a5e484c67c68d4ff5de53bf3f74ba63257"
+		},
+		"creatures/centaur/death.frames.json": {
+			"size": 2148,
+			"sha256": "a4f1b32096e7884048fd236b5a3bc8adaa45a049bc02b9ebbc393170a9985dd0"
+		},
+		"creatures/centaur/death.png": {
+			"size": 580950,
+			"sha256": "a9675719254eeb8fd07ce9a850ff346166e6aad56b8efaf4be37fc45189e0973"
+		},
+		"creatures/centaur/hurt.frames.json": {
+			"size": 2200,
+			"sha256": "1906c0d694833d80c3c60e726fc37fbb90035241fd4d54fb3e33cc9f70c23baa"
+		},
+		"creatures/centaur/hurt.png": {
+			"size": 513223,
+			"sha256": "92d0aa8ee57824cf8019df57855f2691197ccf72f7a9e8781528d488b5708372"
+		},
+		"creatures/centaur/stand.frames.json": {
+			"size": 2203,
+			"sha256": "1e9bb75aa7d056cecbe29e42027bcc6a445001cb1ca5f29fce9fc5712c1973d3"
+		},
+		"creatures/centaur/stand.png": {
+			"size": 485673,
+			"sha256": "7a5ec2dfb49cd8ee36171c74b748e399804bb0532394699344f357bee528e9d1"
+		},
+		"creatures/centaur/walk.frames.json": {
+			"size": 2174,
+			"sha256": "a490c5edd41d21dfa120acda40a6702a56332b98883809ef5e31a4333078a39c"
+		},
+		"creatures/centaur/walk.png": {
+			"size": 576818,
+			"sha256": "64bbe18293526b9decdbba76536d788d2c7c079cddac9f08181f03ae7e60845e"
+		},
+		"creatures/claw_turtle/attack.frames.json": {
+			"size": 2155,
+			"sha256": "e6ab4717ae02c693d568f513fc37f455aa21cd5d9eeecba720745bddb63b54b8"
+		},
+		"creatures/claw_turtle/attack.png": {
+			"size": 721544,
+			"sha256": "1807af1a2056789d9cc89584550283bcac00fbef4f3617fb53c64171db02c044"
+		},
+		"creatures/claw_turtle/death.frames.json": {
+			"size": 2143,
+			"sha256": "772b30f307b2e516c2d651870d57e3949c2cd474bee980fca1345a979d0d6aaa"
+		},
+		"creatures/claw_turtle/death.png": {
+			"size": 699179,
+			"sha256": "3a78e254db7bb0b463cefe00b7d3dbeb65a3393e8872ca0f1332e10ac72cfde7"
+		},
+		"creatures/claw_turtle/hurt.frames.json": {
+			"size": 2193,
+			"sha256": "def54b2634e03a109b834b048ee4e8e6d332ebe4cb882cdd32481c4a975f40d2"
+		},
+		"creatures/claw_turtle/hurt.png": {
+			"size": 766652,
+			"sha256": "c46fd7b197971b61adf1ce3c5ef2cb6470be73acbad57841655e951d515c6995"
+		},
+		"creatures/claw_turtle/stand.frames.json": {
+			"size": 2137,
+			"sha256": "fc99e2d170bc2696148c5af370c9bc9b6c3abd5c547893d0e7e9c19b613efa5e"
+		},
+		"creatures/claw_turtle/stand.png": {
+			"size": 682970,
+			"sha256": "860e09623ea52a746316dce977a604460d69ec62593e3b69c070e146e521d758"
+		},
+		"creatures/claw_turtle/walk.frames.json": {
+			"size": 2126,
+			"sha256": "554d2072cf27364fde8f9625a526a954e3bb33bb8cc9414098f5cd00f3498570"
+		},
+		"creatures/claw_turtle/walk.png": {
+			"size": 719737,
+			"sha256": "7ec581dc8739cb251826a838660c13a5dc429a89f04b142bf289fd30c23c3cc1"
+		},
+		"creatures/clay_golem/attack.frames.json": {
+			"size": 1081,
+			"sha256": "413e9513bf641c0fa1068e82de1a1d1f1ab2b982fe4622bab0e3ff5d8140ce56"
+		},
+		"creatures/clay_golem/attack.png": {
+			"size": 129780,
+			"sha256": "bac2722e7ebeab54e32d58d118a70947602ddaed7d63cb6cc0f46b5e23bb3b0c"
+		},
+		"creatures/clay_golem/death.frames.json": {
+			"size": 1072,
+			"sha256": "c134838de10f79cec76cb2ee7a1c5bd99a4908ab57f8ef8f2160e312f7a17bbb"
+		},
+		"creatures/clay_golem/death.png": {
+			"size": 160510,
+			"sha256": "fac124de7048115d40d387fcbd08390c30a0a63640df43eec2d71231c9dc5521"
+		},
+		"creatures/clay_golem/hurt.frames.json": {
+			"size": 1071,
+			"sha256": "25e3c779ad05f10f8ddd3f14efcb08be9755bc2e58909eb73abb2a531ba79506"
+		},
+		"creatures/clay_golem/hurt.png": {
+			"size": 132330,
+			"sha256": "d5bd1f51a9679da58c7902712fd982241ac771f8b116c33b0e92b33edf271342"
+		},
+		"creatures/clay_golem/stand.frames.json": {
+			"size": 1069,
+			"sha256": "58c4a293c367593de2061c73be124c99e7a7f606481dc4c611f880a199a5c9fc"
+		},
+		"creatures/clay_golem/stand.png": {
+			"size": 130646,
+			"sha256": "4c45e96d473b5e392871f27621fb8177f170665d7166f58fe73252895e4a7441"
+		},
+		"creatures/clay_golem/walk.frames.json": {
+			"size": 1070,
+			"sha256": "96f3d6abd524608c3401c36db3132293a2585ae11e218fbc39fa5f729647a234"
+		},
+		"creatures/clay_golem/walk.png": {
+			"size": 134257,
+			"sha256": "d9723d775d45e2e1f8590579359aa058a9817d7d8bbb72aa4e714dab11e05cf0"
+		},
+		"creatures/crop/stand.frames.json": {
+			"size": 768,
+			"sha256": "f55455e3459068eed3505bcd9c6ebcea7fe442d7d3d9fa81e67e82c98b9436e5"
+		},
+		"creatures/crop/stand.png": {
+			"size": 9343,
+			"sha256": "a8d249d1a196d7fc996f29abbb63fc597ef94e0634981563ed41553d167465bf"
+		},
+		"creatures/cyclops/attack.frames.json": {
+			"size": 1099,
+			"sha256": "7f14394fab4748a132289c19e79c4bcda2a1b7df6e0c05a9351b0d8c12261cde"
+		},
+		"creatures/cyclops/attack.png": {
+			"size": 242632,
+			"sha256": "18e1cea0d4a94a0be9785ee8deefca241ebb6d6efba953cca57d312723017df3"
+		},
+		"creatures/cyclops/death.frames.json": {
+			"size": 1116,
+			"sha256": "a5f77876fefdb309f86f1544306100fdf27faf9290626a1207738bf7fdb8b142"
+		},
+		"creatures/cyclops/death.png": {
+			"size": 435082,
+			"sha256": "37feaae4b16d10261841446d7e5eb0d9af532b7caf0d8caf0be803fd669c1930"
+		},
+		"creatures/cyclops/hurt.frames.json": {
+			"size": 1097,
+			"sha256": "9c7fe9aaefa019049de5d3f4510c30fef7b60163a99b4e6c60e01c127ac42739"
+		},
+		"creatures/cyclops/hurt.png": {
+			"size": 251484,
+			"sha256": "61434f9e0696f623077d9c4dfd991899ee5efddcd5d5e750ca9dfcc5f1ec65c0"
+		},
+		"creatures/cyclops/stand.frames.json": {
+			"size": 1088,
+			"sha256": "cbb700a30aa0a4eab6f9e5333b73435e8196d28a55acf94b2af110f32b39293b"
+		},
+		"creatures/cyclops/stand.png": {
+			"size": 236470,
+			"sha256": "12836fd9237f63d98e317d69db43fc12a83cc452b98b62c266775cb5aa607c0b"
+		},
+		"creatures/cyclops/walk.frames.json": {
+			"size": 1086,
+			"sha256": "6819514b52767a1a1004bdeddb8535e7ca92abdd07cc2ca94953ff4151960b25"
+		},
+		"creatures/cyclops/walk.png": {
+			"size": 242321,
+			"sha256": "cbb41a2fff1d5a224ae12476d85bb0182af89033d347d7105ae27a27b695a684"
+		},
+		"creatures/dark_elf/attack.frames.json": {
+			"size": 2587,
+			"sha256": "b6ddcaa54c4bf3544b384f269c144e3281e4c1d70b816f02024d8d3acd631260"
+		},
+		"creatures/dark_elf/attack.png": {
+			"size": 343776,
+			"sha256": "7c92828945b8daab9c8097956cb1d0a69972c976f962ad6c5460f4e3d1b81395"
+		},
+		"creatures/dark_elf/death.frames.json": {
+			"size": 2072,
+			"sha256": "2ee85b1adf3407310d4021cc174940b4970271328337c39ba4cd0d628b7aa67e"
+		},
+		"creatures/dark_elf/death.png": {
+			"size": 283516,
+			"sha256": "0dccfb44990db246031a93099488a731756e6d525d22a32418616e090f6b9e75"
+		},
+		"creatures/dark_elf/hurt.frames.json": {
+			"size": 2072,
+			"sha256": "62ff289fdf93bc24faf67920bd205ede75b9a0cf9b450bb1ff53ae6193e57d55"
+		},
+		"creatures/dark_elf/hurt.png": {
+			"size": 257917,
+			"sha256": "abc3ad19ac28449d29b1318161b0c3921d0993bd25f70527264f3ff00bacfd2c"
+		},
+		"creatures/dark_elf/stand.frames.json": {
+			"size": 2082,
+			"sha256": "2e6152927a7edb93d14f765b7f345450412bb211d137cf98ea61401942bb97c0"
+		},
+		"creatures/dark_elf/stand.png": {
+			"size": 213445,
+			"sha256": "236d6fd81139b99d73e7f0a1d009805e8f726263430b81dc073419f5894c375b"
+		},
+		"creatures/dark_elf/walk.frames.json": {
+			"size": 2083,
+			"sha256": "e722f2cbe99047b1ff1a18ae6e6eab668f670687e3a7bfe0f6b8faa43ff9db25"
+		},
+		"creatures/dark_elf/walk.png": {
+			"size": 281363,
+			"sha256": "7ff74d6db6d52c62d93534ae6b486026e631d28baacf41e516716e6f21ff3f28"
+		},
+		"creatures/demon/attack.frames.json": {
+			"size": 2231,
+			"sha256": "72b97f243ee36cbfbbe5c9ee992f116af2aee09072c73ff73da54b0c2fd9b92b"
+		},
+		"creatures/demon/attack.png": {
+			"size": 1005554,
+			"sha256": "592289cfd6986a7b0e216e8426a77c04fc0b29129d82e37be1bd4fdc37f5984c"
+		},
+		"creatures/demon/death.frames.json": {
+			"size": 2182,
+			"sha256": "89b56d494cfab99ebe534e51bae40f3a9bddc31a5292a60a58bd1b0ff74cfd87"
+		},
+		"creatures/demon/death.png": {
+			"size": 875440,
+			"sha256": "9b4eaed0f3a103ee5b62cd9395d8cfd80e5638d48e91b61309c99bc470ee0326"
+		},
+		"creatures/demon/hurt.frames.json": {
+			"size": 1684,
+			"sha256": "9da74f51216406cd93fc08b24172806d66710a7c01ac5fda675cd00440dbe897"
+		},
+		"creatures/demon/hurt.png": {
+			"size": 647728,
+			"sha256": "e3b38bb125f46372d8413576acc6f4c380941167b04edff1944065cd5b255a9b"
+		},
+		"creatures/demon/stand.frames.json": {
+			"size": 2219,
+			"sha256": "355bfe6bb142344b5f6c678378b778e07831bdd116f8b6d98ce24bc34089825c"
+		},
+		"creatures/demon/stand.png": {
+			"size": 876454,
+			"sha256": "868ac7d7d196194c5e45da54978d792ee5b124299e56fee8842d1eb4fbd03ed2"
+		},
+		"creatures/demon/walk.frames.json": {
+			"size": 2237,
+			"sha256": "c08f9d860f518b145737719adb427d1afcd28b168b7a5d142e9aa871b765b411"
+		},
+		"creatures/demon/walk.png": {
+			"size": 1026038,
+			"sha256": "fd153551760bcdfd350b079b8b51aca0f08968f772959550cb4d9f21e5990d25"
+		},
+		"creatures/dire_boar/attack.frames.json": {
+			"size": 2112,
+			"sha256": "8ce0328c580e4d84e694c5dc4866e83127d6dce6285d2acbfc4543b2dc58246c"
+		},
+		"creatures/dire_boar/attack.png": {
+			"size": 487413,
+			"sha256": "2621c335c58650dce46f0164ccf4374f885b9ed7d775a96d8ca745565a577a97"
+		},
+		"creatures/dire_boar/death.frames.json": {
+			"size": 2096,
+			"sha256": "12d8e90d26eb3fae940b788706f763353224cfa2450394967ffaf0a27d37856a"
+		},
+		"creatures/dire_boar/death.png": {
+			"size": 501985,
+			"sha256": "8d8e656ba3e07ebfa0d757bd86b02798ab24bca4fa1104906a3085b660c45d76"
+		},
+		"creatures/dire_boar/hurt.frames.json": {
+			"size": 2101,
+			"sha256": "ef751c103a49835f962f529e8f81aa0fb2db99ce3dde56997c44df00d85386a3"
+		},
+		"creatures/dire_boar/hurt.png": {
+			"size": 486952,
+			"sha256": "283ea59d673b88e1dc7d93d3cafe1b89c4e5934f4be3cbf1c916a5b993bd2a17"
+		},
+		"creatures/dire_boar/stand.frames.json": {
+			"size": 2103,
+			"sha256": "0a06b3fc28c864d2517362e8bd3f96007d178063e0fa4e34bb4e75a0e885ac04"
+		},
+		"creatures/dire_boar/stand.png": {
+			"size": 474345,
+			"sha256": "220485386ec16773015a39b3796fb1a8209aba0c59f29a3ebf39c63ed497f86d"
+		},
+		"creatures/dire_boar/walk.frames.json": {
+			"size": 2112,
+			"sha256": "a4626fd296e14df1889abbcfc839ebaef100a9785f212a6c3e91b83682e1effc"
+		},
+		"creatures/dire_boar/walk.png": {
+			"size": 490571,
+			"sha256": "0771e93910c5198c375082f911cf4b1fb19931a7693b5fd4d4c887fff1901273"
+		},
+		"creatures/dragon/attack.frames.json": {
+			"size": 2264,
+			"sha256": "36e4818d119dcb19814e44aeab54839fb9a658f933874eed205d1ef2e63ddb83"
+		},
+		"creatures/dragon/attack.png": {
+			"size": 1195749,
+			"sha256": "860aa915f62a3977c15957745479874fa6d5c96d451ccb740dc9266646c75e03"
+		},
+		"creatures/dragon/death.frames.json": {
+			"size": 2254,
+			"sha256": "a20e27806ecd1234b7420db540c7e1836045bc975ea4a9e26a66bca3dd127df1"
+		},
+		"creatures/dragon/death.png": {
+			"size": 1224606,
+			"sha256": "c975069ac4ed5fad5e03d10a2e9335f5812a4cd92e27b25e1b67a0945b7616e3"
+		},
+		"creatures/dragon/hurt.frames.json": {
+			"size": 2247,
+			"sha256": "4d383798786b23bb86df70b4a45c98428991e69be0a59cbcd5f2c6710189ac71"
+		},
+		"creatures/dragon/hurt.png": {
+			"size": 1149447,
+			"sha256": "9054602622f76af3b6274c2197aad0079d51dba95b74ed7a192532ce804c8892"
+		},
+		"creatures/dragon/stand.frames.json": {
+			"size": 2252,
+			"sha256": "5eb94fdba39ddc65541c0d2e499b076afdc9a5db81a064e3ee10a0fabb7299a9"
+		},
+		"creatures/dragon/stand.png": {
+			"size": 1159242,
+			"sha256": "309111f99af4e0db71ad3accd9218ca54c1f32bed8850e4cae762102dde0ec54"
+		},
+		"creatures/dragon/walk.frames.json": {
+			"size": 2246,
+			"sha256": "eaf3548ae51cf179337fad043f758f5d05a2645ec5f4d4b9639ba01ab74aa663"
+		},
+		"creatures/dragon/walk.png": {
+			"size": 1205329,
+			"sha256": "4b43e3df36ee69e85b544aa75e77c54251110dbe0902f459ebef33219a693eab"
+		},
+		"creatures/ettin/attack.frames.json": {
+			"size": 2226,
+			"sha256": "dbf8aba53ebc1f9713de1d23808971ee8ee18fa0b90cd223e9e505e4fda444f8"
+		},
+		"creatures/ettin/attack.png": {
+			"size": 853496,
+			"sha256": "cf880a60fac6825969e3dd4eba00473ec46460282dd8641bb13863ae0c86dba9"
+		},
+		"creatures/ettin/death.frames.json": {
+			"size": 2164,
+			"sha256": "3e63cb24ff22e67ea0c920e14b7e7fbfdfb77ce2e91cbae25cb36d6aad21595a"
+		},
+		"creatures/ettin/death.png": {
+			"size": 800281,
+			"sha256": "cdb8b41ad684e7763bce26b4c2b85448fe49f78cf5e9ac2a468397a98ed2ccd4"
+		},
+		"creatures/ettin/hurt.frames.json": {
+			"size": 2208,
+			"sha256": "b246b5dfbab2b4634abae8140a41f3c48be85f22a5c63e637eecc46f5f9ca71b"
+		},
+		"creatures/ettin/hurt.png": {
+			"size": 832205,
+			"sha256": "aa5053e8a512edf30648f5922b1a5e85efe86808d76b60789d8095eb71e2e6d1"
+		},
+		"creatures/ettin/stand.frames.json": {
+			"size": 2228,
+			"sha256": "eda44ccaafa1970b363db651731903efec7c20ab09bee2d6d7e1a975b942d536"
+		},
+		"creatures/ettin/stand.png": {
+			"size": 776389,
+			"sha256": "5a70826504f0ca7cc9e8c73363df1c775d93fcb99eb4fc335dad0518ca03383a"
+		},
+		"creatures/ettin/walk.frames.json": {
+			"size": 2231,
+			"sha256": "14c6e6d9eade0124892c1d95a317a056b4a7a4ad7ff8816d0e19e5c256fc8c7a"
+		},
+		"creatures/ettin/walk.png": {
+			"size": 851412,
+			"sha256": "081527b7965e2bf50ad04531a7e2f6a8400482141e5b4c54f87290c36b024dea"
+		},
+		"creatures/fire_wyvern/death.frames.json": {
+			"size": 2403,
+			"sha256": "897d962dcf21507eca23a05c713bafb90babc79b0eb81ef6619e4165fd0e1976"
+		},
+		"creatures/fire_wyvern/death.png": {
+			"size": 5255287,
+			"sha256": "9bc8739bf0cac81b727581ef3566c7926271813ac97b204af1eaabcd34ed99bd"
+		},
+		"creatures/fire_wyvern/stand.frames.json": {
+			"size": 2393,
+			"sha256": "b409c67d4318d6a757cde3ff602e5266dcd5299b517a426aeaff7dc338d5cb25"
+		},
+		"creatures/fire_wyvern/stand.png": {
+			"size": 4769080,
+			"sha256": "495e95383af54fb7cd9d2d0065ab51ac3224fa5bd9209eb30b29d2f2c9224a26"
+		},
+		"creatures/fire_wyvern/walk.frames.json": {
+			"size": 2393,
+			"sha256": "67760aa183ae09e7071d35181c36769ddfaf5f139ab4204eb38d8a5b7a7c7966"
+		},
+		"creatures/fire_wyvern/walk.png": {
+			"size": 4174858,
+			"sha256": "5f9ab8adc895deeff5508bf29b861e293f3dd2a77b6eb1741eb802acbbc03f9f"
+		},
+		"creatures/frost/attack.frames.json": {
+			"size": 2101,
+			"sha256": "7fd01571ddfdce26c006d72fb2012bedeeac8d4a6d82b4ca126c976465912d5f"
+		},
+		"creatures/frost/attack.png": {
+			"size": 305420,
+			"sha256": "7fe4de7a4a0d983aff39e69be47f93d68474d39d9dd58dde0fbe4a0bedfee0f4"
+		},
+		"creatures/frost/death.frames.json": {
+			"size": 2105,
+			"sha256": "9af23251012ce82fdba86f6466f2a186edc23fb3aab78ef216ea406cbb340a65"
+		},
+		"creatures/frost/death.png": {
+			"size": 291921,
+			"sha256": "082debe8ffedb910ae504b837423775940e469a8d08b4d0384c94dcd2cdc383d"
+		},
+		"creatures/frost/hurt.frames.json": {
+			"size": 2084,
+			"sha256": "187192be750f1e6742db1808d4ea53432130f6c3d953079bd7323703422af953"
+		},
+		"creatures/frost/hurt.png": {
+			"size": 281340,
+			"sha256": "2df82c5b9682ab51927e72c5e5ab022123080d32061a452ff26c0527720f4c2d"
+		},
+		"creatures/frost/stand.frames.json": {
+			"size": 2083,
+			"sha256": "e0385929d1efc5a4c2797c380cfb860ec875d5ceab3f03c10688fabca2827fe3"
+		},
+		"creatures/frost/stand.png": {
+			"size": 274647,
+			"sha256": "b6d37faf943c50a100e130a494c1950fb1f0a0a4ca899951cfef4c496d4017a8"
+		},
+		"creatures/frost/walk.frames.json": {
+			"size": 2095,
+			"sha256": "8a34c411b0fbb47f1dee71344f869c86800f0ec2706910dcb21053080321991a"
+		},
+		"creatures/frost/walk.png": {
+			"size": 300062,
+			"sha256": "eea77bc3e1309981dec17bdf2a53c321f368109e043ce0e1f8cc932784a9847a"
+		},
+		"creatures/gargoyle/attack.frames.json": {
+			"size": 2744,
+			"sha256": "5a895b042a005cfd12164379430c65aff668b353dd516a57434cb534b63b5986"
+		},
+		"creatures/gargoyle/attack.png": {
+			"size": 1138657,
+			"sha256": "025eb65551a1ffd05ef329d7638d92c92f4fa3b44da3258a375f4e4065bed8f8"
+		},
+		"creatures/gargoyle/death.frames.json": {
+			"size": 3424,
+			"sha256": "501dbf57dbde35f405f9e94bee5f6ba1ade3b2482bff78b634bd4279815e157d"
+		},
+		"creatures/gargoyle/death.png": {
+			"size": 1439810,
+			"sha256": "9b14a99ce3d12b2e5c68a9d9c14f3ce1fba73de3397773baf94190ca23273146"
+		},
+		"creatures/gargoyle/hurt.frames.json": {
+			"size": 2227,
+			"sha256": "22ce02de914c3481719f6e753f066fbb9f03ed76c821565cd172bae9c9671f2c"
+		},
+		"creatures/gargoyle/hurt.png": {
+			"size": 804273,
+			"sha256": "eeee785cdd5d93780de870ec8610cbcc964f91b5aa1779beb6be6ad8dc2ef7cf"
+		},
+		"creatures/gargoyle/stand.frames.json": {
+			"size": 2169,
+			"sha256": "aaa1a93000913cf80b9853c5eb51605ebb95798b3b3a8d0aae65f7de53ff8a3b"
+		},
+		"creatures/gargoyle/stand.png": {
+			"size": 923283,
+			"sha256": "5925847fadcaba5679344d00d42ea4455047c0f086d1fe6b64dac1284c87b428"
+		},
+		"creatures/gargoyle/walk.frames.json": {
+			"size": 2214,
+			"sha256": "acc990216b786893c052a0d301c7ea66f701f5ef5042cd62b58430c22a33ec46"
+		},
+		"creatures/gargoyle/walk.png": {
+			"size": 894706,
+			"sha256": "7bb62f36e04845f59a56e2b0b9ceccaeeeee99347acb0a6d2b46edcc868fa5ce"
+		},
+		"creatures/giant_ant/attack.frames.json": {
+			"size": 1070,
+			"sha256": "57405450aa382ed4d4b2150f01730a288a18ed4117cce55e230bee0d57530ad9"
+		},
+		"creatures/giant_ant/attack.png": {
+			"size": 32209,
+			"sha256": "6a799d41e3d4cfdc8a3ccc7b90862425ca9491553fba267fb7d3a4d98d532dc1"
+		},
+		"creatures/giant_ant/death.frames.json": {
+			"size": 1030,
+			"sha256": "3877b14aeb7987e47747ec28c336e2e041c33a4793c7255a929d5776281df2ac"
+		},
+		"creatures/giant_ant/death.png": {
+			"size": 26166,
+			"sha256": "f2fe70b3a250f4710ed1bc9e3008421b06af0397cdd15e911103f8518321781e"
+		},
+		"creatures/giant_ant/hurt.frames.json": {
+			"size": 1038,
+			"sha256": "5c88a9732f9a968cbba7c70e8d96eece29d888895d400d82e191877f726efff8"
+		},
+		"creatures/giant_ant/hurt.png": {
+			"size": 13365,
+			"sha256": "19834ecd7e8d81c2b9a8e3840e4c26c6560ad52587dac58144197129dd2bbd57"
+		},
+		"creatures/giant_ant/stand.frames.json": {
+			"size": 1048,
+			"sha256": "0e1e2b113a939a28695f136bca33156734ec9d2c8623ecd92d085bf63df79fe8"
+		},
+		"creatures/giant_ant/stand.png": {
+			"size": 17606,
+			"sha256": "18bb97b22226bff7d84aa3ddf96ce38442e0c846dab24b692826f98e058877bb"
+		},
+		"creatures/giant_ant/walk.frames.json": {
+			"size": 1045,
+			"sha256": "934204840e4e49cfeda7af9df38e714646a38eecca807423c86ae7cd35bda447"
+		},
+		"creatures/giant_ant/walk.png": {
+			"size": 16420,
+			"sha256": "c3bf6786538d8d310c01d88760c9419c70b7a16e390cf31bd5a2fa9897592074"
+		},
+		"creatures/giant_crayfish/attack.frames.json": {
+			"size": 2162,
+			"sha256": "a02bb7678ede4c363e7acd88b1ea1a90f50040de19402a02565bb274187a04b7"
+		},
+		"creatures/giant_crayfish/attack.png": {
+			"size": 628806,
+			"sha256": "a6a932ac09efda30bc61be2b4f4fb6b6da487cceb949e4a3664bc12640e9a3e9"
+		},
+		"creatures/giant_crayfish/death.frames.json": {
+			"size": 2110,
+			"sha256": "c1fb8e36818a885e841cebdfa4436c41a58a66f61b79747bb4a950a9ef04ee5c"
+		},
+		"creatures/giant_crayfish/death.png": {
+			"size": 494666,
+			"sha256": "dbf7032fdd39845605d21f3676e2b6eeb2e25712260de05bbefbe1b2d8dd0a74"
+		},
+		"creatures/giant_crayfish/hurt.frames.json": {
+			"size": 2120,
+			"sha256": "5a9a16866bafa9775dc1cb81f30fe360de9155ef55135030a98d551e7b9ed910"
+		},
+		"creatures/giant_crayfish/hurt.png": {
+			"size": 625988,
+			"sha256": "daec5848ca43398af747aa33dedaf988437e7ad4d842034e439536c7f000242b"
+		},
+		"creatures/giant_crayfish/stand.frames.json": {
+			"size": 2143,
+			"sha256": "32fbf7ed9fa58a7e07835b2935aad19fded13762cc2ba02fbddc02634c9207d7"
+		},
+		"creatures/giant_crayfish/stand.png": {
+			"size": 640839,
+			"sha256": "d24862bf10a357948f9d3600509651bc8abe355ea9e2651718442e8a0851e397"
+		},
+		"creatures/giant_crayfish/walk.frames.json": {
+			"size": 2151,
+			"sha256": "0228f305f1fe71bfb5a2a64b0ea3f17b4e1c8e442952f436f5891a651bcd3cb6"
+		},
+		"creatures/giant_crayfish/walk.png": {
+			"size": 660917,
+			"sha256": "0a6327fa37254a1090bf411f8c3df36235e26a5bf590b10cf82133d2c5b1cc40"
+		},
+		"creatures/giant_frog/attack.frames.json": {
+			"size": 2062,
+			"sha256": "6bf226a4bcd822be2f513ca112d0643c4f9be3f188ba7603143ecdf40ba5f829"
+		},
+		"creatures/giant_frog/attack.png": {
+			"size": 137499,
+			"sha256": "63625abb171c97a2d0eed3738eb60d0cf0517e0b05ec5badc1c63643ddf4f51f"
+		},
+		"creatures/giant_frog/death.frames.json": {
+			"size": 2068,
+			"sha256": "8c27c7b1328923d1c3ddd3ffe057ffd71d536eb29c4801dca3c4fbe98171b829"
+		},
+		"creatures/giant_frog/death.png": {
+			"size": 135230,
+			"sha256": "cc5c70c6bf8255a347e6281a81714e41f32b63a7346b465d7e250aaa8e675038"
+		},
+		"creatures/giant_frog/hurt.frames.json": {
+			"size": 2055,
+			"sha256": "cc073aba2320fa78dba15d21421392d5e0a3199fd3707a84049d2ab66607cdba"
+		},
+		"creatures/giant_frog/hurt.png": {
+			"size": 113777,
+			"sha256": "f351491967d52640e85792763b53a42be03506991711c7604f00516a317c0244"
+		},
+		"creatures/giant_frog/stand.frames.json": {
+			"size": 2057,
+			"sha256": "43ab7fd4b21eb6888c1b27cf67a398160d5177496ba0dfc8f9a21299ba8b2541"
+		},
+		"creatures/giant_frog/stand.png": {
+			"size": 114639,
+			"sha256": "f1afb562bc1d418f632ff261e0c0ade7f79f851de76a3a452379b44672fe3cc9"
+		},
+		"creatures/giant_frog/walk.frames.json": {
+			"size": 2075,
+			"sha256": "d66523ca89234eacc8222c796fa615253543d4ac206f05a687fbb53cb5d36693"
+		},
+		"creatures/giant_frog/walk.png": {
+			"size": 137281,
+			"sha256": "36117cfe97cba4a6777e3ba601f574b46747624d8476fe41e61a4bbd7cf87c9a"
+		},
+		"creatures/giant_lizard/attack.frames.json": {
+			"size": 2228,
+			"sha256": "66c06f1250f8669e57b1e3f9227999ff12e88fabbe89d36d05bc5079285cb84b"
+		},
+		"creatures/giant_lizard/attack.png": {
+			"size": 1007680,
+			"sha256": "b5f2499e4dd4485bda2beeabb1adb9ce42ab8dc9cd2070fa63da8583f38dd33f"
+		},
+		"creatures/giant_lizard/death.frames.json": {
+			"size": 2154,
+			"sha256": "de85cc316196da38432828132709262bad73e8337c304d40fa1cefd5db7f6b73"
+		},
+		"creatures/giant_lizard/death.png": {
+			"size": 893915,
+			"sha256": "47940b2bcaf5cab4c4084e769a6604fb4f9877dd2b1ba7a12f9e4b7de82e48e6"
+		},
+		"creatures/giant_lizard/hurt.frames.json": {
+			"size": 2223,
+			"sha256": "09d014d69e3f8578c65529b3f2dd291e78190d954cf1d5124deea81df87108c6"
+		},
+		"creatures/giant_lizard/hurt.png": {
+			"size": 760391,
+			"sha256": "1ca2a7d3aa8f39c7d29785423da764f584414a3760a53a9e6c61b4a3efd7d520"
+		},
+		"creatures/giant_lizard/stand.frames.json": {
+			"size": 2152,
+			"sha256": "06e52ba05b38a89cd671d0372618bf7283888686fdbdd2c0507eaba7729be6f8"
+		},
+		"creatures/giant_lizard/stand.png": {
+			"size": 629467,
+			"sha256": "ec8faa704028fcc8d985606bc1ca27dea59eb84cede4f1d693a950bb8519602d"
+		},
+		"creatures/giant_lizard/walk.frames.json": {
+			"size": 2164,
+			"sha256": "41b6b09121e6739f1b576931458d22b4a5bd505710b65f5b10ae720ff9dfdac9"
+		},
+		"creatures/giant_lizard/walk.png": {
+			"size": 913743,
+			"sha256": "ac8efb40e924bc5e662190339c3e4585860ee0294f0db3c4ba6d2016771c3d19"
+		},
+		"creatures/giant_scorpion/attack.frames.json": {
+			"size": 1071,
+			"sha256": "aba778d573a135519a25bd6d2edb883267928446ddba61369edefee7b72a3ada"
+		},
+		"creatures/giant_scorpion/attack.png": {
+			"size": 104349,
+			"sha256": "adcad1be9b67076359bb5af12a8b4bc547ba3c64fd7609b230804cd1c71d5e34"
+		},
+		"creatures/giant_scorpion/death.frames.json": {
+			"size": 1081,
+			"sha256": "6d3e53da44673ce9144ed36c15de3929d948013bf2455087fa568456be55be1f"
+		},
+		"creatures/giant_scorpion/death.png": {
+			"size": 134950,
+			"sha256": "7c2eec3155519f70a01b58895b7b232c2a68e7c9d1e18f9b4d02eb67bd5ac60d"
+		},
+		"creatures/giant_scorpion/hurt.frames.json": {
+			"size": 1080,
+			"sha256": "09c1e9d80555675184b279c52bc6173bbcc0df7e0723621f7d862f086ec33077"
+		},
+		"creatures/giant_scorpion/hurt.png": {
+			"size": 112432,
+			"sha256": "d7c12e42f0b3646912946c574af4f8a1ddb473eaf98c589e9d4394fe1f9562e2"
+		},
+		"creatures/giant_scorpion/stand.frames.json": {
+			"size": 1080,
+			"sha256": "09c1e9d80555675184b279c52bc6173bbcc0df7e0723621f7d862f086ec33077"
+		},
+		"creatures/giant_scorpion/stand.png": {
+			"size": 112293,
+			"sha256": "a65ad5774bda0ae828ff8554d8d96196a5fa0127145923123f2f25df728637aa"
+		},
+		"creatures/giant_scorpion/walk.frames.json": {
+			"size": 1073,
+			"sha256": "6b684a61840924f57b35d4e1b6c603ebc60b372817f4e4fcaafe256b7f7c7e7c"
+		},
+		"creatures/giant_scorpion/walk.png": {
+			"size": 103633,
+			"sha256": "3aa3a4fdda19cd362f1761ea05057317a0b34ba4f0a631e712676bd2db70c717"
+		},
+		"creatures/giant_tree/attack.frames.json": {
+			"size": 2205,
+			"sha256": "ebc3a633a434bfb94cf84ece1c830cff1a2f651013cb4838fddf36e9aef939b7"
+		},
+		"creatures/giant_tree/attack.png": {
+			"size": 733441,
+			"sha256": "2935ebdad9134c9a004e0938ab3084cb8dfaa8546ea1fd2ebaee7ac993bf01f0"
+		},
+		"creatures/giant_tree/death.frames.json": {
+			"size": 2114,
+			"sha256": "3776c870c295dcd3b9922254d43d1e4bf3324be7b57c1d61e4d7585c833e765b"
+		},
+		"creatures/giant_tree/death.png": {
+			"size": 597626,
+			"sha256": "0039ee7b728441f9a7bbd395377be389240e0990993301c7ed4d8daf41f1ba70"
+		},
+		"creatures/giant_tree/hurt.frames.json": {
+			"size": 2162,
+			"sha256": "358e91e39186e189095768b08e9878ac46ef07c875ff78c973e529302f20cd8c"
+		},
+		"creatures/giant_tree/hurt.png": {
+			"size": 632789,
+			"sha256": "27aba25ab1c7510b158c847a3934d2607c1383de9e5e3db241dc105c8d104bfb"
+		},
+		"creatures/giant_tree/stand.frames.json": {
+			"size": 2210,
+			"sha256": "4cf6ef04f980039240a5213660eda88f0a869c0844734c38f2fa19c5a1efff0d"
+		},
+		"creatures/giant_tree/stand.png": {
+			"size": 593338,
+			"sha256": "fb4241884137e18d402d470083cb002822c9b121b4d36956016983432633a819"
+		},
+		"creatures/giant_tree/walk.frames.json": {
+			"size": 2215,
+			"sha256": "d378edf4d8db67864511fe3a288b3f6bca4c4790089db35c0e0dc60fdf2de159"
+		},
+		"creatures/giant_tree/walk.png": {
+			"size": 689318,
+			"sha256": "306b906b6d2405b000139aeb7a914ccb75a55cabff0d31d42991124fb4df5f2e"
+		},
+		"creatures/hellclaw/attack.frames.json": {
+			"size": 2250,
+			"sha256": "cdb91fbee7d95ea4e25f26e257f0f11bf1f4398fb7189a109870f28a9662a312"
+		},
+		"creatures/hellclaw/attack.png": {
+			"size": 815678,
+			"sha256": "9b81edd02588bec39378c8ce0bfa00a51df8b28a928e4877865161fcb1d186f5"
+		},
+		"creatures/hellclaw/death.frames.json": {
+			"size": 2198,
+			"sha256": "69ad3b41e3d25860827d85feeea5bf9e525e9212dc61992e9c7fbd37c45d1dc3"
+		},
+		"creatures/hellclaw/death.png": {
+			"size": 819281,
+			"sha256": "cc2186ef5c770f21b48ec8c62530f90f8080f64afdafc09a6735f505fd06f106"
+		},
+		"creatures/hellclaw/hurt.frames.json": {
+			"size": 2194,
+			"sha256": "e2e0693eab932446359005a4474102e0b58f6fbe940804803b40b08c1a550906"
+		},
+		"creatures/hellclaw/hurt.png": {
+			"size": 769518,
+			"sha256": "121ef6b7a31550b6a25cd8347e828487e53587906cdbef9f45f3022c84ff7f15"
+		},
+		"creatures/hellclaw/stand.frames.json": {
+			"size": 2256,
+			"sha256": "2540d953b9686451d03b727e9a8eddd363460543972bcf47732aa09f87e18f05"
+		},
+		"creatures/hellclaw/stand.png": {
+			"size": 706265,
+			"sha256": "eda77c2f9d2339b487edac31b723937f3a9dda205a766393acb5284fdf58b9fd"
+		},
+		"creatures/hellclaw/walk.frames.json": {
+			"size": 2264,
+			"sha256": "da091d864f1d7d69aee595dcf3e5f40d11e7db4f6861726e06c4151cc1170f6e"
+		},
+		"creatures/hellclaw/walk.png": {
+			"size": 843982,
+			"sha256": "a9105471ecafca809f08f473ad1cafdb021502068c0e3989ef6f68fa07fd407a"
+		},
+		"creatures/hellhound/attack.frames.json": {
+			"size": 1068,
+			"sha256": "721deb863eab2c446594b5607fd17612711d52182d38956772fd1accd1569ddc"
+		},
+		"creatures/hellhound/attack.png": {
+			"size": 94857,
+			"sha256": "e638e7ab150aca415737d89cbaa3afc68aafe0392298fff30d2c2a8e16047ad2"
+		},
+		"creatures/hellhound/death.frames.json": {
+			"size": 1077,
+			"sha256": "82c9bc5e7a5573d46e4ea04ac9f048c037fcc5f6e982230081c6c9e800fbb313"
+		},
+		"creatures/hellhound/death.png": {
+			"size": 148338,
+			"sha256": "bdb3a8e8c6b2152f0e2f21ce80252aa8f69e0db4d5e0a51da550e5ce1dafaf17"
+		},
+		"creatures/hellhound/hurt.frames.json": {
+			"size": 1070,
+			"sha256": "af7577123b7b7ad8f6871c6e46b5d7a405190f462071eec993a26d3652b0a3a8"
+		},
+		"creatures/hellhound/hurt.png": {
+			"size": 92774,
+			"sha256": "3696e1a059dee968c302c49b921e4af0d1c0012ebc6f97d3d1b47d292c20c834"
+		},
+		"creatures/hellhound/stand.frames.json": {
+			"size": 1068,
+			"sha256": "0a9d567cc731f2a2397b473fd0353e8e88ca6278851bae8cc7f56eafbe2ec594"
+		},
+		"creatures/hellhound/stand.png": {
+			"size": 91897,
+			"sha256": "a15228792e34a3080493f516af28192e995c5944f3868e83acae6319f63f6839"
+		},
+		"creatures/hellhound/walk.frames.json": {
+			"size": 1067,
+			"sha256": "339f854a5136b48dc7ef53ab6db0e7ba4e42152fcc10ceb30bec00da92860769"
+		},
+		"creatures/hellhound/walk.png": {
+			"size": 92603,
+			"sha256": "bee8fb3f81f9a1a24d77d3ac80baad449bb30d66f0f142ce7cba3290285a94b0"
+		},
+		"creatures/ice_golem/attack.frames.json": {
+			"size": 2102,
+			"sha256": "86e2d81e3002fa5e2f77bcb54838edf7004c518e89454adc012fad82cb284d45"
+		},
+		"creatures/ice_golem/attack.png": {
+			"size": 645181,
+			"sha256": "4f82ff51d448599d5a9023bfaec27d2a252f1ea3e069ad4966aa9f0ef59a5e0f"
+		},
+		"creatures/ice_golem/death.frames.json": {
+			"size": 2080,
+			"sha256": "5bf30f2b28b92b86a4e4b5504e6672138bcaffde79f3193746e7905b93f190a9"
+		},
+		"creatures/ice_golem/death.png": {
+			"size": 576970,
+			"sha256": "06a7a32ff87de87104ca0bf1b609f6c32dc4e91f1801da590e22a5adc3cd9cbd"
+		},
+		"creatures/ice_golem/hurt.frames.json": {
+			"size": 2084,
+			"sha256": "1d9e56cbbc6a1e2fc880a5b37870ac8c1685782983b6e44bbf06612c39482f96"
+		},
+		"creatures/ice_golem/hurt.png": {
+			"size": 625875,
+			"sha256": "869a71eeedd08939023b917a31941f654bd9e9a24d5cc8ca17223fdffbfcd75b"
+		},
+		"creatures/ice_golem/stand.frames.json": {
+			"size": 2073,
+			"sha256": "1e047816dddd597381057818a365506cdb03c1040bb1fc5f302e802f9c12e59c"
+		},
+		"creatures/ice_golem/stand.png": {
+			"size": 614556,
+			"sha256": "64674b91caee1a44cc107a41cc437ddf7647320fe0e36e8aa846c89e6a375017"
+		},
+		"creatures/ice_golem/walk.frames.json": {
+			"size": 2093,
+			"sha256": "68170ba2214ec01d50a950c28145af53a7e83b6e1f90ddb28e1344e47c4f759f"
+		},
+		"creatures/ice_golem/walk.png": {
+			"size": 617538,
+			"sha256": "7cd6fea0698086217f84be215524e29b3564719375b2f51b31ba6a3c8048bad8"
+		},
+		"creatures/liche/attack.frames.json": {
+			"size": 1612,
+			"sha256": "cefb017f372f73eb2df34a3ddf5a1425020a657ae1cc0cd719d02ab8f37fe27c"
+		},
+		"creatures/liche/attack.png": {
+			"size": 455149,
+			"sha256": "349a0484c969354c3c172866468db41d2dc8a2fa526b81d5a700ea93ea7b43cf"
+		},
+		"creatures/liche/death.frames.json": {
+			"size": 1608,
+			"sha256": "51f2cdf6092a66fbe4413f6398d5a7d9f11cd0c751e2b231fd48648e42e5b54d"
+		},
+		"creatures/liche/death.png": {
+			"size": 447807,
+			"sha256": "de2bfef121a954dde8ebcbc351be8a8c4d455164f484ec5358a3da4fe3f24f06"
+		},
+		"creatures/liche/hurt.frames.json": {
+			"size": 1335,
+			"sha256": "608e740bfd5d98f7aecfd37eebf907aaf837edacd3a51cc7f91ca3d0a8dd4227"
+		},
+		"creatures/liche/hurt.png": {
+			"size": 357119,
+			"sha256": "1d3163ac16ce06f1f9262ffa0b706148fa4949fea045713554c3901267515461"
+		},
+		"creatures/liche/stand.frames.json": {
+			"size": 1100,
+			"sha256": "8bba2150f3bafe955754bc885891afd00b5350a2cfc3e27e251dac1f664dc962"
+		},
+		"creatures/liche/stand.png": {
+			"size": 322708,
+			"sha256": "d9375f97c461cf1d4dd58cabb12c5f107b848986bdecd6063e5bbc1959333a4d"
+		},
+		"creatures/liche/walk.frames.json": {
+			"size": 2132,
+			"sha256": "d98c1b1df620726777be0f33827314e6f03270d83740c21a2d00436300c6076e"
+		},
+		"creatures/liche/walk.png": {
+			"size": 636308,
+			"sha256": "9be801f3d16bd740aae5e93540be7dd30e21289e39211a154fa84f2d9e2c8005"
+		},
+		"creatures/master_mage_orc/attack.frames.json": {
+			"size": 2183,
+			"sha256": "f64b0b0bbeca1a2efc7c1cd8f21699e492ddf859280f3979f614a1173606f142"
+		},
+		"creatures/master_mage_orc/attack.png": {
+			"size": 726513,
+			"sha256": "7457a0034b4c6ebf72d8ea7ad9f7788b7dd19b6d5575c99d60d09d0469ab0a26"
+		},
+		"creatures/master_mage_orc/death.frames.json": {
+			"size": 2138,
+			"sha256": "df0fee573dd6a9b3e474ecefb2a9003778b602f596877e16abe930776d2796b7"
+		},
+		"creatures/master_mage_orc/death.png": {
+			"size": 661571,
+			"sha256": "16e9efe576741d53574f309f788e43caf2a88a7ca9966fdadbf0ee7379e993d0"
+		},
+		"creatures/master_mage_orc/hurt.frames.json": {
+			"size": 2115,
+			"sha256": "f516be0ad3d44cd9a7803d53f2f3089b7800d49d960a20a39d783ee224aea8da"
+		},
+		"creatures/master_mage_orc/hurt.png": {
+			"size": 641208,
+			"sha256": "9cf07dd7933cbe70c96b935366bdead60e264fc6c887697e209b482bc325637d"
+		},
+		"creatures/master_mage_orc/stand.frames.json": {
+			"size": 2107,
+			"sha256": "0c4f5c0a07678af374bd3a4081ee56dae0a9eed1098e45a46bfdf8c4e128d873"
+		},
+		"creatures/master_mage_orc/stand.png": {
+			"size": 576097,
+			"sha256": "8657c0e10f791f73f4a9ffd746c4505c46be72b611f96e8f644df1f8cfef71b0"
+		},
+		"creatures/master_mage_orc/walk.frames.json": {
+			"size": 2105,
+			"sha256": "3b4f6e74a5431c67efc6d90ce6f0602adcec84283790821e1b70c911713c7fb2"
+		},
+		"creatures/master_mage_orc/walk.png": {
+			"size": 697821,
+			"sha256": "3d08ef7ab0f54562b890c9cbeb66a4292a604f47b2236c3822e5e5707e4e23a0"
+		},
+		"creatures/minotaur/attack.frames.json": {
+			"size": 2107,
+			"sha256": "8f57b9fdbc981f8d8bbe1cdfe34da365b45be8cbb26169229ce43f7ec947cd62"
+		},
+		"creatures/minotaur/attack.png": {
+			"size": 515580,
+			"sha256": "262cf9dee064fdd8a4789076b2b4e5700f18798989d80ac14170bd700b1569fe"
+		},
+		"creatures/minotaur/death.frames.json": {
+			"size": 2077,
+			"sha256": "20b276282047a80853b5a75cc74891f4c52835ac99f44a8490be8fc655d1f3c6"
+		},
+		"creatures/minotaur/death.png": {
+			"size": 469084,
+			"sha256": "ffb93c9a7a6d6768366508ab60c4d7ffa62eab9fa132146589a4dfe37227793c"
+		},
+		"creatures/minotaur/hurt.frames.json": {
+			"size": 2086,
+			"sha256": "85fb4a77c86fd3118c63b0f61bb9d452fdff0092fe94cc7e3622f1cb3e7a7a81"
+		},
+		"creatures/minotaur/hurt.png": {
+			"size": 480779,
+			"sha256": "b05c9f78ac492a1e98562f7abd99414c1190767c402699eab974d27e4bf1727c"
+		},
+		"creatures/minotaur/stand.frames.json": {
+			"size": 2083,
+			"sha256": "66a65287bb5c31db2a2d660c443ee2480a035dc619de995706ad3d3e7e1e4540"
+		},
+		"creatures/minotaur/stand.png": {
+			"size": 427765,
+			"sha256": "55647007762de0f507ee0a5067509b655841c201b6153739d939973f6c298afd"
+		},
+		"creatures/minotaur/walk.frames.json": {
+			"size": 2085,
+			"sha256": "bc1c74a0b242ddaa1e6c7c5555a928a3c25d7523497743b84610c96e6a759b07"
+		},
+		"creatures/minotaur/walk.png": {
+			"size": 522434,
+			"sha256": "d21bc2aff47f4ed36bbe7367a7dd17c84fbaaad5c2b13c7adb97f1e3e0411539"
+		},
+		"creatures/mountain_giant/attack.frames.json": {
+			"size": 2151,
+			"sha256": "5ec8afddc373481f9b8ee3d9ad80caacc9fe5d785e76bf91ee8ea6205ed07aa0"
+		},
+		"creatures/mountain_giant/attack.png": {
+			"size": 542906,
+			"sha256": "6a396fa03910defe7243155361c301a46d1f71046b749a20a4f0ab264a15a62e"
+		},
+		"creatures/mountain_giant/death.frames.json": {
+			"size": 2099,
+			"sha256": "21ac3f2c44b83f46de9eccc21c045889f7c8d006286b9bef4b11b1eb63ac4bae"
+		},
+		"creatures/mountain_giant/death.png": {
+			"size": 497075,
+			"sha256": "0b85d05a94e3e9a8e1adc0f9f2c4a05c11d2c8cbb8c1fa54a97e380bd17be7cb"
+		},
+		"creatures/mountain_giant/hurt.frames.json": {
+			"size": 2098,
+			"sha256": "7945d138ab420ae5f3d3eb76810df7c4bca65a4113a76fdf7e38b447afc4335a"
+		},
+		"creatures/mountain_giant/hurt.png": {
+			"size": 493948,
+			"sha256": "591028b25ed63049a06bd92ea013742b762637f9cfc28a1e6556e011d14766d9"
+		},
+		"creatures/mountain_giant/stand.frames.json": {
+			"size": 2113,
+			"sha256": "8b658e39e19f8da3fb620d5fa42822324bca694e4a37fcda0e4924e92f842f33"
+		},
+		"creatures/mountain_giant/stand.png": {
+			"size": 475434,
+			"sha256": "815f331e1b423179139331271b58f4a1b0270ee199d2dffc686286cb5adb0807"
+		},
+		"creatures/mountain_giant/walk.frames.json": {
+			"size": 2101,
+			"sha256": "3e65ce9e28efa470c6c9eb447722577b5721d45ca70bff30f5484b7a25c6ffd2"
+		},
+		"creatures/mountain_giant/walk.png": {
+			"size": 518767,
+			"sha256": "477147a7e140f8e5e5c0619edbd940fb6b8106be445b5989eabd67318158df31"
+		},
+		"creatures/nizie/attack.frames.json": {
+			"size": 2192,
+			"sha256": "f79f37d96b15cfefcd5fad3c2a11a12a38251a5956c2c7ad54175464432f61e9"
+		},
+		"creatures/nizie/attack.png": {
+			"size": 636081,
+			"sha256": "952cf009547fff0bc0f92473cc878d81aab3f5c9f39dc541ca61adc1f25ed8e3"
+		},
+		"creatures/nizie/death.frames.json": {
+			"size": 2112,
+			"sha256": "0f43497d89ef2651320c8ffd244d08fe4c153be1599b9d2e586821aa1fe651a0"
+		},
+		"creatures/nizie/death.png": {
+			"size": 605171,
+			"sha256": "10f975a51878f910a2bad68b3c001f5e62bf5a87e86844e56a3a4e211248c6f5"
+		},
+		"creatures/nizie/hurt.frames.json": {
+			"size": 2157,
+			"sha256": "72883d61a2584e47e9261ddbfcfead70b2628365dff127b2fc96a6027be5cfcf"
+		},
+		"creatures/nizie/hurt.png": {
+			"size": 622069,
+			"sha256": "2b1da754af58686867eb7d36cebbd2a6c416fa9c67c0a0a8f20242d8fcc939ad"
+		},
+		"creatures/nizie/stand.frames.json": {
+			"size": 2170,
+			"sha256": "eba1b406bfb531bfb6322a5a16fc70123e71ab3acf355b39989fb3d3cd020ba7"
+		},
+		"creatures/nizie/stand.png": {
+			"size": 586681,
+			"sha256": "fde19eedf25445854654276fd25099768a30e20529c9ccd221ff8f7a0c72f4d2"
+		},
+		"creatures/nizie/walk.frames.json": {
+			"size": 2166,
+			"sha256": "3db7f550d40b4b8da533151c36f613279552d598d4a807d5bef3de087a0451f1"
+		},
+		"creatures/nizie/walk.png": {
+			"size": 622743,
+			"sha256": "a65c48fac3d9430cab591383cf5c39cf9d0a870cc77ab063c2950db592e0cea1"
+		},
+		"creatures/ogre/attack.frames.json": {
+			"size": 1674,
+			"sha256": "fc299a9e8571bbd1ee91c0d624691e7a45a867e39008feba5c1b8ce53ba399f2"
+		},
+		"creatures/ogre/attack.png": {
+			"size": 663415,
+			"sha256": "ddbc6b3d818022c0db454aa823ba816ece32b81ce3d5d1a7f8b20a615b704109"
+		},
+		"creatures/ogre/death.frames.json": {
+			"size": 1659,
+			"sha256": "914e7df9c94e5a3d2cafa4415ce898e1d7cefc00e7bc0bc02606ce4b9a5a5662"
+		},
+		"creatures/ogre/death.png": {
+			"size": 619355,
+			"sha256": "cf365c951fcd24033eda060f817afdb2969a56949b7bb463e072a1e9d1d3e63b"
+		},
+		"creatures/ogre/hurt.frames.json": {
+			"size": 1131,
+			"sha256": "4c3d21c405134ea04362fc4c2293ba6540aa29e4df941b82557293f99010b8ef"
+		},
+		"creatures/ogre/hurt.png": {
+			"size": 445822,
+			"sha256": "3a26e78d4abd911b8cf1c74fe21ca90e1a92e196b2d6c5e79d9abb5fedaf5883"
+		},
+		"creatures/ogre/stand.frames.json": {
+			"size": 1125,
+			"sha256": "9c05f05efd9246a703d7a4fed1c050c4bbb1e46686891346b4eb1a12171bda03"
+		},
+		"creatures/ogre/stand.png": {
+			"size": 439325,
+			"sha256": "09bbb077bcbe3cc22be20149a7f6b53b50f09f4d7a37fdab8a0076cb5aed7fff"
+		},
+		"creatures/ogre/walk.frames.json": {
+			"size": 2202,
+			"sha256": "1e2566ef7f118844e9372d812daf4a33523cbb9471dfda33c79386e48b14d680"
+		},
+		"creatures/ogre/walk.png": {
+			"size": 866861,
+			"sha256": "3e2c742007ee62943309b0fbfe7d62eae8f1c363d86135d5c611c4a8fa3ff121"
+		},
+		"creatures/orc_mage/attack.frames.json": {
+			"size": 1069,
+			"sha256": "951b5d3daca8721f2b59f41672fcb1776029e2f745dec7e4fc5b2e5626fa1207"
+		},
+		"creatures/orc_mage/attack.png": {
+			"size": 113207,
+			"sha256": "37beffb7bcb68d48339e66dfebb5ab771a7640e9f63b6a917b2e6560ed68ca9d"
+		},
+		"creatures/orc_mage/death.frames.json": {
+			"size": 1077,
+			"sha256": "3c69b6fcbc53f2607142d92fe76b236315ab2e57c358680581705d78ca06d394"
+		},
+		"creatures/orc_mage/death.png": {
+			"size": 117539,
+			"sha256": "723346f923fa8521ab974513e720859dbd6488e4daccca47dbd98ea23f69beab"
+		},
+		"creatures/orc_mage/hurt.frames.json": {
+			"size": 1071,
+			"sha256": "860b82f05b4bb0e72cc060a6e4961df48e6b3e3621e36f2c11cad9e1e93f2ecd"
+		},
+		"creatures/orc_mage/hurt.png": {
+			"size": 112189,
+			"sha256": "cfe79cbc38ae6e2213c0e85dc459a6d8b2411744866222357f2de3aa5b7d861d"
+		},
+		"creatures/orc_mage/stand.frames.json": {
+			"size": 1073,
+			"sha256": "2571979360eeaeaf7d1828f63018fad4bd0faecf4c5a912bc3b9546ea9b5bb26"
+		},
+		"creatures/orc_mage/stand.png": {
+			"size": 103913,
+			"sha256": "3c02584356fd22ec523ac99c576d3ea738f39eeb0e37cc08de27fbd19e2f85f0"
+		},
+		"creatures/orc_mage/walk.frames.json": {
+			"size": 1074,
+			"sha256": "2011d35aecca88ac080519c0d4c54a64d1c88b3d181104eaa8258dae20d8206c"
+		},
+		"creatures/orc_mage/walk.png": {
+			"size": 108747,
+			"sha256": "000bf19de2f08fd3c72867968ee19175a8895b318963b27dcc59a5cc5d41626d"
+		},
+		"creatures/rabbit/attack.frames.json": {
+			"size": 1979,
+			"sha256": "99ac6d792cabbee198e3d677a4b03878a1dd6a481698d762de0ecbea9782896d"
+		},
+		"creatures/rabbit/attack.png": {
+			"size": 31355,
+			"sha256": "83bf6b010fecd122e4d9144d42d98b78de839ab270e2702ea1c3dd29e7d70bd3"
+		},
+		"creatures/rabbit/death.frames.json": {
+			"size": 1960,
+			"sha256": "03ae66b85a6ca39c009f98793c7c914fce817912add013ae88cbf53aae020b18"
+		},
+		"creatures/rabbit/death.png": {
+			"size": 31814,
+			"sha256": "64bb4244e170b1a4b958f5063bcdf601eb26bdb1ddf12b4ce4ef6f709b041faa"
+		},
+		"creatures/rabbit/hurt.frames.json": {
+			"size": 1927,
+			"sha256": "fd8df65e747851bb30cc28584267daa89cdefb0970a3422710c54f5bf2e0f49a"
+		},
+		"creatures/rabbit/hurt.png": {
+			"size": 25539,
+			"sha256": "fe0999111e44d35abd263592c2cd6c8afc4c6f9a64d887a76714938a5ca69684"
+		},
+		"creatures/rabbit/stand.frames.json": {
+			"size": 1945,
+			"sha256": "7a4978605040b459bc5f9d269ef96663670a87e71be6772b25549873183ed88a"
+		},
+		"creatures/rabbit/stand.png": {
+			"size": 25986,
+			"sha256": "8370caa6ecf2c388249e421d6c0b84a414758223f22b959fcb3f932ad631f6fb"
+		},
+		"creatures/rabbit/walk.frames.json": {
+			"size": 1955,
+			"sha256": "5b90f16ea26111228b5d72327a0fa294325f94fbdf63487a9a923cdbf7e2efc5"
+		},
+		"creatures/rabbit/walk.png": {
+			"size": 29342,
+			"sha256": "bfddcb39c5c4ed7d0e097e6d5d41f7f7687427d2f85370fcceb864ac1c906051"
+		},
+		"creatures/rudolph/attack.frames.json": {
+			"size": 2078,
+			"sha256": "6f0bc6840966d766027304010cffcccd260f39de51e0fd6ea12bab0d11dddb40"
+		},
+		"creatures/rudolph/attack.png": {
+			"size": 188071,
+			"sha256": "b80f73211b77b203ffa1d5ee67be78dcfd4237002f62a4cbeb533780f3bee488"
+		},
+		"creatures/rudolph/death.frames.json": {
+			"size": 2073,
+			"sha256": "8f9f020e2b926d39aab36e38f21131d76748e490eaea270a4f43cf095895e7de"
+		},
+		"creatures/rudolph/death.png": {
+			"size": 190341,
+			"sha256": "712764ac906bf2900160453dd46b8d8697f9b030c8552f90f68d55fdff685fea"
+		},
+		"creatures/rudolph/hurt.frames.json": {
+			"size": 2076,
+			"sha256": "c239a9d702cc2319a2f6a7946df5973b7d35078bc5cff767e5ba50caeddae93f"
+		},
+		"creatures/rudolph/hurt.png": {
+			"size": 182866,
+			"sha256": "34e48f1a0b44ae597eadf6ed8d09fc9f9fcc4495f56f7fac6eb7f02f297802a2"
+		},
+		"creatures/rudolph/stand.frames.json": {
+			"size": 2076,
+			"sha256": "b1929fcc24bd19af7d79c2ad88b4276aeab9ee31f6e5cca94c736dd3d05679f3"
+		},
+		"creatures/rudolph/stand.png": {
+			"size": 152131,
+			"sha256": "115541b8d7435961c73ec1cdf75987781e031fa2637d1bb7375352b3b92ffcf8"
+		},
+		"creatures/rudolph/walk.frames.json": {
+			"size": 2082,
+			"sha256": "c8a515ad4fb6401cb996667a3cefb5606ee35b5734f7883fb1123dc90b0f3247"
+		},
+		"creatures/rudolph/walk.png": {
+			"size": 193584,
+			"sha256": "9548f01ab155e545b27b82d108367878f279999edbc0c0063357c4c036afc356"
+		},
+		"creatures/skeleton/attack.frames.json": {
+			"size": 1068,
+			"sha256": "2f495840439d2625fa4601b637cfab0affb4c6852df082cd31f107e46613549a"
+		},
+		"creatures/skeleton/attack.png": {
+			"size": 105166,
+			"sha256": "4be3bda37cf7a20a95043d96247e1a8ba17ef0acd85186f2523c6163b1d694e1"
+		},
+		"creatures/skeleton/death.frames.json": {
+			"size": 1071,
+			"sha256": "a3d73ae4d94ac3976d3ac841e373ff34b4451ef2f4d0fe70c38ca125d14fe0ab"
+		},
+		"creatures/skeleton/death.png": {
+			"size": 105487,
+			"sha256": "9ff5c34255bb323d389d75e06919c96eb7d2c8962142d43d72c3eaca2a77e693"
+		},
+		"creatures/skeleton/hurt.frames.json": {
+			"size": 1063,
+			"sha256": "e4ba4c0d64755ea88014d367aa42d03c3a60ec70aaf2286c5d1d4ef66f4a7f9c"
+		},
+		"creatures/skeleton/hurt.png": {
+			"size": 95843,
+			"sha256": "bca3316ec198f37ae74d2c268dca3d4deed33ae35345ab3fcb9e9979c8b61b1e"
+		},
+		"creatures/skeleton/stand.frames.json": {
+			"size": 1061,
+			"sha256": "3edef11d1296f871e8eb462e01ca0877d073623854ec0d1dabecdf9ad7506cf1"
+		},
+		"creatures/skeleton/stand.png": {
+			"size": 91101,
+			"sha256": "b8a23c9145662ecce59f99be419fc191c4544424cf9d3f419b8a9b07377ce99d"
+		},
+		"creatures/skeleton/walk.frames.json": {
+			"size": 1069,
+			"sha256": "7d2343a70ced0aa355b9967a542bdfb94e41b69563aaa81c96e6b47d9d711fc3"
+		},
+		"creatures/skeleton/walk.png": {
+			"size": 97594,
+			"sha256": "c65f6f9c6d86dbca4fd3f765f18613cefe4168400f8e49e26cd10afb6ad0b689"
+		},
+		"creatures/slime/attack.frames.json": {
+			"size": 1067,
+			"sha256": "b63775184e204599c40d6721240fa242b1cbed19b6654fa73abeea580845f855"
+		},
+		"creatures/slime/attack.png": {
+			"size": 71879,
+			"sha256": "021aaad3f9a68ba0fa997c74de6b1c3b4400927bd5f2795422c3ff3d089f14e9"
+		},
+		"creatures/slime/death.frames.json": {
+			"size": 1039,
+			"sha256": "0bca3817be1e2bfb42240a1fb18e136a9c52690a094911746980f03e4f45ba76"
+		},
+		"creatures/slime/death.png": {
+			"size": 36120,
+			"sha256": "883e38440911376e730246b9c4ce955fe1b7783160f6e008ec453f15b037bcd9"
+		},
+		"creatures/slime/hurt.frames.json": {
+			"size": 1071,
+			"sha256": "c141a22d9a041f3aadf51ff5dee1d6dca99ff54d8510ee05e97fdc916ca803ca"
+		},
+		"creatures/slime/hurt.png": {
+			"size": 74557,
+			"sha256": "580fe68a83639501b2d1535f6f00802fcf9b194d70eed8173ae5445f3a840047"
+		},
+		"creatures/slime/stand.frames.json": {
+			"size": 1064,
+			"sha256": "f572263d55898db156c6e8eab22702ee27ff2141af38125cc0809629552385cc"
+		},
+		"creatures/slime/stand.png": {
+			"size": 66246,
+			"sha256": "0618938ca13ccd34cb52a945c27c178f64764bd7bf0058e157796552c40977b7"
+		},
+		"creatures/slime/walk.frames.json": {
+			"size": 1054,
+			"sha256": "839655f6cf64084697678ac6fc30df79c8a3116f83c5426aebf01df65587c5a2"
+		},
+		"creatures/slime/walk.png": {
+			"size": 62179,
+			"sha256": "97725e56f8e52ecd6437492aee8da790d19f29c6f0d96abf6c8f5f8b51b7b792"
+		},
+		"creatures/snake/attack.frames.json": {
+			"size": 1064,
+			"sha256": "8401b652391fa9d839603701383a2fb3cc510d3604c5974de297438528d2cf69"
+		},
+		"creatures/snake/attack.png": {
+			"size": 46560,
+			"sha256": "0441d32640663010a882ce590ea9b7bbdf4f2389b8f8e760e75d878bb0281e9f"
+		},
+		"creatures/snake/death.frames.json": {
+			"size": 1066,
+			"sha256": "6eb61f24d44912c1c623a3a9ac3c5fbba0231257dde4ecd84cc3927fda576a60"
+		},
+		"creatures/snake/death.png": {
+			"size": 48989,
+			"sha256": "307c7e165ccbf89099849536577c4f7a0a9c7e5bf5ee048284d40ea608ccd085"
+		},
+		"creatures/snake/hurt.frames.json": {
+			"size": 1063,
+			"sha256": "b3f93dcbf787a056abbcf33e528b5f7df38e98169f41aab791c0f6d7749ff44b"
+		},
+		"creatures/snake/hurt.png": {
+			"size": 43413,
+			"sha256": "57b839eb4904aa0a1fab6ce776d21c6fe42bf305419900dd5963e406b55f7ca1"
+		},
+		"creatures/snake/stand.frames.json": {
+			"size": 1050,
+			"sha256": "5a06b74b2392203d3f490829c209a94f1f4dac4866396de6d2383c0417ed0ec0"
+		},
+		"creatures/snake/stand.png": {
+			"size": 40606,
+			"sha256": "8b9edc16087917aab3282f59e12b0c391b76de2dec7b2c8c373b23a16243b2af"
+		},
+		"creatures/snake/walk.frames.json": {
+			"size": 1070,
+			"sha256": "e3696481315b1153c665c694131321caf08cc06fe56e94bdd678664456012caa"
+		},
+		"creatures/snake/walk.png": {
+			"size": 44675,
+			"sha256": "45cdf6ca133f91e51bf3cfdf8b8b35a62d4bf0971245343c0755994b943d777e"
+		},
+		"creatures/stalker/attack.frames.json": {
+			"size": 2093,
+			"sha256": "1914b87cad09f989f2af2f1dfa13ddd09bf67ccf06e881fcbea3f224794f301b"
+		},
+		"creatures/stalker/attack.png": {
+			"size": 492515,
+			"sha256": "ba2e7c18dbb3bf54777ab7cb567e268abbdf92a96327c207c5b89df830f3f3d8"
+		},
+		"creatures/stalker/death.frames.json": {
+			"size": 2086,
+			"sha256": "9f7e35dc13170cfa52bf9c07c065d93f464ac93336a89c14ae78ba023a291225"
+		},
+		"creatures/stalker/death.png": {
+			"size": 478296,
+			"sha256": "df4fc6ef5bbc7cf2bca09d6a1f0166509a8da601cbd08ab4be9b1a7d02809568"
+		},
+		"creatures/stalker/hurt.frames.json": {
+			"size": 2083,
+			"sha256": "3a4fa08f2ea2593c5dcd8ea6687dd24f25a01353e75e7c3ae5b542d3654b3584"
+		},
+		"creatures/stalker/hurt.png": {
+			"size": 482860,
+			"sha256": "b78352c38e64d7cbe7ca6e7e0795c0855d242a56a6aa07871b88ff8a3c87d0b5"
+		},
+		"creatures/stalker/stand.frames.json": {
+			"size": 2085,
+			"sha256": "8df7fed2b9615e486400b36fec330bc9ed8c5bd1f538acd169e2e00c0efcec5b"
+		},
+		"creatures/stalker/stand.png": {
+			"size": 412870,
+			"sha256": "d0c039f20a560e3027280751922ddc09f70a9f48922422d2bfb73b6cda61dd22"
+		},
+		"creatures/stalker/walk.frames.json": {
+			"size": 2095,
+			"sha256": "6f600d90908820eeb806cb0e19adb7962b745ff41c27c468a80e1eea0ec3df1f"
+		},
+		"creatures/stalker/walk.png": {
+			"size": 494177,
+			"sha256": "b405b56af5800dfc9c897d8b8296cd02df9859df598d5919d87fda3f2f6dad88"
+		},
+		"creatures/stone_golem/attack.frames.json": {
+			"size": 1080,
+			"sha256": "93d662301fd04d403e5e48c8ecbef64ef85320f2e33b696e34895aeb52ef4bed"
+		},
+		"creatures/stone_golem/attack.png": {
+			"size": 167146,
+			"sha256": "658d26e1519fe286e94f59aa020d86116c3e1a2b4bb9f6811ab4a100cca4b20b"
+		},
+		"creatures/stone_golem/death.frames.json": {
+			"size": 1100,
+			"sha256": "dcc39248a1e133c1111c3a45d9c387b467253c32f18227e06e70f98f569026aa"
+		},
+		"creatures/stone_golem/death.png": {
+			"size": 267627,
+			"sha256": "b3d2fc295adf7323136950d7e7e221830042dcfa6a5b2fad3d08947a4f071106"
+		},
+		"creatures/stone_golem/hurt.frames.json": {
+			"size": 1076,
+			"sha256": "cc541db5762208d8b42cbf2efa4405e271af6dcc7aaba2e8e327187a6846d1fc"
+		},
+		"creatures/stone_golem/hurt.png": {
+			"size": 163090,
+			"sha256": "d823bb1566cd72afd59e9875dd7a7b4f65fc1bc65207c8781395962b01f997a6"
+		},
+		"creatures/stone_golem/stand.frames.json": {
+			"size": 1068,
+			"sha256": "90ae9c592d079cc544c21e358525afaafffcf026e351c1419e8ad08bfcc05e71"
+		},
+		"creatures/stone_golem/stand.png": {
+			"size": 152422,
+			"sha256": "5931c616a09f44f1994a3e00d938269216368f605b15ab9e50c27fd61860f102"
+		},
+		"creatures/stone_golem/walk.frames.json": {
+			"size": 1076,
+			"sha256": "e16845d126da3cbbc18c46ab0b8630ed384aced6f969742164bdbe5ec175fed7"
+		},
+		"creatures/stone_golem/walk.png": {
+			"size": 157582,
+			"sha256": "6a7e981d40739de3a7d83068c973d259b7b99d3334d2e6d26c46d33f719a1de4"
+		},
+		"creatures/tentacle/attack.frames.json": {
+			"size": 2082,
+			"sha256": "7a21d71d718cd1894b4fddb2e80e5587ee77a1dffc8e6c7af6d54d4c8f350cb5"
+		},
+		"creatures/tentacle/attack.png": {
+			"size": 139228,
+			"sha256": "445c773cbea837a1c4a2b03c3a903623050b1bafe93346b8ff9ccc779f2c1d88"
+		},
+		"creatures/tentacle/death.frames.json": {
+			"size": 2075,
+			"sha256": "f011d5a65224c9bf99cfc0edfd31e40cc446fad52700cbe02e18d1de40c8eae6"
+		},
+		"creatures/tentacle/death.png": {
+			"size": 167877,
+			"sha256": "4d9f7a96a079c5eba9fe6eb6a6e18df7f859549bc77f44d18b982591e61cd757"
+		},
+		"creatures/tentacle/hurt.frames.json": {
+			"size": 2076,
+			"sha256": "2cddc3a93208dc6629ab5ec5e3f4958bcc7edc8edf0bd0c6b5e0e89ca86f1f80"
+		},
+		"creatures/tentacle/hurt.png": {
+			"size": 147524,
+			"sha256": "a1a276471d1309e8fd00f7e85eba367e274a371c6c08c96a61a5f1581a4ea5ff"
+		},
+		"creatures/tentacle/stand.frames.json": {
+			"size": 2079,
+			"sha256": "4ef484011d3e521fafcf096195e2e161b3069aa0c59edb939b73656383ad08a1"
+		},
+		"creatures/tentacle/stand.png": {
+			"size": 163316,
+			"sha256": "f3543d60e2fccd86c69927f3919b138837aa82dbda6089a5bc0316513ea13312"
+		},
+		"creatures/tentacle/walk.frames.json": {
+			"size": 2075,
+			"sha256": "00b26bfbf26dc2ef77616bc76d07ce266f5728657658e60087a58752aaeca13d"
+		},
+		"creatures/tentacle/walk.png": {
+			"size": 165931,
+			"sha256": "f94b7460f696c2c59d609db8802adcd2b3a428b1380441b3820c95a6c2804839"
+		},
+		"creatures/tiger_worm/attack.frames.json": {
+			"size": 2234,
+			"sha256": "c589d7cdf16ffc4f13be689a2b440b983fa03f876c335e5bee39a295a6aa64f0"
+		},
+		"creatures/tiger_worm/attack.png": {
+			"size": 843513,
+			"sha256": "24049e656e1a9d9450801b42110a1d7ae6398cb72f3c586673fd85c2e73ef9c9"
+		},
+		"creatures/tiger_worm/death.frames.json": {
+			"size": 2196,
+			"sha256": "ddcaa42f2d361113f7e4fcd40064467061b20acd3fb7f435e61391b55cefb4bb"
+		},
+		"creatures/tiger_worm/death.png": {
+			"size": 826643,
+			"sha256": "c26158be013524b08fa3cb0f37a4acf98491f234b6ae56a2790c0edad6364a67"
+		},
+		"creatures/tiger_worm/hurt.frames.json": {
+			"size": 2231,
+			"sha256": "0ca650ef279f6923fdffbe878387006184a1fb0b1c8739bc04c67fd0e717def5"
+		},
+		"creatures/tiger_worm/hurt.png": {
+			"size": 792032,
+			"sha256": "002ee4a82723c5a45806ed686a214f9f805dd7110557e9f0487626a18ea6e861"
+		},
+		"creatures/tiger_worm/stand.frames.json": {
+			"size": 2257,
+			"sha256": "95635bd994831be38f5d51c6bc87c3a081075a215b1343e18714eaa3ba395afd"
+		},
+		"creatures/tiger_worm/stand.png": {
+			"size": 820447,
+			"sha256": "3a06e6f7b884d8e888c15c1f9094383212f72fae80310aef17d8eab162460203"
+		},
+		"creatures/tiger_worm/walk.frames.json": {
+			"size": 2259,
+			"sha256": "7071346f1dd9d636b68aab8caee1848fb3e7fd86b0aea3273e487bc3696fa4a5"
+		},
+		"creatures/tiger_worm/walk.png": {
+			"size": 854455,
+			"sha256": "bed227d2359553ec42f1478b2f7a31c28e7e08fcf75dd641fa57c4f7f1948778"
+		},
+		"creatures/training_dummy/stand.frames.json": {
+			"size": 1064,
+			"sha256": "471e17cd994406b91019dcea8e8072098c51c9373c98f1aa64b004c132bf3228"
+		},
+		"creatures/training_dummy/stand.png": {
+			"size": 33720,
+			"sha256": "720b00d265af8060fae1e473efc9e874293be524361daec1c91284dec3bd5cae"
+		},
+		"creatures/troll/attack.frames.json": {
+			"size": 1664,
+			"sha256": "35691bab76350a68ee966d9fe337b3449ba80461fa5b0bfbcb7261b86e0a6a47"
+		},
+		"creatures/troll/attack.png": {
+			"size": 394349,
+			"sha256": "f51f4aea186e033e13cf1d92b864aee766092ded12b3e64911b4befdbc0bc644"
+		},
+		"creatures/troll/death.frames.json": {
+			"size": 1631,
+			"sha256": "747478949939cc4f00d5f43fe65b8afa43a31c34ea7fba1f43f56a42666beb34"
+		},
+		"creatures/troll/death.png": {
+			"size": 379057,
+			"sha256": "0b3de58c2fb50bd46b7bc15773927a5d80468c8844d918eedb9eed6fcc862020"
+		},
+		"creatures/troll/hurt.frames.json": {
+			"size": 1090,
+			"sha256": "ea76e05cc5833c6f5d90a5f57011055b93d42a50296ce85b0bfff74226bb1489"
+		},
+		"creatures/troll/hurt.png": {
+			"size": 231654,
+			"sha256": "0692c9a7b1443a9a7f922d1d3698f17fb4a08da37e747ebc4ce0dd8591ac1d3a"
+		},
+		"creatures/troll/stand.frames.json": {
+			"size": 1070,
+			"sha256": "e43bfe49d401340442f3f79a8f61ef14613353d1e011069b2cb67ea0c71bb846"
+		},
+		"creatures/troll/stand.png": {
+			"size": 224830,
+			"sha256": "2318ca6b5c7ed1be052ed287d9dc67050db5643922a45f52761b4f1bdb4c5efa"
+		},
+		"creatures/troll/walk.frames.json": {
+			"size": 2091,
+			"sha256": "2fcb689f5e75edfb8f0639136dc0c9dcc54bc87078b70107389be0ac23448dcd"
+		},
+		"creatures/troll/walk.png": {
+			"size": 439800,
+			"sha256": "93dc580faf57e2cc4fb01ce201c34ef86853ea13d517ea264b0ad3031abfa617"
+		},
+		"creatures/unicorn/attack.frames.json": {
+			"size": 2076,
+			"sha256": "78f9bc94a5de79b8d798e7aeee648f4aaa9fa83b10f3ef3ea5cb0f15900802ba"
+		},
+		"creatures/unicorn/attack.png": {
+			"size": 278647,
+			"sha256": "9c364789bf9067eabcc153361734e5f2f708fbb82832b3a9c40d9e9ebf3edf41"
+		},
+		"creatures/unicorn/death.frames.json": {
+			"size": 2075,
+			"sha256": "2081eeb83026ef506f095679609185f35f77f5774310fc1ddd1abd7f94688642"
+		},
+		"creatures/unicorn/death.png": {
+			"size": 270295,
+			"sha256": "e5cd6c7e34bb9d71bd53c770db17f7066c6dd3c359967ab32ee9ed4b6219cfbf"
+		},
+		"creatures/unicorn/hurt.frames.json": {
+			"size": 1066,
+			"sha256": "ba9bd4b3f61345e4671bc40723715b8ff08d5885ba2c55dcc52cfb3462f41d40"
+		},
+		"creatures/unicorn/hurt.png": {
+			"size": 138877,
+			"sha256": "aa1f611b110a3b871f7df5bd3049b06fe4af0c0850e39212fe6ef46970eba610"
+		},
+		"creatures/unicorn/stand.frames.json": {
+			"size": 1070,
+			"sha256": "1a0b5f5516c89595eef6a00668896478cf3ac0cb36c68bbe742de0e14ff0020c"
+		},
+		"creatures/unicorn/stand.png": {
+			"size": 138341,
+			"sha256": "d7dc2a1f50380dff8f054887db42d0f22f040253b7b42857750e7badfcb7536e"
+		},
+		"creatures/unicorn/walk.frames.json": {
+			"size": 2071,
+			"sha256": "8b52718a860c9467ecbb30b8caba7a43a81c697fc8bd34f7c18619e14db15546"
+		},
+		"creatures/unicorn/walk.png": {
+			"size": 268511,
+			"sha256": "7ee687385fceef8133f17ea9916376bc2fca5b68c7a9a16c51d60f2e0b19ea70"
+		},
+		"creatures/werewolf/attack.frames.json": {
+			"size": 2091,
+			"sha256": "d5d69038aceec2b55cb61b0b4d0f99a9e0f252b5170c86777802fef5784deaef"
+		},
+		"creatures/werewolf/attack.png": {
+			"size": 405479,
+			"sha256": "47cc621040e84c88c01623de80e0e7ea68137ef7c278db7839af3ca1d2992043"
+		},
+		"creatures/werewolf/death.frames.json": {
+			"size": 2090,
+			"sha256": "a8a50f25939021b315019b40f96fa38df329a8f73544a7918a9481bd8a1417f0"
+		},
+		"creatures/werewolf/death.png": {
+			"size": 392264,
+			"sha256": "eb420b5169d8d67df17c835a06f8db31e358745e992d09f692bd2f9e36df8f09"
+		},
+		"creatures/werewolf/hurt.frames.json": {
+			"size": 1087,
+			"sha256": "fd448329f2e287ad9b7d59fa9b7f5910458a5676902de33ace46b38612ca284b"
+		},
+		"creatures/werewolf/hurt.png": {
+			"size": 207973,
+			"sha256": "a08f63930476c1cae95c0de36ac189dedf9e67230f67de264c4a157622448680"
+		},
+		"creatures/werewolf/stand.frames.json": {
+			"size": 1079,
+			"sha256": "996930cd425a1c10c7edeb331295a8c79f6b01c0f7e53694cddc89e08caa7e98"
+		},
+		"creatures/werewolf/stand.png": {
+			"size": 209589,
+			"sha256": "4046978849ff4fa84671aad97ec5a725ecedd0e217a91b905191b525a1f5bc80"
+		},
+		"creatures/werewolf/walk.frames.json": {
+			"size": 2088,
+			"sha256": "0136cabc643ce494147b207a883e2a1279870c770c465ecba4ae5e421a746732"
+		},
+		"creatures/werewolf/walk.png": {
+			"size": 408779,
+			"sha256": "33c0f84698b09923b83c67d26abbeb998770368d0ba06023d8574ef1d8e82f9b"
+		},
+		"creatures/wyvern/death.frames.json": {
+			"size": 2403,
+			"sha256": "897d962dcf21507eca23a05c713bafb90babc79b0eb81ef6619e4165fd0e1976"
+		},
+		"creatures/wyvern/death.png": {
+			"size": 5565255,
+			"sha256": "9ed0db3d89c95937376cf430499a2c9e6c26b2be226420e3afaf5069cbe98e59"
+		},
+		"creatures/wyvern/stand.frames.json": {
+			"size": 2393,
+			"sha256": "b409c67d4318d6a757cde3ff602e5266dcd5299b517a426aeaff7dc338d5cb25"
+		},
+		"creatures/wyvern/stand.png": {
+			"size": 4999981,
+			"sha256": "dc1fa1c39b332578ca7fd3b318c6936f5d69de76f568059a17eef36c20bd4206"
+		},
+		"creatures/wyvern/walk.frames.json": {
+			"size": 2393,
+			"sha256": "67760aa183ae09e7071d35181c36769ddfaf5f139ab4204eb38d8a5b7a7c7966"
+		},
+		"creatures/wyvern/walk.png": {
+			"size": 4390777,
+			"sha256": "9d5a24c1feacaad7510dca1002efbd8af3580ad2bf361d1f26b997807d94d662"
+		},
+		"creatures/zombie/attack.frames.json": {
+			"size": 1063,
+			"sha256": "4bfbce2f9d9526ad2bc0dbb3ac3ecf26e4268feaa5641966e767d8b84267033b"
+		},
+		"creatures/zombie/attack.png": {
+			"size": 78564,
+			"sha256": "3eee99a77598a5381a7ba4a11bbcae3e280b47015608727208e3c7d41725c1b4"
+		},
+		"creatures/zombie/death.frames.json": {
+			"size": 1057,
+			"sha256": "19ce9715c8b41a3a5601b3ba87b4cd08b326ebb5d8941dfd88d63926878ea3bf"
+		},
+		"creatures/zombie/death.png": {
+			"size": 78850,
+			"sha256": "9832abd82ed0a784660e502307cea66b1d24d1f0d1469ed8cc4291dd66c2a4bd"
+		},
+		"creatures/zombie/hurt.frames.json": {
+			"size": 1063,
+			"sha256": "97f86d2ae377a72d2e17d1bc6e08d12f5c0f562af49803eab21cf10d753014cc"
+		},
+		"creatures/zombie/hurt.png": {
+			"size": 75243,
+			"sha256": "112e583837a37b1d5003bd904195b88572e6bdb69994782676858dcbff2c71f3"
+		},
+		"creatures/zombie/stand.frames.json": {
+			"size": 1055,
+			"sha256": "608259892ebe8c09c5844bf9cb87067524aceac71656c4f1f43f8af6e60451f0"
+		},
+		"creatures/zombie/stand.png": {
+			"size": 69030,
+			"sha256": "c339faf6e2293ac9d1bac6078042706c3ac9100643b1b4fb60a0f5e819150d0d"
+		},
+		"creatures/zombie/walk.frames.json": {
+			"size": 1063,
+			"sha256": "c9705e52b39da6785fefb48f9e4fc3cf0473d719244cfa1b46499a45f798dfba"
+		},
+		"creatures/zombie/walk.png": {
+			"size": 76553,
+			"sha256": "67de2ca08a059221be16f6b8941763e22b613a50247b8c17fcf8271725d640e6"
+		},
+		"crusade/arrow_guard_tower/attack.frames.json": {
+			"size": 1150,
+			"sha256": "884dc5e6df5466487ad95ff34a20c221391c83a27b3a831bc9717933131d5cbc"
+		},
+		"crusade/arrow_guard_tower/attack.png": {
+			"size": 321098,
+			"sha256": "2bd9ad8671096a817259e543369579775e9ba5ecbd6a62b16f2ed072fb432ff6"
+		},
+		"crusade/arrow_guard_tower/death.frames.json": {
+			"size": 800,
+			"sha256": "0b95ad59af00fafc82178a7cf12dc074021d92c6e3b9ab792ebaa24678e350cc"
+		},
+		"crusade/arrow_guard_tower/death.png": {
+			"size": 25721,
+			"sha256": "6e112287ec850f3d5fa79c3c01ed8a114571f19f97dc59b4e13f0fe56bc265bf"
+		},
+		"crusade/arrow_guard_tower/stand.frames.json": {
+			"size": 346,
+			"sha256": "90f72c3306ac7b666a714a1bea69644fd0235c3d054c0e80c998b63ab44b30b1"
+		},
+		"crusade/arrow_guard_tower/stand.png": {
+			"size": 147045,
+			"sha256": "e4e0ee62cb9b2431c67b93bf5a337ee414927aab71b2bc1d1bb6e2c673c475fb"
+		},
+		"crusade/battle_golem/attack.frames.json": {
+			"size": 2184,
+			"sha256": "b860ec693c47722f6ec2e735f9ea57b34256d1da7eff380a0e666df9cb3d3459"
+		},
+		"crusade/battle_golem/attack.png": {
+			"size": 894707,
+			"sha256": "0ade3870a6f334c81c8371a9caf81e5c0cf643ba52788fed9e0342b7dbb93eaf"
+		},
+		"crusade/battle_golem/death.frames.json": {
+			"size": 2131,
+			"sha256": "8fa0bac7091c27b8be3ae4975f09b6c66e0f663db9533a1804faaef2f36f8bdf"
+		},
+		"crusade/battle_golem/death.png": {
+			"size": 874615,
+			"sha256": "4c540ad8e1acc5d052e2c591242a524d0f8dd92856104e9beaa25d5663a239e3"
+		},
+		"crusade/battle_golem/hurt.frames.json": {
+			"size": 2156,
+			"sha256": "8e8bb6ac5c1b1154dec9ff1c938b8903819cfaf418884d4bd4a24f12adc0c680"
+		},
+		"crusade/battle_golem/hurt.png": {
+			"size": 855593,
+			"sha256": "136f304f34baedbd7d2ea71c645a1d2eea9db5e9ce49b7aeee9bb585cf12601b"
+		},
+		"crusade/battle_golem/stand.frames.json": {
+			"size": 2170,
+			"sha256": "e51f5a49071660e392752a33e6aed62b5968e7e80ccc4aa59edbaa47fd83a9f9"
+		},
+		"crusade/battle_golem/stand.png": {
+			"size": 825775,
+			"sha256": "f3af33746466e565b544f6b300b87b6c6facfbe199255f1c15d26b5321ab8603"
+		},
+		"crusade/battle_golem/walk.frames.json": {
+			"size": 2168,
+			"sha256": "1932628c9160787b237ef8a905f597c396c9da28edd58fc0bd849fac3bd76023"
+		},
+		"crusade/battle_golem/walk.png": {
+			"size": 881412,
+			"sha256": "8cb0372b2b7239a840dfefe2437f8e0e2e5ddb0e5788d0ae4971727dfc463119"
+		},
+		"crusade/cannon_guard_tower/attack.frames.json": {
+			"size": 1144,
+			"sha256": "0e56d86344ec0b397ecc687bfd5d099c900f7cca71b25e5a95fe4fa57893177c"
+		},
+		"crusade/cannon_guard_tower/attack.png": {
+			"size": 239579,
+			"sha256": "f28e99fd60c2ca281e07c186e11092dddc2cf775e721b16265177c064d9e8294"
+		},
+		"crusade/cannon_guard_tower/death.frames.json": {
+			"size": 800,
+			"sha256": "0b95ad59af00fafc82178a7cf12dc074021d92c6e3b9ab792ebaa24678e350cc"
+		},
+		"crusade/cannon_guard_tower/death.png": {
+			"size": 25721,
+			"sha256": "6e112287ec850f3d5fa79c3c01ed8a114571f19f97dc59b4e13f0fe56bc265bf"
+		},
+		"crusade/cannon_guard_tower/stand.frames.json": {
+			"size": 345,
+			"sha256": "0ed34dd07eb68ecf4c2634813eefe0a83897daf1efd2bf1048622ce0424db5f2"
+		},
+		"crusade/cannon_guard_tower/stand.png": {
+			"size": 116517,
+			"sha256": "74775bc47b6ade87861345ec01d66a9bb496b3604b3ab2e3d048748640bed3bb"
+		},
+		"crusade/catapult/attack.frames.json": {
+			"size": 1383,
+			"sha256": "f82412c05de362c4b8b885a20b1994649f7b88f6d0f305afe9c86fd643554ad6"
+		},
+		"crusade/catapult/attack.png": {
+			"size": 597662,
+			"sha256": "f473b68142ec222dd12b756dd6f0b564aa5fc8d68976fcfda4a6960ad2431fc4"
+		},
+		"crusade/catapult/stand.frames.json": {
+			"size": 338,
+			"sha256": "a7f78245e3f1b179b12cc4f7f20f07decaf011aaea1a8faadd5e6810e0955625"
+		},
+		"crusade/catapult/stand.png": {
+			"size": 122961,
+			"sha256": "9d7732e32a9b9fbfca94b9c4e03a9ca5bde36f06f8a46dbeeb5d05e007f04bb5"
+		},
+		"crusade/catapult/walk.frames.json": {
+			"size": 2158,
+			"sha256": "cc626a26f3652ec8adc19dc71820ad8cbef33554882ea80ca106e42135398a18"
+		},
+		"crusade/catapult/walk.png": {
+			"size": 744103,
+			"sha256": "57df625fc1ce9199717190e437fa6fcea1b571886c5daaf20789df7640b6dfe3"
+		},
+		"crusade/detector/attack.frames.json": {
+			"size": 2128,
+			"sha256": "6a94a4046ee350f58a9735327315d6e1aec1e02c98359db5066965d4ac2238e8"
+		},
+		"crusade/detector/attack.png": {
+			"size": 51933,
+			"sha256": "31ae4d9e2ed23d6f23d9488cf92aa9cbe2258d234f96a72e437b74ed59521041"
+		},
+		"crusade/detector/death.frames.json": {
+			"size": 792,
+			"sha256": "81ad77ba4e03e80330633a48b0c0aca0a339a02b7ba209ab70dc825634460ffb"
+		},
+		"crusade/detector/death.png": {
+			"size": 13274,
+			"sha256": "49784a85f8c4c6656423ff4051c030315f306e1c1683dc8c24ac52ef876ed7db"
+		},
+		"crusade/detector/stand.frames.json": {
+			"size": 328,
+			"sha256": "b90d378fb28da8960604a218e134db042cf60e9d35a874362874a77b8dd3e8fa"
+		},
+		"crusade/detector/stand.png": {
+			"size": 9119,
+			"sha256": "2bbeb343bbc133e16b53a15a7986e08cefd306d540a4e6836f73eb36fff44185"
+		},
+		"crusade/energy_shield_generator/stand.frames.json": {
+			"size": 320,
+			"sha256": "9047c8cd10e7fdb6b9e5d346f3fda73116e204ff60d6c7e4bdef1e0acd6b7079"
+		},
+		"crusade/energy_shield_generator/stand.png": {
+			"size": 11170,
+			"sha256": "c2e961f43f85ffe6631ef53ba1b00fde975a23479d452f323faddb5de4ad0124"
+		},
+		"crusade/gods_hand_knight/attack.frames.json": {
+			"size": 2082,
+			"sha256": "6adf2440aa4f367316338251dbd8b84b273db4805fe40963f73ead180ad3b959"
+		},
+		"crusade/gods_hand_knight/attack.png": {
+			"size": 219516,
+			"sha256": "f840fbf038b2a18f9bb55192b0eb5f9ac3dd2c130b83bb2afe4579047738fdeb"
+		},
+		"crusade/gods_hand_knight/death.frames.json": {
+			"size": 2073,
+			"sha256": "26a20d610d7c1caa0c212b43e054c4080898652e616f492f3aad94b5bbe8b469"
+		},
+		"crusade/gods_hand_knight/death.png": {
+			"size": 235783,
+			"sha256": "bb8c4e1a753447c9415b1600000fb4fd3b33e2fa483ad11a9f068c81be746e15"
+		},
+		"crusade/gods_hand_knight/hurt.frames.json": {
+			"size": 2089,
+			"sha256": "daa32c11e636fd9bbf7b3052c1264fe3ec5307b5143fd9efc5dfc05804c5465e"
+		},
+		"crusade/gods_hand_knight/hurt.png": {
+			"size": 227854,
+			"sha256": "1afca72728e74981f92170d7742a995ba198ac0c6dfbe6e28c570350392d4eee"
+		},
+		"crusade/gods_hand_knight/stand.frames.json": {
+			"size": 2077,
+			"sha256": "bf700b9a472c417d34f982685b2216024812557d7f8b178e0c5bc677d11f6c59"
+		},
+		"crusade/gods_hand_knight/stand.png": {
+			"size": 208903,
+			"sha256": "909b814e61330b454fe990b60dab5fc5720579d3b26d56f013740954875f264e"
+		},
+		"crusade/gods_hand_knight/walk.frames.json": {
+			"size": 2077,
+			"sha256": "ec014c106dfc94731304f486c7610230ad845145376f1f772ab3d785d49798a7"
+		},
+		"crusade/gods_hand_knight/walk.png": {
+			"size": 230609,
+			"sha256": "1e3c85a47404385868ff5d19ea1b678979033c3951aed644959d110af23a6d8b"
+		},
+		"crusade/gods_hand_knight_mounted/attack.frames.json": {
+			"size": 2155,
+			"sha256": "f343dbe50ef975138aa0b02a8970a34fc5191b4a1ab4b48e22e33a7a821b4c5d"
+		},
+		"crusade/gods_hand_knight_mounted/attack.png": {
+			"size": 628472,
+			"sha256": "80730c5599ad8d041eb379abd3a6e26c69e38d1373e26334a78161e85573a413"
+		},
+		"crusade/gods_hand_knight_mounted/death.frames.json": {
+			"size": 2150,
+			"sha256": "d5449c098d86c074fe1eaa3048352346b798ba46a65bfad29b4be9a21b6729d0"
+		},
+		"crusade/gods_hand_knight_mounted/death.png": {
+			"size": 740916,
+			"sha256": "af56486b949394a42d9a09d43b2abd89a3b404daf16ffe62c116adddaf831657"
+		},
+		"crusade/gods_hand_knight_mounted/hurt.frames.json": {
+			"size": 2180,
+			"sha256": "d6f440f71fd6f5d9e2f892ff88dce37afe8e1149d03e81cf6493da3aff88ebb5"
+		},
+		"crusade/gods_hand_knight_mounted/hurt.png": {
+			"size": 651318,
+			"sha256": "be0219c608eb439fd821dc00504ae09867d614bc4d312faab357a378443c5257"
+		},
+		"crusade/gods_hand_knight_mounted/stand.frames.json": {
+			"size": 2197,
+			"sha256": "cb61b7bcd14b9d540b409d3b56c0d8d27322c98eacb7ae1deda3dbd35895eeb6"
+		},
+		"crusade/gods_hand_knight_mounted/stand.png": {
+			"size": 478355,
+			"sha256": "8bfddb67b90481098609d876375815da93c2e00a4efdc61e120ffbfc0b25f960"
+		},
+		"crusade/gods_hand_knight_mounted/walk.frames.json": {
+			"size": 2204,
+			"sha256": "83d48b23fb9f8c6714da75a7d7a419e4af76e19b82f95f413df7c49380648db8"
+		},
+		"crusade/gods_hand_knight_mounted/walk.png": {
+			"size": 631312,
+			"sha256": "fe76cca02152ed484ef6633616913eb2b5a22d3e4c1644bdceb739f83748ddc5"
+		},
+		"crusade/grand_magic_generator/stand.frames.json": {
+			"size": 328,
+			"sha256": "e791969e8a4574c709a979a720a64fafb0918dc7b74c6681aa608b84df89f49f"
+		},
+		"crusade/grand_magic_generator/stand.png": {
+			"size": 15316,
+			"sha256": "348314061b2b1c836cc3dcd1b24efaa60b8f51d1d5bd728ca4e78b61fb53f5fc"
+		},
+		"crusade/light_war_beetle/attack.frames.json": {
+			"size": 2210,
+			"sha256": "e10e91f6be82c43bbd1a46f9f4b37f2c028117d7881b2548781c88a489832434"
+		},
+		"crusade/light_war_beetle/attack.png": {
+			"size": 665988,
+			"sha256": "8584c226be13948c2b97113827c259003ab5946a67d3e74b6d79b5bc46988fd6"
+		},
+		"crusade/light_war_beetle/death.frames.json": {
+			"size": 2179,
+			"sha256": "ea435c141a9f9695789f3e32e64f9d63a9ec75ec846906483eb3aa40d0924874"
+		},
+		"crusade/light_war_beetle/death.png": {
+			"size": 651050,
+			"sha256": "a843ce0e1166cc4cef1879aca6de53630d05ba4f1df681ecf834c27b432998b8"
+		},
+		"crusade/light_war_beetle/hurt.frames.json": {
+			"size": 2192,
+			"sha256": "a0ca68da11deba6a0c1fe2bffc6eb14e737a2f9dcbfcd779868126031336b110"
+		},
+		"crusade/light_war_beetle/hurt.png": {
+			"size": 677632,
+			"sha256": "ea081c80a700d04fb30134b6cb8b27afb1adac4dc7ffe035582533fea472b955"
+		},
+		"crusade/light_war_beetle/stand.frames.json": {
+			"size": 2206,
+			"sha256": "8cbfecc4e0bb2f0286665858f8939532d9bd9e6bafa685672e97a79f1a135879"
+		},
+		"crusade/light_war_beetle/stand.png": {
+			"size": 644849,
+			"sha256": "27268a8f63e09a3e0c4ba7c116eeef7faa42da1f87d4ffe729d39d49c52e0c86"
+		},
+		"crusade/light_war_beetle/walk.frames.json": {
+			"size": 2202,
+			"sha256": "80a8f167c86f3d7410fe7773b3472f96b8a59927f1398499b71ede389665e58b"
+		},
+		"crusade/light_war_beetle/walk.png": {
+			"size": 674967,
+			"sha256": "23c8d9b3b6d5f88e36f6d70077dd6cc9db2c799f81e1258e2d5a5679f49a3319"
+		},
+		"crusade/mana_collector/attack.frames.json": {
+			"size": 2136,
+			"sha256": "4d821812b89424d46b260ee14b86017b3dbb2caee6afef901afdaa82b5790bb7"
+		},
+		"crusade/mana_collector/attack.png": {
+			"size": 38812,
+			"sha256": "eb47395edf86eb67b8061e52de66b2a413feb420d721816ce5681f64a0251f19"
+		},
+		"crusade/mana_collector/death.frames.json": {
+			"size": 792,
+			"sha256": "a9e020a076e8fd66c872fd1f6ad5e5829bd224af491bd46bbe740a24bdbecb89"
+		},
+		"crusade/mana_collector/death.png": {
+			"size": 12548,
+			"sha256": "217ad38b2afe339f4cb1bc3d59a1ed786dd4171e7699fb2466f49503e981c0b8"
+		},
+		"crusade/mana_collector/stand.frames.json": {
+			"size": 328,
+			"sha256": "bf50327fdac0927a5ed5401011b5dd1e1f576a7279938ec5d03a6cef1d8f7eec"
+		},
+		"crusade/mana_collector/stand.png": {
+			"size": 8570,
+			"sha256": "1475f1a93573bfd060c0e0aa44d4b212d50fdbb328c204564095c15573df1ca9"
+		},
+		"crusade/mana_stone/stand.frames.json": {
+			"size": 327,
+			"sha256": "1006541d4e343cc45b0ac485941722894518df1f1cd10dd494d26f18d730f5d7"
+		},
+		"crusade/mana_stone/stand.png": {
+			"size": 14222,
+			"sha256": "f5338fb9bc5c4309400dd07efed52a0525891839370b276306bac6b1379072e8"
+		},
+		"crusade/mana_stone/walk.frames.json": {
+			"size": 320,
+			"sha256": "e4eb127a0b3d65add6f0ba3dce460bc4d48e50ce5cfda6fb8424684b386b0c09"
+		},
+		"crusade/mana_stone/walk.png": {
+			"size": 13310,
+			"sha256": "b40ebe3c16c4814c10dabfcd32136392d36c421a2fedbb9feb6eb8f4de6ed604"
+		},
+		"crusade/temple_knight/attack.frames.json": {
+			"size": 2081,
+			"sha256": "40e6e80c4dfc10624b45eff69dd32284dd3e9e79c559fadc6fdbe8fd4e1b7061"
+		},
+		"crusade/temple_knight/attack.png": {
+			"size": 245739,
+			"sha256": "d92af4f003e94d75765355f99c9216860be1f3b6b2e462e9bdc6d93e69fde3d2"
+		},
+		"crusade/temple_knight/death.frames.json": {
+			"size": 2062,
+			"sha256": "ab3f9e80d8e7628e114fce5dff83e2707036d816722142b8e21af1fbc9bcfbf8"
+		},
+		"crusade/temple_knight/death.png": {
+			"size": 251742,
+			"sha256": "063ad480cd61eaab72879a6a24112d011de8d9a306bcc4f66fb5fc92950ab912"
+		},
+		"crusade/temple_knight/hurt.frames.json": {
+			"size": 2078,
+			"sha256": "125d310043be028269cfb38c2b59801831423085676c2b157cf801940105d397"
+		},
+		"crusade/temple_knight/hurt.png": {
+			"size": 248515,
+			"sha256": "4831595dc37901fdd1502aa568b2531311507ef5a6e0221b5c5bc4c8d0850e63"
+		},
+		"crusade/temple_knight/stand.frames.json": {
+			"size": 2078,
+			"sha256": "3aa39a2a11d0cf799b70f617b21ebf42277fb8939b736b7badfd5fa1f7a55aef"
+		},
+		"crusade/temple_knight/stand.png": {
+			"size": 204723,
+			"sha256": "04de5dbc0262319f6dbc72f774a2a3406eb9cef4be42757164c8a4b7c671f2c9"
+		},
+		"crusade/temple_knight/walk.frames.json": {
+			"size": 2080,
+			"sha256": "4537e180628b5e450a4ce13163dcbcb954cafa3af8e71583468abc1ad902ba5c"
+		},
+		"crusade/temple_knight/walk.png": {
+			"size": 242292,
+			"sha256": "685202513af1c9c81747211e935a09039467559065450e85bba2364041e7e923"
+		},
+		"heldenian/ancient_giant_cannon/attack.frames.json": {
+			"size": 2166,
+			"sha256": "49b725766724dcb1071d186cbea83b22fb7837295baebca63af0b01c97d6affd"
+		},
+		"heldenian/ancient_giant_cannon/attack.png": {
+			"size": 712204,
+			"sha256": "8702d1ff804e81b5106136895a4fb357219d0407c2cb5cdd4cd37e45e1bf9cd2"
+		},
+		"heldenian/ancient_giant_cannon/death.frames.json": {
+			"size": 2174,
+			"sha256": "35233c83a5d0649e61b9d55fcd0d980a6ab94a7a3dca7091ff0e53a400ad5f32"
+		},
+		"heldenian/ancient_giant_cannon/death.png": {
+			"size": 836121,
+			"sha256": "e84b63fcd8411dacb98f56627a1296f3801cf09e154ffd5b30c4335d6c833ce3"
+		},
+		"heldenian/ancient_giant_cannon/hurt.frames.json": {
+			"size": 2168,
+			"sha256": "365648625a8c4f3ec8b933462839ab1883956299b5122f8cc4b2f0bd5117f8f3"
+		},
+		"heldenian/ancient_giant_cannon/hurt.png": {
+			"size": 663248,
+			"sha256": "441ca946237556e7bf249bcbdd7d4301c4fafc08be430cbde0f0217632ecc83b"
+		},
+		"heldenian/ancient_giant_cannon/stand.frames.json": {
+			"size": 2166,
+			"sha256": "7e53c53ed1820bce0f4a2e263a996524d3f0779051d209f7ee566c29a9be567d"
+		},
+		"heldenian/ancient_giant_cannon/stand.png": {
+			"size": 683452,
+			"sha256": "59268a774c1a7678a1b81ea7d6dbe857d138d6181e1ac2de8acb834522d750a5"
+		},
+		"heldenian/ancient_temple_knight/attack.frames.json": {
+			"size": 2075,
+			"sha256": "84779f5baa7a24feed02f79bcf44acf593c187f4eb5287d1bfdde0ae32268d6f"
+		},
+		"heldenian/ancient_temple_knight/attack.png": {
+			"size": 354064,
+			"sha256": "6fc7757c2cf9c2d7645d09f5bcd6319ecc68859073f6928057ec834bbce4ed2f"
+		},
+		"heldenian/ancient_temple_knight/death.frames.json": {
+			"size": 2080,
+			"sha256": "3d3879c973355ce9ed8610b19a5e35c9d9f07c50a81a44d22281bbe426a3ccfd"
+		},
+		"heldenian/ancient_temple_knight/death.png": {
+			"size": 350777,
+			"sha256": "cf030845b7d6f514810e73558301de8b3d497e7184427649ab62c87e9b037352"
+		},
+		"heldenian/ancient_temple_knight/hurt.frames.json": {
+			"size": 2077,
+			"sha256": "6f4ec51f16758495960101f4dbcbbe26763180903abad1ffed1475704c64bec9"
+		},
+		"heldenian/ancient_temple_knight/hurt.png": {
+			"size": 343540,
+			"sha256": "436e14a5daa10128498c615cd6053c3c1216f5c88601be5c65ca88cc51cb5772"
+		},
+		"heldenian/ancient_temple_knight/stand.frames.json": {
+			"size": 2069,
+			"sha256": "ac9606a7e98df9e35b7511ea6338e13a307e1c8a4901c87219d8ae9d33593564"
+		},
+		"heldenian/ancient_temple_knight/stand.png": {
+			"size": 332349,
+			"sha256": "955c08546da7f37b94a4d37bff7a77624fb9f32163378b7d06a026c4b932d0dc"
+		},
+		"heldenian/ancient_temple_knight/walk.frames.json": {
+			"size": 2070,
+			"sha256": "be45991727728f414ad73f29e3ed2652dda269a9b5b3aff505af7884980f5c5f"
+		},
+		"heldenian/ancient_temple_knight/walk.png": {
+			"size": 330513,
+			"sha256": "d4def5eb7928bd1548fc1c39cf6001e9431144e6eb3552a6c6e94d5302cfeb33"
+		},
+		"heldenian/barbarian/attack.frames.json": {
+			"size": 2103,
+			"sha256": "f932ab8e3a1c9853030e0ddc283a23ab58b2f8ef13a3796aacbc10a3026f5d78"
+		},
+		"heldenian/barbarian/attack.png": {
+			"size": 450931,
+			"sha256": "62cefbcba0b43e5cff1c64dee59c8efdcc8f12d4e849d916b77ac82d481a9a13"
+		},
+		"heldenian/barbarian/death.frames.json": {
+			"size": 2078,
+			"sha256": "e7dd38f19d4306bf790f8db57d5e16f32204742344c1e15abfc6ff13efd2a838"
+		},
+		"heldenian/barbarian/death.png": {
+			"size": 417113,
+			"sha256": "b24c710b77f35e7020bd9417d5ad4fa45f282c864ca9eafa763ed2758c09ae09"
+		},
+		"heldenian/barbarian/hurt.frames.json": {
+			"size": 2096,
+			"sha256": "3795ae69d530482f8c090e10fbe4cabc2c71854908f4bee27f6e55c4e9eaeffa"
+		},
+		"heldenian/barbarian/hurt.png": {
+			"size": 442755,
+			"sha256": "43833a42149d1e2084ff32a4a64d280bbc01c028a1d4b60ddc91a7f5e10b44e3"
+		},
+		"heldenian/barbarian/stand.frames.json": {
+			"size": 2076,
+			"sha256": "09cfdd9ea1b1ea70bfd932111c32bf98a95825cbd49b6349649be8356a4bd9a8"
+		},
+		"heldenian/barbarian/stand.png": {
+			"size": 420417,
+			"sha256": "5f43662ed9b05dfab913b0d21678067197ee6e134e1aed616d71ca8b76544a98"
+		},
+		"heldenian/barbarian/walk.frames.json": {
+			"size": 2078,
+			"sha256": "77741846fbbb8ce26deae18cbb6be664ba84c47110aec5131367becc791b743a"
+		},
+		"heldenian/barbarian/walk.png": {
+			"size": 429779,
+			"sha256": "9860c61506b78fcb6d2a998120fc556019497d9ba102785555840f5119328db9"
+		},
+		"heldenian/crossbow_turret/attack.frames.json": {
+			"size": 2115,
+			"sha256": "e59e2496d4896b88775c59b93ea8a180023e11f222f7f27f9b38512dc269ec95"
+		},
+		"heldenian/crossbow_turret/attack.png": {
+			"size": 788316,
+			"sha256": "7685660c422cc6a7795b575da9627a0b7f4637f7774eaa8fff60a4970e051e46"
+		},
+		"heldenian/crossbow_turret/death.frames.json": {
+			"size": 2121,
+			"sha256": "daddd1f95e20665c2b895705ee4f32c7df42e3de15b43cff424b2af72b63da27"
+		},
+		"heldenian/crossbow_turret/death.png": {
+			"size": 884550,
+			"sha256": "869760c89915b519595c8b44eabfc34ec34084757b1d14c2afe761429621597a"
+		},
+		"heldenian/crossbow_turret/hurt.frames.json": {
+			"size": 2102,
+			"sha256": "88a6c266605b556807209c8acb083a15ee6e588d465d2876281cdaded7e1cd3e"
+		},
+		"heldenian/crossbow_turret/hurt.png": {
+			"size": 788367,
+			"sha256": "9377728b47dc043784ac20c91efbd2057cc608f58f56da433ddb738033b26b09"
+		},
+		"heldenian/crossbow_turret/stand.frames.json": {
+			"size": 2132,
+			"sha256": "20b29a4aed7623303da9f4b5c0735a8b39985c131ea7a23f84aa6edbb822550f"
+		},
+		"heldenian/crossbow_turret/stand.png": {
+			"size": 799420,
+			"sha256": "956c0d0eaa3f5de3232ddcc16ba95a459c0584457052e24ddd1e91b36dfe4954"
+		},
+		"heldenian/dark_shadow_knight/attack.frames.json": {
+			"size": 2095,
+			"sha256": "84353b46b36f4d9ecc51fa1c2206d08855e3365a3e0b9fe565bef46867840cc9"
+		},
+		"heldenian/dark_shadow_knight/attack.png": {
+			"size": 360364,
+			"sha256": "5bd87f0c63c5411ea73fbc9c9cce1b113dae0202ce1f00f47e3638dd6384c12c"
+		},
+		"heldenian/dark_shadow_knight/death.frames.json": {
+			"size": 2086,
+			"sha256": "73004d7786c78e9b93d980202d5939c6d9616a23893db6b48c8db3e2f3d514c2"
+		},
+		"heldenian/dark_shadow_knight/death.png": {
+			"size": 349882,
+			"sha256": "9f1b073aca04af10bf3dcb67569604a23f48d5f4bbb2148b0c0d82d21a3b4327"
+		},
+		"heldenian/dark_shadow_knight/hurt.frames.json": {
+			"size": 2086,
+			"sha256": "2f90edeca61739267a5e8e0da221d6215e02288fbf04d9ad5fd563ec6719be18"
+		},
+		"heldenian/dark_shadow_knight/hurt.png": {
+			"size": 352168,
+			"sha256": "0af393ad4e4abe45c647e447c057f2523ffbe48843533bc21b2178e7af775b1c"
+		},
+		"heldenian/dark_shadow_knight/stand.frames.json": {
+			"size": 2090,
+			"sha256": "eb8492f96feabee478cf96225dc115bb2e43193ca44835eff83387a9b5ddeddb"
+		},
+		"heldenian/dark_shadow_knight/stand.png": {
+			"size": 363580,
+			"sha256": "e9d2d64b07041ec9033f2442241fbb1ea323794ccf9cfd82f3bf46983e8fb3a8"
+		},
+		"heldenian/dark_shadow_knight/walk.frames.json": {
+			"size": 2084,
+			"sha256": "9501a15ae77f5af4c0bfd3f635c89b085c2575575944cf7b5207d1455fb90b83"
+		},
+		"heldenian/dark_shadow_knight/walk.png": {
+			"size": 372450,
+			"sha256": "590b7bf7dc9603874822a0a7cea2edd71ff477654a88b1fa20b8fdc314e17f34"
+		},
+		"heldenian/elf_master/attack.frames.json": {
+			"size": 2066,
+			"sha256": "3f98840027079aa92366b76ca31949b241771b32bb34096b7b8e5fca4b0ebbb6"
+		},
+		"heldenian/elf_master/attack.png": {
+			"size": 244592,
+			"sha256": "a051fc1a7dad2cd7ba4f87c335463fa3bf62b1f4638e79320ab668b1fb084a01"
+		},
+		"heldenian/elf_master/death.frames.json": {
+			"size": 2066,
+			"sha256": "ede66441c141ce70883cf1d5f8f4e0937f608b9319d2e019aa4346f817d562c1"
+		},
+		"heldenian/elf_master/death.png": {
+			"size": 249817,
+			"sha256": "ec2f2162707e3b1c14b04c9405bfe807881da221365e8e3e4605deb01b622c76"
+		},
+		"heldenian/elf_master/hurt.frames.json": {
+			"size": 2072,
+			"sha256": "cd84b684998417b77692c64236a7d655af4f5d70aa06c301d605964354cd3c4f"
+		},
+		"heldenian/elf_master/hurt.png": {
+			"size": 225446,
+			"sha256": "44b4bcb2f0306dfe87f671ef1ecabde7670173f003754830437af3548355c0e3"
+		},
+		"heldenian/elf_master/stand.frames.json": {
+			"size": 2066,
+			"sha256": "3ba5e065a021193ff892c620550f754745f93bae1990cb2450d9bb9b0fe88b56"
+		},
+		"heldenian/elf_master/stand.png": {
+			"size": 235493,
+			"sha256": "61c03d407e6cecebf59ce6302548380848a2a843c5b1d9b47e6dc04690c19b64"
+		},
+		"heldenian/elf_master/walk.frames.json": {
+			"size": 2081,
+			"sha256": "b9338b68aeaa800489fe19f97cdc6cb925c94f2445920832ec6fc364200736c2"
+		},
+		"heldenian/elf_master/walk.png": {
+			"size": 241168,
+			"sha256": "3a1a4887f550054dc3d27fbe699d5612434a32fbc5a227e560b01ddabb02df51"
+		},
+		"heldenian/gate/death.frames.json": {
+			"size": 782,
+			"sha256": "1ee31c417b0a1332169a21a0c778ccabaf1707fa0da715a2e2a3446f87c1344a"
+		},
+		"heldenian/gate/death.png": {
+			"size": 1009868,
+			"sha256": "dd2a91bc9b7e8e471bd63b422ca15ea957dbd600d40d49c15028c465d1284d2e"
+		},
+		"heldenian/gate/hurt.frames.json": {
+			"size": 646,
+			"sha256": "6cf66df3918bf83b9296adf3303610afbd36b9f18c629677b693a394497213e6"
+		},
+		"heldenian/gate/hurt.png": {
+			"size": 854717,
+			"sha256": "aa4f587463dc76550e9098623351e71c5b86efe11b23531446b6dcb1f3f91b6d"
+		},
+		"heldenian/gate/stand.frames.json": {
+			"size": 632,
+			"sha256": "6fd61577b8db184b5e0904340e583ba191b693cebcad2982e384e08b4c571566"
+		},
+		"heldenian/gate/stand.png": {
+			"size": 247489,
+			"sha256": "2763d4fa44ea6d1a6f4b46cab4aec81819d25b9a840ff69b337ba51cf7278bfe"
+		},
+		"heldenian/heavy_battle_tank/attack.frames.json": {
+			"size": 2088,
+			"sha256": "11c5ffbbc96812c9478dc04da681a15d535c5ae2f2d445dece9c15bb79fdf9ab"
+		},
+		"heldenian/heavy_battle_tank/attack.png": {
+			"size": 907027,
+			"sha256": "384c1a5fa73ec6597957bdc13016b9b10abbd4215e4e4b603e9cd4655373866b"
+		},
+		"heldenian/heavy_battle_tank/death.frames.json": {
+			"size": 2089,
+			"sha256": "85b933a7f358a71523d65acfe98535880219d76083ebf9a040d88caf30b82777"
+		},
+		"heldenian/heavy_battle_tank/death.png": {
+			"size": 908797,
+			"sha256": "ae10aeb2066e8257d68fc5b785430d44694dc350ac834ec0bd86fac0ed66e71f"
+		},
+		"heldenian/heavy_battle_tank/hurt.frames.json": {
+			"size": 2088,
+			"sha256": "44bf96565257e7c56843708cc7f3d13965d9628274da79e24254332f50097ca7"
+		},
+		"heldenian/heavy_battle_tank/hurt.png": {
+			"size": 944990,
+			"sha256": "6529a6ad3876417721332132055176b04d399ff00a42649478da962df531a0c5"
+		},
+		"heldenian/heavy_battle_tank/stand.frames.json": {
+			"size": 2088,
+			"sha256": "91374e5cc56c863db86a36ab7a36cba7b48c93456ddd2a1088d1ba5f4696b5f7"
+		},
+		"heldenian/heavy_battle_tank/stand.png": {
+			"size": 951060,
+			"sha256": "04d53b0957c59ed2ff589bf07a3da3cc67adf7f1d8bd059923120a8fba78f98c"
+		},
+		"heldenian/sorceress/attack.frames.json": {
+			"size": 2080,
+			"sha256": "ed9ec229266f1cb937f6a4b3c886d39db4079559bb286ad6c301b2d25da9d5cf"
+		},
+		"heldenian/sorceress/attack.png": {
+			"size": 231499,
+			"sha256": "1c708b68fdc6bc9732f485e6557e1474ebb80d18a223beef3487a3e2dadcc561"
+		},
+		"heldenian/sorceress/death.frames.json": {
+			"size": 2057,
+			"sha256": "feac563323cd646f91f2db0947ecd7bd1b4ef4515e3f68f55a01784c72e1a089"
+		},
+		"heldenian/sorceress/death.png": {
+			"size": 239522,
+			"sha256": "6cf040d94d248b28acdfa98cb953297c5f27ce382f522503fe7c9fc8cecf3389"
+		},
+		"heldenian/sorceress/hurt.frames.json": {
+			"size": 2078,
+			"sha256": "e397b272c07844f54e364f76acf45a7ca27bf6abf3dd92146765eeef658e9c29"
+		},
+		"heldenian/sorceress/hurt.png": {
+			"size": 236333,
+			"sha256": "733a0d2778ec69c619f988abeb1d7a8921fa48db08da8bddc84c14fe0da96752"
+		},
+		"heldenian/sorceress/stand.frames.json": {
+			"size": 2069,
+			"sha256": "d2461e78951d1cf846247250f0bddf88f91d32b9696e702e86a90e24bd07c901"
+		},
+		"heldenian/sorceress/stand.png": {
+			"size": 208350,
+			"sha256": "0d0b8a5e1d4218085b4e4801d5638e13b99d999e8050b0b1ea5fa7604b007620"
+		},
+		"heldenian/sorceress/walk.frames.json": {
+			"size": 2052,
+			"sha256": "798df126a65c5bc518108a2ce1441f6f6efd4988049471f25d9205b247d675f4"
+		},
+		"heldenian/sorceress/walk.png": {
+			"size": 205357,
+			"sha256": "65a48212746168070463f9fef060bd9b84f2adc2dd4621681846c5a8d8959df3"
+		},
+		"npcs/blacksmith/stand.frames.json": {
+			"size": 2077,
+			"sha256": "f3243d000f616e6b680281db658f28b1b3ad87dc932ab3311091eb3263673b74"
+		},
+		"npcs/blacksmith/stand.png": {
+			"size": 205334,
+			"sha256": "f906fd087943dda226f609bb45e2fd07ca0fd56aa33ddf9983d034ef501f8540"
+		},
+		"npcs/cityhall_officer/stand.frames.json": {
+			"size": 2076,
+			"sha256": "932ee91733d0942ce8a7ab3cdd488f3169e0e7f47542aabe827d73a0bde6f15b"
+		},
+		"npcs/cityhall_officer/stand.png": {
+			"size": 174783,
+			"sha256": "a4b9a71a5455db30950a4156b7210eabf01087d819adeb73ae9c8f54a25db26e"
+		},
+		"npcs/devlin/stand.frames.json": {
+			"size": 1066,
+			"sha256": "e96505b5bed714e3d29d7dd6663b697a9e026457f4c2041d0708c54bd64130b3"
+		},
+		"npcs/devlin/stand.png": {
+			"size": 73336,
+			"sha256": "0a1d3aa286ba8bdb10d235553c918ce83b15625c0616b5ea64a4f581ebeecdef"
+		},
+		"npcs/devlin/walk.frames.json": {
+			"size": 1070,
+			"sha256": "118da7fd0e26aad58bf8270491abc16c28ef3e4043a0a359b230d11a63939989"
+		},
+		"npcs/devlin/walk.png": {
+			"size": 79931,
+			"sha256": "0befd424e889a96066102cbce266698f8d15c1b70241b7032d1cc0127124c0b0"
+		},
+		"npcs/gail/stand.frames.json": {
+			"size": 2062,
+			"sha256": "1a8275b31b77930c84bc25d724b08a337299b9dbfd6129b8039669e87cf76e95"
+		},
+		"npcs/gail/stand.png": {
+			"size": 133445,
+			"sha256": "4c869819d2613e4d0cbcb95a3a21df653fe4717f1d57c5eb1ac1212a5d580de8"
+		},
+		"npcs/guard/attack.frames.json": {
+			"size": 1059,
+			"sha256": "ab4cee0f4478092de8152506b56795a83fcd7a4ce0d77cc84789b0b5cdeb8ada"
+		},
+		"npcs/guard/attack.png": {
+			"size": 97480,
+			"sha256": "2cd85c720e3ec418a16e4884e959a9fb2966244935ce7a1c9bed4b5fe120a709"
+		},
+		"npcs/guard/death.frames.json": {
+			"size": 1094,
+			"sha256": "6992447e2cb4c2cf8e65f290f34971474a3bb3b185025ff91f1c569257a1ba2f"
+		},
+		"npcs/guard/death.png": {
+			"size": 108666,
+			"sha256": "021c0e607e4cd97308f9c7f52527e19df00be655582c4e5b1b50d5d9dc493689"
+		},
+		"npcs/guard/hurt.frames.json": {
+			"size": 1058,
+			"sha256": "cb5e91656321c1b13e29d802166ab453c85ccb8ab28e378e290c2ae3946efb66"
+		},
+		"npcs/guard/hurt.png": {
+			"size": 94496,
+			"sha256": "3ab290237f80ee9ee55ae462bd2a0f3ef15ef00e8a7536556b7dffa7be96e95e"
+		},
+		"npcs/guard/stand.frames.json": {
+			"size": 1065,
+			"sha256": "8cea99c31a9c63b92f25064ee3740358c69204d72124f6fd5233af57281edc1a"
+		},
+		"npcs/guard/stand.png": {
+			"size": 93414,
+			"sha256": "57ee0ea330c9f685b2282ec7765c12c99a7c26289ccc05bfafb79a7c99053551"
+		},
+		"npcs/guard/walk.frames.json": {
+			"size": 1074,
+			"sha256": "8c02be7704ab8b525f2a6eac3f07f72b7c74f7d38629ff2183b50924e074b7a0"
+		},
+		"npcs/guard/walk.png": {
+			"size": 96579,
+			"sha256": "63eb09107befbc6767b325dd22e741b695b1305a14b218819eec9c4a2a92b592"
+		},
+		"npcs/guildhall_officer/stand.frames.json": {
+			"size": 2062,
+			"sha256": "1a8275b31b77930c84bc25d724b08a337299b9dbfd6129b8039669e87cf76e95"
+		},
+		"npcs/guildhall_officer/stand.png": {
+			"size": 133445,
+			"sha256": "4c869819d2613e4d0cbcb95a3a21df653fe4717f1d57c5eb1ac1212a5d580de8"
+		},
+		"npcs/mcgaffin/stand.frames.json": {
+			"size": 1057,
+			"sha256": "95b17ff7e6c3b1fa7f48cf97d70516c0b5efad18e04342bd74e302d0e5309292"
+		},
+		"npcs/mcgaffin/stand.png": {
+			"size": 67973,
+			"sha256": "6aa4e57c75d29dfab0e3d6b6e875a8d1ac80997e267b0f6fab04ac29f8ae681c"
+		},
+		"npcs/mcgaffin/walk.frames.json": {
+			"size": 1068,
+			"sha256": "d53d3f71f03541a81fde38bee0ca4c07356ddaa3e9443f5e6a205256df26f2d4"
+		},
+		"npcs/mcgaffin/walk.png": {
+			"size": 75523,
+			"sha256": "cc0c96b8f6c27ee19ea81c7d9e80fc6ffce7380c7b99ed1e667d65b16701683d"
+		},
+		"npcs/perry/stand.frames.json": {
+			"size": 1064,
+			"sha256": "76948c865861af66072bb235627f89cf103c1197ab1e741c3975e4c2eb7ffa03"
+		},
+		"npcs/perry/stand.png": {
+			"size": 74041,
+			"sha256": "a17d3794bac0f7f39f722068ab6009e894235321c9482bceba025bd7c14c47d5"
+		},
+		"npcs/perry/walk.frames.json": {
+			"size": 1064,
+			"sha256": "6f6492ef42824640aa189fd5bf9cb47fc2a821a6de714b15761f52486cfa30e5"
+		},
+		"npcs/perry/walk.png": {
+			"size": 80940,
+			"sha256": "4c5260dfe9b874aad83cca0512cde9643349942d25f22655c731a5c612ade88a"
+		},
+		"npcs/shop_keeper/stand.frames.json": {
+			"size": 2059,
+			"sha256": "1c2b2148eb0706380998c05afe482bc691307d006ff25f4384939138957293ef"
+		},
+		"npcs/shop_keeper/stand.png": {
+			"size": 140079,
+			"sha256": "8e894e61c6ec20fde6d63880460c27b767aa0a6869738526bd33d64cadb43828"
+		},
+		"npcs/sorcerer/stand.frames.json": {
+			"size": 2081,
+			"sha256": "d97728cf68471ced6bafa7228c1703c5b9bee515f6d7f9a0e6828ce5ec2a4898"
+		},
+		"npcs/sorcerer/stand.png": {
+			"size": 223662,
+			"sha256": "8fbac7a54fc0890a92a57f4df257a92dbc968564fa10d99a68bb8b3341a8e73e"
+		},
+		"npcs/warehouse_keeper/stand.frames.json": {
+			"size": 2075,
+			"sha256": "c12f116ce77e5e51ccd4966b65667d6abcb2a57699b660283ce0692ae821f644"
+		},
+		"npcs/warehouse_keeper/stand.png": {
+			"size": 188486,
+			"sha256": "964a24ada4d378dc42194175e2074575c34c44b2678d507b128d1ccdcb1b5c64"
+		},
+		"pets/angel_dexterity/attack.frames.json": {
+			"size": 2006,
+			"sha256": "a25d4653d5b2fdcf127cb4319b1a442bb6e9917ca6db21f1123f6e951fec4fb2"
+		},
+		"pets/angel_dexterity/attack.png": {
+			"size": 63111,
+			"sha256": "a6c3dc9fe53b0bd80eff67ed9ee549b7520e3d263c55b574e1b4e1be6186001d"
+		},
+		"pets/angel_dexterity/cast.frames.json": {
+			"size": 4019,
+			"sha256": "09631c10b1bf2f3a32c6bca2c68244fb76cf98b3914c416859070acd9cd3ac23"
+		},
+		"pets/angel_dexterity/cast.png": {
+			"size": 126134,
+			"sha256": "b3880572499016b169555e4d0b7e7beade0e215ea6a4cf3890696762449ce476"
+		},
+		"pets/angel_dexterity/dash.frames.json": {
+			"size": 2008,
+			"sha256": "1ed73c85ff4a5852de0eb23209f5f9d1eed0d0b7a82c357b27771eaf1bd007f2"
+		},
+		"pets/angel_dexterity/dash.png": {
+			"size": 63054,
+			"sha256": "cd74b3ed3c1465d9140daec2bf4429f94d7a5a6a674737beaa3f555699d095c0"
+		},
+		"pets/angel_dexterity/death.frames.json": {
+			"size": 2006,
+			"sha256": "d123acb08f5ed85b2d861300356d5d10a4fee15ba899878aabc0a2b69582ee59"
+		},
+		"pets/angel_dexterity/death.png": {
+			"size": 58196,
+			"sha256": "be0ab63a7fe2056c4911b3bae05037254b43b64a68892dbb2ea736b93a5bf26f"
+		},
+		"pets/angel_dexterity/hurt.frames.json": {
+			"size": 1032,
+			"sha256": "6a5ed50ee55d308859f7ce2a2a094dbcc004efe06941080a89eadc925300ad21"
+		},
+		"pets/angel_dexterity/hurt.png": {
+			"size": 30323,
+			"sha256": "2007bcdd7bb27d68168283c91ffba7088120c7db4a7a52c4dfaa64935a13d966"
+		},
+		"pets/angel_dexterity/stand.frames.json": {
+			"size": 1024,
+			"sha256": "f02a74dddbd6a091c9ffcbb0acc77df87cf97e4270d457aeaeac3307a7c63b88"
+		},
+		"pets/angel_dexterity/stand.png": {
+			"size": 29274,
+			"sha256": "5df8b4396813fae4f771e8c5c002aed7f24101cce79d5b6f1d1785acba23ce2d"
+		},
+		"pets/angel_intelligence/attack.frames.json": {
+			"size": 2002,
+			"sha256": "16164767950e43a7f945a32dd9025c5bbdce2e6221c760791fae2496f97d7ba6"
+		},
+		"pets/angel_intelligence/attack.png": {
+			"size": 62587,
+			"sha256": "5fe15e3fe429c67e0309374e584178eb9401665476d65902d6e7d9ea8c8f5859"
+		},
+		"pets/angel_intelligence/cast.frames.json": {
+			"size": 4003,
+			"sha256": "27382a3ef04998e6f307c8727313d2bf63e2c3c65b777857dd7ef988357e31e5"
+		},
+		"pets/angel_intelligence/cast.png": {
+			"size": 130052,
+			"sha256": "d3c3e47c26bc45a463ee8f1b9e2eedcdc5a0b6dc898fc59ceacfff0aa6742e91"
+		},
+		"pets/angel_intelligence/dash.frames.json": {
+			"size": 2014,
+			"sha256": "62a92b4eecb753e34ba09d76c331ee1918885582f848034664e6beceab443730"
+		},
+		"pets/angel_intelligence/dash.png": {
+			"size": 61786,
+			"sha256": "179e81bfcff64e48b676c70bded248a9d036df14e5bc653b7615929b201e2bb0"
+		},
+		"pets/angel_intelligence/death.frames.json": {
+			"size": 2015,
+			"sha256": "2ea4d3a0fc8af6bd3460a8a9e135f503630e52667cf8e82a9e4453e0736df322"
+		},
+		"pets/angel_intelligence/death.png": {
+			"size": 60281,
+			"sha256": "c74c4be174118c77b3106fb0fa236cd5cf5d679f903f3f7c789af82bb8897bf2"
+		},
+		"pets/angel_intelligence/hurt.frames.json": {
+			"size": 1039,
+			"sha256": "42c726ef7247d19d9b5b99bb3dd6802f55f3e03cb287666ee2fa3e1b33204b10"
+		},
+		"pets/angel_intelligence/hurt.png": {
+			"size": 30441,
+			"sha256": "e090816da38f31dfe5f1eb93a4db0b4fbe6f12f4598f3d9252c586105326f548"
+		},
+		"pets/angel_intelligence/stand.frames.json": {
+			"size": 1028,
+			"sha256": "5496b7790b516752b5fb6b4f88bd9b4ab0a28028de9431ded9c0bbae4177e036"
+		},
+		"pets/angel_intelligence/stand.png": {
+			"size": 29946,
+			"sha256": "efdae5d1bf770b5fc9f03cf3903453f408820a8b182433a7e005159af6080349"
+		},
+		"pets/angel_magic/attack.frames.json": {
+			"size": 2002,
+			"sha256": "16164767950e43a7f945a32dd9025c5bbdce2e6221c760791fae2496f97d7ba6"
+		},
+		"pets/angel_magic/attack.png": {
+			"size": 61887,
+			"sha256": "ededb77178cccbc86122ea8359013053f0939b512727962ca77b2152ccd12f1e"
+		},
+		"pets/angel_magic/cast.frames.json": {
+			"size": 4003,
+			"sha256": "27382a3ef04998e6f307c8727313d2bf63e2c3c65b777857dd7ef988357e31e5"
+		},
+		"pets/angel_magic/cast.png": {
+			"size": 129315,
+			"sha256": "a36c57cdbea1922828042959d1a101211c08b0649bc1ce6ca72e3f2c56e912ff"
+		},
+		"pets/angel_magic/dash.frames.json": {
+			"size": 2014,
+			"sha256": "62a92b4eecb753e34ba09d76c331ee1918885582f848034664e6beceab443730"
+		},
+		"pets/angel_magic/dash.png": {
+			"size": 61193,
+			"sha256": "d8bdb38ec6019c47c6b7bb007f182a3d5772892096d656c683c399b4cb99c9ae"
+		},
+		"pets/angel_magic/death.frames.json": {
+			"size": 2015,
+			"sha256": "2ea4d3a0fc8af6bd3460a8a9e135f503630e52667cf8e82a9e4453e0736df322"
+		},
+		"pets/angel_magic/death.png": {
+			"size": 59533,
+			"sha256": "8afd345b9e15cfebdb64e54052fef995678505019227ae2920fc02c1345f909a"
+		},
+		"pets/angel_magic/hurt.frames.json": {
+			"size": 1039,
+			"sha256": "42c726ef7247d19d9b5b99bb3dd6802f55f3e03cb287666ee2fa3e1b33204b10"
+		},
+		"pets/angel_magic/hurt.png": {
+			"size": 30091,
+			"sha256": "7814762ee65ca0717407c528938369b35d0a529d10dcdad2d74e0a6470f5681c"
+		},
+		"pets/angel_magic/stand.frames.json": {
+			"size": 1028,
+			"sha256": "5496b7790b516752b5fb6b4f88bd9b4ab0a28028de9431ded9c0bbae4177e036"
+		},
+		"pets/angel_magic/stand.png": {
+			"size": 29911,
+			"sha256": "c519530fada299dd6a4bae74f25be233f17a9d54a2190a65e90ef151b6e72b8c"
+		},
+		"pets/angel_strength/attack.frames.json": {
+			"size": 2006,
+			"sha256": "a25d4653d5b2fdcf127cb4319b1a442bb6e9917ca6db21f1123f6e951fec4fb2"
+		},
+		"pets/angel_strength/attack.png": {
+			"size": 61923,
+			"sha256": "404cde7bb2514f7d7953819508497cb3a4b20d064e451c804c7669523e3b8f62"
+		},
+		"pets/angel_strength/cast.frames.json": {
+			"size": 4019,
+			"sha256": "09631c10b1bf2f3a32c6bca2c68244fb76cf98b3914c416859070acd9cd3ac23"
+		},
+		"pets/angel_strength/cast.png": {
+			"size": 123544,
+			"sha256": "18d99cb41f3889755e84ee87e0f12d182377faa428bbe41ba75e640673b72ea9"
+		},
+		"pets/angel_strength/dash.frames.json": {
+			"size": 2008,
+			"sha256": "1ed73c85ff4a5852de0eb23209f5f9d1eed0d0b7a82c357b27771eaf1bd007f2"
+		},
+		"pets/angel_strength/dash.png": {
+			"size": 62040,
+			"sha256": "ff2c0b226a8d6484b4f2d337ea0f85bb0348e0b4b9d1b71d71db0c6297dd6e5b"
+		},
+		"pets/angel_strength/death.frames.json": {
+			"size": 2006,
+			"sha256": "d123acb08f5ed85b2d861300356d5d10a4fee15ba899878aabc0a2b69582ee59"
+		},
+		"pets/angel_strength/death.png": {
+			"size": 57055,
+			"sha256": "172b0d86281a4de6502c9984c124bc5683a67f7eb8a41ce91f32bd490cf8c44c"
+		},
+		"pets/angel_strength/hurt.frames.json": {
+			"size": 1032,
+			"sha256": "6a5ed50ee55d308859f7ce2a2a094dbcc004efe06941080a89eadc925300ad21"
+		},
+		"pets/angel_strength/hurt.png": {
+			"size": 29804,
+			"sha256": "07d5c2061b405a4ade17821d51726c04542aa0e2dbfee1ff764ffc67d104bcf4"
+		},
+		"pets/angel_strength/stand.frames.json": {
+			"size": 1024,
+			"sha256": "f02a74dddbd6a091c9ffcbb0acc77df87cf97e4270d457aeaeac3307a7c63b88"
+		},
+		"pets/angel_strength/stand.png": {
+			"size": 28880,
+			"sha256": "b416aa6793f8563eb209332bba68c0516624a383115bfdb07dda7a3597bb6c08"
+		},
+		"players/body_black_man/attack_bow.frames.json": {
+			"size": 2061,
+			"sha256": "3ebba508ecb7f5dfdc119127e2b39f392056c417e773c4e04559f8ed81d86c98"
+		},
+		"players/body_black_man/attack_bow.png": {
+			"size": 144335,
+			"sha256": "3c46a43316e7f23e8769ab6f9db5a462bca403c9a8175ebcea7e9f7998b11c76"
+		},
+		"players/body_black_man/attack_melee.frames.json": {
+			"size": 2058,
+			"sha256": "bd5df5bbd11ef7b7a25b414abfb9b59182be5e75f28903c77d302d970e139a0a"
+		},
+		"players/body_black_man/attack_melee.png": {
+			"size": 142341,
+			"sha256": "3513466e0afb095ecafc07c1877f756f218bbfc5c7fe0f8eeb888854c1433b0e"
+		},
+		"players/body_black_man/attack_unarmed.frames.json": {
+			"size": 2053,
+			"sha256": "c4934f40e8fd2e02f0b3d761d8ec9a9ff40e2748360f915eaa7a30c1bd36244c"
+		},
+		"players/body_black_man/attack_unarmed.png": {
+			"size": 125776,
+			"sha256": "6f3e38b1c31c99e7425e376dadbdac550296ee3df901c6a9b745b3d16a3156cb"
+		},
+		"players/body_black_man/cast.frames.json": {
+			"size": 4072,
+			"sha256": "ebf9ca16b97c0937394098db1eee884c616de41f02834c7cd17f0b269f5f1e0b"
+		},
+		"players/body_black_man/cast.png": {
+			"size": 268436,
+			"sha256": "8f7618d1c870e55638c302e9fcb2e8b2921633f2fb872d5a78e008bce962dc09"
+		},
+		"players/body_black_man/death.frames.json": {
+			"size": 2057,
+			"sha256": "91718da524e86f48cc6113bb7da8c3716c80b27483dfe7b6cc714b095b1d9e94"
+		},
+		"players/body_black_man/death.png": {
+			"size": 148880,
+			"sha256": "bed5ad2d3e0f0972e7358ca0bc4769dbf832805bf4040972bd124b190718c969"
+		},
+		"players/body_black_man/hurt.frames.json": {
+			"size": 1065,
+			"sha256": "726fd98b9f7c243fbffbf3132dfa337d77b17f1ce14285eb35d6f313c1e90722"
+		},
+		"players/body_black_man/hurt.png": {
+			"size": 70515,
+			"sha256": "251e478f0f8bb6166dc64b51b35d1d6d3fd1ceaa59592e26442f438cfb4d0558"
+		},
+		"players/body_black_man/pick_up.frames.json": {
+			"size": 1064,
+			"sha256": "969873fc57220118b33773ed07363ed5c6f77b8870f9d261e235cf7251244cf4"
+		},
+		"players/body_black_man/pick_up.png": {
+			"size": 67601,
+			"sha256": "e04562a3b7a6e99c795698a86b4a43e98d277d5bc1251d395bd4e62e004616f6"
+		},
+		"players/body_black_man/run.frames.json": {
+			"size": 2066,
+			"sha256": "82da7e109529017e05e023f488ea5e17776a02c1f2720dd1077936528fda9851"
+		},
+		"players/body_black_man/run.png": {
+			"size": 134549,
+			"sha256": "71616f38ccfc466d95b513178d5e9084997a6a99b7d38fa1e3c198fa17d7b398"
+		},
+		"players/body_black_man/stand_combat.frames.json": {
+			"size": 2055,
+			"sha256": "ff71ae461bf608eb396398ee72715885fbe0d7cb782e7a3f31a20df7e440a053"
+		},
+		"players/body_black_man/stand_combat.png": {
+			"size": 137618,
+			"sha256": "55777c165970e0ab2c11b7518ab32bb1fd5d6c8a0b1257ea0def367ceef88176"
+		},
+		"players/body_black_man/stand_peace.frames.json": {
+			"size": 2072,
+			"sha256": "642901c85ba27bfe15bee12363c53b7549d9cbd004841eccaa1226bf97a74787"
+		},
+		"players/body_black_man/stand_peace.png": {
+			"size": 132080,
+			"sha256": "c9bed3eb118436be5c21ea2b9b26c2af58202497d96ce9498d71fd75b7dbab92"
+		},
+		"players/body_black_man/walk_combat.frames.json": {
+			"size": 2064,
+			"sha256": "37057786551c6d782f2dc3079fd7bc34e9f392abcfe727f728d8b47640ba5e16"
+		},
+		"players/body_black_man/walk_combat.png": {
+			"size": 140362,
+			"sha256": "a1fed31d00adba43b41241e90f19ab19e8a43f9f38a088078a2c8115b4a56541"
+		},
+		"players/body_black_man/walk_peace.frames.json": {
+			"size": 2071,
+			"sha256": "b5b14f3b06a22f160ac28e8fa07a586263ae9ae455b4c477e9c0085298a0a169"
+		},
+		"players/body_black_man/walk_peace.png": {
+			"size": 143312,
+			"sha256": "dfcdb2734f99d65afc6a3288ac4696f4674dfa1a30900fe25738ba6aa49317b1"
+		},
+		"players/body_black_woman/attack_bow.frames.json": {
+			"size": 2046,
+			"sha256": "77b1e29863c01ec63e8440ebaa4ece8e9f76b8ee8b015b7903e22e28d3e679d8"
+		},
+		"players/body_black_woman/attack_bow.png": {
+			"size": 108033,
+			"sha256": "5d0c850b21ed946048b62c17e3cfbe15d842035f7ce771bd9375ac72b9a33e73"
+		},
+		"players/body_black_woman/attack_melee.frames.json": {
+			"size": 2041,
+			"sha256": "5bb7831bc20c439f92f8bf29739c4894bc6cf7b08b49239496b036dcdc0e8d32"
+		},
+		"players/body_black_woman/attack_melee.png": {
+			"size": 105572,
+			"sha256": "831ea73ad272f4016ffa70402809ff8fe4c8c8256f8eb6cb5ebeb233a4172d19"
+		},
+		"players/body_black_woman/attack_unarmed.frames.json": {
+			"size": 2014,
+			"sha256": "db6c52b7ca2bcfe9623288dd3caa70b91adf9389510d70e5207f123643942e43"
+		},
+		"players/body_black_woman/attack_unarmed.png": {
+			"size": 90608,
+			"sha256": "2f79e1e8fbaab7487c8c285356dc2b6be97c298d565fb174b11d137b8ab0ff9e"
+		},
+		"players/body_black_woman/cast.frames.json": {
+			"size": 4010,
+			"sha256": "ec7cc5bbba26e8a59ddba36e6b06dd9babf9efb71f26f171959db1ba8a48c399"
+		},
+		"players/body_black_woman/cast.png": {
+			"size": 175287,
+			"sha256": "2bf145e9f11f8379337eabc6578e05034c67e195a2134440b21205d95cd57602"
+		},
+		"players/body_black_woman/death.frames.json": {
+			"size": 2056,
+			"sha256": "51aa43601190d72141ea336651cbb4255c9bfc9fe6b7134882d635f45d1dfaa7"
+		},
+		"players/body_black_woman/death.png": {
+			"size": 96238,
+			"sha256": "1b99f958f67e417b76098306046adfaa62efafcece987075f83929c98b4ad8e0"
+		},
+		"players/body_black_woman/hurt.frames.json": {
+			"size": 1055,
+			"sha256": "1008711846d3326065b04df215022add7ad8710a11321214587c6698d472b2da"
+		},
+		"players/body_black_woman/hurt.png": {
+			"size": 51708,
+			"sha256": "94bab8dd7c678d89af41ba5acfa19cd84e531222b4299032d12494711e0ab2ee"
+		},
+		"players/body_black_woman/pick_up.frames.json": {
+			"size": 1046,
+			"sha256": "f0b799147b03b5843a0e7c95959d369bc573bcb52dc150f003ff024e34f1042e"
+		},
+		"players/body_black_woman/pick_up.png": {
+			"size": 46585,
+			"sha256": "51c8d63246c95ce9d8521f1bc4695d8c96730e88f2577182e9946a59fa21aa94"
+		},
+		"players/body_black_woman/run.frames.json": {
+			"size": 2066,
+			"sha256": "b55234502ced50f604d042394501525a9aa77666650c0b465ea1c8ada8104b89"
+		},
+		"players/body_black_woman/run.png": {
+			"size": 104777,
+			"sha256": "f9f205db5f74d94c582c1356b8a3ae9919c95e20ec31bc4cf025ee2f1c00bc17"
+		},
+		"players/body_black_woman/stand_combat.frames.json": {
+			"size": 2052,
+			"sha256": "284599860dec69ada0d55fab03f6b74ce316fdc22d67831d69b108d4f28f0355"
+		},
+		"players/body_black_woman/stand_combat.png": {
+			"size": 95839,
+			"sha256": "44a1fec6ef26a37ef45ec12cfe59ff07616ba128ef63cd23230d94164f8c49e3"
+		},
+		"players/body_black_woman/stand_peace.frames.json": {
+			"size": 2051,
+			"sha256": "9816f2f122c2f6086d95a5d0dd257c5e15493a9c8842181feb0b5824f9290782"
+		},
+		"players/body_black_woman/stand_peace.png": {
+			"size": 97113,
+			"sha256": "ef07bf0178f64b5d6b3f50f379c41f24b8b53c89b7a5e658a15629eccafa377b"
+		},
+		"players/body_black_woman/walk_combat.frames.json": {
+			"size": 2044,
+			"sha256": "7dbd815d7a0f38e981628264bacbaab177ebb92408703853dd388e1188b35778"
+		},
+		"players/body_black_woman/walk_combat.png": {
+			"size": 103282,
+			"sha256": "6757cf053d3aac3ac8e6ddb5eb2dfd14cfe5f663ba4237dca121bdfed1e09a65"
+		},
+		"players/body_black_woman/walk_peace.frames.json": {
+			"size": 2022,
+			"sha256": "162f5d32189a395e372d3ac70da9580c415a3ee693a788ec965cc2c3288d62de"
+		},
+		"players/body_black_woman/walk_peace.png": {
+			"size": 97810,
+			"sha256": "5f693c53da80dae1cf30bb6b3cf0d44ae77b6f7a14131c941b537b562d38e560"
+		},
+		"players/body_white_man/attack_bow.frames.json": {
+			"size": 2061,
+			"sha256": "3ebba508ecb7f5dfdc119127e2b39f392056c417e773c4e04559f8ed81d86c98"
+		},
+		"players/body_white_man/attack_bow.png": {
+			"size": 147567,
+			"sha256": "53a1e1b08ee24bf6129e098a13e7f82baeb6e62c573d4f1fcf17b80ab2ea1e2d"
+		},
+		"players/body_white_man/attack_melee.frames.json": {
+			"size": 2058,
+			"sha256": "bd5df5bbd11ef7b7a25b414abfb9b59182be5e75f28903c77d302d970e139a0a"
+		},
+		"players/body_white_man/attack_melee.png": {
+			"size": 145455,
+			"sha256": "977d19d14dd7ad904bf8df952d67904a4ac374cdfd171173ed63bada0659ab6b"
+		},
+		"players/body_white_man/attack_unarmed.frames.json": {
+			"size": 2053,
+			"sha256": "c4934f40e8fd2e02f0b3d761d8ec9a9ff40e2748360f915eaa7a30c1bd36244c"
+		},
+		"players/body_white_man/attack_unarmed.png": {
+			"size": 127888,
+			"sha256": "3bfe1fd26395b978932b9136e11a0c70e26a1528e38c0c20679871f45ef66edb"
+		},
+		"players/body_white_man/cast.frames.json": {
+			"size": 4072,
+			"sha256": "ebf9ca16b97c0937394098db1eee884c616de41f02834c7cd17f0b269f5f1e0b"
+		},
+		"players/body_white_man/cast.png": {
+			"size": 275611,
+			"sha256": "2ad1e23e26b5b28d80af2a9e9a3eebea8f4cb781e9ebef80c09f1e4a8d72bbd3"
+		},
+		"players/body_white_man/death.frames.json": {
+			"size": 2057,
+			"sha256": "91718da524e86f48cc6113bb7da8c3716c80b27483dfe7b6cc714b095b1d9e94"
+		},
+		"players/body_white_man/death.png": {
+			"size": 151513,
+			"sha256": "98dca91e32723683b29a8d086d8127f38e22d080c9229eebd19cb0e323fc05dc"
+		},
+		"players/body_white_man/hurt.frames.json": {
+			"size": 1065,
+			"sha256": "726fd98b9f7c243fbffbf3132dfa337d77b17f1ce14285eb35d6f313c1e90722"
+		},
+		"players/body_white_man/hurt.png": {
+			"size": 72499,
+			"sha256": "e22c774dcfd8cb8ad163e7781e908e3b044cfde2626c22484207b911b484e0de"
+		},
+		"players/body_white_man/pick_up.frames.json": {
+			"size": 1064,
+			"sha256": "969873fc57220118b33773ed07363ed5c6f77b8870f9d261e235cf7251244cf4"
+		},
+		"players/body_white_man/pick_up.png": {
+			"size": 68675,
+			"sha256": "b34e29d5984cef78c07c5120346e4707197d71c1ee85a5b8d70cdccdc5797d1e"
+		},
+		"players/body_white_man/run.frames.json": {
+			"size": 2066,
+			"sha256": "82da7e109529017e05e023f488ea5e17776a02c1f2720dd1077936528fda9851"
+		},
+		"players/body_white_man/run.png": {
+			"size": 136959,
+			"sha256": "387a0edb3bb119023be9f9599e6c6483d307cb7842293c07abc3fd390a908477"
+		},
+		"players/body_white_man/stand_combat.frames.json": {
+			"size": 2055,
+			"sha256": "ff71ae461bf608eb396398ee72715885fbe0d7cb782e7a3f31a20df7e440a053"
+		},
+		"players/body_white_man/stand_combat.png": {
+			"size": 141202,
+			"sha256": "74593debcec7d6509c9eff1590d353c679fc519ba45b4f0159c91d11822a8086"
+		},
+		"players/body_white_man/stand_peace.frames.json": {
+			"size": 2072,
+			"sha256": "642901c85ba27bfe15bee12363c53b7549d9cbd004841eccaa1226bf97a74787"
+		},
+		"players/body_white_man/stand_peace.png": {
+			"size": 134177,
+			"sha256": "f71646e1b1a9b24e219286cdb7b908309cad7cdaf9bc084bfc6bac91c0f9a6fe"
+		},
+		"players/body_white_man/walk_combat.frames.json": {
+			"size": 2064,
+			"sha256": "37057786551c6d782f2dc3079fd7bc34e9f392abcfe727f728d8b47640ba5e16"
+		},
+		"players/body_white_man/walk_combat.png": {
+			"size": 143087,
+			"sha256": "6931a35588dff65b512b16d4c451fff85bbae145ee743cf13b952bdab0c1f549"
+		},
+		"players/body_white_man/walk_peace.frames.json": {
+			"size": 2071,
+			"sha256": "b5b14f3b06a22f160ac28e8fa07a586263ae9ae455b4c477e9c0085298a0a169"
+		},
+		"players/body_white_man/walk_peace.png": {
+			"size": 147469,
+			"sha256": "532c0d523daa081108fe5ee202aaa48c764e7c2e60234dc8552eb84870b0899c"
+		},
+		"players/body_white_woman/attack_bow.frames.json": {
+			"size": 2046,
+			"sha256": "77b1e29863c01ec63e8440ebaa4ece8e9f76b8ee8b015b7903e22e28d3e679d8"
+		},
+		"players/body_white_woman/attack_bow.png": {
+			"size": 109569,
+			"sha256": "951f861ce14b1f79eff4122f9821b87af01ae3f1d47ae56b48ccafa4179d6a14"
+		},
+		"players/body_white_woman/attack_melee.frames.json": {
+			"size": 2041,
+			"sha256": "5bb7831bc20c439f92f8bf29739c4894bc6cf7b08b49239496b036dcdc0e8d32"
+		},
+		"players/body_white_woman/attack_melee.png": {
+			"size": 107044,
+			"sha256": "ac42219246279dee7798f114a628a6959c7d2115978b92cfe4b74e908197667a"
+		},
+		"players/body_white_woman/attack_unarmed.frames.json": {
+			"size": 2014,
+			"sha256": "db6c52b7ca2bcfe9623288dd3caa70b91adf9389510d70e5207f123643942e43"
+		},
+		"players/body_white_woman/attack_unarmed.png": {
+			"size": 91859,
+			"sha256": "0ef4e40e4d833d38461bdbb2026b1940ae1406af6d1dfd08bc4e89c6fed2f73e"
+		},
+		"players/body_white_woman/cast.frames.json": {
+			"size": 4010,
+			"sha256": "ec7cc5bbba26e8a59ddba36e6b06dd9babf9efb71f26f171959db1ba8a48c399"
+		},
+		"players/body_white_woman/cast.png": {
+			"size": 175663,
+			"sha256": "5e630c64c6c94ec35bf5844a96b022407081637da5dbd5119fce71616657761e"
+		},
+		"players/body_white_woman/death.frames.json": {
+			"size": 2056,
+			"sha256": "51aa43601190d72141ea336651cbb4255c9bfc9fe6b7134882d635f45d1dfaa7"
+		},
+		"players/body_white_woman/death.png": {
+			"size": 97097,
+			"sha256": "3d2558c6d7435a751a64f61c51dd0642cc8f6728fe96a5fe3bfd918f8767d159"
+		},
+		"players/body_white_woman/hurt.frames.json": {
+			"size": 1055,
+			"sha256": "1008711846d3326065b04df215022add7ad8710a11321214587c6698d472b2da"
+		},
+		"players/body_white_woman/hurt.png": {
+			"size": 52480,
+			"sha256": "0e50ac2b72ec970b139524fea7e3c816407c4e9c0fd0b6b3226681f058074d65"
+		},
+		"players/body_white_woman/pick_up.frames.json": {
+			"size": 1046,
+			"sha256": "f0b799147b03b5843a0e7c95959d369bc573bcb52dc150f003ff024e34f1042e"
+		},
+		"players/body_white_woman/pick_up.png": {
+			"size": 46516,
+			"sha256": "3aa581cce4ff3e16bac4fc28cfafe683c0592da2959f51c6f9284672c36e49aa"
+		},
+		"players/body_white_woman/run.frames.json": {
+			"size": 2066,
+			"sha256": "b55234502ced50f604d042394501525a9aa77666650c0b465ea1c8ada8104b89"
+		},
+		"players/body_white_woman/run.png": {
+			"size": 105696,
+			"sha256": "0f500c66b0c6859d4909c4f146b101d8f67ae6afe6b8c94b665a001a6829e7f9"
+		},
+		"players/body_white_woman/stand_combat.frames.json": {
+			"size": 2052,
+			"sha256": "284599860dec69ada0d55fab03f6b74ce316fdc22d67831d69b108d4f28f0355"
+		},
+		"players/body_white_woman/stand_combat.png": {
+			"size": 97240,
+			"sha256": "bdbce1930a4ed2b084da22a8700b09ddd6607689c9e73e5e6669a3525b57b799"
+		},
+		"players/body_white_woman/stand_peace.frames.json": {
+			"size": 2051,
+			"sha256": "9816f2f122c2f6086d95a5d0dd257c5e15493a9c8842181feb0b5824f9290782"
+		},
+		"players/body_white_woman/stand_peace.png": {
+			"size": 97578,
+			"sha256": "aa2bc9576ecaaeb0edfa79252902e2659102b8365f24e8770bd4238e4b223da2"
+		},
+		"players/body_white_woman/walk_combat.frames.json": {
+			"size": 2044,
+			"sha256": "7dbd815d7a0f38e981628264bacbaab177ebb92408703853dd388e1188b35778"
+		},
+		"players/body_white_woman/walk_combat.png": {
+			"size": 105139,
+			"sha256": "a11b21e8cd9ff6747a98ea6957d2d549e02a8be6529b8fe480446958817b0dad"
+		},
+		"players/body_white_woman/walk_peace.frames.json": {
+			"size": 2022,
+			"sha256": "162f5d32189a395e372d3ac70da9580c415a3ee693a788ec965cc2c3288d62de"
+		},
+		"players/body_white_woman/walk_peace.png": {
+			"size": 99340,
+			"sha256": "3920a99c0bea73527f3611ac286770c5a2b0b3f88cbe8803dfa2394999b5cf80"
+		},
+		"players/body_yellow_man/attack_bow.frames.json": {
+			"size": 2061,
+			"sha256": "3ebba508ecb7f5dfdc119127e2b39f392056c417e773c4e04559f8ed81d86c98"
+		},
+		"players/body_yellow_man/attack_bow.png": {
+			"size": 149602,
+			"sha256": "9f4dd2d5d4f1628d38fa8fb5db5a8372fd18fc7d0f5cba869f8bf2a63a6c39cc"
+		},
+		"players/body_yellow_man/attack_melee.frames.json": {
+			"size": 2058,
+			"sha256": "bd5df5bbd11ef7b7a25b414abfb9b59182be5e75f28903c77d302d970e139a0a"
+		},
+		"players/body_yellow_man/attack_melee.png": {
+			"size": 147070,
+			"sha256": "eaa6e9a69254a622be556b248f8e8d28306899214681ebaa7e6e853a22483cec"
+		},
+		"players/body_yellow_man/attack_unarmed.frames.json": {
+			"size": 2053,
+			"sha256": "c4934f40e8fd2e02f0b3d761d8ec9a9ff40e2748360f915eaa7a30c1bd36244c"
+		},
+		"players/body_yellow_man/attack_unarmed.png": {
+			"size": 130810,
+			"sha256": "ec59f3c05e23f4242189c2d70e5788e5f53e074bee0b220e75c56c24f62b3659"
+		},
+		"players/body_yellow_man/cast.frames.json": {
+			"size": 4072,
+			"sha256": "ebf9ca16b97c0937394098db1eee884c616de41f02834c7cd17f0b269f5f1e0b"
+		},
+		"players/body_yellow_man/cast.png": {
+			"size": 278157,
+			"sha256": "aac603bf0532282711e12a165b8d90071f8c8019a7eee1e850d265116c3ae81e"
+		},
+		"players/body_yellow_man/death.frames.json": {
+			"size": 2057,
+			"sha256": "91718da524e86f48cc6113bb7da8c3716c80b27483dfe7b6cc714b095b1d9e94"
+		},
+		"players/body_yellow_man/death.png": {
+			"size": 154121,
+			"sha256": "5783ce51f95ba2f5e8b123e3110d99a20fcb89294fe9a3b43242a74ee46846ed"
+		},
+		"players/body_yellow_man/hurt.frames.json": {
+			"size": 1065,
+			"sha256": "726fd98b9f7c243fbffbf3132dfa337d77b17f1ce14285eb35d6f313c1e90722"
+		},
+		"players/body_yellow_man/hurt.png": {
+			"size": 73083,
+			"sha256": "8c6fd0d3d2e12b0d5b00b607f0739e30ac739deba2b1a660f32270866ecc22f5"
+		},
+		"players/body_yellow_man/pick_up.frames.json": {
+			"size": 1064,
+			"sha256": "969873fc57220118b33773ed07363ed5c6f77b8870f9d261e235cf7251244cf4"
+		},
+		"players/body_yellow_man/pick_up.png": {
+			"size": 69614,
+			"sha256": "69a476f57b9b37a34eb005b58cde09cf3e305e6b4df7d3c342e5e6edb5ad85cf"
+		},
+		"players/body_yellow_man/run.frames.json": {
+			"size": 2066,
+			"sha256": "82da7e109529017e05e023f488ea5e17776a02c1f2720dd1077936528fda9851"
+		},
+		"players/body_yellow_man/run.png": {
+			"size": 139126,
+			"sha256": "abb5d039a415d2ce34ef4fe990abd389f68f8b318b0eb5e4f652a4545bd8b6cd"
+		},
+		"players/body_yellow_man/stand_combat.frames.json": {
+			"size": 2055,
+			"sha256": "ff71ae461bf608eb396398ee72715885fbe0d7cb782e7a3f31a20df7e440a053"
+		},
+		"players/body_yellow_man/stand_combat.png": {
+			"size": 142449,
+			"sha256": "87bb3e0a0722626830955221ce33512a7e9c164d951c8ec3fc0f2befe819581e"
+		},
+		"players/body_yellow_man/stand_peace.frames.json": {
+			"size": 2072,
+			"sha256": "642901c85ba27bfe15bee12363c53b7549d9cbd004841eccaa1226bf97a74787"
+		},
+		"players/body_yellow_man/stand_peace.png": {
+			"size": 135246,
+			"sha256": "06106f07f3a175e9c88005e165bd4b0bd280c34b42f0017e4e1f136e21137edb"
+		},
+		"players/body_yellow_man/walk_combat.frames.json": {
+			"size": 2064,
+			"sha256": "37057786551c6d782f2dc3079fd7bc34e9f392abcfe727f728d8b47640ba5e16"
+		},
+		"players/body_yellow_man/walk_combat.png": {
+			"size": 144789,
+			"sha256": "3ac564d7201e2d4e0ea76955eb89d05a33f2b8cad4449122da7321605666e426"
+		},
+		"players/body_yellow_man/walk_peace.frames.json": {
+			"size": 2071,
+			"sha256": "b5b14f3b06a22f160ac28e8fa07a586263ae9ae455b4c477e9c0085298a0a169"
+		},
+		"players/body_yellow_man/walk_peace.png": {
+			"size": 149261,
+			"sha256": "4c0a625ff1d764fe418d8dff807796e0b655097c4c2aeb529449de06189fde81"
+		},
+		"players/body_yellow_woman/attack_bow.frames.json": {
+			"size": 2046,
+			"sha256": "77b1e29863c01ec63e8440ebaa4ece8e9f76b8ee8b015b7903e22e28d3e679d8"
+		},
+		"players/body_yellow_woman/attack_bow.png": {
+			"size": 110437,
+			"sha256": "0da5b940dd6b3a4f96fb67b4af6891abf7e99632fafda3f2b487495be3fd9822"
+		},
+		"players/body_yellow_woman/attack_melee.frames.json": {
+			"size": 2041,
+			"sha256": "5bb7831bc20c439f92f8bf29739c4894bc6cf7b08b49239496b036dcdc0e8d32"
+		},
+		"players/body_yellow_woman/attack_melee.png": {
+			"size": 107793,
+			"sha256": "3523dd4ec7392490f2b19f515f7e2892901f901f522c0ee8c5b95c9c600e6616"
+		},
+		"players/body_yellow_woman/attack_unarmed.frames.json": {
+			"size": 2014,
+			"sha256": "db6c52b7ca2bcfe9623288dd3caa70b91adf9389510d70e5207f123643942e43"
+		},
+		"players/body_yellow_woman/attack_unarmed.png": {
+			"size": 92540,
+			"sha256": "df6461d715846de2808e440980b348a2ac282adaedc8e9b271c74d12340c8860"
+		},
+		"players/body_yellow_woman/cast.frames.json": {
+			"size": 4010,
+			"sha256": "ec7cc5bbba26e8a59ddba36e6b06dd9babf9efb71f26f171959db1ba8a48c399"
+		},
+		"players/body_yellow_woman/cast.png": {
+			"size": 177712,
+			"sha256": "5f839e4eb5f5064fc70959edd3ab5e1bb3e91205aaf064be93812fe3fbf008d1"
+		},
+		"players/body_yellow_woman/death.frames.json": {
+			"size": 2056,
+			"sha256": "51aa43601190d72141ea336651cbb4255c9bfc9fe6b7134882d635f45d1dfaa7"
+		},
+		"players/body_yellow_woman/death.png": {
+			"size": 97739,
+			"sha256": "8f585fcb6f56958fd64c3b2416c468feb7568f78f7f8075cebb26e14a04aef9d"
+		},
+		"players/body_yellow_woman/hurt.frames.json": {
+			"size": 1055,
+			"sha256": "1008711846d3326065b04df215022add7ad8710a11321214587c6698d472b2da"
+		},
+		"players/body_yellow_woman/hurt.png": {
+			"size": 52615,
+			"sha256": "ea3a31602addff900735567cb8ad69c3837b783972d292f487f90ab400d32ce3"
+		},
+		"players/body_yellow_woman/pick_up.frames.json": {
+			"size": 1046,
+			"sha256": "f0b799147b03b5843a0e7c95959d369bc573bcb52dc150f003ff024e34f1042e"
+		},
+		"players/body_yellow_woman/pick_up.png": {
+			"size": 47206,
+			"sha256": "e41e39678e3bc4ad123ae146773b38f8acc8ae9c4c5cc4e0aeb012c1333e24c2"
+		},
+		"players/body_yellow_woman/run.frames.json": {
+			"size": 2066,
+			"sha256": "b55234502ced50f604d042394501525a9aa77666650c0b465ea1c8ada8104b89"
+		},
+		"players/body_yellow_woman/run.png": {
+			"size": 106542,
+			"sha256": "02eccc77b31e3325b60d578a2aef33ba8026315b03a6c9d0d9e41e321e7ab9a1"
+		},
+		"players/body_yellow_woman/stand_combat.frames.json": {
+			"size": 2052,
+			"sha256": "284599860dec69ada0d55fab03f6b74ce316fdc22d67831d69b108d4f28f0355"
+		},
+		"players/body_yellow_woman/stand_combat.png": {
+			"size": 97839,
+			"sha256": "f4523c0401cfec889bd6b131f5a9d68cb8d57392501c04ea63018dc7cd137984"
+		},
+		"players/body_yellow_woman/stand_peace.frames.json": {
+			"size": 2051,
+			"sha256": "9816f2f122c2f6086d95a5d0dd257c5e15493a9c8842181feb0b5824f9290782"
+		},
+		"players/body_yellow_woman/stand_peace.png": {
+			"size": 98313,
+			"sha256": "f7dc1250ec7a0415574457b021e5aec9331030612a968408a93e545a8a7f7743"
+		},
+		"players/body_yellow_woman/walk_combat.frames.json": {
+			"size": 2044,
+			"sha256": "7dbd815d7a0f38e981628264bacbaab177ebb92408703853dd388e1188b35778"
+		},
+		"players/body_yellow_woman/walk_combat.png": {
+			"size": 105335,
+			"sha256": "fe76c15b2a547ab3d5bb8aa69ebb6df02a733c001014c813a34e0801dddbbed7"
+		},
+		"players/body_yellow_woman/walk_peace.frames.json": {
+			"size": 2022,
+			"sha256": "162f5d32189a395e372d3ac70da9580c415a3ee693a788ec965cc2c3288d62de"
+		},
+		"players/body_yellow_woman/walk_peace.png": {
+			"size": 100168,
+			"sha256": "bdda305f14a47553d55ea25b064114339aa91afcd998156ee849ff239b2e62c2"
+		},
+		"players/hair_man/style_1.frames.json": {
+			"size": 21681,
+			"sha256": "135aa7bf1dc57c017ee98630b966086d9e17126496aa04fdffaaac013cb608ad"
+		},
+		"players/hair_man/style_1.png": {
+			"size": 65665,
+			"sha256": "e52dc412429f64fb7d70efc474b46459f59beef86fbeecc7833aadea1b2c1ca0"
+		},
+		"players/hair_man/style_2.frames.json": {
+			"size": 21985,
+			"sha256": "9ccb97053f6df14532a0f4601018136e1eba5fafc3822545d74e19c493aca738"
+		},
+		"players/hair_man/style_2.png": {
+			"size": 85333,
+			"sha256": "c90f0cff5f8bf812813e27b7350be00387de97fbf28759508b424533cb925d87"
+		},
+		"players/hair_man/style_3.frames.json": {
+			"size": 20408,
+			"sha256": "1c4ea2fdfee525b84e18b1d288977f5fcf632dc47c82e1652930b1d0a377007c"
+		},
+		"players/hair_man/style_3.png": {
+			"size": 121,
+			"sha256": "2fbac09fed8f337a711cc9e68f508395501cf789a79f796f7f83385697064ce9"
+		},
+		"players/hair_man/style_4.frames.json": {
+			"size": 22081,
+			"sha256": "3b2862be466947a8b9c3dcf7f08141a94b4f0859775ee893aa8488edc0a9e113"
+		},
+		"players/hair_man/style_4.png": {
+			"size": 87776,
+			"sha256": "108029a71e34d0a00c8669822f999946c923048635b95aa749b2905207cbdff9"
+		},
+		"players/hair_man/style_5.frames.json": {
+			"size": 22037,
+			"sha256": "0beda888319218270e11026205dbe72edf9f1bdb464cd9c6e4b4a118282ef45f"
+		},
+		"players/hair_man/style_5.png": {
+			"size": 82912,
+			"sha256": "13ffcf913b1f2b8762bac729e50010f0ca667331954b39e20aa65bb8606d24e1"
+		},
+		"players/hair_man/style_6.frames.json": {
+			"size": 21982,
+			"sha256": "f834c87a3efbe8237baa6f6b6714acab88a1374130799c7cf26912f9b7ddd555"
+		},
+		"players/hair_man/style_6.png": {
+			"size": 82334,
+			"sha256": "3ce625691a5439821696da297cda6281647b448de90ca1868c25538b886e4736"
+		},
+		"players/hair_man/style_7.frames.json": {
+			"size": 22111,
+			"sha256": "c949ff6b6bba5a0f0220bcde73c39d4db85f053cac4e90728297562f900c39ee"
+		},
+		"players/hair_man/style_7.png": {
+			"size": 92896,
+			"sha256": "604f7f278cde0b5644fd4bd2800cdb317f2e93bf33d242f5cb132bd72a795a64"
+		},
+		"players/hair_man/style_8.frames.json": {
+			"size": 21659,
+			"sha256": "d9135dcbdcf56589efd9102b8e615bdedd97f3677e6f39795c62cc50cffc2339"
+		},
+		"players/hair_man/style_8.png": {
+			"size": 57095,
+			"sha256": "b6696a9e936f2249f7279c0029f71c340a6ffffbdae96197a40ae9c8205fab94"
+		},
+		"players/hair_woman/style_1.frames.json": {
+			"size": 22628,
+			"sha256": "521d9d264ac157c5f131c70ae3167e649a8599de51e35d78b01e935c49e54046"
+		},
+		"players/hair_woman/style_1.png": {
+			"size": 99496,
+			"sha256": "648a8facb1fadc89abfa4a7dfa5565c4b1589c8327f079e3aa05262eae617acf"
+		},
+		"players/hair_woman/style_2.frames.json": {
+			"size": 22428,
+			"sha256": "1cdb603e0e325b365df6628d631e1f84b31496041490946f60e4928a55fd7a66"
+		},
+		"players/hair_woman/style_2.png": {
+			"size": 93057,
+			"sha256": "eadd6218ae0fe971716c58a0a504fe3f8da9aef009ea00d15c3601fe74df7758"
+		},
+		"players/hair_woman/style_3.frames.json": {
+			"size": 20408,
+			"sha256": "1c4ea2fdfee525b84e18b1d288977f5fcf632dc47c82e1652930b1d0a377007c"
+		},
+		"players/hair_woman/style_3.png": {
+			"size": 121,
+			"sha256": "2fbac09fed8f337a711cc9e68f508395501cf789a79f796f7f83385697064ce9"
+		},
+		"players/hair_woman/style_4.frames.json": {
+			"size": 21621,
+			"sha256": "a3b1791994fa27d9a8072e4c92a6a7f23ad59c925b5bed2f02a414921e67e841"
+		},
+		"players/hair_woman/style_4.png": {
+			"size": 55915,
+			"sha256": "205b29496cea004dd9bcff1c569a79d2c1198e07db0c021c16f61edbeea6730f"
+		},
+		"players/hair_woman/style_5.frames.json": {
+			"size": 22231,
+			"sha256": "24680ce06eab7377a2c643872d6f3d31b3f76582339afd90f8de74fdc70579de"
+		},
+		"players/hair_woman/style_5.png": {
+			"size": 89389,
+			"sha256": "d9d99d718ccc420bb39340783b792b72d206f9c0599c8c94a290669a6bd11145"
+		},
+		"players/hair_woman/style_6.frames.json": {
+			"size": 21666,
+			"sha256": "0dda4bfb583f8bd87b3651d4533578f3ce4c21e51be84303de9117b598838ce0"
+		},
+		"players/hair_woman/style_6.png": {
+			"size": 71782,
+			"sha256": "592c27d93c2cd5620de2cdb3504e977b45e12d7fcd57e3ed1c61f2c8f694b4cd"
+		},
+		"players/hair_woman/style_7.frames.json": {
+			"size": 21975,
+			"sha256": "7447bcdea859e453389f03c622e7da8fe6cd166992c690f17f26efe60d626b20"
+		},
+		"players/hair_woman/style_7.png": {
+			"size": 75239,
+			"sha256": "5cd1d21ff5abc6acc477ae648afce6ea59eecc0303029ebbad62dc698db074b0"
+		},
+		"players/hair_woman/style_8.frames.json": {
+			"size": 21774,
+			"sha256": "1537ef8362fbb89b6c698e1cc842f43bc1a714e2c8ef4bdf51ae27b02df8b6a2"
+		},
+		"players/hair_woman/style_8.png": {
+			"size": 69835,
+			"sha256": "02d61d9fd94bf3b5ebc353de854d0acdf8681385a14701c4fefe8e38a83a1686"
+		},
+		"players/underwear_man/style_1.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_1.png": {
+			"size": 123574,
+			"sha256": "74af7be55ab2cdc08ce07c2593b60b4d65e66965062e9a946a70732ca347ba82"
+		},
+		"players/underwear_man/style_2.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_2.png": {
+			"size": 133951,
+			"sha256": "a54b7cd07fc55586daa1d98f38c22c14d35657295bafe5d4b98be7ca1353c766"
+		},
+		"players/underwear_man/style_3.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_3.png": {
+			"size": 133625,
+			"sha256": "0ccf5828222a7498dab94e8b6734672867d6f33815987522041369c5c8512a9d"
+		},
+		"players/underwear_man/style_4.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_4.png": {
+			"size": 126629,
+			"sha256": "5cf47ea903c2fdc2324c6e23ad70831defed7d90b15fccd0c442cbe57ef95baf"
+		},
+		"players/underwear_man/style_5.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_5.png": {
+			"size": 132405,
+			"sha256": "19d4244a1e1859460025222be568bb5c3377569d868ee69be27409aa6d682615"
+		},
+		"players/underwear_man/style_6.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_6.png": {
+			"size": 110611,
+			"sha256": "a3f8f06d2d1851f00904e3629927c724dbc89dd4da447aec6d3255e047a2780b"
+		},
+		"players/underwear_man/style_7.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_7.png": {
+			"size": 134817,
+			"sha256": "438c841382f7d31bc68e5a122def8d21288ffbf194c05dbd7a34a175663c76b9"
+		},
+		"players/underwear_man/style_8.frames.json": {
+			"size": 22699,
+			"sha256": "2d171abb41c40a8a09bd012587ab8a79dfb4d12f208f9b6a5a74ab4e777b575e"
+		},
+		"players/underwear_man/style_8.png": {
+			"size": 117264,
+			"sha256": "9fda57d0a6723072d064b3e0bc9874c0853c5e61cae13491e3769749a2525020"
+		},
+		"players/underwear_woman/style_1.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_1.png": {
+			"size": 111436,
+			"sha256": "9e98ba7e77e111798debe7d187f568ffac4113dbf1ddff39e5912d65c9598009"
+		},
+		"players/underwear_woman/style_2.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_2.png": {
+			"size": 120699,
+			"sha256": "7ae15fd655c72a8111a1683871726da38a9ac7f98ade17ea69ab13974a8ff098"
+		},
+		"players/underwear_woman/style_3.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_3.png": {
+			"size": 122191,
+			"sha256": "40de87557025f26ca503088cb6b4d4737bbbe5d8a8be0fbe385ba3d1296f7e50"
+		},
+		"players/underwear_woman/style_4.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_4.png": {
+			"size": 117033,
+			"sha256": "79a117d6dfd9bf8b7093329be8d6621e21ce1d9a811ef00eeee09b498e3e51b5"
+		},
+		"players/underwear_woman/style_5.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_5.png": {
+			"size": 108468,
+			"sha256": "5261ff7ee96eb105a2fb61584a42df13c58a2e9efe92f2bf046642fbf9bfc882"
+		},
+		"players/underwear_woman/style_6.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_6.png": {
+			"size": 111247,
+			"sha256": "c1d54f847014903f1b9b8e4c0b8df29359e9e0f8b1e7ba29f0c48a9e2911fea9"
+		},
+		"players/underwear_woman/style_7.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_7.png": {
+			"size": 120790,
+			"sha256": "accb31a7277b827f9cb67e3e0e987e2cc890f58b2f272055431c04be84d7fa53"
+		},
+		"players/underwear_woman/style_8.frames.json": {
+			"size": 23047,
+			"sha256": "39dd6d769e9e26844314c927109c08e3650ee1daa594bfff45718e80ce19a749"
+		},
+		"players/underwear_woman/style_8.png": {
+			"size": 118421,
+			"sha256": "1fd50afaea900444975d30e171004cdd7ee2a860b24bdb8c02fad0e7f8088ad1"
+		}
+	}
+}

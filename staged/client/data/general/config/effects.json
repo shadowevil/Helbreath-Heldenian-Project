@@ -1,0 +1,638 @@
+{
+	"sheets": {
+		"spells/magic_missile": {
+			"sets": {
+				"flying": [0, 1],
+				"explosion": [1, 6]
+			}
+		},
+		"spells/heal": {
+			"sets": {
+				"heal": [0, 14]
+			}
+		},
+		"spells/energy_bolt": {
+			"sets": {
+				"flying": [0, 4],
+				"explosion": [4, 15]
+			}
+		},
+		"spells/stamina_drain": {
+			"sets": {
+				"drain": [0, 14]
+			}
+		},
+		"spells/recall": {
+			"sets": {
+				"sparkle": [0, 13]
+			}
+		},
+		"spells/defense_shield": {
+			"sets": {
+				"shield": [0, 12]
+			}
+		},
+		"spells/celebrating_light": {
+			"sets": {
+				"firework_orange": [0, 12],
+				"firework_white": [12, 12]
+			}
+		},
+		"spells/fire_ball": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"explosion": [32, 12]
+			}
+		},
+		"spells/great_heal": {
+			"sets": {
+				"heal": [0, 14]
+			}
+		},
+		"spells/stamina_recovery": {
+			"sets": {
+				"recovery": [0, 14]
+			}
+		},
+		"spells/protection_from_arrow": {
+			"sets": {
+				"ring": [0, 16]
+			}
+		},
+		"spells/hold_person": {
+			"sets": {
+				"twist": [0, 15]
+			}
+		},
+		"spells/great_stamina_recovery": {
+			"sets": {
+				"recovery": [0, 14]
+			}
+		},
+		"spells/fire_strike": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"explosion": [32, 12]
+			}
+		},
+		"spells/summon_creature": {
+			"sets": {
+				"sparkle": [0, 13]
+			}
+		},
+		"spells/invisibility": {
+			"sets": {
+				"sparkle": [0, 13]
+			}
+		},
+		"spells/protection_from_magic": {
+			"sets": {
+				"ring": [0, 16]
+			}
+		},
+		"spells/paralyze": {
+			"sets": {
+				"twist": [0, 15]
+			}
+		},
+		"spells/lightning_arrow": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"explosion": [32, 15]
+			}
+		},
+		"spells/fire_field": {
+			"sets": {
+				"burning": [0, 8]
+			}
+		},
+		"spells/lightning": {
+			"sets": {
+				"strand": [0, 2],
+				"explosion": [2, 15]
+			}
+		},
+		"spells/great_defense_shield": {
+			"sets": {
+				"shield": [0, 12]
+			}
+		},
+		"spells/chill_wind": {
+			"sets": {
+				"wind": [0, 22]
+			}
+		},
+		"spells/poison_cloud": {
+			"sets": {
+				"begin": [0, 8],
+				"loop": [8, 8],
+				"end": [16, 8]
+			}
+		},
+		"spells/triple_energy_bolt": {
+			"sets": {
+				"flying": [0, 4],
+				"explosion": [4, 15]
+			}
+		},
+		"spells/berserk": {
+			"sets": {
+				"circle": [0, 11]
+			}
+		},
+		"spells/lightning_bolt": {
+			"sets": {
+				"strand": [0, 2],
+				"explosion": [2, 15]
+			}
+		},
+		"spells/spike_field": {
+			"sets": {
+				"spikes": [0, 13]
+			}
+		},
+		"spells/ice_storm": {
+			"sets": {
+				"whirl": [0, 10],
+				"shard": [10, 12]
+			}
+		},
+		"spells/mass_lightning_arrow": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"explosion": [32, 15]
+			}
+		},
+		"spells/ice_strike": {
+			"sets": {
+				"large_piece_1": [0, 8],
+				"large_piece_2": [8, 8],
+				"large_piece_3": [16, 8],
+				"small_piece_1": [24, 8],
+				"small_piece_2": [32, 8],
+				"shadow": [40, 1],
+				"shatter": [41, 7]
+			}
+		},
+		"spells/energy_strike": {
+			"sets": {
+				"flying": [0, 1],
+				"explosion": [1, 11]
+			}
+		},
+		"spells/mass_fire_strike": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"explosion_center": [32, 10],
+				"explosion_outer": [42, 9]
+			}
+		},
+		"spells/mass_chill_wind": {
+			"sets": {
+				"wind": [0, 15]
+			}
+		},
+		"spells/earthworm_strike": {
+			"sets": {
+				"jaws": [0, 12],
+				"teeth": [12, 13],
+				"dust": [25, 13]
+			}
+		},
+		"spells/absolute_magic_protection": {
+			"sets": {
+				"sphere": [0, 14]
+			}
+		},
+		"spells/armor_break": {
+			"sets": {
+				"break": [0, 13],
+				"shadow": [13, 13]
+			}
+		},
+		"spells/bloody_shock_wave": {
+			"sets": {
+				"wave": [0, 15]
+			}
+		},
+		"spells/mass_ice_strike": {
+			"sets": {
+				"large_piece": [0, 8],
+				"small_piece_1": [8, 8],
+				"small_piece_2": [16, 8],
+				"shadow": [24, 1],
+				"shatter": [25, 7]
+			}
+		},
+		"spells/lightning_strike": {
+			"sets": {
+				"strand": [0, 2],
+				"explosion": [2, 15]
+			}
+		},
+		"spells/cancellation": {
+			"sets": {
+				"cancel": [0, 27]
+			}
+		},
+		"spells/illusion_movement": {
+			"sets": {
+				"runes": [0, 11],
+				"circle": [11, 20]
+			}
+		},
+		"spells/illusion": {
+			"sets": {
+				"runes": [0, 11],
+				"circle": [11, 11]
+			}
+		},
+		"spells/meteor_strike": {
+			"sets": {
+				"flame": [0, 5],
+				"rock": [5, 5],
+				"smoke": [10, 5],
+				"ground_fire": [15, 16],
+				"explosion": [31, 16]
+			}
+		},
+		"spells/mass_magic_missile": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"cast": [32, 12],
+				"burst_center": [44, 15],
+				"burst": [59, 18]
+			}
+		},
+		"spells/inhibition_casting": {
+			"sets": {
+				"inhibit": [0, 20],
+				"light": [20, 20]
+			}
+		},
+		"spells/mass_illusion": {
+			"sets": {
+				"runes": [0, 11],
+				"circle": [11, 11]
+			}
+		},
+		"spells/blizzard": {
+			"sets": {
+				"piece_1": [0, 8],
+				"piece_2": [8, 8],
+				"piece_3": [16, 8],
+				"piece_1_shadow": [24, 1],
+				"piece_2_shadow": [25, 1],
+				"piece_3_shadow": [26, 1],
+				"shatter": [27, 7],
+				"impact": [34, 8]
+			}
+		},
+		"spells/resurrection": {
+			"sets": {
+				"rise": [0, 21]
+			}
+		},
+		"spells/mass_illusion_movement": {
+			"sets": {
+				"runes": [0, 11],
+				"circle": [11, 20]
+			}
+		},
+		"spells/earth_shock_wave": {
+			"sets": {
+				"rock": [0, 30],
+				"dust": [30, 30]
+			}
+		},
+		"spells/salmon_burst": {
+			"sets": {
+				"flying_north": [0, 4],
+				"flying_northeast": [4, 4],
+				"flying_east": [8, 4],
+				"flying_southeast": [12, 4],
+				"flying_south": [16, 4],
+				"flying_southwest": [20, 4],
+				"flying_west": [24, 4],
+				"flying_northwest": [28, 4],
+				"explosion": [32, 18]
+			}
+		},
+		"shared/ground_light": {
+			"sets": {
+				"light": [0, 1]
+			}
+		},
+		"shared/particles": {
+			"sets": {
+				"spark": [0, 5],
+				"grenade_spark": [5, 5],
+				"fire_spark": [10, 6],
+				"rain_drop": [16, 4],
+				"rain_splash": [20, 5],
+				"bubble": [25, 3],
+				"bubble_pop": [28, 6],
+				"dust": [34, 5],
+				"red_cloud": [39, 17],
+				"snow": [56, 12]
+			}
+		},
+		"shared/star_twinkle": {
+			"sets": {
+				"twinkle": [0, 11]
+			}
+		},
+		"shared/frost_puff": {
+			"sets": {
+				"puff": [0, 10]
+			}
+		},
+		"shared/smoke": {
+			"sets": {
+				"smoke": [0, 5]
+			}
+		},
+		"shared/cast_sparkle": {
+			"sets": {
+				"sparkle": [0, 14]
+			}
+		},
+		"shared/casting_circle": {
+			"sets": {
+				"circle": [0, 17]
+			}
+		},
+		"combat/arrow": {
+			"sets": {
+				"flying_north": [0, 2],
+				"flying_northeast": [2, 2],
+				"flying_east": [4, 2],
+				"flying_southeast": [6, 2],
+				"flying_south": [8, 2],
+				"flying_southwest": [10, 2],
+				"flying_west": [12, 2],
+				"flying_northwest": [14, 2]
+			}
+		},
+		"combat/hit_burst": {
+			"sets": {
+				"burst": [0, 3]
+			}
+		},
+		"combat/storm_blade": {
+			"sets": {
+				"blade": [0, 27]
+			}
+		},
+		"combat/mage_hero_set": {
+			"sets": {
+				"burst": [0, 29]
+			}
+		},
+		"combat/warrior_hero_set": {
+			"sets": {
+				"burst": [0, 19]
+			}
+		},
+		"auras/defense_shield": {
+			"sets": {
+				"aura": [0, 17]
+			}
+		},
+		"auras/magic_protection": {
+			"sets": {
+				"aura": [0, 15]
+			}
+		},
+		"auras/protection_from_arrow": {
+			"sets": {
+				"aura": [0, 30]
+			}
+		},
+		"auras/illusion": {
+			"sets": {
+				"aura": [0, 24]
+			}
+		},
+		"auras/illusion_movement": {
+			"sets": {
+				"aura": [0, 24]
+			}
+		},
+		"auras/poison": {
+			"sets": {
+				"aura": [0, 21]
+			}
+		},
+		"auras/slate_experience": {
+			"sets": {
+				"aura": [0, 23]
+			}
+		},
+		"auras/slate_health": {
+			"sets": {
+				"aura": [0, 15]
+			}
+		},
+		"auras/slate_mana": {
+			"sets": {
+				"aura": [0, 15]
+			}
+		},
+		"auras/hero_flag": {
+			"sets": {
+				"aura": [0, 29]
+			}
+		},
+		"auras/ring_gold": {
+			"sets": {
+				"aura": [0, 14]
+			}
+		},
+		"auras/ring_green": {
+			"sets": {
+				"aura": [0, 12]
+			}
+		},
+		"status/away": {
+			"sets": {
+				"zzz": [0, 17]
+			}
+		},
+		"status/game_master": {
+			"sets": {
+				"tag": [0, 1]
+			}
+		},
+		"creatures/abaddon": {
+			"sets": {
+				"ground_petals": [0, 27],
+				"ground_flames": [27, 15],
+				"spirit_1": [42, 12],
+				"spirit_2": [54, 12],
+				"spirit_3": [66, 12],
+				"spirit_4": [78, 12],
+				"spirit_5": [90, 12],
+				"spirit_6": [102, 12]
+			}
+		},
+		"creatures/abaddon_death": {
+			"sets": {
+				"death_north": [0, 16],
+				"death_northeast": [16, 16],
+				"death_east": [32, 16],
+				"death_southeast": [48, 16],
+				"death_south": [64, 16],
+				"death_southwest": [80, 16],
+				"death_west": [96, 16],
+				"death_northwest": [112, 16]
+			}
+		},
+		"creatures/abaddon_death_spirits": {
+			"sets": {
+				"mist": [0, 27],
+				"spirit_1": [27, 12],
+				"spirit_2": [39, 12],
+				"spirit_3": [51, 12],
+				"spirit_4": [63, 12]
+			}
+		},
+		"creatures/fire_wyvern": {
+			"sets": {
+				"death_north": [0, 8],
+				"death_northeast": [8, 8],
+				"death_east": [16, 8],
+				"death_southeast": [24, 8],
+				"death_south": [32, 8],
+				"death_southwest": [40, 8],
+				"death_west": [48, 8],
+				"death_northwest": [56, 8],
+				"corpse_fire": [64, 10]
+			}
+		},
+		"creatures/ice_golem": {
+			"sets": {
+				"mist_1": [0, 16],
+				"mist_2": [16, 16],
+				"mist_3": [32, 16],
+				"ring": [48, 15],
+				"ground_ring": [63, 21]
+			}
+		},
+		"crusade/foe_circle": {
+			"sets": {
+				"circle": [0, 5]
+			}
+		},
+		"crusade/war_unit_halo": {
+			"sets": {
+				"halo": [0, 15]
+			}
+		},
+		"crusade/meteor_strike": {
+			"sets": {
+				"flame": [0, 5],
+				"rock": [5, 5],
+				"smoke": [10, 5],
+				"ground_fire": [15, 16],
+				"explosion": [31, 16],
+				"structure_explosion": [47, 15]
+			}
+		},
+		"apocalypse/gate": {
+			"sets": {
+				"gate": [0, 30]
+			}
+		},
+		"apocalypse/falling_star": {
+			"sets": {
+				"left": [0, 15],
+				"right": [15, 15],
+				"steep": [30, 15]
+			}
+		},
+		"apocalypse/ground_crack": {
+			"sets": {
+				"fire_explosion": [0, 18],
+				"oblique": [18, 12],
+				"horizontal": [30, 12],
+				"steam": [42, 20]
+			}
+		},
+		"world/burning_fire": {
+			"sets": {
+				"fire": [0, 10]
+			}
+		},
+		"world/gold_drop": {
+			"sets": {
+				"coins": [0, 4]
+			}
+		},
+		"world/infernia_fire": {
+			"sets": {
+				"flame": [0, 12],
+				"smoking_flame": [12, 12]
+			}
+		},
+		"world/crop_glow": {
+			"sets": {
+				"sprout": [0, 16],
+				"growing": [16, 16],
+				"ripe": [32, 17]
+			}
+		},
+		"world/christmas_bulbs": {
+			"sets": {
+				"orange": [0, 19],
+				"yellow": [19, 19],
+				"green": [38, 19],
+				"cyan": [57, 19],
+				"blue": [76, 19],
+				"purple": [95, 19]
+			}
+		}
+	}
+}

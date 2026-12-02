@@ -1,37 +1,209 @@
 {
-	"_about": "Animation clips per entity kind (HH-0140, d-042). Generated from the tables it replaced: players from shared action_defs, NPCs from the CMapData m_stFrame constructor, events from the object_frame_counter switches. frames = frame count (last index + 1); frame_ms = base ms per frame before frozen/attack delay; loop defaults to false (every action is one-shot today); events = [{frame, name, value}], fired once for every frame the clip crosses (frame = frames fires as the clip finishes); names are the dispatcher's (CMapData::fire_frame_event); an unknown name is dropped with a warning. Owner types no kind lists use the kind named default; player types no kind lists keep the built-in player clips. An action a kind does not list has 0 frames and 0 ms: an NPC never advances it, a player plays stop instead (with no events). An action listed with frames or frame_ms out of range, or a player action with more than one frame at 0 ms, keeps the built-in clip, with a warning.",
-	"schema_version": 1,
 	"kinds": [
 		{
 			"name": "player_male",
 			"owner_types": [1, 2, 3],
 			"actions": {
-				"stop": {"frames": 15, "frame_ms": 60, "events": [{"frame": 1, "name": "glare_stars", "value": 1}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "glare_stars", "value": 1}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"move": {"frames": 8, "frame_ms": 70, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 8}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"run": {"frames": 8, "frame_ms": 39, "events": [{"frame": 1, "name": "footprint_trail", "value": 0}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 1, "name": "sound_character", "value": 10}, {"frame": 5, "name": "footprint_trail", "value": 0}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 10}]},
-				"attack": {"frames": 8, "frame_ms": 78, "events": [{"frame": 2, "name": "critical_hit", "value": 23}, {"frame": 2, "name": "swing_heavy", "value": 0}, {"frame": 3, "name": "swing_bow", "value": 0}, {"frame": 5, "name": "attack_release", "value": 0}, {"frame": 5, "name": "glare_stars", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "swing_blade", "value": 0}]},
-				"magic": {"frames": 16, "frame_ms": 88, "events": [{"frame": 1, "name": "sound_character", "value": 16}, {"frame": 1, "name": "glare_stars", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 1, "name": "mage_hero_set", "value": 0}, {"frame": 1, "name": "mass_mm_aura", "value": 0}]},
+				"stop": {
+					"frames": 15,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "glare_stars", "value": 1},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "glare_stars", "value": 1},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"move": {
+					"frames": 8,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 8},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"run": {
+					"frames": 8,
+					"frame_ms": 39,
+					"events": [
+						{"frame": 1, "name": "footprint_trail", "value": 0},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 1, "name": "sound_character", "value": 10},
+						{"frame": 5, "name": "footprint_trail", "value": 0},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 10}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 78,
+					"events": [
+						{"frame": 2, "name": "critical_hit", "value": 23},
+						{"frame": 2, "name": "swing_heavy", "value": 0},
+						{"frame": 3, "name": "swing_bow", "value": 0},
+						{"frame": 5, "name": "attack_release", "value": 0},
+						{"frame": 5, "name": "glare_stars", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "swing_blade", "value": 0}
+					]
+				},
+				"magic": {
+					"frames": 16,
+					"frame_ms": 88,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 16},
+						{"frame": 1, "name": "glare_stars", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 1, "name": "mage_hero_set", "value": 0},
+						{"frame": 1, "name": "mass_mm_aura", "value": 0}
+					]
+				},
 				"get_item": {"frames": 4, "frame_ms": 75},
-				"damage": {"frames": 8, "frame_ms": 70, "events": [{"frame": 4, "name": "hit", "value": 4}, {"frame": 5, "name": "sound_character", "value": 12}]},
-				"damage_move": {"frames": 4, "frame_ms": 50, "events": [{"frame": 1, "name": "hit", "value": 4}, {"frame": 2, "name": "sound_character", "value": 12}]},
-				"attack_move": {"frames": 13, "frame_ms": 78, "events": [{"frame": 2, "name": "sound_character_unpanned", "value": 4}, {"frame": 2, "name": "glare_trail", "value": 2}, {"frame": 2, "name": "angel_stars", "value": 0}, {"frame": 4, "name": "dash_dust", "value": 0}, {"frame": 4, "name": "sound_character", "value": 11}, {"frame": 5, "name": "dash_swing", "value": 0}]},
-				"dying": {"frames": 13, "frame_ms": 80, "events": [{"frame": 6, "name": "hit", "value": 12}, {"frame": 7, "name": "sound_character", "value": 14}]}
+				"damage": {
+					"frames": 8,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 4},
+						{"frame": 5, "name": "sound_character", "value": 12}
+					]
+				},
+				"damage_move": {
+					"frames": 4,
+					"frame_ms": 50,
+					"events": [
+						{"frame": 1, "name": "hit", "value": 4},
+						{"frame": 2, "name": "sound_character", "value": 12}
+					]
+				},
+				"attack_move": {
+					"frames": 13,
+					"frame_ms": 78,
+					"events": [
+						{"frame": 2, "name": "sound_character_unpanned", "value": 4},
+						{"frame": 2, "name": "glare_trail", "value": 2},
+						{"frame": 2, "name": "angel_stars", "value": 0},
+						{"frame": 4, "name": "dash_dust", "value": 0},
+						{"frame": 4, "name": "sound_character", "value": 11},
+						{"frame": 5, "name": "dash_swing", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 13,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 6, "name": "hit", "value": 12},
+						{"frame": 7, "name": "sound_character", "value": 14}
+					]
+				}
 			}
 		},
 		{
 			"name": "player_female",
 			"owner_types": [4, 5, 6],
 			"actions": {
-				"stop": {"frames": 15, "frame_ms": 60, "events": [{"frame": 1, "name": "glare_stars", "value": 1}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "glare_stars", "value": 1}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"move": {"frames": 8, "frame_ms": 70, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 8}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"run": {"frames": 8, "frame_ms": 39, "events": [{"frame": 1, "name": "footprint_trail", "value": 0}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 1, "name": "sound_character", "value": 10}, {"frame": 5, "name": "footprint_trail", "value": 0}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 10}]},
-				"attack": {"frames": 8, "frame_ms": 78, "events": [{"frame": 2, "name": "critical_hit", "value": 24}, {"frame": 2, "name": "swing_heavy", "value": 0}, {"frame": 3, "name": "swing_bow", "value": 0}, {"frame": 5, "name": "attack_release", "value": 0}, {"frame": 5, "name": "glare_stars", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "swing_blade", "value": 0}]},
-				"magic": {"frames": 16, "frame_ms": 88, "events": [{"frame": 1, "name": "sound_character", "value": 16}, {"frame": 1, "name": "glare_stars", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 1, "name": "mage_hero_set", "value": 0}, {"frame": 1, "name": "mass_mm_aura", "value": 0}]},
+				"stop": {
+					"frames": 15,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "glare_stars", "value": 1},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "glare_stars", "value": 1},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"move": {
+					"frames": 8,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 8},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"run": {
+					"frames": 8,
+					"frame_ms": 39,
+					"events": [
+						{"frame": 1, "name": "footprint_trail", "value": 0},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 1, "name": "sound_character", "value": 10},
+						{"frame": 5, "name": "footprint_trail", "value": 0},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 10}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 78,
+					"events": [
+						{"frame": 2, "name": "critical_hit", "value": 24},
+						{"frame": 2, "name": "swing_heavy", "value": 0},
+						{"frame": 3, "name": "swing_bow", "value": 0},
+						{"frame": 5, "name": "attack_release", "value": 0},
+						{"frame": 5, "name": "glare_stars", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "swing_blade", "value": 0}
+					]
+				},
+				"magic": {
+					"frames": 16,
+					"frame_ms": 88,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 16},
+						{"frame": 1, "name": "glare_stars", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 1, "name": "mage_hero_set", "value": 0},
+						{"frame": 1, "name": "mass_mm_aura", "value": 0}
+					]
+				},
 				"get_item": {"frames": 4, "frame_ms": 75},
-				"damage": {"frames": 8, "frame_ms": 70, "events": [{"frame": 4, "name": "hit", "value": 4}, {"frame": 5, "name": "sound_character", "value": 13}]},
-				"damage_move": {"frames": 4, "frame_ms": 50, "events": [{"frame": 1, "name": "hit", "value": 4}, {"frame": 2, "name": "sound_character", "value": 13}]},
-				"attack_move": {"frames": 13, "frame_ms": 78, "events": [{"frame": 2, "name": "sound_character_unpanned", "value": 4}, {"frame": 2, "name": "glare_trail", "value": 2}, {"frame": 2, "name": "angel_stars", "value": 0}, {"frame": 4, "name": "dash_dust", "value": 0}, {"frame": 4, "name": "sound_character", "value": 11}, {"frame": 5, "name": "dash_swing", "value": 0}]},
-				"dying": {"frames": 13, "frame_ms": 80, "events": [{"frame": 6, "name": "hit", "value": 12}, {"frame": 7, "name": "sound_character", "value": 15}]}
+				"damage": {
+					"frames": 8,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 4},
+						{"frame": 5, "name": "sound_character", "value": 13}
+					]
+				},
+				"damage_move": {
+					"frames": 4,
+					"frame_ms": 50,
+					"events": [
+						{"frame": 1, "name": "hit", "value": 4},
+						{"frame": 2, "name": "sound_character", "value": 13}
+					]
+				},
+				"attack_move": {
+					"frames": 13,
+					"frame_ms": 78,
+					"events": [
+						{"frame": 2, "name": "sound_character_unpanned", "value": 4},
+						{"frame": 2, "name": "glare_trail", "value": 2},
+						{"frame": 2, "name": "angel_stars", "value": 0},
+						{"frame": 4, "name": "dash_dust", "value": 0},
+						{"frame": 4, "name": "sound_character", "value": 11},
+						{"frame": 5, "name": "dash_swing", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 13,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 6, "name": "hit", "value": 12},
+						{"frame": 7, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -46,10 +218,37 @@
 			"owner_types": [10],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 240},
-				"move": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 1}]},
-				"attack": {"frames": 4, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 2}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 3}]},
-				"dying": {"frames": 8, "frame_ms": 240, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 4}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 1}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 2},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 3}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 240,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 4}
+					]
+				}
 			}
 		},
 		{
@@ -57,10 +256,37 @@
 			"owner_types": [11],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 150},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 13}]},
-				"attack": {"frames": 4, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 14}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 15}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 16}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 13}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 14},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 15}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 16}
+					]
+				}
 			}
 		},
 		{
@@ -68,10 +294,37 @@
 			"owner_types": [12],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 210},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 33}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 34}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 35}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 36}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 33}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 34},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 35}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 36}
+					]
+				}
 			}
 		},
 		{
@@ -79,10 +332,37 @@
 			"owner_types": [13],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 210},
-				"move": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_monster", "value": 41}]},
-				"attack": {"frames": 4, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 42}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 43}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 44}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 41}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 42},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 43}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 44}
+					]
+				}
 			}
 		},
 		{
@@ -90,10 +370,37 @@
 			"owner_types": [14],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 180},
-				"move": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_monster", "value": 9}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 10}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 11}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 9}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 10},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 11}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -101,10 +408,31 @@
 			"owner_types": [15],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 180},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 150, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 180},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -112,10 +440,37 @@
 			"owner_types": [16],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 120},
-				"move": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 29}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 30}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 31}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 32}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 29}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 30},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 31}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 32}
+					]
+				}
 			}
 		},
 		{
@@ -123,10 +478,37 @@
 			"owner_types": [17],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 120},
-				"move": {"frames": 8, "frame_ms": 45, "events": [{"frame": 1, "name": "sound_monster", "value": 21}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 22}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 23}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 24}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 45,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 21}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 22},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 23}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 24}
+					]
+				}
 			}
 		},
 		{
@@ -134,10 +516,37 @@
 			"owner_types": [18],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 210},
-				"move": {"frames": 8, "frame_ms": 130, "events": [{"frame": 1, "name": "sound_monster", "value": 17}]},
-				"attack": {"frames": 4, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 18}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 19}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 20}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 130,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 17}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 18},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 19}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 20}
+					]
+				}
 			}
 		},
 		{
@@ -145,10 +554,31 @@
 			"owner_types": [19],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 150, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 180},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -156,10 +586,31 @@
 			"owner_types": [20],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 150, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 180},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -167,10 +618,37 @@
 			"owner_types": [21],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -178,10 +656,37 @@
 			"owner_types": [22],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_monster", "value": 25}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 26}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 27}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 28}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 25}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 26},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 27}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 28}
+					]
+				}
 			}
 		},
 		{
@@ -189,10 +694,37 @@
 			"owner_types": [23],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_monster", "value": 37}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 38}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 39}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 40}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 37}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 38},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 39}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 40}
+					]
+				}
 			}
 		},
 		{
@@ -224,10 +756,37 @@
 			"owner_types": [27],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 50, "events": [{"frame": 1, "name": "sound_monster", "value": 5}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 6}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 7}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 8}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 50,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 5}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 6},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 7}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 8}
+					]
+				}
 			}
 		},
 		{
@@ -235,10 +794,37 @@
 			"owner_types": [28],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 46}]},
-				"attack": {"frames": 6, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 47}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 48}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 49}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 46}
+					]
+				},
+				"attack": {
+					"frames": 6,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 47},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 48}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 49}
+					]
+				}
 			}
 		},
 		{
@@ -246,10 +832,37 @@
 			"owner_types": [29],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 51}]},
-				"attack": {"frames": 6, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 52}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 53}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 54}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 51}
+					]
+				},
+				"attack": {
+					"frames": 6,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 52},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 53}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 54}
+					]
+				}
 			}
 		},
 		{
@@ -257,10 +870,37 @@
 			"owner_types": [30],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 55}]},
-				"attack": {"frames": 6, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 56}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 57}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 58}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 55}
+					]
+				},
+				"attack": {
+					"frames": 6,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 56},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 57}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 58}
+					]
+				}
 			}
 		},
 		{
@@ -268,10 +908,37 @@
 			"owner_types": [31],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 59}]},
-				"attack": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 60}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 61}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 62}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 59}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 60},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 61}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 62}
+					]
+				}
 			}
 		},
 		{
@@ -279,10 +946,37 @@
 			"owner_types": [32],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 63}]},
-				"attack": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 64}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 65}]},
-				"dying": {"frames": 12, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 66}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 63}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 64},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 65}
+					]
+				},
+				"dying": {
+					"frames": 12,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 66}
+					]
+				}
 			}
 		},
 		{
@@ -290,10 +984,37 @@
 			"owner_types": [33],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 67}]},
-				"attack": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 68}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 69}]},
-				"dying": {"frames": 12, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 70}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 67}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 68},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 69}
+					]
+				},
+				"dying": {
+					"frames": 12,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 70}
+					]
+				}
 			}
 		},
 		{
@@ -301,10 +1022,38 @@
 			"owner_types": [34],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 240},
-				"move": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 90, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 2}]},
-				"dying": {"frames": 8, "frame_ms": 240, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 4}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 2}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 240,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 4}
+					]
+				}
 			}
 		},
 		{
@@ -312,10 +1061,38 @@
 			"owner_types": [35],
 			"actions": {
 				"stop": {"frames": 10, "frame_ms": 80},
-				"move": {"frames": 4, "frame_ms": 20, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 80, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 80, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 2}]},
-				"dying": {"frames": 8, "frame_ms": 80, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 4}]}
+				"move": {
+					"frames": 4,
+					"frame_ms": 20,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 2}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 4}
+					]
+				}
 			}
 		},
 		{
@@ -324,9 +1101,23 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
-				"dying": {"frames": 7, "frame_ms": 200, "events": [{"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -335,9 +1126,23 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
-				"dying": {"frames": 7, "frame_ms": 200, "events": [{"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -346,9 +1151,23 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
-				"dying": {"frames": 7, "frame_ms": 200, "events": [{"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -357,9 +1176,23 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
-				"dying": {"frames": 7, "frame_ms": 200, "events": [{"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -368,9 +1201,23 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
-				"dying": {"frames": 7, "frame_ms": 200, "events": [{"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -379,9 +1226,23 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
-				"dying": {"frames": 7, "frame_ms": 200, "events": [{"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -390,7 +1251,14 @@
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
 				"move": {"frames": 1, "frame_ms": 80},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 150},
 				"dying": {"frames": 1, "frame_ms": 200}
 			}
@@ -400,10 +1268,37 @@
 			"owner_types": [43],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 29}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 30}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 31}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 32}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 29}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 30},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 31}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 32}
+					]
+				}
 			}
 		},
 		{
@@ -411,10 +1306,38 @@
 			"owner_types": [44],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_character", "value": 2}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit", "value": 4}, {"frame": 5, "name": "sound_character", "value": 12}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 6, "name": "hit", "value": 12}, {"frame": 7, "name": "sound_character", "value": 14}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 2},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 4},
+						{"frame": 5, "name": "sound_character", "value": 12}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 6, "name": "hit", "value": 12},
+						{"frame": 7, "name": "sound_character", "value": 14}
+					]
+				}
 			}
 		},
 		{
@@ -422,10 +1345,37 @@
 			"owner_types": [45],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 63}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_character", "value": 2}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit", "value": 4}, {"frame": 5, "name": "sound_character", "value": 12}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 6, "name": "hit", "value": 12}, {"frame": 7, "name": "sound_character", "value": 14}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 63}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 2},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 4},
+						{"frame": 5, "name": "sound_character", "value": 12}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 6, "name": "hit", "value": 12},
+						{"frame": 7, "name": "sound_character", "value": 14}
+					]
+				}
 			}
 		},
 		{
@@ -433,10 +1383,42 @@
 			"owner_types": [46],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 8}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_character", "value": 2}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit", "value": 4}, {"frame": 5, "name": "sound_character", "value": 12}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 6, "name": "hit", "value": 12}, {"frame": 7, "name": "sound_character", "value": 14}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 8},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 2},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 4},
+						{"frame": 5, "name": "sound_character", "value": 12}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 6, "name": "hit", "value": 12},
+						{"frame": 7, "name": "sound_character", "value": 14}
+					]
+				}
 			}
 		},
 		{
@@ -444,10 +1426,36 @@
 			"owner_types": [47],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 33}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 36}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 33}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 36}
+					]
+				}
 			}
 		},
 		{
@@ -455,10 +1463,37 @@
 			"owner_types": [48],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 9}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 10}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 11}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 9}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 10},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 11}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -466,10 +1501,37 @@
 			"owner_types": [49],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 41}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 42}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 43}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 44}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 41}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 42},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 43}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 44}
+					]
+				}
 			}
 		},
 		{
@@ -477,10 +1539,36 @@
 			"owner_types": [50],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 1}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_character", "value": 1}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 11, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 58}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 1}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 1},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 11,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 58}
+					]
+				}
 			}
 		},
 		{
@@ -488,10 +1576,31 @@
 			"owner_types": [51],
 			"actions": {
 				"stop": {"frames": 1, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 5, "frame_ms": 60, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 5,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 1, "frame_ms": 120},
-				"dying": {"frames": 7, "frame_ms": 100, "events": [{"frame": 1, "name": "crusade_explosion", "value": -30}, {"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "crusade_explosion", "value": -30},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -499,10 +1608,38 @@
 			"owner_types": [52],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 37}]},
-				"attack": {"frames": 10, "frame_ms": 70, "events": [{"frame": 1, "name": "sound_character", "value": 2}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 43}]},
-				"dying": {"frames": 15, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 44}, {"frame": 11, "name": "crusade_explosion", "value": -30}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 37}
+					]
+				},
+				"attack": {
+					"frames": 10,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 2},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 43}
+					]
+				},
+				"dying": {
+					"frames": 15,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 44},
+						{"frame": 11, "name": "crusade_explosion", "value": -30}
+					]
+				}
 			}
 		},
 		{
@@ -510,10 +1647,42 @@
 			"owner_types": [53],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 8}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"attack": {"frames": 13, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_effect", "value": 46}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 3}]},
-				"dying": {"frames": 11, "frame_ms": 70, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_monster", "value": 39}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 8},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"attack": {
+					"frames": 13,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_effect", "value": 46},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 3}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_monster", "value": 39}
+					]
+				}
 			}
 		},
 		{
@@ -521,10 +1690,42 @@
 			"owner_types": [54],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 1, "name": "glare_trail", "value": 2}, {"frame": 1, "name": "angel_stars", "value": 0}, {"frame": 5, "name": "sound_character", "value": 8}, {"frame": 5, "name": "glare_trail", "value": 2}, {"frame": 5, "name": "angel_stars", "value": 0}]},
-				"attack": {"frames": 10, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_character", "value": 3}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_character", "value": 13}]},
-				"dying": {"frames": 11, "frame_ms": 100, "events": [{"frame": 6, "name": "hit", "value": 12}, {"frame": 7, "name": "sound_character", "value": 15}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 1, "name": "glare_trail", "value": 2},
+						{"frame": 1, "name": "angel_stars", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 8},
+						{"frame": 5, "name": "glare_trail", "value": 2},
+						{"frame": 5, "name": "angel_stars", "value": 0}
+					]
+				},
+				"attack": {
+					"frames": 10,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 3},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_character", "value": 13}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 6, "name": "hit", "value": 12},
+						{"frame": 7, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -532,10 +1733,37 @@
 			"owner_types": [55],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 70, "events": [{"frame": 1, "name": "sound_monster", "value": 71}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 75}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 79}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 83}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 70,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 71}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 75},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 79},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 83},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -543,10 +1771,37 @@
 			"owner_types": [56],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 72}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 76}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 80}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 84}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 72}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 76},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 80},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 84},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -554,10 +1809,37 @@
 			"owner_types": [57],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 300},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 73}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 77}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 81}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 85}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 73}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 77},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 81},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 85},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -565,10 +1847,37 @@
 			"owner_types": [58],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 87}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 88}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 89}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 90}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 87}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 88},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 89},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 90},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -576,10 +1885,37 @@
 			"owner_types": [59],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 91}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 92}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 93}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 94}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 91}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 92},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 93},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 94},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -587,10 +1923,37 @@
 			"owner_types": [60],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 95}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 96}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 97}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 98}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 95}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 96},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 97},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 98},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -598,10 +1961,37 @@
 			"owner_types": [61],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 200},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 11}]},
-				"attack": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_monster", "value": 38}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 69}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 65}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 11}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 38},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 69},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 65},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -609,10 +1999,37 @@
 			"owner_types": [62],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 200},
-				"move": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 87}]},
-				"attack": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 68}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 78}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 94}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 87}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 68},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 78},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 94},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -620,10 +2037,36 @@
 			"owner_types": [63],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 200},
-				"move": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 25}]},
-				"attack": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_character", "value": 4}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_character", "value": 13}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 9, "frame_ms": 150, "events": [{"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 25}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 4},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 13},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 9,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -631,21 +2074,77 @@
 			"owner_types": [64],
 			"actions": {
 				"stop": {"frames": 41, "frame_ms": 200},
-				"move": {"frames": 8, "frame_ms": 200, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 200, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 200},
-				"dying": {"frames": 4, "frame_ms": 200, "events": [{"frame": 4, "name": "hit", "value": 12}]}
+				"dying": {
+					"frames": 4,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
 			"name": "IceGolem",
 			"owner_types": [65],
 			"actions": {
-				"stop": {"frames": 8, "frame_ms": 200, "events": [{"frame": 1, "name": "ice_golem_mist", "value": 3}, {"frame": 2, "name": "ice_golem_mist", "value": 2}, {"frame": 3, "name": "ice_golem_mist", "value": 1}]},
-				"move": {"frames": 8, "frame_ms": 140, "events": [{"frame": 1, "name": "sound_monster", "value": 33}]},
-				"attack": {"frames": 8, "frame_ms": 105, "events": [{"frame": 1, "name": "sound_monster", "value": 34}, {"frame": 2, "name": "ice_golem_aura", "value": 1}]},
-				"damage": {"frames": 8, "frame_ms": 60, "events": [{"frame": 4, "name": "hit_npc", "value": 0}, {"frame": 5, "name": "sound_monster", "value": 35}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "ice_golem_aura", "value": 2}, {"frame": 5, "name": "sound_monster", "value": 36}]}
+				"stop": {
+					"frames": 8,
+					"frame_ms": 200,
+					"events": [
+						{"frame": 1, "name": "ice_golem_mist", "value": 3},
+						{"frame": 2, "name": "ice_golem_mist", "value": 2},
+						{"frame": 3, "name": "ice_golem_mist", "value": 1}
+					]
+				},
+				"move": {
+					"frames": 8,
+					"frame_ms": 140,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 33}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 105,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 34},
+						{"frame": 2, "name": "ice_golem_aura", "value": 1}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0},
+						{"frame": 5, "name": "sound_monster", "value": 35}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "ice_golem_aura", "value": 2},
+						{"frame": 5, "name": "sound_monster", "value": 36}
+					]
+				}
 			}
 		},
 		{
@@ -653,10 +2152,37 @@
 			"owner_types": [66],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 100},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 8, "frame_ms": 80, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 60, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 19, "frame_ms": 65, "events": [{"frame": 1, "name": "sound_effect", "value": 7}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 19,
+					"frame_ms": 65,
+					"events": [
+						{"frame": 1, "name": "sound_effect", "value": 7},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -664,10 +2190,31 @@
 			"owner_types": [67],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 200},
-				"move": {"frames": 8, "frame_ms": 120, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 80, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 60},
-				"dying": {"frames": 7, "frame_ms": 65, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 65,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -675,10 +2222,31 @@
 			"owner_types": [68],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 200},
-				"move": {"frames": 4, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 80, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 4,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 60},
-				"dying": {"frames": 7, "frame_ms": 65, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 65,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -686,10 +2254,31 @@
 			"owner_types": [69],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 200},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 80, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
 				"damage": {"frames": 4, "frame_ms": 60},
-				"dying": {"frames": 7, "frame_ms": 65, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"dying": {
+					"frames": 7,
+					"frame_ms": 65,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -697,10 +2286,37 @@
 			"owner_types": [70],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 130}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 131}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 128}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 129}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 130}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 131},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 128},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 129},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -708,10 +2324,37 @@
 			"owner_types": [71],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 117}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 119}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 116}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 129}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 117}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 119},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 116},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 129},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -719,10 +2362,37 @@
 			"owner_types": [72],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 100},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 114}]},
-				"attack": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_monster", "value": 115}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 60, "events": [{"frame": 1, "name": "sound_monster", "value": 112}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 65, "events": [{"frame": 1, "name": "sound_monster", "value": 113}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 114}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 115},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 60,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 112},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 65,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 113},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -730,10 +2400,36 @@
 			"owner_types": [73],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 106}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 107}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 105}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 106}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 107},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 105},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -741,10 +2437,37 @@
 			"owner_types": [74],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 87}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 100}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 101}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 98}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 87}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 100},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 101},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 98},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -752,10 +2475,37 @@
 			"owner_types": [75],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 126}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 127}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 124}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 125}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 126}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 127},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 124},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 125},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -763,10 +2513,37 @@
 			"owner_types": [76],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 122}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 123}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 120}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 121}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 122}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 123},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 120},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 121},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -774,10 +2551,37 @@
 			"owner_types": [77],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 91}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 78}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 89}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 90}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 91}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 78},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 89},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 90},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -785,10 +2589,37 @@
 			"owner_types": [78],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 46}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 104}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 102}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 103}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 46}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 104},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 102},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 103},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -796,10 +2627,37 @@
 			"owner_types": [79],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 134}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 135}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 132}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 133}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 134}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 135},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 132},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 133},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -807,10 +2665,37 @@
 			"owner_types": [80],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 110}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 111}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 108}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 150, "events": [{"frame": 1, "name": "sound_monster", "value": 109}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 110}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 111},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 108},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 109},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -818,10 +2703,37 @@
 			"owner_types": [81],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 136}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 137}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 138}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 19, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 139}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 136}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 137},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 138},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 19,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 139},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -829,10 +2741,37 @@
 			"owner_types": [82],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 149}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 116}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 129}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 149}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 116},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 129},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -840,10 +2779,37 @@
 			"owner_types": [83],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 142}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 140}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 143}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 141}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 142}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 140},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 143},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 141},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -851,10 +2817,37 @@
 			"owner_types": [84],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 10}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 7}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 150}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 10}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 7},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 150},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -862,10 +2855,37 @@
 			"owner_types": [85],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 147}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 145}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 148}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 146}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 147}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 145},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 148},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 146},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -873,10 +2893,37 @@
 			"owner_types": [86],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 151}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 152}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 151},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 152},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -884,10 +2931,38 @@
 			"owner_types": [87],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 153}, {"frame": 2, "name": "turret_bolt", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 154}, {"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 153},
+						{"frame": 2, "name": "turret_bolt", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 154},
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -895,10 +2970,37 @@
 			"owner_types": [88],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_monster", "value": 87}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 78}, {"frame": 2, "name": "npc_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 144}, {"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 94}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 87}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 78},
+						{"frame": 2, "name": "npc_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 144},
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 94},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -906,10 +3008,38 @@
 			"owner_types": [89],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
-				"move": {"frames": 8, "frame_ms": 90, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_monster", "value": 155}, {"frame": 2, "name": "turret_arrow", "value": 0}]},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 1, "name": "sound_monster", "value": 156}, {"frame": 3, "name": "crusade_explosion", "value": 0}, {"frame": 4, "name": "hit", "value": 12}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 90,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 155},
+						{"frame": 2, "name": "turret_arrow", "value": 0}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 1, "name": "sound_monster", "value": 156},
+						{"frame": 3, "name": "crusade_explosion", "value": 0},
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -926,8 +3056,20 @@
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 250},
 				"move": {"frames": 8, "frame_ms": 0},
-				"damage": {"frames": 8, "frame_ms": 100, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 11, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}]}
+				"damage": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 11,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12}
+					]
+				}
 			}
 		},
 		{
@@ -935,10 +3077,37 @@
 			"owner_types": [99],
 			"actions": {
 				"stop": {"frames": 4, "frame_ms": 150},
-				"move": {"frames": 8, "frame_ms": 100, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 8, "frame_ms": 100, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 120, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 10, "frame_ms": 100, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 8,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 10,
+					"frame_ms": 100,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		},
 		{
@@ -946,10 +3115,37 @@
 			"owner_types": [110],
 			"actions": {
 				"stop": {"frames": 8, "frame_ms": 40},
-				"move": {"frames": 8, "frame_ms": 80, "events": [{"frame": 1, "name": "sound_character", "value": 8}, {"frame": 3, "name": "sound_character", "value": 8}]},
-				"attack": {"frames": 4, "frame_ms": 120, "events": [{"frame": 2, "name": "npc_arrow", "value": 0}, {"frame": 2, "name": "sound_character", "value": 2}]},
-				"damage": {"frames": 8, "frame_ms": 150, "events": [{"frame": 4, "name": "hit_npc", "value": 0}]},
-				"dying": {"frames": 8, "frame_ms": 180, "events": [{"frame": 4, "name": "hit", "value": 12}, {"frame": 5, "name": "sound_character", "value": 15}]}
+				"move": {
+					"frames": 8,
+					"frame_ms": 80,
+					"events": [
+						{"frame": 1, "name": "sound_character", "value": 8},
+						{"frame": 3, "name": "sound_character", "value": 8}
+					]
+				},
+				"attack": {
+					"frames": 4,
+					"frame_ms": 120,
+					"events": [
+						{"frame": 2, "name": "npc_arrow", "value": 0},
+						{"frame": 2, "name": "sound_character", "value": 2}
+					]
+				},
+				"damage": {
+					"frames": 8,
+					"frame_ms": 150,
+					"events": [
+						{"frame": 4, "name": "hit_npc", "value": 0}
+					]
+				},
+				"dying": {
+					"frames": 8,
+					"frame_ms": 180,
+					"events": [
+						{"frame": 4, "name": "hit", "value": 12},
+						{"frame": 5, "name": "sound_character", "value": 15}
+					]
+				}
 			}
 		}
 	]

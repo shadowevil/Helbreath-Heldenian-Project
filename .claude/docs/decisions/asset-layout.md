@@ -50,4 +50,5 @@
 - Added 2026-12-01: "The only thing configs need to have is the information the game needs, nothing more nothing less - if needed we can add a comment tag, but that is it"; "If the client would not or does not need to use it then it should be gone"; file names derive from the base path; "every png should have frame(s)"; "the width and height need to be set into the sheet information not a json"; "all sheets should have a 2px gap and be compact".
 - Added 2026-12-01: hba-lib reaches this repository as a prebuilt library ("Prebuilt library"): libraries and headers in sources/dependencies/external/hba like schemata, Windows and Linux; "hbalib is external so treat it as such".
 - Added 2026-12-01: no split cap on archives: "The 100mb limit is strictly for github, but since we won't be shipping the compiled hba files unless a release - we can omit it".
+- Added 2026-12-01: the trial is tracked as `staged/client/data`: "We can rename it to data and keep it since it will be the source of truth"; "Once we have fully swapped to the data folder for everything, we can drop the old legacy setup in staged".
 - Recorded in: the asset layout ticket.

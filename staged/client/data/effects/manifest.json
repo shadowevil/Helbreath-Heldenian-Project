@@ -1,0 +1,758 @@
+{
+	"format": 2,
+	"pack": "effects",
+	"files": {
+		"apocalypse/falling_star.frames.json": {
+			"size": 1576,
+			"sha256": "0b79f412dae92d73ce0ea53a92db32e7a68e034fece32647bc7a1aa76715c49c"
+		},
+		"apocalypse/falling_star.png": {
+			"size": 352392,
+			"sha256": "cd02987e261ff546e695e855582695991dea8ecbb4da238c8b5068b0e04cc4dd"
+		},
+		"apocalypse/gate.frames.json": {
+			"size": 993,
+			"sha256": "401c8347580b60fcc29fbfef399fa9037153d90083e4d5a85c871d384d55d7b6"
+		},
+		"apocalypse/gate.png": {
+			"size": 634100,
+			"sha256": "f1fdcb167a4bf2dd5774cb550c1c7df5c1fb5be6b37f7533764dfe50fd8c95a8"
+		},
+		"apocalypse/ground_crack.frames.json": {
+			"size": 2116,
+			"sha256": "8591fb51bad4dba65a056f3cf4a42e43315a5d2561ac11746c4449a998f771b8"
+		},
+		"apocalypse/ground_crack.png": {
+			"size": 590895,
+			"sha256": "6bb499e816e6c66986255a76257aca1db235551fb6688ae1602c4246336ebc60"
+		},
+		"auras/defense_shield.frames.json": {
+			"size": 623,
+			"sha256": "86ed13f15415c152188d2755abb59cfd9c643481761564b7a5615e958ebc9ee2"
+		},
+		"auras/defense_shield.png": {
+			"size": 70498,
+			"sha256": "a022332d6ebb9c6f78188459e1e582dd00a7d3f7a22b1bec84563bf716b65913"
+		},
+		"auras/hero_flag.frames.json": {
+			"size": 999,
+			"sha256": "e11d27572121f90188f34883c096d959962e3b153b27e08bcc2adad2d93c244e"
+		},
+		"auras/hero_flag.png": {
+			"size": 154205,
+			"sha256": "f55db039daf151ebd1fd7ca75cdaa81083f5be339f2d4caf94299319923099c0"
+		},
+		"auras/illusion.frames.json": {
+			"size": 850,
+			"sha256": "82264b540ae6b2c7ba1adb7f03f6e2de2e500ccba0da675712daa0bc83ef9fef"
+		},
+		"auras/illusion.png": {
+			"size": 15567,
+			"sha256": "5cc867ea0aaaab2e44837dfd81bcaf76ce11b1ba4e557587a05008718389f8f3"
+		},
+		"auras/illusion_movement.frames.json": {
+			"size": 860,
+			"sha256": "f40cabf8986571b45c96125190ede13a96380f76a2566a0b3ca982e04c733356"
+		},
+		"auras/illusion_movement.png": {
+			"size": 47889,
+			"sha256": "03c5fcc4f35b3d2a1b930acd3bf91d14392b4c423a6fe66c2ef4b4011e2e08f3"
+		},
+		"auras/magic_protection.frames.json": {
+			"size": 566,
+			"sha256": "433163421c0c44bf2d21827036ff5ce881b33b51823bcd483911a9a402f8a079"
+		},
+		"auras/magic_protection.png": {
+			"size": 37758,
+			"sha256": "58fcfb47c58b0c2499f8b1d9dc100e30911b0a8570e1608296a2cafda4d8178f"
+		},
+		"auras/poison.frames.json": {
+			"size": 754,
+			"sha256": "f1576a41edaa7f69a6748c59e73d964f24ac17835887752ca25cd3840e3fd13d"
+		},
+		"auras/poison.png": {
+			"size": 19886,
+			"sha256": "508ac900ee652ba2256c8b63eeba38c1621198ba87e6c94af36db09942414a4c"
+		},
+		"auras/protection_from_arrow.frames.json": {
+			"size": 1004,
+			"sha256": "8a7b92aad4481597afb754911a04923f8216dd836f5f5c80a9066bf72f13389d"
+		},
+		"auras/protection_from_arrow.png": {
+			"size": 70032,
+			"sha256": "53b5b5b3c4a7a960f020af6ccd371fc696bb6e7737dfef0f3273c39e7a8173b7"
+		},
+		"auras/ring_gold.frames.json": {
+			"size": 521,
+			"sha256": "63e5b9c0ac1928a47f6b5cad481986caa74f59fea63e58fff6dbe614d02d4bc6"
+		},
+		"auras/ring_gold.png": {
+			"size": 136745,
+			"sha256": "41116bf5dfd5aa729af858b23ed90b6df1c77ceea3238d190e6e87698a60448c"
+		},
+		"auras/ring_green.frames.json": {
+			"size": 461,
+			"sha256": "eb929b5f1010a92cc6a04b64c96c4ed5753173311f6460313a289006122b8742"
+		},
+		"auras/ring_green.png": {
+			"size": 169967,
+			"sha256": "92e7e193e105779b87ed8304ec159bf0eca9724ede71205f31475556aee0463e"
+		},
+		"auras/slate_experience.frames.json": {
+			"size": 792,
+			"sha256": "bff4d577f818606f0fba9c095b98d591dabd8e0273e64f7592f7ba46876e1af4"
+		},
+		"auras/slate_experience.png": {
+			"size": 115739,
+			"sha256": "d5dc566a4ce0efa1aba550c3696d15e0b1a464f4dc5392437a6f63dd6a222c19"
+		},
+		"auras/slate_health.frames.json": {
+			"size": 569,
+			"sha256": "f9d5f7fe8878edb8fe1575050b55d22e7608e0463a9af32dd0eab80b90c8fa9b"
+		},
+		"auras/slate_health.png": {
+			"size": 81974,
+			"sha256": "1925b66f164b3d3cc5c246aff8d87cc7adcf6a657ceb04b1645d95ef75155f7b"
+		},
+		"auras/slate_mana.frames.json": {
+			"size": 541,
+			"sha256": "0cac90af978d7138a697c579dfad77b0d3a1dc720e38db75171de69e4c58a87e"
+		},
+		"auras/slate_mana.png": {
+			"size": 90186,
+			"sha256": "28b6726eec7ea89b1e0456207f80874f096c4e36b1adadb678870bc36c558780"
+		},
+		"combat/arrow.frames.json": {
+			"size": 538,
+			"sha256": "9a8abefb265b1d040383ce39cdf2e1506684233c0b26db11f01005eef7850f79"
+		},
+		"combat/arrow.png": {
+			"size": 6439,
+			"sha256": "e93db71f2022f42b1b6158abc27d2157fae11c82bd0204cf3dd4922fab4af7cc"
+		},
+		"combat/hit_burst.frames.json": {
+			"size": 175,
+			"sha256": "a797c948ab069b7a2bd35698cb27664c404b152c46817590a0a9029c669b8cc1"
+		},
+		"combat/hit_burst.png": {
+			"size": 17790,
+			"sha256": "1738a1a73dec3dfab6d37403915097343420110dea993bc607febf561049bcb5"
+		},
+		"combat/mage_hero_set.frames.json": {
+			"size": 999,
+			"sha256": "e11d27572121f90188f34883c096d959962e3b153b27e08bcc2adad2d93c244e"
+		},
+		"combat/mage_hero_set.png": {
+			"size": 154205,
+			"sha256": "f55db039daf151ebd1fd7ca75cdaa81083f5be339f2d4caf94299319923099c0"
+		},
+		"combat/storm_blade.frames.json": {
+			"size": 969,
+			"sha256": "9e21e3e699b90c974a83b4d3053b5b148c79fce7a65390ac28a3da25babaedd3"
+		},
+		"combat/storm_blade.png": {
+			"size": 177450,
+			"sha256": "e99c0ef195b379d5886abe4a06852b80d4a2336990e25e8a5ed38b89ecc45b98"
+		},
+		"combat/warrior_hero_set.frames.json": {
+			"size": 690,
+			"sha256": "9569a8a5183a57062d41e58ab14a922e86b45b9da2b63b368bff4fd48c285ecf"
+		},
+		"combat/warrior_hero_set.png": {
+			"size": 136056,
+			"sha256": "80b0ad760684b03f289b3a3c52539396a713196f8ae905082d8d0c6b0739f5b1"
+		},
+		"creatures/abaddon.frames.json": {
+			"size": 3842,
+			"sha256": "b47e1c3ce83c6de3ff55ed618655d2b21f72002fc5e24234823568ee4f425e9c"
+		},
+		"creatures/abaddon.png": {
+			"size": 1946598,
+			"sha256": "b750d16fff88634caa55578a3b8f4bfd8c1f07574045178c05636ae8faabd18d"
+		},
+		"creatures/abaddon_death.frames.json": {
+			"size": 4619,
+			"sha256": "2b5799cbf78b14b95e41e9762eed7c3daaaa84a766aac6757e278b81b4cd97ca"
+		},
+		"creatures/abaddon_death.png": {
+			"size": 6707251,
+			"sha256": "776d918aff0360e5056f436a9010b74fc7ec9cb0f86fa394e68716246241c48a"
+		},
+		"creatures/abaddon_death_spirits.frames.json": {
+			"size": 2570,
+			"sha256": "5a07f4c04ae7ebda146effa51af798fdcbc3d430f71d03dc224aab42d653ac0a"
+		},
+		"creatures/abaddon_death_spirits.png": {
+			"size": 2097964,
+			"sha256": "fa03012e60faa38c255c95c6a225f20fb71cb0a0f279e590a200615b355c87e8"
+		},
+		"creatures/fire_wyvern.frames.json": {
+			"size": 2591,
+			"sha256": "183291c2152fd9029ead6ad414819354025be49276cdca3888f289cc6f9f6c25"
+		},
+		"creatures/fire_wyvern.png": {
+			"size": 1951952,
+			"sha256": "3c128787b269fb65d51880bbaa824561be989fd707abcf41d6a7ee715a02f222"
+		},
+		"creatures/ice_golem.frames.json": {
+			"size": 2796,
+			"sha256": "13c323e470a7af1bfe27ad2d7ad8ea071c5b781a82f29f822724997593f515b3"
+		},
+		"creatures/ice_golem.png": {
+			"size": 981782,
+			"sha256": "c93dde5d8f5452e471c7d54e44964443ce55404bb42a1e4664513e428218325c"
+		},
+		"crusade/foe_circle.frames.json": {
+			"size": 228,
+			"sha256": "4f779e041862352aa101b87e87d8d28e30d6254a43a11ac8ba692c43e2e8c018"
+		},
+		"crusade/foe_circle.png": {
+			"size": 3704,
+			"sha256": "82b73df737681269582002bf5c4a07466e9a4f8f222f12ae29f8c79c3ac86e87"
+		},
+		"crusade/meteor_strike.frames.json": {
+			"size": 2097,
+			"sha256": "73a64e887618f43bb9b5db8acfeb8b0145ddb70185fd9a4e8b61038fdbde7123"
+		},
+		"crusade/meteor_strike.png": {
+			"size": 1339009,
+			"sha256": "e946eaac6e0f37ac3201afb89c8ccfbe7cc55240be7edc106957b887a24c64e4"
+		},
+		"crusade/war_unit_halo.frames.json": {
+			"size": 558,
+			"sha256": "fa71fc26033bb99b4a80894b498ad6003f598789bfdbce329c8978291e343ea7"
+		},
+		"crusade/war_unit_halo.png": {
+			"size": 214688,
+			"sha256": "e55be7d7d3ee7cf168b95be6a7e39e6272b470ef87c8c2b78bc1bd9786242e41"
+		},
+		"shared/cast_sparkle.frames.json": {
+			"size": 518,
+			"sha256": "e4976dbf66d37040533a0deadbad98802f468c59dfda660f5a4769aba71c5ea2"
+		},
+		"shared/cast_sparkle.png": {
+			"size": 65072,
+			"sha256": "c38faba434c9db07aa605eb55d6a0aaabd5e23d7b122e7298c5dafb032c59032"
+		},
+		"shared/casting_circle.frames.json": {
+			"size": 608,
+			"sha256": "fd21530a1984e6199a2d5332894e89e3cea6468739173ae2fb208b3ef5818185"
+		},
+		"shared/casting_circle.png": {
+			"size": 58058,
+			"sha256": "d30db07c4126e47d66c82147ed18fccc3c73d1ba67b71ee7bb7e698f3bc76b86"
+		},
+		"shared/frost_puff.frames.json": {
+			"size": 387,
+			"sha256": "26769efb305347ea3d43cb54e6fad2e6fb5b51dd5cb658b9a5888f781e9e4221"
+		},
+		"shared/frost_puff.png": {
+			"size": 34211,
+			"sha256": "9e9dbd380c13625182c146c21c9d061dfc34a13ce06fc4394d8643c418dfa51b"
+		},
+		"shared/ground_light.frames.json": {
+			"size": 116,
+			"sha256": "1e0d7716b3162e12862a0ba0da898fdf94f2565891a24567737cb85ed9ef4dbf"
+		},
+		"shared/ground_light.png": {
+			"size": 5368,
+			"sha256": "9559975fd3c20656610075aa4800dafc5c574df882886af4533b9847961395be"
+		},
+		"shared/particles.frames.json": {
+			"size": 1864,
+			"sha256": "5fed4c384e98e7efffd64e239015ce552f8820e82026f6b5b004c92f09388df6"
+		},
+		"shared/particles.png": {
+			"size": 10602,
+			"sha256": "cab449044b0cc9c9129534990c45ad02bf9b89da8190b795a8cafedfbd950eb2"
+		},
+		"shared/smoke.frames.json": {
+			"size": 235,
+			"sha256": "9b2abf3cb08c27506e42f08051df3b863496f7865814f1028e68cc1750bc393a"
+		},
+		"shared/smoke.png": {
+			"size": 36183,
+			"sha256": "82ab984c2c5330762a8bfab797437175a066abc47529efe16a05ceb234ebac3b"
+		},
+		"shared/star_twinkle.frames.json": {
+			"size": 395,
+			"sha256": "83b40e65ad47807b631d13b48ed1459a813ad19251c02210420bcbb37e1acd16"
+		},
+		"shared/star_twinkle.png": {
+			"size": 3877,
+			"sha256": "eecf38a822f83da40b65b251a81f4c995ebf59150795eaa6c5025192f051ad36"
+		},
+		"spells/absolute_magic_protection.frames.json": {
+			"size": 525,
+			"sha256": "5a0cad12677c6d79031e4633853cee37bd9901320f8ae4de9cc7e65c1d99b0d3"
+		},
+		"spells/absolute_magic_protection.png": {
+			"size": 162296,
+			"sha256": "28cbf6f4f5793453a69edfd889c55be8782445fbe22ff995918f3498ffd1f84a"
+		},
+		"spells/armor_break.frames.json": {
+			"size": 933,
+			"sha256": "ffe2a2a06793603b6ac258ddfde7a78c923bdbd75893e8f7f7e0425ea7c1eb1f"
+		},
+		"spells/armor_break.png": {
+			"size": 593278,
+			"sha256": "3614f38619f25b416999e3ceb3c1bebdeb9fec4ad27cdeca8a9fade9cb09b5d3"
+		},
+		"spells/berserk.frames.json": {
+			"size": 444,
+			"sha256": "a8106bedb7a3a4aa134939267230cd898003ed6f84633ba1d54e44568e4aef2e"
+		},
+		"spells/berserk.png": {
+			"size": 210779,
+			"sha256": "d650a2e82551e35104be0858025d5a5f7198310a58776a531f2efdd8ad1356b7"
+		},
+		"spells/blizzard.frames.json": {
+			"size": 1344,
+			"sha256": "624bcca1158591e4b37357a4934754241107acc58f3ee53760c291d468bb446e"
+		},
+		"spells/blizzard.png": {
+			"size": 92890,
+			"sha256": "64b5416f93d44879106299c324b5d1e09936d3df82564c4381dfdfa7199da56a"
+		},
+		"spells/bloody_shock_wave.frames.json": {
+			"size": 558,
+			"sha256": "4a58e513d0c15200ac639cd9dc946c22a54707e6626f7919abcae372c3a0d2b9"
+		},
+		"spells/bloody_shock_wave.png": {
+			"size": 185501,
+			"sha256": "d3f7b1ecee35dba883c205077493be2f6d1adf73c858438b09a6214bd90852c8"
+		},
+		"spells/cancellation.frames.json": {
+			"size": 996,
+			"sha256": "c9656e5dfe1a68a52ccb26326a9dec0c860b1390bbb16a356d8fb472b282d855"
+		},
+		"spells/cancellation.png": {
+			"size": 254964,
+			"sha256": "c3333760f52740485b3ca6338ba4031c80accd1e0918dd59df34dcf1f7c76847"
+		},
+		"spells/celebrating_light.frames.json": {
+			"size": 845,
+			"sha256": "bd1fdead65dd726fb33b78c1b0d57d1dd76f6159a196f4eb399725809af6d43c"
+		},
+		"spells/celebrating_light.png": {
+			"size": 276930,
+			"sha256": "da07951aef7611db0d665e752b7acae83d6f60f61799be587e62141392d6e4b3"
+		},
+		"spells/chill_wind.frames.json": {
+			"size": 778,
+			"sha256": "9665ebb79c2d721636800d1517bc804cdfa17736669ceed26e0ab741adaa876c"
+		},
+		"spells/chill_wind.png": {
+			"size": 276415,
+			"sha256": "b1765106d6e500c3c0cde3a9a23cab14537dad6fc91ca450c2f0e9dbb2954bae"
+		},
+		"spells/defense_shield.frames.json": {
+			"size": 461,
+			"sha256": "52c49c2d38db44af1af10a1b9161d1d24e4da1a31c083a8e4b889870ae0855a8"
+		},
+		"spells/defense_shield.png": {
+			"size": 175291,
+			"sha256": "c52cd101224dfbb380f850662ffd5c29ee0bd0ad7a740eddddcbb41e391500a7"
+		},
+		"spells/earth_shock_wave.frames.json": {
+			"size": 1948,
+			"sha256": "e80f0ce4af7726c4a12e64667c16aa5d5b5bf5a2e3e259e07d3186598b75638d"
+		},
+		"spells/earth_shock_wave.png": {
+			"size": 410957,
+			"sha256": "5f9ae194365c63c0abd01e30ff5506af420439ca319129e316465556d6d55240"
+		},
+		"spells/earthworm_strike.frames.json": {
+			"size": 1301,
+			"sha256": "b0610c57e3565fd2a7ec097024ae2fd7e3ee4c415bdf1908e2ec5765de1153e7"
+		},
+		"spells/earthworm_strike.png": {
+			"size": 447164,
+			"sha256": "b73d35316c276088291f643759b3af51384d02a3bb76b602ec77a67b88bdbec6"
+		},
+		"spells/energy_bolt.frames.json": {
+			"size": 696,
+			"sha256": "6f157305f8b09934afdaa93ca3ffb6e2745a8385cd7aca4bddb178f194ea0d0b"
+		},
+		"spells/energy_bolt.png": {
+			"size": 329138,
+			"sha256": "5624fc735d6de914bfe91f6d2225ee266020227c875d35be979e4be636d539be"
+		},
+		"spells/energy_strike.frames.json": {
+			"size": 470,
+			"sha256": "2ccd31aebdd8743398270688f9db3475311edad1fc74b7f522ea5b655469137e"
+		},
+		"spells/energy_strike.png": {
+			"size": 250294,
+			"sha256": "2359dfe034d94bc1947f8dddf31d19575d4e7e6a6e559018ca4b4c4ff16b19ee"
+		},
+		"spells/fire_ball.frames.json": {
+			"size": 1429,
+			"sha256": "33472bd42f41db8fe049a20996e8305b974c07671e75d18a5bca17c1bb16907a"
+		},
+		"spells/fire_ball.png": {
+			"size": 227990,
+			"sha256": "cffbc69d58eb079faed93aa363fab35643e2479dab1219c331ce9fdb093fbd01"
+		},
+		"spells/fire_field.frames.json": {
+			"size": 329,
+			"sha256": "c65d63eab7705a571026d9f23b098f09e80c0acea6117c563044eb350f643c28"
+		},
+		"spells/fire_field.png": {
+			"size": 64844,
+			"sha256": "51814a866c48d63b41f2ede566891c55fa180dae94741d802cf096300d5f31af"
+		},
+		"spells/fire_strike.frames.json": {
+			"size": 1429,
+			"sha256": "33472bd42f41db8fe049a20996e8305b974c07671e75d18a5bca17c1bb16907a"
+		},
+		"spells/fire_strike.png": {
+			"size": 227990,
+			"sha256": "cffbc69d58eb079faed93aa363fab35643e2479dab1219c331ce9fdb093fbd01"
+		},
+		"spells/great_defense_shield.frames.json": {
+			"size": 459,
+			"sha256": "e375efa3a103ca72218416a7b367fa048e5918129c8c5e1dfe22718ca3607254"
+		},
+		"spells/great_defense_shield.png": {
+			"size": 137717,
+			"sha256": "e820573d238e2708f70abe1b1287bd53798890db1e803ee4c9f4b775ed55997d"
+		},
+		"spells/great_heal.frames.json": {
+			"size": 511,
+			"sha256": "cc94632f5cad3d62b032a65fe82ecf3020b95ce7a021a224d27dbbd147553828"
+		},
+		"spells/great_heal.png": {
+			"size": 57681,
+			"sha256": "9212678fdb17e532e4899a7b061129cfd478707c59bc390e129962991a500a64"
+		},
+		"spells/great_stamina_recovery.frames.json": {
+			"size": 511,
+			"sha256": "cc94632f5cad3d62b032a65fe82ecf3020b95ce7a021a224d27dbbd147553828"
+		},
+		"spells/great_stamina_recovery.png": {
+			"size": 58063,
+			"sha256": "c378c13976d4670e1070ed75d0e2a8585071f46de8ab4cd95ac798484b3d209d"
+		},
+		"spells/heal.frames.json": {
+			"size": 511,
+			"sha256": "cc94632f5cad3d62b032a65fe82ecf3020b95ce7a021a224d27dbbd147553828"
+		},
+		"spells/heal.png": {
+			"size": 57681,
+			"sha256": "9212678fdb17e532e4899a7b061129cfd478707c59bc390e129962991a500a64"
+		},
+		"spells/hold_person.frames.json": {
+			"size": 539,
+			"sha256": "142d3da17baa4e96223646731032db50a6e4c35770d8fca47e329bfc337f861e"
+		},
+		"spells/hold_person.png": {
+			"size": 54884,
+			"sha256": "1d93b39ff9dfc70ed103c528c1e6aa52682ba0b57bc31af8d0e36a6abb8aee3e"
+		},
+		"spells/ice_storm.frames.json": {
+			"size": 760,
+			"sha256": "d693eef8b74274a1329365ce3d94997f8428ff902a5c9ba97b7a1f1b43fe0d7f"
+		},
+		"spells/ice_storm.png": {
+			"size": 265741,
+			"sha256": "f057b9ee5d5a8ffe3aaba0aff72008b5e1f8a9b6e311663a15917667ba6670b7"
+		},
+		"spells/ice_strike.frames.json": {
+			"size": 1498,
+			"sha256": "beb11e959deadc944ea6f39be5d868f625fdf8ab5f620f8ac794d3e7af705500"
+		},
+		"spells/ice_strike.png": {
+			"size": 18900,
+			"sha256": "33c1eb13210d47c0beb4ac5b20eebf3ddbeb875097682c4ffa0854f81ff9955b"
+		},
+		"spells/illusion.frames.json": {
+			"size": 769,
+			"sha256": "4f1cfc563367edf609e6a4b00213a20aa3fa556436d4ad11171cf487ec9943df"
+		},
+		"spells/illusion.png": {
+			"size": 161919,
+			"sha256": "8a6d66c326377eb8b3aa644dd0b215a00ec48e8b7c90ec805c4a7890b8385c1b"
+		},
+		"spells/illusion_movement.frames.json": {
+			"size": 1067,
+			"sha256": "2a923ee50af7a0c71b7ccfd7588e47d8511c39bb8d83ce736f52092358b41e26"
+		},
+		"spells/illusion_movement.png": {
+			"size": 384064,
+			"sha256": "f4d5c8b770d3aac573edf79eeb565e7eb8079f3f7902e5a3f902b8e7debceede"
+		},
+		"spells/inhibition_casting.frames.json": {
+			"size": 1386,
+			"sha256": "637a3ed80ef47057fb973e4272bc871ecf1672cb9dff42d25963d028fea671da"
+		},
+		"spells/inhibition_casting.png": {
+			"size": 593331,
+			"sha256": "66dd7c3e024ac59a821f9a1848183f296ea5468e990dd6f65980d92c16425573"
+		},
+		"spells/invisibility.frames.json": {
+			"size": 485,
+			"sha256": "96b5f910b608a17afaae04dc54a13f89e3a8c2227c29ac844abe3575e6c3bf4d"
+		},
+		"spells/invisibility.png": {
+			"size": 77120,
+			"sha256": "ff0843bd6df27e0fd2aacaf7eef3192c906750e705ba6f5a7c5b688d41d8f264"
+		},
+		"spells/lightning.frames.json": {
+			"size": 632,
+			"sha256": "6d6ae249150e08675c83b0f3ff67967a633bc575b236563bf2332154df146046"
+		},
+		"spells/lightning.png": {
+			"size": 313964,
+			"sha256": "fa0478a300edf1338073e7eecc2c500863dfd140118b4e99fbad17f33d5859a1"
+		},
+		"spells/lightning_arrow.frames.json": {
+			"size": 1459,
+			"sha256": "d4f8213e46604f35d2dd94a7d54f6408d5a529db9418307a4bd3199fe899aca5"
+		},
+		"spells/lightning_arrow.png": {
+			"size": 364737,
+			"sha256": "5da0a9bea56f1be46d1eaf059e2c068b28e758d491b2ac84da01f05c4ccab8cb"
+		},
+		"spells/lightning_bolt.frames.json": {
+			"size": 632,
+			"sha256": "6d6ae249150e08675c83b0f3ff67967a633bc575b236563bf2332154df146046"
+		},
+		"spells/lightning_bolt.png": {
+			"size": 313964,
+			"sha256": "fa0478a300edf1338073e7eecc2c500863dfd140118b4e99fbad17f33d5859a1"
+		},
+		"spells/lightning_strike.frames.json": {
+			"size": 632,
+			"sha256": "6d6ae249150e08675c83b0f3ff67967a633bc575b236563bf2332154df146046"
+		},
+		"spells/lightning_strike.png": {
+			"size": 313964,
+			"sha256": "fa0478a300edf1338073e7eecc2c500863dfd140118b4e99fbad17f33d5859a1"
+		},
+		"spells/magic_missile.frames.json": {
+			"size": 298,
+			"sha256": "a6a5893c6929749403e6928a1362815f99bb3b8d1c0e68c465d47eeda0216e28"
+		},
+		"spells/magic_missile.png": {
+			"size": 52492,
+			"sha256": "eec922ec656f29b784c4d5a1bcaf83fd178746aed46ec9810e461c999cf0bfe2"
+		},
+		"spells/mass_chill_wind.frames.json": {
+			"size": 568,
+			"sha256": "dcabfb1202c21ec05b2543748d7ab41b73dc63fbddfd6ccd3860e6ab48161f3c"
+		},
+		"spells/mass_chill_wind.png": {
+			"size": 307569,
+			"sha256": "b284bfe2e5fe42749fa5f6302d6ab491ad1467a63d809fb63b02bb3533b87189"
+		},
+		"spells/mass_fire_strike.frames.json": {
+			"size": 1691,
+			"sha256": "3bf85d462037bbf55cb7ca4ddddef2382005de282f1c4882739627f9778c4234"
+		},
+		"spells/mass_fire_strike.png": {
+			"size": 545790,
+			"sha256": "3be262996f00f2972e87ebbfb4e225276dedf6eaba8df8129496ceee660fa325"
+		},
+		"spells/mass_ice_strike.frames.json": {
+			"size": 1013,
+			"sha256": "608877f0f64533922b05e39f5006fd1bc84e5157611c35c04ae456ecda553c88"
+		},
+		"spells/mass_ice_strike.png": {
+			"size": 13087,
+			"sha256": "3d4608f2ce62434dccfd774951e2b29051c85d45205f38dcd6527e38ae87090b"
+		},
+		"spells/mass_illusion.frames.json": {
+			"size": 771,
+			"sha256": "94adc0bf1903d3c7a5b08ceb81e74938550fc63e25b3a6d370d299e4318f80ac"
+		},
+		"spells/mass_illusion.png": {
+			"size": 219545,
+			"sha256": "2fa593997c5a86c537826958312e2d0e889ff8bb266235b4edff534cb1e92339"
+		},
+		"spells/mass_illusion_movement.frames.json": {
+			"size": 1064,
+			"sha256": "b536ae44b099ca3fcb06ff80999d2fa69a56954804263ac230fbb4a06b47d5d8"
+		},
+		"spells/mass_illusion_movement.png": {
+			"size": 440187,
+			"sha256": "f793fe128c7d2afd02f071365e4e68865d0abb7268138a6a3e38a621d0a4295c"
+		},
+		"spells/mass_lightning_arrow.frames.json": {
+			"size": 1459,
+			"sha256": "d4f8213e46604f35d2dd94a7d54f6408d5a529db9418307a4bd3199fe899aca5"
+		},
+		"spells/mass_lightning_arrow.png": {
+			"size": 364737,
+			"sha256": "5da0a9bea56f1be46d1eaf059e2c068b28e758d491b2ac84da01f05c4ccab8cb"
+		},
+		"spells/mass_magic_missile.frames.json": {
+			"size": 2533,
+			"sha256": "2f41fee2c51a71aea3d4c1f96a360381fcd51cf248ba994b2e32294c98709b0d"
+		},
+		"spells/mass_magic_missile.png": {
+			"size": 817131,
+			"sha256": "38cba540b50195d73d8fe0e5b0b85e041c6c2dcc42bfa261833f04543a4a53b8"
+		},
+		"spells/meteor_strike.frames.json": {
+			"size": 1597,
+			"sha256": "fb0c9ad8739737b1ef7b761f4e0fb1118aded4ecbacce0cc3e356564e2bc221a"
+		},
+		"spells/meteor_strike.png": {
+			"size": 769806,
+			"sha256": "0829ddac52af3a6458b65ff4db9055d0fe5da6d89d7404dab28896b10b8f99bc"
+		},
+		"spells/paralyze.frames.json": {
+			"size": 539,
+			"sha256": "142d3da17baa4e96223646731032db50a6e4c35770d8fca47e329bfc337f861e"
+		},
+		"spells/paralyze.png": {
+			"size": 54884,
+			"sha256": "1d93b39ff9dfc70ed103c528c1e6aa52682ba0b57bc31af8d0e36a6abb8aee3e"
+		},
+		"spells/poison_cloud.frames.json": {
+			"size": 826,
+			"sha256": "91882e2bb5090c1e1f147fb1255e9318ab22cda3f02c08da15411057f1de4794"
+		},
+		"spells/poison_cloud.png": {
+			"size": 156612,
+			"sha256": "c37ed284bc56076088101ad536767e384eb377a7ed59381a93536ebc86d5bbd3"
+		},
+		"spells/protection_from_arrow.frames.json": {
+			"size": 576,
+			"sha256": "fe6e758379c8a7fe267906fce8c449c35d3a073c697bf0cf99c4e2ac633354ae"
+		},
+		"spells/protection_from_arrow.png": {
+			"size": 153728,
+			"sha256": "ab73292fc3ae4ca0dfb588a73742a5a2cd3a78a511180baaa66a545011128fcb"
+		},
+		"spells/protection_from_magic.frames.json": {
+			"size": 576,
+			"sha256": "fe6e758379c8a7fe267906fce8c449c35d3a073c697bf0cf99c4e2ac633354ae"
+		},
+		"spells/protection_from_magic.png": {
+			"size": 153728,
+			"sha256": "ab73292fc3ae4ca0dfb588a73742a5a2cd3a78a511180baaa66a545011128fcb"
+		},
+		"spells/recall.frames.json": {
+			"size": 485,
+			"sha256": "96b5f910b608a17afaae04dc54a13f89e3a8c2227c29ac844abe3575e6c3bf4d"
+		},
+		"spells/recall.png": {
+			"size": 77120,
+			"sha256": "ff0843bd6df27e0fd2aacaf7eef3192c906750e705ba6f5a7c5b688d41d8f264"
+		},
+		"spells/resurrection.frames.json": {
+			"size": 786,
+			"sha256": "0b5251f2094d728c143f2917235a9c99976aac007ff19757f9bb8a7ef22e95ff"
+		},
+		"spells/resurrection.png": {
+			"size": 656450,
+			"sha256": "619613a1029f20e65d41dd8eea0986d53be51382221a202723d9f39e78d4d0af"
+		},
+		"spells/salmon_burst.frames.json": {
+			"size": 1679,
+			"sha256": "707aa789c8985199b2f152daabf6608403e27461352d34a1c73affa1f904c91c"
+		},
+		"spells/salmon_burst.png": {
+			"size": 497000,
+			"sha256": "ad0311f48e85d8b202549a43abc5acd7aa520a274d08b4fe6830cec361339ada"
+		},
+		"spells/spike_field.frames.json": {
+			"size": 464,
+			"sha256": "c1c3beb0bead32aafbaa9ce7657a100c8ba876815c5537b049817364e746fa1f"
+		},
+		"spells/spike_field.png": {
+			"size": 14338,
+			"sha256": "893abc50e193f54ebebce5e4adab43ee8786fcb4362f376e132254050b0a1afa"
+		},
+		"spells/stamina_drain.frames.json": {
+			"size": 508,
+			"sha256": "9605c8cc643ee1d105acaed5e12eebedae561f3ef781885bcd199f8dfc76d2b4"
+		},
+		"spells/stamina_drain.png": {
+			"size": 54980,
+			"sha256": "92b74cb86063d52200f55a36cd2f7451955c67dfa2cebed4564f706adc558e4c"
+		},
+		"spells/stamina_recovery.frames.json": {
+			"size": 511,
+			"sha256": "cc94632f5cad3d62b032a65fe82ecf3020b95ce7a021a224d27dbbd147553828"
+		},
+		"spells/stamina_recovery.png": {
+			"size": 58063,
+			"sha256": "c378c13976d4670e1070ed75d0e2a8585071f46de8ab4cd95ac798484b3d209d"
+		},
+		"spells/summon_creature.frames.json": {
+			"size": 485,
+			"sha256": "96b5f910b608a17afaae04dc54a13f89e3a8c2227c29ac844abe3575e6c3bf4d"
+		},
+		"spells/summon_creature.png": {
+			"size": 77120,
+			"sha256": "ff0843bd6df27e0fd2aacaf7eef3192c906750e705ba6f5a7c5b688d41d8f264"
+		},
+		"spells/triple_energy_bolt.frames.json": {
+			"size": 696,
+			"sha256": "6f157305f8b09934afdaa93ca3ffb6e2745a8385cd7aca4bddb178f194ea0d0b"
+		},
+		"spells/triple_energy_bolt.png": {
+			"size": 329138,
+			"sha256": "5624fc735d6de914bfe91f6d2225ee266020227c875d35be979e4be636d539be"
+		},
+		"status/away.frames.json": {
+			"size": 604,
+			"sha256": "375d8dd6a3acb6ca7fb0b6e64aa8cca55da7f144d753032081e13bb9190ba589"
+		},
+		"status/away.png": {
+			"size": 10205,
+			"sha256": "0174dfcd45bccc559eec6c61f2107ccc25afbd393934472dbae297fc64681443"
+		},
+		"status/game_master.frames.json": {
+			"size": 112,
+			"sha256": "12af4ae77205b1dfd459ea3929939137deb93e45034e7f691ff717e87fb8052b"
+		},
+		"status/game_master.png": {
+			"size": 560,
+			"sha256": "e5dca595cc9415ef48faf363eed0ce653067ba916f1dd9f3fe80cae64f459257"
+		},
+		"world/burning_fire.frames.json": {
+			"size": 401,
+			"sha256": "4fb577519cce75731ae348b34c32d7af05e83eaad1f465aeba02dfc1a308f8c6"
+		},
+		"world/burning_fire.png": {
+			"size": 119040,
+			"sha256": "96718b7201a3fa5b6bd46b68ea611ab15ececa32976067cbbbfc25ab9233d9c3"
+		},
+		"world/christmas_bulbs.frames.json": {
+			"size": 3244,
+			"sha256": "c3db6c4fef68bdaa24ed75688cb4e6ab49672430befd1039be7351b5c905150d"
+		},
+		"world/christmas_bulbs.png": {
+			"size": 24740,
+			"sha256": "280f15e761a1cb76c23d51a7ee74b5b71c02a86293f93bbfffa5030bb575a046"
+		},
+		"world/crop_glow.frames.json": {
+			"size": 1633,
+			"sha256": "4fdd1efe2058e4c06a5daa0780549cb5169bc7e629498a331fcc80bab26d8f61"
+		},
+		"world/crop_glow.png": {
+			"size": 96123,
+			"sha256": "a6c3f152cabf87c09abd77ce43d9884e989681e697593b1ab363901b1b9959af"
+		},
+		"world/gold_drop.frames.json": {
+			"size": 192,
+			"sha256": "bf4c6649121e7d17df8802b84ef5c15a9d34c9a37cb2d989d434f06f65cce732"
+		},
+		"world/gold_drop.png": {
+			"size": 2334,
+			"sha256": "6b84eea52466668a2dea60b773a59774a076a64bd62c1ff2974ef00e37c136c8"
+		},
+		"world/infernia_fire.frames.json": {
+			"size": 859,
+			"sha256": "5d2a32573634e8ae8ebffd0210968c0216a6ba8c144354ea3f55f4da228b9152"
+		},
+		"world/infernia_fire.png": {
+			"size": 143053,
+			"sha256": "5ee1452b29606e74dd2c0e92017a583bd5d8921ee88663f40a96bd4837410e6c"
+		}
+	}
+}

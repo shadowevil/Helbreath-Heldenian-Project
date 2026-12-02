@@ -1,0 +1,89 @@
+{
+	"text_button": {
+		"from": [
+			"user_interface/buttons/text/frame.png",
+			"user_interface/buttons/text/face_normal.png",
+			"user_interface/buttons/text/face_hover.png",
+			"user_interface/buttons/text/caps.png"
+		]
+	},
+	"buttons": {
+		"wide_left": {"normal": "user_interface/buttons/wide/left.png", "hover": "user_interface/buttons/wide/left_hover.png"},
+		"wide_plus": {"normal": "user_interface/buttons/wide/plus.png", "hover": "user_interface/buttons/wide/plus_hover.png"},
+		"wide_right": {"normal": "user_interface/buttons/wide/right.png", "hover": "user_interface/buttons/wide/right_hover.png"},
+		"wide_minus": {"normal": "user_interface/buttons/wide/minus.png", "hover": "user_interface/buttons/wide/minus_hover.png"},
+		"character_card": {
+			"normal": "user_interface/screens/character_card.png",
+			"selected": "user_interface/screens/character_card_selected.png"
+		},
+		"small_arrow_down_small": {"normal": "user_interface/buttons/small/arrow_down_small.png"},
+		"small_arrow_up_small": {"normal": "user_interface/buttons/small/arrow_up_small.png"},
+		"small_box_a": {"normal": "user_interface/buttons/small/box_a.png"},
+		"small_box_b": {"normal": "user_interface/buttons/small/box_b.png"},
+		"small_ring": {"normal": "user_interface/buttons/small/ring.png"},
+		"small_round_down": {
+			"light": "user_interface/buttons/small/round_down.png",
+			"dark": "user_interface/buttons/small/round_down_dark.png"
+		},
+		"small_round_minus": {
+			"light": "user_interface/buttons/small/round_minus_lit.png",
+			"dark": "user_interface/buttons/small/round_minus.png"
+		},
+		"small_round_plus": {
+			"light": "user_interface/buttons/small/round_plus_lit.png",
+			"dark": "user_interface/buttons/small/round_plus.png"
+		},
+		"small_round_up": {"light": "user_interface/buttons/small/round_up.png", "dark": "user_interface/buttons/small/round_up_dark.png"},
+		"small_sq_down": {"light": "user_interface/buttons/small/sq_down.png", "dark": "user_interface/buttons/small/sq_down_dark.png"},
+		"small_sq_left": {"light": "user_interface/buttons/small/sq_left.png", "dark": "user_interface/buttons/small/sq_left_dark.png"},
+		"small_sq_minus": {"light": "user_interface/buttons/small/sq_minus.png", "dark": "user_interface/buttons/small/sq_minus_dark.png"},
+		"small_sq_plus": {"light": "user_interface/buttons/small/sq_plus.png", "dark": "user_interface/buttons/small/sq_plus_dark.png"},
+		"small_sq_right": {"light": "user_interface/buttons/small/sq_right.png", "dark": "user_interface/buttons/small/sq_right_dark.png"},
+		"small_sq_up": {"light": "user_interface/buttons/small/sq_up.png", "dark": "user_interface/buttons/small/sq_up_dark.png"},
+		"crusade_use_teleport": {"normal": "user_interface/crusade/use_teleport.png", "hover": "user_interface/crusade/use_teleport_hover.png"},
+		"crusade_summon": {"normal": "user_interface/crusade/summon.png", "hover": "user_interface/crusade/summon_hover.png"},
+		"crusade_set_teleport": {"normal": "user_interface/crusade/set_teleport.png", "hover": "user_interface/crusade/set_teleport_hover.png"},
+		"crusade_help": {"normal": "user_interface/crusade/help.png", "hover": "user_interface/crusade/help_hover.png"},
+		"crusade_aresden_unit_2": {
+			"normal": "user_interface/crusade/aresden_unit_2.png",
+			"hover": "user_interface/crusade/aresden_unit_2_hover.png"
+		},
+		"crusade_aresden_unit_1": {
+			"normal": "user_interface/crusade/aresden_unit_1.png",
+			"hover": "user_interface/crusade/aresden_unit_1_hover.png"
+		},
+		"crusade_unit_3": {"normal": "user_interface/crusade/unit_3.png", "hover": "user_interface/crusade/unit_3_hover.png"},
+		"crusade_elvine_unit_2": {
+			"normal": "user_interface/crusade/elvine_unit_2.png",
+			"hover": "user_interface/crusade/elvine_unit_2_hover.png"
+		},
+		"crusade_elvine_unit_1": {
+			"normal": "user_interface/crusade/elvine_unit_1.png",
+			"hover": "user_interface/crusade/elvine_unit_1_hover.png"
+		},
+		"crusade_back": {"normal": "user_interface/crusade/back.png", "hover": "user_interface/crusade/back_hover.png"},
+		"crusade_set_construct": {
+			"normal": "user_interface/crusade/set_construct.png",
+			"hover": "user_interface/crusade/set_construct_hover.png"
+		},
+		"crusade_build_1": {"normal": "user_interface/crusade/build_1.png", "hover": "user_interface/crusade/build_1_hover.png"},
+		"crusade_build_2": {"normal": "user_interface/crusade/build_2.png", "hover": "user_interface/crusade/build_2_hover.png"},
+		"crusade_build_3": {"normal": "user_interface/crusade/build_3.png", "hover": "user_interface/crusade/build_3_hover.png"},
+		"crusade_build_4": {"normal": "user_interface/crusade/build_4.png", "hover": "user_interface/crusade/build_4_hover.png"},
+		"crusade_unit_4": {"normal": "user_interface/crusade/unit_4.png", "hover": "user_interface/crusade/unit_4_hover.png"},
+		"hud_orb_peace": {"normal": "user_interface/hud/orb_peace.png", "hover": "user_interface/hud/orb_peace_hover.png"},
+		"hud_menu_character": {
+			"normal": "user_interface/hud/menu_character_normal.png",
+			"hover": "user_interface/hud/menu_character_hover.png"
+		},
+		"hud_menu_inventory": {
+			"normal": "user_interface/hud/menu_inventory_normal.png",
+			"hover": "user_interface/hud/menu_inventory_hover.png"
+		},
+		"hud_menu_magic": {"normal": "user_interface/hud/menu_magic_normal.png", "hover": "user_interface/hud/menu_magic_hover.png"},
+		"hud_menu_skill": {"normal": "user_interface/hud/menu_skill_normal.png", "hover": "user_interface/hud/menu_skill_hover.png"},
+		"hud_menu_chat_log": {"normal": "user_interface/hud/menu_chat_log_normal.png", "hover": "user_interface/hud/menu_chat_log_hover.png"},
+		"hud_menu_system": {"normal": "user_interface/hud/menu_system_normal.png", "hover": "user_interface/hud/menu_system_hover.png"},
+		"menu": {"normal": "user_interface/buttons/menu/plate.png", "blend": "add", "label": "text"}
+	}
+}

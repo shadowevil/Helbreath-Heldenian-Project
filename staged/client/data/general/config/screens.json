@@ -1,0 +1,256 @@
+{
+	"size": [1920, 1080],
+	"screens": {
+		"main_menu": {
+			"background": "user_interface/screens/backgrounds/stone.png",
+			"layers": [
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon.png",
+					"rect": [390, 102, 577, 865]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/logo.png",
+					"rect": [611, 103, 1001, 206]
+				}
+			]
+		},
+		"loading_screen": {
+			"background": "user_interface/screens/backgrounds/stone.png",
+			"layers": [
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon.png",
+					"rect": [390, 102, 577, 865]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/logo.png",
+					"rect": [611, 103, 1001, 206]
+				}
+			]
+		},
+		"create_new_account": {
+			"background": "user_interface/screens/backgrounds/stone.png",
+			"layers": [
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon.png",
+					"rect": [390, 102, 577, 865]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/logo.png",
+					"rect": [611, 103, 1001, 206]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/slab_shadow.png",
+					"rect": [962, 338, 647, 594]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/slab.png",
+					"rect": [960, 309, 639, 586]
+				}
+			]
+		},
+		"login_screen": {
+			"background": "user_interface/screens/backgrounds/login.png",
+			"layers": [
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon_shadow_near.png",
+					"rect": [390, 129, 582, 843]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon_plain.png",
+					"rect": [390, 102, 570, 831]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/logo_shadow.png",
+					"rect": [732, 203, 589, 90]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/logo_plain.png",
+					"rect": [730, 174, 581, 82]
+				}
+			]
+		},
+		"exit_screen": {
+			"background": "user_interface/screens/backgrounds/exit.png",
+			"layers": [
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon_shadow_far.png",
+					"rect": [343, 248, 610, 871]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/icon_plain.png",
+					"rect": [240, 26, 570, 831]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/logo_plain.png",
+					"rect": [655, 141, 641, 90]
+				}
+			]
+		},
+		"character_select": {
+			"background": "user_interface/screens/backgrounds/stone.png",
+			"layers": [
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/kit/shade.png",
+					"rect": [436, 50, 1048, 394],
+					"blend": "multiply"
+				},
+				{
+					"draw": "rope",
+					"rect": [430, 43, 1060, 406],
+					"scale": 0.62,
+					"open_below": false
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/kit/iron_left.png",
+					"rect": [448, 60, 289, 148]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/kit/iron_right.png",
+					"rect": [1181, 60, 290, 148]
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/kit/plaque_medium.png",
+					"rect": [708, 9, 495, 81]
+				},
+				{
+					"draw": "wood",
+					"rect": [408, 506, 1103, 491],
+					"scale": 1.08
+				},
+				{
+					"draw": "inset",
+					"rect": [501, 591, 534, 203],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [501, 807, 534, 108],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [501, 940, 534, 42],
+					"darken": 0.8
+				},
+				{
+					"draw": "text",
+					"text": "Character List",
+					"center": [956, 48],
+					"width": 264,
+					"font": "liberation_serif_bold",
+					"color": [52, 24, 10],
+					"highlight": [214, 150, 110]
+				}
+			]
+		},
+		"character_create": {
+			"background": "user_interface/screens/backgrounds/fire.png",
+			"layers": [
+				{
+					"draw": "rope",
+					"rect": [298, 33, 1325, 944],
+					"scale": 0.62,
+					"open_below": true
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/kit/plaque_long.png",
+					"rect": [636, 9, 671, 83]
+				},
+				{
+					"draw": "wood",
+					"rect": [333, 109, 666, 895],
+					"scale": 0.92
+				},
+				{
+					"draw": "picture",
+					"file": "user_interface/screens/kit/wood_portrait.png",
+					"rect": [1004, 107, 587, 489]
+				},
+				{
+					"draw": "wood",
+					"rect": [1005, 600, 584, 403],
+					"scale": 0.92
+				},
+				{
+					"draw": "inset",
+					"rect": [690, 227, 231, 41],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [691, 586, 78, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [691, 620, 78, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [691, 654, 78, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [691, 687, 78, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [691, 721, 78, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [691, 755, 78, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [1423, 409, 79, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [1423, 443, 79, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "inset",
+					"rect": [1423, 477, 79, 31],
+					"darken": 0.8
+				},
+				{
+					"draw": "text",
+					"text": "Create New Character",
+					"center": [966, 46],
+					"width": 256,
+					"font": "liberation_serif_bold",
+					"color": [52, 24, 10],
+					"highlight": [214, 150, 110]
+				}
+			]
+		}
+	}
+}

@@ -1,0 +1,467 @@
+{
+	"tool": "pak_extract",
+	"format_version": 1,
+	"source": "staged/client/sprites/items/hoe.pak",
+	"source_size": 95027,
+	"source_sha256": "49d0dd548daab30eba380c3ebaa64037c0e194a68e0fe04424e200f4f811ab68",
+	"file_header": {
+		"signature": "<Pak file header>",
+		"padding_hex": "000000"
+	},
+	"sprite_count": 24,
+	"color_key_note": "color_key_u32 is the 4 bytes after the frame table; file order is 00 R G B (color_key_rgb = R=(k>>8)&255, G=(k>>16)&255, B=(k>>24)&255, derived)",
+	"sprites": [
+		{
+			"index": 0,
+			"offset": 216,
+			"size": 6139,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5263,
+				"format": "png",
+				"width": 128,
+				"height": 80,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "000.png"
+			}
+		},
+		{
+			"index": 1,
+			"offset": 6355,
+			"size": 7546,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 6670,
+				"format": "png",
+				"width": 77,
+				"height": 116,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "001.png"
+			}
+		},
+		{
+			"index": 2,
+			"offset": 13901,
+			"size": 7059,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 6183,
+				"format": "png",
+				"width": 115,
+				"height": 104,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "002.png"
+			}
+		},
+		{
+			"index": 3,
+			"offset": 20960,
+			"size": 7235,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 6359,
+				"format": "png",
+				"width": 78,
+				"height": 105,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "003.png"
+			}
+		},
+		{
+			"index": 4,
+			"offset": 28195,
+			"size": 6325,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5449,
+				"format": "png",
+				"width": 93,
+				"height": 124,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "004.png"
+			}
+		},
+		{
+			"index": 5,
+			"offset": 34520,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "005.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 6,
+			"offset": 34698,
+			"size": 8106,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 7230,
+				"format": "png",
+				"width": 100,
+				"height": 130,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "006.png"
+			}
+		},
+		{
+			"index": 7,
+			"offset": 42804,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "007.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 8,
+			"offset": 42982,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "008.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 9,
+			"offset": 43160,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "009.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 10,
+			"offset": 43338,
+			"size": 3592,
+			"rect_count": 32,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 3100,
+				"format": "png",
+				"width": 52,
+				"height": 89,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "010.png"
+			}
+		},
+		{
+			"index": 11,
+			"offset": 46930,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "011.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 12,
+			"offset": 47108,
+			"size": 4722,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 3846,
+				"format": "png",
+				"width": 135,
+				"height": 66,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "012.png"
+			}
+		},
+		{
+			"index": 13,
+			"offset": 51830,
+			"size": 7912,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 7036,
+				"format": "png",
+				"width": 65,
+				"height": 124,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "013.png"
+			}
+		},
+		{
+			"index": 14,
+			"offset": 59742,
+			"size": 6876,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 6000,
+				"format": "png",
+				"width": 129,
+				"height": 97,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "014.png"
+			}
+		},
+		{
+			"index": 15,
+			"offset": 66618,
+			"size": 7573,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 6697,
+				"format": "png",
+				"width": 72,
+				"height": 124,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "015.png"
+			}
+		},
+		{
+			"index": 16,
+			"offset": 74191,
+			"size": 7478,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 6602,
+				"format": "png",
+				"width": 113,
+				"height": 109,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "016.png"
+			}
+		},
+		{
+			"index": 17,
+			"offset": 81669,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "017.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 18,
+			"offset": 81847,
+			"size": 8246,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 7370,
+				"format": "png",
+				"width": 99,
+				"height": 134,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "018.png"
+			}
+		},
+		{
+			"index": 19,
+			"offset": 90093,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "019.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 20,
+			"offset": 90271,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "020.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 21,
+			"offset": 90449,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "021.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		},
+		{
+			"index": 22,
+			"offset": 90627,
+			"size": 4222,
+			"rect_count": 32,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 3730,
+				"format": "png",
+				"width": 34,
+				"height": 121,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "022.png"
+			}
+		},
+		{
+			"index": 23,
+			"offset": 94849,
+			"size": 178,
+			"rect_count": 0,
+			"empty": true,
+			"tail_file": "023.tail.bin",
+			"tail_size": 74,
+			"tail_layout": "u32 colour key 00000000 + png placeholder 1x1 (unused by the client)"
+		}
+	],
+	"unknown_gaps": [],
+	"unknown_count": 0
+}

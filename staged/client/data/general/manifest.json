@@ -1,0 +1,1302 @@
+{
+	"format": 2,
+	"pack": "general",
+	"files": {
+		"config/animations.json": {
+			"size": 73189,
+			"sha256": "b15420bdc05bebf899e83e22194849bfe034890ae96bafcc99027bb1ae5bf3f4"
+		},
+		"config/buttons.json": {
+			"size": 5825,
+			"sha256": "955dce16231633a201732556b6c87e67e18a5a052e857ae6c1bffb61c0361208"
+		},
+		"config/effects.json": {
+			"size": 11415,
+			"sha256": "b6d6b5ce6b52c17ce0c735c8ba34804ff130dd8ddff9579c49d4c7cb479c995c"
+		},
+		"config/entities.json": {
+			"size": 128984,
+			"sha256": "70ed7ab88a71d01285164e5e66c249b6471d058b1bc9290310d68e7bc1e231c3"
+		},
+		"config/item_sprite_metadata.json": {
+			"size": 60120,
+			"sha256": "faf1e46af073829bbc6f3c44b473fcda560af5bb24602473e6ca951b55045144"
+		},
+		"config/map_kit.json": {
+			"size": 59415,
+			"sha256": "4d5d9ec5cf7021629265c9e7e70567cc0f904abdb28643170e653ca588e0745f"
+		},
+		"config/minimaps.json": {
+			"size": 1275,
+			"sha256": "075d1ab20f570195c3291c8e2e3140ede1bebe25dc3cd0c9b011344c2b8c4bd1"
+		},
+		"config/object_shadows.json": {
+			"size": 19733,
+			"sha256": "95515a3f32bc35e1bb83ab25a1d318dfc5c72229d06e31aedbe551c2b3252e0e"
+		},
+		"config/objects.json": {
+			"size": 155724,
+			"sha256": "a6883c5d16f6402af5357cd0a9fc77334d47dc0acc74dd62d933f8dbe9e9d276"
+		},
+		"config/panel_kit.json": {
+			"size": 17772,
+			"sha256": "d124c658b3b4b663c661008f78ce20a3094d91dd9cd1597808265973fd713372"
+		},
+		"config/rooms.json": {
+			"size": 12146,
+			"sha256": "aab282caae41699faf2bc2f0c4b93cae9762a1b0edcf47304d2704b63db7f005"
+		},
+		"config/screens.json": {
+			"size": 5515,
+			"sha256": "670b694f30a27fa5b586f93cd00137b5388ff8ba931be9917d6fe1c5ac852b33"
+		},
+		"config/tiles.json": {
+			"size": 83049,
+			"sha256": "9dbff6ea987175f6bf28bc2baf756b876b589efa73ed21c5f0f1bb9f9f9fd2de"
+		},
+		"config/user_interface.json": {
+			"size": 6699,
+			"sha256": "ffd68c234efabff49f2e0ab05bdd6b9b0e422a98c4624d15703a3ece2db0e90f"
+		},
+		"fonts/avqest.ttf": {
+			"size": 51536,
+			"sha256": "5929a5fd6c16df17069ed7cf57b6ff61bbe3c959d9ef59b30120a3845d98fee6"
+		},
+		"fonts/black_chancery_lining.ttf": {
+			"size": 53924,
+			"sha256": "9b767316b63caf09b47be851ad1bd07fdcdcf1da3a043262472c70f852a8d833"
+		},
+		"fonts/copperplate_cc_bold.otf": {
+			"size": 26816,
+			"sha256": "12fb0f10bf9e66d951438413e312bcc21b538b8c49716302b2ced1d83af98bf3"
+		},
+		"fonts/deathblow.ttf": {
+			"size": 14560,
+			"sha256": "509bd5fde3e89c34896e6ab28d4ad2332de3d9e059b0c5bd67f444a95b6683c2"
+		},
+		"fonts/liberation_serif_bold.ttf": {
+			"size": 370096,
+			"sha256": "d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce"
+		},
+		"fonts/liberation_serif_regular.ttf": {
+			"size": 393576,
+			"sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74"
+		},
+		"fonts/scratchmark.ttf": {
+			"size": 13704,
+			"sha256": "9e466a48a8dc35254204f814053780143c5ace446fa054ed6176439def87c118"
+		},
+		"fonts/wine_tahoma.ttf": {
+			"size": 143884,
+			"sha256": "90f1abad4da0ce03da5d2277ee75a9600ce812d37c90eab76e0838ffa7937e55"
+		},
+		"fonts/wine_tahoma_bold.ttf": {
+			"size": 139012,
+			"sha256": "287d63199b931de89a76ea80551df50f74dba9a9a800034f4eb584887684d272"
+		},
+		"fonts/woundcut.ttf": {
+			"size": 16476,
+			"sha256": "aa2bcb3b8a6022bccdbff0bc959c786455323756c8777e4774c9706925559f1c"
+		},
+		"localization/client.jsonl": {
+			"size": 19457,
+			"sha256": "62bbd0a7dceea5da688aa97bc74eba102585949d540a04e832197121ba1bc001"
+		},
+		"master.json": {
+			"size": 272,
+			"sha256": "1d4c068ab34a1ef21257c9406ab75cf2f6287ca1ae16f54244d21124bcf2c28b"
+		},
+		"music/abaddon.wav": {
+			"size": 2949372,
+			"sha256": "594e9a8952f785f5bc3b8a0e2715b9f2f413c833788a39f44f302aeb5a7e574e"
+		},
+		"music/aresden.wav": {
+			"size": 3228446,
+			"sha256": "e99e18c2aa3f53ed7589f2bc3c81c1b19efde13e48066fde4af4bb983aef94bf"
+		},
+		"music/carol.wav": {
+			"size": 2736480,
+			"sha256": "950131e83bdaca0c42815f0262ac7f4dbc64276a8ec0d00a118c019dd605f527"
+		},
+		"music/druncncity.wav": {
+			"size": 1204052,
+			"sha256": "87cc306a8592474e41acaeaac4f99459fbbdd2de3b2af9adde5312f5cb385909"
+		},
+		"music/dungeon.wav": {
+			"size": 3669372,
+			"sha256": "ab2abb45fbb3009768f9a2a4c5ff106576dfd2ede2bde49495de1dcafd8bbcaa"
+		},
+		"music/elvine.wav": {
+			"size": 3695250,
+			"sha256": "66612f9257a95957ad3262695d2a6e023678ad0820807715b8c5c3123103ad0f"
+		},
+		"music/maintm.wav": {
+			"size": 3159590,
+			"sha256": "731263ea97057c4d33f5dbf8f421df8c12bd0b11ee812e43da3646b1debf4c5b"
+		},
+		"music/middleland.wav": {
+			"size": 2620348,
+			"sha256": "3e23f114f828d035e69f8e509d781fb4966c0cffa3bf89182a0bd1d543066862"
+		},
+		"sounds/combat/arrow_flight.wav": {
+			"size": 7636,
+			"sha256": "922a7122be2068cad21eace27cf8a0e87a996cf59eacf17d8dba7bc8153c7150"
+		},
+		"sounds/combat/bow_shot.wav": {
+			"size": 55050,
+			"sha256": "72bf612c7dcb9bf3c23304b35b49e32a03ae84cf21390d7ecaa04810bc263358"
+		},
+		"sounds/combat/critical_release.wav": {
+			"size": 111948,
+			"sha256": "6ea57d1e5477f6b69bacac7194ae8fad20e8ef85c39dfb3a6c0d78db12df961b"
+		},
+		"sounds/combat/dash_strike.wav": {
+			"size": 14476,
+			"sha256": "ddee527a68628bb45b20a2b17c6e1bf158bf3a6bb363b812e7d808e569d0a85d"
+		},
+		"sounds/combat/hit_arrow.wav": {
+			"size": 15062,
+			"sha256": "2e66b8e8133cae064bfdee12f2037e3ae27c5aba6dcb1a2b03203626634e2dc0"
+		},
+		"sounds/combat/hit_blade.wav": {
+			"size": 28726,
+			"sha256": "6a681c469a225a512a55fe26eb3f90064276763ad0a03d0607134dff6a596c0a"
+		},
+		"sounds/combat/hit_fist.wav": {
+			"size": 10838,
+			"sha256": "12e6da0257b1785a1ced56ce8c2818eae2ac85a01ab1aed9484a77be26d14993"
+		},
+		"sounds/combat/hit_no_damage.wav": {
+			"size": 44220,
+			"sha256": "b0660f053f2408323b7d19d545c357673365704f330a3513479c935d9506bf34"
+		},
+		"sounds/combat/swing_blade.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/combat/swing_heavy.wav": {
+			"size": 41100,
+			"sha256": "cde04c726d016cff1f81d092b3d9d02f1187ae2369e3e31578876b36a937d350"
+		},
+		"sounds/combat/swing_light.wav": {
+			"size": 14674,
+			"sha256": "defa92ff292e37def48e318cd3af9b2a4a0c0e6f7ec78f1cef8fc17963a65149"
+		},
+		"sounds/creatures/beholder/attack.wav": {
+			"size": 20502,
+			"sha256": "0a167f797baac1acc438fcadc56c7822ce518d0f8e4a8cee23986688b8b6f154"
+		},
+		"sounds/creatures/beholder/death.wav": {
+			"size": 42442,
+			"sha256": "fe403907238d4727065436c5cb9501eec70c4181eac7b465dfe17c49a30ed1a7"
+		},
+		"sounds/creatures/beholder/hurt.wav": {
+			"size": 43776,
+			"sha256": "59a26bf64a0e96fc90d3a3162b2afe4ec0c8fcf5535b978c2666ad575dc66cd2"
+		},
+		"sounds/creatures/beholder/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/creatures/cannibal_plant/attack.wav": {
+			"size": 46202,
+			"sha256": "4ab584f504e893f43de05d73a63055b12fa531a3233664d2c8faa733f90c2b51"
+		},
+		"sounds/creatures/cannibal_plant/death.wav": {
+			"size": 42146,
+			"sha256": "775a978fb2d6f262ca8e9eda47639ee72da109ed1430d6de02e1d2a9c8c8f2f5"
+		},
+		"sounds/creatures/cannibal_plant/hurt.wav": {
+			"size": 47850,
+			"sha256": "dc76949dbb3ecc96773980e4b253cb47f8a486d5205e990c6309e470eb6304e4"
+		},
+		"sounds/creatures/cannibal_plant/walk.wav": {
+			"size": 40186,
+			"sha256": "b1039a3a5d6ad8692094dc55a75d82585585770cd7e8d19b14185023fd21ff85"
+		},
+		"sounds/creatures/cat/attack.wav": {
+			"size": 51944,
+			"sha256": "4a0ebf26da1c2c784f489b9f154cf92aa6f21f9b44e5ef240f14b25169cfd238"
+		},
+		"sounds/creatures/cat/death.wav": {
+			"size": 60504,
+			"sha256": "ed3e1b931bd64ab0c0a935bff9594d5ea01ae908d6bd5ef1ec55287a552e8b80"
+		},
+		"sounds/creatures/cat/hurt.wav": {
+			"size": 32344,
+			"sha256": "46765befb6f31b2ac875b56a4595845937f2468138bc35260860807f995b45ac"
+		},
+		"sounds/creatures/cat/walk.wav": {
+			"size": 12712,
+			"sha256": "66d14a1d6e7a3565f07a207cc1723734bc74b7c493578816834bb8e844063ea9"
+		},
+		"sounds/creatures/centaur/attack.wav": {
+			"size": 122960,
+			"sha256": "5fd784911a6aec2392aee449ea330b3962bcdafa17d0eea154327fb19b8f729f"
+		},
+		"sounds/creatures/centaur/death.wav": {
+			"size": 199914,
+			"sha256": "f04fa37c73b062dd9faf6cb190f616848a6fd3bf74733a375a66a6a9e6d66e94"
+		},
+		"sounds/creatures/centaur/hurt.wav": {
+			"size": 162934,
+			"sha256": "c910e36cc1bb7da53199eb26e7fc04e5c4fae1e800bff43b62114ca2337995a0"
+		},
+		"sounds/creatures/centaur/walk.wav": {
+			"size": 101750,
+			"sha256": "f83b20af6d8061915465dbd529a841473065de89be2f7778c1b00f09981cb158"
+		},
+		"sounds/creatures/claw_turtle/attack.wav": {
+			"size": 180854,
+			"sha256": "a08e10cf10e22688e2865806dff7553cef8b88b1722395d7a3c62358a71d2cbd"
+		},
+		"sounds/creatures/claw_turtle/death.wav": {
+			"size": 169338,
+			"sha256": "0ee1ea89f51b477068ecd922179e7a87481cffc689953763ee09e22b63e5a8f3"
+		},
+		"sounds/creatures/claw_turtle/hurt.wav": {
+			"size": 85622,
+			"sha256": "7fd0deaf5c1aacdac485a2b1d9e700382745396509ae3b6e528fc907e95e0476"
+		},
+		"sounds/creatures/claw_turtle/walk.wav": {
+			"size": 440438,
+			"sha256": "3bc227d80863333ef64d6d8e42c9a79de716e6b0fc7283afa623916ed93c804d"
+		},
+		"sounds/creatures/clay_golem/attack.wav": {
+			"size": 32260,
+			"sha256": "5ec80fc4411214e124cce50d20a13220f845a329a47123ddbf798162a37b8919"
+		},
+		"sounds/creatures/clay_golem/death.wav": {
+			"size": 67978,
+			"sha256": "687b6595ad06fa2b78b834a64d53c74fe87b15c5800ffd0e8f790441bfa1958e"
+		},
+		"sounds/creatures/clay_golem/hurt.wav": {
+			"size": 42442,
+			"sha256": "fe403907238d4727065436c5cb9501eec70c4181eac7b465dfe17c49a30ed1a7"
+		},
+		"sounds/creatures/clay_golem/walk.wav": {
+			"size": 64666,
+			"sha256": "83fded15aa5710128b1d8b9ef9bf4ddebec2cef4b32f00d31bb959285d4a1aab"
+		},
+		"sounds/creatures/cyclops/attack.wav": {
+			"size": 44104,
+			"sha256": "066dc4ed16eaed6173cbfd5d7936e1d83617a3849174a3477c82b011b23797fb"
+		},
+		"sounds/creatures/cyclops/death.wav": {
+			"size": 82440,
+			"sha256": "920da864ca92cae2f422d5ced0534c5a676285726e039f20055abd888abcdc6a"
+		},
+		"sounds/creatures/cyclops/hurt.wav": {
+			"size": 37866,
+			"sha256": "1c18486364f657dd867cdced225cf8357c72ddb4ab0e55542fe7acdb60cea623"
+		},
+		"sounds/creatures/cyclops/walk.wav": {
+			"size": 66548,
+			"sha256": "4a4bbe8fa80116d5afc49c8574195982b576416e67590a6ecf2198600dd50eba"
+		},
+		"sounds/creatures/dark_elf/attack.wav": {
+			"size": 55050,
+			"sha256": "72bf612c7dcb9bf3c23304b35b49e32a03ae84cf21390d7ecaa04810bc263358"
+		},
+		"sounds/creatures/dark_elf/death.wav": {
+			"size": 74358,
+			"sha256": "bf851ec651ba4fa4a6c2d3e0bb45d91dc430c49925a5a2b45d95ddc78357e66d"
+		},
+		"sounds/creatures/dark_elf/hurt.wav": {
+			"size": 13046,
+			"sha256": "1f7650696adf4bdc7fdcfc4c53816715033d31b6dcee9160f570d07dcce5d2fe"
+		},
+		"sounds/creatures/dark_elf/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/creatures/demon/attack.wav": {
+			"size": 64116,
+			"sha256": "978722c2805c94df89f7775a48bfec1969a2366710a41787a7a7196526e78437"
+		},
+		"sounds/creatures/demon/death.wav": {
+			"size": 65654,
+			"sha256": "df23d49424114aeb7c2c73d53c73b62e6f2b5f00aca580ef94e144abda73462e"
+		},
+		"sounds/creatures/demon/hurt.wav": {
+			"size": 72638,
+			"sha256": "fd0c24218e27dc891927889c27acecd2771f791fc77ad716cbb34a1721e296d9"
+		},
+		"sounds/creatures/demon/walk.wav": {
+			"size": 73588,
+			"sha256": "91e3d63e88e6dbc8864e4e06646ea761e784c5f1587962de303297362174ceaa"
+		},
+		"sounds/creatures/dire_boar/attack.wav": {
+			"size": 43580,
+			"sha256": "bbf3396627b0684ade2f7506cdb67b48dc03b53e9d6ede902b987e27baa4ad36"
+		},
+		"sounds/creatures/dire_boar/death.wav": {
+			"size": 68568,
+			"sha256": "649ec6db4ef817d51d8a1a7cba5d20496384b3768664762c7e1705a3bcf6cecc"
+		},
+		"sounds/creatures/dire_boar/hurt.wav": {
+			"size": 30066,
+			"sha256": "044b688e4f3fbce25425da7ee8c33763eb0bfd66f2d94e203fb3f16939b4d4a3"
+		},
+		"sounds/creatures/dire_boar/walk.wav": {
+			"size": 43832,
+			"sha256": "9cb133b5bf93a270f6931cce819993537c653ce9a16416cb9fb322e40b4290c8"
+		},
+		"sounds/creatures/dragon/attack.wav": {
+			"size": 162002,
+			"sha256": "1b0955092f1dddf820564bab26f158a3aabd706fcaf5f50fcb50a1227a26d1d1"
+		},
+		"sounds/creatures/dragon/death.wav": {
+			"size": 199914,
+			"sha256": "f04fa37c73b062dd9faf6cb190f616848a6fd3bf74733a375a66a6a9e6d66e94"
+		},
+		"sounds/creatures/dragon/hurt.wav": {
+			"size": 162426,
+			"sha256": "730186a50b242547662e4c53950ce2af311a353a49cc655b7f3ea032a23fbe87"
+		},
+		"sounds/creatures/dragon/walk.wav": {
+			"size": 348278,
+			"sha256": "1ad8e16511817b64619f76073a397f821ae165aafe208f65e4fd0aa1563a6ad1"
+		},
+		"sounds/creatures/ettin/attack.wav": {
+			"size": 46124,
+			"sha256": "c1de0ab51658a0be8f6dd4a3bb55f55d094e5b557be53411d7c6c78b2bfb89d1"
+		},
+		"sounds/creatures/ettin/death.wav": {
+			"size": 68568,
+			"sha256": "649ec6db4ef817d51d8a1a7cba5d20496384b3768664762c7e1705a3bcf6cecc"
+		},
+		"sounds/creatures/ettin/hurt.wav": {
+			"size": 48570,
+			"sha256": "b921e6b9c54840c46c36330be55adcf236769ae040db2e89789fadaa79e74c83"
+		},
+		"sounds/creatures/ettin/walk.wav": {
+			"size": 44152,
+			"sha256": "3c8f70809ddcc4548731cfefb26bd1bc3c930cb5057947b14c0947ef83dea383"
+		},
+		"sounds/creatures/fire_wyvern/attack.wav": {
+			"size": 325676,
+			"sha256": "9124223d5b48bf9570201fcf0341674d5ddafc907964148abc5988c0c06ab124"
+		},
+		"sounds/creatures/fire_wyvern/death.wav": {
+			"size": 229494,
+			"sha256": "a8af3a62a004130dfeabeccd11c134151f3e9c7db4d725bc454b269042bd7140"
+		},
+		"sounds/creatures/fire_wyvern/walk.wav": {
+			"size": 498806,
+			"sha256": "c02024d84ab59684b0675940b5c55b9919d33bccb414da229745556c837e48cd"
+		},
+		"sounds/creatures/frost/attack.wav": {
+			"size": 7636,
+			"sha256": "922a7122be2068cad21eace27cf8a0e87a996cf59eacf17d8dba7bc8153c7150"
+		},
+		"sounds/creatures/frost/hurt.wav": {
+			"size": 13046,
+			"sha256": "1f7650696adf4bdc7fdcfc4c53816715033d31b6dcee9160f570d07dcce5d2fe"
+		},
+		"sounds/creatures/frost/walk.wav": {
+			"size": 36722,
+			"sha256": "50c722787d079a4c88c19477a51eedc1f521cf3a6961bce0c10d7cf058f082b7"
+		},
+		"sounds/creatures/gargoyle/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/creatures/gargoyle/death.wav": {
+			"size": 82440,
+			"sha256": "920da864ca92cae2f422d5ced0534c5a676285726e039f20055abd888abcdc6a"
+		},
+		"sounds/creatures/gargoyle/hurt.wav": {
+			"size": 37866,
+			"sha256": "1c18486364f657dd867cdced225cf8357c72ddb4ab0e55542fe7acdb60cea623"
+		},
+		"sounds/creatures/gargoyle/walk.wav": {
+			"size": 64666,
+			"sha256": "83fded15aa5710128b1d8b9ef9bf4ddebec2cef4b32f00d31bb959285d4a1aab"
+		},
+		"sounds/creatures/giant_ant/attack.wav": {
+			"size": 44934,
+			"sha256": "91b105abec9b2542e833ea443d1267719eb1741996bff7ef9963787cda4c7f7a"
+		},
+		"sounds/creatures/giant_ant/death.wav": {
+			"size": 35980,
+			"sha256": "73b402cff5318dd441dd81c3e7dd48203c8aee00cb38dccecca56ecf588ec18b"
+		},
+		"sounds/creatures/giant_ant/hurt.wav": {
+			"size": 31620,
+			"sha256": "d77430a81b65ff207095659b4bf540330811b11e3c3e79ea1fa657290e117ffa"
+		},
+		"sounds/creatures/giant_ant/walk.wav": {
+			"size": 37956,
+			"sha256": "b2ac2a3b87915b99e1d2fd9d4780527bd2a277d1f3d621fc0266d86c0bb9ac72"
+		},
+		"sounds/creatures/giant_crayfish/attack.wav": {
+			"size": 27088,
+			"sha256": "7195a95e309f8dda6f3af116d4230b2a37610dd014949d19fcabc770f1b1f6ca"
+		},
+		"sounds/creatures/giant_crayfish/death.wav": {
+			"size": 42146,
+			"sha256": "775a978fb2d6f262ca8e9eda47639ee72da109ed1430d6de02e1d2a9c8c8f2f5"
+		},
+		"sounds/creatures/giant_crayfish/hurt.wav": {
+			"size": 24104,
+			"sha256": "a9bf1e97db28fd47ceb70365e1ce5119c44206456f698d93dfc0d6508552d6c0"
+		},
+		"sounds/creatures/giant_crayfish/walk.wav": {
+			"size": 43832,
+			"sha256": "9cb133b5bf93a270f6931cce819993537c653ce9a16416cb9fb322e40b4290c8"
+		},
+		"sounds/creatures/giant_frog/attack.wav": {
+			"size": 20074,
+			"sha256": "919c9542596f8739d14c421b52cc7fce0cf8209b583aeb38c639727ccaa42c10"
+		},
+		"sounds/creatures/giant_frog/death.wav": {
+			"size": 56530,
+			"sha256": "809a0a770b72c7810344c4fadf1c5910134c4b4937c03b659fea8e491b790650"
+		},
+		"sounds/creatures/giant_frog/hurt.wav": {
+			"size": 31810,
+			"sha256": "0144fedae420858e414381deee4664d32228ddf7055098d237ad60d97cc0cfc0"
+		},
+		"sounds/creatures/giant_frog/walk.wav": {
+			"size": 44026,
+			"sha256": "4351506a1856404d6398110f040072f3bf8ab6ebf5e5fbaf611516999fb0c215"
+		},
+		"sounds/creatures/giant_lizard/attack.wav": {
+			"size": 71798,
+			"sha256": "d66aac65dbe0f1c524355943a474619f1404a69709ac7f4841e3092ef215f790"
+		},
+		"sounds/creatures/giant_lizard/death.wav": {
+			"size": 189258,
+			"sha256": "c8a9f104c3825f4794e2b7c50bf100602fd67cf1e7c5da4d315ac45af7fda235"
+		},
+		"sounds/creatures/giant_lizard/hurt.wav": {
+			"size": 59002,
+			"sha256": "d94f185b66279bc0599d18ff83eeb329122e8885d7d2f39e050c694db80dbf63"
+		},
+		"sounds/creatures/giant_lizard/walk.wav": {
+			"size": 192630,
+			"sha256": "fb55122c3bff0ca858514a3961db5380f3c83b9d79fcb0cb564ce0e76cd51e40"
+		},
+		"sounds/creatures/giant_scorpion/attack.wav": {
+			"size": 34804,
+			"sha256": "3e81f65ed3e035d145cae2a983fe4e1fda3d53a1c8159a6a3f0967dbc18a3de3"
+		},
+		"sounds/creatures/giant_scorpion/death.wav": {
+			"size": 44452,
+			"sha256": "86ad75301305051c8c212cb337adcb5ea860e22ae94e955e225368c4c767cf7e"
+		},
+		"sounds/creatures/giant_scorpion/hurt.wav": {
+			"size": 34180,
+			"sha256": "b851b3dfea331402921fde7b2a2f27c59cf6f7f58ec0ee043a9fd00e97e6434c"
+		},
+		"sounds/creatures/giant_scorpion/walk.wav": {
+			"size": 36332,
+			"sha256": "d57f632731b2cd4a5311caf75eb45b98e6956382dd4f1f529755dd6a988d274d"
+		},
+		"sounds/creatures/giant_tree/attack.wav": {
+			"size": 188534,
+			"sha256": "354f775e5c700eddf75a875d23f056f7f791b50ebb5e14d5b1c5cb69b38fa7ae"
+		},
+		"sounds/creatures/giant_tree/death.wav": {
+			"size": 187510,
+			"sha256": "b12e0e627dd1101ceec7c30e0e1c62a2ae4ca95c0db62289bca089b5ac010c1a"
+		},
+		"sounds/creatures/giant_tree/hurt.wav": {
+			"size": 133750,
+			"sha256": "d418c3d3b7ac5aa8fee4e042a2a3c8d96eb2c3cd112fbb571474f4e7091cbc6a"
+		},
+		"sounds/creatures/giant_tree/walk.wav": {
+			"size": 215158,
+			"sha256": "12c76f6b1adbe9d79918da159295f9c921997a2cec1062a0ba49ca13a5627314"
+		},
+		"sounds/creatures/hellclaw/attack.wav": {
+			"size": 44104,
+			"sha256": "066dc4ed16eaed6173cbfd5d7936e1d83617a3849174a3477c82b011b23797fb"
+		},
+		"sounds/creatures/hellclaw/death.wav": {
+			"size": 82440,
+			"sha256": "920da864ca92cae2f422d5ced0534c5a676285726e039f20055abd888abcdc6a"
+		},
+		"sounds/creatures/hellclaw/hurt.wav": {
+			"size": 37866,
+			"sha256": "1c18486364f657dd867cdced225cf8357c72ddb4ab0e55542fe7acdb60cea623"
+		},
+		"sounds/creatures/hellclaw/walk.wav": {
+			"size": 66548,
+			"sha256": "4a4bbe8fa80116d5afc49c8574195982b576416e67590a6ecf2198600dd50eba"
+		},
+		"sounds/creatures/hellhound/attack.wav": {
+			"size": 44220,
+			"sha256": "520f213deae438b42cc009eb364dfd90f77d2753d30b18015f80a7cfd99def24"
+		},
+		"sounds/creatures/hellhound/death.wav": {
+			"size": 66188,
+			"sha256": "efdfb290e9516b2d209ae6f221d01fa08b81fd5ff038f1dd5a24d96740bba87b"
+		},
+		"sounds/creatures/hellhound/hurt.wav": {
+			"size": 30520,
+			"sha256": "1d4b5cf3458ef89ce7ee7db3be9a6571e299125d567d34efd83b1ec4f44ec4dc"
+		},
+		"sounds/creatures/hellhound/walk.wav": {
+			"size": 68220,
+			"sha256": "76d0fab9ca6766bd442e0f451697a932961652db611c608fff6a5c6b043f7272"
+		},
+		"sounds/creatures/ice_golem/attack.wav": {
+			"size": 55540,
+			"sha256": "1613c5b2842f79ad2cbb24ca0db7058d039e48ac06804d46dcb85da821d32529"
+		},
+		"sounds/creatures/ice_golem/death.wav": {
+			"size": 50620,
+			"sha256": "42c667339fbe4fcb9b8517dd104fd15492b6c8b4bdede01c3fd7474d5f8d0ad4"
+		},
+		"sounds/creatures/ice_golem/hurt.wav": {
+			"size": 39348,
+			"sha256": "5af915b97291ab1e7bdaade04364125b311aa030c6996aff772561414266ab2c"
+		},
+		"sounds/creatures/ice_golem/walk.wav": {
+			"size": 67468,
+			"sha256": "73338e9b7e277ad5ab160d797eeafa76cf84d2bcee660a8987bfa595bc977b37"
+		},
+		"sounds/creatures/liche/attack.wav": {
+			"size": 180868,
+			"sha256": "9ab6d6d1334139c64ddb0df459325a88efd42dc7e46e65e54ecaadfa820c9b87"
+		},
+		"sounds/creatures/liche/death.wav": {
+			"size": 53804,
+			"sha256": "526ba269a5d4740d1c866d734f0f073d35d87d15f9eab7de99bc66405bdce247"
+		},
+		"sounds/creatures/liche/hurt.wav": {
+			"size": 28388,
+			"sha256": "baf55d65cf38ded1d5aafee83e1b49f3b3c49720298d318e6045073ee428d419"
+		},
+		"sounds/creatures/liche/walk.wav": {
+			"size": 101300,
+			"sha256": "ce655b11d0d65096de93cecbb58e1a913ffc9493ba3ae2a4adf110d39288a939"
+		},
+		"sounds/creatures/master_mage_orc/attack.wav": {
+			"size": 30066,
+			"sha256": "044b688e4f3fbce25425da7ee8c33763eb0bfd66f2d94e203fb3f16939b4d4a3"
+		},
+		"sounds/creatures/master_mage_orc/death.wav": {
+			"size": 75978,
+			"sha256": "453d2b26c27b035384a63ebfbf931563e96ef71be41e4b3e7e7f8a29abfa0b7b"
+		},
+		"sounds/creatures/master_mage_orc/hurt.wav": {
+			"size": 22984,
+			"sha256": "287cc2dce38b7fc1dbabc4e149a64213f98a9b78ed6a9a007e364c05b7658bcb"
+		},
+		"sounds/creatures/master_mage_orc/walk.wav": {
+			"size": 44152,
+			"sha256": "3c8f70809ddcc4548731cfefb26bd1bc3c930cb5057947b14c0947ef83dea383"
+		},
+		"sounds/creatures/minotaur/death.wav": {
+			"size": 106540,
+			"sha256": "e195b8111e9a84080a7a549ed5e58843d753811e4ee71c654ad0c1e70fac1505"
+		},
+		"sounds/creatures/minotaur/hurt.wav": {
+			"size": 60460,
+			"sha256": "b32a69e70d9a78303b48ad0292673c700ab04b408cd19e455a5664effa298db2"
+		},
+		"sounds/creatures/minotaur/walk.wav": {
+			"size": 61044,
+			"sha256": "63f02f4fc9554b772790f95407d80d40ca1f6da572c542834936804c3961362f"
+		},
+		"sounds/creatures/mountain_giant/attack.wav": {
+			"size": 63494,
+			"sha256": "ee9b1351493b8a8e5c19fcfc7fd4fa66dcac4f6591815f81b9e8de2ec18b4cb9"
+		},
+		"sounds/creatures/mountain_giant/death.wav": {
+			"size": 75978,
+			"sha256": "453d2b26c27b035384a63ebfbf931563e96ef71be41e4b3e7e7f8a29abfa0b7b"
+		},
+		"sounds/creatures/mountain_giant/hurt.wav": {
+			"size": 22984,
+			"sha256": "287cc2dce38b7fc1dbabc4e149a64213f98a9b78ed6a9a007e364c05b7658bcb"
+		},
+		"sounds/creatures/mountain_giant/walk.wav": {
+			"size": 43832,
+			"sha256": "9cb133b5bf93a270f6931cce819993537c653ce9a16416cb9fb322e40b4290c8"
+		},
+		"sounds/creatures/nizie/attack.wav": {
+			"size": 82342,
+			"sha256": "7957abda91d5047d7d0443f7f03226a7ab4c2d206770268816f8e8714356b7e8"
+		},
+		"sounds/creatures/nizie/death.wav": {
+			"size": 126106,
+			"sha256": "46dec8aa51723ed61affbfa03a8e7a68c2fbd5c6a227712c4a664b3c19af7ccc"
+		},
+		"sounds/creatures/nizie/hurt.wav": {
+			"size": 46618,
+			"sha256": "8a4f13805e637c7630270ed3995b737e794a76110a71ed3eb5c5bdcdbae663a4"
+		},
+		"sounds/creatures/nizie/walk.wav": {
+			"size": 196066,
+			"sha256": "2a6224d3a334fe3f5137c39746c6d280884c9c6a173c758c305a27c2f2e134ab"
+		},
+		"sounds/creatures/ogre/attack.wav": {
+			"size": 34974,
+			"sha256": "52f6a27ffff371adba86eec9728c4d143e17d1827423aee5ec4b65eb9e535219"
+		},
+		"sounds/creatures/ogre/death.wav": {
+			"size": 81762,
+			"sha256": "fa4c6cfa7e4436f473e0d90113dd18c18fc319a725ffed627c55cbe1eafd8120"
+		},
+		"sounds/creatures/ogre/hurt.wav": {
+			"size": 21582,
+			"sha256": "1236427edcd37d8f89510b0cf7c7b6e84874b9aed4afade3afcdaaed2bdd959e"
+		},
+		"sounds/creatures/ogre/walk.wav": {
+			"size": 62670,
+			"sha256": "4d758a8a79c6c2711e17ba072fd54d6edc85e8caa9609810fca9a65f5b1a7dff"
+		},
+		"sounds/creatures/orc_mage/attack.wav": {
+			"size": 33376,
+			"sha256": "c8e16bcdf22d0970c4255546f0bee1d280c5d19ca78cf36b9b3d551241f399d4"
+		},
+		"sounds/creatures/orc_mage/death.wav": {
+			"size": 39092,
+			"sha256": "850b6a6c2e945c6b8fc32ae76d5ba70bd5a737ed5bd0bc1de81cdda03df3ee48"
+		},
+		"sounds/creatures/orc_mage/hurt.wav": {
+			"size": 42678,
+			"sha256": "3273df91ae51daca93354729a63f070016bd923b79daa9befdb090888d1ecdf7"
+		},
+		"sounds/creatures/orc_mage/walk.wav": {
+			"size": 48012,
+			"sha256": "74d225d69c73e0dc34051dcc631d0ae8254a289409f378ca9b75a91e2aac2918"
+		},
+		"sounds/creatures/rabbit/attack.wav": {
+			"size": 61394,
+			"sha256": "132ad46b79907e1f1aa9b1aca5267fb587b87f57c13b1baa2e0c0f63512c357c"
+		},
+		"sounds/creatures/rabbit/death.wav": {
+			"size": 85826,
+			"sha256": "a6411601c9d6dc8d9d5dde4e1689d05a9a38eb86617d4fbbcee2f981b7caaf1c"
+		},
+		"sounds/creatures/rabbit/hurt.wav": {
+			"size": 22824,
+			"sha256": "464a28d3e45b1f8a267348eba4488d0c49140723597488331a5536ca220095c0"
+		},
+		"sounds/creatures/rabbit/walk.wav": {
+			"size": 29864,
+			"sha256": "6960f2bd2d4e9790691d5a0ca292911da811c2ebafe677008e324bae411f6569"
+		},
+		"sounds/creatures/rudolph/attack.wav": {
+			"size": 32260,
+			"sha256": "5ec80fc4411214e124cce50d20a13220f845a329a47123ddbf798162a37b8919"
+		},
+		"sounds/creatures/rudolph/death.wav": {
+			"size": 41514,
+			"sha256": "7873f179d09313b4a0a14f96356a1340d5777c2cbc99e50708c295ecae9ea1d0"
+		},
+		"sounds/creatures/rudolph/hurt.wav": {
+			"size": 30848,
+			"sha256": "f91ccf76e1ac6589791ac83dcacf06acde317096f8832b9cc179830b229a25b6"
+		},
+		"sounds/creatures/rudolph/walk.wav": {
+			"size": 14476,
+			"sha256": "ddee527a68628bb45b20a2b17c6e1bf158bf3a6bb363b812e7d808e569d0a85d"
+		},
+		"sounds/creatures/skeleton/attack.wav": {
+			"size": 11554,
+			"sha256": "ca270b1752243c7037110760016863c1c0020e796abe7bc425e1b37efc6173b5"
+		},
+		"sounds/creatures/skeleton/death.wav": {
+			"size": 66340,
+			"sha256": "3eeab99ccfdc5295f7bfa35e0f132c7ac56fc4949b8b6818bcc623119570a619"
+		},
+		"sounds/creatures/skeleton/hurt.wav": {
+			"size": 23478,
+			"sha256": "394f05f4fea5ecb1ccbf564c8fd767b62299fb289fd8bc600eebc43ffcc89930"
+		},
+		"sounds/creatures/skeleton/walk.wav": {
+			"size": 48630,
+			"sha256": "6f7afd2aa91aed592124db24e7ffbf1532ee70cd00d8e8148405d40aa1a1a59b"
+		},
+		"sounds/creatures/slime/attack.wav": {
+			"size": 27628,
+			"sha256": "035e21370ad9954eef0d5b7b63b8886601a543f27827fc01fe775c932bc118f9"
+		},
+		"sounds/creatures/slime/death.wav": {
+			"size": 66302,
+			"sha256": "e672ac9a8fe2a1ee9bbdaf00433eca270bc8947804631eb8c0670239c8e35be7"
+		},
+		"sounds/creatures/slime/hurt.wav": {
+			"size": 43776,
+			"sha256": "59a26bf64a0e96fc90d3a3162b2afe4ec0c8fcf5535b978c2666ad575dc66cd2"
+		},
+		"sounds/creatures/slime/walk.wav": {
+			"size": 44242,
+			"sha256": "925b7676998a17c1204e1db69c3295d2c8c12653175c765d2390fabcc83b3c50"
+		},
+		"sounds/creatures/snake/attack.wav": {
+			"size": 21634,
+			"sha256": "a2cd82fd1cfab14214e62a1b91b4e0fb81ffd16093190b625aa973e0b8cb1c7e"
+		},
+		"sounds/creatures/snake/death.wav": {
+			"size": 35360,
+			"sha256": "6ab93293e02793eb488c795666b84cc9aabaaf0437d8d28ef8c5966796cafd74"
+		},
+		"sounds/creatures/snake/hurt.wav": {
+			"size": 26520,
+			"sha256": "d16f5db52824666a63a3f6b26ad9d4f660b089340ae09b51e004aa44cc44219f"
+		},
+		"sounds/creatures/snake/walk.wav": {
+			"size": 36722,
+			"sha256": "50c722787d079a4c88c19477a51eedc1f521cf3a6961bce0c10d7cf058f082b7"
+		},
+		"sounds/creatures/stalker/attack.wav": {
+			"size": 33376,
+			"sha256": "c8e16bcdf22d0970c4255546f0bee1d280c5d19ca78cf36b9b3d551241f399d4"
+		},
+		"sounds/creatures/stalker/death.wav": {
+			"size": 39092,
+			"sha256": "850b6a6c2e945c6b8fc32ae76d5ba70bd5a737ed5bd0bc1de81cdda03df3ee48"
+		},
+		"sounds/creatures/stalker/hurt.wav": {
+			"size": 42678,
+			"sha256": "3273df91ae51daca93354729a63f070016bd923b79daa9befdb090888d1ecdf7"
+		},
+		"sounds/creatures/stalker/walk.wav": {
+			"size": 48012,
+			"sha256": "74d225d69c73e0dc34051dcc631d0ae8254a289409f378ca9b75a91e2aac2918"
+		},
+		"sounds/creatures/stone_golem/attack.wav": {
+			"size": 55540,
+			"sha256": "1613c5b2842f79ad2cbb24ca0db7058d039e48ac06804d46dcb85da821d32529"
+		},
+		"sounds/creatures/stone_golem/death.wav": {
+			"size": 50620,
+			"sha256": "42c667339fbe4fcb9b8517dd104fd15492b6c8b4bdede01c3fd7474d5f8d0ad4"
+		},
+		"sounds/creatures/stone_golem/hurt.wav": {
+			"size": 39348,
+			"sha256": "5af915b97291ab1e7bdaade04364125b311aa030c6996aff772561414266ab2c"
+		},
+		"sounds/creatures/stone_golem/walk.wav": {
+			"size": 67468,
+			"sha256": "73338e9b7e277ad5ab160d797eeafa76cf84d2bcee660a8987bfa595bc977b37"
+		},
+		"sounds/creatures/tentacle/attack.wav": {
+			"size": 156278,
+			"sha256": "4348b9321b04bd0ff3f7dce7c6326fc2a007731923f13126945dd2786f43c056"
+		},
+		"sounds/creatures/tentacle/death.wav": {
+			"size": 108406,
+			"sha256": "69b755632c89031fcf94b38b25c978fe85332d96e16addc8c63eca5216040440"
+		},
+		"sounds/creatures/tentacle/hurt.wav": {
+			"size": 139382,
+			"sha256": "748706c44ff2f7f00a60d681d41c60da66248235c8d36f690fb3e2e55e7d7b3d"
+		},
+		"sounds/creatures/tentacle/walk.wav": {
+			"size": 76534,
+			"sha256": "82f676f03a2e205a57f02963cd2e6a8cd9f3fdc069a910e792489a745385e964"
+		},
+		"sounds/creatures/tiger_worm/attack.wav": {
+			"size": 14674,
+			"sha256": "defa92ff292e37def48e318cd3af9b2a4a0c0e6f7ec78f1cef8fc17963a65149"
+		},
+		"sounds/creatures/tiger_worm/death.wav": {
+			"size": 53804,
+			"sha256": "526ba269a5d4740d1c866d734f0f073d35d87d15f9eab7de99bc66405bdce247"
+		},
+		"sounds/creatures/tiger_worm/walk.wav": {
+			"size": 44242,
+			"sha256": "925b7676998a17c1204e1db69c3295d2c8c12653175c765d2390fabcc83b3c50"
+		},
+		"sounds/creatures/training_dummy/death.wav": {
+			"size": 66302,
+			"sha256": "e672ac9a8fe2a1ee9bbdaf00433eca270bc8947804631eb8c0670239c8e35be7"
+		},
+		"sounds/creatures/training_dummy/hurt.wav": {
+			"size": 27628,
+			"sha256": "035e21370ad9954eef0d5b7b63b8886601a543f27827fc01fe775c932bc118f9"
+		},
+		"sounds/creatures/troll/attack.wav": {
+			"size": 44498,
+			"sha256": "93e4abf14a2daea70927a2440754649c604b618dae4e49e89281b3806f27d9d7"
+		},
+		"sounds/creatures/troll/death.wav": {
+			"size": 40054,
+			"sha256": "2a76907310dc3f9c2c8886ee8119857f23faaeb8c88e7f90f4ff64b1e90461b0"
+		},
+		"sounds/creatures/troll/hurt.wav": {
+			"size": 18382,
+			"sha256": "d9656d09230ab6ce9c700c34b231ef4024c4e1f05ade96100f7d5d97c15a38eb"
+		},
+		"sounds/creatures/troll/walk.wav": {
+			"size": 61044,
+			"sha256": "63f02f4fc9554b772790f95407d80d40ca1f6da572c542834936804c3961362f"
+		},
+		"sounds/creatures/unicorn/attack.wav": {
+			"size": 59050,
+			"sha256": "c002e144be01c4e7e34f009c191248dfecc4be2e4c151e4086cb1659d771ee80"
+		},
+		"sounds/creatures/unicorn/death.wav": {
+			"size": 82548,
+			"sha256": "fb2d5494284a838b08698c09e25df17de811bd78a8f0a6e3106f194c221e55cc"
+		},
+		"sounds/creatures/unicorn/hurt.wav": {
+			"size": 41514,
+			"sha256": "7873f179d09313b4a0a14f96356a1340d5777c2cbc99e50708c295ecae9ea1d0"
+		},
+		"sounds/creatures/unicorn/walk.wav": {
+			"size": 53366,
+			"sha256": "c32bb94a1f676bd362e5d8d2ea7e62682ab57d3689733e46448ae69aa6ac13fb"
+		},
+		"sounds/creatures/werewolf/attack.wav": {
+			"size": 43580,
+			"sha256": "bbf3396627b0684ade2f7506cdb67b48dc03b53e9d6ede902b987e27baa4ad36"
+		},
+		"sounds/creatures/werewolf/death.wav": {
+			"size": 103694,
+			"sha256": "b60cc5c6a90e00687747fc17f9964e293006e792f57ac2e2859630ec6ace552f"
+		},
+		"sounds/creatures/werewolf/hurt.wav": {
+			"size": 30848,
+			"sha256": "f91ccf76e1ac6589791ac83dcacf06acde317096f8832b9cc179830b229a25b6"
+		},
+		"sounds/creatures/werewolf/walk.wav": {
+			"size": 29626,
+			"sha256": "d39eecdea5535132d5b45b16abdb96726163b464766c351abe63730e6aefddf3"
+		},
+		"sounds/creatures/wyvern/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/creatures/wyvern/death.wav": {
+			"size": 87924,
+			"sha256": "b45ca13767b8c381b3812556c1d3a9f313e9438aded36647841a75ceb7ee6bf1"
+		},
+		"sounds/creatures/wyvern/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/creatures/zombie/attack.wav": {
+			"size": 47276,
+			"sha256": "64d4a79d0ac1910717a675ee2b44cb6458e800b4d8ac90cd549fb3ec3e682aa8"
+		},
+		"sounds/creatures/zombie/death.wav": {
+			"size": 87340,
+			"sha256": "a512336c73b86d031f7c41a65590972e1459ada761425f129c38c14b80b4447e"
+		},
+		"sounds/creatures/zombie/hurt.wav": {
+			"size": 71212,
+			"sha256": "fc6ec3f88a8ce30e23462ce88ec7d720cece969b9632a5d2ca8f3822a58d9179"
+		},
+		"sounds/creatures/zombie/walk.wav": {
+			"size": 65472,
+			"sha256": "43b03a4ac34731ef9d96b86187167251454ab83e71fa174588e9d6db2be6ebc3"
+		},
+		"sounds/crusade/battle_golem/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/crusade/battle_golem/death.wav": {
+			"size": 50620,
+			"sha256": "42c667339fbe4fcb9b8517dd104fd15492b6c8b4bdede01c3fd7474d5f8d0ad4"
+		},
+		"sounds/crusade/battle_golem/walk.wav": {
+			"size": 67468,
+			"sha256": "73338e9b7e277ad5ab160d797eeafa76cf84d2bcee660a8987bfa595bc977b37"
+		},
+		"sounds/crusade/catapult/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/crusade/catapult/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/crusade/gods_hand_knight/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/crusade/gods_hand_knight/death.wav": {
+			"size": 67680,
+			"sha256": "5eed2e1dd99cdc79820e5308a9c679cb2bc2702f0324d0d675c1ef27cec749a1"
+		},
+		"sounds/crusade/gods_hand_knight/hurt.wav": {
+			"size": 16322,
+			"sha256": "1c56e6c055eab45d4c604bd0be249e7aede5284d678b402571282cd730c07260"
+		},
+		"sounds/crusade/gods_hand_knight/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/crusade/gods_hand_knight_mounted/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/crusade/gods_hand_knight_mounted/death.wav": {
+			"size": 67680,
+			"sha256": "5eed2e1dd99cdc79820e5308a9c679cb2bc2702f0324d0d675c1ef27cec749a1"
+		},
+		"sounds/crusade/gods_hand_knight_mounted/hurt.wav": {
+			"size": 16322,
+			"sha256": "1c56e6c055eab45d4c604bd0be249e7aede5284d678b402571282cd730c07260"
+		},
+		"sounds/crusade/gods_hand_knight_mounted/walk.wav": {
+			"size": 53366,
+			"sha256": "c32bb94a1f676bd362e5d8d2ea7e62682ab57d3689733e46448ae69aa6ac13fb"
+		},
+		"sounds/crusade/light_war_beetle/attack.wav": {
+			"size": 44934,
+			"sha256": "91b105abec9b2542e833ea443d1267719eb1741996bff7ef9963787cda4c7f7a"
+		},
+		"sounds/crusade/light_war_beetle/death.wav": {
+			"size": 35980,
+			"sha256": "73b402cff5318dd441dd81c3e7dd48203c8aee00cb38dccecca56ecf588ec18b"
+		},
+		"sounds/crusade/light_war_beetle/hurt.wav": {
+			"size": 31620,
+			"sha256": "d77430a81b65ff207095659b4bf540330811b11e3c3e79ea1fa657290e117ffa"
+		},
+		"sounds/crusade/light_war_beetle/walk.wav": {
+			"size": 37956,
+			"sha256": "b2ac2a3b87915b99e1d2fd9d4780527bd2a277d1f3d621fc0266d86c0bb9ac72"
+		},
+		"sounds/crusade/temple_knight/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/crusade/temple_knight/death.wav": {
+			"size": 67680,
+			"sha256": "5eed2e1dd99cdc79820e5308a9c679cb2bc2702f0324d0d675c1ef27cec749a1"
+		},
+		"sounds/crusade/temple_knight/hurt.wav": {
+			"size": 16322,
+			"sha256": "1c56e6c055eab45d4c604bd0be249e7aede5284d678b402571282cd730c07260"
+		},
+		"sounds/crusade/temple_knight/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/heldenian/ancient_giant_cannon/attack.wav": {
+			"size": 73224,
+			"sha256": "784d1ae3924c24ee02ec3225603256716c03e7af9295795f6e96bed9b022504b"
+		},
+		"sounds/heldenian/ancient_giant_cannon/death.wav": {
+			"size": 86960,
+			"sha256": "a79b169c73e41f14135d324c2d6b7606a4a6a678e70824c608516011f64ce0be"
+		},
+		"sounds/heldenian/ancient_giant_cannon/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/heldenian/ancient_temple_knight/attack.wav": {
+			"size": 65476,
+			"sha256": "3404d74b47559a3f03ddf09eacf15f74b428822e760425bc65d5e05be958213e"
+		},
+		"sounds/heldenian/ancient_temple_knight/death.wav": {
+			"size": 117206,
+			"sha256": "f1855c02562f1be15dea9960f130449e9a89a84688cfadd9eaf682181460d649"
+		},
+		"sounds/heldenian/ancient_temple_knight/hurt.wav": {
+			"size": 54550,
+			"sha256": "8d9ff93454a2561abc2e32c324bf211108f13c4c4a9bf3ca30859c064a148d18"
+		},
+		"sounds/heldenian/ancient_temple_knight/walk.wav": {
+			"size": 18126,
+			"sha256": "c017035e8fa0d478e1912fab901d2fb5c8078fa1f4c45f122024b84c3588945c"
+		},
+		"sounds/heldenian/barbarian/attack.wav": {
+			"size": 30066,
+			"sha256": "044b688e4f3fbce25425da7ee8c33763eb0bfd66f2d94e203fb3f16939b4d4a3"
+		},
+		"sounds/heldenian/barbarian/death.wav": {
+			"size": 68568,
+			"sha256": "649ec6db4ef817d51d8a1a7cba5d20496384b3768664762c7e1705a3bcf6cecc"
+		},
+		"sounds/heldenian/barbarian/hurt.wav": {
+			"size": 133750,
+			"sha256": "d418c3d3b7ac5aa8fee4e042a2a3c8d96eb2c3cd112fbb571474f4e7091cbc6a"
+		},
+		"sounds/heldenian/barbarian/walk.wav": {
+			"size": 43832,
+			"sha256": "9cb133b5bf93a270f6931cce819993537c653ce9a16416cb9fb322e40b4290c8"
+		},
+		"sounds/heldenian/crossbow_turret/attack.wav": {
+			"size": 86392,
+			"sha256": "254b50c47b21c1bc7bf68f7ee9ea47d8298ef9240a19deacea192ba64c5f7177"
+		},
+		"sounds/heldenian/crossbow_turret/death.wav": {
+			"size": 87160,
+			"sha256": "d0149ca4543602a9af8cb1da5e911f363e95eedad747e28e212aba1ee0b05989"
+		},
+		"sounds/heldenian/crossbow_turret/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/heldenian/dark_shadow_knight/attack.wav": {
+			"size": 137198,
+			"sha256": "73504151ff29cffd40f11ea47d0c5098e477a862a5c47ab2e00c998b4ab6ef98"
+		},
+		"sounds/heldenian/dark_shadow_knight/death.wav": {
+			"size": 77376,
+			"sha256": "43f4bc1e73e4d486b6fb005bca25bdf94993ad94136884fa1fda4d3e4d9f1f90"
+		},
+		"sounds/heldenian/dark_shadow_knight/hurt.wav": {
+			"size": 50506,
+			"sha256": "e11a51addfae02cb8c82be9e2de9a877ad879388bbc021cd57388608762c3a38"
+		},
+		"sounds/heldenian/dark_shadow_knight/walk.wav": {
+			"size": 45234,
+			"sha256": "7202281f33ba8b19ce15668b041ec6901a527f49978ab43c880543d8a37d8d57"
+		},
+		"sounds/heldenian/elf_master/attack.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/heldenian/elf_master/death.wav": {
+			"size": 65498,
+			"sha256": "967dbb7fadeb055b7ad007c94dbe7c0dc89e3ed03b4676eff7da04086ccf6fb9"
+		},
+		"sounds/heldenian/elf_master/hurt.wav": {
+			"size": 15062,
+			"sha256": "2e66b8e8133cae064bfdee12f2037e3ae27c5aba6dcb1a2b03203626634e2dc0"
+		},
+		"sounds/heldenian/elf_master/walk.wav": {
+			"size": 14946,
+			"sha256": "aaf38dee1e07400d03cc8da08b0d674a95b0ff6129d58411d331cd2b526b96a6"
+		},
+		"sounds/heldenian/heavy_battle_tank/attack.wav": {
+			"size": 73224,
+			"sha256": "932335e30dc681c56bdd5224c43173bb87c4bd6841c253ad212e31829f83f97b"
+		},
+		"sounds/heldenian/heavy_battle_tank/death.wav": {
+			"size": 86960,
+			"sha256": "00911a36cff848959332a70fb153b9b36beab7030ebdfdf6620e65e65e6bd900"
+		},
+		"sounds/heldenian/heavy_battle_tank/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/heldenian/sorceress/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/heldenian/sorceress/death.wav": {
+			"size": 199914,
+			"sha256": "f04fa37c73b062dd9faf6cb190f616848a6fd3bf74733a375a66a6a9e6d66e94"
+		},
+		"sounds/heldenian/sorceress/hurt.wav": {
+			"size": 162934,
+			"sha256": "c910e36cc1bb7da53199eb26e7fc04e5c4fae1e800bff43b62114ca2337995a0"
+		},
+		"sounds/heldenian/sorceress/walk.wav": {
+			"size": 194210,
+			"sha256": "84a817d65ab3ab25cb0d34c48994c8db7f99c60ff87e1e98b021c679e0b81ec3"
+		},
+		"sounds/interface/click.wav": {
+			"size": 16098,
+			"sha256": "f07b2a3262f63041e998af664c87367e4ebbf400d89934e76392d77b79eb52e4"
+		},
+		"sounds/interface/failure.wav": {
+			"size": 132182,
+			"sha256": "fbb8252080fd017904d1974366bcf917f221b8d979610b92a21cddb47ee23295"
+		},
+		"sounds/interface/notice.wav": {
+			"size": 39014,
+			"sha256": "127fec49114c390b797c4a2ae64800079b8503ab54f3001e377e32841f19ff0c"
+		},
+		"sounds/interface/restored.wav": {
+			"size": 24684,
+			"sha256": "3847f47c2150c676963a110e7c4f2153f52281aca26a5fb00586b3d1fc8d0330"
+		},
+		"sounds/interface/server_shutdown.wav": {
+			"size": 216038,
+			"sha256": "06710421afd2cd5c5707f659d3c203a7411c35d5edde255b0127e7485851bfd6"
+		},
+		"sounds/interface/success.wav": {
+			"size": 173820,
+			"sha256": "636d76c8bf58bac4e17e0f70747bd31ad367aea9b999e5525ec046feb111b568"
+		},
+		"sounds/items/ability_end.wav": {
+			"size": 169182,
+			"sha256": "f3b9718ed4d0f7fc0512c382da493b54b98a232f84c7e95928f584c0e80e2bb3"
+		},
+		"sounds/items/ability_ready.wav": {
+			"size": 53148,
+			"sha256": "9fd970e00abce88e5b282e2584afe89e59df6e181688b2639803974186a18970"
+		},
+		"sounds/items/ability_start.wav": {
+			"size": 156892,
+			"sha256": "f7cc64d6585519aec56c5465ac58a266624028141485bb815b67f8a555ddf476"
+		},
+		"sounds/items/broken_or_used_up.wav": {
+			"size": 32340,
+			"sha256": "3750a78b5e238c21819de8061354d060b4bd42c3efea1ef2620089d25c6bfe8a"
+		},
+		"sounds/items/dropped.wav": {
+			"size": 20116,
+			"sha256": "e8c7cd9e8569b8a9cdad1aed89288182c279f7d387f1da3137ae4e23c6195802"
+		},
+		"sounds/items/equip.wav": {
+			"size": 50220,
+			"sha256": "aa5b6f7eadb9e8078aa6ba16533bdc1058be26e69e6dd78721b428182ecea913"
+		},
+		"sounds/items/gained.wav": {
+			"size": 22364,
+			"sha256": "81229491ca3f838d7b649deb5597c529288708afe2745db2edc21ae69d34e98d"
+		},
+		"sounds/items/gold_dropped.wav": {
+			"size": 27814,
+			"sha256": "d7996f94047e4247ddf17e261d0b55f1124e0b4ef44f7348ac3e16770ec9ee85"
+		},
+		"sounds/items/slate_cast.wav": {
+			"size": 148478,
+			"sha256": "c54445bb67371d8cb480b3e780d9b6a740f0866030a03f3e2daedf5f7576c137"
+		},
+		"sounds/items/unequip.wav": {
+			"size": 44140,
+			"sha256": "ea87a325736d76a2a2b72939b6b2b01a28f3538a72e4bd0a19443217134bb79a"
+		},
+		"sounds/npcs/guard/attack.wav": {
+			"size": 32124,
+			"sha256": "27815f17874e0a65e11eec3e05f132f0e43168a63e883dd8e48f841a482a46d7"
+		},
+		"sounds/npcs/guard/death.wav": {
+			"size": 74358,
+			"sha256": "bf851ec651ba4fa4a6c2d3e0bb45d91dc430c49925a5a2b45d95ddc78357e66d"
+		},
+		"sounds/npcs/guard/walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/pets/angel_dismiss.wav": {
+			"size": 565292,
+			"sha256": "c9f41baf56e37377306852e6f391b44f71ce23c5fb7236bf61d365af6f43b812"
+		},
+		"sounds/pets/angel_summon.wav": {
+			"size": 417836,
+			"sha256": "08f2ee0d31f51dfdd6f8e79418272097863642dc08a12d64eadaa393bd4726d2"
+		},
+		"sounds/players/cast.wav": {
+			"size": 90646,
+			"sha256": "7e03e51f4a60ecafc0582f5ed9b253db891ee67699d6605b581668c66e1044b7"
+		},
+		"sounds/players/cheer_man.wav": {
+			"size": 82294,
+			"sha256": "634a8045ab17c1debf517c888a4da1bac24627bd3149e0c8bce1fd0cde120f9b"
+		},
+		"sounds/players/cheer_woman.wav": {
+			"size": 26422,
+			"sha256": "56265226901ea9de8a80921efb3f5e07d2f47d7329e85aa94c2ac0750ed5b190"
+		},
+		"sounds/players/critical_strike_man.wav": {
+			"size": 46582,
+			"sha256": "b3f67207b91253408afcb75bd261da536ed1d526d2e98ea7c818594653669792"
+		},
+		"sounds/players/critical_strike_woman.wav": {
+			"size": 46710,
+			"sha256": "14312eb9eda63100f82b48ab015cf6b433bc886f6e065332fcc4448b8b042ea1"
+		},
+		"sounds/players/death_man.wav": {
+			"size": 67680,
+			"sha256": "5eed2e1dd99cdc79820e5308a9c679cb2bc2702f0324d0d675c1ef27cec749a1"
+		},
+		"sounds/players/death_woman.wav": {
+			"size": 74358,
+			"sha256": "bf851ec651ba4fa4a6c2d3e0bb45d91dc430c49925a5a2b45d95ddc78357e66d"
+		},
+		"sounds/players/drink_man.wav": {
+			"size": 50934,
+			"sha256": "f23b6362d32119cc5b9357faee294377b1274e4027d6e3a22b2fa381ea09b718"
+		},
+		"sounds/players/drink_woman.wav": {
+			"size": 55796,
+			"sha256": "8970cff4c03c0abaf901dad614966fd2b9c6bd8c7ab3169e4977524a095c4131"
+		},
+		"sounds/players/hurt_man.wav": {
+			"size": 16322,
+			"sha256": "1c56e6c055eab45d4c604bd0be249e7aede5284d678b402571282cd730c07260"
+		},
+		"sounds/players/hurt_woman.wav": {
+			"size": 13046,
+			"sha256": "1f7650696adf4bdc7fdcfc4c53816715033d31b6dcee9160f570d07dcce5d2fe"
+		},
+		"sounds/players/step_run.wav": {
+			"size": 14946,
+			"sha256": "aaf38dee1e07400d03cc8da08b0d674a95b0ff6129d58411d331cd2b526b96a6"
+		},
+		"sounds/players/step_walk.wav": {
+			"size": 11174,
+			"sha256": "0f470bbd5b6beeb90b9ef1996bfed9cc693b839660993aa6869cd5c57ecf88d9"
+		},
+		"sounds/skills/alchemy.wav": {
+			"size": 160770,
+			"sha256": "6c24a27f0b57744d1fc52fa0a18f8e1add5169571bbddabad1f63631e8859d8e"
+		},
+		"sounds/skills/crafting.wav": {
+			"size": 648784,
+			"sha256": "7048b2752ab5d5627b0db8d3804ddf8352b89d3860ab3d05e168ba01845edc0f"
+		},
+		"sounds/skills/fish_caught.wav": {
+			"size": 48794,
+			"sha256": "37f9364fbf074fc0f2ef7b8b085edcdbe5e0a660a637e58b777fb2a7bb081dad"
+		},
+		"sounds/skills/smithing.wav": {
+			"size": 213290,
+			"sha256": "53085c8e03ecf4235cda3072d842c7f3ea3ff81d32a4321dfdb4e7f2a1a4d9f0"
+		},
+		"sounds/spells/bolt_launch.wav": {
+			"size": 45548,
+			"sha256": "48697f0ccb8e07a886cf9f885b46fbf0395fefb88eda380322ef012c8fcd0012"
+		},
+		"sounds/spells/chill_wind.wav": {
+			"size": 51106,
+			"sha256": "e036695e4ef5b1aa100deb2373e54ee569ba10693ec1f82f13e629a550640910"
+		},
+		"sounds/spells/energy_explosion.wav": {
+			"size": 87056,
+			"sha256": "95ec88431dd679e179daaad97f25cefdc35a514a89208685cad4f0018883aa72"
+		},
+		"sounds/spells/explosion.wav": {
+			"size": 166200,
+			"sha256": "4213ff7fa1a4786fddb64d719fe2956d71a0be1a96444c35a1b429242c6ddcc3"
+		},
+		"sounds/spells/firework.wav": {
+			"size": 40382,
+			"sha256": "5ba6fcd502b97ad17e5d02dc4edda39cad613043650eda243d69b91036225197"
+		},
+		"sounds/spells/ice_falling.wav": {
+			"size": 20502,
+			"sha256": "0a167f797baac1acc438fcadc56c7822ce518d0f8e4a8cee23986688b8b6f154"
+		},
+		"sounds/spells/ice_shatter.wav": {
+			"size": 55108,
+			"sha256": "ff5d0452df2f91502cc6682cae14e563cf018043fb79018a63f0f06ebd7b41c6"
+		},
+		"sounds/spells/lightning.wav": {
+			"size": 207740,
+			"sha256": "7faaaed664790dfb6183010eca80c52cb9f4ef58859100cea5b35c39060ab3f6"
+		},
+		"sounds/spells/magic_missile_explosion.wav": {
+			"size": 88318,
+			"sha256": "40be808738513bd2e5b90f510e9d34f5789ff963a62d01cc5f2bb4eeb4c63cbf"
+		},
+		"sounds/spells/spell_lands.wav": {
+			"size": 131862,
+			"sha256": "5060c79024c2592c80380410265cd887eaef2aea1c6e474dae37464df455ff21"
+		},
+		"sounds/weather/rain.wav": {
+			"size": 754942,
+			"sha256": "5c8e2e1fa7c3d7fd45b4b555a7ee7b71ef90b3f67f39818a657adca17a4e41d3"
+		},
+		"sounds/world/daybreak.wav": {
+			"size": 745680,
+			"sha256": "d741e0ef0f0e3a763d50f7ad9db07a09e87892119151f08bcff2643769304f0b"
+		},
+		"sounds/world/fire_burning.wav": {
+			"size": 130196,
+			"sha256": "d3de90b0ed5cb3685c45871795b610cdb313c3b7bc32231062a67f78b227b096"
+		},
+		"sounds/world/nightfall.wav": {
+			"size": 832206,
+			"sha256": "da0a463fa846aeb0c2739989b1ab4aa1608c14ef0b2e1c0059d339c613dd02a3"
+		}
+	}
+}

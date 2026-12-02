@@ -1,0 +1,10 @@
+{
+	"packs": {
+		"effects": {"archive": "effects.hba"},
+		"entities": {"archive": "entities.hba"},
+		"general": {"archive": "general.hba"},
+		"items": {"archive": "items.hba"},
+		"user_interface": {"archive": "user_interface.hba"},
+		"world": {"archive": "world.hba"}
+	}
+}
