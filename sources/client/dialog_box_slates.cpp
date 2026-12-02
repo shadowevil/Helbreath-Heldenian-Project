@@ -5,7 +5,6 @@
 #include "game.h"
 #include "inventory_manager.h"
 #include "game_fonts.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "sprite_id.h"
 #include "text_lib_ext.h"
@@ -93,8 +92,8 @@ void DialogBox_Slates::on_draw()
 
 		if ((m_slot_ul != -1) && (m_slot_ll != -1) && (m_slot_ur != -1) && (m_slot_lr != -1)) {
 			if (mouse_in(link_cast))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + link_cast.x, sY + link_cast.y, "Casting", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + link_cast.x, sY + link_cast.y, "Casting", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + link_cast.x, sY + link_cast.y, hb::client::tr("ui.slates.casting"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + link_cast.x, sY + link_cast.y, hb::client::tr("ui.slates.casting"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		}
 		break;
 
@@ -116,8 +115,8 @@ void DialogBox_Slates::on_draw()
 		{
 			// At a fixed place on the screen, not in the dialog
 			const frame_layer screen(*this);
-			put_aligned_string(199, 438, 201, "KURURURURURURURURU!!!", GameColors::UISlatesPink);
-			put_aligned_string(200, 439, 200, "KURURURURURURURURU!!!", GameColors::UISlatesCyan);
+			put_aligned_string(199, 438, 201, hb::client::tr("ui.slates.cast_effect"), GameColors::UISlatesPink);
+			put_aligned_string(200, 439, 200, hb::client::tr("ui.slates.cast_effect"), GameColors::UISlatesCyan);
 		}
 
 		if ((time - m_anim_tick) > 1000)
@@ -198,7 +197,7 @@ bool DialogBox_Slates::on_item_drop()
 				if (m_slot_ul == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_ul = item_id;
-					item_id_text = std::format("Item ID : {}", item_id);
+					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
 					add_event_list(item_id_text.c_str(), 10);
 				}
 				break;
@@ -206,7 +205,7 @@ bool DialogBox_Slates::on_item_drop()
 				if (m_slot_ll == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_ll = item_id;
-					item_id_text = std::format("Item ID : {}", item_id);
+					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
 					add_event_list(item_id_text.c_str(), 10);
 				}
 				break;
@@ -214,7 +213,7 @@ bool DialogBox_Slates::on_item_drop()
 				if (m_slot_ur == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_ur = item_id;
-					item_id_text = std::format("Item ID : {}", item_id);
+					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
 					add_event_list(item_id_text.c_str(), 10);
 				}
 				break;
@@ -222,7 +221,7 @@ bool DialogBox_Slates::on_item_drop()
 				if (m_slot_lr == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_lr = item_id;
-					item_id_text = std::format("Item ID : {}", item_id);
+					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
 					add_event_list(item_id_text.c_str(), 10);
 				}
 				break;

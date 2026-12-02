@@ -2,8 +2,8 @@
 #include "game.h"
 #include "teleport_manager.h"
 #include "map_names.h"
-#include "lan_eng.h"
 #include "localization.h"
+#include "server_text.h"
 #include "global_def.h"
 #include "sprite_id.h"
 #include "net_messages.h"
@@ -44,10 +44,10 @@ void DialogBox_CommandHallMenu::on_draw()
 
 void DialogBox_CommandHallMenu::draw_main_menu(short sX, short sY, short size_x)
 {
-	draw_link(link_1, sX, sY + 70, size_x, "Teleport to Battle Field");
-	draw_link(link_2, sX, sY + 95, size_x, "Hire a soldier");
-	draw_link(link_3, sX, sY + 120, size_x, "Taking Flags");
-	draw_link(link_4, sX, sY + 145, size_x, "Receive a Tutelary Angel");
+	draw_link(link_1, sX, sY + 70, size_x, hb::client::tr("ui.command_hall.teleport"));
+	draw_link(link_2, sX, sY + 95, size_x, hb::client::tr("ui.command_hall.hire_soldier"));
+	draw_link(link_3, sX, sY + 120, size_x, hb::client::tr("ui.command_hall.flags"));
+	draw_link(link_4, sX, sY + 145, size_x, hb::client::tr("ui.command_hall.receive_angel"));
 }
 
 void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
@@ -82,39 +82,39 @@ void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
 
 void DialogBox_CommandHallMenu::draw_hire_soldier(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 45, "You will hire a soldier by summon points", hb::client::dialog_text::role::value);
-	draw_hire(link_1, sX, sY + 70, size_x, 2000, "Sorceress             2000 Point");
-	draw_hire(link_2, sX, sY + 95, size_x, 3000, "Ancient Temple Knight 3000 Point");
-	draw_hire(link_3, sX, sY + 120, size_x, 1500, "Elf Master            1500 Point");
-	draw_hire(link_4, sX, sY + 145, size_x, 3000, "Dark Shadow Knight    3000 Point");
-	draw_hire(link_5, sX, sY + 170, size_x, 4000, "Heavy Battle Tank     4000 Point");
-	draw_hire(link_6, sX, sY + 195, size_x, 3000, "Barbarian             3000 Point");
+	put_aligned_string(sX, sX + size_x, sY + 45, hb::client::tr("ui.command_hall.hire.instructions"), hb::client::dialog_text::role::value);
+	draw_hire(link_1, sX, sY + 70, size_x, 2000, hb::client::server_text::text("npc.sorceress.name"));
+	draw_hire(link_2, sX, sY + 95, size_x, 3000, hb::client::server_text::text("npc.ancient_temple_knight.name"));
+	draw_hire(link_3, sX, sY + 120, size_x, 1500, hb::client::server_text::text("npc.elf_master.name"));
+	draw_hire(link_4, sX, sY + 145, size_x, 3000, hb::client::server_text::text("npc.dark_shadow_knight.name"));
+	draw_hire(link_5, sX, sY + 170, size_x, 4000, hb::client::server_text::text("npc.heavy_battle_tank.name"));
+	draw_hire(link_6, sX, sY + 195, size_x, 3000, hb::client::server_text::text("npc.barbarian.name"));
 
-	put_aligned_string(sX, sX + size_x, sY + 220, "You should join a guild to hire soldiers.", hb::client::dialog_text::role::button);
-	put_aligned_string(sX, sX + size_x, sY + 250, std::format("Summon points : {}", player().m_construction_point), hb::client::dialog_text::role::value);
-	put_aligned_string(sX, sX + size_x, sY + 280, "Maximum summon points : 12000.", hb::client::dialog_text::role::label);
-	put_aligned_string(sX, sX + size_x, sY + 300, "Maximum hiring number : 5 ", hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + size_x, sY + 220, hb::client::tr("ui.command_hall.hire.guild_required"), hb::client::dialog_text::role::button);
+	put_aligned_string(sX, sX + size_x, sY + 250, hb::client::tr("ui.command_hall.hire.summon_points", {{"points", std::format("{}", player().m_construction_point)}}), hb::client::dialog_text::role::value);
+	put_aligned_string(sX, sX + size_x, sY + 280, hb::client::tr("ui.command_hall.hire.maximum_points"), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + size_x, sY + 300, hb::client::tr("ui.command_hall.hire.maximum_soldiers"), hb::client::dialog_text::role::label);
 }
 
 void DialogBox_CommandHallMenu::draw_take_flag(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 45, "You may acquire Flags with EK points.", hb::client::dialog_text::role::button);
-	put_aligned_string(sX, sX + size_x, sY + 70, "Price is 10 EK per Flag.", hb::client::dialog_text::role::button);
-	draw_link(link_take_flag, sX, sY + 140, size_x, "Take a Flag");
+	put_aligned_string(sX, sX + size_x, sY + 45, hb::client::tr("ui.command_hall.flag.instructions"), hb::client::dialog_text::role::button);
+	put_aligned_string(sX, sX + size_x, sY + 70, hb::client::tr("ui.command_hall.flag.price"), hb::client::dialog_text::role::button);
+	draw_link(link_take_flag, sX, sY + 140, size_x, hb::client::tr("ui.command_hall.flag.take"));
 }
 
 void DialogBox_CommandHallMenu::draw_tutelary_angel(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 45, "5 majestic points will be deducted", hb::client::dialog_text::role::button);
-	put_wrapped_string(sX, sX + size_x, sY + 80, "upon receiving the Pendant of Tutelary Angel.", hb::client::dialog_text::role::button);
-	put_wrapped_string(sX, sX + size_x, sY + 105, "Would you like to receive the Tutelary Angel?", hb::client::dialog_text::role::button);
+	put_aligned_string(sX, sX + size_x, sY + 45, hb::client::tr("ui.command_hall.angel.cost"), hb::client::dialog_text::role::button);
+	put_wrapped_string(sX, sX + size_x, sY + 80, hb::client::tr("ui.command_hall.angel.cost_continued"), hb::client::dialog_text::role::button);
+	put_wrapped_string(sX, sX + size_x, sY + 105, hb::client::tr("ui.command_hall.angel.confirm"), hb::client::dialog_text::role::button);
 	auto angelBuf = hb::client::tr("ui.item_upgrade.points_available", {{"points", std::format("{}", m_game->on_game()->m_gizon_item_upgrade_left)}});
 	put_aligned_string(sX, sX + size_x, sY + 140, angelBuf.c_str(), hb::client::dialog_text::role::value);
 
-	draw_angel(link_angel_str, sX, sY + 175, size_x, "Tutelary Angel (STR) will be given out.");
-	draw_angel(link_angel_dex, sX, sY + 200, size_x, "Tutelary Angel (DEX) will be given out.");
-	draw_angel(link_angel_int, sX, sY + 225, size_x, "Tutelary Angel (INT) will be given out.");
-	draw_angel(link_angel_mag, sX, sY + 250, size_x, "Tutelary Angel (MAG) will be given out.");
+	draw_angel(link_angel_str, sX, sY + 175, size_x, hb::client::tr("ui.command_hall.angel.strength"));
+	draw_angel(link_angel_dex, sX, sY + 200, size_x, hb::client::tr("ui.command_hall.angel.dexterity"));
+	draw_angel(link_angel_int, sX, sY + 225, size_x, hb::client::tr("ui.command_hall.angel.intelligence"));
+	draw_angel(link_angel_mag, sX, sY + 250, size_x, hb::client::tr("ui.command_hall.angel.magic"));
 }
 
 void DialogBox_CommandHallMenu::draw_link(const ui_rect& area, short sX, int y, short size_x, std::string_view text)
@@ -124,8 +124,12 @@ void DialogBox_CommandHallMenu::draw_link(const ui_rect& area, short sX, int y, 
 	else put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::button);
 }
 
-void DialogBox_CommandHallMenu::draw_hire(const ui_rect& area, short sX, int y, short size_x, int cost, std::string_view text)
+void DialogBox_CommandHallMenu::draw_hire(const ui_rect& area, short sX, int y, short size_x, int cost, std::string_view unit_name)
 {
+	const auto text = hb::client::tr("ui.command_hall.hire.soldier_label", {
+		{"unit", std::format("{:<22}", unit_name)},
+		{"cost", std::to_string(cost)},
+	});
 	if ((player().m_construction_point >= cost) && (m_game->on_game()->m_is_crusade_mode == false))
 	{
 		draw_link(area, sX, y, size_x, text);

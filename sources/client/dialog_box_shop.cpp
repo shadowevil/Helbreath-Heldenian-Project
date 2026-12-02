@@ -11,10 +11,10 @@
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
 #include "input.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include <algorithm>
 #include <string_view>
+#include <string>
 #include <format>
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -110,8 +110,8 @@ void DialogBox_Shop::draw_item_list(short sX, short sY)
     if (m_scroll_offset < 0 || total_lines < 13)
         m_scroll_offset = 0;
 
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 22, sY + 45, (sX + 165) - (sX + 22), 15, DRAW_DIALOGBOX_SHOP1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter); // "ITEM"
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 153, sY + 45, (sX + 250) - (sX + 153), 15, DRAW_DIALOGBOX_SHOP3, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 22, sY + 45, (sX + 165) - (sX + 22), 15, hb::client::tr("ui.shop.item_column"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter); // "ITEM"
+    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 153, sY + 45, (sX + 250) - (sX + 153), 15, hb::client::tr("ui.shop.price_column"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
     for (int i = 0; i < 13; i++)
         if (((i + m_scroll_offset) < game_limits::max_menu_items) &&
@@ -255,12 +255,17 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
     hb::shared::text::draw_text(GameFont::Default, sX + speed_name_x, sY + 160, hb::client::tr("ui.shop.speed"), field_style());
 
     auto range = shop_manager::get().get_item_list()[item_index]->get_damage_range();
-    auto damage_str = std::format(": {}-{}", range.min, range.max);
+    auto damage_str = hb::client::tr("ui.shop.damage_range", {{"minimum", std::format("{}", range.min)}, {"maximum", std::format("{}", range.max)}});
     put_string(sX + value_x, sY + 145, damage_str, hb::client::dialog_text::role::label);
 
     int str_divisor = hb::shared::balance::swing_str_divisor;
     temp = CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight);
-    const std::string temp_buf = std::format(": {}({} ~ {})", static_cast<int>(shop_manager::get().get_item_list()[item_index]->m_swing_speed), temp, shop_manager::get().get_item_list()[item_index]->m_swing_speed * str_divisor);
+    const auto swing_speed = shop_manager::get().get_item_list()[item_index]->m_swing_speed;
+    const auto temp_buf = hb::client::tr("ui.shop.speed_range", {
+        {"speed", std::to_string(static_cast<int>(swing_speed))},
+        {"minimum", std::to_string(temp)},
+        {"maximum", std::format("{}", swing_speed * str_divisor)},
+    });
     put_string(sX + value_x, sY + 160, temp_buf, hb::client::dialog_text::role::label);
 
     if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
@@ -273,7 +278,7 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool& flag_red_shown)
 {
     hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, hb::client::tr("ui.shop.defence"), field_style());
-    const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
+    const std::string temp = hb::client::tr("ui.shop.defence_percent", {{"percent", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1)}});
     put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
 
     if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
@@ -286,7 +291,7 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
 void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& flag_stat_low, bool& flag_red_shown)
 {
     hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, hb::client::tr("ui.shop.defence"), field_style());
-    const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
+    const std::string temp = hb::client::tr("ui.shop.defence_percent", {{"percent", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1)}});
     put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
     flag_stat_low = false;
 
@@ -368,12 +373,12 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
     }
     else if ((shop_manager::get().get_item_list()[item_index]->m_gender_requirement == 1)
         && (player().m_player_type > 3)) {
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP22, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, hb::client::tr("ui.shop.male_only"), hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
         flag_red_shown = true;
     }
     else if ((shop_manager::get().get_item_list()[item_index]->m_gender_requirement == 2)
         && (player().m_player_type <= 3)) {
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP23, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, hb::client::tr("ui.shop.female_only"), hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
         flag_red_shown = true;
     }
 }

@@ -5,7 +5,6 @@
 
 #include "input.h"
 #include "misc.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "server_text.h"
 #include "game_fonts.h"
@@ -36,7 +35,7 @@ void DialogBox_MagicShop::on_draw()
 		constexpr hb::client::kit_rect content_panel{16, 36, 272, 271};
 		const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{304, 328}, hb::client::kit_point{sX, sY},
 			1.0f, kit_frame_style(kit_frame::rivet_box));
-		kit.title("Spells", 24, kit_layout::title_fill, "divider_wave", 14);
+		kit.title(hb::client::tr("ui.magic_shop.title"), 24, kit_layout::title_fill, "divider_wave", 14);
 		kit.inset(content_panel);
 		// The engraved hexagram ring (HH-0075, the magic dialog's HH-0071 piece), its centre on the original
 		// hexagram's (measured at 154.5, 161); skipped when the kit lacks it
@@ -73,7 +72,7 @@ void DialogBox_MagicShop::on_draw()
 	draw_spell_list(sX, sY);
 	draw_page_indicator(sX, sY);
 
-	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, sX + m_size_x - sX, 15, DRAW_DIALOGBOX_MAGICSHOP14, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
+	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, sX + m_size_x - sX, 15, hb::client::tr("ui.magic_shop.select_spell"), hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
 }
 
 void DialogBox_MagicShop::draw_spell_list(short sX, short sY)

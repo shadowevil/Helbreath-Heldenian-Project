@@ -1153,3 +1153,55 @@
 {"key": "ui.guide_map.landmark.warehouse", "enUS": "Warehouse"}
 {"key": "ui.guide_map.coordinates", "enUS": "{x}, {y}"}
 {"key": "ui.npc.unknown_name", "enUS": "Unknown"}
+{"key": "ui.button.help", "enUS": "Help"}
+{"key": "ui.button.manufacture", "enUS": "Manufacture"}
+{"key": "ui.command_hall.angel.confirm", "enUS": "Would you like to receive the Tutelary Angel?"}
+{"key": "ui.command_hall.angel.cost", "enUS": "5 majestic points will be deducted"}
+{"key": "ui.command_hall.angel.cost_continued", "enUS": "upon receiving the Pendant of Tutelary Angel."}
+{"key": "ui.command_hall.angel.dexterity", "enUS": "Tutelary Angel (DEX) will be given out."}
+{"key": "ui.command_hall.angel.intelligence", "enUS": "Tutelary Angel (INT) will be given out."}
+{"key": "ui.command_hall.angel.magic", "enUS": "Tutelary Angel (MAG) will be given out."}
+{"key": "ui.command_hall.angel.strength", "enUS": "Tutelary Angel (STR) will be given out."}
+{"key": "ui.command_hall.flag.instructions", "enUS": "You may acquire Flags with EK points."}
+{"key": "ui.command_hall.flag.price", "enUS": "Price is 10 EK per Flag."}
+{"key": "ui.command_hall.flag.take", "enUS": "Take a Flag"}
+{"key": "ui.command_hall.flags", "enUS": "Taking Flags"}
+{"key": "ui.command_hall.hire.guild_required", "enUS": "You should join a guild to hire soldiers."}
+{"key": "ui.command_hall.hire.instructions", "enUS": "You will hire a soldier by summon points"}
+{"key": "ui.command_hall.hire.maximum_points", "enUS": "Maximum summon points : 12000."}
+{"key": "ui.command_hall.hire.maximum_soldiers", "enUS": "Maximum hiring number : 5 "}
+{"key": "ui.command_hall.hire.summon_points", "enUS": "Summon points : {points}"}
+{"key": "ui.command_hall.hire_soldier", "enUS": "Hire a soldier"}
+{"key": "ui.command_hall.receive_angel", "enUS": "Receive a Tutelary Angel"}
+{"key": "ui.command_hall.teleport", "enUS": "Teleport to Battle Field"}
+{"key": "ui.magic.circle.eight", "enUS": "Circle Eight"}
+{"key": "ui.magic.circle.five", "enUS": "Circle Five"}
+{"key": "ui.magic.circle.four", "enUS": "Circle Four"}
+{"key": "ui.magic.circle.nine", "enUS": "Circle Nine"}
+{"key": "ui.magic.circle.one", "enUS": "Circle One"}
+{"key": "ui.magic.circle.seven", "enUS": "Circle Seven"}
+{"key": "ui.magic.circle.six", "enUS": "Circle Six"}
+{"key": "ui.magic.circle.ten", "enUS": "Circle Ten"}
+{"key": "ui.magic.circle.three", "enUS": "Circle Three"}
+{"key": "ui.magic.circle.two", "enUS": "Circle Two"}
+{"key": "ui.magic.spell_column", "enUS": "Spell"}
+{"key": "ui.magic.title", "enUS": "Magic List"}
+{"key": "ui.magic_shop.select_spell", "enUS": "Select a magic which you want to learn."}
+{"key": "ui.magic_shop.title", "enUS": "Spells"}
+{"key": "ui.manufacture.creating", "enUS": "Creating..."}
+{"key": "ui.manufacture.gem_completion", "enUS": "{item}, completion {minimum}% to {maximum}%"}
+{"key": "ui.manufacture.maximum_skill", "enUS": "Max.Skill"}
+{"key": "ui.manufacture.recipe_name", "enUS": "Name"}
+{"key": "ui.manufacture.skill_percent", "enUS": "{percent}%"}
+{"key": "ui.manufacture.title", "enUS": "Tinkering"}
+{"key": "ui.shop.damage_range", "enUS": ": {minimum}-{maximum}"}
+{"key": "ui.shop.defence_percent", "enUS": ": +{percent}%"}
+{"key": "ui.shop.female_only", "enUS": "(Warning!) only for female."}
+{"key": "ui.shop.item_column", "enUS": "ITEM"}
+{"key": "ui.shop.male_only", "enUS": "(Warning!) only for male."}
+{"key": "ui.shop.price_column", "enUS": "PRICE"}
+{"key": "ui.shop.speed_range", "enUS": ": {speed}({minimum} ~ {maximum})"}
+{"key": "ui.slates.cast_effect", "enUS": "KURURURURURURURURU!!!"}
+{"key": "ui.slates.casting", "enUS": "Casting"}
+{"key": "ui.slates.item_id", "enUS": "Item ID : {id}"}
+{"key": "ui.command_hall.hire.soldier_label", "enUS": "{unit}{cost} Point"}

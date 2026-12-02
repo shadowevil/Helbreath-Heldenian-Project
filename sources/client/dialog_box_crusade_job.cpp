@@ -6,7 +6,6 @@
 #include "game_fonts.h"
 #include "global_def.h"
 #include "text_lib_ext.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "input.h"
 #include "audio_manager.h"
@@ -44,9 +43,9 @@ void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 	put_wrapped_string(x1, x2, y, hb::client::tr("ui.crusade.assignment.selection.help.line_2"));
 
 	if (mouse_in(btn_help))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + help_x, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + help_x, sY + 296, hb::client::tr("ui.button.help"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 	else
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + help_x, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + help_x, sY + 296, hb::client::tr("ui.button.help"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 }
 
 void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)

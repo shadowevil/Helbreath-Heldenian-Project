@@ -11,7 +11,6 @@
 #include "input.h"
 #include "misc.h"
 #include "text_lib_ext.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "server_text.h"
 #include "weather_manager.h"
@@ -19,6 +18,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::item;
 using namespace hb::client::sprite_id;
@@ -68,7 +68,7 @@ void DialogBox_Magic::on_draw()
 	{
 		const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{258, 328}, hb::client::kit_point{sX, sY},
 			hb::client::dialog_alpha(dialogTrans));
-		kit.title("Magic List", 23, kit_layout::title_fill, "divider_wave", 14);
+		kit.title(hb::client::tr("ui.magic.title"), 23, kit_layout::title_fill, "divider_wave", 14);
 		kit.inset(content_panel);
 		kit.piece("magic_circle", magic_circle_at);   // skipped when the kit lacks it
 	}
@@ -82,17 +82,23 @@ void DialogBox_Magic::on_draw()
 	if (m_circle_view < 0) m_circle_view = 9;
 	if (m_circle_view > 9) m_circle_view = 0;
 
-	static constexpr std::string_view kMagicCircleNames[] = {
-		DRAW_DIALOGBOX_MAGIC1, DRAW_DIALOGBOX_MAGIC2, DRAW_DIALOGBOX_MAGIC3,
-		DRAW_DIALOGBOX_MAGIC4, DRAW_DIALOGBOX_MAGIC5, DRAW_DIALOGBOX_MAGIC6,
-		DRAW_DIALOGBOX_MAGIC7, DRAW_DIALOGBOX_MAGIC8, DRAW_DIALOGBOX_MAGIC9,
-		DRAW_DIALOGBOX_MAGIC10
+	const std::string_view circle_names[] = {
+		hb::client::tr("ui.magic.circle.one"),
+		hb::client::tr("ui.magic.circle.two"),
+		hb::client::tr("ui.magic.circle.three"),
+		hb::client::tr("ui.magic.circle.four"),
+		hb::client::tr("ui.magic.circle.five"),
+		hb::client::tr("ui.magic.circle.six"),
+		hb::client::tr("ui.magic.circle.seven"),
+		hb::client::tr("ui.magic.circle.eight"),
+		hb::client::tr("ui.magic.circle.nine"),
+		hb::client::tr("ui.magic.circle.ten"),
 	};
-	std::string_view circle_name = kMagicCircleNames[m_circle_view];
+	std::string_view circle_name = circle_names[m_circle_view];
 	put_aligned_string(sX + 3, sX + 256, sY + 50, circle_name, hb::client::dialog_text::role::value);
 
-	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold));
-	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, "Cost", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold));
+	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, hb::client::tr("ui.magic.spell_column"), hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold));
+	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, hb::client::tr("ui.magic_shop.cost"), hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold));
 
 	c_pivot = m_circle_view * 10;
 	yloc = 0;
@@ -130,7 +136,7 @@ void DialogBox_Magic::on_draw()
 		put_aligned_string(sX + 3, sX + 256, sY + 115, hb::client::tr("ui.magic.unlearned.instructions.line_1"));
 		put_aligned_string(sX + 3, sX + 256, sY + 130, hb::client::tr("ui.magic.unlearned.instructions.line_2"));
 		put_aligned_string(sX + 3, sX + 256, sY + 145, hb::client::tr("ui.magic.unlearned.instructions.line_3"));
-		put_aligned_string(sX + 3, sX + 256, sY + 160, DRAW_DIALOGBOX_MAGIC15);
+		put_aligned_string(sX + 3, sX + 256, sY + 160, "  ");
 	}
 
 	m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 30, sY + 250, 19);
