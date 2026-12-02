@@ -1040,6 +1040,8 @@ void Screen_OnGame::draw_tile_grid()
     return;
 #else
     if (!config_manager::get().is_tile_grid_enabled()) return;
+    // Profiled with the map it marks (stages accumulate)
+    FrameTiming::begin_profile(ProfileStage::draw_background);
 
     constexpr int TILE_SIZE = 32;
     constexpr int HALF_TILE = 16;
@@ -1055,6 +1057,7 @@ void Screen_OnGame::draw_tile_grid()
     for (int y = -m_sModY + HALF_TILE; y <= screenH; y += TILE_SIZE) {
         m_game->m_Renderer->draw_line(0, y, screenW, y, gridColor);
     }
+    FrameTiming::end_profile(ProfileStage::draw_background);
 #endif
 }
 
@@ -1066,6 +1069,8 @@ void Screen_OnGame::draw_patching_grid()
     return;
 #else
     if (!config_manager::get().is_patching_grid_enabled()) return;
+    // Profiled with the map like the tile grid
+    FrameTiming::begin_profile(ProfileStage::draw_background);
 
     constexpr int TILE_SIZE = 32;
     constexpr int HALF_TILE = 16;
@@ -1124,9 +1129,7 @@ void Screen_OnGame::draw_patching_grid()
             int screenY = ty * TILE_SIZE - m_sModY - HALF_TILE;
 
             hb::shared::render::Color zoneColor(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), static_cast<uint8_t>(ZONE_ALPHA * 255));
-            for (int i = 0; i < TILE_SIZE; i++) {
-                m_game->m_Renderer->draw_line(screenX, screenY + i, screenX + TILE_SIZE, screenY + i, zoneColor);
-            }
+            m_game->m_Renderer->draw_rect_filled(screenX, screenY, TILE_SIZE, TILE_SIZE, zoneColor);
         }
     }
 
@@ -1137,6 +1140,7 @@ void Screen_OnGame::draw_patching_grid()
     for (int y = -m_sModY + HALF_TILE; y <= screenH; y += TILE_SIZE) {
         m_game->m_Renderer->draw_line(0, y, screenW, y, overlayGridColor);
     }
+    FrameTiming::end_profile(ProfileStage::draw_background);
 #endif
 }
 

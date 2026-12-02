@@ -145,21 +145,13 @@ namespace hb::client
 	{
 		if (!m_pages.empty())
 		{
+			// The open shelf, else a new shelf under it
 			page& open = *m_pages.back();
-			if (open.cursor_x + w > open.width)
-			{
-				open.shelf_y += open.shelf_h;
-				open.shelf_h = 0;
-				open.cursor_x = 0;
-			}
-			if (open.cursor_x + w <= open.width && open.shelf_y + h <= open.height)
-			{
-				x = open.cursor_x;
-				y = open.shelf_y;
-				open.cursor_x += w;
-				open.shelf_h = (std::max)(open.shelf_h, h);
+			const bool on_shelf = open.cursor_x + w <= open.width;
+			x = on_shelf ? open.cursor_x : 0;
+			y = on_shelf ? open.shelf_y : open.shelf_y + open.shelf_h;
+			if (x + w <= open.width && y + h <= open.height)
 				return &open;
-			}
 		}
 
 		// A block larger than a page gets a page of exactly its size, kept out of the open position
@@ -180,14 +172,23 @@ namespace hb::client
 			return nullptr;
 		made->bytes = page_bytes;
 		made->used = m_now;
-		made->cursor_x = w;
-		made->shelf_h = h;
 		m_bytes += made->bytes;
 		x = 0;
 		y = 0;
 		page* const placed = made.get();
 		m_pages.insert(own ? m_pages.begin() : m_pages.end(), std::move(made));
 		return placed;
+	}
+
+	void kit_art::claim(page& on, int x, int y, int w, int h)
+	{
+		if (y != on.shelf_y)
+		{
+			on.shelf_y = y;
+			on.shelf_h = 0;
+		}
+		on.cursor_x = x + w;
+		on.shelf_h = (std::max)(on.shelf_h, h);
 	}
 
 	void kit_art::bake_ahead(const source& src, int tile_w, int tile_h)
@@ -318,6 +319,8 @@ namespace hb::client
 		int at_x = 0, at_y = 0;
 		page* const on = place(framed.width, framed.height, at_x, at_y);
 		const bool written = on && m_renderer->update_texture(on->texture.get(), at_x, at_y, framed);
+		if (written)
+			claim(*on, at_x, at_y, framed.width, framed.height);   // a failed write keeps the room free
 		made.on = written ? on : nullptr;
 		made.x = at_x + page_border;
 		made.y = at_y + page_border;

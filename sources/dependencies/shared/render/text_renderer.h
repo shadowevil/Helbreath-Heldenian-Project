@@ -311,6 +311,17 @@ public:
 
     virtual void begin_batch() = 0;
     virtual void end_batch() = 0;
+
+    /// <summary>Running total since start of the time spent inside the renderer's measure, draw and bake calls, the glyph
+    /// pages they build included (get_text_stats).</summary>
+    /// <tags>profiler, text timing</tags>
+    struct text_stats
+    {
+        double ms = 0.0;
+    };
+    /// <summary>Times calls while on (the profiler turns it on with its panel); off, the totals stand still and cost nothing.</summary>
+    virtual void set_text_timing(bool on) { (void)on; }
+    virtual text_stats get_text_stats() const { return {}; }
 };
 
 /// <summary>Global accessor - set by RendererFactory during initialization.</summary>

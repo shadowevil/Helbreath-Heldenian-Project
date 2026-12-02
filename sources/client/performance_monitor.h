@@ -58,10 +58,15 @@ public:
 	/// <summary>Draw calls and texture switches per drawn frame, averaged like get_profile_avg_time_ms.</summary>
 	static double get_profile_avg_draws(ProfileStage stage);
 	static double get_profile_avg_switches(ProfileStage stage);
+	/// <summary>The part of the stage's draws and ms that was text (the text renderer's calls, glyph page builds included),
+	/// averaged the same way.</summary>
+	/// <tags>profiler, text timing</tags>
+	static double get_profile_avg_text_draws(ProfileStage stage);
+	static double get_profile_avg_text_ms(ProfileStage stage);
 
 	/// <summary>Brackets work the profile must not see (the performance overlay itself, HH-0618 G4): its time, draws
-	/// and switches are taken out of FrameTotal, so no stage, Other or Total counts them. Call outside every stage;
-	/// pairs do not nest.</summary>
+	/// and switches are taken out of FrameTotal, so no stage, Other or Total counts them. Call outside every stage.
+	/// Pairs do not nest: a begin while one is open, and an end with none open, are ignored.</summary>
 	/// <tags>profiler, overlay, exclusion</tags>
 	static void begin_excluded();
 	static void end_excluded();
@@ -84,15 +89,22 @@ private:
 	static double s_stageAccumMS[STAGE_COUNT];    // Accumulated for averaging
 	static double s_stageAvgMS[STAGE_COUNT];      // Averaged timing (updated each second)
 
-	/// <summary>One stage's draw calls and texture switches: a running count, or the totals read at its start.</summary>
+	/// <summary>One stage's draw calls and texture switches, and the part of its draws and time that was text: a running
+	/// count, or the totals read at its start.</summary>
 	struct draw_count
 	{
 		uint64_t draws = 0;
 		uint64_t switches = 0;
+		uint64_t text_draws = 0;
+		double text_ms = 0.0;   // in the text renderer's calls (ITextRenderer::get_text_stats)
+
+		/// <summary>The counts from start to this (both read with read_draws).</summary>
+		draw_count since(const draw_count& start) const;
+		draw_count& operator+=(const draw_count& more);
 	};
 	/// <summary>Zeroes every stage's timing and draw counts: this frame's, the accumulated and the averages.</summary>
 	static void clear_stages();
-	/// <summary>The draw source's totals now, after flushing its UI batch; zero without a source.</summary>
+	/// <summary>The draw source's totals now, after flushing its UI batch, and the text renderer's time; zero without them.</summary>
 	static draw_count read_draws();
 	static hb::shared::render::IRenderer* s_draw_source;
 	static draw_count s_stageDrawStart[STAGE_COUNT];
@@ -100,11 +112,14 @@ private:
 	static draw_count s_stageDrawAccum[STAGE_COUNT];   // Accumulated for averaging
 	static double s_stageAvgDraws[STAGE_COUNT];
 	static double s_stageAvgSwitches[STAGE_COUNT];
+	static double s_stageAvgTextDraws[STAGE_COUNT];
+	static double s_stageAvgTextMS[STAGE_COUNT];
 
 	// The excluded span open now, and this frame's excluded totals (begin_excluded)
 	static TimePoint s_excludedStart;
 	static draw_count s_excludedDrawStart;
 	static double s_excludedMS;
+	static bool s_excludedOpen;   // between begin_excluded and its end_excluded
 	static draw_count s_excludedDraws;
 };
 

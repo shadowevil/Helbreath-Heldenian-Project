@@ -90,6 +90,18 @@ public:
                 const sf::RenderStates& states = sf::RenderStates::Default);
     void submit(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count, sf::PrimitiveType type,
                 const sf::RenderStates& states);
+    /// <summary>Adds triangles (count a multiple of 3) to the UI batch in order, their positions moved through
+    /// states.transform; the batch runs on while target, texture and blend stay the same (see draw_texture_region).</summary>
+    /// <tags>ui batch, triangles, text glyphs</tags>
+    /// <remarks>Runs key on texture, blend and primitive only: a draw with a shader, a stencil or pixel texture
+    /// coordinates cannot share them and is submitted on its own. The caller must flush (flush_ui_batch) before it
+    /// changes the pixels the queued vertices read, such as re-laying a glyph page. text: the triangles are text glyphs,
+    /// so the draws of their runs also count as text draws (draw_stats::text_draws).</remarks>
+    void queue_triangles(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count, const sf::RenderStates& states,
+                         bool text = false);
+    /// <summary>Drops whatever is queued without drawing it: for an owner of textures the batch may read that is going
+    /// away when its target may be gone too (the text renderer's destructor, SetRenderWindow).</summary>
+    void discard_ui_batch();
 
     void draw_pixel(int x, int y, const hb::shared::render::Color& color) override;
     void draw_line(int x0, int y0, int x1, int y1, const hb::shared::render::Color& color,
@@ -389,19 +401,55 @@ private:
         std::vector<sf::Vertex> vertices;
         std::size_t count = 0;
     };
-    /// <summary>The UI batch (HH-0618): draw_texture_region's quads, in order, while they share a target, a display texture
-    /// and a blend; drawn as one call by flush_ui_batch.</summary>
-    /// <tags>ui batch, vertex array, draw order</tags>
-    /// <remarks>The vertex storage is kept across flushes. Flushed before every other draw (submit), before any view, clip
-    /// or target change, and when its texture is destroyed (SFMLTexture's release hook).</remarks>
+    /// <summary>The UI batch (HH-0618): queued triangles and lines on one target, kept as runs that each share a texture,
+    /// a blend and a primitive and draw as one call each, in order, at flush_ui_batch.</summary>
+    /// <tags>ui batch, vertex array, draw order, run merging</tags>
+    /// <remarks>A queued piece joins the last run with its texture and blend when nothing queued after that run overlaps
+    /// it: pieces that share no pixel give the same picture in either order, and overlapping ones keep theirs. So a
+    /// dialog's kit art and labels, alternating but side by side, fall into a few runs. The storage is kept across
+    /// flushes. Flushed before every other draw (submit), before any view, clip or target change, and when a texture it
+    /// reads is destroyed or re-filtered (SFMLTexture's release hook).</remarks>
+    struct ui_run
+    {
+        const sf::Texture* texture = nullptr;
+        sf::BlendMode blend = sf::BlendAlpha;
+        sf::PrimitiveType primitive = sf::PrimitiveType::Triangles;   // or Lines
+        bool text = false;                  // it holds text glyphs (queue_triangles)
+        std::vector<sf::Vertex> vertices;
+        std::vector<sf::FloatRect> pieces;  // the bounds of each queued piece, in target view units
+        sf::FloatRect bounds;               // all of them
+    };
     struct ui_batch
     {
         sf::RenderTarget* target = nullptr;
-        const sf::Texture* texture = nullptr;
-        sf::BlendMode blend = sf::BlendAlpha;
-        std::vector<sf::Vertex> vertices;   // Triangles, six per quad
+        std::vector<ui_run> runs;   // the first run_count are in use
+        std::size_t run_count = 0;
     };
     ui_batch m_ui_batch;
+    std::vector<sf::Vertex> m_ui_placed;   // queue_vertices' piece, transformed, before it joins a run (storage kept)
+    std::vector<sf::Vertex> m_ui_unrolled; // queue_untextured's triangles (storage kept)
+    // How many runs back a piece may move: past that the overlap tests cost more than the draw calls they save
+    static constexpr std::size_t ui_run_lookback = 32;
+    // A line's piece is its end points' box widened by this, in view units, to hold every pixel the line lights at any
+    // view scale down to a quarter
+    static constexpr float ui_line_reach = 2.0f;
+    /// <summary>Adds Triangles or Lines to the UI batch in order (queue_triangles); a Lines piece's bounds are widened by
+    /// ui_line_reach.</summary>
+    void queue_vertices(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count, sf::PrimitiveType type,
+                        const sf::RenderStates& states, bool text = false);
+    /// <summary>The run a piece with these states and bounds joins: an earlier one when nothing after it overlaps, else a
+    /// new run at the end.</summary>
+    ui_run& ui_run_for(const sf::Texture* texture, const sf::BlendMode& blend, sf::PrimitiveType primitive,
+                       const sf::FloatRect& piece);
+    /// <summary>True when any piece of the run shares area with rect (edges that only touch do not).</summary>
+    static bool overlaps(const ui_run& run, const sf::FloatRect& rect);
+    /// <summary>Queues an untextured rect on the current target, its corners placed as sf::RectangleShape places them, so
+    /// it covers the same pixels as the shape drawn on its own.</summary>
+    /// <tags>ui batch, rect fill, lines</tags>
+    void queue_rect(float left, float top, float width, float height, sf::Color color, const sf::BlendMode& blend = sf::BlendAlpha);
+    /// <summary>Queues untextured vertices given as a triangle strip or fan, as the triangles the GPU would draw from them.</summary>
+    void queue_untextured(const sf::Vertex* vertices, std::size_t count, sf::PrimitiveType type,
+                          const sf::BlendMode& blend = sf::BlendAlpha);
 
     std::vector<tile_bucket> m_tile_buckets;
     std::size_t m_tile_bucket_count = 0;

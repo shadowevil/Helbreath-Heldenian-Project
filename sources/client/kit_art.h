@@ -122,8 +122,10 @@ namespace hb::client
 		/// bakes, if none of them was drawn within evict_after; true when a page went.</summary>
 		bool evict_page();
 		/// <summary>Room for a w x h block: the open shelf of the newest page, a new shelf, or a new page; nullptr when no
-		/// page can be made.</summary>
+		/// page can be made. Takes nothing: claim takes the room once the block is written there.</summary>
 		page* place(int w, int h, int& x, int& y);
+		/// <summary>Marks the room place gave as used (the shelf it opened, the cursor past the block).</summary>
+		static void claim(page& on, int x, int y, int w, int h);
 		void render_bake(const source& src, bool mirror, hb::shared::render::image_pixels& out) const;
 		const baked* bake(const source& src, int w, int h, bool mirror);
 		void put(const source& src, int x, int y, int w, int h, const span& clip_x, const span& clip_y, const art_look& look, bool mirror = false);

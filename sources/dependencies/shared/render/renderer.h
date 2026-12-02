@@ -43,6 +43,7 @@ struct draw_stats
 {
     uint64_t draws = 0;
     uint64_t texture_switches = 0;
+    uint64_t text_draws = 0;   // the part of draws that drew queued text glyphs
 };
 
 /// <summary>How presents are paced this frame (IRenderer::get_frame_pacing).</summary>

@@ -29,7 +29,9 @@ class SFMLTextRenderer : public ITextRenderer
 public:
     /// <summary>Text draws to the renderer's current target (world target or window), never a fixed one.</summary>
     explicit SFMLTextRenderer(SFMLRenderer* renderer);
-    ~SFMLTextRenderer() override = default;
+    /// <summary>Drops the renderer's queued UI batch first: glyphs queued from this renderer's pages must not be drawn
+    /// once the pages are freed (the release hook does not see them).</summary>
+    ~SFMLTextRenderer() override;
 
     void set_byte_source(byte_source source) override;
     bool LoadFontFromFile(const char* fontPath) override;
@@ -86,7 +88,31 @@ public:
     void begin_batch() override;
     void end_batch() override;
 
+    void set_text_timing(bool on) override;
+    text_stats get_text_stats() const override;
+
 private:
+    /// <summary>Times the outermost public call it is made in into text_stats::ms (HH-0618 profiler); a call made from
+    /// another is in its time already, and nothing is timed while timing is off.</summary>
+    /// <tags>profiler, text timing</tags>
+    class timed_scope
+    {
+    public:
+        explicit timed_scope(const SFMLTextRenderer& owner);
+        ~timed_scope();
+        timed_scope(const timed_scope&) = delete;
+        timed_scope& operator=(const timed_scope&) = delete;
+
+    private:
+        const SFMLTextRenderer& m_owner;
+        bool m_counted = false;   // it raised the depth (timing was on)
+        bool m_outer = false;     // and was the outermost, so it times
+        std::chrono::steady_clock::time_point m_start{};
+    };
+    bool m_timing = false;
+    mutable int m_call_depth = 0;   // open timed_scopes while timing
+    mutable text_stats m_text_stats;
+
     struct face
     {
         std::string path;
@@ -285,6 +311,7 @@ private:
     std::vector<face> m_faces;    // load_face fonts; face id = index + 1
     std::vector<std::unique_ptr<pixel_face>> m_pixel_faces;  // load_pixel_face fonts; face id = index + 1
     sf::VertexArray m_pixel_quads{sf::PrimitiveType::Triangles};  // draw_pixel_run's quads, reused per call
+    mutable std::vector<sf::Vertex> m_text_glyphs;                 // draw_styled's sf::Text glyphs, reused per pass
 
     // fitted_size's cache: font, logical size, scale in thousandths, match_caps
     using fit_key = std::tuple<const sf::Font*, unsigned int, int, bool>;

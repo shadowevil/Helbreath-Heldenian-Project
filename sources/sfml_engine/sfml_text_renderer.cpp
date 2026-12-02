@@ -39,6 +39,13 @@ SFMLTextRenderer::SFMLTextRenderer(SFMLRenderer* renderer)
 {
 }
 
+SFMLTextRenderer::~SFMLTextRenderer()
+{
+    // Renderer::Destroy deletes this before the renderer, which is still whole here
+    if (m_renderer)
+        m_renderer->discard_ui_batch();
+}
+
 void SFMLTextRenderer::set_byte_source(byte_source source)
 {
     m_byte_source = std::move(source);
@@ -74,6 +81,8 @@ bool SFMLTextRenderer::LoadFontFromFile(const char* fontPath)
     if (!fontPath)
         return false;
 
+    if (m_renderer)
+        m_renderer->flush_ui_batch();   // the font and its pages are replaced: glyphs queued from them draw first
     if (auto bytes = open_font(m_font, fontPath))
     {
         m_font_bytes = std::move(bytes);
@@ -119,6 +128,7 @@ bool SFMLTextRenderer::IsFontLoaded() const
 
 TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize, font_weight::type weight) const
 {
+    const timed_scope timing(*this);
     TextMetrics metrics = {0, 0};
 
     if (!m_fontLoaded)
@@ -135,6 +145,7 @@ TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize, 
 
 int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize, font_weight::type weight) const
 {
+    const timed_scope timing(*this);
     if (!m_fontLoaded || text.empty())
         return 0;
     const float scale = drawn_scale();
@@ -164,6 +175,7 @@ int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize, f
 int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth, int fontSize,
                                              font_weight::type weight) const
 {
+    const timed_scope timing(*this);
     if (!m_fontLoaded)
         return 0;
 
@@ -187,6 +199,7 @@ int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth
 
 int SFMLTextRenderer::get_line_height(int fontSize) const
 {
+    const timed_scope timing(*this);
     if (!m_fontLoaded)
         return 0;
 
@@ -196,12 +209,14 @@ int SFMLTextRenderer::get_line_height(int fontSize) const
 void SFMLTextRenderer::draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color,
                                 int fontSize, font_weight::type weight)
 {
+    const timed_scope timing(*this);
     draw_text_offset(x, y, 0, 0, text, color, fontSize, weight);
 }
 
 void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, std::string_view text,
                                        const hb::shared::render::Color& color, int fontSize, font_weight::type weight)
 {
+    const timed_scope timing(*this);
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     if (!m_fontLoaded || !target)
         return;
@@ -292,6 +307,8 @@ void SFMLTextRenderer::drop_other_scales() const
     const float scale = m_renderer ? m_renderer->ui_scale() : 1.0f;
     if (scale == m_cache_scale)
         return;
+    if (m_renderer)
+        m_renderer->flush_ui_batch();   // glyphs queued from the pages dropped here draw first
     m_copies.clear();
     m_solid_insets.clear();
     m_strong_pages.clear();
@@ -509,6 +526,9 @@ const SFMLTextRenderer::smooth_page* SFMLTextRenderer::smooth_quads(const glyph_
 
     if (!complete || page.texture.getSize().x == 0)
     {
+        // The page is laid out afresh: glyphs already queued from it are drawn first
+        if (m_renderer)
+            m_renderer->flush_ui_batch();
         constexpr int row_width = 512;
         sf::Vector2i next;
         sf::Vector2i size;
@@ -587,7 +607,10 @@ const SFMLTextRenderer::strong_page* SFMLTextRenderer::strong_page_of(const glyp
     if (complete)
         return usable();
 
-    // Rows of cells: the glyph, its copy's reach to the right and a clear pixel around them
+    // Rows of cells: the glyph, its copy's reach to the right and a clear pixel around them. The page is laid out afresh,
+    // so glyphs already queued from it are drawn first
+    if (m_renderer)
+        m_renderer->flush_ui_batch();
     constexpr int row_width = 512;
     sf::Vector2i next;
     sf::Vector2i size;
@@ -673,6 +696,55 @@ sf::FloatRect SFMLTextRenderer::ink_of(const sf::Text& text, const glyph_style& 
     return ink;
 }
 
+/// <summary>The triangles sf::Text draws for a regular, unoutlined text (its glyph quads, one pixel of padding around each),
+/// in its local space and coloured: so the text can join the UI batch instead of drawing on its own (HH-0618).</summary>
+/// <tags>text geometry, glyph quads, ui batch</tags>
+/// <remarks>Follows SFML 3's Text::ensureGeometryUpdate and addGlyphQuad for that style; make_text sets no other.</remarks>
+static void text_triangles(const sf::Text& text, sf::Color color, std::vector<sf::Vertex>& out)
+{
+    const sf::Font& font = text.getFont();
+    const unsigned int size = text.getCharacterSize();
+    float whitespace = font.getGlyph(U' ', size, false).advance;
+    const float letter_spacing = (whitespace / 3.0f) * (text.getLetterSpacing() - 1.0f);
+    whitespace += letter_spacing;
+    const float line_spacing = font.getLineSpacing(size) * text.getLineSpacing();
+    float x = 0.0f;
+    float y = static_cast<float>(size);
+    std::uint32_t previous = 0;
+    for (const std::uint32_t letter : text.getString())
+    {
+        if (letter == U'\r')
+            continue;
+        x += font.getKerning(previous, letter, size, false);
+        previous = letter;
+        if (letter == U' ' || letter == U'\t' || letter == U'\n')
+        {
+            if (letter == U' ')
+                x += whitespace;
+            else if (letter == U'\t')
+                x += whitespace * 4.0f;
+            else
+            {
+                y += line_spacing;
+                x = 0.0f;
+            }
+            continue;
+        }
+        const sf::Glyph& glyph = font.getGlyph(letter, size, false);
+        // The same float operations in the same order as SFML, so every vertex lands where sf::Text put it
+        const sf::Vector2f padding(1.0f, 1.0f);
+        const sf::Vector2f pen(x, y);
+        const sf::Vector2f p1 = pen + (glyph.bounds.position - padding);
+        const sf::Vector2f p2 = pen + (glyph.bounds.position + glyph.bounds.size + padding);
+        const sf::Vector2f uv1 = sf::Vector2f(glyph.textureRect.position) - padding;
+        const sf::Vector2f uv2 = sf::Vector2f(glyph.textureRect.position + glyph.textureRect.size) + padding;
+        out.insert(out.end(), {{{p1.x, p1.y}, color, {uv1.x, uv1.y}}, {{p2.x, p1.y}, color, {uv2.x, uv1.y}},
+                               {{p1.x, p2.y}, color, {uv1.x, uv2.y}}, {{p1.x, p2.y}, color, {uv1.x, uv2.y}},
+                               {{p2.x, p1.y}, color, {uv2.x, uv1.y}}, {{p2.x, p2.y}, color, {uv2.x, uv2.y}}});
+        x += glyph.advance + letter_spacing;
+    }
+}
+
 void SFMLTextRenderer::draw_styled(sf::RenderTarget& target, const glyph_style& style, const sf::String& text, float x, float y,
                                    sf::Vector2f shift, sf::Color color, hb::shared::render::BlendMode blend) const
 {
@@ -715,15 +787,22 @@ void SFMLTextRenderer::draw_styled(sf::RenderTarget& target, const glyph_style& 
         sf_text.setPosition(at);
         if (!texture)
         {
-            sf_text.setFillColor(tint);
-            m_renderer->submit(target, sf_text, &style.font->getTexture(style.size), states);
+            // sf::Text's own glyph quads, queued in the UI batch from the font's page
+            m_text_glyphs.clear();
+            text_triangles(sf_text, tint, m_text_glyphs);
+            sf::RenderStates placed = states;
+            placed.texture = &style.font->getTexture(style.size);
+            placed.transform *= sf_text.getTransform();
+            if (!m_text_glyphs.empty())
+                m_renderer->queue_triangles(target, m_text_glyphs.data(), m_text_glyphs.size(), placed, true);
             return;
         }
         for (std::size_t i = 0; i < quads.getVertexCount(); i++)
             quads[i].color = tint;
         sf::RenderStates placed = states;
         placed.transform *= sf_text.getTransform();
-        m_renderer->submit(target, quads, placed.texture, placed);
+        if (quads.getVertexCount() > 0)
+            m_renderer->queue_triangles(target, &quads[0], quads.getVertexCount(), placed, true);
     };
     draw(origin + shift, alpha);
     if (copied)
@@ -821,6 +900,7 @@ const sf::Font* SFMLTextRenderer::face_font(int face_id) const
 
 ink_box SFMLTextRenderer::measure_run(std::string_view text, const text_run& run) const
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (!font)
         return {};
@@ -831,6 +911,7 @@ ink_box SFMLTextRenderer::measure_run(std::string_view text, const text_run& run
 
 ink_box SFMLTextRenderer::measure_drawn_run(std::string_view text, const text_run& run) const
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (!font)
         return {};
@@ -899,6 +980,7 @@ SFMLTextRenderer::solid_inset SFMLTextRenderer::solid_inset_of(const sf::Text& t
 
 ink_box SFMLTextRenderer::measure_solid_run(std::string_view text, const text_run& run) const
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (!font)
         return {};
@@ -927,6 +1009,7 @@ float SFMLTextRenderer::cap_middle_of(const glyph_style& style) const
 
 float SFMLTextRenderer::drawn_cap_middle(const text_run& run) const
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (!font)
         return 0.0f;
@@ -937,6 +1020,7 @@ float SFMLTextRenderer::drawn_cap_middle(const text_run& run) const
 
 int SFMLTextRenderer::drawn_size(const text_run& run) const
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (!font)
         return run.pixel_size;
@@ -948,6 +1032,7 @@ int SFMLTextRenderer::drawn_size(const text_run& run) const
 void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, std::string_view text, const text_run& run,
                                 const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
 {
+    const timed_scope timing(*this);
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     const sf::Font* font = face_font(run.face);
     if (!font || !target)
@@ -1030,6 +1115,7 @@ void filter_plane(std::vector<float>& plane, unsigned int width, unsigned int he
 hb::shared::render::ITexture* SFMLTextRenderer::bake_run(std::string_view text, const text_run& run,
                                                          const hb::shared::render::Color& color, int pad)
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (text.empty() || !font)
         return nullptr;
@@ -1055,6 +1141,7 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_run(std::string_view text, 
 hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(std::string_view text, const text_run& run,
                                                           const hb::shared::render::Color& color, int dilate, float blur)
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (text.empty() || !font)
         return nullptr;
@@ -1126,6 +1213,7 @@ float sample_plane(const std::vector<float>& plane, unsigned int width, unsigned
 hb::shared::render::ITexture* SFMLTextRenderer::bake_bevel(std::string_view text, const text_run& run, const text_bevel& bevel,
                                                            bevel_layer::type layer, int pad)
 {
+    const timed_scope timing(*this);
     const sf::Font* font = face_font(run.face);
     if (text.empty() || !font)
         return nullptr;
@@ -1379,6 +1467,7 @@ int SFMLTextRenderer::for_each_pixel_glyph(const pixel_face& face, std::string_v
 
 int SFMLTextRenderer::measure_pixel_run(std::string_view text, const pixel_run& run) const
 {
+    const timed_scope timing(*this);
     const pixel_face* face = pixel_face_at(run.face);
     if (!face)
         return 0;
@@ -1387,6 +1476,7 @@ int SFMLTextRenderer::measure_pixel_run(std::string_view text, const pixel_run& 
 
 ink_box SFMLTextRenderer::measure_pixel_ink(std::string_view text, const pixel_run& run) const
 {
+    const timed_scope timing(*this);
     const pixel_face* face = pixel_face_at(run.face);
     if (!face)
         return {};
@@ -1410,6 +1500,7 @@ ink_box SFMLTextRenderer::measure_pixel_ink(std::string_view text, const pixel_r
 void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, std::string_view text, const pixel_run& run,
                                       const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
 {
+    const timed_scope timing(*this);
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     const pixel_face* face = pixel_face_at(run.face);
     if (!face || !target)
@@ -1459,12 +1550,13 @@ void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, std::strin
     }
 
     if (quads.getVertexCount() > 0)
-        m_renderer->submit(*target, quads, states.texture, states);
+        m_renderer->queue_triangles(*target, &quads[0], quads.getVertexCount(), states, true);
 }
 
 void SFMLTextRenderer::draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,
                                         Align alignment, int fontSize, font_weight::type weight, bool solid_edge)
 {
+    const timed_scope timing(*this);
     draw_text_aligned_offset(x, y, width, height, 0, 0, text, color, alignment, fontSize, weight, solid_edge);
 }
 
@@ -1472,6 +1564,7 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
                                                const hb::shared::render::Color& color, Align alignment, int fontSize,
                                                font_weight::type weight, bool solid_edge)
 {
+    const timed_scope timing(*this);
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     if (!m_fontLoaded || !target)
         return;
@@ -1526,6 +1619,36 @@ void SFMLTextRenderer::begin_batch()
 
 void SFMLTextRenderer::end_batch()
 {
+}
+
+void SFMLTextRenderer::set_text_timing(bool on)
+{
+    m_timing = on;
+}
+
+ITextRenderer::text_stats SFMLTextRenderer::get_text_stats() const
+{
+    return m_text_stats;
+}
+
+SFMLTextRenderer::timed_scope::timed_scope(const SFMLTextRenderer& owner)
+    : m_owner(owner)
+{
+    if (!owner.m_timing)
+        return;
+    m_counted = true;
+    m_outer = owner.m_call_depth++ == 0;
+    if (m_outer)
+        m_start = std::chrono::steady_clock::now();
+}
+
+SFMLTextRenderer::timed_scope::~timed_scope()
+{
+    if (!m_counted)
+        return;
+    --m_owner.m_call_depth;
+    if (m_outer)
+        m_owner.m_text_stats.ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m_start).count();
 }
 
 } // namespace hb::shared::text

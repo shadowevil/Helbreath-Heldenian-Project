@@ -140,7 +140,9 @@ SFMLRenderer::SFMLRenderer()
     // A texture freed or re-filtered with UI quads still queued from it: draw them first
     SFMLTexture::set_release_hook([this](const sf::Texture& texture)
     {
-        if (m_ui_batch.texture == &texture)
+        const auto first = m_ui_batch.runs.begin();
+        const auto last = first + static_cast<std::ptrdiff_t>(m_ui_batch.run_count);
+        if (std::any_of(first, last, [&texture](const ui_run& run) { return run.texture == &texture; }))
             flush_ui_batch();
     });
 }
@@ -352,7 +354,7 @@ sf::FloatRect SFMLRenderer::inset_source(sf::FloatRect src, sf::Vector2u texture
 void SFMLRenderer::SetRenderWindow(sf::RenderWindow* window)
 {
     // The old window may be gone already: a batch queued for it is dropped, never drawn
-    m_ui_batch.vertices.clear();
+    discard_ui_batch();
     m_render_window = window;
     m_vsync_window_changed = true;  // a new context: the next set_vsync_watch judges vsync afresh
     if (!window)
@@ -950,13 +952,65 @@ void SFMLRenderer::submit(sf::RenderTarget& target, const sf::Vertex* vertices, 
 
 void SFMLRenderer::flush_ui_batch()
 {
-    if (m_ui_batch.vertices.empty())
-        return;
-    sf::RenderStates states(m_ui_batch.blend);
-    states.texture = m_ui_batch.texture;
-    count_draw(m_ui_batch.texture);
-    m_ui_batch.target->draw(m_ui_batch.vertices.data(), m_ui_batch.vertices.size(), sf::PrimitiveType::Triangles, states);
-    m_ui_batch.vertices.clear();
+    // Taken first, so a draw below that reaches back here (it never should) finds the batch empty
+    const std::size_t count = m_ui_batch.run_count;
+    m_ui_batch.run_count = 0;
+    for (std::size_t i = 0; i < count; i++)
+    {
+        ui_run& run = m_ui_batch.runs[i];
+        sf::RenderStates states(run.blend);
+        states.texture = run.texture;
+        count_draw(run.texture);
+        if (run.text)
+            ++m_draw_stats.text_draws;
+        m_ui_batch.target->draw(run.vertices.data(), run.vertices.size(), run.primitive, states);
+        run.vertices.clear();
+        run.pieces.clear();
+    }
+}
+
+void SFMLRenderer::discard_ui_batch()
+{
+    for (std::size_t i = 0; i < m_ui_batch.run_count; i++)
+    {
+        m_ui_batch.runs[i].vertices.clear();
+        m_ui_batch.runs[i].pieces.clear();
+    }
+    m_ui_batch.run_count = 0;
+}
+
+bool SFMLRenderer::overlaps(const ui_run& run, const sf::FloatRect& rect)
+{
+    const auto shares_area = [&rect](const sf::FloatRect& other)
+    {
+        return rect.position.x < other.position.x + other.size.x && other.position.x < rect.position.x + rect.size.x
+            && rect.position.y < other.position.y + other.size.y && other.position.y < rect.position.y + rect.size.y;
+    };
+    return shares_area(run.bounds) && std::any_of(run.pieces.begin(), run.pieces.end(), shares_area);
+}
+
+SFMLRenderer::ui_run& SFMLRenderer::ui_run_for(const sf::Texture* texture, const sf::BlendMode& blend,
+                                               sf::PrimitiveType primitive, const sf::FloatRect& piece)
+{
+    // Back from the newest run: the first with these states that nothing after it overlaps
+    const std::size_t oldest = m_ui_batch.run_count > ui_run_lookback ? m_ui_batch.run_count - ui_run_lookback : 0;
+    for (std::size_t i = m_ui_batch.run_count; i > oldest; i--)
+    {
+        ui_run& run = m_ui_batch.runs[i - 1];
+        if (run.texture == texture && run.blend == blend && run.primitive == primitive)
+            return run;
+        if (overlaps(run, piece))
+            break;
+    }
+    if (m_ui_batch.run_count == m_ui_batch.runs.size())
+        m_ui_batch.runs.emplace_back();
+    ui_run& made = m_ui_batch.runs[m_ui_batch.run_count++];
+    made.texture = texture;
+    made.blend = blend;
+    made.primitive = primitive;
+    made.text = false;
+    made.bounds = {};
+    return made;
 }
 
 void SFMLRenderer::begin_world()
@@ -1235,10 +1289,7 @@ void SFMLRenderer::draw_pixel(int x, int y, const hb::shared::render::Color& col
         y < clip.Top() || y >= clip.Bottom())
         return;
 
-    sf::RectangleShape pixel({1.0f, 1.0f});
-    pixel.setPosition({static_cast<float>(x), static_cast<float>(y)});
-    pixel.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    submit(*m_target, pixel, nullptr);
+    queue_rect(static_cast<float>(x), static_cast<float>(y), 1.0f, 1.0f, sf::Color(color.r, color.g, color.b, color.a));
 }
 
 void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
@@ -1246,7 +1297,7 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
     if ((x0 == x1) && (y0 == y1)) return;
 
     sf::Color lineColor(color.r, color.g, color.b, color.a);
-    sf::RenderStates states((blend == hb::shared::render::BlendMode::Additive) ? sf::BlendAdd : sf::BlendAlpha);
+    const sf::BlendMode line_blend = (blend == hb::shared::render::BlendMode::Additive) ? sf::BlendAdd : sf::BlendAlpha;
 
     // A line primitive stays one target pixel wide however far the view scales: in screen space, and in a
     // supersampled world target. Axis-aligned lines become filled rects one unit thick, covering
@@ -1258,10 +1309,7 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
         float top = static_cast<float>((std::min)(y0, y1));
         float width = (x0 == x1) ? 1.0f : static_cast<float>(std::abs(x1 - x0));
         float height = (y0 == y1) ? 1.0f : static_cast<float>(std::abs(y1 - y0));
-        sf::RectangleShape rect({width, height});
-        rect.setPosition({left, top});
-        rect.setFillColor(lineColor);
-        submit(*m_target, rect, nullptr, states);
+        queue_rect(left, top, width, height, lineColor, line_blend);
         return;
     }
 
@@ -1276,34 +1324,23 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
         const sf::Vector2f across = x_major ? sf::Vector2f{0.0f, 1.0f} : sf::Vector2f{1.0f, 0.0f};
         const sf::Vector2f start(static_cast<float>(x0), static_cast<float>(y0));
         const sf::Vector2f end(static_cast<float>(x1), static_cast<float>(y1));
-        sf::VertexArray band(sf::PrimitiveType::TriangleStrip, 4);
-        band[0].position = start;
-        band[1].position = start + across;
-        band[2].position = end;
-        band[3].position = end + across;
-        for (std::size_t i = 0; i < 4; ++i)
-            band[i].color = lineColor;
-        submit(*m_target, band, nullptr, states);
+        const sf::Vertex band[4] = {{start, lineColor}, {start + across, lineColor}, {end, lineColor},
+                                    {end + across, lineColor}};
+        queue_untextured(band, 4, sf::PrimitiveType::TriangleStrip, line_blend);
         return;
     }
 
-    sf::VertexArray line(sf::PrimitiveType::Lines, 2);
-    line[0].position = sf::Vector2f(static_cast<float>(x0), static_cast<float>(y0));
-    line[0].color = lineColor;
-    line[1].position = sf::Vector2f(static_cast<float>(x1), static_cast<float>(y1));
-    line[1].color = lineColor;
-
-    submit(*m_target, line, nullptr, states);
+    const sf::Vertex line[2] = {{{static_cast<float>(x0), static_cast<float>(y0)}, lineColor},
+                                {{static_cast<float>(x1), static_cast<float>(y1)}, lineColor}};
+    queue_vertices(*m_target, line, 2, sf::PrimitiveType::Lines, sf::RenderStates(line_blend));
 }
 
 void SFMLRenderer::draw_rect_filled(int x, int y, int w, int h, const hb::shared::render::Color& color)
 {
     if (color.a == 0 || w <= 0 || h <= 0) return;
 
-    sf::RectangleShape rect({static_cast<float>(w), static_cast<float>(h)});
-    rect.setPosition({static_cast<float>(x), static_cast<float>(y)});
-    rect.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    submit(*m_target, rect, nullptr);
+    queue_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h),
+               sf::Color(color.r, color.g, color.b, color.a));
 }
 
 void SFMLRenderer::draw_rect_filled_to_edges(int x, int y, int w, int h, const hb::shared::render::Color& color)
@@ -1324,10 +1361,7 @@ void SFMLRenderer::draw_rect_filled_to_edges(int x, int y, int w, int h, const h
     float right = (x + w >= m_width - 1) ? shown.position.x + shown.size.x : static_cast<float>(x + w);
     float bottom = (y + h >= m_height - 1) ? shown.position.y + shown.size.y : static_cast<float>(y + h);
 
-    sf::RectangleShape rect({right - left, bottom - top});
-    rect.setPosition({left, top});
-    rect.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
-    submit(*m_target, rect, nullptr);
+    queue_rect(left, top, right - left, bottom - top, sf::Color(color.r, color.g, color.b, color.a));
 }
 
 void SFMLRenderer::draw_gradient_rect(float x, float y, float w, float h, const hb::shared::render::Color& left,
@@ -1337,12 +1371,8 @@ void SFMLRenderer::draw_gradient_rect(float x, float y, float w, float h, const 
 
     const sf::Color from(left.r, left.g, left.b, left.a);
     const sf::Color to(right.r, right.g, right.b, right.a);
-    sf::VertexArray quad(sf::PrimitiveType::TriangleStrip, 4);
-    quad[0] = {{x, y}, from};
-    quad[1] = {{x + w, y}, to};
-    quad[2] = {{x, y + h}, from};
-    quad[3] = {{x + w, y + h}, to};
-    submit(*m_target, quad, nullptr);
+    const sf::Vertex quad[4] = {{{x, y}, from}, {{x + w, y}, to}, {{x, y + h}, from}, {{x + w, y + h}, to}};
+    queue_untextured(quad, 4, sf::PrimitiveType::TriangleStrip);
 }
 
 void SFMLRenderer::draw_rect_outline(int x, int y, int w, int h, const hb::shared::render::Color& color, int thickness)
@@ -1356,25 +1386,10 @@ void SFMLRenderer::draw_rect_outline(int x, int y, int w, int h, const hb::share
     float fh = static_cast<float>(h);
     float ft = static_cast<float>(thickness);
 
-    sf::RectangleShape top({fw, ft});
-    top.setPosition({fx, fy});
-    top.setFillColor(c);
-    submit(*m_target, top, nullptr);
-
-    sf::RectangleShape bottom({fw, ft});
-    bottom.setPosition({fx, fy + fh - ft});
-    bottom.setFillColor(c);
-    submit(*m_target, bottom, nullptr);
-
-    sf::RectangleShape left({ft, fh - 2.0f * ft});
-    left.setPosition({fx, fy + ft});
-    left.setFillColor(c);
-    submit(*m_target, left, nullptr);
-
-    sf::RectangleShape right({ft, fh - 2.0f * ft});
-    right.setPosition({fx + fw - ft, fy + ft});
-    right.setFillColor(c);
-    submit(*m_target, right, nullptr);
+    queue_rect(fx, fy, fw, ft, c);
+    queue_rect(fx, fy + fh - ft, fw, ft, c);
+    queue_rect(fx, fy + ft, ft, fh - 2.0f * ft, c);
+    queue_rect(fx + fw - ft, fy + ft, ft, fh - 2.0f * ft, c);
 }
 
 /// <summary>Generates rounded rect corner points into an array, deduplicating coincident points.</summary>
@@ -1459,7 +1474,7 @@ void SFMLRenderer::draw_rounded_rect_filled(int x, int y, int w, int h, int radi
     fan[count + 1].position = pts[0];
     fan[count + 1].color = c;
 
-    submit(*m_target, fan, nullptr);
+    queue_untextured(&fan[0], fan.getVertexCount(), sf::PrimitiveType::TriangleFan);
 }
 
 void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int radius,
@@ -1534,7 +1549,7 @@ void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int rad
     strip[totalPts * 2 + 1].position = strip[1].position;
     strip[totalPts * 2 + 1].color = sfColor;
 
-    submit(*m_target, strip, nullptr);
+    queue_untextured(&strip[0], strip.getVertexCount(), sf::PrimitiveType::TriangleStrip);
 }
 
 void SFMLRenderer::begin_text_batch()
@@ -1769,14 +1784,95 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
         return;
     }
 
-    if (!m_ui_batch.vertices.empty()
-        && (m_ui_batch.target != m_target || m_ui_batch.texture != &display || m_ui_batch.blend != blend))
+    const sf::Vertex triangles[6] = {top_left, top_right, bottom_left, top_right, bottom_right, bottom_left};
+    sf::RenderStates states(blend);
+    states.texture = &display;
+    queue_triangles(*m_target, triangles, 6, states);
+}
+
+void SFMLRenderer::queue_triangles(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count,
+                                   const sf::RenderStates& states, bool text)
+{
+    queue_vertices(target, vertices, count, sf::PrimitiveType::Triangles, states, text);
+}
+
+void SFMLRenderer::queue_vertices(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count,
+                                  sf::PrimitiveType type, const sf::RenderStates& states, bool text)
+{
+    if (count == 0)
+        return;
+    // States a run does not key on draw on their own
+    if (states.shader || states.coordinateType != sf::CoordinateType::Pixels || states.stencilMode != sf::StencilMode{})
+    {
+        submit(target, vertices, count, type, states);
+        return;
+    }
+    if (m_ui_batch.run_count > 0 && m_ui_batch.target != &target)
         flush_ui_batch();
-    m_ui_batch.target = m_target;
-    m_ui_batch.texture = &display;
-    m_ui_batch.blend = blend;
-    m_ui_batch.vertices.insert(m_ui_batch.vertices.end(),
-                               {top_left, top_right, bottom_left, top_right, bottom_right, bottom_left});
+    m_ui_batch.target = &target;
+
+    // Placed first, so the piece's bounds pick its run
+    m_ui_placed.clear();
+    const bool moved = states.transform != sf::Transform::Identity;
+    sf::Vector2f low = moved ? states.transform.transformPoint(vertices[0].position) : vertices[0].position;
+    sf::Vector2f high = low;
+    for (std::size_t i = 0; i < count; i++)
+    {
+        sf::Vertex vertex = vertices[i];
+        if (moved)
+            vertex.position = states.transform.transformPoint(vertex.position);
+        low = {(std::min)(low.x, vertex.position.x), (std::min)(low.y, vertex.position.y)};
+        high = {(std::max)(high.x, vertex.position.x), (std::max)(high.y, vertex.position.y)};
+        m_ui_placed.push_back(vertex);
+    }
+    if (type == sf::PrimitiveType::Lines)
+    {
+        low -= {ui_line_reach, ui_line_reach};
+        high += {ui_line_reach, ui_line_reach};
+    }
+
+    const sf::FloatRect piece(low, high - low);
+    ui_run& run = ui_run_for(states.texture, states.blendMode, type, piece);
+    run.text = run.text || text;
+    run.vertices.insert(run.vertices.end(), m_ui_placed.begin(), m_ui_placed.end());
+    if (run.pieces.empty())
+    {
+        run.bounds = piece;
+    }
+    else
+    {
+        const sf::Vector2f from{(std::min)(run.bounds.position.x, low.x), (std::min)(run.bounds.position.y, low.y)};
+        const sf::Vector2f to{(std::max)(run.bounds.position.x + run.bounds.size.x, high.x),
+                              (std::max)(run.bounds.position.y + run.bounds.size.y, high.y)};
+        run.bounds = {from, to - from};
+    }
+    run.pieces.push_back(piece);
+}
+
+void SFMLRenderer::queue_rect(float left, float top, float width, float height, sf::Color color, const sf::BlendMode& blend)
+{
+    // sf::RectangleShape's fan: its local corners moved by the position, so the edges round the same way
+    const sf::Vertex top_left{{left, top}, color};
+    const sf::Vertex top_right{{width + left, top}, color};
+    const sf::Vertex bottom_right{{width + left, height + top}, color};
+    const sf::Vertex bottom_left{{left, height + top}, color};
+    const sf::Vertex triangles[6] = {top_left, top_right, bottom_right, top_left, bottom_right, bottom_left};
+    queue_triangles(*m_target, triangles, 6, sf::RenderStates(blend));
+}
+
+void SFMLRenderer::queue_untextured(const sf::Vertex* vertices, std::size_t count, sf::PrimitiveType type,
+                                    const sf::BlendMode& blend)
+{
+    if (count < 3)
+        return;
+    m_ui_unrolled.clear();
+    for (std::size_t i = 2; i < count; i++)
+    {
+        m_ui_unrolled.push_back(type == sf::PrimitiveType::TriangleFan ? vertices[0] : vertices[i - 2]);
+        m_ui_unrolled.push_back(vertices[i - 1]);
+        m_ui_unrolled.push_back(vertices[i]);
+    }
+    queue_triangles(*m_target, m_ui_unrolled.data(), m_ui_unrolled.size(), sf::RenderStates(blend));
 }
 
 bool SFMLRenderer::update_texture(hb::shared::render::ITexture* texture, int x, int y,
