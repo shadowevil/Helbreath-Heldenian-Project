@@ -819,3 +819,5 @@ Localized character selection and creation help, shared button captions, and cha
 Localized formatted client text with named values and singular and plural cooldown messages. Magic study and skill training now use server-selected localization keys.
 
 Localized item transaction notices using cached templates and structured item references so names retain affixes and upgrades. City Hall menus and confirmations now use the client localization catalog.
+
+The test client launcher now supports an explicit scratch working directory and backs up settings from that directory.

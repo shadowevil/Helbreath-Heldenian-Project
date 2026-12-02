@@ -6,12 +6,13 @@
 
 Each call is its own process, so state that must outlive it lives in files under .claude/scratch/: the
 identity (account + password), the pid file (what this tooling launched), the client-file backup
-(client.json byte copy). Output is JSON on stdout, ASCII
+(settings.json byte copy). Output is JSON on stdout, ASCII
 only; a failure prints `ERROR: ...` on stderr and exits 1. A password is never printed.
 
 Typical run (scratch = .claude/scratch/<role>/<task>):
 	hb_flow.py identity-new   --file <scratch>/ident.json
-	hb_flow.py launch         --port 8892 --pid-file <scratch>/pids.txt --backup-dir <scratch>/client_files
+	hb_flow.py launch         --port 8892 --exe <scratch>/client/Game_x64_win.exe --work-dir <scratch>/client
+	                          --pid-file <scratch>/pids.txt --backup-dir <scratch>/client_files
 	hb_flow.py create-account --port 8892 --identity <scratch>/ident.json
 	hb_flow.py login          --port 8892 --identity <scratch>/ident.json
 	hb_flow.py create-character --port 8892 --identity <scratch>/ident.json --preset Warrior
@@ -54,14 +55,21 @@ def _session(args):
 # --- one function per flow -------------------------------------------------------------------------
 
 def run_launch(args):
-	# both checked BEFORE anything launches: a bad --pid-file used to fail only after the client was up
 	common.require_scratch_path(args.backup_dir, "--backup-dir")
 	common.require_scratch_path(args.pid_file, "--pid-file")
-	guard = client_files.client_files_guard(client_files.default_client_files(), args.backup_dir)
+	work_dir = args.work_dir
+	if work_dir is not None:
+		common.require_scratch_path(work_dir, "--work-dir")
+		work_dir = os.path.realpath(work_dir)
+		common.require_scratch_path(work_dir, "--work-dir")
+		if not os.path.isdir(work_dir):
+			raise common.flow_error("--work-dir must be an existing directory: {}".format(work_dir))
+
+	process = client_process.client_process(args.port, exe=args.exe, work_dir=work_dir,
+	                                        start_screen=args.start_screen, extra_args=args.extra or [],
+	                                        pid_file=args.pid_file)
+	guard = client_files.client_files_guard(client_files.default_client_files(process.work_dir), args.backup_dir)
 	hashes = guard.save()
-	process = client_process.client_process(args.port, exe=args.exe, start_screen=args.start_screen,
-	                                        extra_args=args.extra or [], pid_file=args.pid_file)
-	client_json = os.path.join(process.work_dir, common.client_json_name)
 	process.launch(detach=True)
 	try:
 		sess = process.wait_bridge()
@@ -291,8 +299,11 @@ def build_parser():
 	sub.add_argument("--pid-file", required=True, type=repo_path,
 	                 help="append 'pid port' here (under .claude/scratch/; relative = from the repo root)")
 	sub.add_argument("--backup-dir", required=True, type=repo_path,
-	                 help="byte copies of client.json etc. (under .claude/scratch/; relative = from the repo root)")
+	                 help="byte copies of settings.json etc. (under .claude/scratch/; relative = from the repo root)")
 	sub.add_argument("--exe", help="client exe (default: the deployed game/client exe)")
+	sub.add_argument("--work-dir", type=repo_path,
+	                 help="existing scratch client directory for assets and settings (relative = from the repo root; "
+	                      "default: game/client)")
 	sub.add_argument("--start-screen", default=client_process.default_start_screen)
 	sub.add_argument("--mute", choices=("none",), default="none", help="launch muting is not ported: use hb_set_audio")
 	sub.add_argument("--extra", nargs=argparse.REMAINDER, help="extra client arguments (last)")

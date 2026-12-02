@@ -2,7 +2,7 @@
 
 Rules this module enforces:
 - The exe runs from its EXISTING path; a copy elsewhere is a new path and a new firewall prompt.
-- The working directory is game/client, so assets and settings.json resolve.
+- Assets and settings.json resolve from the working directory, which defaults to game/client.
 - `game/client/Game_x64_win.exe` (Game_x64_linux) is the deployed client; a Release build has NO bridge,
   so the exe is checked for the bridge's log string before launch.
 - The PID is recorded and only that PID is ever stopped. Nothing is killed by image name.
