@@ -261,6 +261,7 @@
 {"key": "notice.ability.released", "enUS": "Special ability has been released."}
 {"key": "notice.ability.use", "enUS": "Use special ability!"}
 {"key": "notice.action.canceled", "enUS": "Canceled"}
+{"key": "notice.combat.death.by_attacker", "enUS": "You were killed by {attacker}'s attack!"}
 {"key": "notice.combat.death.exit_instruction", "enUS": "to start again, or click the Log Out button to exit."}
 {"key": "notice.combat.death.restart_instruction", "enUS": "You have died!  Click the restart button in system menu "}
 {"key": "notice.combat.safe_attack.disabled", "enUS": "Safe attack mode inactivated."}
@@ -1151,3 +1152,4 @@
 {"key": "ui.guide_map.landmark.shop", "enUS": "Shop"}
 {"key": "ui.guide_map.landmark.warehouse", "enUS": "Warehouse"}
 {"key": "ui.guide_map.coordinates", "enUS": "{x}, {y}"}
+{"key": "ui.npc.unknown_name", "enUS": "Unknown"}

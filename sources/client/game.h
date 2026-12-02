@@ -340,8 +340,14 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	uint8_t m_prefix_multiplier[16]{};
 	uint8_t m_secondary_multiplier[16]{};
 
-	struct NpcConfig { short npcType = 0; std::string name; bool valid = false; };
-	std::array<NpcConfig, hb::shared::limits::MaxNpcConfigs> m_npc_config_list{};   // indexed by npc_id
+	class npc_config
+	{
+	public:
+		short m_type = 0;
+		std::string m_name_key;
+	};
+	std::array<std::unique_ptr<npc_config>, hb::shared::limits::MaxNpcConfigs> m_npc_config_list{};
+	hb::client::named_config_download<npc_config, hb::shared::limits::MaxNpcConfigs> m_npc_config_download;
 	hb::client::config_progress m_config_progress;   // what has arrived of each config set since the login
 
 	enum class ConfigRetryLevel : uint8_t { None = 0, CacheTried = 1, ServerRequested = 2, Failed = 3 };

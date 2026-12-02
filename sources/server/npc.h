@@ -7,6 +7,9 @@
 #include "appearance.h"
 #include "player_status_data.h"
 #include "direction_helpers.h"
+
+#include <string>
+
 using hb::shared::direction::direction;
 
 namespace hb::server::npc
@@ -50,7 +53,8 @@ public:
 
 	char m_magic_config_list[100];
 
-	char  m_npc_name[hb::shared::limits::NpcNameLen];
+	std::string m_name_key;
+	char  m_npc_name[hb::shared::limits::NpcNameLen]; // Canonical enUS for legacy server comparisons and logs.
 
 	char  m_name[6];
 	char  m_map_index;

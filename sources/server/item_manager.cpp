@@ -103,7 +103,7 @@ static bool send_item_slot_result(CGame& game, int client_h, uint16_t type, int 
 
 /// <summary>Removes the given slot and tells the giver where the item went.</summary>
 static void send_full_give_result(CGame& game, int client_h, int item_index, int amount,
-	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release)
+	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release, std::string_view npc_name_key = {})
 {
 	if (!send_item_slot_result(game, client_h, Notify::GiveItemFinEraseItem, item_index, amount)) return;
 
@@ -119,13 +119,20 @@ static void send_full_give_result(CGame& game, int client_h, int item_index, int
 
 	const auto count = static_cast<std::int64_t>(amount);
 	if (key == "notice.item.give.recipient")
-		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}, {"recipient", recipient}});
+	{
+		using hb::server::notify_sender::localized_name_key;
+		using hb::server::notify_sender::notice_value;
+		const auto display_recipient = npc_name_key.empty() ? notice_value{"recipient", recipient}
+			: notice_value{"recipient", localized_name_key{npc_name_key}};
+		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}, display_recipient});
+	}
 	else
 		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}});
 }
 
 /// <summary>Unlocks the retained bag slot and displays the give refusal.</summary>
-static void send_give_refusal(CGame& game, int client_h, int item_index, int amount, std::string_view recipient)
+static void send_give_refusal(CGame& game, int client_h, int item_index, int amount,
+	hb::server::notify_sender::notice_value recipient)
 {
 	const CClient* client = game.m_client_list[client_h];
 	if (client == nullptr || client->m_item_list[item_index] == nullptr) return;
@@ -133,7 +140,7 @@ static void send_give_refusal(CGame& game, int client_h, int item_index, int amo
 	const auto item = hb::server::notify_sender::item_name(*client->m_item_list[item_index]);
 	if (send_item_slot_result(game, client_h, Notify::CannotGiveItem, item_index, amount))
 		hb::server::notify_sender::send_notice(game, client_h, "notice.item.give.dropped_for_recipient",
-			{{"item", item}, {"recipient", recipient}});
+			{{"item", item}, recipient});
 }
 
 static std::string format_item_info(CItem* item)
@@ -1269,16 +1276,15 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 					break;
 				}
 
-				send_give_refusal(*m_game, client_h, item_index, amount, recipient);
+				send_give_refusal(*m_game, client_h, item_index, amount, {"recipient", recipient});
 			}
 
 		}
 		else {
-			recipient = hb::server::wire_text(m_game->m_npc_list[owner_h]->m_npc_name).substr(0, hb::shared::limits::NpcNameLen - 1);
-
+			const hb::server::notify_sender::localized_name_key npc_recipient{m_game->m_npc_list[owner_h]->m_name_key};
 			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
 			set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
-			send_give_refusal(*m_game, client_h, item_index, amount, recipient);
+			send_give_refusal(*m_game, client_h, item_index, amount, {"recipient", npc_recipient});
 			delete item;
 			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 			return;
@@ -1288,6 +1294,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 		release_item_handler(client_h, item_index, true);
 		const bool show_release = m_game->m_client_list[client_h]->m_is_item_equipped[item_index];
+		std::string_view npc_name_key;
 
 		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
 			m_game->m_client_list[client_h]->m_arrow_index = -1;
@@ -1340,16 +1347,19 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			}
 		}
 		else {
-			recipient = hb::server::wire_text(m_game->m_npc_list[owner_h]->m_npc_name).substr(0, hb::shared::limits::NpcNameLen - 1);
+			const CNpc& npc = *m_game->m_npc_list[owner_h];
 
-			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
+			if (npc.m_npc_config_id == 58) { // Warehouse Keeper
 				if (!set_item_to_bank_item(client_h, item_index)) {
 					if (release_client_slot(client_h, item_index))
 						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.deposit_limit");
 					return;
 				}
+				// Give-result roles historically compare the server's capped English name.
+				recipient = hb::server::wire_text(npc.m_npc_name).substr(0, hb::shared::limits::NpcNameLen - 1);
+				npc_name_key = npc.m_name_key;
 			}
-			else if (m_game->m_npc_list[owner_h]->m_npc_config_id == 56) { // Shop Keeper
+			else if (npc.m_npc_config_id == 56) { // Shop Keeper
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 					m_game->m_client_list[client_h]->m_y,
 					m_game->m_client_list[client_h]->m_item_list[item_index]);
@@ -1363,13 +1373,14 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 				recipient.clear();
 			}
 			else {
-				send_give_refusal(*m_game, client_h, item_index, amount, recipient);
+				const hb::server::notify_sender::localized_name_key npc_recipient{npc.m_name_key};
+				send_give_refusal(*m_game, client_h, item_index, amount, {"recipient", npc_recipient});
 				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 				return;
 			}
 		}
 
-		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release);
+		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release, npc_name_key);
 
 		if (m_game->m_client_list[client_h] == 0) return;
 

@@ -627,7 +627,7 @@ def check_map_titles(catalogs, errors):
 
 def check_config_names(catalogs, errors):
     # Config rows can share a name key, such as the inactive skill placeholders.
-    for kind in ("magic", "skill"):
+    for kind in ("magic", "skill", "npc"):
         path = SERVER_CATALOG.with_name(f"{kind}_configs.data.sql")
         row_pattern = re.compile(
             rf"""INSERT INTO "{kind}_configs" \("{kind}_id", "name_key", [^)]+\) VALUES \((\d+), '([^']*)', .+\);"""

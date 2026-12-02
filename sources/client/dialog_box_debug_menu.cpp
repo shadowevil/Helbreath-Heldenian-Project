@@ -249,8 +249,8 @@ void DialogBox_DebugMenu::sync_animation()
 				const CTile& cell = m_game->m_map_data->m_data[x][y];
 				if (cell.m_owner_type == 0 || cell.m_object_id == 0 || cell.m_object_id == self)
 					continue;
-				const std::string_view name = cell.m_npc_config_id >= 0 ? hb::client::get_npc_config_name_by_id(m_game, cell.m_npc_config_id)
-					: std::string_view(cell.m_owner_name);
+				const std::string name = cell.m_npc_config_id >= 0 ? hb::client::get_npc_config_name_by_id(m_game, cell.m_npc_config_id)
+					: cell.m_owner_name;
 				found.emplace_back(cell.m_object_id, hb::client::tr("ui.debug_menu.animation.entity_option",
 					{{"name", name}, {"object_id", std::to_string(cell.m_object_id)}}));
 			}

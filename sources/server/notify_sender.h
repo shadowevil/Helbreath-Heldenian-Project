@@ -88,7 +88,10 @@ void send_crusade_result(CGame& game, int to_h, int winner_side);
 /// <tags>crusade, contribution, notify</tags>
 void send_crusade_contribution(CGame& game, int to_h, int contribution);
 
-/// <summary>Sends the player-state notifies (hit points, stats, experience, skills, kills, modes) of send_notify_msg: one packet by msg_type, returning the socket result.</summary>
+/// <summary>Sends the death state with an opaque player name or an NPC's spawn-time display key.</summary>
+void send_killed(CGame& game, int client_h, std::string_view player_name, std::string_view npc_name_key);
+
+/// <summary>Sends the player-state notifies (hit points, stats, experience, skills, modes) of send_notify_msg: one packet by msg_type, returning the socket result.</summary>
 /// <tags>notify, packet</tags>
 int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2);
 

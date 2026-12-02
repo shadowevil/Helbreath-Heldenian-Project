@@ -1,4 +1,5 @@
 #pragma once
+#include "client_npc_config.h"
 #include "dialog_box.h"
 #include "item_slot_ref.h"
 #include <cstdint>
@@ -33,7 +34,7 @@ public:
 	int m_drop_y{};
 	int m_drop_target_type{};
 	int m_drop_target_id{};
-	std::string m_target_name;
+	hb::client::npc_action_target_name m_target_name;
 
 	/// <summary>Enter: reads the amount, closes the dialog and sends, lists or asks about that many of the item.</summary>
 	/// <tags>amount dialog, drop, give, exchange, sell list, bank</tags>

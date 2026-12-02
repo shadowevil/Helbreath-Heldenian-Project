@@ -812,7 +812,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         npc_names = {}
         try:
             npc_rows = conn.execute(
-                "SELECT npc_id, name FROM npc_configs ORDER BY npc_id"
+                'SELECT n.npc_id, COALESCE(l."enUS", n.name_key) AS name '
+                'FROM npc_configs AS n LEFT JOIN localization AS l ON l."key" = n.name_key '
+                'ORDER BY n.npc_id'
             ).fetchall()
             for r in npc_rows:
                 npc_names[r["npc_id"]] = r["name"]

@@ -297,6 +297,26 @@ void send_crusade_contribution(CGame& game, int to_h, int contribution)
 	game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
+void send_killed(CGame& game, int client_h, std::string_view player_name, std::string_view npc_name_key)
+{
+	const CClient* client = game.m_client_list[client_h];
+	if (client == nullptr) return;
+
+	hb::net::PacketNotifyKilled pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::Killed;
+	if (npc_name_key.starts_with("npc.") && notice_wire::valid_localized_name_key(npc_name_key))
+	{
+		pkt.npc_name_key_size = static_cast<std::uint8_t>(npc_name_key.size());
+		std::copy(npc_name_key.begin(), npc_name_key.end(), pkt.npc_name_key);
+	}
+	else
+	{
+		copy_text(pkt.player_name, player_name);
+	}
+	client->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
 using namespace hb::shared::action;
 using namespace hb::shared::direction;
 using namespace hb::shared::item;
@@ -509,16 +529,6 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
-
-	case Notify::Killed:
-	{
-		hb::net::PacketNotifyKilled pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		write_notify_text(pkt.attacker_name, string);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
 
 	case Notify::Exp:
 	{

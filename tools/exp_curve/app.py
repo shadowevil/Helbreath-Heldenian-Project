@@ -80,8 +80,9 @@ def get_npcs():
         conn = open_world(DB_PATH, read_only=True)
         cur = conn.cursor()
         cur.execute(
-            "SELECT name, exp_min, exp_max, hp_min, hp_max FROM npc_configs "
-            "WHERE exp_min > 0 ORDER BY (exp_min + exp_max) / 2"
+            'SELECT COALESCE(l."enUS", n.name_key), n.exp_min, n.exp_max, n.hp_min, n.hp_max '
+            'FROM npc_configs AS n LEFT JOIN localization AS l ON l."key" = n.name_key '
+            'WHERE n.exp_min > 0 ORDER BY (n.exp_min + n.exp_max) / 2'
         )
         for row in cur.fetchall():
             name, exp_min, exp_max, hp_min, hp_max = row

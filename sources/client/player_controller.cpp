@@ -4,7 +4,6 @@
 #include "action/action_controller.h"
 #include "client_items.h"
 #include "magic_casting_system.h"
-#include "client_npc_config.h"
 #include "player_controller.h"
 #include "map_data.h"
 #include "misc.h"
@@ -291,7 +290,7 @@ namespace hb::client
 						case hb::shared::owner::ShopKeeper: // ShopKeeper-W�
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(5, 11, npc_config_id, 15, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(5, 11, npc_config_id, 15, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -302,7 +301,7 @@ namespace hb::client
 						case hb::shared::owner::Gandalf: // Gandlf
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(0, 16, 0, 19, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(0, 16, 0, 19, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -313,7 +312,7 @@ namespace hb::client
 						case hb::shared::owner::Howard: // Howard
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(0, 14, 0, 20, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(0, 14, 0, 20, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -328,7 +327,7 @@ namespace hb::client
 						case hb::shared::owner::Tom: // Tom
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(5, 11, npc_config_id, 24, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(5, 11, npc_config_id, 24, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -343,7 +342,7 @@ namespace hb::client
 						case hb::shared::owner::William: // William
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(0, 13, 0, 25, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(0, 13, 0, 25, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -354,7 +353,7 @@ namespace hb::client
 						case hb::shared::owner::Kennedy: // Kennedy
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(0, 7, 0, 26, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(0, 7, 0, 26, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -366,7 +365,7 @@ namespace hb::client
 							if (!IsHostile(object_status.relationship) && (!game->m_player->m_is_combat_mode))
 							{
 								auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-								npcDlg->enable_with_target(4, 0, 0, 21, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+								npcDlg->enable_with_target(4, 0, 0, 21, game->m_comm_object_id, 0, 0, npc_config_id);
 								dialog_x = mouse_x - 117;
 								dialog_y = mouse_y - 50;
 								hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -380,7 +379,7 @@ namespace hb::client
 							if (!game->m_player->m_is_combat_mode)
 							{
 								auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-								npcDlg->enable_with_target(4, 0, 0, object_type, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+								npcDlg->enable_with_target(4, 0, 0, object_type, game->m_comm_object_id, 0, 0, npc_config_id);
 								dialog_x = mouse_x - 117;
 								dialog_y = mouse_y - 50;
 								hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -393,7 +392,7 @@ namespace hb::client
 							if (!game->m_player->m_is_combat_mode)
 							{
 								auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-								npcDlg->enable_with_target(4, 0, 0, 32, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+								npcDlg->enable_with_target(4, 0, 0, 32, game->m_comm_object_id, 0, 0, npc_config_id);
 								dialog_x = mouse_x - 117;
 								dialog_y = mouse_y - 50;
 								hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -405,7 +404,7 @@ namespace hb::client
 						case hb::shared::owner::Gail: // Snoopy: Gail
 						{
 							auto* npcDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(6, 0, 0, 90, game->m_comm_object_id, 0, 0, hb::client::get_npc_config_name_by_id(game, npc_config_id));
+							npcDlg->enable_with_target(6, 0, 0, 90, game->m_comm_object_id, 0, 0, npc_config_id);
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);

@@ -346,7 +346,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::PkCaptured:
 	case Notify::PkPenalty:
 	case Notify::TravelerLimitedLevel:
-	case Notify::Killed:
 	case Notify::Exp:
 	case Notify::Hp:
 	case Notify::Mp:

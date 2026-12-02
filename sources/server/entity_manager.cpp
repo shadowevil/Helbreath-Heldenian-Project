@@ -4062,6 +4062,7 @@ bool CEntityManager::init_npc_attr(class CNpc* npc, int npc_config_id, short sCl
 	{
 		int config_idx = npc_config_id;
 				npc->m_npc_config_id = static_cast<short>(npc_config_id);
+				npc->m_name_key = m_game->m_npc_config_list[config_idx]->m_name_key;
 
 				std::memset(npc->m_npc_name, 0, sizeof(npc->m_npc_name));
 				memcpy(npc->m_npc_name, m_game->m_npc_config_list[config_idx]->m_npc_name, hb::shared::limits::NpcNameLen - 1);

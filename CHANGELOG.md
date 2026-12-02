@@ -831,3 +831,5 @@ Localized Magic and Skill names and notices, and made live config reloads publis
 Localized Commander controls, HUD tooltips, stat dialogs, movement health feedback and logout notices.
 
 Localized character stats, chat history, repair dialog, and Guide Map landmarks and coordinates. Moved additional exchange, fishing, NPC talk, and resurrection captions to the client catalog.
+
+Localized NPC names from the shared catalog in nameplates, services, and NPC notices. NPC reload and offline editors now preserve stable name keys.

@@ -9,10 +9,8 @@ void global_update_configs(CGame& game, char config_type);
 
 void local_update_configs(CGame& game, char config_type);
 
-/// <summary>Reloads Magic, Skill and their shared localization cache only after successful validation.</summary>
-bool reload_magic_and_skills(CGame& game, bool magic, bool skills);
-
-void reload_npc_configs(CGame& game);
+/// <summary>Reloads selected Magic, Skill or NPC configs with their validated localization cache.</summary>
+bool reload_named_configs(CGame& game, bool magic, bool skills, bool npcs);
 
 void reload_shop_configs(CGame& game);
 

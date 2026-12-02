@@ -35,6 +35,7 @@ import contextlib
 import io
 import json
 import shutil
+import sqlite3
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -394,9 +395,17 @@ CREATURE_PAD = 4
 
 
 def npc_configs():
-	"""{npc_id: (name, npc_type)} from the game database."""
-	# sql_rows keeps SQL's doubled quote ('God''s Hand Knight'): undo it for names
-	return {r["npc_id"]: (str(r["name"]).replace("''", "'"), r["npc_type"]) for r in mp.sql_rows(NPC_CONFIGS, "npc_configs")}
+	"""Resolve the NPC config sidecar's name keys through the server enUS catalog."""
+	catalog = NPC_CONFIGS.with_name("localization.data.sql")
+	with contextlib.closing(sqlite3.connect(":memory:")) as database:
+		database.execute('CREATE TABLE localization ("key" TEXT PRIMARY KEY, "enUS" TEXT)')
+		database.executescript(catalog.read_text(encoding="utf-8"))
+		names = dict(database.execute('SELECT "key", "enUS" FROM localization'))
+
+	return {
+		row["npc_id"]: (names[row["name_key"]], row["npc_type"])
+		for row in mp.sql_rows(NPC_CONFIGS, "npc_configs")
+	}
 
 
 def creature_atlas(configs):

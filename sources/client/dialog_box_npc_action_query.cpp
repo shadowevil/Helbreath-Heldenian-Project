@@ -14,6 +14,8 @@
 #include <format>
 #include <string>
 #include <cstdlib>
+#include <utility>
+#include <variant>
 #include "input.h"
 
 using namespace hb::shared::net;
@@ -46,7 +48,7 @@ void DialogBox_NpcActionQuery::DrawMode0_NpcMenu(short sX, short sY)
 		put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", hb::client::dialog_text::role::value);
 	}
 	else {
-		put_string(sX + 33 - 1, sY + 23 - 1, m_npc_name, hb::client::dialog_text::role::value);
+		put_string(sX + 33 - 1, sY + 23 - 1, target_display_name(), hb::client::dialog_text::role::value);
 	}
 
 	if (m_action_type == 25) {
@@ -77,7 +79,7 @@ void DialogBox_NpcActionQuery::DrawMode1_GiveToPlayer(short sX, short sY)
 	draw_kit_background(kit_frame::gold_box, sX, sY, 252, 87);   // the Game2 frame 6 box's size
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 	txt = std::format("{} to", itemInfo.name);
-	txt2 = m_npc_name;
+	txt2 = target_display_name();
 
 	put_string_up(sX + 24, sY + 25, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_string(sX + 24, sY + 40, txt2.c_str(), hb::client::dialog_text::role::label);
@@ -97,7 +99,7 @@ void DialogBox_NpcActionQuery::DrawMode2_SellToShop(short sX, short sY)
 	auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
 	txt = std::format("{} to", itemInfo2.name);
-	txt2 = m_npc_name;
+	txt2 = target_display_name();
 
 	put_string_up(sX + 24, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_string(sX + 24, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
@@ -123,7 +125,7 @@ void DialogBox_NpcActionQuery::DrawMode3_DepositToWarehouse(short sX, short sY)
 	auto itemInfo3 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
 	txt = std::format("{} to", itemInfo3.name);
-	txt2 = m_npc_name;
+	txt2 = target_display_name();
 
 	put_aligned_string_up(sX, sX + 240, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_aligned_string(sX, sX + 240, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
@@ -137,7 +139,7 @@ void DialogBox_NpcActionQuery::DrawMode4_TalkToNpcOrUnicorn(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
 
-	put_string(sX + 35 - 1, sY + 25 - 1, m_npc_name, hb::client::dialog_text::role::value);
+	put_string(sX + 35 - 1, sY + 25 - 1, target_display_name(), hb::client::dialog_text::role::value);
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcTalk) == false) {
 		draw_highlighted_text(sX + 125, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY25, mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
@@ -150,7 +152,7 @@ void DialogBox_NpcActionQuery::DrawMode5_ShopWithSell(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	draw_kit_background(kit_frame::gold_box, sX, sY, 252, 87);   // the Game2 frame 6 box's size
 
-	put_string(sX + 33 - 1, sY + 23 - 1, m_npc_name, hb::client::dialog_text::role::value);
+	put_string(sX + 33 - 1, sY + 23 - 1, target_display_name(), hb::client::dialog_text::role::value);
 
 	if (m_action_type == 24) {
 		// Repair All button (Blacksmith only)
@@ -502,10 +504,17 @@ bool DialogBox_NpcActionQuery::on_disable()
 	return true;
 }
 
+std::string DialogBox_NpcActionQuery::target_display_name() const
+{
+	if (const auto* npc_config_id = std::get_if<short>(&m_target_name))
+		return hb::client::get_npc_config_name_by_id(m_game, *npc_config_id);
+	return std::get<std::string>(m_target_name);
+}
+
 void DialogBox_NpcActionQuery::enable_with_target(int mode, int64_t item_id, int owner_type,
 	int action_type, int object_id,
 	int target_x, int target_y,
-	std::string_view npc_name)
+	hb::client::npc_action_target_name target_name)
 {
 	disable_this_dialog(); // an open menu ends here, with its item's lock
 	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcActionQuery, mode, item_id, owner_type);
@@ -515,5 +524,7 @@ void DialogBox_NpcActionQuery::enable_with_target(int mode, int64_t item_id, int
 	m_object_id = (object_id != 0) ? object_id : m_game->m_comm_object_id;
 	m_target_x = target_x;
 	m_target_y = target_y;
-	m_npc_name = npc_name.substr(0, 31);
+	if (auto* name = std::get_if<std::string>(&target_name); name && name->size() > 31)
+		name->resize(31);
+	m_target_name = std::move(target_name);
 }

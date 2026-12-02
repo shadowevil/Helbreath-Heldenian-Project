@@ -79,8 +79,8 @@ void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", std::format("{}", temp)}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
-	temp = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type).substr(0, 20);
-	txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
+	const std::string target_name = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type);
+	txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, target_name);
 	put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 
 	draw_place(sX, sY, size_x);

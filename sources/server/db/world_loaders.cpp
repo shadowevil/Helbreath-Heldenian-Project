@@ -176,26 +176,19 @@ bool load_active_maps(hb::server::db::content_source& db, CGame* game)
 	return true;
 }
 
-bool load_npc_configs(hb::server::db::content_source& db, CGame* game)
+using npc_config_set = std::array<std::unique_ptr<CNpc>, MaxNpcTypes>;
+
+/// <summary>Reads checked NPC configs without replacing the running config set.</summary>
+static bool read_npc_configs(hb::server::db::content_source& db, npc_config_set& configs)
 {
-	if (!db || game == nullptr)
-	{
-		return false;
-	}
-
-	for(int i = 0; i < MaxNpcTypes; i++)
-	{
-		delete game->m_npc_config_list[i];
-		game->m_npc_config_list[i] = nullptr;
-	}
-
 	constexpr std::string_view sql =
-		"SELECT npc_id, name, npc_type, hp_min, hp_max, hold_resist, defense_ratio, hit_ratio, min_bravery,"
+		"SELECT npc_id, name_key, npc_type, hp_min, hp_max, hold_resist, defense_ratio, hit_ratio, min_bravery,"
 		" exp_min, exp_max, gold_min, gold_max, min_damage, max_damage,"
 		" npc_size, side, action_limit, action_time, resist_magic, magic_level,"
 		" day_of_week_limit, chat_msg_presence, target_search_range, regen_time,"
-		" attribute, abs_damage, max_mana, magic_hit_ratio, attack_range, drop_table_id"
-		" FROM npc_configs ORDER BY npc_id;";
+		" attribute, abs_damage, max_mana, magic_hit_ratio, attack_range, drop_table_id, localization.enUS"
+		" FROM npc_configs LEFT JOIN localization ON npc_configs.name_key = localization.key"
+		" ORDER BY npc_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -206,14 +199,21 @@ bool load_npc_configs(hb::server::db::content_source& db, CGame* game)
 	while (stmt->step())
 	{
 		int col = 0;
-		int npcId = stmt->column_int(col++);
-		if (npcId < 0 || npcId >= MaxNpcTypes)
+		int npc_id = stmt->column_int(col++);
+		if (npc_id < 0 || npc_id >= MaxNpcTypes)
 		{
 			continue;
 		}
 
-		CNpc* npc = new CNpc(" ");
-		hb::server::db::copy_text(npc->m_npc_name, stmt->column_string(col++));
+		const auto name_key = stmt->column_string(col++);
+		if (!name_key.starts_with("npc.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
+		{
+			hb::logger::warn("npc_configs: invalid localization name key for ID {}", npc_id);
+			return false;
+		}
+
+		auto npc = std::make_unique<CNpc>("     ");
+		npc->m_name_key = name_key;
 		npc->m_type = (short)stmt->column_int(col++);
 		npc->m_hp_min = stmt->column_int(col++);
 		npc->m_hp_max = stmt->column_int(col++);
@@ -244,10 +244,34 @@ bool load_npc_configs(hb::server::db::content_source& db, CGame* game)
 		npc->m_attack_range = stmt->column_int(col++);
 		npc->m_drop_table_id = stmt->column_int(col++);
 
-		game->m_npc_config_list[npcId] = npc;
+		const auto english_name = stmt->column_string(col++);
+		if (english_name.empty() || english_name.find('\0') != std::string_view::npos)
+		{
+			hb::logger::warn("npc_configs: missing or invalid enUS name for ID {}", npc_id);
+			return false;
+		}
+		hb::server::db::copy_text(npc->m_npc_name, english_name);
+		configs[npc_id] = std::move(npc);
 	}
+	return !stmt->failed();
+}
 
-	stmt.reset();
+/// <summary>Publishes the NPC config set after a successful load.</summary>
+static void publish_npc_configs(CGame& game, npc_config_set& configs)
+{
+	for (std::size_t index = 0; index < configs.size(); ++index)
+	{
+		delete game.m_npc_config_list[index];
+		game.m_npc_config_list[index] = configs[index].release();
+	}
+}
+
+bool load_npc_configs(hb::server::db::content_source& db, CGame* game)
+{
+	if (!db || game == nullptr) return false;
+	npc_config_set configs;
+	if (!read_npc_configs(db, configs)) return false;
+	publish_npc_configs(*game, configs);
 	return true;
 }
 
@@ -753,15 +777,17 @@ static bool valid_reload_catalog(const std::vector<localization_entry>& catalog)
 }
 
 /// <summary>Reloads the named config sets and their server catalog as one checked world snapshot.</summary>
-bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool magic, bool skills)
+bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool magic, bool skills, bool npcs)
 {
 	std::vector<localization_entry> catalog;
 	magic_config_set spell_configs;
 	skill_config_set skill_configs;
+	npc_config_set npc_configs;
 	if (!db.read_snapshot([&]
 	{
 		return load_localization(db, catalog) && valid_reload_catalog(catalog)
-			&& (!magic || read_magic_configs(db, spell_configs)) && (!skills || read_skill_configs(db, skill_configs));
+			&& (!magic || read_magic_configs(db, spell_configs)) && (!skills || read_skill_configs(db, skill_configs))
+			&& (!npcs || read_npc_configs(db, npc_configs));
 	}))
 	{
 		hb::logger::warn("Localized config reload could not read or validate the world snapshot: {}",
@@ -783,7 +809,8 @@ bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, b
 		return config == nullptr || keys.contains(config->m_name_key);
 	};
 	if ((magic && !std::ranges::all_of(spell_configs, has_name))
-		|| (skills && !std::ranges::all_of(skill_configs, has_name)))
+		|| (skills && !std::ranges::all_of(skill_configs, has_name))
+		|| (npcs && !std::ranges::all_of(npc_configs, has_name)))
 	{
 		hb::logger::warn("Localized config reload failed: a candidate name is absent from the catalog");
 		return false;
@@ -794,10 +821,17 @@ bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, b
 	std::unordered_set<std::string_view> prior_names;
 	const auto record_prior_name = [&](const auto* config)
 	{
-		if (config != nullptr && !keys.contains(config->m_name_key)) prior_names.insert(config->m_name_key);
+		if (config != nullptr && !config->m_name_key.empty() && !keys.contains(config->m_name_key))
+			prior_names.insert(config->m_name_key);
 	};
 	std::ranges::for_each(game.m_magic_config_list, record_prior_name);
 	std::ranges::for_each(game.m_skill_config_list, record_prior_name);
+	std::ranges::for_each(game.m_npc_config_list, record_prior_name);
+	// Death and other instance notices retain the NPC label assigned at spawn.
+	if (game.m_npc_list != nullptr)
+	{
+		for (int i = 0; i < MaxNpcs; ++i) record_prior_name(game.m_npc_list[i]);
+	}
 	for (const auto& entry : game.m_localization)
 	{
 		if (prior_names.erase(entry.key) != 0) catalog.push_back(entry);
@@ -812,6 +846,7 @@ bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, b
 	game.m_localization = std::move(catalog);
 	if (magic) publish_magic_configs(game, spell_configs);
 	if (skills) publish_skill_configs(game, skill_configs);
+	if (npcs) publish_npc_configs(game, npc_configs);
 	return true;
 }
 

@@ -44,7 +44,7 @@ namespace hb::client
 		set_progress& of(ConfigCacheType type) { return sets[static_cast<std::size_t>(type)]; }
 	};
 
-	/// <summary>Stages the bounded Magic or Skills list until every page has been validated.</summary>
+	/// <summary>Stages a bounded list of named configs until every page has been validated.</summary>
 	template<class Config, std::size_t capacity>
 	class named_config_download
 	{
@@ -59,11 +59,18 @@ namespace hb::client
 			return false;
 		}
 
+		/// <summary>Replaces the active list after its download or cache replay has completed.</summary>
+		void publish(std::array<std::unique_ptr<Config>, capacity>& active)
+		{
+			active = std::move(m_pending);
+			m_total = 0;
+		}
+
 		/// <summary>Validates an in-order page and replaces the active list on the final page.</summary>
 		template<class WireEntry, class ReadId, class ReadConfig>
 		bool read_page(config_progress::set_progress& progress, const config_page& page,
 			std::span<const char> payload, std::string_view key_prefix, ReadId read_id, ReadConfig read_config,
-			std::array<std::unique_ptr<Config>, capacity>& active)
+			std::array<std::unique_ptr<Config>, capacity>& active, bool defer_publish = false)
 		{
 			if (page.total > capacity || page.count > page.total || payload.size() != page.count * sizeof(WireEntry)
 				|| (page.count == 0 && (page.index != 0 || page.total != 0)))
@@ -99,7 +106,7 @@ namespace hb::client
 			}
 
 			const uint32_t previous_count = page.index == 0 ? 0 : progress.received;
-			if (previous_count + page.count == page.total) active = std::move(m_pending);
+			if (!defer_publish && previous_count + page.count == page.total) publish(active);
 			return true;
 		}
 

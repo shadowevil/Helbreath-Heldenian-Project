@@ -1,4 +1,5 @@
 #pragma once
+#include "client_npc_config.h"
 #include "dialog_box.h"
 #include "item_slot_ref.h"
 #include <cstdint>
@@ -21,8 +22,12 @@ public:
 	void enable_with_target(int mode, int64_t item_id, int owner_type,
 		int action_type, int object_id,
 		int target_x, int target_y,
-		std::string_view npc_name);
+		hb::client::npc_action_target_name target_name);
 private:
+	/// <summary>Resolves a configured NPC title or returns an opaque player name for the current target.</summary>
+	std::string target_display_name() const;
+	hb::client::npc_action_target_name m_target_name;
+
 	void DrawMode0_NpcMenu(short sX, short sY);
 	void DrawMode1_GiveToPlayer(short sX, short sY);
 	void DrawMode2_SellToShop(short sX, short sY);
@@ -87,5 +92,4 @@ public:
 	int m_object_id{};
 	int m_target_x{};
 	int m_target_y{};
-	std::string m_npc_name;
 };

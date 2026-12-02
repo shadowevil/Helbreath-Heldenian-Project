@@ -34,84 +34,6 @@ extern char	G_cData50000[50000];
 namespace hb::server::config_distribution
 {
 
-bool send_client_npc_configs(CGame& game, int client_h)
-{
-	if (game.m_client_list[client_h] == 0) {
-		return false;
-	}
-
-	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
-	constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
-	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
-
-	int totalNpcs = 0;
-	for(int i = 0; i < MaxNpcTypes; i++) {
-		if (game.m_npc_config_list[i] != 0) {
-			totalNpcs++;
-		}
-	}
-
-	int npcsSent = 0;
-	int packetIndex = 0;
-
-	do
-	{
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketNpcConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::NpcConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalNpcs = static_cast<uint16_t>(totalNpcs);
-		pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-		auto* entries = reinterpret_cast<hb::net::PacketNpcConfigEntry*>(G_cData50000 + headerSize);
-
-		uint16_t entriesInPacket = 0;
-		int skipped = 0;
-
-		for(int i = 0; i < MaxNpcTypes && entriesInPacket < maxEntriesPerPacket; i++) {
-			if (game.m_npc_config_list[i] == 0) {
-				continue;
-			}
-
-			if (skipped < npcsSent) {
-				skipped++;
-				continue;
-			}
-
-			const CNpc* npc = game.m_npc_config_list[i];
-			auto& entry = entries[entriesInPacket];
-
-			entry.npcId = static_cast<int16_t>(i);
-			entry.npcType = npc->m_type;
-			std::memset(entry.name, 0, sizeof(entry.name));
-			std::snprintf(entry.name, sizeof(entry.name), "%s", npc->m_npc_name);
-
-			entriesInPacket++;
-		}
-
-		pktHeader->npcCount = entriesInPacket;
-		size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-		int ret = game.m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send NPC configs: Client({}) Packet({})", client_h, packetIndex);
-			game.delete_client(client_h, true, true);
-			return false;
-		}
-
-		npcsSent += entriesInPacket;
-		packetIndex++;
-	} while (npcsSent < totalNpcs);
-
-	return true;
-}
-
 void build_magic_manual_index(CGame& game)
 {
 	game.m_magic_to_manual_item.clear();
@@ -280,6 +202,25 @@ static std::vector<std::vector<char>> build_skill_config_packets(const CGame& ga
 	return build_name_config_packets<hb::net::PacketSkillConfigHeader>(entries, MsgId::SkillConfigContents);
 }
 
+/// <summary>Builds the same pages for NPC config delivery and cache hashing.</summary>
+static std::vector<std::vector<char>> build_npc_config_packets(const CGame& game)
+{
+	std::vector<hb::net::PacketNpcConfigEntry> entries;
+	for (int id = 0; id < MaxNpcTypes; ++id)
+	{
+		const auto* npc = game.m_npc_config_list[id];
+		if (npc == nullptr) continue;
+
+		hb::net::PacketNpcConfigEntry entry{};
+		entry.npcId = static_cast<std::int16_t>(id);
+		entry.npcType = npc->m_type;
+		entry.name_key_size = static_cast<std::uint8_t>(npc->m_name_key.size());
+		std::copy(npc->m_name_key.begin(), npc->m_name_key.end(), entry.name_key);
+		entries.push_back(entry);
+	}
+	return build_name_config_packets<hb::net::PacketNpcConfigHeader>(entries, MsgId::NpcConfigContents);
+}
+
 std::vector<std::vector<char>> build_recipe_config_packets(const CGame& game)
 {
 	std::vector<hb::net::PacketRecipeConfigEntry> entries;
@@ -421,6 +362,11 @@ bool send_client_skill_configs(CGame& game, int client_h)
 	return send_config_packets(game, client_h, build_skill_config_packets(game), "skill");
 }
 
+bool send_client_npc_configs(CGame& game, int client_h)
+{
+	return send_config_packets(game, client_h, build_npc_config_packets(game), "npc");
+}
+
 bool send_client_recipe_configs(CGame& game, int client_h)
 {
 	return send_config_packets(game, client_h, build_recipe_config_packets(game), "recipe");
@@ -448,59 +394,7 @@ void compute_config_hashes(CGame& game)
 	game.m_config_hash[1] = hash_config_packets(build_magic_config_packets(game));
 	game.m_config_hash[2] = hash_config_packets(build_skill_config_packets(game));
 
-	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
-
-		std::vector<uint8_t> allData;
-		int totalNpcs = 0;
-		for(int i = 0; i < MaxNpcTypes; i++) {
-			if (game.m_npc_config_list[i] != 0) totalNpcs++;
-		}
-
-		int npcsSent = 0;
-		int packetIndex = 0;
-		do
-		{
-			char buf[hb::shared::limits::ConfigPageSize]{};
-			auto* pktHeader = reinterpret_cast<hb::net::PacketNpcConfigHeader*>(buf);
-			pktHeader->header.msg_id = MsgId::NpcConfigContents;
-			pktHeader->header.msg_type = MsgType::Confirm;
-			pktHeader->totalNpcs = static_cast<uint16_t>(totalNpcs);
-			pktHeader->packetIndex = static_cast<uint16_t>(packetIndex);
-
-			auto* entries = reinterpret_cast<hb::net::PacketNpcConfigEntry*>(buf + headerSize);
-			uint16_t entriesInPacket = 0;
-			int skipped = 0;
-
-			for(int i = 0; i < MaxNpcTypes && entriesInPacket < maxEntriesPerPacket; i++) {
-				if (game.m_npc_config_list[i] == 0) continue;
-				if (skipped < npcsSent) { skipped++; continue; }
-
-				const CNpc* npc = game.m_npc_config_list[i];
-				auto& entry = entries[entriesInPacket];
-				entry.npcId = static_cast<int16_t>(i);
-				entry.npcType = npc->m_type;
-				std::memset(entry.name, 0, sizeof(entry.name));
-				std::snprintf(entry.name, sizeof(entry.name), "%s", npc->m_npc_name);
-				entriesInPacket++;
-			}
-
-			pktHeader->npcCount = entriesInPacket;
-			size_t packetSize = headerSize + (entriesInPacket * entrySize);
-
-			uint16_t len = static_cast<uint16_t>(packetSize);
-			const uint8_t* lenBytes = reinterpret_cast<const uint8_t*>(&len);
-			allData.push_back(lenBytes[0]);
-			allData.push_back(lenBytes[1]);
-			allData.insert(allData.end(), reinterpret_cast<uint8_t*>(buf), reinterpret_cast<uint8_t*>(buf) + packetSize);
-
-			npcsSent += entriesInPacket;
-			packetIndex++;
-		} while (npcsSent < totalNpcs);
-		game.m_config_hash[3] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
-	}
+	game.m_config_hash[3] = hash_config_packets(build_npc_config_packets(game));
 
 	compute_balance_hash(game);
 	compute_color_palette_hash(game);

@@ -8,7 +8,11 @@ import sqlite3
 import os
 import sys
 import json
+import hashlib
+import re
+from contextlib import closing
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from itertools import count
 from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -30,23 +34,102 @@ MUTABLE_COLUMNS = [
 ]
 
 ALL_COLUMNS = ["npc_id"] + MUTABLE_COLUMNS
+NPC_COLUMNS = ", ".join('l."enUS" AS name' if col == "name" else f"n.{col}" for col in ALL_COLUMNS)
+NPC_SELECT = (
+    f"SELECT {NPC_COLUMNS} FROM npc_configs AS n "
+    'LEFT JOIN localization AS l ON l."key" = n.name_key'
+)
+NPC_NAME_KEY = re.compile(r"npc\.(?:[a-z0-9_]+\.)+name")
+MAX_KEY_SIZE = 96  # notice_wire::max_key_size
+# ConfigPageSize minus PacketLocalizationConfigHeader and PacketLocalizationEntryHeader.
+LOCALIZATION_ENTRY_CAPACITY = 7000 - 12 - 4
 
 
 def get_db():
     conn = open_world(DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
 
+def valid_name_key(key):
+    return isinstance(key, str) and len(key) <= MAX_KEY_SIZE and NPC_NAME_KEY.fullmatch(key) is not None
+
+
+def get_or_create_name_key(conn, name):
+    """Use matching catalog text or allocate a distinct key for a new name."""
+    if not isinstance(name, str) or not name.strip() or "\0" in name:
+        raise ValueError("An NPC name must contain nonempty enUS text without a NUL.")
+
+    name_bytes = name.encode("utf-8")
+    for row in conn.execute(
+        """SELECT "key" FROM localization
+           WHERE "enUS" = ? AND "key" GLOB 'npc.*.name'
+           ORDER BY "key"
+        """,
+        (name,),
+    ):
+        key = row["key"]
+        if valid_name_key(key) and len(name_bytes) + len(key) <= LOCALIZATION_ENTRY_CAPACITY:
+            return key
+
+    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "name"
+    # A pruned key can still label a live NPC. Its replacement must encode the exact name.
+    digest = hashlib.sha256(name_bytes).hexdigest()
+    for index in count(1):
+        suffix = f"_{digest}" if index == 1 else f"_{digest}_{index}"
+        slug_size = MAX_KEY_SIZE - len(f"npc.{suffix}.name")
+        key = f"npc.{slug[:slug_size]}{suffix}.name"
+        if not valid_name_key(key) or len(name_bytes) + len(key) > LOCALIZATION_ENTRY_CAPACITY:
+            raise ValueError("The NPC name is too long for the localization cache.")
+        inserted = conn.execute(
+            'INSERT INTO localization ("key", "enUS") VALUES (?, ?) ON CONFLICT ("key") DO NOTHING',
+            (key, name),
+        )
+        if inserted.rowcount == 1:
+            return key
+
+
+def update_npc(conn, npc_id, fields):
+    """Apply a single NPC's changes inside the caller's write transaction."""
+    fields = fields.copy()
+    old_key = None
+    if "name" in fields:
+        name = fields.pop("name")
+        current = conn.execute(
+            'SELECT n.name_key, l."enUS" FROM npc_configs AS n '
+            'LEFT JOIN localization AS l ON l."key" = n.name_key WHERE n.npc_id = ?',
+            (npc_id,),
+        ).fetchone()
+        if current is None:
+            return
+        if name != current["enUS"] or not valid_name_key(current["name_key"]):
+            old_key = current["name_key"]
+            fields["name_key"] = get_or_create_name_key(conn, name)
+
+    if fields:
+        set_parts = [f"{field} = ?" for field in fields]
+        conn.execute(
+            f"UPDATE npc_configs SET {', '.join(set_parts)} WHERE npc_id = ?",
+            [*fields.values(), npc_id],
+        )
+
+    if valid_name_key(old_key):
+        conn.execute(
+            'DELETE FROM localization WHERE "key" = ? '
+            'AND NOT EXISTS (SELECT 1 FROM npc_configs WHERE name_key = ?)',
+            (old_key, old_key),
+        )
+
+
 def save_snapshot():
     """Save a snapshot of all NPC rows for revert support."""
-    conn = get_db()
-    rows = conn.execute(f"SELECT {', '.join(ALL_COLUMNS)} FROM npc_configs ORDER BY npc_id").fetchall()
-    conn.close()
+    with closing(get_db()) as conn:
+        rows = conn.execute(f"{NPC_SELECT} ORDER BY n.npc_id").fetchall()
     data = {}
     for r in rows:
         data[str(r["npc_id"])] = {col: r[col] for col in ALL_COLUMNS}
-    with open(SNAPSHOT_PATH, "w") as f:
+    with open(SNAPSHOT_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     return data
 
@@ -55,7 +138,7 @@ def load_snapshot():
     """Load the saved snapshot, creating it if it doesn't exist."""
     if not os.path.exists(SNAPSHOT_PATH):
         return save_snapshot()
-    with open(SNAPSHOT_PATH, "r") as f:
+    with open(SNAPSHOT_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -732,11 +815,8 @@ class RequestHandler(BaseHTTPRequestHandler):
     # ---- GET /api/npcs ----
 
     def _send_npcs(self):
-        conn = get_db()
-        rows = conn.execute(
-            f"SELECT {', '.join(ALL_COLUMNS)} FROM npc_configs ORDER BY npc_id"
-        ).fetchall()
-        conn.close()
+        with closing(get_db()) as conn:
+            rows = conn.execute(f"{NPC_SELECT} ORDER BY n.npc_id").fetchall()
         snapshot = load_snapshot()
         npc_list = [{col: r[col] for col in ALL_COLUMNS} for r in rows]
         self._send_json({"npcs": npc_list, "originals": snapshot})
@@ -762,20 +842,12 @@ class RequestHandler(BaseHTTPRequestHandler):
                     return
                 grouped.setdefault(npc_id, {})[field] = value
 
-            conn = get_db()
             total = 0
-            for npc_id, fields in grouped.items():
-                set_parts = []
-                values = []
-                for f, v in fields.items():
-                    set_parts.append(f"{f} = ?")
-                    values.append(v)
-                values.append(npc_id)
-                sql = f"UPDATE npc_configs SET {', '.join(set_parts)} WHERE npc_id = ?"
-                conn.execute(sql, values)
-                total += len(fields)
-            conn.commit()
-            conn.close()
+            with closing(get_db()) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                for npc_id, fields in grouped.items():
+                    update_npc(conn, npc_id, fields)
+                    total += len(fields)
             self._send_json({"ok": True, "count": total})
         except Exception as e:
             self._send_json({"ok": False, "error": str(e)})
@@ -785,30 +857,21 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _handle_revert(self):
         try:
             snapshot = load_snapshot()
-            conn = get_db()
             count = 0
-            for npc_id_str, orig_row in snapshot.items():
-                npc_id = int(npc_id_str)
-                cur = conn.execute(
-                    f"SELECT {', '.join(ALL_COLUMNS)} FROM npc_configs WHERE npc_id = ?",
-                    (npc_id,)
-                ).fetchone()
-                if not cur:
-                    continue
-                diffs = {}
-                for col in MUTABLE_COLUMNS:
-                    if str(cur[col]) != str(orig_row.get(col, cur[col])):
-                        diffs[col] = orig_row[col]
-                if diffs:
-                    set_parts = [f"{f} = ?" for f in diffs]
-                    values = list(diffs.values()) + [npc_id]
-                    conn.execute(
-                        f"UPDATE npc_configs SET {', '.join(set_parts)} WHERE npc_id = ?",
-                        values
-                    )
-                    count += 1
-            conn.commit()
-            conn.close()
+            with closing(get_db()) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                for npc_id_str, orig_row in snapshot.items():
+                    npc_id = int(npc_id_str)
+                    cur = conn.execute(f"{NPC_SELECT} WHERE n.npc_id = ?", (npc_id,)).fetchone()
+                    if not cur:
+                        continue
+                    diffs = {}
+                    for col in MUTABLE_COLUMNS:
+                        if str(cur[col]) != str(orig_row.get(col, cur[col])):
+                            diffs[col] = orig_row[col]
+                    if diffs:
+                        update_npc(conn, npc_id, diffs)
+                        count += 1
             self._send_json({"ok": True, "count": count})
         except Exception as e:
             self._send_json({"ok": False, "error": str(e)})

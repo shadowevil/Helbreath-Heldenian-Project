@@ -255,7 +255,7 @@ bool DialogBox_SellList::on_item_drop()
 		dropDlg->m_drop_x = player().m_player_x + 1;
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1001;
-		dropDlg->m_target_name.clear();
+		dropDlg->m_target_name = std::string{};
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_id, static_cast<int64_t>(player().m_item_list[item_id]->m_instance.count), 0);
 		inventory_manager::get().lock_item(item_id);
 	}

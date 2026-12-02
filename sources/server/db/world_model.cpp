@@ -247,7 +247,8 @@ namespace hb::server::db
 			{
 				table_builder t("npc_configs");
 				t.integer("npc_id").key();
-				t.text("name");
+				t.text("name_key");
+				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
 				t.integer("npc_type");
 				t.integer("hp_min");
 				t.integer("hp_max");

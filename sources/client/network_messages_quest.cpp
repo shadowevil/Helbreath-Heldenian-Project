@@ -85,7 +85,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 	switch (npc_type) {
 	case 1: // Monster hunt
 		add_line(text::format_count("quest.offer.hunt_objective", pkt->target_count, { { "npc",
-			std::string(hb::client::get_npc_config_name_by_id(game, pkt->target_config_id).substr(0, hb::shared::limits::NpcNameLen - 1)) } }));
+			hb::client::get_npc_config_name_by_id(game, pkt->target_config_id) } }));
 		add_place();
 		question_type = 1;
 		break;

@@ -225,6 +225,11 @@ namespace hb::client
 			server_text::finish_cache_replay(progress.complete);
 			if (!progress.complete) progress = {};
 		}
+		else if (type == ConfigCacheType::Npcs)
+		{
+			if (progress.complete) game->m_npc_config_download.publish(game->m_npc_config_list);
+			else game->m_npc_config_download.reject_page(progress);
+		}
 		return progress.complete;
 	}
 
@@ -313,7 +318,8 @@ namespace hb::client
 		for (auto& item : game->m_item_config_list) item.reset();
 		for (auto& magic : game->m_magic_cfg_list) magic.reset();
 		for (auto& skill : game->m_skill_cfg_list) skill.reset();
-		game->m_npc_config_list.fill({});
+		game->m_npc_config_list = {};
+		game->m_npc_config_download = {};
 		game->m_formula_engine.clear();
 		game->m_color_palette.clear();
 		std::ranges::fill(game->m_prefix_multiplier, uint8_t{ 0 });
@@ -353,7 +359,7 @@ namespace hb::client
 	static void begin_config_resend(CGame* game, ConfigCacheType type)
 	{
 		game->m_config_progress.of(type) = {};
-		game->m_config_progress.of(type).complete = game->m_configs_ready;   // in play the old items, magic, skills, palette and attribute types serve until the new ones are in; a reload clears NPCs and formulas
+		game->m_config_progress.of(type).complete = game->m_configs_ready;   // during play the old configs serve while replacements arrive
 	}
 
 	void config_reload_handler(CGame* game, char* data, uint32_t msg_size)
@@ -367,10 +373,8 @@ namespace hb::client
 			begin_config_resend(game, ConfigCacheType::Magic);
 		if (reloadPkt->reload_skills)
 			begin_config_resend(game, ConfigCacheType::Skills);
-		if (reloadPkt->reload_npcs) {
+		if (reloadPkt->reload_npcs)
 			begin_config_resend(game, ConfigCacheType::Npcs);
-			game->m_npc_config_list.fill({});
-		}
 		if (reloadPkt->reload_balance) {
 			begin_config_resend(game, ConfigCacheType::BalanceConfig);
 			game->m_formula_engine.clear();

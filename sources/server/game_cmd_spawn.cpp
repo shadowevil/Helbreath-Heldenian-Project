@@ -1,7 +1,6 @@
 #include "game_cmd_spawn.h"
 #include "game.h"
 #include "notify_sender.h"
-#include "wire_text.h"
 #include "npc.h"
 #include <cstdint>
 #include <cstdio>
@@ -52,7 +51,8 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 	}
 
 	hb::server::notify_sender::send_counted_notice(*game, client_h, "notice.gm.spawn.spawned", static_cast<std::int64_t>(spawned),
-		{{"npc", hb::server::wire_text(game->m_npc_config_list[npc_id]->m_npc_name)}, {"npc_id", static_cast<std::int64_t>(npc_id)}});
+		{{"npc", hb::server::notify_sender::localized_name_key{game->m_npc_config_list[npc_id]->m_name_key}},
+			{"npc_id", static_cast<std::int64_t>(npc_id)}});
 
 	return true;
 }

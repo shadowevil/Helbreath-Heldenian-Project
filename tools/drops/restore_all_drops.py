@@ -91,7 +91,10 @@ def restore():
     NPC_LINKS = [('Slime', 20010), ('Giant-Ant', 20016), ('Amphis', 20022), ('Orc', 20014), ('Zombie', 20018), ('Scorpion', 20017), ('Skeleton', 20011), ('Clay-Golem', 20023), ('Stone-Golem', 20012), ('Hellbound', 20027), ('Troll', 20028), ('Cyclops', 20013), ('Beholder', 20053), ('Orge', 20029), ('Mountain-Giant', 20058), ('Liche', 20030), ('Stalker', 20048), ('WereWolf', 20033), ('Dark-Elf', 20054), ('Frost', 20063), ('Barlog', 20070), ('Ettin', 20059), ('Demon', 20031), ('Unicorn', 20032), ('Gagoyle', 20052), ('Hellclaw', 20049), ('Tigerworm', 20050)]
     
     for npc_name, tid in NPC_LINKS:
-        cursor.execute("UPDATE npc_configs SET drop_table_id = ? WHERE name = ?", (tid, npc_name))
+        cursor.execute("""
+            UPDATE npc_configs SET drop_table_id = ?
+            WHERE name_key IN (SELECT "key" FROM localization WHERE "enUS" = ?)
+        """, (tid, npc_name))
     
     print("Setting global rates in server.local.json...")
     set_local_values(SERVER_DIR, {'drop_rates.gold': 1.0, 'drop_rates.secondary': 1.0})

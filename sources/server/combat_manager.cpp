@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <string_view>
 #include "refusal_log.h"
 #include "status_effect_manager.h"
 #include "war_manager.h"
@@ -135,7 +136,6 @@ int CombatManager::get_danger_value(int npc_h, short dX, short dY)
 
 void CombatManager::client_killed_handler(int client_h, int attacker_h, char attacker_type, short damage)
 {
-	char attacker_name[hb::shared::limits::NpcNameLen];
 	short attacker_weapon;
 	int ex_h;
 	bool  is_s_aattacked = false;
@@ -192,26 +192,26 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 			}
 		}
 
-	std::memset(attacker_name, 0, sizeof(attacker_name));
-	switch (attacker_type) {
+	std::string_view player_name;
+	std::string_view npc_name_key;
+	CNpc* npc_attacker = nullptr;
+	switch (attacker_type)
+	{
 	case hb::shared::owner_class::PlayerIndirect:
 	case hb::shared::owner_class::Player:
-		if (m_game->m_client_list[attacker_h] != 0)
-			memcpy(attacker_name, m_game->m_client_list[attacker_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
+		if (const CClient* attacker = m_game->m_client_list[attacker_h])
+			player_name = hb::server::wire_text(attacker->m_char_name);
 		break;
 	case hb::shared::owner_class::Npc:
-		if (m_game->m_npc_list[attacker_h] != 0)
-#ifdef DEF_LOCALNPCNAME
-			std::snprintf(attacker_name, sizeof(attacker_name), "NPCNPCNPC@%d", m_game->m_npc_list[attacker_h]->m_type);
-#else 
-			memcpy(attacker_name, m_game->m_npc_list[attacker_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
-#endif
+		npc_attacker = m_game->m_npc_list[attacker_h];
+		if (npc_attacker != nullptr)
+			npc_name_key = npc_attacker->m_name_key;
 		break;
 	default:
 		break;
 	}
 
-	m_game->send_notify_msg(0, client_h, Notify::Killed, 0, 0, 0, attacker_name);
+	hb::server::notify_sender::send_killed(*m_game, client_h, player_name, npc_name_key);
 	if (attacker_type == hb::shared::owner_class::Player) {
 		attacker_weapon = to_int(m_game->m_client_list[attacker_h]->get_equipped_weapon_class());
 	}
@@ -311,7 +311,8 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	}
 	else if (attacker_type == hb::shared::owner_class::Npc) {
 
-		pk_log(PkLog::ByNpc, client_h, 0, attacker_name);
+		if (npc_attacker != nullptr)
+			pk_log(PkLog::ByNpc, client_h, 0, npc_attacker->m_npc_name);
 
 		if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 1, is_s_aattacked);
@@ -325,7 +326,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 12)) {
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 12, is_s_aattacked);
 		}
-		const auto attacker_name = hb::server::wire_text(m_game->m_npc_list[attacker_h]->m_npc_name);
+		const hb::server::notify_sender::localized_name_key attacker_name{npc_name_key};
 		const auto victim_name = hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name);
 		for (int recipient_h = 0; recipient_h < MaxClients; ++recipient_h)
 		{

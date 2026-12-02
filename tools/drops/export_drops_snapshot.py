@@ -109,7 +109,11 @@ def export():
     cursor.execute("SELECT drop_table_id, tier, item_id, weight, min_count, max_count FROM drop_entries ORDER BY drop_table_id, tier, item_id")
     entries = cursor.fetchall()
     
-    cursor.execute("SELECT npc_id, name, drop_table_id FROM npc_configs WHERE drop_table_id > 0 ORDER BY npc_id")
+    cursor.execute("""
+        SELECT n.npc_id, l."enUS", n.drop_table_id
+        FROM npc_configs AS n JOIN localization AS l ON l."key" = n.name_key
+        WHERE n.drop_table_id > 0 ORDER BY n.npc_id
+    """)
     configs = cursor.fetchall()
     
     settings = {}
@@ -188,7 +192,10 @@ def restore():
     NPC_LINKS = {repr([(c[1], c[2]) for c in configs])}
     
     for npc_name, tid in NPC_LINKS:
-        cursor.execute("UPDATE npc_configs SET drop_table_id = ? WHERE name = ?", (tid, npc_name))
+        cursor.execute("""
+            UPDATE npc_configs SET drop_table_id = ?
+            WHERE name_key IN (SELECT "key" FROM localization WHERE "enUS" = ?)
+        """, (tid, npc_name))
     
     print("Setting global rates in server.local.json...")
     set_local_values(SERVER_DIR, {{

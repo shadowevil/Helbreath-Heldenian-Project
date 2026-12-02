@@ -504,9 +504,14 @@ namespace net {
 		uint32_t pk_count;
 	};
 
-	struct HB_PACKED PacketNotifyKilled {
+	/// <summary>Death notification with an opaque player name or an NPC localization key.</summary>
+	/// <remarks>A nonzero NPC key length selects the key. Empty player and key fields mean no attacker name.</remarks>
+	struct HB_PACKED PacketNotifyKilled
+	{
 		PacketHeader header;
-		char attacker_name[hb::shared::limits::NpcNameLen];
+		char player_name[hb::shared::limits::CharNameLen];
+		std::uint8_t npc_name_key_size;
+		char npc_name_key[notice_wire::max_key_size];
 	};
 
 	struct HB_PACKED PacketNotifyForceDisconn {
@@ -890,6 +895,7 @@ namespace net {
 	static_assert(sizeof(PacketNotifyGiveRefused) == 50, "PacketNotifyGiveRefused wire size changed");
 	static_assert(sizeof(PacketNotifyItemSlot) == 8, "PacketNotifyItemSlot wire size changed");
 	static_assert(sizeof(PacketNotifyItemAttributes) == 19, "PacketNotifyItemAttributes wire size changed");
+	static_assert(sizeof(PacketNotifyKilled) == 114, "PacketNotifyKilled wire size changed");
 	static_assert(sizeof(PacketNotifyStatSnapshot) == 41, "PacketNotifyStatSnapshot wire size changed");
 	static_assert(sizeof(PacketNotifyMasterySnapshot) == 166, "PacketNotifyMasterySnapshot wire size changed");
 	static_assert(sizeof(PacketNotifyTeleportRejected) == 7, "PacketNotifyTeleportRejected wire size changed");

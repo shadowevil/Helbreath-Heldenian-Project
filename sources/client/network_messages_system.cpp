@@ -214,7 +214,10 @@ static std::string_view resolve_notice_value(const notice_value& value, std::str
 	if (const auto* text = std::get_if<std::string_view>(&value)) return *text;
 	if (const auto* localized = std::get_if<localized_name_key>(&value))
 	{
-		storage = hb::client::server_text::text(localized->key);
+		if (localized->key.starts_with("npc."))
+			storage = hb::client::get_npc_display_name(localized->key);
+		else
+			storage = hb::client::server_text::text(localized->key);
 	}
 	else if (const auto* signed_number = std::get_if<std::int64_t>(&value))
 	{
@@ -253,7 +256,8 @@ static void display_notice(CGame* game, std::string_view key, std::span<const no
 		{
 			const auto* npc_id = std::get_if<std::int64_t>(&argument.value);
 			if (npc_id == nullptr || *npc_id < 0 || *npc_id >= hb::shared::limits::MaxNpcConfigs) return;
-			values[i] = { argument.name, hb::client::get_npc_config_name_by_id(game, static_cast<short>(*npc_id)) };
+			storage[i] = hb::client::get_npc_config_name_by_id(game, static_cast<short>(*npc_id));
+			values[i] = { argument.name, storage[i] };
 			continue;
 		}
 		const std::string_view text = resolve_notice_value(argument.value, storage[i]);

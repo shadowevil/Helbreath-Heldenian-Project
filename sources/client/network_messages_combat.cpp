@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "client_npc_config.h"
 #include "fixed_text.h"
 #include "floating_text_manager.h"
 #include "inventory_manager.h"
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <string_view>
 #include "screen_on_game.h"
 #include "audio_manager.h"
 
@@ -28,7 +30,7 @@ using namespace hb::shared::direction;
 
 namespace NetworkMessageHandlers {
 	/// <summary>Handles the player's death: stops the character and shows the attacker's name when the server sent one.</summary>
-	/// <tags>death, killed, attacker, protocol 5</tags>
+	/// <tags>death, killed, attacker</tags>
 	/// <remarks>The 3.82 line names the killer (d-079); the two generic lines follow it, or show alone when the name is empty.</remarks>
 	void HandleKilled(CGame* game, char* data, uint32_t msg_size)
 	{
@@ -43,9 +45,20 @@ namespace NetworkMessageHandlers {
 		hb::client::clear_skill_using_status(game);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;
-		const std::string attacker_name(hb::client::read_fixed_text(pkt->attacker_name));
+		std::string attacker_name;
+		if (pkt->npc_name_key_size == 0)
+		{
+			attacker_name = hb::client::read_fixed_text(pkt->player_name);
+		}
+		else if (pkt->npc_name_key_size <= sizeof(pkt->npc_name_key))
+		{
+			const std::string_view key(pkt->npc_name_key, pkt->npc_name_key_size);
+			if (key.starts_with("npc.") && hb::net::notice_wire::valid_localized_name_key(key))
+				attacker_name = hb::client::get_npc_display_name(key);
+		}
 		if (!attacker_name.empty())
-			event_list_manager::get().add_event(std::format(NOTIFYMSG_KILLED2, attacker_name).c_str(), 10);
+			event_list_manager::get().add_event(
+				hb::client::tr("notice.combat.death.by_attacker", {{"attacker", attacker_name}}), 10);
 		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.restart_instruction"), 10);
 		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.exit_instruction"), 10);
 	}

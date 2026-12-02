@@ -41,41 +41,13 @@ void local_update_configs(CGame& game, char config_type)
 	}
 }
 
-bool reload_magic_and_skills(CGame& game, bool magic, bool skills)
+bool reload_named_configs(CGame& game, bool magic, bool skills, bool npcs)
 {
 	auto db = hb::server::db::open_world_content();
-	if (!db || !reload_localized_configs(db, game, magic, skills)) return false;
+	if (!db || !reload_localized_configs(db, game, magic, skills, npcs)) return false;
 
 	hb::server::config_distribution::compute_config_hashes(game);
 	return true;
-}
-
-void reload_npc_configs(CGame& game)
-{
-	hb::server::db::content_source configDb = hb::server::db::open_world_content();
-	if (!configDb)
-	{
-		hb::logger::log("NPC config reload failed: {} unavailable", hb::server::db::world_content_file());
-		return;
-	}
-
-	for(int i = 0; i < MaxNpcTypes; i++)
-	{
-		if (game.m_npc_config_list[i] != 0)
-		{
-			delete game.m_npc_config_list[i];
-			game.m_npc_config_list[i] = 0;
-		}
-	}
-
-	if (!load_npc_configs(configDb, &game))
-	{
-		hb::logger::log("NPC config reload failed");
-		return;
-	}
-
-	hb::server::config_distribution::compute_config_hashes(game);
-	hb::logger::log("NPC configs reloaded successfully");
 }
 
 void reload_shop_configs(CGame& game)
@@ -117,10 +89,22 @@ void send_config_reload_notification(CGame& game, bool items, bool magic, bool s
 	pkt.reload_attribute_types = attribute_types ? 1 : 0;
 	pkt.reload_localization = localization ? 1 : 0;
 
-	for(int i = 1; i < MaxClients; i++)
+	for (int client_h = 1; client_h < MaxClients; ++client_h)
 	{
-		if (game.m_client_list[i] != 0 && game.m_client_list[i]->m_is_init_complete)
-			game.m_client_list[i]->m_socket->send_msg((char*)&pkt, sizeof(pkt));
+		const auto* client = game.m_client_list[client_h];
+		if (client == nullptr || !client->m_is_init_complete) continue;
+
+		const int result = client->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		switch (result)
+		{
+		case hb::shared::net::socket::Event::QueueFull:
+		case hb::shared::net::socket::Event::SocketError:
+		case hb::shared::net::socket::Event::CriticalError:
+		case hb::shared::net::socket::Event::SocketClosed:
+			hb::logger::warn("Config reload notification could not be sent to client {}", client_h);
+			game.delete_client(client_h, true, true);
+			break;
+		}
 	}
 }
 

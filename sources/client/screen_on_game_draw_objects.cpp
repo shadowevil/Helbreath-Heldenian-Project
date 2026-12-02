@@ -754,11 +754,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 {
 	std::string text, text2;
 
-	auto npcName = [&]() -> std::string_view {
-		if (npc_config_id >= 0)
-			return hb::client::get_npc_config_name_by_id(m_game, npc_config_id);
-		return "Unknown";
-		};
+	const auto npc_name = [&] { return hb::client::get_npc_config_name_by_id(m_game, npc_config_id); };
 
 	// Crop subtypes override the base "Crop" name from config
 	if (owner_type == hb::shared::owner::Crops) {
@@ -771,15 +767,15 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 		if (sub >= 1 && sub <= 14)
 			text = cropNames[sub];
 		else
-			text = npcName();
+			text = npc_name();
 	}
 	else if ((owner_type == hb::shared::owner::ArrowGuardTower || owner_type == hb::shared::owner::CannonGuardTower ||
 		owner_type == hb::shared::owner::ManaCollector || owner_type == hb::shared::owner::Detector) &&
 		m_game->m_entity_state.m_appearance.HasNpcSpecialState()) {
-		text = std::format("{} Kit", npcName());
+		text = std::format("{} Kit", npc_name());
 	}
 	else {
-		text = npcName();
+		text = npc_name();
 	}
 	if (status.berserk) text += DRAW_OBJECT_NAME50;//" Berserk"
 	if (status.frozen) text += DRAW_OBJECT_NAME51;//" Frozen"
