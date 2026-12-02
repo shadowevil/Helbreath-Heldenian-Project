@@ -98,6 +98,12 @@ function(hb_add_versioning target)
         set(_fresh_switch --fresh-source)
     endif()
 
+    add_custom_target(${target}_localization
+        COMMAND ${Python3_EXECUTABLE} ${HB_BUILD_TOOLS_DIR}/check_localization.py
+        COMMENT "Checking localization catalogs and key references"
+        VERBATIM)
+    add_dependencies(${target} ${target}_localization)
+
     add_custom_target(${target}_version ALL
         COMMAND ${Python3_EXECUTABLE} ${HB_BUILD_TOOLS_DIR}/gen_build_id.py
             --environment ${HB_ACTIVE_ENVIRONMENT} --configuration ${_configuration}

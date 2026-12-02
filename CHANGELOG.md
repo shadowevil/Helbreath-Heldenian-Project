@@ -803,3 +803,5 @@ Moved the offline game-art tools off the old loose sprites folder. Map rendering
 Moved Crusade, Help and loading-screen text into the client localization catalog. Server news opens without a loose text file, and the client deploy no longer copies the legacy contents and sprite folders.
 
 NPC dialogue now uses keys selected by the server and resolved from the client's login cache.
+
+Windows and Linux builds now check the localization catalogs and statically recognizable key references.
