@@ -8,7 +8,6 @@
 #include "../event_list_manager.h"
 #include "../game.h"
 #include "../game_timer.h"
-#include "../lan_eng.h"
 #include "../localization.h"
 #include "../map_data.h"
 #include "../network_message_manager.h"
@@ -21,9 +20,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <format>
 #include <optional>
-#include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -297,11 +295,10 @@ void motion_response_handler(CGame* game, char* packet_data, std::size_t msg_siz
 
 		if (game->m_player->m_hp != previous_hp)
 		{
-			std::string G_cTxt;
 			if (game->m_player->m_hp < previous_hp)
 			{
-				G_cTxt = std::format(NOTIFYMSG_HP_DOWN, previous_hp - game->m_player->m_hp);
-				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+				const auto text = hb::client::localization::get().count("notice.movement.health_lost", previous_hp - game->m_player->m_hp);
+				event_list_manager::get().add_event(text, 10);
 				game->m_damaged_time = GameClock::get_time_ms();
 				if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 				{
@@ -311,8 +308,8 @@ void motion_response_handler(CGame* game, char* packet_data, std::size_t msg_siz
 			}
 			else
 			{
-				G_cTxt = std::format(NOTIFYMSG_HP_UP, game->m_player->m_hp - previous_hp);
-				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+				const auto text = hb::client::localization::get().count("notice.movement.health_gained", game->m_player->m_hp - previous_hp);
+				event_list_manager::get().add_event(text, 10);
 			}
 		}
 		game->m_map_data->shift_map_data(move_dir);

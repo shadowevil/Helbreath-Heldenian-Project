@@ -1331,8 +1331,8 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
 
 std::string_view Screen_OnGame::logout_refusal() const
 {
-    if (m_game->m_player->m_paralyze) return logout_refused_held;
-    if (m_game->m_player->m_is_poisoned) return logout_refused_poisoned;
+    if (m_game->m_player->m_paralyze) return hb::client::tr("notice.logout.refused.held");
+    if (m_game->m_player->m_is_poisoned) return hb::client::tr("notice.logout.refused.poisoned");
     return {};
 }
 

@@ -827,3 +827,5 @@ Map titles now come from the server localization cache, including arrival notice
 Localized Scan results while preserving the existing chat and history behavior. System Menu labels, display options, and the revert countdown now use the client catalog.
 
 Localized Magic and Skill names and notices, and made live config reloads publish a validated localization catalog before the dependent names. Localized Debug and Tester menus, status overlays, and performance labels.
+
+Localized Commander controls, HUD tooltips, stat dialogs, movement health feedback and logout notices.

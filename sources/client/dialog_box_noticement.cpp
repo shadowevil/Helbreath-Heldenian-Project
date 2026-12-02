@@ -1,7 +1,7 @@
 #include "dialog_box_noticement.h"
 #include "game.h"
 #include "game_fonts.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "text_lib.h"
 #include <algorithm>
 #include <format>
@@ -72,7 +72,7 @@ void DialogBox_Noticement::on_draw()
 void DialogBox_Noticement::draw_message(int x1, int x2, int y, int height)
 {
 	std::vector<std::string> lines;
-	std::string_view rest = m_custom_message.empty() ? std::string_view(DRAW_DIALOGBOX_NOTICEMSG1) : std::string_view(m_custom_message);
+	std::string_view rest = m_custom_message.empty() ? std::string_view(hb::client::tr("ui.noticement.safe_logout_default")) : std::string_view(m_custom_message);
 	while (!rest.empty())
 	{
 		const std::size_t end = (std::min)(rest.find('\n'), rest.size());

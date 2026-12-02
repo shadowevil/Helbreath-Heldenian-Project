@@ -12,7 +12,7 @@
 
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include <format>
+#include <string>
 #include "input.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
@@ -73,23 +73,23 @@ void DialogBox_Commander::draw_main(short sX, short sY)
 
 	if (mouse_in(btn_set_tp))
 	{
-		draw_button_hover(sX + 20, sY + 340, 17, DRAW_DIALOGBOX_COMMANDER2);
+		draw_button_hover(sX + 20, sY + 340, 17, hb::client::tr("ui.crusade.commander.teleport.set_position_hint"));
 	}
 	else if (mouse_in(btn_use_tp))
 	{
-		draw_button_hover(sX + 20 + 50, sY + 340, 15, DRAW_DIALOGBOX_COMMANDER3);
+		draw_button_hover(sX + 20 + 50, sY + 340, 15, hb::client::tr("ui.crusade.commander.teleport.confirm"));
 	}
 	else if (mouse_in(btn_summon))
 	{
-		draw_button_hover(sX + 20 + 100, sY + 340, 16, DRAW_DIALOGBOX_COMMANDER4);
+		draw_button_hover(sX + 20 + 100, sY + 340, 16, hb::client::tr("ui.crusade.commander.recall.title"));
 	}
 	else if (mouse_in(btn_set_construct))
 	{
-		draw_button_hover(sX + 20 + 150, sY + 340, 24, DRAW_DIALOGBOX_COMMANDER5);
+		draw_button_hover(sX + 20 + 150, sY + 340, 24, hb::client::tr("ui.crusade.commander.construction.set_position_hint"));
 	}
 	else if (mouse_in(btn_help))
 	{
-		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, DRAW_DIALOGBOX_COMMANDER6);
+		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.commander_duty"));
 	}
 	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 }
@@ -104,11 +104,11 @@ void DialogBox_Commander::draw_set_tp(short sX, short sY)
 
 	if (mouse_in(btn_back))
 	{
-		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, DRAW_DIALOGBOX_COMMANDER8);
+		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, hb::client::tr("ui.crusade.commander.back_hint"));
 	}
 	else if (mouse_in(btn_help))
 	{
-		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, DRAW_DIALOGBOX_COMMANDER9);
+		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.teleport_position"));
 	}
 	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
@@ -128,15 +128,15 @@ void DialogBox_Commander::draw_use_tp(short sX, short sY)
 
 	if (mouse_in(btn_use_tp))
 	{
-		draw_button_hover(sX + 20 + 50, sY + 340, 15, DRAW_DIALOGBOX_COMMANDER11);
+		draw_button_hover(sX + 20 + 50, sY + 340, 15, hb::client::tr("ui.crusade.commander.teleport.click_again_hint"));
 	}
 	else if (mouse_in(btn_back))
 	{
-		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, DRAW_DIALOGBOX_COMMANDER12);
+		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, hb::client::tr("ui.crusade.commander.back_hint"));
 	}
 	else if (mouse_in(btn_help))
 	{
-		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, DRAW_DIALOGBOX_COMMANDER13);
+		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.teleport_move"));
 	}
 	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 }
@@ -149,7 +149,7 @@ void DialogBox_Commander::draw_summon(short sX, short sY)
 
 	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.commander.recall.title"));
 
-	auto pointsBuf = std::format("{} {}", DRAW_DIALOGBOX_COMMANDER15, player().m_construction_point);
+	auto pointsBuf = hb::client::tr("ui.crusade.commander.recall.current_points", {{"points", std::to_string(player().m_construction_point)}});
 	put_aligned_string(sX, sX + 323, sY + 190, pointsBuf.c_str(), GameColors::UIBlack);
 
 	if ((player().m_citizen == true) && (player().m_aresden == true))
@@ -185,19 +185,19 @@ void DialogBox_Commander::draw_summon_hover_aresden(short sX, short sY)
 {
 	if (mouse_in(btn_unit_1))
 	{
-		draw_unit_hover(sX + 20, sY + 220, 11, 3000, DRAW_DIALOGBOX_COMMANDER16, DRAW_DIALOGBOX_COMMANDER17);
+		draw_unit_hover(sX + 20, sY + 220, 11, 3000, DRAW_DIALOGBOX_COMMANDER16);
 	}
 	else if (mouse_in(btn_unit_2))
 	{
-		draw_unit_hover(sX + 20 + 50, sY + 220, 10, 2000, DRAW_DIALOGBOX_COMMANDER18, DRAW_DIALOGBOX_COMMANDER19);
+		draw_unit_hover(sX + 20 + 50, sY + 220, 10, 2000, DRAW_DIALOGBOX_COMMANDER18);
 	}
 	else if (mouse_in(btn_unit_3))
 	{
-		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, DRAW_DIALOGBOX_COMMANDER20, DRAW_DIALOGBOX_COMMANDER21);
+		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, DRAW_DIALOGBOX_COMMANDER20);
 	}
 	else if (mouse_in(btn_unit_4))
 	{
-		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER22, DRAW_DIALOGBOX_COMMANDER23);
+		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER22);
 	}
 	else if (mouse_in(link_faction_1))
 	{
@@ -209,11 +209,11 @@ void DialogBox_Commander::draw_summon_hover_aresden(short sX, short sY)
 	}
 	else if (mouse_in(btn_back))
 	{
-		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, DRAW_DIALOGBOX_COMMANDER26);
+		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, hb::client::tr("ui.crusade.commander.recall.back_hint"));
 	}
 	else if (mouse_in(btn_help))
 	{
-		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, DRAW_DIALOGBOX_COMMANDER27);
+		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.recall"));
 	}
 }
 
@@ -221,19 +221,19 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 {
 	if (mouse_in(btn_unit_1))
 	{
-		draw_unit_hover(sX + 20, sY + 220, 14, 3000, DRAW_DIALOGBOX_COMMANDER28, DRAW_DIALOGBOX_COMMANDER29);
+		draw_unit_hover(sX + 20, sY + 220, 14, 3000, DRAW_DIALOGBOX_COMMANDER28);
 	}
 	else if (mouse_in(btn_unit_2))
 	{
-		draw_unit_hover(sX + 20 + 50, sY + 220, 13, 2000, DRAW_DIALOGBOX_COMMANDER30, DRAW_DIALOGBOX_COMMANDER31);
+		draw_unit_hover(sX + 20 + 50, sY + 220, 13, 2000, DRAW_DIALOGBOX_COMMANDER30);
 	}
 	else if (mouse_in(btn_unit_3))
 	{
-		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, DRAW_DIALOGBOX_COMMANDER32, DRAW_DIALOGBOX_COMMANDER33);
+		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, DRAW_DIALOGBOX_COMMANDER32);
 	}
 	else if (mouse_in(btn_unit_4))
 	{
-		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER34, DRAW_DIALOGBOX_COMMANDER35);
+		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER34);
 	}
 	else if (mouse_in(link_faction_1))
 	{
@@ -245,11 +245,11 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 	}
 	else if (mouse_in(btn_back))
 	{
-		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, DRAW_DIALOGBOX_COMMANDER38);
+		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, hb::client::tr("ui.crusade.commander.back_hint"));
 	}
 	else if (mouse_in(btn_help))
 	{
-		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, DRAW_DIALOGBOX_COMMANDER39);
+		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.recall"));
 	}
 }
 
@@ -281,11 +281,11 @@ void DialogBox_Commander::draw_set_construct(short sX, short sY)
 
 	if (mouse_in(btn_back))
 	{
-		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, DRAW_DIALOGBOX_COMMANDER48);
+		draw_button_hover(sX + 20 + 100 + 74, sY + 340, 19, hb::client::tr("ui.crusade.commander.back_hint"));
 	}
 	else if (mouse_in(btn_help))
 	{
-		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, DRAW_DIALOGBOX_COMMANDER49);
+		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.construction"));
 	}
 	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21);
 	if (mouse_in(area_map))
@@ -364,14 +364,14 @@ void DialogBox_Commander::draw_button_hover(int x, int y, int frame, std::string
 	draw_mouse_hint(hint);
 }
 
-void DialogBox_Commander::draw_unit_hover(int x, int y, int frame, int cost, std::string_view name, std::string_view detail)
+void DialogBox_Commander::draw_unit_hover(int x, int y, int frame, int cost, std::string_view name)
 {
 	if (player().m_construction_point >= cost)
 	{
 		m_game->m_sprite[InterfaceNdCrusade]->draw(x, y, frame);
 	}
 	draw_mouse_hint(name);
-	draw_mouse_hint(detail, 50);
+	draw_mouse_hint(hb::client::tr("ui.crusade.commander.recall.cost", {{"cost", std::to_string(cost)}}), 50);
 }
 
 bool DialogBox_Commander::on_click()

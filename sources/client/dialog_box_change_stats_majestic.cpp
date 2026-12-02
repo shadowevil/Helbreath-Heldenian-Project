@@ -1,6 +1,5 @@
 #include "dialog_box_change_stats_majestic.h"
 #include "game.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "global_def.h"
 #include "net_messages.h"
@@ -77,32 +76,32 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 
 	bool can_afford = (remaining > 0);
 
-	draw_stat_row(sX, sY, 125, DRAW_DIALOGBOX_LEVELUP_SETTING4,
+	draw_stat_row(sX, sY, 125, hb::client::tr("ui.create_character.strength"),
 		player().m_str, player().m_lu_str, mouse_x, mouse_y, 127,
 		(player().m_lu_str < 0),
 		can_afford && (player().m_str + player().m_lu_str - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 144, DRAW_DIALOGBOX_LEVELUP_SETTING5,
+	draw_stat_row(sX, sY, 144, hb::client::tr("ui.create_character.vitality"),
 		player().m_vit, player().m_lu_vit, mouse_x, mouse_y, 146,
 		(player().m_lu_vit < 0),
 		can_afford && (player().m_vit + player().m_lu_vit - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 163, DRAW_DIALOGBOX_LEVELUP_SETTING6,
+	draw_stat_row(sX, sY, 163, hb::client::tr("ui.create_character.dexterity"),
 		player().m_dex, player().m_lu_dex, mouse_x, mouse_y, 165,
 		(player().m_lu_dex < 0),
 		can_afford && (player().m_dex + player().m_lu_dex - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 182, DRAW_DIALOGBOX_LEVELUP_SETTING7,
+	draw_stat_row(sX, sY, 182, hb::client::tr("ui.create_character.intelligence"),
 		player().m_int, player().m_lu_int, mouse_x, mouse_y, 184,
 		(player().m_lu_int < 0),
 		can_afford && (player().m_int + player().m_lu_int - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 201, DRAW_DIALOGBOX_LEVELUP_SETTING8,
+	draw_stat_row(sX, sY, 201, hb::client::tr("ui.create_character.magic"),
 		player().m_mag, player().m_lu_mag, mouse_x, mouse_y, 203,
 		(player().m_lu_mag < 0),
 		can_afford && (player().m_mag + player().m_lu_mag - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 220, DRAW_DIALOGBOX_LEVELUP_SETTING9,
+	draw_stat_row(sX, sY, 220, hb::client::tr("ui.create_character.charisma"),
 		player().m_charisma, player().m_lu_char, mouse_x, mouse_y, 222,
 		(player().m_lu_char < 0),
 		can_afford && (player().m_charisma + player().m_lu_char - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));

@@ -96,7 +96,6 @@ private:
 	// toggle button info structure
 	struct ToggleButtonInfo {
 		int x1, x2;
-		std::string_view tooltip;
 		DialogBoxId::Type dialogId;
 	};
 

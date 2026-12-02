@@ -1,6 +1,5 @@
 #include "dialog_box_level_up_setting.h"
 #include "game.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include <string_view>
 #include <algorithm>
@@ -67,22 +66,22 @@ void DialogBox_LevelUpSetting::on_draw()
 		player().m_lu_point > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	// draw stat rows — can_increase checks base + pending against max
-	draw_stat_row(sX, sY, 125, DRAW_DIALOGBOX_LEVELUP_SETTING4, player().m_str, player().m_lu_str,
+	draw_stat_row(sX, sY, 125, hb::client::tr("ui.create_character.strength"), player().m_str, player().m_lu_str,
 	            mouse_x, mouse_y, 127, ((player().m_str + player().m_lu_str) < m_game->m_max_stats), (player().m_lu_str > 0));
 
-	draw_stat_row(sX, sY, 144, DRAW_DIALOGBOX_LEVELUP_SETTING5, player().m_vit, player().m_lu_vit,
+	draw_stat_row(sX, sY, 144, hb::client::tr("ui.create_character.vitality"), player().m_vit, player().m_lu_vit,
 	            mouse_x, mouse_y, 146, ((player().m_vit + player().m_lu_vit) < m_game->m_max_stats), (player().m_lu_vit > 0));
 
-	draw_stat_row(sX, sY, 163, DRAW_DIALOGBOX_LEVELUP_SETTING6, player().m_dex, player().m_lu_dex,
+	draw_stat_row(sX, sY, 163, hb::client::tr("ui.create_character.dexterity"), player().m_dex, player().m_lu_dex,
 	            mouse_x, mouse_y, 165, ((player().m_dex + player().m_lu_dex) < m_game->m_max_stats), (player().m_lu_dex > 0));
 
-	draw_stat_row(sX, sY, 182, DRAW_DIALOGBOX_LEVELUP_SETTING7, player().m_int, player().m_lu_int,
+	draw_stat_row(sX, sY, 182, hb::client::tr("ui.create_character.intelligence"), player().m_int, player().m_lu_int,
 	            mouse_x, mouse_y, 184, ((player().m_int + player().m_lu_int) < m_game->m_max_stats), (player().m_lu_int > 0));
 
-	draw_stat_row(sX, sY, 201, DRAW_DIALOGBOX_LEVELUP_SETTING8, player().m_mag, player().m_lu_mag,
+	draw_stat_row(sX, sY, 201, hb::client::tr("ui.create_character.magic"), player().m_mag, player().m_lu_mag,
 	            mouse_x, mouse_y, 203, ((player().m_mag + player().m_lu_mag) < m_game->m_max_stats), (player().m_lu_mag > 0));
 
-	draw_stat_row(sX, sY, 220, DRAW_DIALOGBOX_LEVELUP_SETTING9, player().m_charisma, player().m_lu_char,
+	draw_stat_row(sX, sY, 220, hb::client::tr("ui.create_character.charisma"), player().m_charisma, player().m_lu_char,
 	            mouse_x, mouse_y, 222, ((player().m_charisma + player().m_lu_char) < m_game->m_max_stats), (player().m_lu_char > 0));
 
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&

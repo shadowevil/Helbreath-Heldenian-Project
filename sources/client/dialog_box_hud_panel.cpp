@@ -1,6 +1,7 @@
 #include "dialog_box_hud_panel.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "localization.h"
 #include "player.h"
 #include "packet_send_helpers.h"
 
@@ -50,13 +51,28 @@ static void draw_stat_number(int x, int y, const hb::client::hud_rect& fill, con
 
 // Static button data shared between draw and click handling
 const DialogBox_HudPanel::ToggleButtonInfo DialogBox_HudPanel::TOGGLE_BUTTONS[] = {
-	{ 410, 447, "Character",   DialogBoxId::CharacterInfo },
-	{ 447, 484, "Inventory",   DialogBoxId::Inventory },
-	{ 484, 521, "Magics",      DialogBoxId::Magic },
-	{ 521, 558, "Skills",      DialogBoxId::Skill },
-	{ 558, 595, "Chat Log",    DialogBoxId::ChatHistory },
-	{ 595, 631, "System Menu", DialogBoxId::SystemMenu }
+	{ 410, 447, DialogBoxId::CharacterInfo },
+	{ 447, 484, DialogBoxId::Inventory },
+	{ 484, 521, DialogBoxId::Magic },
+	{ 521, 558, DialogBoxId::Skill },
+	{ 558, 595, DialogBoxId::ChatHistory },
+	{ 595, 631, DialogBoxId::SystemMenu }
 };
+
+/// <summary>Returns the hover label for a dialog button on the HUD.</summary>
+static std::string_view hud_button_tooltip(DialogBoxId::Type dialog_id)
+{
+	switch (dialog_id)
+	{
+	case DialogBoxId::CharacterInfo: return hb::client::tr("ui.hud.tooltip.character");
+	case DialogBoxId::Inventory: return hb::client::tr("ui.hud.tooltip.inventory");
+	case DialogBoxId::Magic: return hb::client::tr("ui.hud.tooltip.magics");
+	case DialogBoxId::Skill: return hb::client::tr("ui.skills.title");
+	case DialogBoxId::ChatHistory: return hb::client::tr("ui.hud.tooltip.chat_log");
+	case DialogBoxId::SystemMenu: return hb::client::tr("ui.system_menu.title");
+	default: return {};
+	}
+}
 
 DialogBox_HudPanel::DialogBox_HudPanel(CGame* game)
 	: IDialogBox(DialogBoxId::HudPanel, game)
@@ -128,7 +144,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	if (player().m_is_poisoned)
 	{
 		draw_stat_number(85 + left_x_offset() + left_group_dx, HP_NUM_Y(), hp_fill, statBuf, GameColors::PoisonText);
-		hb::shared::text::draw_text(GameFont::SprFont3_2, 35 + left_x_offset() + left_group_dx, HP_BAR_Y() + 2, "Poisoned",
+		hb::shared::text::draw_text(GameFont::SprFont3_2, 35 + left_x_offset() + left_group_dx, HP_BAR_Y() + 2, hb::client::tr("ui.hud.status.poisoned"),
 			hb::shared::text::TextStyle::from_color(GameColors::PoisonLabel).with_alpha(0.7f));
 	}
 	else
@@ -175,8 +191,8 @@ void DialogBox_HudPanel::draw_status_icons()
 	if (combat_hover)
 	{
 		std::string_view tooltip = player().m_is_combat_mode
-			? (player().m_is_safe_attack_mode ? "Safe Attack" : "Attack")
-			: "Peace";
+			? (player().m_is_safe_attack_mode ? hb::client::tr("ui.hud.status.safe_attack") : hb::client::tr("ui.hud.status.attack"))
+			: hb::client::tr("ui.hud.status.peace");
 		put_string(tooltip_x(mouse_x - 10, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);
 	}
 
@@ -191,13 +207,17 @@ void DialogBox_HudPanel::draw_status_icons()
 	{
 		uint32_t next_exp = hb::client::get_level_exp(m_game, player().m_level + 1);
 		if (next_exp > player().m_exp)
-			infoBuf = std::format("Rest Exp: {}", next_exp - player().m_exp);
+			infoBuf = hb::client::tr("ui.hud.experience_remaining", {{"experience", std::to_string(next_exp - player().m_exp)}});
 		else
 			infoBuf.clear();
 	}
 	else
 	{
-		infoBuf = std::format("{} ({},{})", m_game->m_map_message, player().m_player_x, player().m_player_y);
+		infoBuf = hb::client::tr("ui.hud.map_coordinates", {
+			{"map", m_game->m_map_message},
+			{"x", std::to_string(player().m_player_x)},
+			{"y", std::to_string(player().m_player_y)},
+		});
 	}
 	put_aligned_string(MAP_MSG_X1() + 1, MAP_MSG_X2() + 1, MAP_MSG_Y() + 1, infoBuf.c_str(), GameColors::UIBlack);
 	put_aligned_string(MAP_MSG_X1(), MAP_MSG_X2(), MAP_MSG_Y(), infoBuf.c_str(), GameColors::UIPaleYellow);
@@ -230,7 +250,8 @@ void DialogBox_HudPanel::draw_icon_buttons()
 	{
 		const auto& btn = TOGGLE_BUTTONS[hovered];
 		int tooltipOffset = (btn.dialogId == DialogBoxId::SystemMenu) ? -20 : -10;
-		put_string(tooltip_x(mouse_x + tooltipOffset, btn.tooltip), mouse_y - 20, btn.tooltip, GameColors::UITooltip);
+		const auto tooltip = hud_button_tooltip(btn.dialogId);
+		put_string(tooltip_x(mouse_x + tooltipOffset, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);
 	}
 }
 

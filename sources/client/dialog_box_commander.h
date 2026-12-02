@@ -41,7 +41,7 @@ private:
 	void draw_button_hover(int x, int y, int frame, std::string_view hint);
 	/// <summary>Draws a war unit's hints, and its lit button when the player has its cost in construction points.</summary>
 	/// <tags>crusade, war unit, tooltip</tags>
-	void draw_unit_hover(int x, int y, int frame, int cost, std::string_view name, std::string_view detail);
+	void draw_unit_hover(int x, int y, int frame, int cost, std::string_view name);
 
 	void click_main();
 	void click_set_tp();

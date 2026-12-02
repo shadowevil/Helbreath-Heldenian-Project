@@ -14,7 +14,6 @@
 ["sources/client/dialog_box_exchange.cpp", "shared::text::draw_text", 4, "Cancel", 2]
 ["sources/client/dialog_box_exchange.cpp", "shared::text::draw_text", 4, "Exchange", 4]
 ["sources/client/dialog_box_fishing.cpp", "shared::text::draw_text", 4, "Try Now!", 2]
-["sources/client/dialog_box_hud_panel.cpp", "shared::text::draw_text", 4, "Poisoned", 1]
 ["sources/client/dialog_box_item_creator.cpp", "put_aligned_string", 4, "Item will be created plain.", 1]
 ["sources/client/dialog_box_item_creator.cpp", "put_aligned_string", 4, "No attributes for this type.", 1]
 ["sources/client/dialog_box_item_creator.cpp", "put_string", 3, "Count:", 2]

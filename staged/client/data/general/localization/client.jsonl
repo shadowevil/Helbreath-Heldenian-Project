@@ -1073,3 +1073,32 @@
 {"key": "ui.debug_menu.animation.action_name.attack_move", "enUS": "Attack Move"}
 {"key": "ui.debug_menu.animation.action_name.dying", "enUS": "Dying"}
 {"key": "floating.magic.cast_name", "enUS": "{spell}!"}
+{"key": "notice.logout.refused.held", "enUS": "You cannot log out while you are held or paralysed."}
+{"key": "notice.logout.refused.poisoned", "enUS": "You cannot log out while you are poisoned."}
+{"key": "notice.movement.health_gained.one", "enUS": "HP has been increased by {count} point."}
+{"key": "notice.movement.health_gained.other", "enUS": "HP has been increased by {count}points."}
+{"key": "notice.movement.health_lost.one", "enUS": "HP has been decreased by {count} point."}
+{"key": "notice.movement.health_lost.other", "enUS": "HP has been decreased by {count}points."}
+{"key": "ui.crusade.commander.back_hint", "enUS": "Returns to commander's main menu"}
+{"key": "ui.crusade.commander.construction.set_position_hint", "enUS": "Middleland construction building set"}
+{"key": "ui.crusade.commander.help.commander_duty", "enUS": "Commander's duty help"}
+{"key": "ui.crusade.commander.help.construction", "enUS": "Construction area set related help"}
+{"key": "ui.crusade.commander.help.recall", "enUS": "Warfare units recall related help"}
+{"key": "ui.crusade.commander.help.teleport_move", "enUS": "Teleport move possibilities help"}
+{"key": "ui.crusade.commander.help.teleport_position", "enUS": "Teleport location set help"}
+{"key": "ui.crusade.commander.recall.back_hint", "enUS": "Returns to the commander's main menu"}
+{"key": "ui.crusade.commander.recall.cost", "enUS": "Recall point {cost}"}
+{"key": "ui.crusade.commander.recall.current_points", "enUS": "Actual recall point: {points}"}
+{"key": "ui.crusade.commander.teleport.click_again_hint", "enUS": "Teleport confirmation(Click once again)"}
+{"key": "ui.crusade.commander.teleport.set_position_hint", "enUS": "Middleland teleport position set"}
+{"key": "ui.hud.experience_remaining", "enUS": "Rest Exp: {experience}"}
+{"key": "ui.hud.map_coordinates", "enUS": "{map} ({x},{y})"}
+{"key": "ui.hud.status.attack", "enUS": "Attack"}
+{"key": "ui.hud.status.peace", "enUS": "Peace"}
+{"key": "ui.hud.status.poisoned", "enUS": "Poisoned"}
+{"key": "ui.hud.status.safe_attack", "enUS": "Safe Attack"}
+{"key": "ui.hud.tooltip.character", "enUS": "Character"}
+{"key": "ui.hud.tooltip.chat_log", "enUS": "Chat Log"}
+{"key": "ui.hud.tooltip.inventory", "enUS": "Inventory"}
+{"key": "ui.hud.tooltip.magics", "enUS": "Magics"}
+{"key": "ui.noticement.safe_logout_default", "enUS": "You should find a safe place to logout."}
