@@ -11,12 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-02T19:26:19Z",
+  "updated": "2026-12-02T19:34:19Z",
   "links": {
     "commits": [
       "e029f37b",
       "d0a69b25",
-      "7559f29f"
+      "7559f29f",
+      "ffd7f742"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -63,6 +64,11 @@
       "author": "pm",
       "at": "2026-12-02T19:26:19Z",
       "body": "Started the build-time missing-key verifier and the Help index title conversion while the NPC talk live check remains open. Both have separate editor and review assignments. Original developer server ports are reachable again."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:30:51Z",
+      "body": "Live NPC talk verification passed on the isolated protocol-9 pair. The editor used Tester Menu teleport to Aresden, walked to Perry's configured spawn area, and opened Talk twice through the normal NPC menu. Both screenshots showed the complete cached English dialogue. The second check reopened a closed dialog; an incoming notice replacing an already-open dialog remains source-reviewed only. The temporary server and account snapshot were removed; the original server was restored and both listeners were verified."
     }
   ],
   "goals": [
