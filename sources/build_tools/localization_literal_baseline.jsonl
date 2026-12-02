@@ -40,8 +40,6 @@
 ["sources/client/dialog_box_resurrect.cpp", "put_string", 3, "Will you revive here?", 1]
 ["sources/client/dialog_box_slates.cpp", "put_aligned_string", 4, "KURURURURURURURURU!!!", 2]
 ["sources/client/dialog_box_slates.cpp", "shared::text::draw_text", 4, "Casting", 2]
-["sources/client/dialog_box_sys_menu.cpp", "add_event_list", 1, "The display could not be restored exactly; the closest setting is shown.", 1]
-["sources/client/dialog_box_sys_menu.cpp", "add_event_list", 1, "The display could not be set exactly; the closest setting is shown.", 1]
 ["sources/client/dialog_box_tester_menu.cpp", "put_aligned_string", 4, "Loading maps...", 1]
 ["sources/client/game.cpp", "Window::show_error", 1, "ERROR", 4]
 ["sources/client/game.cpp", "Window::show_error", 2, "Failed to create renderer!", 1]

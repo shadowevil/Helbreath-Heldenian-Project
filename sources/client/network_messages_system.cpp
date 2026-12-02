@@ -1,4 +1,6 @@
 ﻿#include "game.h"
+#include "chat_manager.h"
+#include "client_npc_config.h"
 #include "config_sync.h"
 #include "fixed_text.h"
 #include "login_version.h"
@@ -223,15 +225,24 @@ static std::string_view resolve_notice_value(const notice_value& value, std::str
 }
 
 /// <summary>Expands a cached notice template with its resolved arguments.</summary>
-static void display_notice(std::string_view key, std::span<const notice_argument> arguments)
+static void display_notice(CGame* game, std::string_view key, std::span<const notice_argument> arguments)
 {
 	namespace server_text = hb::client::server_text;
 	std::array<hb::client::localization::value_pair, notice_wire::max_arguments> values{};
 	std::array<std::string, notice_wire::max_arguments> storage{};
+	const bool scan_npc = key == "notice.magic.scan.npc";
+	const bool scan_chat = scan_npc || key == "notice.magic.scan.player";
 	std::string plural_key;
 	for (std::size_t i = 0; i < arguments.size(); ++i)
 	{
 		const auto& argument = arguments[i];
+		if (scan_npc && argument.name == "npc")
+		{
+			const auto* npc_id = std::get_if<std::int64_t>(&argument.value);
+			if (npc_id == nullptr || *npc_id < 0 || *npc_id >= hb::shared::limits::MaxNpcConfigs) return;
+			values[i] = { argument.name, hb::client::get_npc_config_name_by_id(game, static_cast<short>(*npc_id)) };
+			continue;
+		}
 		const std::string_view text = resolve_notice_value(argument.value, storage[i]);
 		values[i] = { argument.name, text };
 		if (argument.name == notice_wire::count_name)
@@ -241,8 +252,22 @@ static void display_notice(std::string_view key, std::span<const notice_argument
 		}
 	}
 
-	event_list_manager::get().add_event(hb::client::expand_placeholders(server_text::text(key),
-		std::span(values).first(arguments.size())), 10);
+	auto text = hb::client::expand_placeholders(server_text::text(key), std::span(values).first(arguments.size()));
+	if (scan_chat)
+	{
+		// Scan used a 50-byte chat body. Keep the limit without splitting a UTF-8 character.
+		constexpr std::size_t scan_body_limit = 50;
+		if (text.size() > scan_body_limit)
+		{
+			std::size_t end = scan_body_limit;
+			while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xc0) == 0x80) --end;
+			text.resize(end);
+		}
+		constexpr char server_chat_type = 10;
+		hb::client::receive_chat_line(game, 0, server_chat_type, server_text::text("chat.server.scan_sender"), text);
+		return;
+	}
+	event_list_manager::get().add_event(text, 10);
 }
 
 /// <summary>Validates a notice and returns false if it must wait before display.</summary>
@@ -269,12 +294,13 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 	}
 
 	if (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
-		|| (arguments.requires_items && !game->m_config_progress.of(ConfigCacheType::Items).complete))
+		|| (arguments.requires_items && !game->m_config_progress.of(ConfigCacheType::Items).complete)
+		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete))
 	{
 		return false;
 	}
 
-	display_notice(key, std::span(arguments.entries).first(header->argument_count));
+	display_notice(game, key, std::span(arguments.entries).first(header->argument_count));
 	return true;
 }
 

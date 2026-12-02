@@ -26,7 +26,6 @@
 #include "packet/shared_packets.h"
 #include "packet/packet_helpers.h"
 #include "admin_level.h"
-#include "version.h"
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -263,39 +262,6 @@ bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_
 	hb::server::entity_stream::reconcile_viewer(game, client_h);
 
 	return true;
-}
-
-void show_version(CGame& game, int client_h)
-{
-	char ver_message[256];
-
-	std::memset(ver_message, 0, sizeof(ver_message));
-	const std::string_view server_version = hb::shared::version::version_string(hb::shared::version::component::server);
-	const std::string_view sql_version = hb::shared::version::release_version(hb::shared::version::component::sql);
-	std::snprintf(ver_message, sizeof(ver_message), "Helbreath server %.*s, sql %.*s",
-		static_cast<int>(server_version.size()), server_version.data(),
-		static_cast<int>(sql_version.size()), sql_version.data());
-	show_client_msg(game, client_h, ver_message);
-
-}
-
-void show_client_msg(CGame& game, int client_h, char* pMsg)
-{
-	char temp[256];
-	std::memset(temp, 0, sizeof(temp));
-
-	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatRelayHeader*>(temp);
-	chatPkt.header.msg_id = MsgId::CommandChatMsg;
-	chatPkt.header.msg_type = 0;
-	std::memcpy(chatPkt.name, "HGServer", 8);
-	chatPkt.chat_type = 10;
-
-	size_t msg_size = strlen(pMsg);
-	if (msg_size > 50) msg_size = 50;
-	memcpy(temp + sizeof(hb::net::PacketChatRelayHeader), pMsg, msg_size);
-
-	// the terminator goes too (temp is zeroed)
-	game.m_client_list[client_h]->m_socket->send_msg(temp, msg_size + 1 + sizeof(hb::net::PacketChatRelayHeader));
 }
 
 } // namespace hb::server::admin

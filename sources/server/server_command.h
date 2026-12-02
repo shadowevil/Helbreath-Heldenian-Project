@@ -55,8 +55,4 @@ int find_client_by_name(const CGame& game, const char* name);
 
 bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_x, short dest_y);
 
-void show_version(CGame& game, int client_h);
-
-void show_client_msg(CGame& game, int client_h, char* pMsg);
-
 } // namespace hb::server::admin

@@ -1,7 +1,7 @@
 // display_settings.h: the engine-neutral display model (d-038)
 //
 // Part of the graphics protocol: the client describes the display it wants with display_settings and hands
-// it to IWindow::apply_display_settings; each backend implements the spec its own way. The tables, labels
+// it to IWindow::apply_display_settings; each backend implements the spec its own way. The tables
 // and list builders here are the shared half of the spec so every backend offers the same lists.
 // Header-only; shared code, so no logging.
 
@@ -11,9 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <format>
 #include <numeric>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -67,22 +65,20 @@ struct display_settings
 	bool operator==(const display_settings&) const = default;
 };
 
-/// <summary>A resolution the player can pick; label like "1920 x 1080 (16:9)", the desktop's own size marked.</summary>
+/// <summary>A resolution the player can pick, with the desktop size marked.</summary>
 /// <tags>resolution picker, options menu, aspect label</tags>
 struct resolution_option
 {
 	int width = 0;
 	int height = 0;
 	bool desktop = false;
-	std::string label;
 };
 
-/// <summary>A refresh rate the player can pick; rate 0 is "Unlimited".</summary>
+/// <summary>A refresh rate the player can pick. A rate of 0 means no limit.</summary>
 /// <tags>refresh picker, unlimited fps, options menu</tags>
 struct refresh_option
 {
 	int rate = 0;
-	std::string label;
 };
 
 inline constexpr bool is_fullscreen(window_mode::type mode)
@@ -161,15 +157,15 @@ inline constexpr std::array<display_size, 25> curated_resolutions{{
 inline constexpr std::array<int, 19> curated_refresh_rates{
 	{24, 30, 48, 50, 60, 70, 75, 80, 85, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360}};
 
-/// <summary>"1920 x 1080 (16:9)": the nearest named ratio within 3%, else the reduced w:h.</summary>
+/// <summary>Returns the nearest named aspect ratio within 3%, or the reduced width and height.</summary>
 /// <tags>aspect ratio, 16:9, options menu</tags>
-inline std::string resolution_label(int width, int height, bool desktop = false)
+inline display_size resolution_aspect_ratio(int width, int height)
 {
 	static constexpr std::array<display_size, 6> named{{{4, 3}, {5, 4}, {3, 2}, {16, 10}, {16, 9}, {21, 9}}};
 	constexpr double tolerance = 0.03;
 
 	const int divisor = (std::max)(1, std::gcd(width, height));
-	std::string tag = std::format("{}:{}", width / divisor, height / divisor);
+	display_size result{width / divisor, height / divisor};
 	if (height > 0)
 	{
 		const double aspect = static_cast<double>(width) / static_cast<double>(height);
@@ -181,16 +177,11 @@ inline std::string resolution_label(int width, int height, bool desktop = false)
 			if (error <= best_error)
 			{
 				best_error = error;
-				tag = std::format("{}:{}", ratio.width, ratio.height);
+				result = ratio;
 			}
 		}
 	}
-	return std::format("{} x {} ({}){}", width, height, tag, desktop ? " - Desktop" : "");
-}
-
-inline std::string refresh_label(int rate)
-{
-	return rate > 0 ? std::format("{} Hz", rate) : std::string("Unlimited");
+	return result;
 }
 
 /// <summary>Curated sizes between the logical size and the desktop, plus the desktop's own size, ascending.</summary>
@@ -224,7 +215,7 @@ inline std::vector<resolution_option> build_resolution_options(const display_mod
 	for (const display_size& size : sizes)
 	{
 		const bool is_desktop = size.width == max_w && size.height == max_h;
-		out.push_back({size.width, size.height, is_desktop, resolution_label(size.width, size.height, is_desktop)});
+		out.push_back({size.width, size.height, is_desktop});
 	}
 	return out;
 }
@@ -245,9 +236,9 @@ inline std::vector<refresh_option> build_refresh_options(const std::vector<doubl
 
 	std::vector<refresh_option> out;
 	out.reserve(rates.size() + 1);
-	out.push_back({0, refresh_label(0)});
+	out.push_back({0});
 	for (const int rate : rates)
-		out.push_back({rate, refresh_label(rate)});
+		out.push_back({rate});
 	return out;
 }
 

@@ -1,3 +1,4 @@
+INSERT INTO "localization" ("key", "enUS") VALUES ('chat.server.scan_sender', 'HGServer');
 INSERT INTO "localization" ("key", "enUS") VALUES ('map.2ndmiddle.name', 'Promiseland');
 INSERT INTO "localization" ("key", "enUS") VALUES ('map.abaddon.name', 'Abaddon');
 INSERT INTO "localization" ("key", "enUS") VALUES ('map.arebrk11.name', 'Aresden Barrack 1');
@@ -200,6 +201,8 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.login.kept_items.one'
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.login.kept_items.other', '{count} stored items are not available now and are kept safe.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.control_limit', 'You cannot control any more creatures.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.insufficient_intelligence', 'Insufficient Intelligence to cast this spell.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.scan.npc', ' NPC: {npc} HP:{hp} MP:{mp}');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.scan.player', ' Player: {name} HP:{hp} MP:{mp}.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.summon_area_limit', 'The summoning fails - too many creatures in this area.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.summon_failed', 'The summoning fails.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.failed', 'Magic ({spell}): You failed learning!');

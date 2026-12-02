@@ -25,7 +25,6 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_stats.h"
-#include "server_command.h"
 #include "config_distribution.h"
 #include "teleport_handler.h"
 #include "net_constants.h"
@@ -192,7 +191,7 @@ struct MagicManager::player_cast_context
 
 	short sX, sY, owner_h, magic_circle, rx, ry, level_magic;
 	direction dir;
-	char owner_type, name[hb::shared::limits::CharNameLen], item_name[hb::shared::limits::ItemNameLen], npc_waypoint[11], cName_Master[hb::shared::limits::CharNameLen], scan_message[256];
+	char owner_type, name[hb::shared::limits::CharNameLen], item_name[hb::shared::limits::ItemNameLen], npc_waypoint[11], cName_Master[hb::shared::limits::CharNameLen];
 	double dv1, dv2, dv3, dv4;
 	int err, ret, result, dice_res, naming_value, followers_num, erase_req, whether_bonus;
 	int tX, tY, mana_cost, magic_attr;
@@ -2197,21 +2196,29 @@ bool MagicManager::player_magic_protect(player_cast_context& c)
 /// <tags>scan, detect</tags>
 bool MagicManager::player_magic_scan(player_cast_context& c)
 {
-	std::memset(c.scan_message, 0, sizeof(c.scan_message));
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
-	if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
-		switch (c.owner_type) {
+	if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+	{
+		switch (c.owner_type)
+		{
 		case hb::shared::owner_class::Player:
-			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			std::snprintf(c.scan_message, sizeof(c.scan_message), " Player: %s HP:%d MP:%d.", m_game->m_client_list[c.owner_h]->m_char_name, m_game->m_client_list[c.owner_h]->m_hp, m_game->m_client_list[c.owner_h]->m_mp);
-			hb::server::admin::show_client_msg(*m_game, c.client_h, c.scan_message);
+		{
+			const auto* target = m_game->m_client_list[c.owner_h];
+			if (target == nullptr) { player_magic_finish(c); return false; }
+			hb::server::notify_sender::send_notice(*m_game, c.client_h, "notice.magic.scan.player",
+				{{"name", hb::server::wire_text(target->m_char_name)}, {"hp", static_cast<std::int64_t>(target->m_hp)},
+				 {"mp", static_cast<std::int64_t>(target->m_mp)}});
 			break;
-
+		}
 		case hb::shared::owner_class::Npc:
-			if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			std::snprintf(c.scan_message, sizeof(c.scan_message), " NPC: %s HP:%d MP:%d", m_game->m_npc_list[c.owner_h]->m_npc_name, m_game->m_npc_list[c.owner_h]->m_hp, m_game->m_npc_list[c.owner_h]->m_mana);
-			hb::server::admin::show_client_msg(*m_game, c.client_h, c.scan_message);
+		{
+			const auto* target = m_game->m_npc_list[c.owner_h];
+			if (target == nullptr) { player_magic_finish(c); return false; }
+			hb::server::notify_sender::send_notice(*m_game, c.client_h, "notice.magic.scan.npc",
+				{{"npc", static_cast<std::int64_t>(target->m_npc_config_id)}, {"hp", static_cast<std::int64_t>(target->m_hp)},
+				 {"mp", static_cast<std::int64_t>(target->m_mana)}});
 			break;
+		}
 		}
 		hb::server::entity_stream::send_magic_effect_event(*m_game, m_game->m_client_list[c.client_h]->m_map_index,
 			m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, 10, 10);

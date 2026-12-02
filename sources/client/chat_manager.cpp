@@ -120,35 +120,26 @@ bool hb::client::send_chat_message(CGame* game, std::string_view text)
 
 void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_size)
 {
-	int object_id = 0, location = 0;
-	std::string text2;
-
-	char msg_type = 0;
-	std::string name;
-	uint32_t current_time = game->m_cur_time;
-	bool is_done = false;
-
-	std::string head_msg;
-
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketChatRelayHeader>(packet_data, msg_size);
 	if (!pkt) return;
-	object_id = static_cast<int>(pkt->header.msg_type);
-	name.clear();
-	name = hb::client::read_fixed_text(pkt->name);
-	msg_type = static_cast<char>(pkt->chat_type);
-
-	if (check_ex_id(game, name) == true) return;
 
 	// The text follows the header, bounded by the message: one without its NUL is cut at its end.
 	const std::string_view chat_line = hb::client::read_fixed_text({ packet_data + sizeof(hb::net::PacketChatRelayHeader),
 		msg_size - sizeof(hb::net::PacketChatRelayHeader) });
+	receive_chat_line(game, pkt->header.msg_type, static_cast<char>(pkt->chat_type),
+		hb::client::read_fixed_text(pkt->name), chat_line);
+}
+
+/// <summary>Adds an incoming chat line to history, floating text and the event list.</summary>
+void hb::client::receive_chat_line(CGame* game, int object_id, char msg_type, std::string_view name,
+	std::string_view chat_line)
+{
+	if (check_ex_id(game, name)) return;
+
 	// The history shows at most this much of the text
 	constexpr std::size_t max_history_length = 99;
 	std::string temp(chat_line.substr(0, max_history_length));
 
-	if ((msg_type == 0) || (msg_type == 2) || (msg_type == 3))
-	{
-	}
 	if (!ChatManager::get().is_whisper_enabled())
 	{
 		if (msg_type == 20) return;
@@ -166,12 +157,12 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 #endif
 	std::string message = tr("chat.history.line", {{"name", name}, {"text", temp}});
 	game->m_Renderer->begin_text_batch();
-	is_done = false;
+	bool is_done = false;
 	short check_byte = 0;
 	while (is_done == false)
 	{
 		int msgLen = static_cast<int>(message.size());
-		location = game->m_Renderer->get_text_length(message, 305);
+		const int location = game->m_Renderer->get_text_length(message, 305);
 
 		if (location >= msgLen)
 		{
@@ -210,10 +201,10 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 
 	game->get_floating_text().remove_by_object_id(object_id);
 
-	int chat_slot = game->get_floating_text().add_chat_text(chat_line, current_time, object_id, game->m_map_data.get(), -10, -10);
+	int chat_slot = game->get_floating_text().add_chat_text(chat_line, game->m_cur_time, object_id, game->m_map_data.get(), -10, -10);
 	if (chat_slot != 0 || msg_type == 20 || msg_type == 10) {
 		if ((msg_type != 0) && (game->get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {
-			head_msg = tr("chat.notification.line", {{"name", name}, {"text", chat_line}});
+			const auto head_msg = tr("chat.notification.line", {{"name", name}, {"text", chat_line}});
 			if (msg_type == 10) {
 				event_list_manager::get().add_event_top(head_msg.c_str(), msg_type);
 			}

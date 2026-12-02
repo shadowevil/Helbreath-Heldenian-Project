@@ -4,7 +4,6 @@
 #include "dialog_box_manager.h"
 #include "event_list_manager.h"
 #include "global_def.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "audio_manager.h"
 #include "config_manager.h"
@@ -24,6 +23,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <format>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -62,10 +62,6 @@ constexpr int list_rows = 8;
 
 // ---- Anti-aliasing row hints, broken into tooltip lines: the world's is Helbreath-SDL's (HB-0396); the UI's says
 // what the shader here covers (SFMLSprite pixel art drawn magnified, not text or draw_texture_region kit panels)
-constexpr const char* world_aa_hint = "How much the world's pixel edges are smoothed as it is scaled up.\n"
-	"0% keeps them crisp, 100% gives the softest look.";
-constexpr const char* ui_aa_hint = "Smooths the stepped edges of item icons and other pixel-art\n"
-	"sprites drawn scaled up. Text and panel frames are not affected.";
 constexpr int hint_mouse_gap_x = 12;   // the hint box's corner from the mouse, below and right of the cursor
 constexpr int hint_mouse_gap_y = 18;
 constexpr int hint_padding_x = 6;      // item_tooltip's own padding, for the edge clamp
@@ -150,9 +146,9 @@ static std::string_view window_mode_text(render::window_mode::type mode)
 {
 	switch (mode)
 	{
-	case render::window_mode::borderless_fullscreen: return "Borderless Fullscreen";
-	case render::window_mode::exclusive_fullscreen: return "Exclusive Fullscreen";
-	default: return "Windowed";
+	case render::window_mode::borderless_fullscreen: return hb::client::tr("ui.system_menu.graphics.window_mode.borderless_fullscreen");
+	case render::window_mode::exclusive_fullscreen: return hb::client::tr("ui.system_menu.graphics.window_mode.exclusive_fullscreen");
+	default: return hb::client::tr("ui.system_menu.graphics.window_mode.windowed");
 	}
 }
 
@@ -166,8 +162,17 @@ static std::string date_time_text()
 	localtime_r(&t, &local_time);
 #endif
 	const int hour12 = local_time.tm_hour % 12 == 0 ? 12 : local_time.tm_hour % 12;
-	return std::format("{:02}/{:02}/{:04} {}:{:02}:{:02} {}", local_time.tm_mon + 1, local_time.tm_mday,
-		local_time.tm_year + 1900, hour12, local_time.tm_min, local_time.tm_sec, local_time.tm_hour < 12 ? "AM" : "PM");
+	return hb::client::tr("ui.system_menu.information.local_time_format", {
+		{"month", std::format("{:02}", local_time.tm_mon + 1)},
+		{"day", std::format("{:02}", local_time.tm_mday)},
+		{"year", std::format("{:04}", local_time.tm_year + 1900)},
+		{"hour", std::to_string(hour12)},
+		{"minute", std::format("{:02}", local_time.tm_min)},
+		{"second", std::format("{:02}", local_time.tm_sec)},
+		{"period", local_time.tm_hour < 12
+			? hb::client::tr("ui.system_menu.information.am")
+			: hb::client::tr("ui.system_menu.information.pm")},
+	});
 }
 
 /// <summary>The server's clock as UTC HH:MM:SS, or "-" until the first time sync reply.</summary>
@@ -183,7 +188,11 @@ static std::string server_time_text(const hb::client::server_clock& clock)
 #else
 	gmtime_r(&t, &utc_time);
 #endif
-	return std::format("{:02}:{:02}:{:02} UTC", utc_time.tm_hour, utc_time.tm_min, utc_time.tm_sec);
+	return hb::client::tr("ui.system_menu.information.server_time_format", {
+		{"hour", std::format("{:02}", utc_time.tm_hour)},
+		{"minute", std::format("{:02}", utc_time.tm_min)},
+		{"second", std::format("{:02}", utc_time.tm_sec)},
+	});
 }
 
 // The shared kit's helpers (menu_tab_kit.h): a hide or grey that leaves no stale click, and the small kit button
@@ -247,7 +256,11 @@ void DialogBox_SysMenu::build_controls()
 
 	m_logout = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::logout, cc::rect{tab_x, logout_y, tab_w, tab_h});
 	m_logout->set_render_handler(kit_button_handler(kit,
-		[this] { return std::string(m_game->on_game()->m_logout_count == -1 ? "Log Out" : "Continue"); }, nullptr, &m_alpha));
+		[this] {
+			return m_game->on_game()->m_logout_count == -1
+				? hb::client::tr("ui.button.log_out")
+				: hb::client::tr("ui.button.continue");
+		}, nullptr, &m_alpha));
 	m_logout->set_on_click([this](int)
 	{
 		if (m_game->m_force_disconn)
@@ -272,7 +285,7 @@ void DialogBox_SysMenu::build_controls()
 	});
 
 	m_restart = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::restart, cc::rect{tab_x, restart_y, tab_w, tab_h});
-	m_restart->set_render_handler(kit_button_handler(kit, [] { return std::string("Restart"); }, nullptr, &m_alpha));
+	m_restart->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.restart"); }, nullptr, &m_alpha));
 	m_restart->set_on_click([this](int)
 	{
 		m_game->m_restart_count = 5;
@@ -284,7 +297,7 @@ void DialogBox_SysMenu::build_controls()
 #ifdef DEF_CLAUDE_TESTING
 	// Testing builds: a Debug button opposite Log Out opens the debug menu or raises it (HH-0622)
 	m_debug = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::debug, cc::rect{dlg_w - 14 - tab_w, logout_y, tab_w, tab_h});
-	m_debug->set_render_handler(kit_button_handler(kit, [] { return std::string("Debug"); }, nullptr, &m_alpha));
+	m_debug->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.debug"); }, nullptr, &m_alpha));
 	m_debug->set_on_click([this](int)
 	{
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::DebugMenu, 0, 0, 0);   // raises it when already open
@@ -292,20 +305,20 @@ void DialogBox_SysMenu::build_controls()
 #endif
 
 	// The pages, in the order of the tab enum, then the scrollbar over them
-	m_tabs->add_tab("General", [this](cc::panel* page) { build_general(page); });
-	m_tabs->add_tab("Graphics", [this](cc::panel* page) { build_graphics(page); });
-	m_tabs->add_tab("Audio", [this](cc::panel* page) { build_audio(page); });
-	m_tabs->add_tab("Gameplay", [this](cc::panel* page) { build_gameplay(page); });
+	m_tabs->add_tab(hb::client::tr("ui.button.general"), [this](cc::panel* page) { build_general(page); });
+	m_tabs->add_tab(hb::client::tr("ui.button.graphics"), [this](cc::panel* page) { build_graphics(page); });
+	m_tabs->add_tab(hb::client::tr("ui.button.audio"), [this](cc::panel* page) { build_audio(page); });
+	m_tabs->add_tab(hb::client::tr("ui.system_menu.tab.gameplay"), [this](cc::panel* page) { build_gameplay(page); });
 	m_tabs->finish();
 
 	// Footer: Revert and Apply while a display change is staged
 	m_revert = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::revert, cc::rect{dlg_w - 14 - hb::client::regular_button.x - 80, footer_button_y,
 		hb::client::regular_button.x, hb::client::regular_button.y});
-	m_revert->set_render_handler(kit_button_handler(kit, [] { return std::string("Revert"); }, nullptr, &m_alpha));
+	m_revert->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.revert"); }, nullptr, &m_alpha));
 	m_revert->set_on_click([this](int) { m_staged = current_display(); });
 	m_apply = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::apply, cc::rect{dlg_w - 14 - hb::client::regular_button.x, footer_button_y,
 		hb::client::regular_button.x, hb::client::regular_button.y});
-	m_apply->set_render_handler(kit_button_handler(kit, [] { return std::string("Apply"); }, [] { return true; }, &m_alpha));
+	m_apply->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.apply"); }, [] { return true; }, &m_alpha));
 	m_apply->set_on_click([this](int) { apply_pending(); });
 
 	build_popup();
@@ -324,19 +337,19 @@ void DialogBox_SysMenu::build_popup()
 			hb::client::panel_style{"stone_cloth", "wood_light", "rivet"});
 		popup.inset({14, 14, 287, 58});
 		const int cx = sb.x + popup_w / 2;
-		draw(kit, "section_title", "Keep these display settings?", cx, sb.y + 32, hb::client::text_anchor::cap, role::heading);
+		draw(kit, "section_title", hb::client::tr("ui.system_menu.display.confirm"), cx, sb.y + 32, hb::client::text_anchor::cap, role::heading);
 		const uint32_t now = GameClock::get_time_ms();
 		const uint32_t left_ms = m_confirm.deadline_ms > now ? m_confirm.deadline_ms - now : 0;
-		draw(kit, "row_value", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
+		draw(kit, "row_value", hb::client::localization::get().count("ui.system_menu.display.revert_countdown", (left_ms + 999) / 1000), cx, sb.y + 54,
 			hb::client::text_anchor::cap, role::label);
 	});
 	auto* keep = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::keep, cc::rect{popup_w / 2 - 80, 84,
 		hb::client::regular_button.x, hb::client::regular_button.y});
-	keep->set_render_handler(kit_button_handler(kit, [] { return std::string("Keep"); }, [] { return true; }, nullptr));
+	keep->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.keep"); }, [] { return true; }, nullptr));
 	keep->set_on_click([this](int) { keep_display(); });
 	auto* revert = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::revert_popup, cc::rect{popup_w / 2 + 6, 84,
 		hb::client::regular_button.x, hb::client::regular_button.y});
-	revert->set_render_handler(kit_button_handler(kit, [] { return std::string("Revert"); }, nullptr, nullptr));
+	revert->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.revert"); }, nullptr, nullptr));
 	revert->set_on_click([this](int) { revert_display(); });
 }
 
@@ -354,7 +367,7 @@ cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, std::string_view te
 	});
 	std::vector<std::string> options;
 	for (const int step : render::aa_strength_steps)
-		options.push_back(std::format("{}%", step));
+		options.push_back(hb::client::tr("ui.system_menu.graphics.anti_aliasing_strength", {{"value", std::to_string(step)}}));
 	list->set_options(std::move(options));
 	list->set_tooltip(hint);
 	m_rows.last_label()->set_tooltip(hint);
@@ -406,11 +419,11 @@ void DialogBox_SysMenu::add_volume(cc::panel* page, std::string_view text, volum
 void DialogBox_SysMenu::build_general(cc::panel* page)
 {
 	// Information only (user, 2026-11-25): room for more later
-	m_rows.add_heading(page, "Information");
-	m_rows.add_info(page, "Server", [] { return std::string(UPDATE_SCREEN_ON_SELECT_CHARACTER36); });
-	m_rows.add_info(page, "Date / Time", [] { return date_time_text(); });
-	m_rows.add_info(page, "Server Time", [this] { return server_time_text(m_game->m_server_clock); });
-	m_rows.add_info(page, "Ping", [this] { return m_game->m_latency_ms > 0 ? std::format("{} ms", m_game->m_latency_ms) : std::string("-"); });
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.information.heading"));
+	m_rows.add_info(page, hb::client::tr("ui.system_menu.information.server"), [] { return hb::client::tr("ui.select_character.server_label"); });
+	m_rows.add_info(page, hb::client::tr("ui.system_menu.information.local_time"), [] { return date_time_text(); });
+	m_rows.add_info(page, hb::client::tr("ui.system_menu.information.server_time"), [this] { return server_time_text(m_game->m_server_clock); });
+	m_rows.add_info(page, hb::client::tr("ui.system_menu.information.ping"), [this] { return m_game->m_latency_ms > 0 ? hb::client::tr("ui.system_menu.information.ping_format", {{"milliseconds", std::to_string(m_game->m_latency_ms)}}) : std::string("-"); });
 }
 
 void DialogBox_SysMenu::build_graphics(cc::panel* page)
@@ -421,69 +434,73 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 	};
 
 	// Display: staged, except VSync and the window border, which apply at once
-	m_rows.add_heading(page, "Display");
-	m_window_mode = m_rows.add_dropdown(page, "Window Mode", [this](int i) { m_staged.mode = m_modes[i]; });
-	m_resolution = m_rows.add_dropdown(page, "Resolution", [this](int i)
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.graphics.display_heading"));
+	m_window_mode = m_rows.add_dropdown(page, hb::client::tr("ui.system_menu.graphics.window_mode.label"), [this](int i) { m_staged.mode = m_modes[i]; });
+	m_resolution = m_rows.add_dropdown(page, hb::client::tr("ui.system_menu.graphics.resolution.label"), [this](int i)
 	{
 		m_staged.width = m_resolutions[i].width;
 		m_staged.height = m_resolutions[i].height;
 	});
-	m_refresh = m_rows.add_dropdown(page, "Refresh Rate", [this](int i) { m_staged.refresh_rate = m_refresh_rates[i].rate; });
-	m_vsync = m_rows.add_check(page, "VSync", [](bool on)
+	m_refresh = m_rows.add_dropdown(page, hb::client::tr("ui.system_menu.graphics.refresh_rate.label"), [this](int i) { m_staged.refresh_rate = m_refresh_rates[i].rate; });
+	m_vsync = m_rows.add_check(page, hb::client::tr("ui.system_menu.graphics.vsync"), [](bool on)
 	{
 		render::display_settings request = current_display();
 		request.vsync = on;
 		apply_display_now(request);
 	});
-	m_aspect = m_rows.add_dropdown(page, "Aspect", [this](int i)
+	m_aspect = m_rows.add_dropdown(page, hb::client::tr("ui.system_menu.graphics.aspect"), [this](int i)
 	{
 		m_staged.aspect = i == 1 ? render::aspect_mode::stretch : render::aspect_mode::letterbox;
 	});
-	m_aspect->set_options({"Letterbox", "Stretch"});
-	m_window_border = m_rows.add_check(page, "Borderless Window", [](bool on)
+	m_aspect->set_options({hb::client::tr("ui.system_menu.graphics.aspect.letterbox"), hb::client::tr("ui.system_menu.graphics.aspect.stretch")});
+	m_window_border = m_rows.add_check(page, hb::client::tr("ui.system_menu.graphics.borderless_window"), [](bool on)
 	{
 		render::display_settings request = current_display();
 		request.windowed_borderless = on;
 		apply_display_now(request);
 	});
 
-	m_rows.add_heading(page, "Quality");
-	m_detail = m_rows.add_dropdown(page, "Detail Level", [this](int i)
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.graphics.quality_heading"));
+	m_detail = m_rows.add_dropdown(page, hb::client::tr("ui.system_menu.graphics.detail.label"), [this](int i)
 	{
 		config_manager::get().set_detail_level(i);
-		static constexpr std::string_view messages[] = {NOTIFY_MSG_DETAIL_LEVEL_LOW, NOTIFY_MSG_DETAIL_LEVEL_MEDIUM, NOTIFY_MSG_DETAIL_LEVEL_HIGH};
+		const std::string_view messages[] = {
+			hb::client::tr("ui.system_menu.graphics.detail.changed.low"),
+			hb::client::tr("ui.system_menu.graphics.detail.changed.medium"),
+			hb::client::tr("ui.system_menu.graphics.detail.changed.high"),
+		};
 		add_event_list(messages[std::clamp(i, 0, 2)], 10);
 	});
-	m_detail->set_options({"Low", "Normal", "High"});
-	check("Transparency", [] { return config_manager::get().is_dialog_transparency_enabled(); },
+	m_detail->set_options({hb::client::tr("ui.system_menu.graphics.detail.low"), hb::client::tr("ui.system_menu.graphics.detail.normal"), hb::client::tr("ui.system_menu.graphics.detail.high")});
+	check(hb::client::tr("ui.system_menu.graphics.transparency"), [] { return config_manager::get().is_dialog_transparency_enabled(); },
 		[](bool on) { config_manager::get().set_dialog_transparency_enabled(on); });
 	// Hints the pixel faces (HH-0621); off keeps them antialiased, only unhinted. Applies at once
-	check("Font Hinting", [] { return config_manager::get().is_font_hinting_enabled(); }, [](bool on)
+	check(hb::client::tr("ui.system_menu.graphics.font_hinting"), [] { return config_manager::get().is_font_hinting_enabled(); }, [](bool on)
 	{
 		config_manager::get().set_font_hinting_enabled(on);
 		if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
 			text->set_font_hinting(on);
 	});
 	// On = a zoomed tier (mid or in), off = the whole map
-	check("Map Zoom", [] { return config_manager::get().get_minimap_zoom_level() > 0; },
+	check(hb::client::tr("ui.system_menu.graphics.map_zoom"), [] { return config_manager::get().get_minimap_zoom_level() > 0; },
 		[](bool on) { config_manager::get().set_minimap_zoom_level(on ? 1 : 0); });
-	m_world_aa = add_aa_row(page, "World Anti-Aliasing", world_aa_hint, &render::anti_aliasing::world);
-	m_ui_aa = add_aa_row(page, "UI Anti-Aliasing", ui_aa_hint, &render::anti_aliasing::ui);
+	m_world_aa = add_aa_row(page, hb::client::tr("ui.system_menu.graphics.world_anti_aliasing"), hb::client::tr("ui.system_menu.graphics.world_anti_aliasing_hint").c_str(), &render::anti_aliasing::world);
+	m_ui_aa = add_aa_row(page, hb::client::tr("ui.system_menu.graphics.ui_anti_aliasing"), hb::client::tr("ui.system_menu.graphics.ui_anti_aliasing_hint").c_str(), &render::anti_aliasing::ui);
 
-	m_rows.add_heading(page, "Interface");
-	check("Show FPS", [] { return config_manager::get().is_show_fps_enabled(); },
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.graphics.interface_heading"));
+	check(hb::client::tr("ui.system_menu.graphics.show_fps"), [] { return config_manager::get().is_show_fps_enabled(); },
 		[](bool on) { config_manager::get().set_show_fps_enabled(on); });
-	check("Show Latency", [] { return config_manager::get().is_show_latency_enabled(); },
+	check(hb::client::tr("ui.system_menu.graphics.show_latency"), [] { return config_manager::get().is_show_latency_enabled(); },
 		[](bool on) { config_manager::get().set_show_latency_enabled(on); });
-	check("Power Saving", [] { return config_manager::get().is_background_fps_throttle_enabled(); }, [](bool on)
+	check(hb::client::tr("ui.system_menu.graphics.power_saving"), [] { return config_manager::get().is_background_fps_throttle_enabled(); }, [](bool on)
 	{
 		config_manager::get().set_background_fps_throttle_enabled(on);
 		render::Window::get()->set_background_fps_limit(on ? 5 : 0);
 	});
 #ifdef _DEBUG
-	check("Tile Grid", [] { return config_manager::get().is_tile_grid_enabled(); },
+	check(hb::client::tr("ui.system_menu.graphics.tile_grid"), [] { return config_manager::get().is_tile_grid_enabled(); },
 		[](bool on) { config_manager::get().set_tile_grid_enabled(on); });
-	check("Patching Grid", [] { return config_manager::get().is_patching_grid_enabled(); },
+	check(hb::client::tr("ui.system_menu.graphics.patching_grid"), [] { return config_manager::get().is_patching_grid_enabled(); },
 		[](bool on) { config_manager::get().set_patching_grid_enabled(on); });
 #endif
 }
@@ -509,24 +526,24 @@ void DialogBox_SysMenu::build_audio(cc::panel* page)
 	};
 	audio_manager& audio = audio_manager::get();
 	config_manager& config = config_manager::get();
-	m_rows.add_heading(page, "Volume");
-	volume("Master", [&audio] { return audio.is_master_enabled(); },
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.audio.volume_heading"));
+	volume(hb::client::tr("ui.system_menu.audio.master"), [&audio] { return audio.is_master_enabled(); },
 		[&audio, &config](bool on) { audio.set_master_enabled(on); config.set_master_enabled(on); },
 		[&audio] { return audio.get_master_volume(); }, [&audio](int v) { audio.set_master_volume(v); },
 		[&config](int v) { config.set_master_volume(v); });
-	volume("Effects", [&audio] { return audio.is_sound_enabled(); },
+	volume(hb::client::tr("ui.system_menu.audio.effects"), [&audio] { return audio.is_sound_enabled(); },
 		[&audio, &config](bool on) { audio.set_sound_enabled(on); config.set_sound_enabled(on); },
 		[&audio] { return audio.get_sound_volume(); }, [&audio](int v) { audio.set_sound_volume(v); },
 		[&config](int v) { config.set_sound_volume(v); });
-	volume("Ambient", [&audio] { return audio.is_ambient_enabled(); },
+	volume(hb::client::tr("ui.system_menu.audio.ambient"), [&audio] { return audio.is_ambient_enabled(); },
 		[&audio, &config](bool on) { audio.set_ambient_enabled(on); config.set_ambient_enabled(on); },
 		[&audio] { return audio.get_ambient_volume(); }, [&audio](int v) { audio.set_ambient_volume(v); },
 		[&config](int v) { config.set_ambient_volume(v); });
-	volume("UI", [&audio] { return audio.is_ui_enabled(); },
+	volume(hb::client::tr("ui.system_menu.audio.ui"), [&audio] { return audio.is_ui_enabled(); },
 		[&audio, &config](bool on) { audio.set_ui_enabled(on); config.set_ui_enabled(on); },
 		[&audio] { return audio.get_ui_volume(); }, [&audio](int v) { audio.set_ui_volume(v); },
 		[&config](int v) { config.set_ui_volume(v); });
-	volume("Music", [&audio] { return audio.is_music_enabled(); },
+	volume(hb::client::tr("ui.system_menu.audio.music"), [&audio] { return audio.is_music_enabled(); },
 		[this, &audio, &config](bool on)
 		{
 			audio.set_music_enabled(on);
@@ -546,31 +563,35 @@ void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 	{
 		m_rows.track(m_rows.add_check(page, text, std::move(set)), std::move(get));
 	};
-	m_rows.add_heading(page, "Gameplay");
-	check("Running Mode", [] { return config_manager::get().is_running_mode_enabled(); },
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.gameplay.heading"));
+	check(hb::client::tr("ui.system_menu.gameplay.running_mode"), [] { return config_manager::get().is_running_mode_enabled(); },
 		[](bool on) { config_manager::get().set_running_mode_enabled(on); });
-	check("Capture Mouse", [] { return config_manager::get().is_mouse_capture_enabled(); }, [](bool on)
+	check(hb::client::tr("ui.system_menu.gameplay.capture_mouse"), [] { return config_manager::get().is_mouse_capture_enabled(); }, [](bool on)
 	{
 		config_manager::get().set_mouse_capture_enabled(on);
 		render::Window::get()->set_mouse_capture_enabled(on);
 	});
-	check("Reduced Motion", [] { return config_manager::get().is_reduced_motion_enabled(); },
+	check(hb::client::tr("ui.system_menu.gameplay.reduced_motion"), [] { return config_manager::get().is_reduced_motion_enabled(); },
 		[](bool on) { config_manager::get().set_reduced_motion_enabled(on); });
-	check("Toggle to Chat", [] { return config_manager::get().is_toggle_to_chat_enabled(); },
+	check(hb::client::tr("ui.system_menu.gameplay.toggle_to_chat"), [] { return config_manager::get().is_toggle_to_chat_enabled(); },
 		[](bool on) { config_manager::get().set_toggle_to_chat_enabled(on); });
 
-	m_rows.add_heading(page, "Chat and Map");
-	check("Whisper", [] { return ChatManager::get().is_whisper_enabled(); }, [this](bool on)
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.gameplay.chat_and_map_heading"));
+	check(hb::client::tr("ui.system_menu.gameplay.whisper"), [] { return ChatManager::get().is_whisper_enabled(); }, [this](bool on)
 	{
 		ChatManager::get().set_whisper_enabled(on);
-		add_event_list(on ? BCHECK_LOCAL_CHAT_COMMAND6 : BCHECK_LOCAL_CHAT_COMMAND7, 10);
+		add_event_list(on
+			? hb::client::tr("ui.system_menu.gameplay.whisper_enabled")
+			: hb::client::tr("ui.system_menu.gameplay.whisper_disabled"), 10);
 	});
-	check("Shout", [] { return ChatManager::get().is_shout_enabled(); }, [this](bool on)
+	check(hb::client::tr("ui.system_menu.gameplay.shout"), [] { return ChatManager::get().is_shout_enabled(); }, [this](bool on)
 	{
 		ChatManager::get().set_shout_enabled(on);
-		add_event_list(on ? BCHECK_LOCAL_CHAT_COMMAND8 : BCHECK_LOCAL_CHAT_COMMAND9, 10);
+		add_event_list(on
+			? hb::client::tr("ui.system_menu.gameplay.shout_enabled")
+			: hb::client::tr("chat.public.unavailable"), 10);
 	});
-	check("Guide Map", [this] { return m_game->get_dialog_box_manager().is_enabled(DialogBoxId::GuideMap); }, [this](bool on)
+	check(hb::client::tr("ui.system_menu.gameplay.guide_map"), [this] { return m_game->get_dialog_box_manager().is_enabled(DialogBoxId::GuideMap); }, [this](bool on)
 	{
 		if (on)
 			enable_dialog_box(DialogBoxId::GuideMap, 0, 0, 0);
@@ -746,13 +767,32 @@ void DialogBox_SysMenu::rebuild_display_options()
 	m_resolutions = window->get_resolution_options();
 	labels.clear();
 	for (const render::resolution_option& option : m_resolutions)
-		labels.push_back(option.label);
+	{
+		const auto aspect = render::resolution_aspect_ratio(option.width, option.height);
+		const auto width = std::to_string(option.width);
+		const auto height = std::to_string(option.height);
+		const auto aspect_width = std::to_string(aspect.width);
+		const auto aspect_height = std::to_string(aspect.height);
+		const std::initializer_list<hb::client::localization::value_pair> values{
+			{"width", width},
+			{"height", height},
+			{"aspect_width", aspect_width},
+			{"aspect_height", aspect_height},
+		};
+		labels.push_back(option.desktop
+			? hb::client::tr("ui.system_menu.graphics.resolution.desktop_option", values)
+			: hb::client::tr("ui.system_menu.graphics.resolution.option", values));
+	}
 	m_resolution->set_options(std::move(labels));
 
 	m_refresh_rates = window->get_refresh_options();
 	labels.clear();
 	for (const render::refresh_option& option : m_refresh_rates)
-		labels.push_back(option.label);
+	{
+		labels.push_back(option.rate > 0
+			? hb::client::tr("ui.system_menu.graphics.refresh_rate.option", {{"hertz", std::to_string(option.rate)}})
+			: hb::client::tr("ui.system_menu.graphics.refresh_rate.unlimited"));
+	}
 	m_refresh->set_options(std::move(labels));
 }
 
@@ -788,7 +828,7 @@ void DialogBox_SysMenu::apply_staged(const render::display_settings& request)
 	m_confirm.before = current_display();   // a copy: the apply replaces it
 	m_confirm.requested = request;
 	if (!apply_to_window(request))
-		add_event_list("The display could not be set exactly; the closest setting is shown.", 10);
+		add_event_list(hb::client::tr("ui.system_menu.display.apply_inexact"), 10);
 	m_confirm.deadline_ms = GameClock::get_time_ms() + confirm_ms;
 	m_confirm.active = true;
 }
@@ -809,7 +849,7 @@ void DialogBox_SysMenu::revert_display()
 	// What was in effect before Apply: the saved settings never changed, so there is nothing to save. The staged
 	// rows go back with it, or they would show the reverted change as pending
 	if (!apply_to_window(m_confirm.before))
-		add_event_list("The display could not be restored exactly; the closest setting is shown.", 10);
+		add_event_list(hb::client::tr("ui.system_menu.display.restore_inexact"), 10);
 	// Teardown can reach here (on_uninitialize) after the window is gone
 	if (render::Window::get())
 		m_staged = current_display();
@@ -851,7 +891,7 @@ void DialogBox_SysMenu::on_draw()
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	const hb::client::kit_dialog frame(kit, hb::client::kit_point{dlg_w, dlg_h}, hb::client::kit_point{m_x, m_y}, m_alpha,
 		hb::client::panel_style{"stone_cloth", "wood_light", "gold"});
-	constexpr std::string_view title = "System Menu";
+	const auto& title = hb::client::tr("ui.system_menu.title");
 	frame.title(title, title_y, kit_layout::title_fill);
 	// The waves 22 px from the title's ink each side, smaller than elsewhere: 0.336 keeps their old 32 px with the
 	// higher-resolution art (HH-0624)
@@ -867,9 +907,9 @@ void DialogBox_SysMenu::on_draw()
 	// Footer: a staged display change, else (outside the information page) that changes apply at once. Text stays
 	// opaque under dialog transparency, as the sprite menu's did
 	if (is_display_pending())
-		draw(kit, "row_value", "Display change pending", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
+		draw(kit, "row_value", hb::client::tr("ui.system_menu.display.pending"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
 	else if (m_tabs->active() != tab::general && !m_confirm.active)
-		draw(kit, "row_value", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
+		draw(kit, "row_value", hb::client::tr("ui.system_menu.display.applies_immediately"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
 	m_controls.render();
 	const std::string cut = m_confirm.active ? std::string{} : hb::client::cut_dropdown_text(*m_frame, kit);

@@ -903,3 +903,82 @@
 {"key": "ui.create_account.help.email.line_3", "enUS": "to confirm the account owner."}
 {"key": "ui.create_account.help.password", "enUS": "Enter your account password."}
 {"key": "notice.map.arrival", "enUS": "This is {map_name}."}
+{"key": "ui.button.apply", "enUS": "Apply"}
+{"key": "ui.button.debug", "enUS": "Debug"}
+{"key": "ui.button.keep", "enUS": "Keep"}
+{"key": "ui.button.revert", "enUS": "Revert"}
+{"key": "ui.system_menu.audio.ambient", "enUS": "Ambient"}
+{"key": "ui.system_menu.audio.effects", "enUS": "Effects"}
+{"key": "ui.system_menu.audio.master", "enUS": "Master"}
+{"key": "ui.system_menu.audio.music", "enUS": "Music"}
+{"key": "ui.system_menu.audio.ui", "enUS": "UI"}
+{"key": "ui.system_menu.audio.volume_heading", "enUS": "Volume"}
+{"key": "ui.system_menu.display.applies_immediately", "enUS": "Changes apply at once"}
+{"key": "ui.system_menu.display.apply_inexact", "enUS": "The display could not be set exactly; the closest setting is shown."}
+{"key": "ui.system_menu.display.confirm", "enUS": "Keep these display settings?"}
+{"key": "ui.system_menu.display.pending", "enUS": "Display change pending"}
+{"key": "ui.system_menu.display.restore_inexact", "enUS": "The display could not be restored exactly; the closest setting is shown."}
+{"key": "ui.system_menu.display.revert_countdown.one", "enUS": "Reverting in {count} second"}
+{"key": "ui.system_menu.display.revert_countdown.other", "enUS": "Reverting in {count} seconds"}
+{"key": "ui.system_menu.gameplay.capture_mouse", "enUS": "Capture Mouse"}
+{"key": "ui.system_menu.gameplay.chat_and_map_heading", "enUS": "Chat and Map"}
+{"key": "ui.system_menu.gameplay.guide_map", "enUS": "Guide Map"}
+{"key": "ui.system_menu.gameplay.heading", "enUS": "Gameplay"}
+{"key": "ui.system_menu.gameplay.reduced_motion", "enUS": "Reduced Motion"}
+{"key": "ui.system_menu.gameplay.running_mode", "enUS": "Running Mode"}
+{"key": "ui.system_menu.gameplay.shout", "enUS": "Shout"}
+{"key": "ui.system_menu.gameplay.shout_enabled", "enUS": "enable to chat in public."}
+{"key": "ui.system_menu.gameplay.toggle_to_chat", "enUS": "Toggle to Chat"}
+{"key": "ui.system_menu.gameplay.whisper", "enUS": "Whisper"}
+{"key": "ui.system_menu.gameplay.whisper_disabled", "enUS": "Unable to listen to whispers."}
+{"key": "ui.system_menu.gameplay.whisper_enabled", "enUS": "enable to listen to whispers."}
+{"key": "ui.system_menu.graphics.anti_aliasing_strength", "enUS": "{value}%"}
+{"key": "ui.system_menu.graphics.aspect", "enUS": "Aspect"}
+{"key": "ui.system_menu.graphics.aspect.letterbox", "enUS": "Letterbox"}
+{"key": "ui.system_menu.graphics.aspect.stretch", "enUS": "Stretch"}
+{"key": "ui.system_menu.graphics.borderless_window", "enUS": "Borderless Window"}
+{"key": "ui.system_menu.graphics.detail.changed.high", "enUS": "Detail Level : High"}
+{"key": "ui.system_menu.graphics.detail.changed.low", "enUS": "Detail Level : Low"}
+{"key": "ui.system_menu.graphics.detail.changed.medium", "enUS": "Detail Level : Medium"}
+{"key": "ui.system_menu.graphics.detail.high", "enUS": "High"}
+{"key": "ui.system_menu.graphics.detail.label", "enUS": "Detail Level"}
+{"key": "ui.system_menu.graphics.detail.low", "enUS": "Low"}
+{"key": "ui.system_menu.graphics.detail.normal", "enUS": "Normal"}
+{"key": "ui.system_menu.graphics.display_heading", "enUS": "Display"}
+{"key": "ui.system_menu.graphics.font_hinting", "enUS": "Font Hinting"}
+{"key": "ui.system_menu.graphics.interface_heading", "enUS": "Interface"}
+{"key": "ui.system_menu.graphics.map_zoom", "enUS": "Map Zoom"}
+{"key": "ui.system_menu.graphics.patching_grid", "enUS": "Patching Grid"}
+{"key": "ui.system_menu.graphics.power_saving", "enUS": "Power Saving"}
+{"key": "ui.system_menu.graphics.quality_heading", "enUS": "Quality"}
+{"key": "ui.system_menu.graphics.refresh_rate.label", "enUS": "Refresh Rate"}
+{"key": "ui.system_menu.graphics.refresh_rate.option", "enUS": "{hertz} Hz"}
+{"key": "ui.system_menu.graphics.refresh_rate.unlimited", "enUS": "Unlimited"}
+{"key": "ui.system_menu.graphics.resolution.desktop_option", "enUS": "{width} x {height} ({aspect_width}:{aspect_height}) - Desktop"}
+{"key": "ui.system_menu.graphics.resolution.label", "enUS": "Resolution"}
+{"key": "ui.system_menu.graphics.resolution.option", "enUS": "{width} x {height} ({aspect_width}:{aspect_height})"}
+{"key": "ui.system_menu.graphics.show_fps", "enUS": "Show FPS"}
+{"key": "ui.system_menu.graphics.show_latency", "enUS": "Show Latency"}
+{"key": "ui.system_menu.graphics.tile_grid", "enUS": "Tile Grid"}
+{"key": "ui.system_menu.graphics.transparency", "enUS": "Transparency"}
+{"key": "ui.system_menu.graphics.ui_anti_aliasing", "enUS": "UI Anti-Aliasing"}
+{"key": "ui.system_menu.graphics.ui_anti_aliasing_hint", "enUS": "Smooths the stepped edges of item icons and other pixel-art\nsprites drawn scaled up. Text and panel frames are not affected."}
+{"key": "ui.system_menu.graphics.vsync", "enUS": "VSync"}
+{"key": "ui.system_menu.graphics.window_mode.borderless_fullscreen", "enUS": "Borderless Fullscreen"}
+{"key": "ui.system_menu.graphics.window_mode.exclusive_fullscreen", "enUS": "Exclusive Fullscreen"}
+{"key": "ui.system_menu.graphics.window_mode.label", "enUS": "Window Mode"}
+{"key": "ui.system_menu.graphics.window_mode.windowed", "enUS": "Windowed"}
+{"key": "ui.system_menu.graphics.world_anti_aliasing", "enUS": "World Anti-Aliasing"}
+{"key": "ui.system_menu.graphics.world_anti_aliasing_hint", "enUS": "How much the world's pixel edges are smoothed as it is scaled up.\n0% keeps them crisp, 100% gives the softest look."}
+{"key": "ui.system_menu.information.am", "enUS": "AM"}
+{"key": "ui.system_menu.information.heading", "enUS": "Information"}
+{"key": "ui.system_menu.information.local_time", "enUS": "Date / Time"}
+{"key": "ui.system_menu.information.local_time_format", "enUS": "{month}/{day}/{year} {hour}:{minute}:{second} {period}"}
+{"key": "ui.system_menu.information.ping", "enUS": "Ping"}
+{"key": "ui.system_menu.information.ping_format", "enUS": "{milliseconds} ms"}
+{"key": "ui.system_menu.information.pm", "enUS": "PM"}
+{"key": "ui.system_menu.information.server", "enUS": "Server"}
+{"key": "ui.system_menu.information.server_time", "enUS": "Server Time"}
+{"key": "ui.system_menu.information.server_time_format", "enUS": "{hour}:{minute}:{second} UTC"}
+{"key": "ui.system_menu.tab.gameplay", "enUS": "Gameplay"}
+{"key": "ui.system_menu.title", "enUS": "System Menu"}

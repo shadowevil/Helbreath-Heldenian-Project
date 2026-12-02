@@ -34,6 +34,10 @@ namespace hb::client
 	/// <summary>Handles a chat message: wraps it to the chat width into the chat history, shows it as floating text over its speaker, and posts a line to the event list when the chat history window is closed.</summary>
 	/// <tags>chat, floating text, event list, word wrap, whisper</tags>
 	void chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_size);
+
+	/// <summary>Routes a received line through the chat history and notification filters.</summary>
+	void receive_chat_line(CGame* game, int object_id, char msg_type, std::string_view name,
+		std::string_view chat_line);
 }
 
 class ChatManager
