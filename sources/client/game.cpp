@@ -258,8 +258,9 @@ bool CGame::on_start()
 	hb::shared::render::Window::get()->set_background_fps_limit(
 		config_manager::get().is_background_fps_throttle_enabled() ? 5 : 0);
 
-#ifdef _DEBUG
+	// Draw counts in every build; Debug profiles always, other builds only while the performance panel is open
 	FrameTiming::set_draw_source(m_Renderer);
+#ifdef _DEBUG
 	FrameTiming::set_profiling_enabled(true);
 #endif
 

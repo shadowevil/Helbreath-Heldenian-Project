@@ -44,6 +44,10 @@ public:
 
 	static void set_profiling_enabled(bool enabled);
 	static bool is_profiling_enabled();
+	/// <summary>Turns profiling on or off at the next begin_frame, so no frame is measured from its middle (the panel
+	/// switches it in non-Debug builds while it draws).</summary>
+	/// <tags>profiler, release builds</tags>
+	static void request_profiling(bool enabled);
 	static void begin_profile(ProfileStage stage);
 	static void end_profile(ProfileStage stage);
 	static double get_profile_time_ms(ProfileStage stage);      // Current frame time
@@ -84,6 +88,7 @@ private:
 
 	static constexpr int STAGE_COUNT = static_cast<int>(ProfileStage::COUNT);
 	static bool s_profilingEnabled;
+	static int s_profilingRequest;        // -1 none, else the state request_profiling asked for
 	static TimePoint s_stageStart[STAGE_COUNT];
 	static double s_stageTimeMS[STAGE_COUNT];     // Current frame timing
 	static double s_stageAccumMS[STAGE_COUNT];    // Accumulated for averaging

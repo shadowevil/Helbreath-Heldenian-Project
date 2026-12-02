@@ -86,6 +86,7 @@ double FrameTiming::s_accumulator = 0.0;
 uint32_t FrameTiming::s_profileFrameCount = 0;
 
 bool FrameTiming::s_profilingEnabled = false;
+int FrameTiming::s_profilingRequest = -1;
 FrameTiming::TimePoint FrameTiming::s_stageStart[FrameTiming::STAGE_COUNT];
 double FrameTiming::s_stageTimeMS[FrameTiming::STAGE_COUNT] = { 0 };
 double FrameTiming::s_stageAccumMS[FrameTiming::STAGE_COUNT] = { 0 };
@@ -169,6 +170,12 @@ void FrameTiming::begin_frame()
 	s_deltaTime = elapsed.count();
 
 	if (s_deltaTime > 0.1) s_deltaTime = 0.1;
+
+	if (s_profilingRequest >= 0)
+	{
+		set_profiling_enabled(s_profilingRequest != 0);
+		s_profilingRequest = -1;
+	}
 
 	if (s_profilingEnabled)
 	{
@@ -271,6 +278,11 @@ void FrameTiming::set_profiling_enabled(bool enabled)
 	s_profilingEnabled = enabled;
 	if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
 		text->set_text_timing(enabled);
+}
+
+void FrameTiming::request_profiling(bool enabled)
+{
+	s_profilingRequest = (enabled != s_profilingEnabled) ? (enabled ? 1 : 0) : -1;
 }
 
 bool FrameTiming::is_profiling_enabled()
@@ -410,12 +422,24 @@ void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, 
 	bool show_fps = config.is_show_fps_enabled();
 	bool show_latency = config.is_show_latency_enabled();
 	bool show_profiling = FrameTiming::is_profiling_enabled();
+	// The FRAME item is the panel's hover trigger: non-Debug builds show it with the FPS bar even before profiling runs
+	bool show_frame = show_profiling;
+#ifndef _DEBUG
+	show_frame = show_frame || show_fps;
+#endif
 
 	if (show_profiling)
 		update_history();
 
-	if (!show_fps && !show_latency && !show_profiling)
+	if (!show_fps && !show_latency && !show_frame)
+	{
+#ifndef _DEBUG
+		// The bar went away with the panel open: stop profiling too
+		m_hover_active = false;
+		FrameTiming::request_profiling(false);
+#endif
 		return;
+	}
 
 	std::vector<bar_item> items;
 
@@ -457,12 +481,12 @@ void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, 
 
 	// Frame time (total) — hoverable to expand profiling breakdown
 	int frame_item_idx = -1;
-	if (show_profiling)
+	if (show_frame)
 	{
 		double total_ms = FrameTiming::get_profile_avg_time_ms(ProfileStage::FrameTotal);
 		int whole = static_cast<int>(total_ms);
 		int frac = static_cast<int>((total_ms - whole) * 10);
-		std::string text = std::format("FRAME {}.{}ms", whole, frac);
+		std::string text = show_profiling ? std::format("FRAME {}.{}ms", whole, frac) : std::string("FRAME --");
 
 		hb::shared::render::Color color{200, 220, 255};
 		int w = status_text_width(text.c_str(), font_size);
@@ -509,6 +533,10 @@ void performance_monitor::draw_overlay(hb::shared::render::IRenderer* renderer, 
 
 		m_hover_active = in_trigger || in_panel;
 	}
+#ifndef _DEBUG
+	// Release and other builds profile only while the panel is open, so a closed panel costs nothing
+	FrameTiming::request_profiling(m_hover_active);
+#endif
 
 	if (m_hover_active && frame_item_idx >= 0)
 	{
