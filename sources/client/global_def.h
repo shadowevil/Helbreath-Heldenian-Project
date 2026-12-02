@@ -6,7 +6,7 @@
 constexpr std::string_view NAME_WORLDNAME1 = "WS1";
 
 #ifndef _DEBUG
-	#define DEF_TEST_SERVER // Comment this out to use local IP instead of public test server
+	// #define DEF_TEST_SERVER // Uncomment to point Release builds at the public test server instead of the local one
 #endif
 
 #ifdef DEF_TEST_SERVER
