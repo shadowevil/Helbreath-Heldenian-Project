@@ -1,0 +1,98 @@
+{
+  "id": "HH-0616",
+  "summary": "Assets: link hba-lib as a prebuilt library, Windows and Linux",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T01:01:25Z",
+  "updated": "2026-12-02T01:30:09Z",
+  "links": {
+    "commits": [
+      "47217416"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0609"
+    ]
+  },
+  "body": "First step of the asset conversion (plan .claude/design/plans/hh-0609-asset-layout.md, Order of work 1). User, 2026-12-01: \"Prebuilt library\" (hba-lib reaches this repository as prebuilt libraries and headers in sources/dependencies, not its sources).\n\nFound (read-only, hba-lib is the user's repository at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL\\hba-lib): Windows build/bin/x64/{debug,release}/hba.lib and build/cmake-windows/lib/{Debug,Release}/hba.lib; Linux build/cmake-linux-{debug,release}/lib/libhba.a; headers projects/hba/include. NOT checked: which dependencies the static libraries need at link time (zstd, xxhash, crypto), their compiler and runtime settings against ours (MSVC runtime /MD vs /MT, GCC version), and whether the Linux .a is current.\n\n**Done when:** the libraries and headers are copied into sources/dependencies (with the hba-lib commit they came from), Client builds and links on Windows and Linux opening one .hba from the trial, reviewed.\n\nSource: PM, 2026-12-01.\n\n**2026-12-01, user:** \"hbalib is external so treat it as such\". It goes to sources/dependencies/external/hba/ like external/schemata (include/, lib/<platform>/<config>/, refresh.md naming the source commit and how to refresh, hba.props), copied in by the refresh steps, never edited here; faults go to its owner.\n\n**Done, 2026-12-01:** commit 47217416. The libraries used are hba-lib's own v145 /MD builds (S1's v143 own-build was dropped when the client projects moved to v145, user: \"Can we not update ours to 2026?\").\n\n- Smoke: Windows Debug and Release through hba.props, Linux Release and Debug, each reporting 94 spritesheets, 2690 frames, 0 bad, exit 0 (verified, `.claude/scratch/pm/logs/hh0616_smoke.log`).\n- Client: Windows Debug and Release BUILD SUCCEEDED, Linux exit 0 with OpenSSL 3.0.13 (verified, `hh0616_client.log`).\n- Review: first pass CHANGES NEEDED (ReleaseWithDebugInfo lib path, missing vendor script, refresh.md gaps), all fixed; second pass PASS.\n- ReleaseWithDebugInfo: hba.props maps it to Release. Not built (unverified), because the configuration is unbuildable today: build.ps1 accepts only Debug and Release, and AutoUpdater has no such configuration (MSB8013).\n- New under v145: 80 LNK4099 warnings in the Debug link, for SFML's missing debug PDBs. Harmless.\n- Nothing calls hba yet. The client loader (asset_library) is the next wave of HH-0609.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "hba-lib vendored like schemata",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Export the pinned commit, build Windows v143 /MD",
+          "status": "done",
+          "started": "2026-12-02T01:06:16Z",
+          "done": "2026-12-02T01:10:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build Linux GCC",
+          "status": "done",
+          "started": "2026-12-02T01:10:38Z",
+          "done": "2026-12-02T01:10:38Z"
+        },
+        {
+          "id": "S3",
+          "title": "Copy include, lib, licences; hba.props, refresh.md",
+          "status": "done",
+          "started": "2026-12-02T01:10:38Z",
+          "done": "2026-12-02T01:10:38Z"
+        },
+        {
+          "id": "S4",
+          "title": "Smoke program both platforms",
+          "status": "done",
+          "started": "2026-12-02T01:10:39Z",
+          "done": "2026-12-02T01:10:39Z"
+        },
+        {
+          "id": "S5",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-02T01:30:08Z",
+          "done": "2026-12-02T01:30:08Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Client links it",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Client.vcxproj and CMakeLists link hba",
+          "status": "done",
+          "started": "2026-12-02T01:30:09Z",
+          "done": "2026-12-02T01:30:09Z"
+        },
+        {
+          "id": "S2",
+          "title": "Both client builds",
+          "status": "done",
+          "started": "2026-12-02T01:30:09Z",
+          "done": "2026-12-02T01:30:09Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review and commit",
+          "status": "done",
+          "started": "2026-12-02T01:30:09Z",
+          "done": "2026-12-02T01:30:09Z"
+        }
+      ]
+    }
+  ]
+}
