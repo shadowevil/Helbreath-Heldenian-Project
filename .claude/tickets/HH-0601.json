@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-02T19:34:19Z",
+  "updated": "2026-12-02T19:37:54Z",
   "links": {
     "commits": [
       "e029f37b",
       "d0a69b25",
       "7559f29f",
-      "ffd7f742"
+      "ffd7f742",
+      "1005c0e2",
+      "0bbbf60a"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -69,6 +71,16 @@
       "author": "pm",
       "at": "2026-12-02T19:30:51Z",
       "body": "Live NPC talk verification passed on the isolated protocol-9 pair. The editor used Tester Menu teleport to Aresden, walked to Perry's configured spawn area, and opened Talk twice through the normal NPC menu. Both screenshots showed the complete cached English dialogue. The second check reopened a closed dialog; an incoming notice replacing an already-open dialog remains source-reviewed only. The temporary server and account snapshot were removed; the original server was restored and both listeners were verified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:37:05Z",
+      "body": "The build-time missing-key verifier passed separate review and re-review. It ran in Windows Debug client/server compile-only builds and both Linux CMake localization targets. Scratch checks verified acceptance and rejection cases including runtime-compatible JSONL row handling, plural pairs, singleton and string-view lookups, and known dynamic key tables. The separate requirement to catch new unlocalized player-facing literals remains open. The full Linux C++ rebuild was stopped before completion; only the Linux checker targets are verified for this slice."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:37:54Z",
+      "body": "Help index conversion passed separate review, Windows Debug compile and the isolated protocol-9 live check. All fourteen captions rendered and a topic opened normally. Evidence: .claude/scratch/editor/hh0601_art_tools/live/hh0601_p9_localized_help_index.png and hh0601_p9_localized_help_article.png. The original developer server was restored; both listeners were verified."
     }
   ],
   "goals": [
