@@ -53,18 +53,32 @@
 {"key": "crusade.war_result.draw", "enUS": "The battle ended in a draw."}
 {"key": "crusade.war_result.elvine_won", "enUS": "Elvine was victorious\nand put an end to the war."}
 {"key": "crusade.war_result.finished", "enUS": "The all-out war has ended!"}
+{"key": "help.beginner_guide.label", "enUS": "Beginner's Guide"}
 {"key": "help.beginner_guide.text", "enUS": "Coming soon..."}
+{"key": "help.combat.label", "enUS": "Attack, Defence, Enemy, Friend"}
 {"key": "help.combat.text", "enUS": "Coming soon..."}
+{"key": "help.commands.label", "enUS": "Commands"}
 {"key": "help.commands.text", "enUS": "Coming soon..."}
+{"key": "help.communication.label", "enUS": "Communication"}
 {"key": "help.communication.text", "enUS": "Coming soon..."}
+{"key": "help.crusade.label", "enUS": "What's the Crusade?"}
 {"key": "help.crusade.text", "enUS": "Coming soon..."}
+{"key": "help.faq.label", "enUS": "F.A.Q."}
 {"key": "help.faq.text", "enUS": "Coming soon..."}
+{"key": "help.guild.label", "enUS": "Guilds"}
 {"key": "help.guild.text", "enUS": "Coming soon..."}
+{"key": "help.interface.label", "enUS": "Interface"}
 {"key": "help.interface.text", "enUS": "Coming soon..."}
+{"key": "help.items.label", "enUS": "Items"}
 {"key": "help.items.text", "enUS": "Coming soon..."}
+{"key": "help.magic.label", "enUS": "Magic"}
 {"key": "help.magic.text", "enUS": "Coming soon..."}
+{"key": "help.movement.label", "enUS": "How to move"}
 {"key": "help.movement.text", "enUS": "Coming soon..."}
+{"key": "help.news.label", "enUS": "News"}
+{"key": "help.points_and_skills.label", "enUS": "Specific Point, Skill System"}
 {"key": "help.points_and_skills.text", "enUS": "Coming soon..."}
+{"key": "help.story.label", "enUS": "Helbreath World?"}
 {"key": "help.story.text", "enUS": "Coming soon..."}
 {"key": "login.refused.invalid_class", "enUS": "That class cannot be chosen."}
 {"key": "login.refused.invalid_name", "enUS": "That name is not allowed."}

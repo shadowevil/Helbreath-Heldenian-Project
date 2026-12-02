@@ -805,3 +805,5 @@ Moved Crusade, Help and loading-screen text into the client localization catalog
 NPC dialogue now uses keys selected by the server and resolved from the client's login cache.
 
 Windows and Linux builds now check the localization catalogs and statically recognizable key references.
+
+The Help index now uses the client localization catalog for every topic label.
