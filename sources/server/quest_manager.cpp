@@ -1,5 +1,6 @@
 #include "quest_manager.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "packet_guard.h"
 #include "item_manager.h"
 #include "quest.h"
@@ -357,7 +358,7 @@ void QuestManager::quest_accepted_handler(int client_h)
 	if (asked_quest <= 0 || asked_quest >= MaxQuestType || m_quest_config_list[asked_quest] == 0) return;
 
 	if (client.m_quest != 0 || client.m_map_index != asked_map_index || offer_block(client_h) != 0 || !is_offerable(client_h, asked_quest, 4)) {
-		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That quest is no longer on offer; ask the officer again.");
+		hb::server::notify_sender::send_notice(*m_game, client_h, "notice.quest.offer_unavailable");
 		return;
 	}
 
@@ -366,7 +367,7 @@ void QuestManager::quest_accepted_handler(int client_h)
 		case 10:
 			// The quest is spent only by a teleport that can happen: not a death, a logout, the recall ban or a map that is missing
 			if (!hb::server::teleport_handler::can_teleport_to(*m_game, client_h, hb::server::wire_text(m_quest_config_list[asked_quest]->m_target_name))) {
-				m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
+				hb::server::notify_sender::send_notice(*m_game, client_h, "notice.teleport.destination_unavailable");
 				return;
 			}
 			clear_quest_status(client_h);

@@ -1,7 +1,9 @@
 #include "game_cmd_spawn.h"
 #include "game.h"
+#include "notify_sender.h"
+#include "wire_text.h"
 #include "npc.h"
-#include <cstring>
+#include <cstdint>
 #include <cstdio>
 #include "entity_manager.h"
 
@@ -18,13 +20,13 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 	int npc_id = 0, amount = 1;
 	if (args == nullptr || args[0] == '\0' || sscanf(args, "%d %d", &npc_id, &amount) < 1)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /spawn <npc_id> [amount]");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.spawn.usage");
 		return true;
 	}
 
 	if (npc_id < 0 || npc_id >= MaxNpcTypes || game->m_npc_config_list[npc_id] == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid NPC ID.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.spawn.invalid_npc_id");
 		return true;
 	}
 
@@ -49,9 +51,8 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 		}
 	}
 
-	char buf[128];
-	std::snprintf(buf, sizeof(buf), "Spawned %d x %s (ID: %d).", spawned, game->m_npc_config_list[npc_id]->m_npc_name, npc_id);
-	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+	hb::server::notify_sender::send_counted_notice(*game, client_h, "notice.gm.spawn.spawned", static_cast<std::int64_t>(spawned),
+		{{"npc", hb::server::wire_text(game->m_npc_config_list[npc_id]->m_npc_name)}, {"npc_id", static_cast<std::int64_t>(npc_id)}});
 
 	return true;
 }

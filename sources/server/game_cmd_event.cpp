@@ -1,26 +1,20 @@
 #include "game_cmd_event.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "war_manager.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include <algorithm>
 #include <cctype>
-#include <format>
+#include <cstdint>
 #include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
-using namespace hb::shared::net;
-
 namespace hb::server::event_command
 {
-
-static void notice(CGame& game, int client_h, const std::string& text)
-{
-	game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, text.c_str());
-}
 
 /// <summary>Starts a crusade now, and says why when it does not start.</summary>
 /// <tags>crusade</tags>
@@ -28,7 +22,7 @@ static void start_crusade(CGame& game, int client_h)
 {
 	if (game.m_is_crusade_mode)
 	{
-		notice(game, client_h, "A crusade is already in progress.");
+		notify_sender::send_notice(game, client_h, "notice.gm.event.crusade_running");
 		return;
 	}
 
@@ -38,27 +32,28 @@ static void start_crusade(CGame& game, int client_h)
 	// global_start_crusade_mode refuses during another war event and when a crusade already ran today
 	if (!game.m_is_crusade_mode)
 	{
-		const std::string_view reason = (game.m_is_heldenian_mode || game.m_is_apocalypse_mode)
-			? "a war event is already in progress" : "one already ran today";
-		notice(game, client_h, std::format("Crusade not started: {}.", reason));
+		const bool war_in_progress = game.m_is_heldenian_mode || game.m_is_apocalypse_mode;
+		const std::string_view reason = war_in_progress ? "a war event is already in progress" : "one already ran today";
+		const std::string_view key = war_in_progress ? "notice.gm.event.crusade_conflicting_war" : "notice.gm.event.crusade_already_ran";
+		notify_sender::send_notice(game, client_h, key);
 		hb::logger::log<hb::log_channel::commands>("GM Order({}): event crusade start refused, {}", gm_name, reason);
 		return;
 	}
 
-	notice(game, client_h, "Crusade started.");
+	notify_sender::send_notice(game, client_h, "notice.gm.event.crusade_started");
 }
 
 static void end_crusade(CGame& game, int client_h)
 {
 	if (!game.m_is_crusade_mode)
 	{
-		notice(game, client_h, "No crusade is in progress.");
+		notify_sender::send_notice(game, client_h, "notice.gm.event.crusade_not_running");
 		return;
 	}
 
 	// winner side 0 = no winner, as 2.20 passes
 	game.m_war_manager->manual_end_crusade_mode(0);
-	notice(game, client_h, "Crusade ended.");
+	notify_sender::send_notice(game, client_h, "notice.gm.event.crusade_ended");
 }
 
 /// <summary>"start" or "end"; neither takes a parameter. False when the words are not that.</summary>
@@ -85,11 +80,12 @@ static void start_heldenian(CGame& game, int client_h, int asked_type)
 	const int war_type = game.m_war_manager->begin_heldenian(asked_type);
 	if (war_type == 0)
 	{
-		notice(game, client_h, "Heldenian not started: a war event is already in progress.");
+		notify_sender::send_notice(game, client_h, "notice.gm.event.heldenian_conflicting_war");
 		return;
 	}
 
-	notice(game, client_h, std::format("Heldenian type {} started.", war_type));
+	notify_sender::send_notice(game, client_h, "notice.gm.event.heldenian_started",
+		{{"war_type", static_cast<std::int64_t>(war_type)}});
 	hb::logger::log<hb::log_channel::events>("GM Order({}): begin Heldenian, type {}", gm_name, war_type);
 }
 
@@ -97,12 +93,12 @@ static void end_heldenian(CGame& game, int client_h, int winner_side)
 {
 	if (!game.m_is_heldenian_mode)
 	{
-		notice(game, client_h, "No Heldenian is in progress.");
+		notify_sender::send_notice(game, client_h, "notice.gm.event.heldenian_not_running");
 		return;
 	}
 
 	game.m_war_manager->manual_end_heldenian_mode(client_h, winner_side);
-	notice(game, client_h, "Heldenian ended.");
+	notify_sender::send_notice(game, client_h, "notice.gm.event.heldenian_ended");
 }
 
 /// <summary>"start" with the war type (1 when none), or "end" with the winning side (a draw when none). False when the words are not that.</summary>
@@ -136,21 +132,21 @@ static bool heldenian(CGame& game, int client_h, std::span<const std::string> wo
 struct event_entry
 {
 	std::string_view name;
-	std::string_view parameters;
+	std::string_view usage_key;
 	bool (*run)(CGame& game, int client_h, std::span<const std::string> words);
 };
 
 static constexpr event_entry events[] =
 {
-	{ "crusade", "start|end", crusade },
-	{ "heldenian", "start|end [1|2]", heldenian },
+	{ "crusade", "notice.gm.event.crusade_usage", crusade },
+	{ "heldenian", "notice.gm.event.heldenian_usage", heldenian },
 };
 
 static void print_usage(CGame& game, int client_h)
 {
 	for (const event_entry& entry : events)
 	{
-		notice(game, client_h, std::format("Usage: /event {} {}", entry.name, entry.parameters));
+		notify_sender::send_notice(game, client_h, entry.usage_key);
 	}
 }
 

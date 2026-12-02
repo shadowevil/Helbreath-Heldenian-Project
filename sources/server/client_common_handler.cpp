@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -141,8 +142,7 @@ static void tester_reset_stats(CGame& game, int client_h)
 		- (game.m_base_stat_value * 6 - game.m_base_stat_total);
 	if (p->m_levelup_pool < 0) p->m_levelup_pool = 0;
 
-	game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
-		"Stats have been reset. Some spells may require higher Intelligence to cast.");
+	hb::server::notify_sender::send_notice(game, client_h, "notice.tester.stats_reset");
 	game.send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 	hb::server::player_stats::calc_total_weight(game, client_h);
 
@@ -172,8 +172,7 @@ static void tester_add_contribution(CGame& game, int client_h)
 static void tester_add_majestics(CGame& game, int client_h)
 {
 	if (game.m_client_list[client_h]->m_level < game.m_max_level) {
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
-			"Majestic points need the maximum level.");
+		hb::server::notify_sender::send_notice(game, client_h, "notice.tester.majestics_require_max_level");
 		return;
 	}
 	game.m_client_list[client_h]->m_gizon_item_upgrade_left += 100;
@@ -287,7 +286,8 @@ static void tester_set_level(CGame& game, int client_h, int v2)
 			else
 			{
 				target_level = 19;
-				game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "A traveller cannot go above level 19; join a town first.");
+				hb::server::notify_sender::send_notice(game, client_h, "notice.tester.traveller_level_limit",
+					{{"level", static_cast<std::int64_t>(target_level)}});
 			}
 			if (game.m_client_list[client_h] == nullptr) return;
 		}
@@ -331,7 +331,7 @@ static void tester_teleport_to_map(CGame& game, int client_h, const char* string
 
 	if (!hb::server::admin::gm_teleport_to(game, client_h, string, -1, -1))
 	{
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed - map not found.");
+		hb::server::notify_sender::send_notice(game, client_h, "notice.tester.teleport_map_not_found");
 	}
 	else
 	{
@@ -475,7 +475,7 @@ static void tester_create_item(CGame& game, int client_h, char* data, std::size_
 	if (item_id < 0 || item_id >= hb::server::config::MaxItemTypes
 		|| game.m_item_config_list[item_id] == nullptr)
 	{
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid item ID.");
+		hb::server::notify_sender::send_notice(game, client_h, "notice.item.invalid_id");
 		return;
 	}
 
@@ -537,13 +537,13 @@ static void tester_create_item(CGame& game, int client_h, char* data, std::size_
 
 	if (created > 0)
 	{
-		char buf[128];
-		std::snprintf(buf, sizeof(buf), "Created %dx %s (ID: %d)", created, game.m_item_config_list[item_id]->m_name, item_id);
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.tester.items_created", static_cast<std::int64_t>(created),
+			{{"item", hb::server::wire_text(game.m_item_config_list[item_id]->m_name)},
+			 {"item_id", static_cast<std::int64_t>(item_id)}});
 	}
 	else
 	{
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to create item.");
+		hb::server::notify_sender::send_notice(game, client_h, "notice.item.create_failed");
 	}
 
 	hb::logger::log<log_channel::commands>("[TesterMenu] '{}' created {}x item ID {} attr=0x{:08X}",

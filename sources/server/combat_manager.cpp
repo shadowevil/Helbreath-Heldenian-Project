@@ -1,9 +1,12 @@
 #include "combat_manager.h"
 #include "game.h"
+#include "notify_sender.h"
+#include "wire_text.h"
 #include "forced_logout.h"
 #include "owner_type.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include "refusal_log.h"
 #include "status_effect_manager.h"
@@ -294,15 +297,16 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 12)) {
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 12, is_s_aattacked);
 		}
-		char txt[128];
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "%s killed %s", m_game->m_client_list[attacker_h]->m_char_name, m_game->m_client_list[client_h]->m_char_name);
-		for(int killedi = 0; killedi < MaxClients; killedi++) {
-			if (m_game->m_client_list[killedi] != 0 && killedi != attacker_h) {
-				m_game->send_notify_msg(0, killedi, Notify::NoticeMsg, 0, 0, 0, txt);
+		const auto attacker_name = hb::server::wire_text(m_game->m_client_list[attacker_h]->m_char_name);
+		const auto victim_name = hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name);
+		for (int recipient_h = 0; recipient_h < MaxClients; ++recipient_h)
+		{
+			if (m_game->m_client_list[recipient_h] != nullptr && recipient_h != attacker_h)
+			{
+				hb::server::notify_sender::send_notice(*m_game, recipient_h, "notice.combat.killed",
+					{{"attacker", attacker_name}, {"victim", victim_name}});
 			}
 		}
-		std::memset(txt, 0, sizeof(txt));
 		hb::logger::log<log_channel::pvp>("{}({}) killed {}({}) in {}({},{})", m_game->m_client_list[attacker_h]->m_char_name, m_game->m_client_list[attacker_h]->m_ip_address, m_game->m_client_list[client_h]->m_char_name, m_game->m_client_list[client_h]->m_ip_address, m_game->m_client_list[client_h]->m_map_name, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 	}
 	else if (attacker_type == hb::shared::owner_class::Npc) {
@@ -321,12 +325,14 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 12)) {
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 12, is_s_aattacked);
 		}
-		char txt[128];
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "%s killed %s", m_game->m_npc_list[attacker_h]->m_npc_name, m_game->m_client_list[client_h]->m_char_name);
-		for(int Killedi = 0; Killedi < MaxClients; Killedi++) {
-			if (m_game->m_client_list[Killedi] != 0) {
-				m_game->send_notify_msg(0, Killedi, Notify::NoticeMsg, 0, 0, 0, txt);
+		const auto attacker_name = hb::server::wire_text(m_game->m_npc_list[attacker_h]->m_npc_name);
+		const auto victim_name = hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name);
+		for (int recipient_h = 0; recipient_h < MaxClients; ++recipient_h)
+		{
+			if (m_game->m_client_list[recipient_h] != nullptr)
+			{
+				hb::server::notify_sender::send_notice(*m_game, recipient_h, "notice.combat.killed",
+					{{"attacker", attacker_name}, {"victim", victim_name}});
 			}
 		}
 	}
@@ -1598,9 +1604,8 @@ void CombatManager::poison_effect(int client_h, int v1)
 	if (prev_hp != m_game->m_client_list[client_h]->m_hp)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::Hp, 0, 0, 0, 0);
-		char buf[64]{};
-		std::snprintf(buf, sizeof(buf), "You took -%d poison damage.", damage);
-		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+		hb::server::notify_sender::send_notice(*m_game, client_h, "notice.combat.poison_damage",
+			{{"damage", static_cast<std::int64_t>(damage)}});
 	}
 
 	prob = poison_cure_chance(*m_game->m_client_list[client_h]);
@@ -1608,7 +1613,7 @@ void CombatManager::poison_effect(int client_h, int v1)
 		m_game->m_client_list[client_h]->m_is_poisoned = false;
 		m_game->m_status_effect_manager->set_poison_flag(client_h, hb::shared::owner_class::Player, false);
 		m_game->send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Poison, 0, 0, 0);
-		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Poison has been cured.");
+		hb::server::notify_sender::send_notice(*m_game, client_h, "notice.combat.poison_cured");
 	}
 }
 

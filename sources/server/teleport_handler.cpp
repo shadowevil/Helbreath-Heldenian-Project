@@ -24,7 +24,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -689,7 +688,7 @@ void request_teleport_auth_handler(CGame& game, int client_h, const char* data)
 		}
 	}
 	if (!ret_ok) {
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "No teleport at this location");
+		hb::server::notify_sender::send_notice(game, client_h, "notice.teleport.no_entrance");
 		game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 		return;
 	}
@@ -713,19 +712,15 @@ void request_teleport_auth_handler(CGame& game, int client_h, const char* data)
 
 	if (!game.m_client_list[client_h]->m_is_gm_mode) {
 		if (game.m_client_list[client_h]->m_level < game.m_map_list[dest_map_index]->m_level_requirement) {
-			char msg[128];
-			std::snprintf(msg, sizeof(msg), "You must be at least level %d to enter this area.",
-				game.m_map_list[dest_map_index]->m_level_requirement);
-			game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+			hb::server::notify_sender::send_notice(game, client_h, "notice.teleport.minimum_level",
+				{{"level", static_cast<std::int64_t>(game.m_map_list[dest_map_index]->m_level_requirement)}});
 			game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 			return;
 		}
 		if ((game.m_map_list[dest_map_index]->m_upper_level_limit != 0) &&
 			(game.m_client_list[client_h]->m_level > game.m_map_list[dest_map_index]->m_upper_level_limit)) {
-			char msg[128];
-			std::snprintf(msg, sizeof(msg), "Your level is too high to enter this area. (Max level: %d)",
-				game.m_map_list[dest_map_index]->m_upper_level_limit);
-			game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+			hb::server::notify_sender::send_notice(game, client_h, "notice.teleport.maximum_level",
+				{{"level", static_cast<std::int64_t>(game.m_map_list[dest_map_index]->m_upper_level_limit)}});
 			game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 			return;
 		}

@@ -1,10 +1,7 @@
 #include "game_cmd_invis.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "entity_stream.h"
-#include <cstring>
-
-
-using namespace hb::shared::net;
 
 /// <summary>Toggles the GM's admin invisibility and tells the GM which state is now active.</summary>
 /// <tags>gm command, invisibility, entity stream</tags>
@@ -23,8 +20,8 @@ bool GameCmdInvis::execute(CGame* game, int client_h, const char* args)
 	hb::server::entity_stream::reconcile_subject(*game, self);
 	hb::server::entity_stream::publish(*game, self, {hb::shared::action::Type::NullAction});
 
-	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
-		now_invisible ? "Admin invisibility enabled." : "Admin invisibility disabled.");
+	hb::server::notify_sender::send_notice(*game, client_h,
+		now_invisible ? "notice.gm.invis_enabled" : "notice.gm.invis_disabled");
 
 	return true;
 }

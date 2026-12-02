@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -26,6 +27,87 @@ namespace hb::server::notify_sender
 {
 
 using hb::server::db::copy_text;
+namespace notice_wire = hb::net::notice_wire;
+
+/// <summary>Appends one length-delimited notice argument within the shared wire limits.</summary>
+static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_value& argument)
+{
+	if (!notice_wire::valid_name(argument.name)) return false;
+
+	hb::net::PacketNoticeArgument header{};
+	header.name_size = static_cast<std::uint8_t>(argument.name.size());
+	std::int64_t number{};
+	const void* value_data = &number;
+	if (const auto* text = std::get_if<std::string_view>(&argument.value))
+	{
+		if (text->size() > notice_wire::max_text_size || text->find('\0') != std::string_view::npos) return false;
+		header.type = notice_wire::value_type::text;
+		header.value_size = static_cast<std::uint16_t>(text->size());
+		value_data = text->data();
+	}
+	else
+	{
+		header.type = notice_wire::value_type::integer;
+		header.value_size = sizeof(number);
+		number = std::get<std::int64_t>(argument.value);
+	}
+
+	if (writer.size() + sizeof(header) + header.name_size + header.value_size > notice_wire::max_packet_size)
+	{
+		return false;
+	}
+
+	writer.AppendBytes(&header, sizeof(header));
+	writer.AppendBytes(argument.name.data(), argument.name.size());
+	writer.AppendBytes(value_data, header.value_size);
+	return true;
+}
+
+/// <summary>Encodes and sends a notice after the recipient's localization cache has been enqueued.</summary>
+static void send_notice_packet(CGame& game, int client_h, std::string_view key,
+	std::initializer_list<notice_value> values, std::optional<std::int64_t> count)
+{
+	if (client_h < 0 || client_h >= MaxClients) return;
+	const CClient* client = game.m_client_list[client_h];
+	if (client == nullptr || client->m_socket == nullptr || !client->m_is_init_data_sent) return;
+
+	const std::size_t argument_count = values.size() + (count.has_value() ? 1 : 0);
+	if (!notice_wire::valid_key(key) || argument_count > notice_wire::max_arguments) return;
+
+	hb::net::PacketNotifyNoticeMsg header{};
+	header.header.msg_id = MsgId::Notify;
+	header.header.msg_type = Notify::NoticeMsg;
+	header.key_size = static_cast<std::uint16_t>(key.size());
+	header.argument_count = static_cast<std::uint8_t>(argument_count);
+	header.flags = count.has_value() ? notice_wire::counted : 0;
+
+	hb::net::PacketWriter writer;
+	writer.AppendBytes(&header, sizeof(header));
+	writer.AppendBytes(key.data(), key.size());
+	if (count && !append_notice_argument(writer, { notice_wire::count_name, *count })) return;
+	for (auto argument = values.begin(); argument != values.end(); ++argument)
+	{
+		const bool duplicate = std::any_of(values.begin(), argument,
+			[argument](const notice_value& earlier) { return earlier.name == argument->name; });
+		if (duplicate || argument->name == notice_wire::count_name || !append_notice_argument(writer, *argument))
+		{
+			return;
+		}
+	}
+
+	client->m_socket->send_msg(writer.Data(), writer.size());
+}
+
+void send_notice(CGame& game, int client_h, std::string_view key, std::initializer_list<notice_value> values)
+{
+	send_notice_packet(game, client_h, key, values, std::nullopt);
+}
+
+void send_counted_notice(CGame& game, int client_h, std::string_view key, std::int64_t count,
+	std::initializer_list<notice_value> values)
+{
+	send_notice_packet(game, client_h, key, values, count);
+}
 
 constexpr std::array<std::pair<int, std::string_view>, 25> npc_talk_keys{{
 	{ 1, "quest.talk.monster_hunt" },
@@ -1251,24 +1333,6 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 		}
 		writer.AppendBytes("", 1);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-		break;
-	}
-
-	case Notify::NoticeMsg:
-	{
-		char buf[sizeof(hb::net::PacketHeader) + 256]{};
-		auto* pkt = reinterpret_cast<hb::net::PacketNotifyNoticeMsg*>(buf);
-		pkt->header.msg_id = MsgId::Notify;
-		pkt->header.msg_type = msg_type;
-		std::size_t msg_len = 0;
-		if (string != 0) {
-			msg_len = std::strlen(string);
-			if (msg_len > 255) msg_len = 255;
-			memcpy(pkt->text, string, msg_len);
-		}
-		pkt->text[msg_len] = '\0';
-		ret = game.m_client_list[to_h]->m_socket->send_msg(buf,
-			static_cast<int>(sizeof(hb::net::PacketHeader) + msg_len + 1));
 		break;
 	}
 

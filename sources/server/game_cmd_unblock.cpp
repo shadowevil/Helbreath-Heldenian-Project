@@ -1,10 +1,10 @@
 #include "game_cmd_unblock.h"
 #include "game.h"
+#include "notify_sender.h"
 #include <cstring>
 #include <algorithm>
 #include "string_compat.h"
 
-using namespace hb::shared::net;
 /// <summary>Removes a character from the player's block list by name (first word, at most 10 characters, case-insensitive) and marks the list for saving.</summary>
 /// <tags>block list, chat, social</tags>
 bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
@@ -14,7 +14,7 @@ bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 
 	if (args == nullptr || args[0] == '\0')
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /unblock CharName");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.unblock.usage");
 		return true;
 	}
 
@@ -39,9 +39,8 @@ bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 
 	if (it == blockList.end())
 	{
-		char msg[64] = {};
-		std::snprintf(msg, sizeof(msg), "'%s' is not in your block list.", char_name);
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.unblock.not_blocked",
+			{{"name", char_name}});
 		return true;
 	}
 
@@ -49,9 +48,8 @@ bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 	blockList.erase(it);
 	game->m_client_list[client_h]->m_block_list_dirty = true;
 
-	char msg[64] = {};
-	std::snprintf(msg, sizeof(msg), "'%s' has been unblocked.", char_name);
-	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+	hb::server::notify_sender::send_notice(*game, client_h, "notice.unblock.success",
+		{{"name", char_name}});
 
 	return true;
 }

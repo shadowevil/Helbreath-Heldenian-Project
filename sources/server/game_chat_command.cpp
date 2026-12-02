@@ -14,6 +14,7 @@
 #include "game_cmd_event.h"
 #include "cmd_traffic.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "client.h"
 #include "admin_level.h"
 #include "operator_store.h"
@@ -25,7 +26,6 @@
 #include "time_utils.h"
 #include "server_command.h"
 
-using namespace hb::shared::net;
 GameChatCommandManager& GameChatCommandManager::get()
 {
 	static GameChatCommandManager instance;
@@ -87,7 +87,7 @@ bool GameChatCommandManager::process_command(int client_h, const char* message, 
 
 					if (cmd->requires_gm_mode() && !m_game->m_client_list[client_h]->m_is_gm_mode)
 					{
-						m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You must enable GM mode first (/gm on).");
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.gm.mode_required");
 						return true;
 					}
 				}

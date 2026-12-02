@@ -450,7 +450,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::QuestContents:
 	case Notify::NpcTalk:
 	case Notify::QueryJoinParty:
-	case Notify::NoticeMsg:
 	case Notify::WhisperModeOn:
 	case Notify::WhisperModeOff:
 	case Notify::PlayerNotOnGame:

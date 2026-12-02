@@ -1,9 +1,11 @@
 #include "game_cmd_create_item.h"
 #include "game.h"
+#include "notify_sender.h"
+#include "wire_text.h"
 #include "item_manager.h"
 #include "item.h"
 #include "item/item_enums.h"
-#include <cstring>
+#include <cstdint>
 #include <cstdio>
 
 using namespace hb::shared::net;
@@ -16,19 +18,19 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	int item_id = 0, amount = 1, made_plus = 0;
 	if (args == nullptr || args[0] == '\0' || sscanf(args, "%d %d %d", &item_id, &amount, &made_plus) < 1)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /createitem <item_id> [amount] [+N]");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.create_item.usage");
 		return true;
 	}
 
 	if (item_id < 0 || item_id >= MaxItemTypes || game->m_item_config_list[item_id] == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid item ID.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.item.invalid_id");
 		return true;
 	}
 
 	if (!game->m_item_config_list[item_id]->can_be_made(made_plus))
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That item cannot be made with that +N.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.item.unsupported_plus");
 		return true;
 	}
 
@@ -36,7 +38,7 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	bool is_gold = (item_id == hb::shared::item::ItemId::Gold);
 	if (!is_gold && amount > 1000) amount = 1000;
 
-	const char* item_name = game->m_item_config_list[item_id]->m_name;
+	const auto item_name = hb::server::wire_text(game->m_item_config_list[item_id]->m_name);
 	bool true_stack = game->m_item_config_list[item_id]->is_stackable() || is_gold;
 
 	int created = 0;
@@ -57,14 +59,14 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 			else
 			{
 				delete item;
-				game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Inventory full.");
+				hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.create_item.inventory_full");
 				return true;
 			}
 		}
 		else
 		{
 			delete item;
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to create item.");
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.item.create_failed");
 			return true;
 		}
 	}
@@ -73,9 +75,8 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount, made_plus);
 	}
 
-	char buf[128];
-	std::snprintf(buf, sizeof(buf), "Created %d x %s (ID: %d).", created, item_name, item_id);
-	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+	hb::server::notify_sender::send_counted_notice(*game, client_h, "notice.gm.create_item.created", static_cast<std::int64_t>(created),
+		{{"item", item_name}, {"item_id", static_cast<std::int64_t>(item_id)}});
 
 	return true;
 }

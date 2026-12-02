@@ -13,6 +13,7 @@
 #include "local_cache_manager.h"
 #include "log.h"
 #include "net_constants.h"
+#include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "overlay_connection_lost.h"
 #include "screen_on_game.h"
@@ -150,6 +151,7 @@ namespace hb::client
 
 	void begin_config_wait(CGame* game)
 	{
+		NetworkMessageHandlers::clear_pending_notices();
 		game->m_config_progress = {};
 		game->m_config_progress.last_wait_check_ms = GameClock::get_time_ms();
 		game->m_config_request_time = game->m_config_progress.last_wait_check_ms;
@@ -242,6 +244,7 @@ namespace hb::client
 
 	void check_configs_ready_and_enter_game(CGame* game)
 	{
+		NetworkMessageHandlers::flush_pending_notices(game);
 		if (game->m_configs_ready) return;
 
 		game->m_config_request_time = GameClock::get_time_ms(); // configs still arrive: the wait starts over
@@ -375,7 +378,9 @@ namespace hb::client
 		if (reloadPkt->reload_recipes)
 			begin_config_resend(game, ConfigCacheType::Recipes);
 		if (reloadPkt->reload_localization)
-			begin_config_resend(game, ConfigCacheType::Localization);
+		{
+			game->m_config_progress.of(ConfigCacheType::Localization) = {};
+		}
 
 		hb::client::set_top_msg(game, "Administration kicked off a config reload, some lag may occur.", 5);
 	}

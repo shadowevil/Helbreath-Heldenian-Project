@@ -1,9 +1,11 @@
 #include "notice_manager.h"
 #include "game.h"
 #include "client.h"
+#include "notify_sender.h"
 #include "log.h"
 #include "packet/shared_packets.h"
 #include "time_utils.h"
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -100,12 +102,16 @@ void notice_handler(CGame& game)
 
 		game.m_prev_send_notice_msg = msg_index;
 
-		const std::string& notice = game.m_notice_msg_list[msg_index];
+		// Preserve the old notice's 255-byte limit and its treatment of NUL as end of text.
+		constexpr std::size_t max_rotating_notice_bytes = 255;
+		std::string_view notice = game.m_notice_msg_list[msg_index];
+		notice = notice.substr(0, max_rotating_notice_bytes);
+		notice = notice.substr(0, notice.find('\0'));
 
-		for(int i = 1; i < MaxClients; i++)
-			if (game.m_client_list[i] != 0) {
-				game.send_notify_msg(0, i, Notify::NoticeMsg, 0, 0, 0, notice.c_str());
-			}
+		for (int client_h = 1; client_h < MaxClients; ++client_h)
+		{
+			hb::server::notify_sender::send_notice(game, client_h, "notice.server.rotating", { { "text", notice } });
+		}
 	}
 }
 

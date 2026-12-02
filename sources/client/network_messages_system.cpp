@@ -1,8 +1,11 @@
 ﻿#include "game.h"
+#include "config_sync.h"
 #include "fixed_text.h"
 #include "login_version.h"
 #include "game_timer.h"
 #include "event_list_manager.h"
+#include "localization.h"
+#include "server_text.h"
 #include "floating_text_manager.h"
 #include "game_mode_manager.h"
 #include "audio_manager.h"
@@ -12,7 +15,14 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <deque>
+#include <optional>
+#include <span>
 #include <cstdio>
 #include <cmath>
 #include <format>
@@ -62,13 +72,160 @@ void HandleTimeChange(CGame* game, char* data, uint32_t msg_size)
 	weather_manager::get().set_xmas(game->on_game()->m_is_xmas);
 }
 
+namespace notice_wire = hb::net::notice_wire;
+
+struct pending_notice_queue
+{
+	std::deque<std::string> packets;
+	std::size_t bytes = 0;
+};
+
+/// <summary>The current game session's queued notices, used on the main thread.</summary>
+static pending_notice_queue& pending_notices()
+{
+	static pending_notice_queue notices;
+	return notices;
+}
+
+/// <summary>Keeps valid notice packets in receive order until Localization is complete.</summary>
+/// <remarks>The first arrivals keep their place if the wait fills either queue limit.</remarks>
+static void queue_notice(std::string_view packet)
+{
+	constexpr std::size_t max_pending_notices = 32;
+	constexpr std::size_t max_pending_notice_bytes = 32 * 1024;
+	auto& notices = pending_notices();
+	if (notices.packets.size() >= max_pending_notices || notices.bytes + packet.size() > max_pending_notice_bytes)
+	{
+		return;
+	}
+	notices.packets.emplace_back(packet);
+	notices.bytes += packet.size();
+}
+
+void clear_pending_notices()
+{
+	auto& notices = pending_notices();
+	notices.packets.clear();
+	notices.bytes = 0;
+}
+
+/// <summary>Checks whether every page of the current Localization set has been applied.</summary>
+static bool notice_cache_ready(CGame* game)
+{
+	return game->m_config_progress.of(ConfigCacheType::Localization).complete;
+}
+
+struct notice_arguments
+{
+	std::array<hb::client::localization::value_pair, notice_wire::max_arguments> values{};
+	std::array<std::string, notice_wire::max_arguments> numbers{};
+	std::optional<std::int64_t> count;
+	std::size_t size = 0;
+};
+
+/// <summary>Reads all notice values before rendering, keeping any converted integers alive through formatting.</summary>
+static bool read_notice_arguments(std::string_view payload, std::uint8_t argument_count, bool counted,
+	notice_arguments& arguments)
+{
+	for (std::size_t i = 0; i < argument_count; ++i)
+	{
+		const auto* header = hb::net::PacketCast<hb::net::PacketNoticeArgument>(payload.data(), payload.size());
+		if (header == nullptr) return false;
+		payload.remove_prefix(sizeof(*header));
+
+		const std::size_t name_size = header->name_size;
+		const std::size_t value_size = header->value_size;
+		if (payload.size() < name_size + value_size) return false;
+		const std::string_view name = payload.substr(0, name_size);
+		const std::string_view value = payload.substr(name_size, value_size);
+		payload.remove_prefix(name_size + value_size);
+
+		if (!notice_wire::valid_name(name)) return false;
+
+		std::string_view replacement = value;
+		if (header->type == notice_wire::value_type::integer)
+		{
+			std::int64_t number{};
+			if (value_size != sizeof(number)) return false;
+			std::memcpy(&number, value.data(), sizeof(number));
+
+			if (name == notice_wire::count_name)
+			{
+				if (!counted || arguments.count) return false;
+				arguments.count = number;
+				continue;
+			}
+
+			arguments.numbers[arguments.size] = std::to_string(number);
+			replacement = arguments.numbers[arguments.size];
+		}
+		else if (header->type != notice_wire::value_type::text || name == notice_wire::count_name
+			|| value_size > notice_wire::max_text_size || value.find('\0') != std::string_view::npos)
+		{
+			return false;
+		}
+
+		const auto end = arguments.values.begin() + arguments.size;
+		if (std::any_of(arguments.values.begin(), end, [name](const auto& entry) { return entry.first == name; }))
+		{
+			return false;
+		}
+		arguments.values[arguments.size++] = { name, replacement };
+	}
+	return payload.empty() && counted == arguments.count.has_value();
+}
+
+/// <summary>Validates a server notice and displays it once its localization is available.</summary>
 void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(data, msg_size);
-	if (!pkt) return;
-	// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
-	const std::string text(hb::client::read_fixed_text({ pkt->text, msg_size - offsetof(hb::net::PacketNotifyNoticeMsg, text) }));
-	event_list_manager::get().add_event(text.c_str(), 10);
+	namespace server_text = hb::client::server_text;
+	const auto* header = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(data, msg_size);
+	if (header == nullptr || msg_size > notice_wire::max_packet_size
+		|| header->argument_count > notice_wire::max_arguments || header->flags > notice_wire::counted)
+	{
+		return;
+	}
+
+	const std::string_view payload(data + sizeof(*header), msg_size - sizeof(*header));
+	if (payload.size() < header->key_size) return;
+	const std::string_view key = payload.substr(0, header->key_size);
+	if (!notice_wire::valid_key(key)) return;
+
+	notice_arguments arguments;
+	if (!read_notice_arguments(payload.substr(header->key_size), header->argument_count,
+			header->flags == notice_wire::counted, arguments))
+	{
+		return;
+	}
+
+	if (!notice_cache_ready(game))
+	{
+		queue_notice(std::string_view(data, msg_size));
+		return;
+	}
+
+	const std::span<const hb::client::localization::value_pair> values(arguments.values.data(), arguments.size);
+	if (arguments.count)
+	{
+		const std::string plural_key = hb::client::count_key(key, *arguments.count);
+		event_list_manager::get().add_event(hb::client::expand_count(server_text::text(plural_key),
+			*arguments.count, values), 10);
+	}
+	else
+	{
+		event_list_manager::get().add_event(hb::client::expand_placeholders(server_text::text(key), values), 10);
+	}
+}
+
+void flush_pending_notices(CGame* game)
+{
+	if (!notice_cache_ready(game)) return;
+
+	for (std::string& packet : pending_notices().packets)
+	{
+		HandleNoticeMsg(game, packet.data(), static_cast<std::uint32_t>(packet.size()));
+	}
+	clear_pending_notices();
 }
 
 void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)

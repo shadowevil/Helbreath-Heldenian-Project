@@ -16,8 +16,9 @@
 #include "version.h"
 #include "packet/shared_packets.h"
 #include "item/item_enums.h"
+#include "notify_sender.h"
 #include <chrono>
-#include <cstdio>
+#include <cstdint>
 #include <cstring>
 #include <tuple>
 #include "entity_stream.h"
@@ -373,6 +374,9 @@ void check_connection_handler(CGame& game, int client_h, char* data, std::size_t
 		game.m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&resp), sizeof(resp));
 	}
 
+	// Keepalives can arrive before the login cache. Leave the warning timer untouched until notices can be sent.
+	if (!game.m_client_list[client_h]->m_is_init_data_sent) return;
+
 	// Client version check, notice-only (login already gated protocol and build): every 5 minutes an outdated
 	// client release gets a notice, and a different Build ID gets a log line. Nothing here refuses a client.
 	constexpr uint32_t version_notice_interval_ms = 300000;
@@ -394,14 +398,13 @@ void check_connection_handler(CGame& game, int client_h, char* data, std::size_t
 		if (outdated || build_differs) {
 			game.m_client_list[client_h]->m_last_version_warning_time = time;
 		}
-		if (outdated) {
-			char msg[128];
-			std::snprintf(msg, sizeof(msg),
-				"Your client (%d.%d.%d) is outdated. Expected: %.*s. Please relaunch to update.",
-				their_major, their_minor, their_patch,
-				static_cast<int>(version::release_version(version::component::client).size()),
-				version::release_version(version::component::client).data());
-			game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+		if (outdated)
+		{
+			hb::server::notify_sender::send_notice(game, client_h, "notice.client.outdated",
+				{ { "major", static_cast<std::int64_t>(their_major) },
+				  { "minor", static_cast<std::int64_t>(their_minor) },
+				  { "patch", static_cast<std::int64_t>(their_patch) },
+				  { "expected", version::release_version(version::component::client) } });
 		}
 		if (build_differs) {
 			hb::logger::log("Client {} runs Build {}+{}, server is Build {} (notice only)",

@@ -1,8 +1,9 @@
 """Validate enUS catalogs, referenced keys and literal text at named UI/notice sinks.
 
 The scanner reads source before preprocessing and treats server_text namespace aliases
-as file-wide. It does not resolve variables, macros, aliases to renderers or arbitrary
-C++ expressions. Keep reviewing those paths for unlocalized text.
+as file-wide. Beyond the named key sources, it does not resolve variables, macros,
+aliases to renderers or arbitrary C++ expressions. Keep reviewing those paths for
+unlocalized text.
 """
 
 from collections import Counter
@@ -34,7 +35,12 @@ KEY_TABLES = {
     Path("sources/server/notify_sender.cpp"): ("npc_talk_keys",),
 }
 LOGIN_RESULTS = Path("sources/client/overlay_log_res_msg.cpp")
-TALL_TITLES = Path("sources/client/dialog_box.cpp")
+EVENT_COMMAND = Path("sources/server/game_cmd_event.cpp")
+# Name, number of fields, zero-based key field, and owning catalog.
+KEY_ARRAY_ROWS = {
+    Path("sources/client/dialog_box.cpp"): ("tall_titles", 3, 1, CLIENT_CATALOG),
+    EVENT_COMMAND: ("events", 3, 1, SERVER_CATALOG),
+}
 COUNT_SUFFIXES = (".one", ".other")
 
 # Tokenize strings and comments together so apparent calls inside them are ignored.
@@ -47,11 +53,12 @@ CPP_TOKEN = re.compile(
     r'|\d[\w\']*|[a-zA-Z_]\w*|::|->|[^\s]',
     re.DOTALL,
 )
-LOOKUP_NAMES = re.compile(r"\b(?:tr|tr_count|localization|server_text|NpcTalk)\b")
+LOOKUP_NAMES = re.compile(r"\b(?:tr|tr_count|localization|server_text|NpcTalk|send_notice|send_counted_notice)\b")
 CPP_IDENTIFIER = re.compile(r"[a-zA-Z_]\w*")
 EXPRESSION_KEYWORDS = {"return", "co_return", "co_yield", "throw"}
 CLIENT_LOOKUPS = {"text": ("",), "format": ("",), "count": COUNT_SUFFIXES}
 SERVER_LOOKUPS = {"text": ("",), "format": ("",), "format_count": COUNT_SUFFIXES}
+NOTICE_LOOKUPS = {"send_notice": ("",), "send_counted_notice": COUNT_SUFFIXES}
 
 # Positions are zero-based text arguments. Only use unqualified names with a
 # distinct meaning in the client. The other sinks require their qualifier.
@@ -159,18 +166,20 @@ def string_value(token):
     return None
 
 
-def literal_argument(tokens, values, index):
+def literal_argument(tokens, values, index, end=None):
     parts = []
-    while index < len(tokens):
+    limit = len(tokens) if end is None else end
+    while index < limit:
         part = string_value(tokens[index])
         if part is None:
             break
         parts.append(part)
         index += 1
-        if (values[index:index + 1] == ["sv"]
+        if (index < limit and values[index] == "sv"
                 and tokens[index - 1].end() == tokens[index].start()):
             index += 1
-    if parts and values[index:index + 1] in ([","], [")"]):
+    terminated = index == end if end is not None else values[index:index + 1] in ([","], [")"])
+    if parts and terminated:
         return "".join(parts)
     return None
 
@@ -187,7 +196,7 @@ def group_end(values, start, opening, closing):
     raise ValueError(f"unterminated {opening}{closing} group")
 
 
-def in_client_namespace(values, index):
+def in_hb_namespace(values, index, subsystem):
     qualifiers = []
     while index >= 2 and values[index - 1] == "::":
         qualifier = values[index - 2]
@@ -199,11 +208,11 @@ def in_client_namespace(values, index):
         if values[index - 1] in (".", "->"):
             return False
         if values[index - 1] == "::":
-            return qualifiers == ["client", "hb"]
-    return qualifiers in ([], ["client"], ["client", "hb"])
+            return qualifiers == [subsystem, "hb"]
+    return qualifiers in ([], [subsystem], [subsystem, "hb"])
 
 
-def direct_lookups(tokens, values):
+def direct_lookups(path, tokens, values):
     server_names = {"server_text"}
     for index, value in enumerate(values):
         if value == "namespace" and values[index + 2:index + 3] == ["="]:
@@ -216,18 +225,26 @@ def direct_lookups(tokens, values):
     for index, name in enumerate(values):
         if values[index + 1:index + 2] != ["("]:
             continue
-        if name in ("tr", "tr_count") and in_client_namespace(values, index):
+        if name in ("tr", "tr_count") and in_hb_namespace(values, index, "client"):
             catalog = CLIENT_CATALOG
             suffixes = COUNT_SUFFIXES if name == "tr_count" else ("",)
         elif (name in CLIENT_LOOKUPS and index >= 6
               and values[index - 6:index] == ["localization", "::", "get", "(", ")", "."]
-              and in_client_namespace(values, index - 6)):
+              and in_hb_namespace(values, index - 6, "client")):
             catalog = CLIENT_CATALOG
             suffixes = CLIENT_LOOKUPS[name]
         elif (name in SERVER_LOOKUPS and index > 1 and values[index - 1] == "::"
-              and values[index - 2] in server_names and in_client_namespace(values, index - 2)):
+              and values[index - 2] in server_names and in_hb_namespace(values, index - 2, "client")):
             catalog = SERVER_CATALOG
             suffixes = SERVER_LOOKUPS[name]
+        elif (name in NOTICE_LOOKUPS and path.parts[1] == "server" and index >= 2
+              and values[index - 2:index] == ["notify_sender", "::"]
+              and in_hb_namespace(values, index - 2, "server")):
+            arguments, _ = group_arguments(values, index + 1)
+            if len(arguments) >= 3:
+                for token, key in static_key_choices(tokens, values, *arguments[2]):
+                    yield SERVER_CATALOG, token, key, NOTICE_LOOKUPS[name]
+            continue
         else:
             continue
         argument = index + 2
@@ -261,26 +278,42 @@ def named_lookups(path, tokens, values):
                 if values[index - 1] == "return" and string_value(tokens[index]) is not None:
                     yield CLIENT_CATALOG, tokens[index], string_value(tokens[index]), suffixes
 
-    if path == TALL_TITLES:
+    if path in KEY_ARRAY_ROWS:
+        name, field_count, key_field, catalog = KEY_ARRAY_ROWS[path]
         for index, value in enumerate(values):
-            if value == "tall_titles" and values[index + 1:index + 5] == ["[", "]", "=", "{"]:
+            if value == name and values[index + 1:index + 5] == ["[", "]", "=", "{"]:
                 rows, _ = group_arguments(values, index + 4)
                 break
         else:
-            raise ValueError("could not find the localization declaration 'tall_titles'")
+            raise ValueError(f"could not find the localization declaration {name!r}")
         for start, end in rows:
             if start == end:  # Trailing comma.
                 continue
             if values[start] != "{":
-                raise ValueError("expected a braced tall_titles row")
+                raise ValueError(f"expected a braced {name} row")
             fields, closing = group_arguments(values, start)
-            if closing != end - 1 or len(fields) != 3:
-                raise ValueError("expected three fields in a tall_titles row")
-            key_start, _ = fields[1]
-            key = literal_argument(tokens, values, key_start)
+            if closing != end - 1 or len(fields) != field_count:
+                raise ValueError(f"expected {field_count} fields in a {name} row")
+            key_start, key_end = fields[key_field]
+            key = literal_argument(tokens, values, key_start, key_end)
             if key is None:
-                raise ValueError("expected a literal localization key in a tall_titles row")
-            yield CLIENT_CATALOG, tokens[key_start], key, ("",)
+                raise ValueError(f"expected a literal localization key in a {name} row")
+            yield catalog, tokens[key_start], key, ("",)
+
+    if path == EVENT_COMMAND:
+        # start_crusade sends a local key selected by the reason it could not start.
+        declaration = ["const", "std", "::", "string_view", "key", "="]
+        for index, value in enumerate(values):
+            if value == "const" and values[index:index + len(declaration)] == declaration:
+                start = index + len(declaration)
+                keys = list(static_key_choices(tokens, values, start, values.index(";", start)))
+                if not keys:
+                    raise ValueError("expected static localization choices in the Crusade refusal key")
+                for token, key in keys:
+                    yield SERVER_CATALOG, token, key, ("",)
+                break
+        else:
+            raise ValueError("could not find the Crusade refusal key declaration")
 
     # These explicitly opened NPC dialogs take a server-catalog key in argument five.
     for index in range(len(values)):
@@ -319,6 +352,35 @@ def group_arguments(values, opening):
             index = group_end(values, index, token, GROUP_CLOSERS[token])
         index += 1
     raise ValueError(f"unterminated {values[opening]}{closer} argument group")
+
+
+def static_key_choices(tokens, values, start, end):
+    """Read a literal key or the literal alternatives of a conditional expression."""
+    while start < end and values[start] == "(" and group_end(values, start, "(", ")") == end - 1:
+        start += 1
+        end -= 1
+    key = literal_argument(tokens, values, start, end)
+    if key is not None:
+        yield tokens[start], key
+        return
+    condition = None
+    pending = 0
+    index = start
+    while index < end:
+        value = values[index]
+        if value in GROUP_CLOSERS:
+            index = group_end(values, index, value, GROUP_CLOSERS[value])
+        elif value == "?":
+            if condition is None:
+                condition = index
+            pending += 1
+        elif value == ":" and pending:
+            pending -= 1
+            if pending == 0:
+                yield from static_key_choices(tokens, values, condition + 1, index)
+                yield from static_key_choices(tokens, values, index + 1, end)
+                return
+        index += 1
 
 
 def text_sink(path, values, index):
@@ -415,7 +477,7 @@ def source_checks(catalogs, errors):
             # Some older source comments contain Windows-1252 bytes. Keep them
             # opaque to the scanner, while requiring UTF-8 in both catalogs.
             source = filename.read_text(encoding="utf-8", errors="surrogateescape")
-            has_lookups = LOOKUP_NAMES.search(source) or path in KEY_TABLES or path in (LOGIN_RESULTS, TALL_TITLES)
+            has_lookups = LOOKUP_NAMES.search(source) or path in KEY_TABLES or path in KEY_ARRAY_ROWS or path == LOGIN_RESULTS
             has_sinks = path.parts[1] in ("client", "server") and SINK_NAMES.search(source)
             if not has_lookups and not has_sinks:
                 continue
@@ -423,7 +485,7 @@ def source_checks(catalogs, errors):
             values = [token[0] for token in tokens]
             try:
                 if has_lookups:
-                    for lookups in (direct_lookups(tokens, values), named_lookups(path, tokens, values)):
+                    for lookups in (direct_lookups(path, tokens, values), named_lookups(path, tokens, values)):
                         for catalog, token, key, suffixes in lookups:
                             line = source.count("\n", 0, token.start()) + 1
                             check_lookup(f"{path}:{line}", catalog, key, suffixes, catalogs, errors)

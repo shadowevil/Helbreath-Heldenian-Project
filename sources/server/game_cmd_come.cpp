@@ -1,11 +1,10 @@
 #include "game_cmd_come.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "db/player_store.h"
 #include <cstring>
-#include <cstdio>
 #include "server_command.h"
 
-using namespace hb::shared::net;
 bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -13,7 +12,7 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 
 	if (args == nullptr || args[0] == '\0')
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /come <playername>");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.come_usage");
 		return true;
 	}
 
@@ -26,15 +25,14 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	{
 		if (hb::server::admin::gm_teleport_to(*game, target_h, gmMap, gmX, gmY))
 		{
-			game->send_notify_msg(0, target_h, Notify::NoticeMsg, 0, 0, 0, "You have been summoned by a GM.");
+			hb::server::notify_sender::send_notice(*game, target_h, "notice.gm.come_summoned");
 
-			char buf[64];
-			std::snprintf(buf, sizeof(buf), "Summoned %s to your location.", game->m_client_list[target_h]->m_char_name);
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.come_online_success",
+				{{"name", game->m_client_list[target_h]->m_char_name}});
 		}
 		else
 		{
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Summon failed.");
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.come_summon_failed");
 		}
 		return true;
 	}
@@ -43,14 +41,14 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	std::memset(account_name, 0, sizeof(account_name));
 	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_not_found");
 		return true;
 	}
 
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to open the player database.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_database_open_failed");
 		return true;
 	}
 
@@ -58,7 +56,7 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	bool loaded = load_character_state(db, args, state);
 	if (!loaded)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to load character data.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.character_load_failed");
 		return true;
 	}
 
@@ -69,9 +67,8 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 
 	insert_character_state(db, state);
 
-	char buf[80];
-	std::snprintf(buf, sizeof(buf), "Updated %s's saved location (takes effect on next login).", state.character_name);
-	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+	hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.come_offline_success",
+		{{"name", state.character_name}});
 
 	return true;
 }

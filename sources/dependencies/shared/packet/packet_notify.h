@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace hb {
 namespace net {
@@ -288,10 +289,67 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyNoticeMsg {
+	namespace notice_wire
+	{
+		constexpr std::size_t max_packet_size = 4096;
+		constexpr std::size_t max_key_size = 96;
+		constexpr std::size_t max_arguments = 16;
+		constexpr std::size_t max_name_size = 40;
+		constexpr std::size_t max_text_size = 1024;
+		constexpr std::uint8_t counted = 1;
+		constexpr std::string_view count_name = "count";
+		constexpr std::string_view identifier_characters = "abcdefghijklmnopqrstuvwxyz0123456789_";
+
+		enum class value_type : std::uint8_t
+		{
+			text = 0,
+			integer = 1,
+		};
+
+		/// <summary>Checks the dotted snake_case syntax of a server localization key.</summary>
+		constexpr bool valid_key(std::string_view key)
+		{
+			if (key.empty() || key.size() > max_key_size || key.find('.') == std::string_view::npos) return false;
+
+			while (!key.empty())
+			{
+				const std::size_t dot = key.find('.');
+				const std::string_view part = key.substr(0, dot);
+				if (part.empty() || part.find_first_not_of(identifier_characters) != std::string_view::npos) return false;
+				if (dot == std::string_view::npos) return true;
+				key.remove_prefix(dot + 1);
+			}
+			return false;
+		}
+
+		/// <summary>Checks the snake_case name of a template placeholder.</summary>
+		constexpr bool valid_name(std::string_view name)
+		{
+			return !name.empty() && name.size() <= max_name_size
+				&& name.find_first_not_of(identifier_characters) == std::string_view::npos;
+		}
+	}
+
+	/// <summary>Notify::NoticeMsg, followed by key_size bytes and argument_count argument records.</summary>
+	/// <remarks>A counted notice carries one integer argument named count and resolves the key's plural variant.</remarks>
+	struct HB_PACKED PacketNotifyNoticeMsg
+	{
 		PacketHeader header;
-		char text[1];
+		std::uint16_t key_size;
+		std::uint8_t argument_count;
+		std::uint8_t flags;
 	};
+	static_assert(sizeof(PacketNotifyNoticeMsg) == sizeof(PacketHeader) + 4);
+
+	/// <summary>One notice argument, followed by name_size bytes of name and value_size bytes of value.</summary>
+	/// <remarks>Text is length-delimited. An integer is a signed 64-bit value in packet byte order.</remarks>
+	struct HB_PACKED PacketNoticeArgument
+	{
+		std::uint8_t name_size;
+		notice_wire::value_type type;
+		std::uint16_t value_size;
+	};
+	static_assert(sizeof(PacketNoticeArgument) == 4);
 
 	struct HB_PACKED PacketNotifyTimeChange {
 		PacketHeader header;

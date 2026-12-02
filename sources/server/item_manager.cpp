@@ -1098,7 +1098,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	// CannotGiveItem's text says the item was dropped to the ground.
 	if (m_game->m_client_list[client_h]->m_is_on_server_change || is_offered_in_exchange(client_h, item_index)
 		|| !hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) {
-		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
+		hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.cannot_give_now");
 		release_client_slot(client_h, item_index);
 		return;
 	}
@@ -1118,7 +1118,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		item = new CItem;
 		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) == false) {
 			delete item;
-			m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.cannot_give_now");
 			release_client_slot(client_h, item_index);
 			return;
 		}
@@ -2009,7 +2009,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				m_game->m_client_list[client_h]->m_is_poisoned = false;
 				m_game->m_status_effect_manager->set_poison_flag(client_h, hb::shared::owner_class::Player, false);
 				m_game->send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Poison, 0, 0, 0);
-				m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Poison has been cured.");
+				hb::server::notify_sender::send_notice(*m_game, client_h, "notice.combat.poison_cured");
 				is_used = true;
 			}
 			break;
@@ -2040,14 +2040,14 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			v2 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
 			sev1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1;
 			is_used = m_game->m_skill_manager->train_skill_response(true, client_h, v1, (sev1 == 0) ? v2 : sev1);
-			if (!is_used) m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You learn nothing from this manual.");
+			if (!is_used) hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.manual_no_learning");
 			break;
 
 		case ItemEffectType::StudyMagic:
 			v1 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1;
 			if (m_game->m_magic_config_list[v1] != 0)
 				is_used = m_game->m_magic_manager->request_study_magic_handler(client_h, m_game->m_magic_config_list[v1]->m_name, false);
-			if (!is_used) m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You learn nothing from this manual.");
+			if (!is_used) hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.manual_no_learning");
 			break;
 
 		case ItemEffectType::Magic:
@@ -2083,7 +2083,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				case 1:
 					if (memcmp(m_game->m_client_list[client_h]->m_map_name, "bisle", 5) != 0) {
 						if (!hb::server::teleport_handler::can_teleport_to(*m_game, client_h, "bisle")) {
-							m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
+							hb::server::notify_sender::send_notice(*m_game, client_h, "notice.teleport.destination_unavailable");
 							break;
 						}
 						end_invisibility(client_h);
@@ -2114,7 +2114,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 != SysTime.month) ||
 						(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 != SysTime.day) ||
 						(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 <= SysTime.hour)) {
-						m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "This ticket is not valid now.");
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item.ticket_not_valid_now");
 					}
 					else {
 						char dest_map_name[hb::shared::limits::MapNameLen]{};
@@ -2122,7 +2122,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 						std::snprintf(dest_map_name, sizeof(dest_map_name), "fightzone%c", '0' + (zoneNum % 10));
 						if (memcmp(m_game->m_client_list[client_h]->m_map_name, dest_map_name, 10) != 0) {
 							if (!hb::server::teleport_handler::can_teleport_to(*m_game, client_h, dest_map_name)) {
-								m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That destination is not available.");
+								hb::server::notify_sender::send_notice(*m_game, client_h, "notice.teleport.destination_unavailable");
 								break;
 							}
 							end_invisibility(client_h);
@@ -5118,8 +5118,8 @@ bool ItemManager::refuse_trade_for_load(int giver_h, int receiver_h, int offered
 	const int64_t max_load = hb::server::player_stats::calc_max_load(*m_game, receiver_h, keeps_bonus);
 	if (hb::server::player_stats::trade_fits_load(carried_load(receiver_h), max_load, receives, received)) return false;
 
-	m_game->send_notify_msg(0, giver_h, Notify::NoticeMsg, 0, 0, 0, "The other player cannot carry more items.");
-	if (tell_receiver) m_game->send_notify_msg(0, receiver_h, Notify::NoticeMsg, 0, 0, 0, "You carry too much to receive this in a trade.");
+	hb::server::notify_sender::send_notice(*m_game, giver_h, "notice.trade.other_player_overweight");
+	if (tell_receiver) hb::server::notify_sender::send_notice(*m_game, receiver_h, "notice.trade.you_are_overweight");
 	return true;
 }
 

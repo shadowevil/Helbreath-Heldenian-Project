@@ -1,11 +1,10 @@
 #include "game_cmd_goto.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "db/player_store.h"
 #include <cstring>
-#include <cstdio>
 #include "server_command.h"
 
-using namespace hb::shared::net;
 /// <summary>Teleports the GM next to the named player: to the live position when the player is online, otherwise to the last-logout position stored in the player database.</summary>
 /// <tags>gm command, teleport, offline player</tags>
 bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
@@ -15,7 +14,7 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 
 	if (args == nullptr || args[0] == '\0')
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /goto <playername>");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_usage");
 		return true;
 	}
 
@@ -25,13 +24,12 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 		if (hb::server::admin::gm_teleport_to(*game, client_h, game->m_client_list[target_h]->m_map_name,
 			game->m_client_list[target_h]->m_x, game->m_client_list[target_h]->m_y))
 		{
-			char buf[64];
-			std::snprintf(buf, sizeof(buf), "Teleported to %s.", game->m_client_list[target_h]->m_char_name);
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_online_success",
+				{{"name", game->m_client_list[target_h]->m_char_name}});
 		}
 		else
 		{
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed (invalid map).");
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_invalid_map");
 		}
 		return true;
 	}
@@ -40,14 +38,14 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 	std::memset(account_name, 0, sizeof(account_name));
 	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_not_found");
 		return true;
 	}
 
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to open the player database.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_database_open_failed");
 		return true;
 	}
 
@@ -56,19 +54,18 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 
 	if (!loaded)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to load character data.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.character_load_failed");
 		return true;
 	}
 
 	if (hb::server::admin::gm_teleport_to(*game, client_h, state.map_name, static_cast<short>(state.map_x), static_cast<short>(state.map_y)))
 	{
-		char buf[64];
-		std::snprintf(buf, sizeof(buf), "Teleported to %s's last position (offline).", state.character_name);
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_offline_success",
+			{{"name", state.character_name}});
 	}
 	else
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed (invalid map).");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_invalid_map");
 	}
 
 	return true;

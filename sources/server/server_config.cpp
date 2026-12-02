@@ -20,6 +20,7 @@
 #include "db/player_store.h"
 #include "unsaved_sessions.h"
 #include "net_messages.h"
+#include "notify_sender.h"
 #include "packet/shared_packets.h"
 #include "common_types.h"
 #include "player_stats.h"
@@ -859,8 +860,7 @@ void reprocess_online_player(CGame& game, int client_h)
 	game.send_notify_msg(0, client_h, Notify::ForceStatRefresh, 0, 0, 0, 0);
 	game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
 
-	game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
-		"Server config updated. Your character has been adjusted.");
+	hb::server::notify_sender::send_notice(game, client_h, "notice.server.config_updated");
 }
 
 void send_server_config_update(CGame& game)

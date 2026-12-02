@@ -1,6 +1,7 @@
 #include "magic_manager.h"
 #include "wire_text.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "forced_logout.h"
 #include <algorithm>
 #include <format>
@@ -497,8 +498,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	if (c.item_effect == false && m_game->m_magic_config_list[c.type]->m_intelligence_limit >
 		(m_game->m_client_list[c.client_h]->m_int + m_game->m_client_list[c.client_h]->m_angelic_int))
 	{
-		m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
-			"Insufficient Intelligence to cast this spell.");
+		hb::server::notify_sender::send_notice(*m_game, c.client_h, "notice.magic.insufficient_intelligence");
 		return false;
 	}
 
@@ -2035,8 +2035,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		c.followers_num = m_game->m_entity_manager->get_follower_number(c.owner_h, c.owner_type);
 		if (c.followers_num >= (m_game->m_client_list[c.client_h]->m_skill_mastery[4] / 20))
 		{
-			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
-				"You cannot control any more creatures.");
+			hb::server::notify_sender::send_notice(*m_game, c.client_h, "notice.magic.control_limit");
 			return !refuse_item_cast(c);
 		}
 
@@ -2073,8 +2072,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		c.naming_value = m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_empty_naming_value();
 		if (c.naming_value == -1)
 		{
-			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
-				"The summoning fails - too many creatures in this area.");
+			hb::server::notify_sender::send_notice(*m_game, c.client_h, "notice.magic.summon_area_limit");
 			return !refuse_item_cast(c);
 		}
 
@@ -2086,8 +2084,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		if (m_game->m_entity_manager->create_new_npc(selected_npc_id, c.name, m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, 0, 0, MoveType::Random, &c.dX, &c.dY, c.npc_waypoint, 0, 0, m_game->m_client_list[c.client_h]->m_side, false, true) == false)
 		{
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->set_naming_value_empty(c.naming_value);
-			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
-				"The summoning fails.");
+			hb::server::notify_sender::send_notice(*m_game, c.client_h, "notice.magic.summon_failed");
 			return !refuse_item_cast(c);
 		}
 
@@ -2601,7 +2598,7 @@ bool MagicManager::player_magic_poison(player_cast_context& c)
 				m_game->m_client_list[c.owner_h]->m_is_poisoned = false;
 				m_game->m_status_effect_manager->set_poison_flag(c.owner_h, c.owner_type, false);
 				m_game->send_notify_msg(0, c.owner_h, Notify::MagicEffectOff, hb::shared::magic::Poison, 0, 0, 0);
-				m_game->send_notify_msg(0, c.owner_h, Notify::NoticeMsg, 0, 0, 0, "Poison has been cured.");
+				hb::server::notify_sender::send_notice(*m_game, c.owner_h, "notice.combat.poison_cured");
 			}
 			break;
 

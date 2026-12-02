@@ -1,6 +1,7 @@
 #include "player_session.h"
 #include "db/text_copy.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "client.h"
 #include "map.h"
 #include "log.h"
@@ -175,7 +176,7 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 	if (!game.m_client_list[client_h]->m_is_killed) return;
 	if ((GameClock::GetTimeMS() - game.m_client_list[client_h]->m_resurrect_offer_time) > resurrect_offer_ms)
 	{
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "The resurrection offer has expired.");
+		hb::server::notify_sender::send_notice(game, client_h, "notice.resurrection.offer_expired");
 		return;
 	}
 
