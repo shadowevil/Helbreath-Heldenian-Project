@@ -7,7 +7,7 @@ Reads the user's art sheets (read only):
   working/classic_ui/hd/panel_building.png   corners, bevels, rings, flourishes, wood bars, backgrounds, small buttons
   working/classic_ui/hd/button_panel.png     button frame, faces, arrow caps (the character-select cards are left out:
                                            the Character List plates stay as they are)
-Writes into --out (default staged/client/sprites/panelkit/), names lowercase:
+Writes into --out (default build/panel_kit/), names lowercase:
   panel_kit.png    one atlas: every piece copied pixel for pixel onto a 2 px padded sheet (the HD frames, drawn smaller
                    than their art, in rows of their own with extruded edges), plus the baked pieces
                    the runtime cannot make with alpha-only draws (bake(): brightening, per-channel multiply,
@@ -518,7 +518,7 @@ def build(panel_path, buttons_path):
 
 def main(argv=None):
 	ap = argparse.ArgumentParser(description="Build the runtime panel/button kit (HH-0054).")
-	ap.add_argument("--out", default=str(REPO / "staged" / "client" / "sprites" / "panelkit"))
+	ap.add_argument("--out", default=str(REPO / "build" / "panel_kit"))
 	ap.add_argument("--panel", default=str(REPO / "working" / "classic_ui" / "hd" / "panel_building.png"))
 	ap.add_argument("--buttons", default=str(REPO / "working" / "classic_ui" / "hd" / "button_panel.png"))
 	ap.add_argument("--check", action="store_true", help="compare a fresh build with --out byte for byte; write nothing")

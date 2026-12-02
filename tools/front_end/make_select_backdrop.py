@@ -1,7 +1,7 @@
 """Derive the character-select sheet with the original's recessed boxes baked into the HD plank (HH-0108).
 
 Reads the user's art (working/classic_ui/hd/character_selection_screen.png, read only) and writes the derived sheet
-to staged/client/sprites/interface/front_end/character_select.png, the tracked output (same size and layout: the
+to build/front_end/character_select.png for review (same size and layout: the
 backdrop at sheet (2,2), the cards in the right strip). The boxes are made from the plank's own wood: a darkened
 face, a dark groove on the top/left inner edge and a light ridge on the bottom/right, like the original insets.
 Nothing is upscaled from the low-res sheet (d-035).
@@ -13,8 +13,9 @@ its bottom ridge at y 930, the plank's bottom edge at y 994. UI = (art - 240) / 
 layout is in boxes() below; screen_select_character.cpp computes the same boxes for its text and buttons and must
 agree with it: re-measure both after the user moves the plank.
 
-Usage: python tools/front_end/make_select_backdrop.py [--dry-run]
+Usage: python tools/front_end/make_select_backdrop.py [--dry-run] [--out <png>]
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "working" / "classic_ui" / "hd" / "character_selection_screen.png"
-DST = ROOT / "staged" / "client" / "sprites" / "interface" / "front_end" / "character_select.png"
+DST = ROOT / "build" / "front_end" / "character_select.png"
 
 
 def ui_x(art):
@@ -98,6 +99,10 @@ def recess(img, ui_box, face=0.84, groove=(0.70, 0.45, 0.25, 0.12), ridge=(0.50,
 
 
 def main():
+	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+	parser.add_argument("--out", type=Path, default=DST)
+	parser.add_argument("--dry-run", action="store_true")
+	args = parser.parse_args()
 	if not SRC.is_file():
 		print(f"error: source art not found: {SRC}")
 		return 1
@@ -105,11 +110,12 @@ def main():
 	for name, b in boxes().items():
 		s = recess(img, b)
 		print(f"{name}: UI x {b[0]:.2f}-{b[2]:.2f} y {b[1]:.2f}-{b[3]:.2f}; sheet px {s}")
-	if "--dry-run" in sys.argv:
+	if args.dry_run:
 		print("dry run: nothing written")
 		return 0
-	img.save(DST, optimize=True)
-	print(f"wrote {DST}")
+	args.out.parent.mkdir(parents=True, exist_ok=True)
+	img.save(args.out, optimize=True)
+	print(f"wrote {args.out}")
 	return 0
 
 

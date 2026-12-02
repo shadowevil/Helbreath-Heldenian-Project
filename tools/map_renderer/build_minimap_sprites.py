@@ -5,8 +5,7 @@ Sprite 0: atlas image (512px overview, 512x512 frame grid)
 Sprites 1+: 2k map images (one per map index), single frame covering the full image
 
 Output is a sprite folder (manifest.json + one image per sprite, the pak_extract manifest format)
-written by tools/sprite_folder/sprite_folder.py; add it to a sprite tree's index.json with
-sprite_folder.update_index when it lives under staged/client/sprites.
+written by tools/sprite_folder/sprite_folder.py for offline use.
 """
 
 import sys

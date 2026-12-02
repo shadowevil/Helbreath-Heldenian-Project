@@ -2,7 +2,7 @@
 """
 Helbreath Map Renderer — Generates high-resolution map images from .amd files.
 
-Reads .amd map data and renders tiles + objects using the sprite folders (tools/sprite_folder).
+Reads .amd map data and renders tiles and objects from the staged world atlases.
 Each tile is 32x32 pixels. Objects are overlaid on top of tiles.
 
 Usage:
@@ -26,6 +26,7 @@ Image.MAX_IMAGE_PIXELS = None  # Maps can exceed default decompression bomb limi
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sprite_folder"))
 import sprite_folder
 from sprite_folder import SpriteFolder, SpriteRectangle
+from world_art import WORLD_DATA, WorldArt
 
 TILE_SIZE = 32
 
@@ -141,6 +142,28 @@ class SpriteCache:
                         pass
 
         print(f"  Loaded {len(self._cache)} sprite sheets")
+
+    def get_ground(self, sprite_id, frame):
+        return self.get_frame_with_pivot(sprite_id, frame)
+
+    def get_object(self, sprite_id, frame):
+        return self.get_frame_with_pivot(sprite_id, frame)
+
+    def get_shadow(self, sprite_id, frame):
+        if 100 <= sprite_id < 200:
+            result = self.get_frame_with_pivot(sprite_id + 50, frame)
+            base_offset = 0
+        elif sprite_id in (200, 223):
+            result = self.get_frame_with_pivot(sprite_id, frame)
+            base_offset = -16
+        else:
+            return None
+        if result is None:
+            return None
+        image, pivot_x, pivot_y = result
+        shadow = image.copy()
+        shadow.putalpha(image.getchannel("A").point(lambda alpha: alpha // 3))
+        return shadow, pivot_x + base_offset, pivot_y + base_offset
 
     def get_frame(self, sprite_id: int, frame: int) -> Image.Image | None:
         """Extract a single frame from a sprite sheet using its rectangle."""
@@ -291,7 +314,7 @@ def _safe_paste(canvas: Image.Image, src: Image.Image, x: int, y: int):
     canvas.alpha_composite(src, (dx, dy))
 
 
-def render_map(amd_path: Path, sprites: SpriteCache, scale: float = 1.0,
+def render_map(amd_path: Path, sprites: WorldArt | SpriteCache, scale: float = 1.0,
                render_objects: bool = True, render_shadows: bool = True) -> Image.Image:
     """Render a map to a PIL Image."""
     print(f"Reading map: {amd_path.name}")
@@ -319,7 +342,7 @@ def render_map(amd_path: Path, sprites: SpriteCache, scale: float = 1.0,
             if tile_spr == 0 and tile_frame == 0:
                 continue
 
-            result = sprites.get_frame_with_pivot(tile_spr, tile_frame)
+            result = sprites.get_ground(tile_spr, tile_frame)
             if result is not None:
                 frame_img, pv_x, pv_y = result
                 px = x * TILE_SIZE + pv_x
@@ -333,9 +356,7 @@ def render_map(amd_path: Path, sprites: SpriteCache, scale: float = 1.0,
     if missing_tiles:
         print(f"  Missing tile sprite IDs: {sorted(missing_tiles)[:20]}{'...' if len(missing_tiles) > 20 else ''}")
 
-    # Pass 2: Object shadows (trees: sprite 100-199 get shadow from sprite+50)
-    # Engine: tree shadows drawn at draw(ix, iy, frame) → pos = ix + pivotX, iy + pivotY
-    # Engine: structure shadows drawn at draw(ix - 16, iy - 16, frame) → pos = ix-16+pivotX, iy-16+pivotY
+    # Pass 2: Object shadows at their map tile anchors
     if render_objects and render_shadows:
         print("  Rendering object shadows...")
         for y in range(map_h):
@@ -348,27 +369,10 @@ def render_map(amd_path: Path, sprites: SpriteCache, scale: float = 1.0,
                 ix = x * TILE_SIZE
                 iy = y * TILE_SIZE
 
-                if 100 <= obj_spr < 200:
-                    # Tree shadow: draw(ix, iy, frame)
-                    shadow_id = obj_spr + 50
-                    result = sprites.get_frame_with_pivot(shadow_id, obj_frame)
-                    if result:
-                        shadow_img, pv_x, pv_y = result
-                        shadow_img = shadow_img.copy()
-                        alpha = shadow_img.split()[3]
-                        alpha = alpha.point(lambda a: a // 3)
-                        shadow_img.putalpha(alpha)
-                        _safe_paste(canvas, shadow_img, ix + pv_x, iy + pv_y)
-                elif obj_spr in (200, 223):
-                    # Structure shadows: draw(ix - 16, iy - 16, frame)
-                    result = sprites.get_frame_with_pivot(obj_spr, obj_frame)
-                    if result:
-                        shadow_img, pv_x, pv_y = result
-                        shadow_img = shadow_img.copy()
-                        alpha = shadow_img.split()[3]
-                        alpha = alpha.point(lambda a: a // 3)
-                        shadow_img.putalpha(alpha)
-                        _safe_paste(canvas, shadow_img, ix - 16 + pv_x, iy - 16 + pv_y)
+                result = sprites.get_shadow(obj_spr, obj_frame)
+                if result:
+                    shadow_img, pv_x, pv_y = result
+                    _safe_paste(canvas, shadow_img, ix + pv_x, iy + pv_y)
 
     # Pass 3: Objects
     # Engine: trees draw(ix - 16, iy - 16, frame) → pos = ix-16+pivotX, iy-16+pivotY
@@ -388,24 +392,13 @@ def render_map(amd_path: Path, sprites: SpriteCache, scale: float = 1.0,
                 ix = x * TILE_SIZE
                 iy = y * TILE_SIZE
 
-                if 100 <= obj_spr < 200:
-                    # Trees: draw(ix - 16, iy - 16, frame)
-                    result = sprites.get_frame_with_pivot(obj_spr, obj_frame)
-                    if result:
-                        obj_img, pv_x, pv_y = result
-                        _safe_paste(canvas, obj_img, ix - 16 + pv_x, iy - 16 + pv_y)
-                        rendered_objects += 1
-                    else:
-                        missing_objects.add(obj_spr)
+                result = sprites.get_object(obj_spr, obj_frame)
+                if result:
+                    obj_img, pv_x, pv_y = result
+                    _safe_paste(canvas, obj_img, ix - 16 + pv_x, iy - 16 + pv_y)
+                    rendered_objects += 1
                 else:
-                    # All other objects: draw(ix - 16, iy - 16, frame)
-                    result = sprites.get_frame_with_pivot(obj_spr, obj_frame)
-                    if result:
-                        obj_img, pv_x, pv_y = result
-                        _safe_paste(canvas, obj_img, ix - 16 + pv_x, iy - 16 + pv_y)
-                        rendered_objects += 1
-                    else:
-                        missing_objects.add(obj_spr)
+                    missing_objects.add(obj_spr)
 
         print(f"  Objects rendered: {rendered_objects}")
         if missing_objects:
@@ -430,7 +423,9 @@ def main():
     parser.add_argument("--tiles-only", action="store_true", help="Skip object rendering")
     parser.add_argument("--no-shadows", action="store_true", help="Skip shadow rendering")
     parser.add_argument("--output", "-o", type=str, help="Output directory (default: Tools/MapRenderer/output)")
-    parser.add_argument("--sprites-dir", type=str, help="Sprites directory (default: auto-detect)")
+    assets = parser.add_mutually_exclusive_group()
+    assets.add_argument("--world-data", type=Path, default=WORLD_DATA, help="Client data tree (default: staged world atlases)")
+    assets.add_argument("--sprites-dir", type=Path, help="Legacy sprite folders supplied explicitly")
     parser.add_argument("--mapdata-dir", type=str, help="Map data directory (default: auto-detect)")
     args = parser.parse_args()
 
@@ -442,12 +437,12 @@ def main():
     tool_dir = Path(__file__).parent
     repo_root = tool_dir.parent.parent
 
-    sprites_dir = Path(args.sprites_dir) if args.sprites_dir else sprite_folder.STAGED_TREE
+    asset_dir = args.sprites_dir or args.world_data
     mapdata_dir = Path(args.mapdata_dir) if args.mapdata_dir else repo_root / "staged" / "shared" / "mapdata"
     output_dir = Path(args.output) if args.output else tool_dir / "output"
 
-    if not sprites_dir.exists():
-        print(f"Error: Sprites directory not found: {sprites_dir}")
+    if not asset_dir.is_dir():
+        print(f"Error: Asset directory not found: {asset_dir}")
         sys.exit(1)
     if not mapdata_dir.exists():
         print(f"Error: Map data directory not found: {mapdata_dir}")
@@ -455,8 +450,7 @@ def main():
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load all sprite folders once
-    sprite_cache = SpriteCache(sprites_dir)
+    sprite_cache = SpriteCache(asset_dir) if args.sprites_dir else WorldArt(asset_dir)
 
     # Determine which maps to render
     if args.all:

@@ -1,7 +1,7 @@
 """Derive the create-new-character sheet with the value-box recesses baked into the HD panels (HH-0122).
 
 Reads the user's art (working/classic_ui/hd/character_creation_screen.png, read only) and writes the derived sheet
-to staged/client/sprites/interface/front_end/character_create.png, the tracked output (same size and layout: the
+to build/front_end/character_create.png for review (same size and layout: the
 1920x1080 backdrop at sheet (0,0), the eight 48x33 arrow and +/- buttons in the strip to its right). The recesses
 are the select screen's (make_select_backdrop.py recess(), same numbers): the panel's own texture darkened, a dark
 groove on the top/left inner edge and a light ridge on the bottom/right. Nothing is upscaled (d-035).
@@ -11,8 +11,9 @@ UI px x 138.1-383.8 / 451.9-666.3, y 141.3-503.8 / 141.3-310.0; HD faces art px 
 173-531). The boxes below are that mapping, rounded; screen_create_new_character.cpp draws its text and controls
 from the same numbers and must agree with them: re-measure both after the user moves a panel.
 
-Usage: python tools/front_end/make_create_backdrop.py [--dry-run]
+Usage: python tools/front_end/make_create_backdrop.py [--dry-run] [--out <png>]
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "working" / "classic_ui" / "hd" / "character_creation_screen.png"
-DST = ROOT / "staged" / "client" / "sprites" / "interface" / "front_end" / "character_create.png"
+DST = ROOT / "build" / "front_end" / "character_create.png"
 
 # (name, x, y, w, h) in sheet px (= backdrop art px)
 NAME_BOX = ("name", 690, 227, 231, 41)
@@ -63,6 +64,10 @@ def recess(img, x0, y0, x1, y1, face=0.84, groove=(0.70, 0.45, 0.25, 0.12), ridg
 
 
 def main():
+	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+	parser.add_argument("--out", type=Path, default=DST)
+	parser.add_argument("--dry-run", action="store_true")
+	args = parser.parse_args()
 	if not SRC.is_file():
 		print(f"error: source art not found: {SRC}")
 		return 1
@@ -70,11 +75,12 @@ def main():
 	for name, x, y, w, h in boxes():
 		recess(img, x, y, x + w, y + h)
 		print(f"{name}: sheet px x {x}-{x + w} y {y}-{y + h} ({w}x{h})")
-	if "--dry-run" in sys.argv:
+	if args.dry_run:
 		print("dry run: nothing written")
 		return 0
-	img.save(DST, optimize=True)
-	print(f"wrote {DST}")
+	args.out.parent.mkdir(parents=True, exist_ok=True)
+	img.save(args.out, optimize=True)
+	print(f"wrote {args.out}")
 	return 0
 
 

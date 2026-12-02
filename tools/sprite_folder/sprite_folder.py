@@ -7,12 +7,11 @@ A sprite folder is a directory holding manifest.json plus one image file per non
   an empty sprite has "empty": true and no frames or image (the client skips it).
 A sprite tree has an index.json: {"assets": {"npcs/ogre": {"dir", "sprite_count", "manifest"}, ...}}.
 
-Two trees exist: STAGED_TREE (staged/client/sprites, what the client ships) and TOOLS_TREE
+The default indexed folder tree is TOOLS_TREE
 (tools/display_id_manager/sprites, the per-item equipment sprites the display-id tools edit).
 
 Reading (stdlib + Pillow; numpy only for Sprite.rgba):
-  sf = open_asset("npcs/ogre")                    # by index name, in STAGED_TREE
-  sf = open_asset("items/dagger", TOOLS_TREE)
+  sf = open_asset("items/dagger")              # by index name, in TOOLS_TREE
   sf = open_folder(path)                          # any folder with a manifest.json
   sf.sprites[i].rectangles                        # [Rect(x, y, width, height, pivot_x, pivot_y)]
   sf.sprites[i].get_image()                       # PIL image, bytes exactly as stored
@@ -40,7 +39,6 @@ from pathlib import Path
 from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent.parent
-STAGED_TREE = REPO / "staged" / "client" / "sprites"
 TOOLS_TREE = REPO / "tools" / "display_id_manager" / "sprites"
 
 TOOL_ID = "pak_extract"  # the "tool" value every sprite manifest and index.json carries (the format id, kept as is)
@@ -209,7 +207,7 @@ def open_folder(path, name=None):
 	return SpriteFolder(path, name)
 
 
-def read_index(tree=STAGED_TREE):
+def read_index(tree=TOOLS_TREE):
 	"""The tree's index.json 'assets' mapping, {} when the tree has none."""
 	p = Path(tree) / "index.json"
 	if not p.is_file():
@@ -218,12 +216,12 @@ def read_index(tree=STAGED_TREE):
 		return json.load(f).get("assets", {})
 
 
-def asset_names(tree=STAGED_TREE):
+def asset_names(tree=TOOLS_TREE):
 	"""Every asset name in the tree's index, sorted."""
 	return sorted(read_index(tree))
 
 
-def open_asset(name, tree=STAGED_TREE):
+def open_asset(name, tree=TOOLS_TREE):
 	"""Open an asset by its index name ('npcs/ogre'); falls back to <tree>/<name> when the index lacks it.
 	Raises FileNotFoundError when neither names a folder with a manifest."""
 	tree = Path(tree)
@@ -234,7 +232,7 @@ def open_asset(name, tree=STAGED_TREE):
 	return SpriteFolder(folder, name)
 
 
-def has_asset(name, tree=STAGED_TREE):
+def has_asset(name, tree=TOOLS_TREE):
 	"""True when open_asset(name, tree) would succeed."""
 	tree = Path(tree)
 	entry = read_index(tree).get(safe_rel(name))

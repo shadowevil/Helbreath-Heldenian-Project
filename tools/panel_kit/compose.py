@@ -2,7 +2,7 @@
 
     compose(size, background, border_style, corner_style, inner) -> RGBA image
 
-Reads only staged/client/sprites/panelkit/panel_kit.{png,json} and uses only the operations the client
+Reads the staged runtime kit by default, or a generated atlas selected by --kit, and uses the operations the client
 renderer has or the runtime spec adds: region draws with alpha, tiling, 9-slice (nearest), stretch, and for
 flourishes a tint + normal/additive blend. Order (user, 2026-11-24): size -> background inset 1 px -> border ->
 corners -> inner placements.
@@ -25,30 +25,47 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # text_fx from any cwd
 import text_fx  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_KIT = REPO / "staged" / "client" / "sprites" / "panelkit"
+DEFAULT_KIT = REPO / "staged" / "client" / "data"
 
 
 class Kit:
 	def __init__(self, kit_dir=DEFAULT_KIT):
 		kit_dir = Path(kit_dir)
-		self.doc = json.loads((kit_dir / "panel_kit.json").read_text(encoding="ascii"))
-		self.sheet = Image.open(kit_dir / "panel_kit.png").convert("RGBA")
+		runtime_config = kit_dir / "general" / "config" / "panel_kit.json"
+		config = runtime_config if runtime_config.is_file() else kit_dir / "panel_kit.json"
+		self.doc = json.loads(config.read_text(encoding="utf-8"))
+		self.directory = kit_dir
+		self._images = {}
 		self._cache = {}
+
+	def frame_art(self, frame):
+		"""Get the frame art and logical size from the kit's image and metadata."""
+		name = frame["image"]
+		path = self.directory / name
+		if name not in self._images:
+			with Image.open(path) as source:
+				self._images[name] = source.convert("RGBA")
+		image = self._images[name]
+		art = image
+		if "x" in frame:
+			x, y, width, height = (frame[key] for key in ("x", "y", "w", "h"))
+			art = image.crop((x, y, x + width, y + height))
+		size = frame.get("size")
+		if size is None:
+			metadata = json.loads(path.with_suffix(".frames.json").read_text(encoding="utf-8"))
+			size = metadata.get("logical_size", image.size)
+		return art, size
 
 	def piece(self, name):
 		if name not in self._cache:
-			f = self.doc["frames"][name]
-			if f["size"] == [f["w"], f["h"]]:
-				self._cache[name] = self.sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
-			else:
-				self._cache[name] = self.nearest(name)
+			self._cache[name] = self.nearest(name)
 		return self._cache[name]
 
 	def nearest(self, name, scale=1.0):
 		"""The frame at a UI scale as the client bakes it (its rounded size, d-105)."""
-		f = self.doc["frames"][name]
-		art = self.sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
-		return nearest_resize(art, *(max(1, round(v * scale)) for v in f["size"]))
+		art, size = self.frame_art(self.doc["frames"][name])
+		draw_size = tuple(max(1, round(value * scale)) for value in size)
+		return art if art.size == draw_size else nearest_resize(art, *draw_size)
 
 
 def nearest_resize(im, w, h):

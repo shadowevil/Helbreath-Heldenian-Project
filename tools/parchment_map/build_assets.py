@@ -1,13 +1,12 @@
 """Build the data files make_parchment.py ships with (run once; outputs are committed with the tool).
 
 Usage:
-  python tools/parchment_map/build_assets.py palette             tile colour palette from the tile/object sprite folders
+  python tools/parchment_map/build_assets.py palette             tile colour palette from the staged world atlases
   python tools/parchment_map/build_assets.py paper [newmaps]      paper patches, edge alphas, rim profile
   python tools/parchment_map/build_assets.py icons [newmaps]      icon cut-outs (rects listed in ICONS below)
 
-[newmaps] is the interface/newmaps sprite folder: a folder path holding manifest.json, or an asset name
-in staged/client/sprites (default: the archived copy in working/archive/interface/newmaps, since HH-0105);
-read through tools/sprite_folder/sprite_folder.py.
+[newmaps] is a folder path holding a sprite-folder manifest.json.
+The default is the archived copy in working/archive/interface/newmaps (HH-0105).
 
 Outputs go to tools/parchment_map/data/. ASCII console output only.
 """
@@ -29,21 +28,24 @@ DATA = HERE / "data"
 PATCH = 24
 
 
-def build_palette():
+def build_palette(output=DATA / "tile_palette.npz"):
 	"""Mean colour and coverage of every (sprite id, frame) the map renderer knows, as a compact npz."""
 	sys.path.insert(0, str(REPO / "tools" / "map_renderer"))
-	from map_renderer import SpriteCache  # noqa: E402
-	cache = SpriteCache(REPO / "staged" / "client" / "sprites")
-	ids = sorted(cache._cache)
+	from world_art import WorldArt  # noqa: E402
+	world = WorldArt()
+	frame_counts = {}
+	for sprite_id, frame in world.ground.keys() | world.objects.keys():
+		frame_counts[sprite_id] = max(frame_counts.get(sprite_id, 0), frame + 1)
+	ids = sorted(frame_counts)
 	offsets = np.full(1024, -1, np.int32)
 	counts = np.zeros(1024, np.int32)
 	rows = []
 	for sid in ids:
-		_, rects = cache._cache[sid]
 		offsets[sid] = len(rows)
-		counts[sid] = len(rects)
-		for fi in range(len(rects)):
-			f = cache.get_frame(sid, fi)
+		counts[sid] = frame_counts[sid]
+		for fi in range(counts[sid]):
+			result = world.get_ground(sid, fi) or world.get_object(sid, fi)
+			f = result[0] if result else None
 			row = [0, 0, 0, 0]
 			if f is not None:
 				a = np.asarray(f.convert("RGBA"), np.float32)
@@ -52,18 +54,14 @@ def build_palette():
 					c = a[:, :, :3][m].mean(0)
 					row = [int(round(c[0])), int(round(c[1])), int(round(c[2])), int(round(255 * m.mean()))]
 			rows.append(row)
-	DATA.mkdir(exist_ok=True)
-	np.savez_compressed(DATA / "tile_palette.npz", offsets=offsets, counts=counts, rgba=np.array(rows, np.uint8))
-	print(f"palette: {len(ids)} sprites, {len(rows)} frames -> data/tile_palette.npz")
+	output.parent.mkdir(parents=True, exist_ok=True)
+	np.savez_compressed(output, offsets=offsets, counts=counts, rgba=np.array(rows, np.uint8))
+	print(f"palette: {len(ids)} sprites, {len(rows)} frames -> {output}")
 
 
 def open_newmaps(arg=None):
-	"""The newmaps sprite folder: arg is a folder path, an asset name, or None for the archived copy."""
-	if arg and (Path(arg) / "manifest.json").is_file():
-		return sprite_folder.open_folder(Path(arg))
-	if arg:
-		return sprite_folder.open_asset(arg)
-	return sprite_folder.open_folder(NEWMAPS_DIR)
+	"""Open the supplied legacy folder or the archived paper and icon source."""
+	return sprite_folder.open_folder(Path(arg) if arg is not None else NEWMAPS_DIR)
 
 
 def frames(newmaps):

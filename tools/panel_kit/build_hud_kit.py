@@ -7,7 +7,7 @@ Reads the user's HD art sheet (read only):
   working/classic_ui/hd/action_bar.png   1920x451, a 2.4x upscale of the original 800x188 sheet: bar, EXP
                                                   fill, gauge troughs and fills, message frame, crusade icons, combat
                                                   orbs, hover ring, socket, menu buttons
-Writes into --out (default staged/client/sprites/hudkit/), names lowercase:
+Writes into --out (default build/hud_kit/), names lowercase:
   hud_kit.png    one atlas: every part copied from the HD sheet onto an 8 px padded sheet (alpha and visible pixels
                  unchanged; transparent pixels near colour take that colour, so no white halo), each part's edge
                  pixels extruded 4 px into its padding (the client samples it smooth with mipmaps)
@@ -261,7 +261,7 @@ def write_pair(out, files):
 
 
 def check(out, files):
-	"""Byte-for-byte compare with the staged pair; 0 identical, 1 differs."""
+	"""Byte-for-byte compare with the generated pair; 0 identical, 1 differs."""
 	bytes_same = pixels_same = True
 	for name, data in files.items():
 		target = out / name
@@ -289,7 +289,7 @@ def check(out, files):
 
 def main(argv=None):
 	ap = argparse.ArgumentParser(description="Build the runtime HUD action-bar kit from the HD sheet (HH-0068, HH-0100).")
-	ap.add_argument("--out", default=str(REPO / "staged" / "client" / "sprites" / "hudkit"))
+	ap.add_argument("--out", default=str(REPO / "build" / "hud_kit"))
 	ap.add_argument("--sheet", default=str(REPO / "working" / "classic_ui" / "hd" / "action_bar.png"))
 	ap.add_argument("--check", action="store_true", help="compare a fresh build with --out byte for byte; write nothing")
 	ap.add_argument("--dry-run", action="store_true", help="list parts and files; write nothing")

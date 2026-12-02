@@ -3,14 +3,13 @@
 Usage:
   python tools/parchment_map/build_kit.py [--dry-run] [--out <dir>] [--work <dir>] [--maps a,b,...] [--jobs N]
 
-Writes into --out (default staged/client/sprites/mapkit/), all names lowercase:
+Writes into --out (default build/map_kit/), all names lowercase:
   paper.png              the HQ paper the tool uses (alpha fixed, edge tinted), 1200x1200
   icons.png              the user's icon atlas (working/sprite_work/map_icons.png), each frame copied
                          pixel for pixel onto a padded sheet so mipmaps do not bleed between frames, plus
                          the exit arrow baked in 8 rotations (arrow_0 ... arrow_315, clockwise from north)
   icons.json             frames by name: {image, x, y, w, h}
-  creatures.png / .json  every killable creature (an NPC sprite folder in the client's loading stage with the
-                         full 40-sprite action set, plus KILLABLE_SHORT_NPCS) standing, facing south-east, frame 0,
+  creatures.png / .json  the creatures selected by the staged map kit, standing, facing south-east, frame 0,
                          at native scale: {npc_type, npc_ids, npc_names, x, y, w, h, pivot_x, pivot_y}.
                          icons.json also holds them as creature_<name> frames (image creatures.png): a
                          monster area with creature art draws up to CREATURE_MAX_PER_AREA of them in place
@@ -35,7 +34,6 @@ import argparse
 import contextlib
 import io
 import json
-import re
 import shutil
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -48,8 +46,6 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import make_parchment as mp  # noqa: E402
-sys.path.insert(0, str(REPO / "tools" / "sprite_folder"))
-import sprite_folder  # noqa: E402
 
 MAPDATA = REPO / "staged" / "shared" / "mapdata"
 ATLAS_PNG = REPO / "working" / "sprite_work" / "map_icons.png"
@@ -390,28 +386,11 @@ def draw_leaders(ink_path, out_path, leaders):
 
 
 # ---------------------------------------------------------------- creatures
-LOADING_CPP = REPO / "sources" / "client" / "screen_loading.cpp"
+STAGED_DATA = REPO / "staged" / "client" / "data"
+MAP_KIT_CONFIG = STAGED_DATA / "general" / "config" / "map_kit.json"
+CREATURE_ART = STAGED_DATA / "user_interface" / "map_kit" / "creatures"
 NPC_CONFIGS = REPO / "sources" / "database" / "gamedata" / "npc_configs.data.sql"
-NPC_TYPE_BASE = 10            # owner type = 10 + sprite slot (equipment_indices.cpp CalcNpc: Mob + (type - 10) * 56)
-FULL_ACTION_SET = 40          # 5 poses x 8 directions: stop, move, attack, damage, dying
-# sprite folders with fewer sprites whose NPCs are still fought and killed (npc_configs action_limit 0, or a
-# destroyable crusade structure, 5); the rest of the short ones are townsfolk, quest givers and the gate
-KILLABLE_SHORT_NPCS = {"wyvern", "fire-wyvern", "abaddon", "helbreath-tank", "crusade-barricade-turret", "apocalypse-cannon"}
-# atlas names the user ruled out of the kit (2026-11-24, HH-0049): "Those are not needed in the minimap kit"
-NOT_IN_KIT = {
-	"dummy", "arrow_guard_tower", "cannon_guard_tower", "mana_collector", "detector", "energy_shield",
-	"grand_magic_generator", "mana_stone", "light_war_beetle", "gods_hand_knight", "gods_hand_knight_ck",
-	"temple_knight", "battle_golem", "catapult", "abaddon", "sorceress", "temple_knight_atk", "master_elf",
-	"dark_knight", "helbreath_tank", "crusade_barricade_turret", "apocalypse_cannon",
-}
-STAND_SE_SPRITE = 0 * 8 + (4 - 1)   # pose 0 (stop, npc_renderer.cpp draw_stop) * 8 + direction 4 (SE) - 1
 CREATURE_PAD = 4
-
-
-def npc_sprites():
-	"""[(npc sprite folder name, npc type, sprite count)] from the client's loading stage, in load order."""
-	pat = re.compile(r'make_sprite\("npcs/([a-z0-9-]+)", Mob \+ 7 \* 8 \* (\d+), (\d+), true\)')
-	return [(m.group(1), NPC_TYPE_BASE + int(m.group(2)), int(m.group(3))) for m in pat.finditer(LOADING_CPP.read_text(encoding="utf-8"))]
 
 
 def npc_configs():
@@ -421,37 +400,29 @@ def npc_configs():
 
 
 def creature_atlas(configs):
-	"""(sheet, {name: entry}, excluded [(npc, reason)]): the standing, south-east frame 0 of every killable
-	creature at native scale with its pivot, read from the npcs/<name> sprite folders."""
+	"""Pack the staged map kit's creature art and pivots into the review atlas."""
 	by_type = {}
-	for nid, (_, t) in configs.items():
-		by_type.setdefault(t, []).append(nid)
-	chosen, excluded = [], []
-	found = set()
-	for npc, t, count in npc_sprites():
-		if npc.replace("-", "_") in NOT_IN_KIT:
-			found.add(npc.replace("-", "_"))
-			excluded.append((npc, "not needed in the kit (user, HH-0049)"))
-		elif count >= FULL_ACTION_SET or npc in KILLABLE_SHORT_NPCS:
-			chosen.append((npc, t))
-		else:
-			excluded.append((npc, f"{count} sprites, not a killable creature"))
-	if NOT_IN_KIT - found:
-		raise SystemExit(f"error: NOT_IN_KIT names no loaded npc sprite: {sorted(NOT_IN_KIT - found)}")
+	for nid, (_, npc_type) in configs.items():
+		by_type.setdefault(npc_type, []).append(nid)
+	creatures = json.loads(MAP_KIT_CONFIG.read_text(encoding="utf-8"))["creatures"]
 	frames = []
-	for npc, t in chosen:
-		spr = sprite_folder.open_asset(f"npcs/{npc}").sprites[STAND_SE_SPRITE]
-		f = spr.rectangles[0]
-		im = spr.rgba().crop((f.x, f.y, f.x + f.width, f.y + f.height))
-		frames.append((npc.replace("-", "_"), t, im, f.pivot_x, f.pivot_y))
-	sheet, rects = pack({name: im for name, _, im, _, _ in frames}, "creatures.png", CREATURE_PAD)
+	for name, creature in creatures.items():
+		path = CREATURE_ART / f"{name}.png"
+		metadata = json.loads(path.with_suffix(".frames.json").read_text(encoding="utf-8"))
+		x, y, width, height, pivot_x, pivot_y = metadata["frames"][0]
+		with Image.open(path) as source:
+			image = source.convert("RGBA").crop((x, y, x + width, y + height))
+		frames.append((name, creature["npc_type"], image, pivot_x, pivot_y))
+	sheet, rects = pack({name: image for name, _, image, _, _ in frames}, "creatures.png", CREATURE_PAD)
 	entries = {}
-	for name, t, _, pvx, pvy in frames:
-		r = rects[name]
-		entries[name] = {"npc_type": t, "npc_ids": sorted(by_type.get(t, [])),
-		                 "npc_names": sorted({configs[i][0] for i in by_type.get(t, [])}),
-		                 "x": r["x"], "y": r["y"], "w": r["w"], "h": r["h"], "pivot_x": pvx, "pivot_y": pvy}
-	return sheet, entries, excluded
+	for name, npc_type, _, pivot_x, pivot_y in frames:
+		rect = rects[name]
+		ids = sorted(by_type.get(npc_type, []))
+		entries[name] = {"npc_type": npc_type, "npc_ids": ids,
+		                 "npc_names": sorted({configs[nid][0] for nid in ids}),
+		                 "x": rect["x"], "y": rect["y"], "w": rect["w"], "h": rect["h"],
+		                 "pivot_x": pivot_x, "pivot_y": pivot_y}
+	return sheet, entries
 
 
 def creature_for_type(entries):
@@ -472,13 +443,13 @@ def render(job):
 
 def main(argv=None):
 	ap = argparse.ArgumentParser(description="Export the runtime parchment-map kit.")
-	ap.add_argument("--out", default=str(REPO / "staged" / "client" / "sprites" / "mapkit"))
+	ap.add_argument("--out", default=str(REPO / "build" / "map_kit"))
 	ap.add_argument("--work", default=str(REPO / "build" / "mapkit_work"), help="intermediate renders (composites, raw placements)")
 	ap.add_argument("--maps", help="comma-separated subset of maps (default: every .amd)")
 	ap.add_argument("--jobs", type=int, default=4)
 	ap.add_argument("--dry-run", action="store_true")
 	args = ap.parse_args(argv)
-	for p in (MAPDATA, ATLAS_PNG, ATLAS_JSON, mp.DATA / mp.HQ_PAPER):
+	for p in (MAPDATA, ATLAS_PNG, ATLAS_JSON, mp.DATA / mp.HQ_PAPER, MAP_KIT_CONFIG, CREATURE_ART):
 		if not p.exists():
 			print(f"error: missing input {p}", file=sys.stderr)
 			return 2
@@ -515,7 +486,7 @@ def main(argv=None):
 	icons, frames, buildings, factors = icon_sheets()
 	icons.save(out / "icons.png", optimize=True)
 	configs = npc_configs()
-	cre_sheet, cre_entries, cre_excluded = creature_atlas(configs)
+	cre_sheet, cre_entries = creature_atlas(configs)
 	cre_sheet.save(out / "creatures.png", optimize=True)
 	# creature frames join the icon frames (the client loads whichever sheet a frame names)
 	frames.update({f"creature_{n}": {"image": "creatures.png", "x": e["x"], "y": e["y"], "w": e["w"], "h": e["h"]}
@@ -555,8 +526,6 @@ def main(argv=None):
 	total = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 	print(f"kit: {len(maps)} maps, {len(cre_entries)} creatures ({cre_sheet.width}x{cre_sheet.height}) -> {out}, {total / 1048576:.1f} MiB"
 	      + (f", {len(failed)} failed" if failed else ""))
-	for npc, why in cre_excluded:
-		print(f"  creature excluded: {npc} ({why})")
 	for n in names:
 		if n in EXCLUDE:
 			print(f"  excluded: {n} ({EXCLUDE[n]})")
