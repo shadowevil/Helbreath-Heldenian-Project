@@ -9,7 +9,6 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "bitmap_font_factory.h"
-#include "sprite_loader.h"
 #include "input.h"
 #include "renderer_factory.h"
 #include "log.h"

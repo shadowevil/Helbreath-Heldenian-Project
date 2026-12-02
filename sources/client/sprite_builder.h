@@ -57,7 +57,7 @@ sprite_ptr make_sheet_sprite(std::string_view entry, std::size_t first, std::siz
 /// ranges joined (hair and underwear sets), or a renumbered effect slot.</summary>
 sprite_ptr make_sheet_sprite(std::string_view entry, std::span<const std::size_t> frames, bool alpha_effect = true);
 
-/// <summary>A whole picture as a display texture, as create_texture_from_file gives: a .png spritesheet entry from its raw
+/// <summary>A whole picture as a display texture: a .png spritesheet entry from its raw
 /// pixels, any other entry (a .jpg minimap) decoded from its bytes. nullptr, with a warning, when the entry is missing or
 /// cannot be made a texture.</summary>
 /// <remarks>Example: load_picture(renderer, "world/minimaps/aresden_near.jpg").</remarks>

@@ -62,9 +62,7 @@ hb::shared::sprite::ISpriteFactory* CreateSpriteFactory(IRenderer* renderer)
         return nullptr;
 
     SFMLRenderer* sfml_renderer = static_cast<SFMLRenderer*>(renderer);
-    SFMLSpriteFactory* factory = new SFMLSpriteFactory(sfml_renderer);
-    factory->SetSpritePath("sprites");
-    return factory;
+    return new SFMLSpriteFactory(sfml_renderer);
 }
 
 void DestroySpriteFactory(hb::shared::sprite::ISpriteFactory* factory)
@@ -89,7 +87,6 @@ bool Renderer::Set(RendererType type)
             SFMLRenderer* sfmlRenderer = static_cast<SFMLRenderer*>(s_renderer);
 
             s_pSpriteFactory = new SFMLSpriteFactory(sfmlRenderer);
-            s_pSpriteFactory->SetSpritePath("sprites");
             hb::shared::sprite::Sprites::set_factory(s_pSpriteFactory);
 
             s_pBitmapFontFactory = new hb::shared::text::SFMLBitmapFontFactory();

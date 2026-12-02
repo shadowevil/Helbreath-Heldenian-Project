@@ -6,7 +6,7 @@
 
 namespace hb::shared::sprite {
 
-/// <summary>Frame rectangle of a sprite sheet, read from the asset's manifest.json.</summary>
+/// <summary>Frame rectangle of a sprite sheet, read from the archive entry's frame table.</summary>
 /// <tags>sprite frames, manifest, pivot</tags>
 struct SpriteRect {
     uint16_t x;

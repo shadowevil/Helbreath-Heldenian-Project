@@ -138,7 +138,7 @@ public:
 	std::unique_ptr<hb::client::agent_bridge> m_agent_bridge;
 #endif
 
-	/// <summary>Loads the panel kit (sprites/panelkit) and the HUD kit (sprites/hudkit).</summary>
+	/// <summary>Loads the panel kit and the HUD kit from the archives.</summary>
 	/// <tags>panel kit, hud kit, ui, loading</tags>
 	/// <returns>False, logged, when either is missing or bad.</returns>
 	/// <remarks>Screen_Loading calls it once and treats false as a fatal load error.</remarks>

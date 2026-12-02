@@ -520,9 +520,6 @@
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h">
-      <Filter>Shared\Rendering</Filter>
-    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>

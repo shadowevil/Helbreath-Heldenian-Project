@@ -473,7 +473,6 @@
     <ClInclude Include="..\dependencies\shared\game\action\action_timing.h" />
     <ClInclude Include="..\dependencies\shared\game\formula_engine.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h" />
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h" />
     <ClInclude Include="..\dependencies\shared\render\text_lib.h" />
     <ClInclude Include="..\dependencies\shared\log\log.h" />

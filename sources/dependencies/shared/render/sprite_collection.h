@@ -94,8 +94,6 @@ public:
     /// <summary>Takes the sprite (sprite_builder's result); a null one removes the slot, as set does.</summary>
     void set(size_t index, SpritePtr sprite);
 
-    ISprite* create(size_t index, const std::string& asset_name, int spriteIndex, bool alphaEffect = true);
-
     void remove(size_t index);
 
     void clear();
@@ -251,15 +249,6 @@ inline void SpriteCollection::set(size_t index, ISprite* sprite)
 inline void SpriteCollection::set(size_t index, SpritePtr sprite)
 {
     set(index, sprite.release());
-}
-
-inline ISprite* SpriteCollection::create(size_t index, const std::string& asset_name, int spriteIndex, bool alphaEffect)
-{
-    ISprite* sprite = Sprites::create(asset_name, spriteIndex, alphaEffect);
-    if (sprite) {
-        m_sprites[index] = SpritePtr(sprite);
-    }
-    return sprite;
 }
 
 inline void SpriteCollection::remove(size_t index)

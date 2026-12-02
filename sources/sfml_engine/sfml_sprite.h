@@ -22,16 +22,16 @@ class SFMLRenderer;
 class SFMLSprite : public hb::shared::sprite::ISprite
 {
 public:
-    // Construction from pre-loaded metadata (no file I/O, no image data); the texture is
-    // loaded from image_path on first draw, and an empty image_path is an empty sprite.
+    // Construction from pre-loaded metadata (no image data); the texture is loaded on first draw,
+    // and an empty image_path is an empty sprite.
     // frames are in image pixels; art_scale > 1 marks a high-resolution sheet (image pixels per logical
     // pixel): frame rects and pivots are reported divided by it, and frames draw at that logical size
     // with smooth, mipmapped sampling.
-    // With sheets set, image_path is a spritesheet entry read through that cache, and the texture is shared
-    // with every other sprite of the entry (the cache must outlive the sprite, as the factory does).
+    // image_path is a spritesheet entry read through sheets, and the texture is shared with every other sprite
+    // of the entry (the cache must outlive the sprite, as the factory does).
     SFMLSprite(SFMLRenderer* renderer, const std::vector<hb::shared::sprite::SpriteRect>& frames,
-               const std::string& image_path, bool alphaEffect = true, int art_scale = 1,
-               hb::shared::sprite::sfml_sheet_cache* sheets = nullptr);
+               const std::string& image_path, bool alphaEffect, int art_scale,
+               hb::shared::sprite::sfml_sheet_cache* sheets);
 
     virtual ~SFMLSprite();
 
@@ -124,7 +124,7 @@ private:
 
     SFMLRenderer* m_renderer;
 
-    // Image file, or spritesheet entry when m_sheets is set (for lazy loading); empty for an empty sprite
+    // Spritesheet entry read through m_sheets (for lazy loading); empty for an empty sprite
     std::string m_image_path;
     hb::shared::sprite::sfml_sheet_cache* m_sheets;
 

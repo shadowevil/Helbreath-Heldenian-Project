@@ -35,7 +35,6 @@
 // hb::shared::render::Renderer
 #include "renderer_factory.h"
 #include "sprite_builder.h"
-#include "sprite_loader.h"
 
 // Manager singletons
 #include "config_manager.h"

@@ -15,7 +15,7 @@ Contents: Solution Structure - Runtime Layout - Client - Server - Shared Protoco
 - `game/` — deployed game, assembled by deploy (gitignored); runtime state lives here.
 
 ## Runtime Layout
-- `game/client/` — Client exe, configs, sprites, sounds, maps, fonts (assembled by deploy from `bin/client/` and `staged/`).
+- `game/client/` — Client exe, configs, sounds, maps, fonts (assembled by deploy from `bin/client/` and `staged/`).
 - `game/server/` — Server exe, SQLite DBs in `db/` (`world.db`, built at start from the migrations deploy copies from `sources/database/`; `player.db`), `migrations/world/`, the legacy `accounts/` (imported into `player.db`).
 - Deploy and the full layout: `.claude/docs/build.md`.
 
@@ -39,7 +39,7 @@ Type-safe screen management with fade transitions. Screens: Splash, MainMenu, Lo
 Polling mode, two sockets (game `m_pGSock`, login `m_pLSock`). Handlers split across ~20 `network_messages_*.cpp` files.
 
 ### Rendering (SFMLEngine)
-Abstract interfaces (`IRenderer`, `IWindow`, `ISprite`, `IBitmapFont`) with SFML implementations. Render order: clear → tiles → lighting → entities (z-ordered) → dialogs → particles → present. Sprites load from per-asset folders (`sprites/index.json`, each folder's `manifest.json` and images) via `SFMLSpriteFactory` and `sprite_folder.h`; textures load lazily on first draw. A sprite record may carry `"art_scale": N` (image pixels per logical pixel, absent = 1) for a high-resolution sheet: its frames and pivots stay in image pixels in the manifest, `GetFrameRect` reports them divided by N, and the frame draws at that logical size with smooth, mipmapped sampling (HH-0083; first use the 4x magic numeral sheet, now `interface/magic_numerals` sprite 0, HH-0085).
+Abstract interfaces (`IRenderer`, `IWindow`, `ISprite`, `IBitmapFont`) with SFML implementations. Render order: clear → tiles → lighting → entities (z-ordered) → dialogs → particles → present. Every picture is read from the .hba asset archives (no loose `sprites/` tree): `sprite_builder` makes sprites over spritesheet entries and `sfml_sheet_cache` shares one texture per entry, created via `SFMLSpriteFactory`; textures load lazily on first draw. A sprite record may carry `"art_scale": N` (image pixels per logical pixel, absent = 1) for a high-resolution sheet: its frames and pivots stay in image pixels in the sheet metadata, `GetFrameRect` reports them divided by N, and the frame draws at that logical size with smooth, mipmapped sampling (HH-0083; first use the 4x magic numeral sheet, now `interface/magic_numerals` sprite 0, HH-0085).
 
 Frame pacing, tile batch and sub-pixel camera (HH-0239): `.claude/docs/architecture/frame-pacing-and-camera.md`; read before touching the main loop, frame cap, ground-tile drawing, the camera or the world composite.
 

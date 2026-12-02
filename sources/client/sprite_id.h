@@ -28,7 +28,7 @@ constexpr int TutelaryAngelsPivotPoint      = 10800;
 
 } // namespace hb::client::sprite_id
 
-// Equipment sprite index calculation for the per-item sprite folders (sprites/items/<folder>).
+// Equipment sprite index calculation for the per-item model sprites.
 // Each equippable item gets 12 sprites per gender (one per body pose).
 // Male sprites occupy [0, female_base), female sprites occupy [female_base, ...).
 namespace equip_sprite {

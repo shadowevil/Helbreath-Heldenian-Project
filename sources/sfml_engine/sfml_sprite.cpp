@@ -2,7 +2,6 @@
 #include "sfml_renderer.h"
 #include "sfml_texture.h"
 #include "common_types.h"
-#include "sprite_folder.h"
 #include "log.h"
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
@@ -154,21 +153,8 @@ bool SFMLSprite::load_texture()
 
     // A sheet another sprite already holds costs no upload, and is not counted as a load
     bool uploaded = true;
-    if (m_sheets)
-    {
-        // The cache warns once per entry it cannot give
-        m_sheet = m_sheets->acquire(m_image_path, m_art_scale, uploaded);
-    }
-    else
-    {
-        const std::vector<uint8_t> imageData = hb::shared::sprite::read_file_bytes(m_image_path);
-        sf::Image image;
-        // create warns itself when the upload fails
-        if (!imageData.empty() && image.loadFromMemory(imageData.data(), imageData.size()))
-            m_sheet = hb::shared::sprite::sfml_sheet::create(std::move(image), m_art_scale, m_image_path);
-        else
-            hb::logger::warn("Sprite image failed to load, not retried until unloaded: {}", m_image_path);
-    }
+    // The cache warns once per entry it cannot give
+    m_sheet = m_sheets->acquire(m_image_path, m_art_scale, uploaded);
     if (!m_sheet)
     {
         m_load_failed = true;
@@ -866,7 +852,7 @@ void SFMLSprite::Restore()
 {
     // Recreate texture if needed (e.g. after device loss); retries a failed image or sheet
     m_load_failed = false;
-    if (m_sheets && !m_textureLoaded)
+    if (!m_textureLoaded)
         m_sheets->forget_failure(m_image_path);
     if (!m_textureLoaded)
         load_texture();
