@@ -86,15 +86,15 @@ Configs hold only what the game needs (d): all of them in `general/config/` (t: 
 
 ## Client and tools (p)
 
-- One `asset_library` in `sources/dependencies/shared/assets/`: mounts the archives, reads master.json and the configs in general/config, hands out sprites, fonts, sounds and files by id. A missing or malformed manifest, or a file it names, stops the client with a message naming it. No second path (d-049).
+- One `asset_library` in `sources/dependencies/shared/assets/`: mounts the archives, reads master.json and the configs in general/config, hands out sprites, fonts, sounds and files by id; archives only, never the loose tree (d). A missing or malformed manifest, or a file it names, stops the client with a message naming it. No second path (d-049).
 - Loading: open an archive, process it, close it, one pack at a time (the user's loading process); sprites stay lazy where they are today, which needs the archive kept open. Which packs are which is settled by measuring in the client.
 - hba-lib is linked as a prebuilt library, on Windows and Linux. It is the user's own repository: we consume it and report faults.
 - `hba_pack.py` still lacks patch archives. A `--check` in the builds and deploy: stray, missing, duplicate or wrongly cased files, unknown ids, frames outside their picture, stale hashes.
-- Deploy ships the seven archives, not the tree.
+- Deploy ships the six archives, not the tree.
 
 ## Order of work
 
-Each wave: the pack's loader, the client cut over in the same commit, both builds, a separate review, the client looked at. No wave leaves two ways to load the same asset. Started 2026-12-01 ("Then start the conversion so we are using the data folder and getting rid of the old layout"), from loose files in `data/`; the archives come when hba-lib is linked.
+Each wave: the pack's loader, the client cut over in the same commit, both builds, a separate review, the client looked at. No wave leaves two ways to load the same asset. Started 2026-12-01 ("Then start the conversion so we are using the data folder and getting rid of the old layout"). The tree is tracked as `staged/client/data`; the client reads only the archives packed from it.
 
 1. Linking hba-lib on both platforms; `asset_library`; the tracked build of the tree; `--check`.
 2. `general`: sounds, music, fonts, config. Small, and nothing drawn moves.
