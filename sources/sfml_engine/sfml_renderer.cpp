@@ -13,6 +13,7 @@
 #include <SFML/Graphics/ConvexShape.hpp>
 #include <SFML/Graphics/Texture.hpp>
 #include <SFML/Graphics/View.hpp>
+#include <SFML/OpenGL.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -645,6 +646,32 @@ void SFMLRenderer::pace_until(std::chrono::steady_clock::time_point deadline)
     m_pacing_spin_ms += std::chrono::duration<double, std::milli>(spun).count();
 }
 
+void SFMLRenderer::wait_for_refresh()
+{
+    // The swap just queued lands on the refresh after the last one: sleep (no spin) until shortly before it, then
+    // glFinish waits out the rest, and its return marks that refresh for the next frame. When the present itself
+    // blocked, the refresh has already passed: no sleep, and glFinish returns at once
+    if (!m_vsync_watch || m_fps_limit > 0.0 || m_vsync_monitor_hz <= 0.0)
+        return;
+    const auto now = std::chrono::steady_clock::now();
+    // The window may have moved to another monitor: a stale faster or slower rate would cap the frames or lengthen
+    // the driver's wait, so the rate is read again about once a second
+    if (m_render_window && now - m_refresh_rate_checked >= refresh_rate_check_interval)
+    {
+        m_refresh_rate_checked = now;
+        const double current_hz = hb::platform::get_window_refresh_rate(m_render_window->getNativeHandle());
+        if (current_hz > 0.0 && std::abs(current_hz - m_vsync_monitor_hz) >= vsync_rate_tolerance_hz)
+            set_vsync_watch(m_vsync_watch, current_hz);
+    }
+    const auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+        std::chrono::duration<double>(1.0 / m_vsync_monitor_hz));
+    const auto wake = m_last_refresh + period - vsync_present_margin;
+    if (wake > now && wake - now < period)
+        std::this_thread::sleep_until(wake);
+    glFinish();
+    m_last_refresh = std::chrono::steady_clock::now();
+}
+
 hb::shared::render::frame_pacing SFMLRenderer::get_frame_pacing() const
 {
     hb::shared::render::frame_pacing pacing;
@@ -1249,12 +1276,16 @@ void SFMLRenderer::end_frame()
         const auto present_start = std::chrono::steady_clock::now();
         m_render_window->display();
         m_presented = true;
+        // The present call alone: the watch takes its blocking as evidence the driver honours vsync, and the sleep
+        // and glFinish of wait_for_refresh would fake it
+        const double call_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - present_start).count();
+        wait_for_refresh();
 
         auto now = std::chrono::steady_clock::now();
         auto elapsed = std::chrono::duration<double>(now - m_lastPresentedFrameTime);
         m_delta_time = elapsed.count();
         m_lastPresentedFrameTime = now;
-        watch_vsync(m_delta_time * 1000.0, std::chrono::duration<double, std::milli>(now - present_start).count());
+        watch_vsync(m_delta_time * 1000.0, call_ms);
 
         m_framesThisSecond++;
         m_fps_accumulator += m_delta_time;

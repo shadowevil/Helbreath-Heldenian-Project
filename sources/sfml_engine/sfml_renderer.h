@@ -400,6 +400,15 @@ private:
     void count_draw(const sf::Texture* texture);
     double m_pacing_spin_ms = 0.0;
     void pace_until(std::chrono::steady_clock::time_point deadline);  // precise_sleep_until, its spin counted
+    /// <summary>Under vsync with no software cap, after the present: sleeps until vsync_present_margin before the queued swap's
+    /// refresh, then glFinish waits for it, so the driver's wait is short instead of a whole frame spent spinning a
+    /// core in the kernel in the next frame's first GL call (NVIDIA's GL driver, HH-0628).</summary>
+    void wait_for_refresh();
+    // Wake this long before the refresh is due: the 1 ms timer can wake a millisecond late
+    static constexpr std::chrono::microseconds vsync_present_margin{3000};
+    std::chrono::steady_clock::time_point m_last_refresh;  // when the last wait_for_refresh saw its swap land
+    std::chrono::steady_clock::time_point m_refresh_rate_checked;  // wait_for_refresh's last monitor rate read
+    static constexpr std::chrono::seconds refresh_rate_check_interval{1};
 
     /// <summary>Tile batch: one bucket per sheet texture queued since the last flush, first m_tile_bucket_count in use.</summary>
     /// <tags>tile batch, vertex array, texture sheet</tags>

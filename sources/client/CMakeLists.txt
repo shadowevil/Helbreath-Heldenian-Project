@@ -165,6 +165,9 @@ target_link_libraries(SFMLEngine PRIVATE SFML::Graphics SFML::Window SFML::Syste
 # Linux, so it links this same libfreetype, whether SFML is installed or fetched
 find_package(Freetype REQUIRED)
 target_link_libraries(SFMLEngine PRIVATE Freetype::Freetype)
+# The vsync wait syncs on glFinish directly (SFMLRenderer::wait_for_refresh, HH-0628)
+find_package(OpenGL REQUIRED)
+target_link_libraries(SFMLEngine PRIVATE OpenGL::GL)
 
 # ---------------------------------------------------------------------------
 # Link libraries
