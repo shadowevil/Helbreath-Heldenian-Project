@@ -42,13 +42,38 @@ namespace hb::client::lightning
 	constexpr double min_visible_pass = 0.004;  // a pass dimmer than this adds under one 8-bit step
 	constexpr double lit_width_gain = 1.5;      // a struck channel burns wider...
 	constexpr hb::shared::render::Color lit_color{255, 255, 255};   // ...and white hot
-	constexpr int splits = 5;                   // subdivision levels: 2^5 segments
-	constexpr double wander = 18.0;             // px the first midpoint may stray sideways
-	constexpr double roughness = 0.62;          // how much of the wander each finer level keeps
-	constexpr std::size_t path_points = (std::size_t{1} << splits) + 1;
+
+	/// <summary>One spell's bolt shape, Helbreath-SDL's beam values: 2^splits segments, the first midpoint straying up to
+	/// wander px (the world is 1:1 on screen, as in SDL's view), each finer level keeping roughness of it, and forks
+	/// branches peeling off the channel.</summary>
+	struct shape_spec
+	{
+		int splits;
+		double wander;
+		double roughness;
+		int forks;
+	};
+	constexpr shape_spec lightning_shape{6, 40.0, 0.68, 3};
+	constexpr shape_spec lightning_bolt_shape{5, 22.0, 0.62, 2};
+
+	constexpr double fork_alpha = 0.6;        // a branch is dimmer than the main channel
+	constexpr double fork_reach = 0.45;       // how far down the remaining drop a branch gets
+	constexpr double fork_spread = 60.0;      // px a branch may stray sideways from straight down
+	constexpr int fork_split_reduction = 2;   // a branch is two subdivision levels coarser...
+	constexpr double fork_wander_scale = 0.5; // ...and strays half as far
+
+	/// <summary>One bloom pass: its px width and its alpha against the core's full strength.</summary>
+	struct bloom_pass
+	{
+		double width;
+		double alpha;
+	};
+	constexpr bloom_pass bloom_passes[]{{64.0, 0.07}, {30.0, 0.14}};
+	constexpr hb::shared::render::Color bloom_color{175, 150, 255};
+	constexpr double fork_bloom_scale = 0.5;   // a branch's bloom, applied on top of the fork's own 0.6 alpha (effective 0.3)
 
 	/// <summary>A channel's points, from its start to its end.</summary>
-	using path = std::array<point, path_points>;
+	using path = std::vector<point>;
 
 	/// <summary>The unit perpendicular of a segment (screen y down) and its length; a zero normal when degenerate.</summary>
 	static double segment_normal(const point& a, const point& b, double& normal_x, double& normal_y)
@@ -63,10 +88,10 @@ namespace hb::client::lightning
 
 	/// <summary>Midpoint displacement from a to b: 2^splits + 1 points, a first, each level's midpoints pushed along their
 	/// segment's perpendicular so the channel wanders without doubling back.</summary>
-	static void build_path(path& out, point a, point b, std::mt19937& rng)
+	static void build_path(path& out, point a, point b, int splits, double wander, double roughness, std::mt19937& rng)
 	{
-		constexpr std::size_t last = path_points - 1;
-		out[0] = a;
+		const std::size_t last = std::size_t{1} << std::clamp(splits, 1, 7);
+		out.assign(last + 1, a);
 		out[last] = b;
 		std::uniform_real_distribution<double> sway(-1.0, 1.0);
 		double amount = wander;
@@ -101,6 +126,45 @@ namespace hb::client::lightning
 		return pixels;
 	}
 
+	/// <summary>One additive pass along a channel: each segment a quad of the strip, half_width px to each side.</summary>
+	static void draw_strip_pass(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture& strip,
+	                            const path& channel, double half_width, hb::shared::render::Color tint)
+	{
+		for (std::size_t i = 0; i + 1 < channel.size(); ++i)
+		{
+			double nx = 0.0;
+			double ny = 0.0;
+			if (segment_normal(channel[i], channel[i + 1], nx, ny) <= 0.0)
+				continue;
+			nx *= half_width;
+			ny *= half_width;
+			const point& p0 = channel[i];
+			const point& p1 = channel[i + 1];
+			const std::array<float, 4> xs{static_cast<float>(p0.x - nx), static_cast<float>(p1.x - nx),
+			                              static_cast<float>(p1.x + nx), static_cast<float>(p0.x + nx)};
+			const std::array<float, 4> ys{static_cast<float>(p0.y - ny), static_cast<float>(p1.y - ny),
+			                              static_cast<float>(p1.y + ny), static_cast<float>(p0.y + ny)};
+			renderer.draw_texture_quad(&strip, 0.0f, 0.0f, static_cast<float>(strip_size), static_cast<float>(strip_size),
+			                           xs, ys, {tint, hb::shared::render::BlendMode::Additive});
+		}
+	}
+
+	/// <summary>A fake bloom: wide, soft, low-alpha violet-white passes under the glow, hugging the path. The strip's
+	/// squared falloff makes each pass strongest on the path and fading out to its edge; scale weakens a fork's.</summary>
+	static void draw_bloom(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture& strip,
+	                       const path& channel, double scale)
+	{
+		for (const bloom_pass& pass : bloom_passes)
+		{
+			const double a = pass.alpha * scale;
+			if (a <= min_visible_pass)
+				continue;
+			hb::shared::render::Color tint = bloom_color;
+			tint.a = static_cast<uint8_t>(std::clamp(a, 0.0, 1.0) * 255.0);
+			draw_strip_pass(renderer, strip, channel, pass.width * 0.5, tint);
+		}
+	}
+
 	/// <summary>Every segment as one additive quad of the strip, the glow pass first, then the core.</summary>
 	static void draw_path(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture& strip,
 	                      const path& channel, const style& look)
@@ -113,23 +177,7 @@ namespace hb::client::lightning
 			const double half_width = (core ? look.core_width : look.glow_width) * lit_width_gain * 0.5;
 			hb::shared::render::Color tint = core ? lit_color : look.glow;
 			tint.a = static_cast<uint8_t>(std::clamp(a, 0.0, 1.0) * 255.0);
-			for (std::size_t i = 0; i + 1 < channel.size(); ++i)
-			{
-				double nx = 0.0;
-				double ny = 0.0;
-				if (segment_normal(channel[i], channel[i + 1], nx, ny) <= 0.0)
-					continue;
-				nx *= half_width;
-				ny *= half_width;
-				const point& p0 = channel[i];
-				const point& p1 = channel[i + 1];
-				const std::array<float, 4> xs{static_cast<float>(p0.x - nx), static_cast<float>(p1.x - nx),
-				                              static_cast<float>(p1.x + nx), static_cast<float>(p0.x + nx)};
-				const std::array<float, 4> ys{static_cast<float>(p0.y - ny), static_cast<float>(p1.y - ny),
-				                              static_cast<float>(p1.y + ny), static_cast<float>(p0.y + ny)};
-				renderer.draw_texture_quad(&strip, 0.0f, 0.0f, static_cast<float>(strip_size), static_cast<float>(strip_size),
-				                           xs, ys, {tint, hb::shared::render::BlendMode::Additive});
-			}
+			draw_strip_pass(renderer, strip, channel, half_width, tint);
 		}
 	}
 }
@@ -436,7 +484,7 @@ hb::shared::render::ITexture* weather_manager::bolt_strip()
 	return m_bolt_strip.get();
 }
 
-void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type, std::uint32_t shape_seed)
+void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type, std::uint32_t shape_seed, bolt_kind::type kind)
 {
 	if (!m_renderer || !m_effect_sprites) return;
 	hb::shared::render::ITexture* strip = bolt_strip();
@@ -447,9 +495,13 @@ void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX
 	// strike keeps it while the camera scrolls or a bolt travels; each strand of a bundle (rX differs) takes its own
 	std::seed_seq seed{shape_seed, static_cast<std::uint32_t>(rX), static_cast<std::uint32_t>(rY), static_cast<std::uint32_t>(type)};
 	std::mt19937 rng(seed);
-	lightning::path path;
-	lightning::build_path(path, {static_cast<double>(sX), static_cast<double>(sY)},
-	                      {static_cast<double>(dX), static_cast<double>(dY)}, rng);
+	const lightning::shape_spec& shape = kind == bolt_kind::lightning ? lightning::lightning_shape : lightning::lightning_bolt_shape;
+	const lightning::point from{static_cast<double>(sX), static_cast<double>(sY)};
+	const lightning::point to{static_cast<double>(dX), static_cast<double>(dY)};
+	// kept across calls so a per-frame effect does not allocate
+	thread_local lightning::path path;
+	thread_local lightning::path branch;
+	lightning::build_path(path, from, to, shape.splits, shape.wander, shape.roughness, rng);
 
 	// Type 1 is the main channel; type 2 a thin strand beside it, at half strength as the original drew it
 	lightning::style look;
@@ -459,7 +511,29 @@ void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX
 		look.glow_width = 5.0;
 		look.alpha = 0.5;
 	}
+	if (type == 1)
+		lightning::draw_bloom(*m_renderer, *strip, path, look.alpha);
 	lightning::draw_path(*m_renderer, *strip, path, look);
+
+	// Branches peel off the main channel's interior points and die short of the ground, from the same rng in SDL's order
+	if (type == 1 && path.size() > 2)
+	{
+		std::uniform_real_distribution<double> unit01(0.0, 1.0);
+		lightning::style fork_look = look;
+		fork_look.alpha *= lightning::fork_alpha;
+		for (int f = 0; f < shape.forks; ++f)
+		{
+			const std::size_t at = static_cast<std::size_t>(unit01(rng) * static_cast<double>(path.size() - 2)) + 1;
+			const lightning::point root = path[at];
+			const double spread = (unit01(rng) * 2.0 - 1.0) * lightning::fork_spread;
+			const lightning::point tip{root.x + (to.x - root.x) * lightning::fork_reach + spread,
+			                           root.y + (to.y - root.y) * lightning::fork_reach};
+			lightning::build_path(branch, root, tip, shape.splits - lightning::fork_split_reduction,
+			                      shape.wander * lightning::fork_wander_scale, shape.roughness, rng);
+			lightning::draw_bloom(*m_renderer, *strip, branch, fork_look.alpha * lightning::fork_bloom_scale);
+			lightning::draw_path(*m_renderer, *strip, branch, fork_look);
+		}
+	}
 
 	if (type == 1)
 		(*m_effect_sprites)[hb::client::effect_sprite::lightning_strand]->draw(dX, dY, (rand() % 2), hb::shared::sprite::DrawParams::alpha_blend(0.75f));

@@ -1017,9 +1017,9 @@ void Screen_OnGame::abaddon_corpse(int sX, int sY, std::uint32_t seed)
 	{
 		const int ir = roll(20) - 10;
 		const int x = sX + c.x;
-		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir, ir, 1, seed);
-		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir + 2, ir + c.strand_y, 2, seed);
-		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir - 2, ir + c.strand_y, 2, seed);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir, ir, 1, seed, bolt_kind::lightning_bolt);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir + 2, ir + c.strand_y, 2, seed, bolt_kind::lightning_bolt);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir - 2, ir + c.strand_y, 2, seed, bolt_kind::lightning_bolt);
 	}
 
 	for (int x = sX - 50; x <= sX + 100; x += roll(35))
@@ -1027,7 +1027,7 @@ void Screen_OnGame::abaddon_corpse(int sX, int sY, std::uint32_t seed)
 		for (int y = sY - 30; y <= sY + 50; y += roll(45))
 		{
 			const int ir = roll(20) - 10;
-			weather.draw_thunder_effect(x, 0, x, y, ir, ir, 2, seed);
+			weather.draw_thunder_effect(x, 0, x, y, ir, ir, 2, seed, bolt_kind::lightning_bolt);
 		}
 	}
 }

@@ -11,6 +11,16 @@ namespace hb::shared::sprite { class SpriteCollection; }
 class CCamera;
 class CMapData;
 
+/// <summary>Which spell's bolt shape a lightning channel takes (Helbreath-SDL's per-spell beam values).</summary>
+namespace bolt_kind
+{
+	enum type : int
+	{
+		lightning,
+		lightning_bolt
+	};
+}
+
 struct weather_particle
 {
 	short x = 0;
@@ -32,7 +42,8 @@ public:
 	void set_weather(bool start, char effect_type);
 	/// <summary>One lightning channel between two screen points; shape_seed (a stable per-strike value, such as its world
 	/// tile) fixes its shape, with rX and rY as the effect's own wobble.</summary>
-	void draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type, std::uint32_t shape_seed);
+	void draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type, std::uint32_t shape_seed,
+	                         bolt_kind::type kind);
 	void reset_particles();
 	/// <summary>Ends the last session's weather: none falls, no status, no Christmas snow, no particles.</summary>
 	/// <tags>weather, session, logout</tags>

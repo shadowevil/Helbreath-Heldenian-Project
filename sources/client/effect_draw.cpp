@@ -347,34 +347,30 @@ namespace hb::client::effect_draw
 		return (static_cast<std::uint32_t>(d.effect.m_dest_x) << 16) ^ static_cast<std::uint32_t>(d.effect.m_dest_y);
 	}
 
-	/// <summary>A strand of lightning from the top of the view down to the destination tile, its bend moved by x and y pixels.</summary>
-	static void draw_lightning_strand(const drawn_effect& d, int x, int y, char type)
+	/// <summary>The lightning channel from the top of the view down to the destination tile.</summary>
+	static void draw_lightning_strand(const drawn_effect& d)
 	{
 		weather_manager::get().draw_thunder_effect(d.effect.m_dest_x * 32 - d.game->m_Camera.get_x(), d.effect.m_dest_y * 32 - d.game->m_Camera.get_y() - LOGICAL_WIDTH(),
 			d.effect.m_dest_x * 32 - d.game->m_Camera.get_x(), d.effect.m_dest_y * 32 - d.game->m_Camera.get_y(),
-			d.effect.m_render_x + x, d.effect.m_render_y + y, type, strike_seed(d));
+			d.effect.m_render_x, d.effect.m_render_y, 1, strike_seed(d), bolt_kind::lightning);
 	}
 
-	/// <summary>A strand of a lightning bolt from where the effect is to the destination tile, its bend moved by x and y pixels.</summary>
-	static void draw_bolt_strand(const drawn_effect& d, int x, int y, char type)
+	/// <summary>The lightning bolt channel from where the effect is to the destination tile.</summary>
+	static void draw_bolt_strand(const drawn_effect& d)
 	{
 		weather_manager::get().draw_thunder_effect(d.effect.m_move_x - d.game->m_Camera.get_x(), d.effect.m_move_y - d.game->m_Camera.get_y(),
 			d.effect.m_dest_x * 32 - d.game->m_Camera.get_x(), d.effect.m_dest_y * 32 - d.game->m_Camera.get_y(),
-			d.effect.m_render_x + x, d.effect.m_render_y + y, type, strike_seed(d));
+			d.effect.m_render_x, d.effect.m_render_y, 1, strike_seed(d), bolt_kind::lightning_bolt);
 	}
 
 	static void draw_lightning(const drawn_effect& d)
 	{
-		draw_lightning_strand(d, 0, 0, 1);
-		draw_lightning_strand(d, 4, 2, 2);
-		draw_lightning_strand(d, -2, -2, 2);
+		draw_lightning_strand(d);
 	}
 
 	static void draw_lightning_bolt(const drawn_effect& d)
 	{
-		draw_bolt_strand(d, 0, 0, 1);
-		draw_bolt_strand(d, 2, -2, 2);
-		draw_bolt_strand(d, -2, -2, 2);
+		draw_bolt_strand(d);
 	}
 
 	static void draw_armor_break(const drawn_effect& d)
