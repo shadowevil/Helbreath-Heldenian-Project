@@ -835,3 +835,4 @@ Localized character stats, chat history, repair dialog, and Guide Map landmarks 
 Localized NPC names from the shared catalog in nameplates, services, and NPC notices. NPC reload and offline editors now preserve stable name keys.
 
 Localized spellbook, vendor, manufacture, Command Hall, Slate, and Crusade Job captions. Command Hall's soldier names now resolve through the NPC catalog.
+- **HH-0630:** hero set effects show again: a full warrior hero set (helm, armor, hauberk, leggings) flames on a critical hit, and a mage hero set (cap, robe, hauberk, leggings) shows the casting effect. The client matches the sets by item id, as the 3.82 server does; the old check needed a shared set id that every hero item lacks, and the two sets share the hauberk and leggings.

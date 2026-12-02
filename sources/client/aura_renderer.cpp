@@ -1,6 +1,5 @@
 #include "aura_renderer.h"
 #include "game.h"
-#include "client_items.h"
 #include "effect_body_height.h"
 #include "effect_sprites.h"
 #include "game_constants.h"
@@ -53,25 +52,29 @@ namespace hb::client
 			game->m_effect_sprites[effect_sprite::aura_poison]->draw(sX + 115, sY + 120 - entity_visual::body_height(owner_type), game->m_entity_state.m_effect_frame % 21, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 	}
 
-	/// <summary>Returns the hero set the character wears, or 0 when the armor, leggings, helm and arm pieces do not all share one non-zero set id.</summary>
-	/// <tags>hero set, armor, set id, heldenian</tags>
-	/// <returns>The shared set id, which encodes the set type: 1 warrior, 2 mage.</returns>
+	/// <summary>Returns the hero set the character wears: 1 warrior, 2 mage, 0 none. Matched by item id as the 3.82 server's
+	/// _cCheckHeroItemEquipped does, since the warrior and mage sets share the hauberk and leggings (one set id per item
+	/// cannot tell them apart).</summary>
+	/// <tags>hero set, armor, heldenian, warrior, mage</tags>
+	/// <remarks>Each of the four variants (Aresden and Elvine, male and female) is a full set of one variant index: warrior
+	/// helm 403+i and armor 411+i, or mage cap 407+i and robe 415+i, both with hauberk 419+i and leggings 423+i.</remarks>
 	int has_hero_set(CGame* game, const hb::shared::entity::PlayerAppearance& appr, short OwnerType)
 	{
-		auto get_set = [game](int16_t item_id) -> int16_t {
-			if (item_id <= 0) return 0;
-			CItem* cfg = hb::client::get_item_config(game, item_id);
-			return cfg ? cfg->m_set_id : 0;
-		};
+		constexpr int16_t warrior_helm = 403;
+		constexpr int16_t mage_cap = 407;
+		constexpr int16_t warrior_armor = 411;
+		constexpr int16_t mage_robe = 415;
+		constexpr int16_t hauberk = 419;
+		constexpr int16_t leggings = 423;
+		constexpr int16_t variants = 4;
 
-		int16_t armor_set = get_set(appr.armor_item_id);
-		if (armor_set == 0) return 0;
-		int16_t leg_set = get_set(appr.pants_item_id);
-		int16_t hat_set = get_set(appr.helm_item_id);
-		int16_t berk_set = get_set(appr.arm_item_id);
-
-		if (armor_set == leg_set && armor_set == hat_set && armor_set == berk_set)
-			return armor_set;
+		const int16_t variant = appr.arm_item_id - hauberk;
+		if (variant < 0 || variant >= variants || appr.pants_item_id != leggings + variant)
+			return 0;
+		if (appr.helm_item_id == warrior_helm + variant && appr.armor_item_id == warrior_armor + variant)
+			return 1;
+		if (appr.helm_item_id == mage_cap + variant && appr.armor_item_id == mage_robe + variant)
+			return 2;
 		return 0;
 	}
 }
