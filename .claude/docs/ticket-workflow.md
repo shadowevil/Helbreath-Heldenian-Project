@@ -28,7 +28,7 @@ Contents: Always - Filing - Status - Comments - With agents - Closing - Viewer.
   - A sub-task nobody is working stays `open`, even if its task is in progress.
   - A task is `in_progress` while any agent works any of its sub-tasks; otherwise `open`.
 - `in_review` when the work is handed to the review agent; back to `in_progress` if the review sends it back.
-- `verified` once review passes and the build is green, so only the commit is left.
+- `verified` once review passes, the build is green **and the live check is done**, so only the commit is left. **Order: build, review, live check, `verified`, commit, `done`** (d-145, user 2026-12-02: "live checks need to be in order and the workflow should enforce this"). A ticket whose live-check step is open never moves to `verified` (a hook to refuse it is deferred, HH-0623); a check that cannot run live goes to `user_review` with what to look at.
 - `user_review` when the user must look or decide, with a line saying what. **The board is view-only for the user** (user, 2026-11-23: "I also cannot interact with the ticket board, only view. So all questions or issues should come to me"): every question, decision or issue that needs the user ("Well issues that request me") is put to them in chat (a question with buttons where possible); issues the team can handle are just tracked on the board. Never wait on the user to act on the board; record their chat answer on the ticket as a comment. **Work through to the end; what needs the user's eye goes to `user_review`** (user, 2026-11-24: "Finish all of hte tickets - if something needs my eye then it should go into user review"): finish everything the team can, and park only the part that needs the user's look or decision in `user_review`, with a comment saying exactly what to look at (d-030). **Verify first** (user, 2026-11-24: "the only things that need to go into user review are things that you could not independently verify yourself via screenshot or agents"): check it yourself with bridge screenshots, builds or agents, and park only what that cannot verify, or a decision only the user can make. The bar is confidence, not a screenshot (user, 2026-11-24: "If you can confirm with at least 90% accuracy that it is done. It doesn't need a user review"; "Screenshots are helpful but not always needed"). It is a standard to follow, not a hook.
 - `blocked` with a line saying what it waits on.
 
@@ -48,7 +48,8 @@ Findings and results that belong to the ticket itself are appended to its body (
 |---|---|
 | Dispatch an editor or worker | set its tickets `in_progress`; name the ticket ids in the brief |
 | Editor reports done, build passes | set `in_review`; dispatch the read-only reviewer (`ADVISOR: FORBIDDEN`) |
-| Review passes | set `verified`; `bak.py commit`; CHANGELOG |
+| Review passes | live check (batched in one client, d-144); mark the live-check step done |
+| Live check passes | set `verified`; `bak.py commit`; CHANGELOG |
 | Git commit | set `done --link-commit <hash>` with a line saying what verified it; commit the ticket change with the next change set |
 | Review finds a new issue out of scope | file it as its own small ticket, `open` |
 

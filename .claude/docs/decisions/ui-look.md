@@ -7,6 +7,7 @@
 - d-036 No fallbacks to old versions; fallbacks only at the user's discretion. Before keeping an old path beside its replacement.
 - d-037 Every dialog inset uses the standard kit inset; only a nested inset may get another shade, asked first. Before drawing a recessed dialog panel.
 - d-039 No bitmap fonts: every font is a TTF; AvQest cleared to ship. Before drawing text from a sprite sheet.
+- d-143 Small TTF faces: native size, antialiased (option C); hinting is a player setting. Before changing how the small faces rasterise.
 - d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Before colouring or styling dialog text.
 - d-047 VSync on by default; the frame cap is the fallback. Before changing display defaults.
 - d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046. Before styling Bitmap1 text.
@@ -91,3 +92,10 @@
 - Quote: "The inventory will need some text-re-rendered on them as we are going to move to dynamic text instead of statically baked text."
 - Decided: text on interface art is drawn by the client and no longer baked into the images; it comes from the localization (d-139).
 - Recorded in: HH-0608.
+
+## d-143 The small TTF faces render at native size, antialiased, with hinting a player setting
+
+- Date: 2026-12-02.
+- Quote: "I will say option C looks the cleanest of them all but we should have an option to turn off hinting for users who don't want it but I think that is the best option" (comparing, for the six small faces in game_fonts.h, A: today's 21x render point-sampled to 1:1, B: native size monochrome, C: native size antialiased). Then, asked what the setting turns off: "Hinting only"; asked whether to build a debug toggle first: "Switch straight to C".
+- Decided: the six faces render at their native size with antialiasing (option C), replacing the 21x oversample method entirely. A player setting turns FreeType hinting off (smooth edges kept, exact outlines); hinting is on by default. No debug toggle and no second path (d-049).
+- Recorded in: HH-0621.

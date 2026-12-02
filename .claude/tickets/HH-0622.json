@@ -1,7 +1,7 @@
 {
   "id": "HH-0622",
   "summary": "System Menu: Debug button at the bottom right opens the debug menu (testing builds only)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-02T15:01:46Z",
-  "updated": "2026-12-02T15:08:46Z",
+  "updated": "2026-12-02T15:10:16Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "95ab8134"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0621"
     ]
   },
-  "body": "The debug menu (DialogBox_DebugMenu, Debug builds with DEF_CLAUDE_TESTING) opens only with Ctrl+Shift+D in game (screen_on_game_hotkeys.cpp:56); the user did not find it. User, 2026-12-02, with a screenshot of the System Menu General tab and the empty area right of Log Out circled: \"Probably should add a button off to the bottom right of the page so we can easily access it\".\n\n**Done when:** a Debug button sits at the bottom right of the System Menu's lower bar (opposite Log Out, the circled area), styled like Log Out, in DEF_CLAUDE_TESTING builds only (absent in other builds), opening or raising the debug menu; it uses CControls; both platforms build; checked in the client.\n\nSource: user request, 2026-12-02.\n",
+  "body": "The debug menu (DialogBox_DebugMenu, Debug builds with DEF_CLAUDE_TESTING) opens only with Ctrl+Shift+D in game (screen_on_game_hotkeys.cpp:56); the user did not find it. User, 2026-12-02, with a screenshot of the System Menu General tab and the empty area right of Log Out circled: \"Probably should add a button off to the bottom right of the page so we can easily access it\".\n\n**Done when:** a Debug button sits at the bottom right of the System Menu's lower bar (opposite Log Out, the circled area), styled like Log Out, in DEF_CLAUDE_TESTING builds only (absent in other builds), opening or raising the debug menu; it uses CControls; both platforms build; checked in the client.\n\nSource: user request, 2026-12-02.\n\nVerified: Windows and Linux builds, client check (click opens the debug menu), Sonnet review PASS; the enumerator nit guarded.\n",
   "goals": [
     {
       "id": "G1",

@@ -71,3 +71,17 @@
 - Quote: "Also make it a requirement for yourself to keep ticket progress updated".
 - Decided: keeping status, goals and steps current is a requirement on the coordinator (main session), done at the event itself (dispatch, report, review, commit, live check), never batched later.
 - Recorded in: CLAUDE.md "Workflow"; `.claude/docs/ticket-workflow.md` "Always".
+
+## d-144 Agents batch their client tests into one client launch
+
+- Date: 2026-12-02.
+- Quote: "I notice that the agents like to run tests one per client launch, instead we can prioritize batch testing doing multiple tests in a single client".
+- Decided: an agent plans every check a build needs and runs them in one client launch (one login, each check in turn); it relaunches only for a new build or a setting that needs a restart.
+- Recorded in: `.claude/agents/editor.md`.
+
+## d-145 Live checks come before verified, and the workflow enforces it
+
+- Date: 2026-12-02.
+- Quote: "Ok, so then live checks need to be in order and the workflow should enforce this" (after a sweep found 154 tickets committed and reviewed but left in `verified` with only their "Check live" step open).
+- Decided: the order is build, review, live check, `verified`, commit, `done`. A ticket with an open live-check step does not move to `verified`; a project hook enforces it. A check that cannot run live goes to `user_review`. The verified backlog gets its live checks.
+- Recorded in: `.claude/docs/ticket-workflow.md` (Status, With agents).

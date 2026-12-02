@@ -1,7 +1,7 @@
 {
   "id": "HH-0620",
   "summary": "Loading screen: load on a worker thread so the screen never hitches",
-  "status": "open",
+  "status": "blocked",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,16 +12,33 @@
   ],
   "author": "pm",
   "created": "2026-12-02T13:30:13Z",
-  "updated": "2026-12-02T14:46:36Z",
+  "updated": "2026-12-02T14:54:04Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "499cd77e"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0619"
+    ],
+    "blocked_by": [
+      "HH-0618"
     ]
   },
-  "body": "User, 2026-12-02: \"Also if we can thread the loading and UI on the loading screen so it doesn't hitch that would be nice\". The loading screen runs its stages on the main thread between frames (`Screen_Loading::on_update`, sources/client/screen_loading.cpp), so a heavy stage (world art and its tables, the 124 object shadow masks, effects.json, entities.json, item metadata, archive reads) freezes the progress bar until it ends. Measured 2026-12-02 (live check): the whole loading screen takes about 4 s; the per-stage split is not measured.\n\n**Done when:** the loading screen animates without hitches while loading (frame time on the loading screen stays near the 60 fps cap of HH-0619), the CPU work runs on a worker thread and only GPU uploads stay on the main thread, total load time is no worse, and both platforms build; measured per stage before and after.\n\nSource: user request, 2026-12-02.\n",
+  "body": "User, 2026-12-02: \"Also if we can thread the loading and UI on the loading screen so it doesn't hitch that would be nice\". The loading screen runs its stages on the main thread between frames (`Screen_Loading::on_update`, sources/client/screen_loading.cpp), so a heavy stage (world art and its tables, the 124 object shadow masks, effects.json, entities.json, item metadata, archive reads) freezes the progress bar until it ends. Measured 2026-12-02 (live check): the whole loading screen takes about 4 s; the per-stage split is not measured.\n\n**Done when:** the loading screen animates without hitches while loading (frame time on the loading screen stays near the 60 fps cap of HH-0619), the CPU work runs on a worker thread and only GPU uploads stay on the main thread, total load time is no worse, and both platforms build; measured per stage before and after.\n\nSource: user request, 2026-12-02.\n\n**Committed, 2026-12-02:** 499cd77e (worker, step table, world/shadows/entities/sounds on the worker, fonts one per frame, review fixes; Opus review pass-with-fixes, Sonnet re-review PASS). Open: G6 S5, pixel fonts rasterised on the worker, waits on HH-0618 G5 finishing its text-renderer changes. Unverified: progress bar watched moving, outdoor shadows, sound playback.\n\nBlocked: G6 S5 waits on HH-0618 G5 (text renderer).\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-02T14:53:57Z",
+      "body": "User, 2026-12-02, on the progress bar moving inside long steps: \"I watched\" (verified by the user)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T14:54:04Z",
+      "body": "User, 2026-12-02, on sound playback after the worker decode: \"Working\" (verified by the user)."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
