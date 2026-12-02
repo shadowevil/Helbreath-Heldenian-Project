@@ -1,7 +1,7 @@
 {
   "id": "HH-0621",
   "summary": "Small TTF faces: native size antialiased rendering, hinting a player setting (replaces the 21x method)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,9 +12,11 @@
   ],
   "author": "pm",
   "created": "2026-12-02T15:01:10Z",
-  "updated": "2026-12-02T16:08:46Z",
+  "updated": "2026-12-02T19:21:45Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "95285fda"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -27,6 +29,11 @@
       "author": "client",
       "at": "2026-12-02T16:08:46Z",
       "body": "HH-0621 done (both platforms build, live-checked, uncommitted; bak 9d031be5).\n- The six pixel faces rasterise through FreeType 2.13.2 at native size, antialiased (white, alpha = coverage). Hinted = FreeType's default hinter (option C), unhinted = FT_LOAD_NO_HINTING. The 21x masks are removed. sf::Font stays only for fitted_size's scaled-size pick.\n- Strikes are kept per pixel size: the face's own (1:1) and the output sizes the scaled UI draws at, so the scaled path is covered too. A hinting change flushes the batch, drops the strikes and rebuilds the 1:1 strike live.\n- Layout: advances are the unhinted design width rounded, so toggling never moves text. Changes from the 21x advances: Black Chancery 'T' 14->13; AvQest 'A' 14->13, 'H' 13->12, 'U' 16->15; Wine Tahoma Bold 'J' 5->6; others none. Baselines are from game_fonts.h, unchanged. Ink boxes (measure_pixel_ink) move by 1-2 px on 33-48 glyphs for AvQest, Black Chancery and Wine Tahoma Bold; Deathblow and Woundcut are unchanged, Scratchmark changes only on '>'.\n- Load ms per face, Debug, before -> after (measured, loading-screen log): Black Chancery 264-283 -> 106 (first face; it carries a one-time cost); AvQest 159-181 -> 3; Deathblow 134-149 -> 3; Woundcut 128-152 -> 3; Scratchmark 43-49 -> 2; Wine Tahoma Bold 48-49 -> 2.\n- Setting: Font Hinting checkbox (System Menu > Graphics > Quality, after Transparency), display.fontHinting in settings.json, default on, applied at startup (game.cpp) and live.\n- Headers: WSL's 2.13.2 tree in sources/dependencies/freetype/include plus LICENSE (Debian copyright file, FTL included); the include path is in SFMLEngine.vcxproj. Linux uses find_package(Freetype) in client/CMakeLists.txt.\n- Screenshots: .claude/scratch/editor/hh0621/ (game_scaled_hinted, game_scaled_unhinted, game_1x_hinted, game_1x_unhinted, menu_scaled_hinted, final_sysmenu). Hinted and unhinted differ on the HUD numbers (433 px at 1:1, 788 px scaled). Not captured: the main menu unhinted and the main menu at 1:1.\n- Also: the sys_menu wave flourish scale changed 0.56 -> 0.336 for HH-0624."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:21:44Z",
+      "body": "Owner confirmed the font looks good in the client and the work is complete."
     }
   ],
   "goals": [
