@@ -18,7 +18,7 @@
 #include "asio_socket.h"
 #include "credential_rules.h"
 #include "misc.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
@@ -35,12 +35,11 @@
 #include "log.h"
 #include <algorithm>
 #include <array>
-#include <string_view>
 #include <cmath>
 #include <cstddef>
-#include <format>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <cstdlib>
 
 using namespace hb::shared::net;
@@ -508,26 +507,33 @@ void Screen_CreateNewCharacter::on_render()
     const auto line = [&](float x0, float x1, float cy, std::string_view text, const hb::shared::render::Color& color, Align align) {
         draw_art_text(x0, cy - box_h / 2.0f, x1, cy + box_h / 2.0f, text, color, label_font_size, align);
     };
-    line(prompt_x0, prompt_x1, prompt_name_cy, _BDRAW_ON_CREATE_NEW_CHARACTER1, GameColors::UIBlack, Align::Center);
-    line(name_label_x0, name_label_x1, name_label_cy, DEF_MSG_CHARACTERNAME, GameColors::UIBlack, Align::Center);
-    line(prompt_x0, prompt_x1, prompt_appearance_cy, _BDRAW_ON_CREATE_NEW_CHARACTER2, GameColors::UIBlack, Align::Center);
+	line(prompt_x0, prompt_x1, prompt_name_cy, hb::client::tr("ui.create_character.help.name"),
+		GameColors::UIBlack, Align::Center);
+	line(name_label_x0, name_label_x1, name_label_cy, hb::client::tr("ui.create_character.name"),
+		GameColors::UIBlack, Align::Center);
+	line(prompt_x0, prompt_x1, prompt_appearance_cy, hb::client::tr("ui.create_character.help.gender"),
+		GameColors::UIBlack, Align::Center);
 
-    static constexpr std::string_view row_labels[row_count] = {DEF_MSG_GENDER, DEF_MSG_SKINCOLOR, DEF_MSG_HAIRSTYLE,
-        DEF_MSG_HAIRCOLOR, DEF_MSG_UNDERWEARCOLOR, DEF_MSG_STRENGTH, DEF_MSG_VITALITY, DEF_MSG_DEXTERITY,
-        DEF_MSG_INTELLIGENCE, DEF_MSG_MAGIC, DEF_MSG_CHARISMA};
+	static constexpr std::array<std::string_view, row_count> row_label_keys{
+		"ui.create_character.gender", "ui.create_character.skin_color", "ui.create_character.hair_style",
+		"ui.create_character.hair_color", "ui.create_character.underwear_color", "ui.create_character.strength",
+		"ui.create_character.vitality", "ui.create_character.dexterity", "ui.create_character.intelligence",
+		"ui.create_character.magic", "ui.create_character.charisma"};
     const auto& nc = m_game->m_new_char;
     const int stat_values[] = {nc.stat_str, nc.stat_vit, nc.stat_dex, nc.stat_int, nc.stat_mag, nc.stat_chr};
     for (int row = 0; row < row_count; ++row)
     {
-        line(row_label_x, row_buttons_x, row_cy[row], row_labels[row], GameColors::UIBlack, Align::MiddleLeft);
+		line(row_label_x, row_buttons_x, row_cy[row], hb::client::tr(row_label_keys[row]),
+			GameColors::UIBlack, Align::MiddleLeft);
         if (row >= appearance_rows)
         {
-            line(stat_box_x0, stat_box_x1, row_cy[row], std::format("{}", stat_values[row - appearance_rows]),
-                GameColors::UILabel, Align::Center);
+			line(stat_box_x0, stat_box_x1, row_cy[row], std::to_string(stat_values[row - appearance_rows]),
+				GameColors::UILabel, Align::Center);
         }
     }
-    line(prompt_x0, prompt_x1, points_left_cy, std::format(_BDRAW_ON_CREATE_NEW_CHARACTER4, m_iNewCharPoint),
-        GameColors::UIBlack, Align::Center);
+	line(prompt_x0, prompt_x1, points_left_cy,
+		hb::client::tr("ui.create_character.points_left", {{"points", std::to_string(m_iNewCharPoint)}}),
+		GameColors::UIBlack, Align::Center);
 
     m_controls.render();
 
@@ -564,13 +570,14 @@ void Screen_CreateNewCharacter::on_render()
             hb::shared::calc::str{(double)nc.stat_str}, hb::shared::calc::angelic_str{0.0},
             hb::shared::calc::level{1.0});
     }
-    static constexpr std::string_view vital_labels[] = {DEF_MSG_HITPOINT, DEF_MSG_MANAPOINT, DEF_MSG_STAMINAPOINT};
+	static constexpr std::array<std::string_view, 3> vital_label_keys{
+		"ui.create_character.hit_point", "ui.create_character.mana_point", "ui.create_character.stamina_point"};
     const int vital_values[] = {preview_hp, preview_mp, preview_sp};
     for (int i = 0; i < 3; ++i)
     {
-        line(vital_label_x, vital_box_x0, vital_cy[i], vital_labels[i], GameColors::UIBlack, Align::MiddleLeft);
-        line(vital_box_x0, vital_box_x1, vital_cy[i], std::format("{}", vital_values[i]), GameColors::UILabel,
-            Align::Center);
+		line(vital_label_x, vital_box_x0, vital_cy[i], hb::client::tr(vital_label_keys[i]),
+			GameColors::UIBlack, Align::MiddleLeft);
+		line(vital_box_x0, vital_box_x1, vital_cy[i], std::to_string(vital_values[i]), GameColors::UILabel, Align::Center);
     }
 
     hb::client::draw_version(m_game);
@@ -591,82 +598,61 @@ void Screen_CreateNewCharacter::on_render()
 
 void Screen_CreateNewCharacter::render_help_text()
 {
-    static constexpr std::string_view name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER1};
-    static constexpr std::string_view gender_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER2};
-    static constexpr std::string_view skin_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER3};
-    static constexpr std::string_view hair_style_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER4};
-    static constexpr std::string_view hair_color_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER5};
-    static constexpr std::string_view underwear_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER6};
-    static constexpr std::string_view str_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER7, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER8,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER9, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER10, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER11};
-    static constexpr std::string_view vit_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER12, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER13,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER14, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER15, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER16};
-    static constexpr std::string_view dex_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER17, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER18,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER19, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER20};
-    static constexpr std::string_view int_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER21, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER22,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER23, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER24};
-    static constexpr std::string_view mag_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER25, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER26,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER27, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER28};
-    static constexpr std::string_view chr_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER29, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER30,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER31, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER32};
-    static constexpr std::string_view no_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER35};
-    static constexpr std::string_view points_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER36};
-    static constexpr std::string_view bad_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER39,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER40, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER41};
-    static constexpr std::string_view create_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER44, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER45,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER46, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER47, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER48};
-    static constexpr std::string_view cancel_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER49};
-    static constexpr std::string_view warrior_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER50};
-    static constexpr std::string_view mage_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER51};
-    static constexpr std::string_view master_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER52};
-    static constexpr std::span<const std::string_view> row_help[row_count] = {gender_help, skin_help, hair_style_help,
-        hair_color_help, underwear_help, str_help, vit_help, dex_help, int_help, mag_help, chr_help};
+	static constexpr std::array<std::string_view, row_count> row_help_keys{
+		"ui.create_character.help.gender", "ui.create_character.help.skin_color", "ui.create_character.help.hair_style",
+		"ui.create_character.help.hair_color", "ui.create_character.help.underwear_color", "ui.create_character.help.strength",
+		"ui.create_character.help.vitality", "ui.create_character.help.dexterity", "ui.create_character.help.intelligence",
+		"ui.create_character.help.magic", "ui.create_character.help.charisma"};
 
-    const auto hovered = [this](int id) {
-        const cc::control* c = m_controls.find(id);
-        return c && c->is_hovered();
-    };
+	const auto hovered = [this](int id) {
+		const cc::control* c = m_controls.find(id);
+		return c && c->is_hovered();
+	};
 
-    std::span<const std::string_view> lines;
-    if (hovered(ZONE_NAME))
-        lines = name_help;
-    else if (hovered(BTN_CREATE))
-    {
-        auto* tb = m_controls.find_as<cc::textbox>(TXT_NAME);
-        const std::string name = tb ? tb->text() : std::string();
-        if (name.empty())
-            lines = no_name_help;
-        else if (m_iNewCharPoint > 0)
-            lines = points_help;
-        else if (!hb::shared::credentials::is_valid_new_name(name))
-            lines = bad_name_help;
-        else
-            lines = create_help;
-    }
-    else if (hovered(BTN_CANCEL))
-        lines = cancel_help;
-    else if (hovered(BTN_WARRIOR))
-        lines = warrior_help;
-    else if (hovered(BTN_MAGE))
-        lines = mage_help;
-    else if (hovered(BTN_MASTER))
-        lines = master_help;
-    else
-    {
-        for (int row = 0; row < row_count; ++row)
-        {
-            if (hovered(ZONE_ROW + row))
-            {
-                lines = row_help[row];
-                break;
-            }
-        }
-    }
+	std::string_view help_text;
+	if (hovered(ZONE_NAME))
+		help_text = hb::client::tr("ui.create_character.help.name");
+	else if (hovered(BTN_CREATE))
+	{
+		auto* tb = m_controls.find_as<cc::textbox>(TXT_NAME);
+		const std::string name = tb ? tb->text() : std::string();
+		if (name.empty())
+			help_text = hb::client::tr("ui.create_character.help.no_name");
+		else if (m_iNewCharPoint > 0)
+			help_text = hb::client::tr("ui.create_character.help.points_left");
+		else if (!hb::shared::credentials::is_valid_new_name(name))
+			help_text = hb::client::tr("ui.create_character.help.bad_name");
+		else
+			help_text = hb::client::tr("ui.create_character.help.create");
+	}
+	else if (hovered(BTN_CANCEL))
+		help_text = hb::client::tr("ui.create_character.help.cancel");
+	else if (hovered(BTN_WARRIOR))
+		help_text = hb::client::tr("ui.create_character.help.warrior");
+	else if (hovered(BTN_MAGE))
+		help_text = hb::client::tr("ui.create_character.help.mage");
+	else if (hovered(BTN_MASTER))
+		help_text = hb::client::tr("ui.create_character.help.master");
+	else
+	{
+		for (int row = 0; row < row_count; ++row)
+		{
+			if (hovered(ZONE_ROW + row))
+			{
+				help_text = hb::client::tr(row_help_keys[row]);
+				break;
+			}
+		}
+	}
 
-    for (std::size_t i = 0; i < lines.size(); ++i)
-    {
-        const float cy = help_cy0 + help_pitch * static_cast<float>(i);
-        draw_art_text(help_x0, cy - box_h / 2.0f, help_x1, cy + box_h / 2.0f, lines[i], GameColors::UIBlack,
-            help_font_size, hb::shared::text::Align::Center);
-    }
+	if (help_text.empty())
+		return;
+
+	const auto lines = hb::client::split_lines(help_text);
+	for (std::size_t i = 0; i < lines.size(); ++i)
+	{
+		const float cy = help_cy0 + help_pitch * static_cast<float>(i);
+		draw_art_text(help_x0, cy - box_h / 2.0f, help_x1, cy + box_h / 2.0f, lines[i], GameColors::UIBlack,
+			help_font_size, hb::shared::text::Align::Center);
+	}
 }

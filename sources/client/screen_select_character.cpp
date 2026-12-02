@@ -19,7 +19,7 @@
 #include "overlay_log_res_msg.h"
 #include "overlay_query_force_login.h"
 #include "asio_socket.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "button.h"
@@ -32,10 +32,12 @@
 #include "effect_sprites.h"
 #include "log.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
-#include <format>
+#include <span>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -497,8 +499,8 @@ void Screen_SelectCharacter::on_render()
 
     render_account_info();
 
-    static constexpr std::string_view footer[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER36};
-    draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
+	const std::array<std::string_view, 1> footer{hb::client::tr("ui.select_character.server_label")};
+	draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
 
     hb::client::draw_version(m_game);
     draw_copyright();
@@ -552,7 +554,7 @@ void Screen_SelectCharacter::render_character_previews()
                     m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(feet_x, feet_y, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
                     hb::client::draw_object_on_move_for_menu(m_game, 0, 0, feet_x, feet_y, false, time);
                     card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name);
-                    card_text(i, card_value_x, card_level_cy, std::format("{}", m_game->m_char_list[i]->m_level));
+					card_text(i, card_value_x, card_level_cy, std::to_string(m_game->m_char_list[i]->m_level));
                     card_text(i, card_value_x, card_exp_cy, hb::client::format_comma_number(m_game->m_char_list[i]->m_exp));
                 }
             }
@@ -562,49 +564,41 @@ void Screen_SelectCharacter::render_character_previews()
 
 void Screen_SelectCharacter::render_tooltip_text()
 {
-    auto* btn_enter = m_controls.find_as<cc::button>(BTN_ENTER);
-    auto* btn_new = m_controls.find_as<cc::button>(BTN_NEW);
-    auto* btn_delete = m_controls.find_as<cc::button>(BTN_DELETE);
-    auto* btn_change_pw = m_controls.find_as<cc::button>(BTN_CHANGE_PW);
-    auto* btn_exit = m_controls.find_as<cc::button>(BTN_EXIT);
+	auto* btn_enter = m_controls.find_as<cc::button>(BTN_ENTER);
+	auto* btn_new = m_controls.find_as<cc::button>(BTN_NEW);
+	auto* btn_delete = m_controls.find_as<cc::button>(BTN_DELETE);
+	auto* btn_change_pw = m_controls.find_as<cc::button>(BTN_CHANGE_PW);
+	auto* btn_exit = m_controls.find_as<cc::button>(BTN_EXIT);
 
-    static constexpr std::string_view enter_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER1, UPDATE_SCREEN_ON_SELECT_CHARACTER2,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER3, UPDATE_SCREEN_ON_SELECT_CHARACTER4};
-    static constexpr std::string_view new_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER5};
-    static constexpr std::string_view delete_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER6, UPDATE_SCREEN_ON_SELECT_CHARACTER7};
-    static constexpr std::string_view change_pw_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER12};
-    static constexpr std::string_view exit_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER13};
-    static constexpr std::string_view no_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER14, UPDATE_SCREEN_ON_SELECT_CHARACTER15,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER16, UPDATE_SCREEN_ON_SELECT_CHARACTER17, UPDATE_SCREEN_ON_SELECT_CHARACTER18};
-    static constexpr std::string_view some_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER19, UPDATE_SCREEN_ON_SELECT_CHARACTER20,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER21, UPDATE_SCREEN_ON_SELECT_CHARACTER22, UPDATE_SCREEN_ON_SELECT_CHARACTER23,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER24};
-    static constexpr std::string_view full_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER25, UPDATE_SCREEN_ON_SELECT_CHARACTER26,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER27, UPDATE_SCREEN_ON_SELECT_CHARACTER28};
+	std::string_view help_text;
+	if (btn_enter && btn_enter->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.enter");
+	else if (btn_new && btn_new->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.new_character");
+	else if (btn_delete && btn_delete->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.delete_character");
+	else if (btn_change_pw && btn_change_pw->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.change_password");
+	else if (btn_exit && btn_exit->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.exit");
+	else
+	{
+		int total_char = 0;
+		for (int i = 0; i < 4; i++)
+		{
+			if (m_game->m_char_list[i] != nullptr)
+				total_char++;
+		}
+		if (total_char == 0)
+			help_text = hb::client::tr("ui.select_character.help.no_characters");
+		else if (total_char < 4)
+			help_text = hb::client::tr("ui.select_character.help.some_characters");
+		else
+			help_text = hb::client::tr("ui.select_character.help.full");
+	}
 
-    std::span<const std::string_view> lines;
-    if (btn_enter && btn_enter->is_hovered())
-        lines = enter_help;
-    else if (btn_new && btn_new->is_hovered())
-        lines = new_help;
-    else if (btn_delete && btn_delete->is_hovered())
-        lines = delete_help;
-    else if (btn_change_pw && btn_change_pw->is_hovered())
-        lines = change_pw_help;
-    else if (btn_exit && btn_exit->is_hovered())
-        lines = exit_help;
-    else
-    {
-        int total_char = 0;
-        for (int i = 0; i < 4; i++)
-        {
-            if (m_game->m_char_list[i] != nullptr)
-                total_char++;
-        }
-        lines = total_char == 0 ? std::span<const std::string_view>(no_chars_help)
-            : total_char < 4 ? std::span<const std::string_view>(some_chars_help) : std::span<const std::string_view>(full_help);
-    }
-    draw_box_lines(help_box.left, help_box.top, help_box.right, help_box.bottom, lines);
+	const auto lines = hb::client::split_lines(help_text);
+	draw_box_lines(help_box.left, help_box.top, help_box.right, help_box.bottom, lines);
 }
 
 void Screen_SelectCharacter::render_account_info()
@@ -632,7 +626,9 @@ void Screen_SelectCharacter::render_account_info()
     // The server has no account or IP billing, so the original's lines about them are not shown
     if (year == 0)
         return;
-    const std::string last_logout = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER43, year, month, day, hour, minute);
-    const std::array<std::string_view, 1> lines{last_logout};
-    draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom, lines);
+	const std::string last_logout = hb::client::tr("ui.select_character.last_logout",
+		{{"year", std::to_string(year)}, {"month", std::to_string(month)}, {"day", std::to_string(day)},
+		{"hour", std::to_string(hour)}, {"minute", std::to_string(minute)}});
+	const std::array<std::string_view, 1> lines{last_logout};
+	draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom, lines);
 }

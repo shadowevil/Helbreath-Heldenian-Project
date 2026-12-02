@@ -6,6 +6,7 @@
 #include "game.h"
 #include "kit_art.h"
 #include "kit_atlas.h"
+#include "localization.h"
 #include "renderer.h"
 #include "text_renderer.h"
 #include "text_lib.h"
@@ -1502,11 +1503,11 @@ namespace hb::client
 
 namespace hb::client::baked_text
 {
-	// The text buttons of the old Button sheet, by frame: their label and whether the frame is the hover state.
+	// The text buttons of the old Button sheet, by frame: their localization key and whether the frame is the hover state.
 	// Size comes from button_frame::rect_of (regular_button, large_button).
 	struct baked_button
 	{
-		std::string_view label;   // empty = not a text button (cards, plates, boxes)
+		std::string_view label_key;   // empty = not a text button (cards, plates, boxes)
 		bool hover = false;
 	};
 
@@ -1520,27 +1521,27 @@ namespace hb::client::baked_text
 			baked_button button;
 		};
 		constexpr entry list[] = {
-			{0, {"Ok", false}}, {1, {"Ok", true}}, {2, {"No", false}}, {3, {"No", true}},
-			{4, {"Quest", false}}, {5, {"Quest", true}}, {6, {"Continue", false}}, {7, {"Continue", true}},
-			{8, {"Log Out", false}}, {9, {"Log Out", true}}, {10, {"Level Set.", false}}, {11, {"Level Set.", true}},
-			{12, {"I Agree", false}}, {13, {"I Agree", true}}, {14, {"Disagree", false}}, {15, {"Disagree", true}},
-			{16, {"Cancel", false}}, {17, {"Cancel", true}}, {18, {"Yes", false}}, {19, {"Yes", true}},
-			{20, {"Change", false}}, {21, {"Change", true}}, {22, {"Connect", false}}, {23, {"Connect", true}},
-			{24, {"Create", false}}, {25, {"Create", true}}, {26, {"Clear", false}}, {27, {"Clear", true}},
-			{28, {"Reset", false}}, {29, {"Reset", true}}, {30, {"Purchase", false}}, {31, {"Purchase", true}},
-			{32, {"Accept", false}}, {33, {"Accept", true}}, {34, {"Reject", false}}, {35, {"Reject", true}},
-			{36, {"Restart", false}}, {37, {"Restart", true}}, {38, {"Sell", false}}, {39, {"Sell", true}},
-			{40, {"Decline", false}}, {41, {"Decline", true}}, {42, {"Repair", false}}, {43, {"Repair", true}},
-			{44, {"Party", false}}, {45, {"Party", true}}, {46, {"Upgrade", false}}, {47, {"Upgrade", true}},
-			{48, {"Alchemy", false}}, {49, {"Alchemy", true}},
-			{51, {"Start", false}}, {52, {"Create New Character", false}}, {53, {"Delete Character", false}},
-			{54, {"Change Password", false}}, {55, {"Log Out", false}},
-			{56, {"Start", true}}, {57, {"Create New Character", true}}, {58, {"Delete Character", true}},
-			{59, {"Change Password", true}}, {60, {"Log Out", true}},
-			{63, {"Master", false}}, {64, {"Master", true}}, {65, {"Magician", false}}, {66, {"Magician", true}},
-			{67, {"Warrior", false}}, {68, {"Warrior", true}},
-			{70, {"General", false}}, {71, {"General", true}}, {72, {"Graphics", false}}, {73, {"Graphics", true}},
-			{74, {"Audio", false}}, {75, {"System", false}}, {76, {"Audio", true}}, {77, {"System", true}},
+			{0, {"ui.button.ok", false}}, {1, {"ui.button.ok", true}}, {2, {"ui.button.no", false}}, {3, {"ui.button.no", true}},
+			{4, {"ui.button.quest", false}}, {5, {"ui.button.quest", true}}, {6, {"ui.button.continue", false}}, {7, {"ui.button.continue", true}},
+			{8, {"ui.button.log_out", false}}, {9, {"ui.button.log_out", true}}, {10, {"ui.button.level_set", false}}, {11, {"ui.button.level_set", true}},
+			{12, {"ui.button.i_agree", false}}, {13, {"ui.button.i_agree", true}}, {14, {"ui.button.disagree", false}}, {15, {"ui.button.disagree", true}},
+			{16, {"ui.button.cancel", false}}, {17, {"ui.button.cancel", true}}, {18, {"ui.button.yes", false}}, {19, {"ui.button.yes", true}},
+			{20, {"ui.button.change", false}}, {21, {"ui.button.change", true}}, {22, {"ui.button.connect", false}}, {23, {"ui.button.connect", true}},
+			{24, {"ui.button.create", false}}, {25, {"ui.button.create", true}}, {26, {"ui.button.clear", false}}, {27, {"ui.button.clear", true}},
+			{28, {"ui.button.reset", false}}, {29, {"ui.button.reset", true}}, {30, {"ui.button.purchase", false}}, {31, {"ui.button.purchase", true}},
+			{32, {"ui.button.accept", false}}, {33, {"ui.button.accept", true}}, {34, {"ui.button.reject", false}}, {35, {"ui.button.reject", true}},
+			{36, {"ui.button.restart", false}}, {37, {"ui.button.restart", true}}, {38, {"ui.button.sell", false}}, {39, {"ui.button.sell", true}},
+			{40, {"ui.button.decline", false}}, {41, {"ui.button.decline", true}}, {42, {"ui.button.repair", false}}, {43, {"ui.button.repair", true}},
+			{44, {"ui.button.party", false}}, {45, {"ui.button.party", true}}, {46, {"ui.button.upgrade", false}}, {47, {"ui.button.upgrade", true}},
+			{48, {"ui.button.alchemy", false}}, {49, {"ui.button.alchemy", true}},
+			{51, {"ui.button.start", false}}, {52, {"ui.button.create_new_character", false}}, {53, {"ui.button.delete_character", false}},
+			{54, {"ui.button.change_password", false}}, {55, {"ui.button.log_out", false}},
+			{56, {"ui.button.start", true}}, {57, {"ui.button.create_new_character", true}}, {58, {"ui.button.delete_character", true}},
+			{59, {"ui.button.change_password", true}}, {60, {"ui.button.log_out", true}},
+			{63, {"ui.button.master", false}}, {64, {"ui.button.master", true}}, {65, {"ui.button.magician", false}}, {66, {"ui.button.magician", true}},
+			{67, {"ui.button.warrior", false}}, {68, {"ui.button.warrior", true}},
+			{70, {"ui.button.general", false}}, {71, {"ui.button.general", true}}, {72, {"ui.button.graphics", false}}, {73, {"ui.button.graphics", true}},
+			{74, {"ui.button.audio", false}}, {75, {"ui.button.system", false}}, {76, {"ui.button.audio", true}}, {77, {"ui.button.system", true}},
 		};
 		std::array<baked_button, baked_frame_count> table{};
 		for (const entry& e : list)
@@ -1550,7 +1551,7 @@ namespace hb::client::baked_text
 
 	static const baked_button* baked_button_of(int frame)
 	{
-		if (frame < 0 || frame >= baked_frame_count || baked_buttons[frame].label.empty())
+		if (frame < 0 || frame >= baked_frame_count || baked_buttons[frame].label_key.empty())
 			return nullptr;
 		return &baked_buttons[frame];
 	}
@@ -1573,7 +1574,7 @@ namespace hb::client
 		const auto layout = hb::client::button_frame::rect_of(frame).width == hb::client::large_button.x ? hb::client::button_layout::wide
 			: hb::client::button_layout::small;
 		// Dialog transparency draws each kit layer at 0.25, so overlaps compound (accepted, HH-0062 review)
-		kit.button(kit.style_of(layout), baked->label, r, baked->hover, hb::client::dialog_alpha(is_trans));
+		kit.button(kit.style_of(layout), tr(baked->label_key), r, baked->hover, hb::client::dialog_alpha(is_trans));
 	}
 
 	void draw_new_dialog_box(CGame* game, char type, int sX, int sY, int frame, bool is_no_color_key, bool is_trans)

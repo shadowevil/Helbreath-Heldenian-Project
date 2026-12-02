@@ -651,3 +651,87 @@
 {"key": "ui.shop.weight", "enUS": "Weight"}
 {"key": "ui.skills.movement_prevents_use", "enUS": "You can't use a skill while you are moving."}
 {"key": "ui.skills.skill_active", "enUS": "You are already using other skill."}
+{"key": "chat.history.line", "enUS": "{name}: {text}"}
+{"key": "chat.notification.line", "enUS": "{name}:{text}"}
+{"key": "ui.button.accept", "enUS": "Accept"}
+{"key": "ui.button.alchemy", "enUS": "Alchemy"}
+{"key": "ui.button.audio", "enUS": "Audio"}
+{"key": "ui.button.cancel", "enUS": "Cancel"}
+{"key": "ui.button.change", "enUS": "Change"}
+{"key": "ui.button.change_password", "enUS": "Change Password"}
+{"key": "ui.button.clear", "enUS": "Clear"}
+{"key": "ui.button.connect", "enUS": "Connect"}
+{"key": "ui.button.continue", "enUS": "Continue"}
+{"key": "ui.button.create", "enUS": "Create"}
+{"key": "ui.button.create_new_character", "enUS": "Create New Character"}
+{"key": "ui.button.decline", "enUS": "Decline"}
+{"key": "ui.button.delete_character", "enUS": "Delete Character"}
+{"key": "ui.button.disagree", "enUS": "Disagree"}
+{"key": "ui.button.general", "enUS": "General"}
+{"key": "ui.button.graphics", "enUS": "Graphics"}
+{"key": "ui.button.i_agree", "enUS": "I Agree"}
+{"key": "ui.button.level_set", "enUS": "Level Set."}
+{"key": "ui.button.log_out", "enUS": "Log Out"}
+{"key": "ui.button.magician", "enUS": "Magician"}
+{"key": "ui.button.master", "enUS": "Master"}
+{"key": "ui.button.no", "enUS": "No"}
+{"key": "ui.button.ok", "enUS": "Ok"}
+{"key": "ui.button.party", "enUS": "Party"}
+{"key": "ui.button.purchase", "enUS": "Purchase"}
+{"key": "ui.button.quest", "enUS": "Quest"}
+{"key": "ui.button.reject", "enUS": "Reject"}
+{"key": "ui.button.repair", "enUS": "Repair"}
+{"key": "ui.button.reset", "enUS": "Reset"}
+{"key": "ui.button.restart", "enUS": "Restart"}
+{"key": "ui.button.sell", "enUS": "Sell"}
+{"key": "ui.button.start", "enUS": "Start"}
+{"key": "ui.button.system", "enUS": "System"}
+{"key": "ui.button.upgrade", "enUS": "Upgrade"}
+{"key": "ui.button.warrior", "enUS": "Warrior"}
+{"key": "ui.button.yes", "enUS": "Yes"}
+{"key": "ui.create_character.charisma", "enUS": "Charisma"}
+{"key": "ui.create_character.dexterity", "enUS": "Dexterity"}
+{"key": "ui.create_character.gender", "enUS": "Gender"}
+{"key": "ui.create_character.hair_color", "enUS": "Hair Color"}
+{"key": "ui.create_character.hair_style", "enUS": "Hair Style"}
+{"key": "ui.create_character.help.bad_name", "enUS": "Cannot use special characters \nin your character's name. Please\ntype another name."}
+{"key": "ui.create_character.help.cancel", "enUS": "Return to the main selecting menu."}
+{"key": "ui.create_character.help.charisma", "enUS": "Determine your character's initial\ncharisma assigned. If CHR is increased\nto a certain amount, you can form a\nguild. Cost of item purchase is reduced."}
+{"key": "ui.create_character.help.create", "enUS": "Create with the character\nwith the above settings.\n     \n     \n     "}
+{"key": "ui.create_character.help.dexterity", "enUS": "Determine your character's initial\ndexterity assigned. As DEX is\nincreased, evasion from physical hits\n(defense ratio) and hit probability increases."}
+{"key": "ui.create_character.help.gender", "enUS": "Select character's gender."}
+{"key": "ui.create_character.help.hair_color", "enUS": "Select character's hair color."}
+{"key": "ui.create_character.help.hair_style", "enUS": "Select character's hairstyle."}
+{"key": "ui.create_character.help.intelligence", "enUS": "Determine your character's initial\nintelligence assigned. As INT is\nincreased, more magic can be learned,\ncasting probability and maximum MP increases."}
+{"key": "ui.create_character.help.mage", "enUS": "Sets stats for a basic Mage"}
+{"key": "ui.create_character.help.magic", "enUS": "Determine your character's initial\nmagic assigned. As MAG is\nincreased, magical resistance increases\nas well as maximum MP and MP recovery."}
+{"key": "ui.create_character.help.master", "enUS": "Sets stats for a basic Priest"}
+{"key": "ui.create_character.help.name", "enUS": "Enter a character name."}
+{"key": "ui.create_character.help.no_name", "enUS": "Please enter a character name."}
+{"key": "ui.create_character.help.points_left", "enUS": "You need to select your character class."}
+{"key": "ui.create_character.help.skin_color", "enUS": "Select character's skin."}
+{"key": "ui.create_character.help.strength", "enUS": "Determine your character's initial\nstrength assigned. As STR is\nincreased, character's maximum\nHP and maximum stamina increases.\nYou can equip heavier weapons and shields."}
+{"key": "ui.create_character.help.underwear_color", "enUS": "Select the color of underwear."}
+{"key": "ui.create_character.help.vitality", "enUS": "Determine your character's initial\nvitality assigned. As VIT is\nincreased, the max. HP greatly\nincreases as the recovery amount.\nPhysical damage absorption slightly increases."}
+{"key": "ui.create_character.help.warrior", "enUS": "Sets stats for a basic Warrior"}
+{"key": "ui.create_character.hit_point", "enUS": "Hit Point"}
+{"key": "ui.create_character.intelligence", "enUS": "Intelligence"}
+{"key": "ui.create_character.magic", "enUS": "Magic"}
+{"key": "ui.create_character.mana_point", "enUS": "Mana Point"}
+{"key": "ui.create_character.name", "enUS": "Character Name"}
+{"key": "ui.create_character.points_left", "enUS": "Special stat points left: {points}"}
+{"key": "ui.create_character.skin_color", "enUS": "Skin Color"}
+{"key": "ui.create_character.stamina_point", "enUS": "Stamina Point"}
+{"key": "ui.create_character.strength", "enUS": "Strength"}
+{"key": "ui.create_character.underwear_color", "enUS": "Underwear Color"}
+{"key": "ui.create_character.vitality", "enUS": "Vitality"}
+{"key": "ui.select_character.help.change_password", "enUS": "Change the account password."}
+{"key": "ui.select_character.help.delete_character", "enUS": "Delete the selected character. Deleted\ncharacters cannot be recovered."}
+{"key": "ui.select_character.help.enter", "enUS": "Log in with the selected character.\nYou can log in by clicking the button\nor pressing the enter after selecting\ncharacter."}
+{"key": "ui.select_character.help.exit", "enUS": "Back to the main menu."}
+{"key": "ui.select_character.help.full", "enUS": "You can start game by clicking START\nbutton. If you want to delete a chara-\ncter, press the DELETE CHARACTER button\nafter you select a character."}
+{"key": "ui.select_character.help.new_character", "enUS": "Make a new character."}
+{"key": "ui.select_character.help.no_characters", "enUS": "There is no character in this account.\nEach account can have 4 character at\nmost. You can make a new character by\nclicking the NEW CHARACTER button or\nthe left blank slot."}
+{"key": "ui.select_character.help.some_characters", "enUS": "You can start game by clicking START\nbutton, and make a new character.\nIf you want to delete a character,\npress the DELETE CHARACTER button\nafter you select a character which\nyou want to delete."}
+{"key": "ui.select_character.last_logout", "enUS": "Last Logout : {year}/{month}/{day}  {hour} : {minute}"}
+{"key": "ui.select_character.server_label", "enUS": "Test Server"}

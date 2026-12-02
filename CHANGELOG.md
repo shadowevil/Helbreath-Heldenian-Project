@@ -813,3 +813,5 @@ Bank instructions and shared dialog titles now use the client localization catal
 Server notices now send cached localization keys with named text and numeric values. Notices wait for the client catalog to finish loading, and counted messages use the appropriate plural form.
 
 Moved fixed text across game dialogs, tooltips and client notices into the localization catalog while preserving the existing wording and layout.
+
+Localized character selection and creation help, shared button captions, and chat history and notification formatting.

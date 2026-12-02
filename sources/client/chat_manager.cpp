@@ -6,6 +6,7 @@
 #include "event_list_manager.h"
 #include "floating_text_manager.h"
 #include "game.h"
+#include "localization.h"
 #include "net_link.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
@@ -163,7 +164,7 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", temp);
 	});
 #endif
-	std::string message = std::format("{}: {}", name, temp);
+	std::string message = tr("chat.history.line", {{"name", name}, {"text", temp}});
 	game->m_Renderer->begin_text_batch();
 	is_done = false;
 	short check_byte = 0;
@@ -212,7 +213,7 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 	int chat_slot = game->get_floating_text().add_chat_text(chat_line, current_time, object_id, game->m_map_data.get(), -10, -10);
 	if (chat_slot != 0 || msg_type == 20 || msg_type == 10) {
 		if ((msg_type != 0) && (game->get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {
-			head_msg = std::format("{}:{}", name, chat_line);
+			head_msg = tr("chat.notification.line", {{"name", name}, {"text", chat_line}});
 			if (msg_type == 10) {
 				event_list_manager::get().add_event_top(head_msg.c_str(), msg_type);
 			}

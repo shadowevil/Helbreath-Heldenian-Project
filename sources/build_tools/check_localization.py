@@ -30,10 +30,14 @@ KEY_TABLES = {
     Path("sources/client/dialog_text_content.cpp"): (
         "crusade_dialog_keys", "help_dialog_keys", "game_message_keys",
     ),
+    Path("sources/client/screen_create_new_character.cpp"): (
+        "row_label_keys", "vital_label_keys", "row_help_keys",
+    ),
     Path("sources/client/screen_login.cpp"): ("labels", "help_key"),
     Path("sources/client/screen_main_menu.cpp"): ("items",),
     Path("sources/server/notify_sender.cpp"): ("npc_talk_keys",),
 }
+BAKED_BUTTONS = Path("sources/client/panel_kit.cpp")
 LOGIN_RESULTS = Path("sources/client/overlay_log_res_msg.cpp")
 EVENT_COMMAND = Path("sources/server/game_cmd_event.cpp")
 # Name, number of fields, zero-based key field, and owning catalog.
@@ -253,6 +257,54 @@ def direct_lookups(path, tokens, values):
             yield catalog, tokens[argument], key, suffixes
 
 
+def baked_button_lookups(tokens, values):
+    namespace = ["namespace", "hb", "::", "client", "::", "baked_text", "{"]
+    declaration = ["baked_buttons", "=", "[", "]", "{"]
+    initializer = ["constexpr", "entry", "list", "[", "]", "=", "{"]
+    for index, value in enumerate(values):
+        if value == "namespace" and values[index:index + len(namespace)] == namespace:
+            namespace_start = index + len(namespace) - 1
+            break
+    else:
+        raise ValueError("could not find the baked text namespace")
+
+    namespace_end = group_end(values, namespace_start, "{", "}")
+    for index in range(namespace_start + 1, namespace_end):
+        if values[index:index + len(declaration)] == declaration:
+            table_start = index + len(declaration) - 1
+            break
+    else:
+        raise ValueError("could not find the baked_buttons declaration")
+
+    table_end = group_end(values, table_start, "{", "}")
+    for index in range(table_start + 1, table_end):
+        if values[index:index + len(initializer)] == initializer:
+            rows, _ = group_arguments(values, index + len(initializer) - 1)
+            break
+    else:
+        raise ValueError("could not find the baked_buttons entry list")
+
+    for start, end in rows:
+        if start == end:  # Trailing comma.
+            continue
+        if values[start] != "{":
+            raise ValueError("expected a braced baked_buttons row")
+        fields, closing = group_arguments(values, start)
+        if closing != end - 1 or len(fields) != 2:
+            raise ValueError("expected a frame and button in each baked_buttons row")
+        button_start, button_end = fields[1]
+        if button_start == button_end or values[button_start] != "{":
+            raise ValueError("expected a braced baked_buttons button")
+        button_fields, closing = group_arguments(values, button_start)
+        if closing != button_end - 1 or len(button_fields) != 2:
+            raise ValueError("expected a label key and hover state in each baked_buttons button")
+        key_start, key_end = button_fields[0]
+        key = literal_argument(tokens, values, key_start, key_end)
+        if key is None:
+            raise ValueError("expected a literal label key in each baked_buttons button")
+        yield CLIENT_CATALOG, tokens[key_start], key, ("",)
+
+
 def named_lookups(path, tokens, values):
     for name in KEY_TABLES.get(path, ()):
         for index, value in enumerate(values):
@@ -269,6 +321,9 @@ def named_lookups(path, tokens, values):
             key = string_value(token)
             if key is not None:
                 yield catalog, token, key, ("",)
+
+    if path == BAKED_BUTTONS:
+        yield from baked_button_lookups(tokens, values)
 
     if path == LOGIN_RESULTS:
         for name, suffixes in (("message_key", (".body", ".title")), ("reason_key", ("",))):
@@ -477,7 +532,8 @@ def source_checks(catalogs, errors):
             # Some older source comments contain Windows-1252 bytes. Keep them
             # opaque to the scanner, while requiring UTF-8 in both catalogs.
             source = filename.read_text(encoding="utf-8", errors="surrogateescape")
-            has_lookups = LOOKUP_NAMES.search(source) or path in KEY_TABLES or path in KEY_ARRAY_ROWS or path == LOGIN_RESULTS
+            has_lookups = (LOOKUP_NAMES.search(source) or path in KEY_TABLES or path in KEY_ARRAY_ROWS
+                           or path in (LOGIN_RESULTS, BAKED_BUTTONS))
             has_sinks = path.parts[1] in ("client", "server") and SINK_NAMES.search(source)
             if not has_lookups and not has_sinks:
                 continue
