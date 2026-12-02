@@ -46,7 +46,30 @@ struct world_object
 	std::uint16_t low_detail = 0;
 };
 
-/// <summary>The world picture tables, filled once by load_world_sprites and read by the map loader and the draw code.</summary>
+/// <summary>One world sheet to load into m_tile_spr: its slot, archive entry and whether it is drawn with the alpha effect.</summary>
+struct world_sheet
+{
+	std::uint16_t slot = 0;
+	std::string entry;
+	bool alpha_effect = true;
+};
+
+/// <summary>tiles.json, rooms.json and objects.json parsed: the lookup tables and the sheets they name. Plain data, made off
+/// the main thread by world_art::parse and installed on it by world_art::install.</summary>
+struct world_tables
+{
+	/// <summary>[map sheet][map frame]; slot no_slot where unmapped.</summary>
+	std::vector<std::vector<ground_ref>> ground;
+	/// <summary>[map sheet][map frame]; 0 where unmapped.</summary>
+	std::vector<std::vector<std::uint16_t>> object_ids;
+	std::vector<world_object> objects;
+	std::vector<std::string> object_sheets;
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> holiday_swaps;
+	/// <summary>Every sheet for m_tile_spr: the tile sheets, the rooms (and their holiday variants), the object sheets.</summary>
+	std::vector<world_sheet> sheets;
+};
+
+/// <summary>The world picture tables, installed once by the loading screen and read by the map loader and the draw code.</summary>
 class world_art
 {
 public:
@@ -57,9 +80,12 @@ public:
 
 	static world_art& get();
 
-	/// <summary>Reads tiles.json, rooms.json and objects.json and loads every world sheet into game.m_tile_spr. False, with an
-	/// error logged, when a config is missing or malformed.</summary>
-	bool load(CGame& game);
+	/// <summary>Reads tiles.json, rooms.json and objects.json into out. False, with an error logged, when a config is missing or
+	/// malformed. Touches no game state: safe on the loading worker.</summary>
+	static bool parse(world_tables& out);
+
+	/// <summary>Makes these tables the world's (a copy) and loads their sheets into game.m_tile_spr. Main thread.</summary>
+	void install(CGame& game, const world_tables& tables);
 
 	/// <summary>The ground picture of a map file's tile pair; slot no_slot when it has none.</summary>
 	ground_ref ground(int map_sheet, int map_frame) const;
@@ -71,31 +97,17 @@ public:
 	const world_object* object(std::uint16_t id) const;
 
 	/// <summary>Every object, in id order (id = index + 1).</summary>
-	const std::vector<world_object>& objects() const { return m_objects; }
+	const std::vector<world_object>& objects() const { return m_tables.objects; }
 
 	/// <summary>The object sheets' entry paths, in objects.json order.</summary>
-	const std::vector<std::string>& object_sheets() const { return m_object_sheets; }
+	const std::vector<std::string>& object_sheets() const { return m_tables.object_sheets; }
 
 	/// <summary>The (room slot, holiday slot) pairs update_holiday_tiles swaps.</summary>
-	const std::vector<std::pair<std::uint16_t, std::uint16_t>>& holiday_swaps() const { return m_holiday_swaps; }
+	const std::vector<std::pair<std::uint16_t, std::uint16_t>>& holiday_swaps() const { return m_tables.holiday_swaps; }
 
 private:
-	bool load_tiles(CGame& game, std::uint16_t& next_slot);
-	bool load_rooms(CGame& game, std::uint16_t& next_slot);
-	bool load_objects(CGame& game, std::uint16_t& next_slot);
-	void set_ground(int map_sheet, int map_frame, ground_ref ref);
-
-	/// <summary>[map sheet][map frame]; slot no_slot where unmapped.</summary>
-	std::vector<std::vector<ground_ref>> m_ground;
-	/// <summary>[map sheet][map frame]; 0 where unmapped.</summary>
-	std::vector<std::vector<std::uint16_t>> m_object_ids;
-	std::vector<world_object> m_objects;
-	std::vector<std::string> m_object_sheets;
-	std::vector<std::pair<std::uint16_t, std::uint16_t>> m_holiday_swaps;
+	world_tables m_tables;
 };
-
-/// <summary>Loads the map's tiles, rooms and objects (world_art::load). Replaces the tiles/ and objects/ loads of the loading screen.</summary>
-bool load_world_sprites(CGame& game);
 
 /// <summary>Loads the fish, mineral and flag sheets (world/dynamic_objects) into m_sprite[ItemDynamicPivotPoint + 0..2].</summary>
 void load_dynamic_object_sprites(CGame& game);

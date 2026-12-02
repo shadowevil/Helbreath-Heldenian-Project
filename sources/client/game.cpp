@@ -61,6 +61,7 @@
 
 // Screen system
 #include "game_screen.h"
+#include "screen_loading.h"
 #include "screen_on_game.h"
 #include "screen_splash.h"
 #include "input.h"
@@ -299,6 +300,10 @@ void CGame::on_run()
 /// <remarks>The manager singletons outlive CGame (static storage), so their destructors run too late and they are shut down here. The sprite collections hold SFML textures that reference the RenderWindow and the factory holds a renderer pointer, so both go before the renderer; the renderer goes before Window::destroy() runs in application::run(), as destroying it after the window crashes on close. The remaining members are released by the destructor.</remarks>
 void CGame::on_uninitialize()
 {
+	// A quit during the loading screen: its worker reads the asset library and fills results the teardown below frees, so
+	// it stops first (change_game_mode does not leave the screen at once)
+	if (Screen_Loading* loading = get_active_screen_as<Screen_Loading>())
+		loading->stop_loading();
 #ifdef DEF_CLAUDE_TESTING
 	m_agent_bridge.reset(); // closes the listener before the game it reads is torn down
 	hb::logger::set_observer(nullptr, nullptr); // the journal and the logger outlive CGame: stop observing before teardown

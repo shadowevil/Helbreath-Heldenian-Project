@@ -88,17 +88,17 @@ world_art& world_art::get()
 	return instance;
 }
 
-void world_art::set_ground(int map_sheet, int map_frame, ground_ref ref)
+static void set_ground(world_tables& tables, int map_sheet, int map_frame, ground_ref ref)
 {
-	if (static_cast<std::size_t>(map_sheet) >= m_ground.size())
-		m_ground.resize(map_sheet + 1);
-	std::vector<ground_ref>& frames = m_ground[map_sheet];
+	if (static_cast<std::size_t>(map_sheet) >= tables.ground.size())
+		tables.ground.resize(map_sheet + 1);
+	std::vector<ground_ref>& frames = tables.ground[map_sheet];
 	if (static_cast<std::size_t>(map_frame) >= frames.size())
-		frames.resize(map_frame + 1, ground_ref{no_slot, 0});
+		frames.resize(map_frame + 1, ground_ref{world_art::no_slot, 0});
 	frames[map_frame] = ref;
 }
 
-bool world_art::load_tiles(CGame& game, std::uint16_t& next_slot)
+static bool parse_tiles(world_tables& tables, std::uint16_t& next_slot)
 {
 	const nlohmann::json root = read_config("tiles.json");
 	if (root.is_discarded())
@@ -118,7 +118,7 @@ bool world_art::load_tiles(CGame& game, std::uint16_t& next_slot)
 			hb::logger::error("World art: tiles.json sheets holds a non-string");
 			return false;
 		}
-		game.m_tile_spr.set(next_slot++, make_whole_sheet_sprite(sheet.get<std::string>(), true));
+		tables.sheets.push_back(world_sheet{next_slot++, sheet.get<std::string>(), true});
 	}
 	const int sheet_count = static_cast<int>(sheets.size());
 	for (const auto& [key, runs] : ids.items())
@@ -131,7 +131,7 @@ bool world_art::load_tiles(CGame& game, std::uint16_t& next_slot)
 				const int tile = first_tile + i;
 				if (tile / tiles_per_sheet >= sheet_count)
 					continue;
-				set_ground(map_sheet, first + i, ground_ref{static_cast<std::uint16_t>(first_slot + tile / tiles_per_sheet),
+				set_ground(tables, map_sheet, first + i, ground_ref{static_cast<std::uint16_t>(first_slot + tile / tiles_per_sheet),
 					static_cast<std::uint16_t>(tile % tiles_per_sheet)});
 			}
 		});
@@ -144,7 +144,7 @@ bool world_art::load_tiles(CGame& game, std::uint16_t& next_slot)
 	return true;
 }
 
-bool world_art::load_rooms(CGame& game, std::uint16_t& next_slot)
+static bool parse_rooms(world_tables& tables, std::uint16_t& next_slot)
 {
 	const nlohmann::json root = read_config("rooms.json");
 	if (root.is_discarded())
@@ -172,7 +172,7 @@ bool world_art::load_rooms(CGame& game, std::uint16_t& next_slot)
 			const bool ok = map_sheet >= 0 && for_each_run(runs, [&](int first, int count, int first_frame)
 			{
 				for (int i = 0; i < count; i++)
-					set_ground(map_sheet, first + i, ground_ref{slot, static_cast<std::uint16_t>(first_frame + i)});
+					set_ground(tables, map_sheet, first + i, ground_ref{slot, static_cast<std::uint16_t>(first_frame + i)});
 			});
 			if (!ok)
 			{
@@ -181,19 +181,19 @@ bool world_art::load_rooms(CGame& game, std::uint16_t& next_slot)
 			}
 		}
 		const bool alpha_effect = !interior;
-		game.m_tile_spr.set(slot, make_whole_sheet_sprite("world/rooms/" + name + ".png", alpha_effect));
+		tables.sheets.push_back(world_sheet{slot, "world/rooms/" + name + ".png", alpha_effect});
 		const nlohmann::json& variants = room.value("variants", nlohmann::json::object());
 		if (variants.is_object() && variants.contains("holiday") && variants["holiday"].is_string())
 		{
-			const std::uint16_t holiday_slot = static_cast<std::uint16_t>(slot + holiday_slot_offset);
-			game.m_tile_spr.set(holiday_slot, make_whole_sheet_sprite(variants["holiday"].get<std::string>(), alpha_effect));
-			m_holiday_swaps.emplace_back(slot, holiday_slot);
+			const std::uint16_t holiday_slot = static_cast<std::uint16_t>(slot + world_art::holiday_slot_offset);
+			tables.sheets.push_back(world_sheet{holiday_slot, variants["holiday"].get<std::string>(), alpha_effect});
+			tables.holiday_swaps.emplace_back(slot, holiday_slot);
 		}
 	}
 	return true;
 }
 
-bool world_art::load_objects(CGame& game, std::uint16_t& next_slot)
+static bool parse_objects(world_tables& tables, std::uint16_t& next_slot)
 {
 	const nlohmann::json root = read_config("objects.json");
 	if (root.is_discarded())
@@ -213,8 +213,8 @@ bool world_art::load_objects(CGame& game, std::uint16_t& next_slot)
 			hb::logger::error("World art: objects.json sheets holds a non-string");
 			return false;
 		}
-		m_object_sheets.push_back(sheet.get<std::string>());
-		game.m_tile_spr.set(next_slot++, make_whole_sheet_sprite(m_object_sheets.back(), true));
+		tables.object_sheets.push_back(sheet.get<std::string>());
+		tables.sheets.push_back(world_sheet{next_slot++, tables.object_sheets.back(), true});
 	}
 
 	std::map<std::string, std::uint16_t, std::less<>> id_of_name;
@@ -237,7 +237,7 @@ bool world_art::load_objects(CGame& game, std::uint16_t& next_slot)
 			hb::logger::error("World art: objects.json object {} has a bad map pair", name);
 			return false;
 		}
-		if (m_objects.size() >= std::numeric_limits<std::uint16_t>::max())
+		if (tables.objects.size() >= std::numeric_limits<std::uint16_t>::max())
 		{
 			hb::logger::error("World art: objects.json has too many objects");
 			return false;
@@ -253,78 +253,75 @@ bool world_art::load_objects(CGame& game, std::uint16_t& next_slot)
 		object.min_detail = static_cast<std::uint8_t>(std::clamp(entry.value("min_detail", 0), 0, 255));
 		object.is_tree = entry.value("kind", std::string()) == "tree";
 		object.fade_over_player = entry.value("fade_over_player", false);
-		m_objects.push_back(std::move(object));
+		tables.objects.push_back(std::move(object));
 		low_detail_names.push_back(entry.value("low_detail", std::string()));
 
-		const std::uint16_t id = static_cast<std::uint16_t>(m_objects.size());
+		const std::uint16_t id = static_cast<std::uint16_t>(tables.objects.size());
 		id_of_name.emplace(name, id);
-		if (static_cast<std::size_t>(map_sheet) >= m_object_ids.size())
-			m_object_ids.resize(map_sheet + 1);
-		std::vector<std::uint16_t>& frames = m_object_ids[map_sheet];
+		if (static_cast<std::size_t>(map_sheet) >= tables.object_ids.size())
+			tables.object_ids.resize(map_sheet + 1);
+		std::vector<std::uint16_t>& frames = tables.object_ids[map_sheet];
 		if (static_cast<std::size_t>(map_frame) >= frames.size())
 			frames.resize(map_frame + 1, 0);
 		frames[map_frame] = id;
 	}
 
-	for (std::size_t i = 0; i < m_objects.size(); i++)
+	for (std::size_t i = 0; i < tables.objects.size(); i++)
 	{
 		if (low_detail_names[i].empty())
 			continue;
 		const auto found = id_of_name.find(low_detail_names[i]);
 		if (found == id_of_name.end())
 		{
-			hb::logger::warn("World art: object {} names an unknown low_detail object {}", m_objects[i].name, low_detail_names[i]);
+			hb::logger::warn("World art: object {} names an unknown low_detail object {}", tables.objects[i].name, low_detail_names[i]);
 			continue;
 		}
-		m_objects[i].low_detail = found->second;
+		tables.objects[i].low_detail = found->second;
 	}
 	return true;
 }
 
-bool world_art::load(CGame& game)
+bool world_art::parse(world_tables& out)
 {
-	m_ground.clear();
-	m_object_ids.clear();
-	m_objects.clear();
-	m_object_sheets.clear();
-	m_holiday_swaps.clear();
-
+	out = world_tables{};
 	std::uint16_t next_slot = 0;
-	if (!load_tiles(game, next_slot) || !load_rooms(game, next_slot) || !load_objects(game, next_slot))
+	if (!parse_tiles(out, next_slot) || !parse_rooms(out, next_slot) || !parse_objects(out, next_slot))
 		return false;
 	if (next_slot > holiday_slot_offset)
 	{
 		hb::logger::error("World art: {} sheets reach the holiday slots at {}", next_slot, holiday_slot_offset);
 		return false;
 	}
-	hb::logger::log("World art: {} sheets, {} objects, {} holiday rooms", next_slot, m_objects.size(), m_holiday_swaps.size());
+	hb::logger::log("World art: {} sheets, {} objects, {} holiday rooms", next_slot, out.objects.size(), out.holiday_swaps.size());
 	return true;
+}
+
+void world_art::install(CGame& game, const world_tables& tables)
+{
+	m_tables = tables;
+	for (const world_sheet& sheet : m_tables.sheets)
+		game.m_tile_spr.set(sheet.slot, make_whole_sheet_sprite(sheet.entry, sheet.alpha_effect));
 }
 
 ground_ref world_art::ground(int map_sheet, int map_frame) const
 {
-	if (map_sheet < 0 || map_frame < 0 || static_cast<std::size_t>(map_sheet) >= m_ground.size())
+	if (map_sheet < 0 || map_frame < 0 || static_cast<std::size_t>(map_sheet) >= m_tables.ground.size())
 		return ground_ref{no_slot, 0};
-	const std::vector<ground_ref>& frames = m_ground[map_sheet];
+	const std::vector<ground_ref>& frames = m_tables.ground[map_sheet];
 	return static_cast<std::size_t>(map_frame) < frames.size() ? frames[map_frame] : ground_ref{no_slot, 0};
 }
 
 std::uint16_t world_art::object_id(int map_sheet, int map_frame) const
 {
-	if (map_sheet <= 0 || map_frame < 0 || static_cast<std::size_t>(map_sheet) >= m_object_ids.size())
+	if (map_sheet <= 0 || map_frame < 0 || static_cast<std::size_t>(map_sheet) >= m_tables.object_ids.size())
 		return 0;
-	const std::vector<std::uint16_t>& frames = m_object_ids[map_sheet];
+	const std::vector<std::uint16_t>& frames = m_tables.object_ids[map_sheet];
 	return static_cast<std::size_t>(map_frame) < frames.size() ? frames[map_frame] : 0;
 }
 
 const world_object* world_art::object(std::uint16_t id) const
 {
-	return id > 0 && id <= m_objects.size() ? &m_objects[id - 1] : nullptr;
-}
-
-bool load_world_sprites(CGame& game)
-{
-	return world_art::get().load(game);
+	return id > 0 && id <= m_tables.objects.size() ? &m_tables.objects[id - 1] : nullptr;
 }
 
 void load_dynamic_object_sprites(CGame& game)

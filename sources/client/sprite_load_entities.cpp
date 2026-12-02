@@ -103,6 +103,11 @@ static const std::vector<entity_def>& entity_defs()
 	return entities;
 }
 
+void parse_entity_config()
+{
+	entity_defs();
+}
+
 static const entity_def* find_entity(std::string_view name)
 {
 	for (const entity_def& entity : entity_defs())

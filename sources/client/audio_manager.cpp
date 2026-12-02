@@ -1,6 +1,7 @@
 #include "audio_manager.h"
 #include "asset_library.h"
 #include "json.hpp"
+#include "load_timing.h"
 #include "log.h"
 #include "resolution_config.h"
 #include "game.h"
@@ -68,11 +69,10 @@ bool audio_manager::initialize()
 	return true;
 }
 
-bool audio_manager::decode_memory(std::span<const std::uint8_t> bytes, decoded_sound& out)
+bool audio_manager::decode_memory(std::span<const std::uint8_t> bytes, std::uint32_t sample_rate, decoded_sound& out)
 {
 	// Decode to f32 at the engine's sample rate so playback doesn't need resampling
-	ma_uint32 engineSampleRate = ma_engine_get_sample_rate(&m_engine);
-	ma_decoder_config decoderConfig = ma_decoder_config_init(ma_format_f32, 0, engineSampleRate);
+	ma_decoder_config decoderConfig = ma_decoder_config_init(ma_format_f32, 0, sample_rate);
 	ma_decoder decoder;
 
 	ma_result result = ma_decoder_init_memory(bytes.data(), bytes.size(), &decoderConfig, &decoder);
@@ -122,11 +122,8 @@ void audio_manager::free_decoded_sound(decoded_sound& sound)
 	sound.loaded = false;
 }
 
-void audio_manager::load_sounds()
+decoded_sound_batch audio_manager::decode_sound_table(std::uint32_t sample_rate, const std::stop_token& stop)
 {
-	if (!m_sound_available)
-		return;
-
 	constexpr std::string_view table_path = "general/config/sounds.json";
 	const auto& assets = hb::client::asset_library::get();
 
@@ -143,17 +140,20 @@ void audio_manager::load_sounds()
 	struct sound_kind
 	{
 		std::string_view name;
-		decoded_sound* slots;
+		sound_type type;
 		int count;
 	};
-	const std::array<sound_kind, 3> kinds{{
-		{ "character", m_character_sounds.data(), AUDIO_MAX_CHARACTER_SOUNDS },
-		{ "monster", m_monster_sounds.data(), AUDIO_MAX_MONSTER_SOUNDS },
-		{ "effect", m_effect_sounds.data(), AUDIO_MAX_EFFECT_SOUNDS },
+	constexpr std::array<sound_kind, 3> kinds{{
+		{ "character", sound_type::character, AUDIO_MAX_CHARACTER_SOUNDS },
+		{ "monster", sound_type::monster, AUDIO_MAX_MONSTER_SOUNDS },
+		{ "effect", sound_type::effect, AUDIO_MAX_EFFECT_SOUNDS },
 	}};
 
 	if (!table.is_object())
 		throw std::runtime_error(std::format("malformed {}: not an object", table_path));
+	decoded_sound_batch batch;
+	hb::client::load_stopwatch read_time;
+	hb::client::load_stopwatch decode_time;
 	for (const auto& [kind_name, entries] : table.items())
 	{
 		const auto kind = std::ranges::find(kinds, kind_name, &sound_kind::name);
@@ -164,6 +164,8 @@ void audio_manager::load_sounds()
 
 		for (const auto& [id_text, name] : entries.items())
 		{
+			if (stop.stop_requested())
+				return batch;
 			int id = 0;
 			const auto parsed = std::from_chars(id_text.data(), id_text.data() + id_text.size(), id);
 			if (parsed.ec != std::errc() || parsed.ptr != id_text.data() + id_text.size() || id < 1 || id >= kind->count)
@@ -172,11 +174,42 @@ void audio_manager::load_sounds()
 				throw std::runtime_error(std::format("malformed {}: {} {} is not a name", table_path, kind_name, id_text));
 
 			const std::string entry = "general/sounds/" + name.get<std::string>() + ".wav";
+			read_time.start();
 			const std::vector<std::uint8_t> bytes = assets.read(entry);
-			if (!decode_memory(bytes, kind->slots[id]))
+			read_time.stop();
+			decode_time.start();
+			decoded_sound_batch::entry decoded{ kind->type, id, {}, nullptr };
+			if (!decode_memory(bytes, sample_rate, decoded.sound))
 				throw std::runtime_error(std::format("sound not decoded: {}", entry));
+			decoded.data.reset(decoded.sound.data);
+			decoded.sound.data = nullptr;
+			decode_time.stop();
+			batch.entries.push_back(std::move(decoded));
 		}
 	}
+	batch.read_ms = read_time.ms();
+	batch.decode_ms = decode_time.ms();
+	return batch;
+}
+
+void audio_manager::adopt_sounds(decoded_sound_batch&& batch)
+{
+	for (decoded_sound_batch::entry& held : batch.entries)
+	{
+		decoded_sound* slot = sound_slot(held.type, held.index);
+		if (slot == nullptr)
+			continue;
+		free_decoded_sound(*slot);
+		*slot = held.sound;
+		slot->data = held.data.release();
+	}
+	hb::logger::log("Sounds: {} decoded (read {:.0f} ms, decode {:.0f} ms)", batch.entries.size(), batch.read_ms, batch.decode_ms);
+	batch.entries.clear();
+}
+
+std::uint32_t audio_manager::sample_rate()
+{
+	return m_sound_available ? ma_engine_get_sample_rate(&m_engine) : 0;
 }
 
 void audio_manager::shutdown()
@@ -261,24 +294,30 @@ float audio_manager::volume_to_float(int volume) const
 	return volume / 100.0f;
 }
 
-decoded_sound* audio_manager::get_decoded_sound(sound_type type, int index)
+decoded_sound* audio_manager::sound_slot(sound_type type, int index)
 {
 	switch (type)
 	{
 	case sound_type::character:
-		if (index >= 0 && index < AUDIO_MAX_CHARACTER_SOUNDS && m_character_sounds[index].loaded)
+		if (index >= 0 && index < AUDIO_MAX_CHARACTER_SOUNDS)
 			return &m_character_sounds[index];
 		break;
 	case sound_type::monster:
-		if (index >= 0 && index < AUDIO_MAX_MONSTER_SOUNDS && m_monster_sounds[index].loaded)
+		if (index >= 0 && index < AUDIO_MAX_MONSTER_SOUNDS)
 			return &m_monster_sounds[index];
 		break;
 	case sound_type::effect:
-		if (index >= 0 && index < AUDIO_MAX_EFFECT_SOUNDS && m_effect_sounds[index].loaded)
+		if (index >= 0 && index < AUDIO_MAX_EFFECT_SOUNDS)
 			return &m_effect_sounds[index];
 		break;
 	}
 	return nullptr;
+}
+
+decoded_sound* audio_manager::get_decoded_sound(sound_type type, int index)
+{
+	decoded_sound* slot = sound_slot(type, index);
+	return slot != nullptr && slot->loaded ? slot : nullptr;
 }
 
 ma_sound_group* audio_manager::get_group_for_sound(sound_type type, int index)

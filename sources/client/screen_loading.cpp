@@ -1,7 +1,6 @@
 // screen_loading.cpp: Loading Screen Implementation
-// Handles progressive loading of all game resources including sprites,
-// tiles, effects, and sounds. Loading is split across multiple frames
-// to allow progress updates.
+// Loads every sprite, tile, effect and sound through a fixed step table: the CPU half of a step on the loading worker, its
+// main-thread half a few milliseconds per frame, so the progress bar keeps moving (HH-0620).
 
 #include "screen_loading.h"
 #include "front_end_backdrop.h"
@@ -10,343 +9,415 @@
 #include "game_mode_manager.h"
 #include "game_fonts.h"
 #include "global_def.h"
-#include "audio_manager.h"
 #include "weather_manager.h"
 #include "item_sprite_metadata.h"
 #include "sprite_load_entities.h"
 #include "sprite_load_items.h"
 #include "sprite_load_interface.h"
 #include "effect_sprites.h"
-#include "world_art.h"
-#include "object_shadows.h"
+#include "load_timing.h"
+#include "loading_worker.h"
 #include "renderer_factory.h"
 #include "log.h"
 #include "text_renderer.h"
 #include <algorithm>
+#include <array>
 #include <exception>
+#include <format>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 constexpr std::string_view loading_label = "Loading Data ...";
 constexpr int label_pad = 2;  // transparent texture pixels around the baked label's ink
+/// <summary>Main-thread time per frame for the steps' main halves; a step that starts inside it may run past it.</summary>
+constexpr std::chrono::milliseconds apply_budget{6};
 
 Screen_Loading::Screen_Loading(CGame* game)
-    : IGameScreen(game)
+	: IGameScreen(game)
 {
+}
+
+Screen_Loading::~Screen_Loading()
+{
+	stop_loading();
+}
+
+std::span<const Screen_Loading::load_step> Screen_Loading::steps()
+{
+	// Weights are the progress bar's share of each step. The worker runs the prepare halves in this order, ahead of the main
+	// thread: the main-only sprite steps between them never wait for it
+	static constexpr std::array<load_step, 18> table{{
+		{"interface", 2, nullptr, &Screen_Loading::apply_interface},
+		{"pixel fonts", 2, nullptr, &Screen_Loading::apply_pixel_fonts},
+		{"world", 4, &Screen_Loading::prepare_world, &Screen_Loading::apply_world},
+		{"items", 4, nullptr, &Screen_Loading::apply_items},
+		{"male bodies", 4, &Screen_Loading::prepare_entities, &Screen_Loading::apply_male_bodies},
+		{"female bodies", 4, nullptr, &Screen_Loading::apply_female_bodies},
+		{"monsters 10-25", 4, nullptr, &Screen_Loading::apply_npcs<10, 25>},
+		// Type 35, the energy sphere, is an ordinary entity (entities/crusade/energy_sphere)
+		{"monsters 26-35", 4, nullptr, &Screen_Loading::apply_npcs<26, 35>},
+		{"monsters 36-47", 4, nullptr, &Screen_Loading::apply_npcs<36, 47>},
+		{"monsters 48-58", 4, nullptr, &Screen_Loading::apply_npcs<48, 58>},
+		{"monsters 59-75", 4, nullptr, &Screen_Loading::apply_npcs<59, 75>},
+		{"monsters 76-89", 4, nullptr, &Screen_Loading::apply_npcs<76, 89>},
+		{"male cosmetics", 4, nullptr, &Screen_Loading::apply_cosmetics<false>},
+		{"female cosmetics", 4, nullptr, &Screen_Loading::apply_cosmetics<true>},
+		{"equipment", 44, nullptr, &Screen_Loading::apply_equipment},
+		{"shadows", 4, &Screen_Loading::prepare_shadows, &Screen_Loading::apply_shadows},
+		{"sounds", 2, &Screen_Loading::prepare_sounds, &Screen_Loading::apply_sounds},
+		{"effects", 2, nullptr, &Screen_Loading::apply_effects},
+	}};
+	return table;
 }
 
 void Screen_Loading::on_initialize()
 {
-    m_iLoadingStage = 0;
+	// Load the loading screen art first so it can render immediately
+	m_screen.load(*m_game->m_Renderer, "loading_screen");
 
-    // Load the loading screen art first so it can render immediately
-    m_screen.load(*m_game->m_Renderer, "loading_screen");
+	// The label in Liberation Serif (Times New Roman metrics), rasterised once in art pixels: size 35
+	// matches the art's old baked label (229 px wide); white and gold are that label's two colours
+	constexpr int label_pixel_size = 35;
+	constexpr hb::shared::render::Color label_white{182, 177, 173};
+	constexpr hb::shared::render::Color label_gold{246, 205, 10};
+	if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
+	{
+		const hb::shared::text::text_run run{text->load_face("general/fonts/liberation_serif_regular.ttf"), label_pixel_size};
+		if (run.face > 0)
+		{
+			m_label_white.reset(text->bake_run(loading_label, run, label_white, label_pad));
+			m_label_gold.reset(text->bake_run(loading_label, run, label_gold, label_pad));
+		}
+	}
+	if (!m_label_white || !m_label_gold)
+		hb::logger::error("Loading screen label not rendered (general/fonts/liberation_serif_regular.ttf)");
 
-    // The label in Liberation Serif (Times New Roman metrics), rasterised once in art pixels: size 35
-    // matches the art's old baked label (229 px wide); white and gold are that label's two colours
-    constexpr int label_pixel_size = 35;
-    constexpr hb::shared::render::Color label_white{182, 177, 173};
-    constexpr hb::shared::render::Color label_gold{246, 205, 10};
-    if (hb::shared::text::ITextRenderer* text = hb::shared::text::GetTextRenderer())
-    {
-        const hb::shared::text::text_run run{text->load_face("general/fonts/liberation_serif_regular.ttf"), label_pixel_size};
-        if (run.face > 0)
-        {
-            m_label_white.reset(text->bake_run(loading_label, run, label_white, label_pad));
-            m_label_gold.reset(text->bake_run(loading_label, run, label_gold, label_pad));
-        }
-    }
-    if (!m_label_white || !m_label_gold)
-        hb::logger::error("Loading screen label not rendered (general/fonts/liberation_serif_regular.ttf)");
+	m_state = load_state::loading;
+	m_step = 0;
+	m_applied_weight = 0;
+	m_step_fraction = 0.0f;
+	m_equip_load_cursor = 0;
+	m_font_cursor = 0;
+
+	// What the worker needs from the main thread is read here, before it starts
+	m_sample_rate = audio_manager::get().sample_rate();
+	m_step_ms.assign(steps().size(), 0.0);
+	std::vector<hb::client::loading_worker::job> jobs;
+	for (const load_step& step : steps())
+	{
+		if (step.prepare == nullptr)
+			jobs.emplace_back();
+		else
+			jobs.emplace_back([this, prepare = step.prepare](const std::stop_token& stop) { (this->*prepare)(stop); });
+	}
+	m_load_start = clock::now();
+	try
+	{
+		m_worker = std::make_unique<hb::client::loading_worker>(std::move(jobs));
+	}
+	catch (const std::system_error& ex)
+	{
+		fail("worker start", std::string("Unable to start the loading thread: ") + ex.what());
+	}
 }
 
 void Screen_Loading::on_uninitialize()
 {
-    m_screen.release();
-    m_label_white.reset();
-    m_label_gold.reset();
+	stop_loading();
+	m_screen.release();
+	m_label_white.reset();
+	m_label_gold.reset();
 }
+
+void Screen_Loading::stop_loading()
+{
+	if (m_state == load_state::loading)
+		m_state = load_state::stopped;
+	m_worker.reset();
+}
+
+int Screen_Loading::get_progress() const
+{
+	const std::span<const load_step> table = steps();
+	int total = 0;
+	for (const load_step& step : table)
+		total += step.weight;
+	if (m_state == load_state::done)
+		return 100;
+	const float current = m_step < table.size() ? static_cast<float>(table[m_step].weight) * m_step_fraction : 0.0f;
+	return static_cast<int>((static_cast<float>(m_applied_weight) + current) * 100.0f / static_cast<float>(total));
+}
+
 void Screen_Loading::on_update()
 {
-    // Process one loading stage per frame. A stage that throws (a config the archives lack or cannot parse,
-    // such as general/config/effects.json) must end the client with an error: an exception escaping the frame
-    // loop reaches std::terminate, which in a Debug build sits in a modal CRT dialog (HH-0167)
-    try
-    {
-        switch (m_iLoadingStage)
-        {
-        case 0:   LoadStage_Interface();    break;
-        case 4:   LoadStage_Tiles1();       break;
-        case 8:   LoadStage_Tiles2();       break;
-        case 12:  LoadStage_Tiles3();       break;
-        case 16:  LoadStage_Equipment1();   break;
-        case 20:  LoadStage_Angels();       break;
-        case 24:  LoadStage_Monsters1();    break;
-        case 28:  LoadStage_Monsters2();    break;
-        case 32:  LoadStage_Monsters3();    break;
-        case 36:  LoadStage_Monsters4();    break;
-        case 40:  LoadStage_Monsters5();    break;
-        case 44:  LoadStage_Monsters6();    break;
-        case 48:  LoadStage_CosmeticsMale();   break;
-        case 52:  LoadStage_CosmeticsFemale(); break;
-        case 56: case 60: case 64: case 68: case 72: case 76:
-        case 80: case 84: case 88: case 92: case 96:
-                  LoadStage_EquipmentBatch();  break;
-        case 100: LoadStage_Effects();      break;
-        }
-    }
-    catch (const std::exception& ex)
-    {
-        const std::string message = std::string("Unable to load game art: ") + ex.what();
-        hb::logger::error("Loading stage {} failed: {}", m_iLoadingStage, ex.what());
-        hb::shared::render::Window::show_error("ERROR", message.c_str());
-        m_iLoadingStage = -1; // no stage matches: nothing more loads before the quit takes effect
-        hb::client::change_game_mode(m_game, GameMode::Null);
-    }
+	if (m_state != load_state::loading || !m_worker)
+		return;
+
+	// Frame time as the loading screen sees it: update to update, which spans the previous frame's steps, draw and present
+	const clock::time_point update_start = clock::now();
+	if (m_last_update != clock::time_point{})
+		m_frame_ms.push_back(std::chrono::duration<double, std::milli>(update_start - m_last_update).count());
+	m_last_update = update_start;
+
+	if (const std::optional<std::string> error = m_worker->error())
+	{
+		// The worker stopped at the job that threw: the first one not completed
+		const std::size_t failed_step = m_worker->completed();
+		fail(failed_step < steps().size() ? steps()[failed_step].name : "worker", "Unable to load game art: " + *error);
+		return;
+	}
+
+	// Run main halves until the budget is spent. A step that throws (a config the archives lack or cannot parse, such as
+	// general/config/effects.json) must end the client with an error: an exception escaping the frame loop reaches
+	// std::terminate, which in a Debug build sits in a modal CRT dialog (HH-0167)
+	const std::span<const load_step> table = steps();
+	const clock::time_point deadline = update_start + apply_budget;
+	try
+	{
+		while (m_step < table.size() && m_state == load_state::loading)
+		{
+			const load_step& step = table[m_step];
+			if (step.prepare != nullptr && m_worker->completed() <= m_step)
+				break;
+			const clock::time_point step_start = clock::now();
+			const bool done = (this->*step.apply)(deadline);
+			m_step_ms[m_step] += hb::client::ms_since(step_start);
+			if (!done || m_state != load_state::loading)
+				break;
+			m_applied_weight += step.weight;
+			m_step_fraction = 0.0f;
+			++m_step;
+			if (clock::now() >= deadline)
+				break;
+		}
+	}
+	catch (const std::exception& ex)
+	{
+		fail(table[m_step].name, std::string("Unable to load game art: ") + ex.what());
+		return;
+	}
+	m_apply_ms.push_back(hb::client::ms_since(update_start));
+
+	if (m_step == table.size() && m_state == load_state::loading)
+		finish();
+}
+
+void Screen_Loading::fail(std::string_view step, const std::string& message)
+{
+	hb::logger::error("Loading step {} failed: {}", step, message);
+	m_state = load_state::failed;
+	stop_loading();
+	hb::shared::render::Window::show_error("ERROR", message.c_str());
+	hb::client::change_game_mode(m_game, GameMode::Null);
+}
+
+void Screen_Loading::finish()
+{
+	m_state = load_state::done;
+	const std::span<const load_step> table = steps();
+	double worker_ms = 0.0;
+	std::string step_times;
+	for (std::size_t i = 0; i < table.size(); i++)
+	{
+		const double prepared = table[i].prepare != nullptr ? m_worker->job_ms(i) : 0.0;
+		worker_ms += prepared;
+		step_times += std::format(" {} {:.0f}/{:.0f};", table[i].name, m_step_ms[i], prepared);
+	}
+	const hb::client::frame_time_summary frames = hb::client::summarize_frame_times(m_frame_ms);
+	const hb::client::frame_time_summary applies = hb::client::summarize_frame_times(m_apply_ms);
+	constexpr double hitch_ms = 33.0;
+	const auto hitches = std::ranges::count_if(m_frame_ms, [](double ms) { return ms > hitch_ms; });
+	hb::logger::log("Loading: {:.0f} ms total, {} frames, frame max {:.1f} ms, p95 {:.1f} ms, {} over {:.0f} ms; main apply per "
+		"frame max {:.1f} ms, p95 {:.1f} ms; worker {:.0f} ms", hb::client::ms_since(m_load_start), m_frame_ms.size(), frames.max_ms,
+		frames.p95_ms, hitches, hitch_ms, applies.max_ms, applies.p95_ms, worker_ms);
+	hb::logger::log("Loading steps (main ms / worker ms):{}", step_times);
+	stop_loading();
+	hb::client::change_game_mode(m_game, GameMode::MainMenu);
 }
 
 void Screen_Loading::on_render()
 {
-    // screens.json "loading_screen" (HH-0082, HH-0612): the user's 1920x1080 backdrop without text
-    constexpr float backdrop_w = 1920.0f;
-    constexpr float backdrop_h = 1080.0f;
-    // Where the label's ink starts on the backdrop: the classic screen's place (626,552 in 800x600),
-    // inside the centre 4:3 crop
-    constexpr float label_dest_x = 1367.0f;
-    constexpr float label_dest_y = 994.0f;
+	// screens.json "loading_screen" (HH-0082, HH-0612): the user's 1920x1080 backdrop without text
+	constexpr float backdrop_w = 1920.0f;
+	constexpr float backdrop_h = 1080.0f;
+	// Where the label's ink starts on the backdrop: the classic screen's place (626,552 in 800x600),
+	// inside the centre 4:3 crop
+	constexpr float label_dest_x = 1367.0f;
+	constexpr float label_dest_y = 994.0f;
 
-    hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-    const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), backdrop_w, backdrop_h);
-    hb::client::draw_front_end_backdrop(*renderer, m_screen.picture(), fit);
+	hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
+	const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), backdrop_w, backdrop_h);
+	hb::client::draw_front_end_backdrop(*renderer, m_screen.picture(), fit);
 
-    // Progress bar: the gold label over the white one, filled left to right with the stage (0-100); both
-    // are art-pixel textures placed and scaled like the backdrop
-    if (m_label_white && m_label_gold)
-    {
-        const float w = static_cast<float>(m_label_white->get_width());
-        const float h = static_cast<float>(m_label_white->get_height());
-        const float x = fit.x(label_dest_x - label_pad);
-        const float y = fit.y(label_dest_y - label_pad);
-        const float filled = w * static_cast<float>(std::clamp(m_iLoadingStage, 0, 100)) / 100.0f;
-        renderer->draw_texture_region(m_label_white.get(), 0.0f, 0.0f, w, h, x, y, w * fit.scale, h * fit.scale);
-        renderer->draw_texture_region(m_label_gold.get(), 0.0f, 0.0f, filled, h, x, y, filled * fit.scale, h * fit.scale);
-    }
-    draw_version();
-    draw_copyright();
+	// Progress bar: the gold label over the white one, filled left to right with the progress (0-100); both
+	// are art-pixel textures placed and scaled like the backdrop
+	if (m_label_white && m_label_gold)
+	{
+		const float w = static_cast<float>(m_label_white->get_width());
+		const float h = static_cast<float>(m_label_white->get_height());
+		const float x = fit.x(label_dest_x - label_pad);
+		const float y = fit.y(label_dest_y - label_pad);
+		const float filled = w * static_cast<float>(get_progress()) / 100.0f;
+		renderer->draw_texture_region(m_label_white.get(), 0.0f, 0.0f, w, h, x, y, w * fit.scale, h * fit.scale);
+		renderer->draw_texture_region(m_label_gold.get(), 0.0f, 0.0f, filled, h, x, y, filled * fit.scale, h * fit.scale);
+	}
+	draw_version();
+	draw_copyright();
 }
 
-//=============================================================================
-// Stage 0: Interface sprites, dialog boxes, maps
-//=============================================================================
-void Screen_Loading::LoadStage_Interface()
+void Screen_Loading::prepare_world(const std::stop_token&)
 {
-    // The panel and HUD kits draw every dialog and the action bar (no sprite fallback): without them the
-    // client cannot run, so a failed load (logged by load_ui_kits) ends it here
-    if (!m_game->load_ui_kits())
-    {
-        hb::shared::render::Window::show_error("ERROR", "Unable to load the interface kits (general/config/panel_kit.json, user_interface.json)");
-        hb::client::change_game_mode(m_game, GameMode::Null);
-        return;
-    }
-
-    hb::client::load_interface_sprites(*m_game);
-
-    // The interface fonts (Bitmap1, Bitmap2) and the damage-number / status fonts (SprFont3_*): TTFs laid out
-    // as the old sheets 000, 001 and 003 were
-    if (const char* failed = GameFont::load_pixel_fonts())
-        hb::logger::error("Cannot load pixel font {}", failed);
-
-    m_iLoadingStage = 4;
+	m_world_parsed = hb::client::world_art::parse(m_world);
 }
 
-//=============================================================================
-// Stage 4: Map tiles, rooms, objects
-//=============================================================================
-void Screen_Loading::LoadStage_Tiles1()
+void Screen_Loading::prepare_entities(const std::stop_token&)
 {
-    // Ground tiles, rooms and objects from world.hba (tiles.json, rooms.json, objects.json); without them no map draws
-    if (!hb::client::load_world_sprites(*m_game))
-    {
-        hb::shared::render::Window::show_error("ERROR", "Unable to load the world art (general/config/tiles.json, rooms.json, objects.json)");
-        hb::client::change_game_mode(m_game, GameMode::Null);
-        return;
-    }
-
-    m_iLoadingStage = 8;
+	hb::client::parse_entity_config();
 }
 
-//=============================================================================
-// Stage 8: Object shadows
-//=============================================================================
-void Screen_Loading::LoadStage_Tiles2()
+void Screen_Loading::prepare_shadows(const std::stop_token& stop)
 {
-    // A missing or malformed object_shadows.json is logged; the objects then draw without shadows
-    hb::client::build_object_shadows(*m_game);
-
-    m_iLoadingStage = 12;
+	// From the worker's own world tables: the main thread copies them into world_art, it never changes them
+	m_shadows = hb::client::prepare_object_shadows(m_world, stop);
 }
 
-//=============================================================================
-// Stage 12: Dynamic objects, item sprites
-//=============================================================================
-void Screen_Loading::LoadStage_Tiles3()
+void Screen_Loading::prepare_sounds(const std::stop_token& stop)
 {
-    hb::client::load_dynamic_object_sprites(*m_game);
-    hb::client::load_item_atlas_sprites(*m_game);
-
-    // Item sprite metadata (display_id → frame index mappings)
-    item_sprite_manager::get().load(hb::client::asset_library::get().read_text("general/config/item_sprite_metadata.json"));
-
-    m_iLoadingStage = 16;
+	if (m_sample_rate != 0)
+		m_sounds = audio_manager::decode_sound_table(m_sample_rate, stop);
 }
 
-//=============================================================================
-// Stage 16: Male/Female equipment base, player bodies
-//=============================================================================
-void Screen_Loading::LoadStage_Equipment1()
+bool Screen_Loading::apply_interface(clock::time_point)
 {
-    hb::client::load_doll_sprites(*m_game);
-    hb::client::load_player_body_sprites(*m_game, false);
+	// The panel and HUD kits draw every dialog and the action bar (no sprite fallback): without them the
+	// client cannot run, so a failed load (logged by load_ui_kits) ends it here
+	clock::time_point started = clock::now();
+	if (!m_game->load_ui_kits())
+	{
+		fail("interface", "Unable to load the interface kits (general/config/panel_kit.json, user_interface.json)");
+		return false;
+	}
+	const double kits_ms = hb::client::ms_since(started);
 
-    m_iLoadingStage = 20;
+	started = clock::now();
+	hb::client::load_interface_sprites(*m_game);
+	hb::logger::log("Loading interface: kits {:.0f} ms, sprites {:.0f} ms", kits_ms, hb::client::ms_since(started));
+	return true;
 }
 
-//=============================================================================
-// Stage 20: Tutelary angels, female player bodies
-//=============================================================================
-void Screen_Loading::LoadStage_Angels()
+bool Screen_Loading::apply_pixel_fonts(clock::time_point)
 {
-    hb::client::load_pet_sprites(*m_game);
-    hb::client::load_player_body_sprites(*m_game, true);
-
-    m_iLoadingStage = 24;
+	// The interface fonts (Bitmap1, Bitmap2), the numbers and the damage-number / status fonts (SprFont3_*): TTFs laid out
+	// as the old sheets 000, 001 and 003 were. Each rasterises its glyphs through the text renderer's GPU glyph page, so it
+	// stays on the main thread, one font per frame
+	const std::span<const GameFont::pixel_font_spec> fonts = GameFont::pixel_fonts;
+	const GameFont::pixel_font_spec& spec = fonts[m_font_cursor++];
+	const clock::time_point started = clock::now();
+	if (!hb::shared::text::load_pixel_font(spec.id, spec.path, spec.size, spec.baseline, GameFont::pixel_font_space))
+		hb::logger::error("Cannot load pixel font {}", spec.path);
+	hb::logger::log("Loading pixel font {}: {:.0f} ms", spec.path, hb::client::ms_since(started));
+	m_step_fraction = static_cast<float>(m_font_cursor) / static_cast<float>(fonts.size());
+	return m_font_cursor >= fonts.size();
 }
 
-//=============================================================================
-// Stage 24: Monsters (Slime to William)
-//=============================================================================
-void Screen_Loading::LoadStage_Monsters1()
+bool Screen_Loading::apply_world(clock::time_point)
 {
-    hb::client::load_npc_sprites(*m_game, 10, 25);
-
-    m_iLoadingStage = 28;
+	// Ground tiles, rooms and objects from world.hba (tiles.json, rooms.json, objects.json); without them no map draws
+	if (!m_world_parsed)
+	{
+		fail("world", "Unable to load the world art (general/config/tiles.json, rooms.json, objects.json)");
+		return false;
+	}
+	hb::client::world_art::get().install(*m_game, m_world);
+	return true;
 }
 
-//=============================================================================
-// Stage 28: Monsters (Kennedy to Energy Ball)
-//=============================================================================
-void Screen_Loading::LoadStage_Monsters2()
+bool Screen_Loading::apply_items(clock::time_point)
 {
-    // Type 35, the energy sphere, is an ordinary entity (entities/crusade/energy_sphere)
-    hb::client::load_npc_sprites(*m_game, 26, 35);
+	hb::client::load_dynamic_object_sprites(*m_game);
+	hb::client::load_item_atlas_sprites(*m_game);
 
-    m_iLoadingStage = 32;
+	// Item sprite metadata (display_id -> frame index mappings)
+	item_sprite_manager::get().load(hb::client::asset_library::get().read_text("general/config/item_sprite_metadata.json"));
+	return true;
 }
 
-//=============================================================================
-// Stage 32: Guard towers, structures
-//=============================================================================
-void Screen_Loading::LoadStage_Monsters3()
+bool Screen_Loading::apply_male_bodies(clock::time_point)
 {
-    hb::client::load_npc_sprites(*m_game, 36, 47);
-
-    m_iLoadingStage = 36;
+	hb::client::load_doll_sprites(*m_game);
+	hb::client::load_player_body_sprites(*m_game, false);
+	return true;
 }
 
-//=============================================================================
-// Stage 36: More monsters
-//=============================================================================
-void Screen_Loading::LoadStage_Monsters4()
+bool Screen_Loading::apply_female_bodies(clock::time_point)
 {
-    hb::client::load_npc_sprites(*m_game, 48, 58);
-
-    m_iLoadingStage = 40;
+	hb::client::load_pet_sprites(*m_game);
+	hb::client::load_player_body_sprites(*m_game, true);
+	return true;
 }
 
-//=============================================================================
-// Stage 40: More monsters
-//=============================================================================
-void Screen_Loading::LoadStage_Monsters5()
+template <int first_type, int last_type>
+bool Screen_Loading::apply_npcs(clock::time_point)
 {
-    hb::client::load_npc_sprites(*m_game, 59, 75);
-
-    m_iLoadingStage = 44;
+	hb::client::load_npc_sprites(*m_game, first_type, last_type);
+	return true;
 }
 
-//=============================================================================
-// Stage 44: New NPCs and monsters
-//=============================================================================
-void Screen_Loading::LoadStage_Monsters6()
+template <bool female>
+bool Screen_Loading::apply_cosmetics(clock::time_point)
 {
-    hb::client::load_npc_sprites(*m_game, 76, 89);
-
-    m_iLoadingStage = 48;
+	// Gail and the gate (types 90-91) load with the male cosmetics, as they always have
+	if (!female)
+		hb::client::load_npc_sprites(*m_game, 90, 91);
+	hb::client::load_player_cosmetic_sprites(*m_game, female);
+	return true;
 }
 
-//=============================================================================
-// Stage 48: Gail, Gate, Male cosmetics (underwear, hair)
-//=============================================================================
-void Screen_Loading::LoadStage_CosmeticsMale()
+bool Screen_Loading::apply_equipment(clock::time_point deadline)
 {
-    hb::client::load_npc_sprites(*m_game, 90, 91);
-    hb::client::load_player_cosmetic_sprites(*m_game, false);
-
-    m_iLoadingStage = 52;
+	// Per-item equipment sprites from the metadata, as many as the frame's budget allows (at least one)
+	int index = 0;
+	bool first = true;
+	item_sprite_manager::get().for_each_equippable([&](const item_sprite_entry& entry) {
+		const int current = index++;
+		if (current < m_equip_load_cursor || (!first && clock::now() >= deadline))
+			return;
+		first = false;
+		hb::client::load_item_model_sprites(*m_game, entry);
+		m_equip_load_cursor = current + 1;
+	});
+	m_step_fraction = index > 0 ? static_cast<float>(m_equip_load_cursor) / static_cast<float>(index) : 1.0f;
+	if (m_equip_load_cursor < index)
+		return false;
+	hb::logger::log("Equipment sprites: loaded {} equippable items into m_equip_sprites", index);
+	return true;
 }
 
-//=============================================================================
-// Stage 52: Female cosmetics (underwear, hair)
-//=============================================================================
-void Screen_Loading::LoadStage_CosmeticsFemale()
+bool Screen_Loading::apply_shadows(clock::time_point deadline)
 {
-    hb::client::load_player_cosmetic_sprites(*m_game, true);
-
-    m_iLoadingStage = 56;
+	// A missing or malformed object_shadows.json was logged by the worker; the objects then draw without shadows
+	const bool done = hb::client::install_object_shadows(*m_game->m_Renderer, m_shadows, deadline);
+	if (!m_shadows.images.empty())
+		m_step_fraction = static_cast<float>(m_shadows.installed) / static_cast<float>(m_shadows.images.size());
+	return done;
 }
 
-//=============================================================================
-// Stages 56-96: Per-item equipment sprites from metadata (batched)
-//=============================================================================
-void Screen_Loading::LoadStage_EquipmentBatch()
+bool Screen_Loading::apply_sounds(clock::time_point)
 {
-    constexpr int equip_stages = 11; // stages 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96
-
-    int total = 0;
-    item_sprite_manager::get().for_each_equippable([&](const item_sprite_entry&) {
-        total++;
-    });
-
-    int per_batch = (total + equip_stages - 1) / equip_stages;
-    int batch_end = m_equip_load_cursor + per_batch;
-
-    int current = 0;
-    item_sprite_manager::get().for_each_equippable([&](const item_sprite_entry& entry) {
-        if (current < m_equip_load_cursor || current >= batch_end) { current++; return; }
-        current++;
-        hb::client::load_item_model_sprites(*m_game, entry);
-    });
-
-    m_equip_load_cursor = batch_end;
-
-    if (m_iLoadingStage == 96) {
-        hb::logger::log("Equipment sprites: loaded {} equippable items into m_equip_sprites", total);
-    }
-
-    m_iLoadingStage += 4;
+	if (m_sample_rate != 0)
+		audio_manager::get().adopt_sounds(std::move(m_sounds));
+	return true;
 }
 
-//=============================================================================
-// Stage 100: Effects, sounds, finish loading
-//=============================================================================
-void Screen_Loading::LoadStage_Effects()
+bool Screen_Loading::apply_effects(clock::time_point)
 {
-    hb::client::load_effect_sprites(m_game->m_effect_sprites);
+	hb::client::load_effect_sprites(m_game->m_effect_sprites);
 
-    m_game->m_effect_manager->set_effect_sprites(m_game->m_effect_sprites);
-    weather_manager::get().set_dependencies(*m_game->m_Renderer, m_game->m_effect_sprites, m_game->m_Camera);
-    weather_manager::get().set_map_data(m_game->m_map_data.get());
-
-    audio_manager::get().load_sounds();
-
-    hb::client::change_game_mode(m_game, GameMode::MainMenu);
+	m_game->m_effect_manager->set_effect_sprites(m_game->m_effect_sprites);
+	weather_manager::get().set_dependencies(*m_game->m_Renderer, m_game->m_effect_sprites, m_game->m_Camera);
+	weather_manager::get().set_map_data(m_game->m_map_data.get());
+	return true;
 }

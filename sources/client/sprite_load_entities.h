@@ -19,6 +19,10 @@ class CGame;
 namespace hb::client
 {
 
+/// <summary>Reads entities.json now if no call has yet (every loader below reads it on first use). Thread-safe and touches no
+/// game state: the loading worker calls it so the sprite steps find it parsed (HH-0620). Throws like the loaders.</summary>
+void parse_entity_config();
+
 /// <summary>Loads the sprites of every entity whose npc_type lies in [first_type, last_type]: creatures, npcs, crusade and heldenian units.</summary>
 /// <remarks>The gate (type 91) fills its stand, hurt and death poses at the east and south directions the renderer forces
 /// it to: the entity's two sets, left and right, serve directions up to east and the rest.</remarks>

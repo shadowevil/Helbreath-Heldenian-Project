@@ -4,6 +4,7 @@
 #include "asset_library.h"
 #include "game.h"
 #include "json.hpp"
+#include "load_timing.h"
 #include "log.h"
 #include "renderer.h"
 #include "texture.h"
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <memory>
@@ -158,8 +160,8 @@ static picture_alpha cut_picture(const hb::shared::render::image_pixels& sheet, 
 	return picture;
 }
 
-/// <summary>A mask as a black texture: opaque where it casts, clear elsewhere.</summary>
-static hb::shared::render::ITexture* make_texture(hb::shared::render::IRenderer& renderer, const shadow_mask& mask)
+/// <summary>A mask as black RGBA: opaque where it casts, clear elsewhere.</summary>
+static hb::shared::render::image_pixels mask_pixels(const shadow_mask& mask)
 {
 	hb::shared::render::image_pixels pixels;
 	pixels.width = mask.width;
@@ -167,13 +169,12 @@ static hb::shared::render::ITexture* make_texture(hb::shared::render::IRenderer&
 	pixels.rgba.assign(static_cast<std::size_t>(mask.width) * mask.height * 4, 0);
 	for (std::size_t i = 0; i < mask.bits.size(); i++)
 		pixels.rgba[i * 4 + 3] = mask.bits[i] != 0 ? 255 : 0;
-	return renderer.create_texture_from_pixels(pixels);
+	return pixels;
 }
 
-/// <summary>build_object_shadows' work; a value of the wrong type in the config throws nlohmann::json::exception.</summary>
-static bool build_shadows(CGame& game)
+/// <summary>prepare_object_shadows' work; a value of the wrong type in the config throws nlohmann::json::exception.</summary>
+static void build_shadow_images(const world_tables& world, const std::stop_token& stop, object_shadow_plan& plan)
 {
-	unload_object_shadows();
 	nlohmann::json root;
 	try
 	{
@@ -182,33 +183,31 @@ static bool build_shadows(CGame& game)
 	catch (const std::exception& ex)
 	{
 		hb::logger::error("Object shadows: cannot read general/config/object_shadows.json: {}", ex.what());
-		return false;
+		return;
 	}
 	if (root.is_discarded() || !root.is_object() || !root.contains("kinds") || !root.contains("objects")
 		|| !root["kinds"].is_object() || !root["objects"].is_object())
 	{
 		hb::logger::error("Object shadows: general/config/object_shadows.json needs kinds and objects objects");
-		return false;
+		return;
 	}
-	if (game.m_Renderer == nullptr)
-		return false;
 
-	const world_art& world = world_art::get();
-	std::vector<std::optional<object_shadow>>& table = shadows();
-	table.resize(world.objects().size());
 	const nlohmann::json& kinds = root["kinds"];
 	const nlohmann::json& entries = root["objects"];
 
 	// One sheet's pixels at a time: every listed object of it, then the next
-	int built = 0;
-	for (std::uint16_t sheet = 0; sheet < world.object_sheets().size(); sheet++)
+	load_stopwatch sheet_time;
+	load_stopwatch mask_time;
+	for (std::uint16_t sheet = 0; sheet < world.object_sheets.size(); sheet++)
 	{
-		const std::string& entry_path = world.object_sheets()[sheet];
+		const std::string& entry_path = world.object_sheets[sheet];
 		hb::shared::render::image_pixels pixels;
 		std::optional<sheet_info> info;
-		for (std::size_t index = 0; index < world.objects().size(); index++)
+		for (std::size_t index = 0; index < world.objects.size(); index++)
 		{
-			const world_object& object = world.objects()[index];
+			if (stop.stop_requested())
+				return;
+			const world_object& object = world.objects[index];
 			if (object.sheet != sheet || !entries.contains(object.name))
 				continue;
 			const nlohmann::json& entry = entries[object.name];
@@ -228,8 +227,10 @@ static bool build_shadows(CGame& game)
 			}
 			if (pixels.width == 0)
 			{
+				sheet_time.start();
 				info = asset_library::get().sheet(entry_path);
 				pixels = asset_library::get().sheet_pixels(entry_path);
+				sheet_time.stop();
 				if (!info || pixels.width == 0 || (info->logical_width != 0 && info->logical_width != info->width))
 				{
 					hb::logger::warn("Object shadows: sheet {} is missing or high resolution; its objects get no shadow", entry_path);
@@ -239,44 +240,82 @@ static bool build_shadows(CGame& game)
 			if (object.frame >= info->frames.size())
 				continue;
 			const hb::shared::sprite::SpriteRect& rect = info->frames[object.frame];
+			mask_time.start();
 			const shadow_mask mask = build_shadow_mask(cut_picture(pixels, rect), spec);
+			mask_time.stop();
 			if (mask.width == 0)
 				continue;
 
-			object_shadow shadow;
-			shadow.texture.reset(make_texture(*game.m_Renderer, mask));
-			if (!shadow.texture)
-				continue;
-			shadow.dx = rect.pivotX + mask.x;
-			shadow.dy = rect.pivotY + mask.y;
-			shadow.width = mask.width;
-			shadow.height = mask.height;
-			shadow.alpha_day = alpha_of(kind_defaults, "alpha_day", 140);
-			shadow.alpha_night = alpha_of(kind_defaults, "alpha_night", 70);
-			shadow.alpha_over_player = alpha_of(kind_defaults, "alpha_over_player", shadow.alpha_day);
-			shadow.alpha_over_player_night = alpha_of(kind_defaults, "alpha_over_player_night", shadow.alpha_night);
-			shadow.under_objects = kind_defaults.value("under_objects", false);
-			table[index] = std::move(shadow);
-			++built;
+			shadow_image image;
+			image.index = index;
+			image.pixels = mask_pixels(mask);
+			image.dx = rect.pivotX + mask.x;
+			image.dy = rect.pivotY + mask.y;
+			image.alpha_day = alpha_of(kind_defaults, "alpha_day", 140);
+			image.alpha_night = alpha_of(kind_defaults, "alpha_night", 70);
+			image.alpha_over_player = alpha_of(kind_defaults, "alpha_over_player", image.alpha_day);
+			image.alpha_over_player_night = alpha_of(kind_defaults, "alpha_over_player_night", image.alpha_night);
+			image.under_objects = kind_defaults.value("under_objects", false);
+			plan.images.push_back(std::move(image));
 		}
 	}
-	hb::logger::log("Object shadows: {} built", built);
-	return true;
+	plan.sheet_ms = sheet_time.ms();
+	plan.mask_ms = mask_time.ms();
 }
 
-bool build_object_shadows(CGame& game)
+object_shadow_plan prepare_object_shadows(const world_tables& world, const std::stop_token& stop)
 {
+	object_shadow_plan plan;
+	plan.object_count = world.objects.size();
 	// A malformed config leaves the objects without shadows; it never ends the client
 	try
 	{
-		return build_shadows(game);
+		build_shadow_images(world, stop, plan);
 	}
 	catch (const nlohmann::json::exception& ex)
 	{
 		hb::logger::error("Object shadows: general/config/object_shadows.json is malformed: {}", ex.what());
-		unload_object_shadows();
-		return false;
+		plan.images.clear();
 	}
+	return plan;
+}
+
+bool install_object_shadows(hb::shared::render::IRenderer& renderer, object_shadow_plan& plan,
+	std::chrono::steady_clock::time_point deadline)
+{
+	std::vector<std::optional<object_shadow>>& table = shadows();
+	if (plan.installed == 0)
+	{
+		unload_object_shadows();
+		table.resize(plan.object_count);
+	}
+	const auto started = std::chrono::steady_clock::now();
+	// At least one per call, so a frame that reaches this step late still moves it on
+	for (bool first = true; plan.installed < plan.images.size() && (first || std::chrono::steady_clock::now() < deadline); first = false)
+	{
+		shadow_image& image = plan.images[plan.installed++];
+		object_shadow shadow;
+		shadow.texture.reset(renderer.create_texture_from_pixels(image.pixels));
+		shadow.width = image.pixels.width;
+		shadow.height = image.pixels.height;
+		image.pixels = {};
+		if (!shadow.texture || image.index >= table.size())
+			continue;
+		shadow.dx = image.dx;
+		shadow.dy = image.dy;
+		shadow.alpha_day = image.alpha_day;
+		shadow.alpha_night = image.alpha_night;
+		shadow.alpha_over_player = image.alpha_over_player;
+		shadow.alpha_over_player_night = image.alpha_over_player_night;
+		shadow.under_objects = image.under_objects;
+		table[image.index] = std::move(shadow);
+	}
+	plan.texture_ms += ms_since(started);
+	if (plan.installed < plan.images.size())
+		return false;
+	hb::logger::log("Object shadows: {} built (sheets {:.0f} ms, masks {:.0f} ms, textures {:.0f} ms)", plan.images.size(),
+		plan.sheet_ms, plan.mask_ms, plan.texture_ms);
+	return true;
 }
 
 /// <summary>Draws a built shadow at an object's draw position.</summary>

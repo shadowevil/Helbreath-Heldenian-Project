@@ -400,6 +400,8 @@
     <ClInclude Include="screen_create_account.h" />
     <ClInclude Include="screen_quit.h" />
     <ClInclude Include="screen_loading.h" />
+    <ClInclude Include="loading_worker.h" />
+    <ClInclude Include="load_timing.h" />
     <ClInclude Include="screen_splash.h" />
     <ClInclude Include="screen_compositor.h" />
     <ClInclude Include="screen_test.h" />
@@ -582,6 +584,7 @@
     <ClCompile Include="screen_create_account.cpp" />
     <ClCompile Include="screen_quit.cpp" />
     <ClCompile Include="screen_loading.cpp" />
+    <ClCompile Include="loading_worker.cpp" />
     <ClCompile Include="screen_splash.cpp" />
     <ClCompile Include="screen_compositor.cpp" />
     <ClCompile Include="screen_test.cpp" />

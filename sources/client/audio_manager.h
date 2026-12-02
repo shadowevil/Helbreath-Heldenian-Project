@@ -3,10 +3,12 @@
 #include "miniaudio.h"
 #include <string>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 #include <array>
 #include <memory>
 #include <span>
+#include <stop_token>
 
 // Maximum sound effects per category
 static const int AUDIO_MAX_CHARACTER_SOUNDS = 25;   // C1-C24
@@ -35,6 +37,32 @@ struct decoded_sound
 	bool loaded = false;
 };
 
+/// <summary>The sound table decoded off the main thread (HH-0620), waiting for audio_manager::adopt_sounds; frees whatever it
+/// still holds when it goes.</summary>
+/// <tags>sound effects, loading worker, wav decode</tags>
+struct decoded_sound_batch
+{
+	/// <summary>Frees a decoded buffer (decode_memory allocates it with std::malloc).</summary>
+	struct free_deleter
+	{
+		void operator()(void* data) const noexcept { std::free(data); }
+	};
+
+	/// <summary>One decoded sound: its slot, its format (sound.data stays null) and the buffer, owned until adopted.</summary>
+	struct entry
+	{
+		sound_type type = sound_type::character;
+		int index = 0;
+		decoded_sound sound;
+		std::unique_ptr<void, free_deleter> data;
+	};
+
+	std::vector<entry> entries;
+	/// <summary>Time spent reading and decoding, for the load's log line.</summary>
+	double read_ms = 0.0;
+	double decode_ms = 0.0;
+};
+
 class audio_manager
 {
 public:
@@ -45,9 +73,20 @@ public:
 	bool initialize();
 	void shutdown();
 
-	/// <summary>Decodes every character, monster and effect sound into memory up front.</summary>
+	/// <summary>Reads general/config/sounds.json and decodes every character, monster and effect sound it lists, at sample_rate
+	/// (the engine's, read on the main thread). Touches no audio_manager state: safe on the loading worker. Throws
+	/// std::runtime_error naming the problem when the table is missing or malformed or a sound does not decode; a stop request
+	/// returns what is decoded so far.</summary>
+	/// <tags>sound effects, loading worker</tags>
+	static decoded_sound_batch decode_sound_table(std::uint32_t sample_rate, const std::stop_token& stop);
+
+	/// <summary>Takes the batch's sounds into their slots, freeing what a slot held. Main thread.</summary>
 	/// <tags>sound effects</tags>
-	void load_sounds();
+	void adopt_sounds(decoded_sound_batch&& batch);
+
+	/// <summary>The engine's sample rate, which sounds are decoded at; 0 while sound is unavailable.</summary>
+	std::uint32_t sample_rate();
+
 	void unload_sounds();
 	void cleanup_finished_sounds();
 
@@ -107,16 +146,19 @@ private:
 	audio_manager(const audio_manager&) = delete;
 	audio_manager& operator=(const audio_manager&) = delete;
 
-	/// <summary>Decodes WAV bytes held in memory to 32-bit float at the engine's sample rate (so playback needs no resampling) into a decoded_sound buffer, bypassing miniaudio's resource manager.</summary>
+	/// <summary>Decodes WAV bytes held in memory to 32-bit float at sample_rate (the engine's, so playback needs no resampling) into a decoded_sound buffer, bypassing miniaudio's resource manager. Uses no engine state.</summary>
 	/// <tags>wav decode</tags>
-	bool decode_memory(std::span<const std::uint8_t> bytes, decoded_sound& out);
-	void free_decoded_sound(decoded_sound& sound);
+	static bool decode_memory(std::span<const std::uint8_t> bytes, std::uint32_t sample_rate, decoded_sound& out);
+	static void free_decoded_sound(decoded_sound& sound);
 
 	/// <summary>Converts a 0-100 volume to 0.0-1.0.</summary>
 	float volume_to_float(int volume) const;
 
 	/// <summary>Returns the decoded sound for a type and index, or nullptr when the index is out of range or not loaded.</summary>
 	decoded_sound* get_decoded_sound(sound_type type, int index);
+
+	/// <summary>Returns the slot for a type and index, loaded or not, or nullptr when the index is out of range.</summary>
+	decoded_sound* sound_slot(sound_type type, int index);
 
 	/// <summary>Returns the ambient group for the rain loop, the UI group for the UI effect sounds, and the effects group for everything else.</summary>
 	/// <tags>sound group, ui sounds, ambient</tags>

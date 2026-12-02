@@ -539,6 +539,12 @@
     <ClInclude Include="screen_loading.h">
       <Filter>Screens</Filter>
     </ClInclude>
+    <ClInclude Include="loading_worker.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="load_timing.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
     <ClInclude Include="screen_login.h">
       <Filter>Screens</Filter>
     </ClInclude>
@@ -1340,6 +1346,9 @@
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="screen_loading.cpp">
+      <Filter>Screens</Filter>
+    </ClCompile>
+    <ClCompile Include="loading_worker.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="screen_login.cpp">
