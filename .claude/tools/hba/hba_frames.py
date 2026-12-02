@@ -31,9 +31,12 @@ class frames_error(Exception):
 def _check(rel, doc, w, h):
 	if not isinstance(doc, dict) or doc.get("format") != 1 or doc.get("fields", FIELDS) != FIELDS or not isinstance(doc.get("frames"), list):
 		raise frames_error("%s: not a format 1 frames file" % rel)
-	unknown = set(doc) - {"format", "fields", "frames"}
+	unknown = set(doc) - {"format", "fields", "logical_size", "frames"}
 	if unknown:
 		raise frames_error("%s: unknown keys %s (names belong in general/config)" % (rel, sorted(unknown)))
+	logical = doc.get("logical_size", [w, h])
+	if not (isinstance(logical, list) and len(logical) == 2 and all(type(x) is int and 0 < x <= 0xFFFF for x in logical)):
+		raise frames_error("%s: logical_size %r is not two sizes from 1 to 65535" % (rel, logical))
 	table = []
 	for f in doc["frames"]:
 		if not (isinstance(f, list) and len(f) == 6 and all(type(x) is int for x in f)):
@@ -46,7 +49,7 @@ def _check(rel, doc, w, h):
 		table.append(tuple(f))
 	if len(table) > 0xFFFFFFFF:
 		raise frames_error("%s: too many frames" % rel)
-	return table
+	return table, tuple(logical)
 
 
 def loads(rel, blob):
@@ -63,7 +66,7 @@ def loads(rel, blob):
 
 
 def build(tree):
-	"""{picture rel: [frame tuples]} of every .frames.json in the tree."""
+	"""{picture rel: ([frame tuples], (logical w, logical h))} of every .frames.json in the tree."""
 	tables = {}
 	for base, dirs, names in os.walk(tree):
 		dirs.sort()
@@ -82,28 +85,40 @@ def build(tree):
 			doc = loads(rel, blob)
 			with Image.open(path) as im:
 				w, h = im.size
-			tables[pic] = _check(rel, doc, w, h)
-			if dumps({"format": 1, "frames": tables[pic]}) != blob:
+			table, logical = tables[pic] = _check(rel, doc, w, h)
+			if dumps(doc_of(w, h, table, logical)) != blob:
 				raise frames_error("%s: not in the layout hba_frames.dumps writes, so unpack would not give it back" % rel)
 	return tables
 
 
+def doc_of(w, h, table, logical):
+	"""The frames file of a w x h picture; logical_size only when it is not the picture's size."""
+	doc = {"format": 1, "frames": [list(f) for f in table]}
+	if tuple(logical) != (w, h):
+		doc["logical_size"] = list(logical)
+	return doc
+
+
 def dumps(doc):
 	"""A frames file as the tree keeps it: a frame per line."""
-	lines = ['{', '\t"format": 1,', '\t"fields": %s,' % json.dumps(FIELDS), '\t"frames": [']
+	lines = ['{', '\t"format": 1,', '\t"fields": %s,' % json.dumps(FIELDS)]
+	if "logical_size" in doc:
+		lines.append('\t"logical_size": %s,' % json.dumps(list(doc["logical_size"])))
+	lines.append('\t"frames": [')
 	lines.append(",\n".join("\t\t" + json.dumps(list(f)) for f in doc["frames"]))
 	lines += ['\t]', '}']
 	return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def meta(w, h, frames):
-	"""The spritesheet entry's meta: sheet and logical size, frame count, frame records."""
-	return META.pack(w, h, w, h, len(frames)) + b"".join(FRAME.pack(*f) for f in frames)
+def meta(w, h, frames, logical=None):
+	"""The spritesheet entry's meta: sheet and logical size (the size it is drawn at), frame count, frame records."""
+	lw, lh = logical or (w, h)
+	return META.pack(w, h, lw, lh, len(frames)) + b"".join(FRAME.pack(*f) for f in frames)
 
 
 def unmeta(blob):
-	"""(w, h, [frame tuples]) of a spritesheet entry's meta."""
-	w, h, _, _, n = META.unpack_from(blob)
+	"""(w, h, [frame tuples], (logical w, logical h)) of a spritesheet entry's meta."""
+	w, h, lw, lh, n = META.unpack_from(blob)
 	if len(blob) != META.size + n * FRAME.size:
 		raise frames_error("spritesheet meta of %d bytes for %d frames" % (len(blob), n))
-	return w, h, [FRAME.unpack_from(blob, META.size + i * FRAME.size) for i in range(n)]
+	return w, h, [FRAME.unpack_from(blob, META.size + i * FRAME.size) for i in range(n)], (lw, lh)

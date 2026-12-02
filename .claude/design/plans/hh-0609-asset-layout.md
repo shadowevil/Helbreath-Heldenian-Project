@@ -21,7 +21,7 @@ Tags: (d) decided by the user, (t) built in the trial and checked by hash or pix
 
 - `staged/client/data/` is the real tree: wave by wave the packs arrive there and the old folders go (HH-0615 first: fonts, music, config). `staged/client/data_trial/` is the trial: 5537 files, untracked; **no code reads it**. Deploy copies all of `staged/client`, so move it out of `staged` before any deploy.
 - `working/archive/data_trial/archive/` holds what nothing uses; `working/archive/data_trial/_dev/` maps every new name to today's file and holds the server text draft (d). Neither is in git.
-- `tools/hba/hba_pack.py` packs and verifies; its output is `build/hba_trial/`.
+- `.claude/tools/hba/` (hba_pack.py, sheet_repack.py) packs, repacks, verifies; output in `.claude/scratch/pm/hba_trial/`.
 - The scripts that built the trial are in `.claude/scratch/pm/` (gitignored). Each move into `staged` has to be repeatable by a tracked tool (p).
 
 ## Tree (d, t)
@@ -40,7 +40,9 @@ data_trial/
   entities/        <kind>/<entity>/<action>.png
 ```
 
-Every picture with frames has `<name>.frames.json` beside it (d, t: 2298 pairs), positions only: x, y, w, h, pivot_x, pivot_y. All describing JSON is in `general/config/` (d, t: 14 files): entities, effects, objects, object_shadows, tiles, rooms, minimaps, user_interface, buttons, map_kit, panel_kit, screens, animations, item_sprite_metadata. Each has `root`, the folder its paths are from; names of sets, objects and frames are there as [first, count] or a frame index.
+Every picture has `<name>.frames.json` beside it (d, t: 2633), even a single frame: x, y, w, h, pivot_x, pivot_y, and `logical_size` when it is drawn at another size. Sheets are compact with a 2 px gap (d, t: `sheet_repack.py`, 448.5 M to 380.4 M pixels); tiles keep their 34 px pitch with a 1 px edge bleed, rooms their grid (p).
+
+Configs hold only what the game needs (d): all of them in `general/config/` (t: 14), no format, version, ticket, hash, root or prose; names of sets, objects and frames as [first, count] or a frame index; paths in full from the pack folder. Defaults (t): a file named by its key is not written (`entities/<entity>/<action>.png`, `effects/<key>.png`, `user_interface/<key>.png`, `world/rooms/<key>.png`, `user_interface/map_kit/icons/<key>.png`, `.../creatures/<key>.png`), nor sets that are the 8 directions in order.
 
 - **world:** `hh-0609-tiles-and-objects.md` is its plan; read it before any work there.
 - **user_interface:** one file per frame; frames that are sliced or put together stay on one sheet. Front-end screens are drawn from pieces (HH-0612); HD bag and pots are HH-0608.
@@ -64,8 +66,8 @@ Every picture with frames has `<name>.frames.json` beside it (d, t: 2298 pairs),
 
 - Six `.hba` files, one per pack, HBA1 by hba-lib's spec, zstd level 9, no encryption (p). Used like Blizzard's MPQ: the base set does not change, a patch is a small archive on top of the mount stack.
 - A PNG with a `.frames.json` becomes a spritesheet entry (raw RGBA pixels and its frame table); the `.frames.json` is not stored and unpack writes it back; any other PNG becomes an image entry; a WAV is stored whole; JSON, JSONL, fonts and the minimaps' JPGs are data entries. Entry paths are the tree's, with folder and extension.
-- Measured (t): 330.2 MB, 3041 entries; every entry equal to the tree; unpack gives back every JSON and `.frames.json` byte for byte. hbacli verify accepts all six and its inspect shows the frame tables. Against the loose tree, decoding is 4.4 times faster and an uncached disk read 7 times. One archive or several makes no difference in loading; several make a save or a repack touch one pack.
-- entities.hba is 104.5 MB: over a 100,000,000-byte cap, under hba-lib's 104,857,600.
+- Measured (t): 336.3 MB after the repack, 3041 spritesheet entries; every entry equal to the tree; unpack gives back every JSON and `.frames.json` byte for byte. hbacli verify accepts all six and its inspect shows the frame tables. Against the loose tree, decoding is 4.4 times faster and an uncached disk read 7 times. One archive or several makes no difference in loading; several make a save or a repack touch one pack.
+- entities.hba is 108.2 MB after the repack: over hba-lib's 104,857,600 volume size, so it needs splitting or a higher cap (Open 4).
 - **Frames go into the archive (d, t):** the record is our x, y, w, h, pivot_x, pivot_y. Tiles and rooms (grids) and single-frame UI pictures stay image entries.
 
 ## Text and data (d-139)
@@ -87,7 +89,7 @@ Every picture with frames has `<name>.frames.json` beside it (d, t: 2298 pairs),
 - One `asset_library` in `sources/dependencies/shared/assets/`: mounts the archives, reads master.json and the configs in general/config, hands out sprites, fonts, sounds and files by id. A missing or malformed manifest, or a file it names, stops the client with a message naming it. No second path (d-049).
 - Loading: open an archive, process it, close it, one pack at a time (the user's loading process); sprites stay lazy where they are today, which needs the archive kept open. Which packs are which is settled by measuring in the client.
 - hba-lib is linked as a prebuilt library, on Windows and Linux. It is the user's own repository: we consume it and report faults.
-- `tools/hba/hba_pack.py` still lacks: splitting, patch archives. A `--check` in the builds and deploy: stray, missing, duplicate or wrongly cased files, unknown ids, frames outside their picture, stale hashes.
+- `hba_pack.py` still lacks: splitting, patch archives. A `--check` in the builds and deploy: stray, missing, duplicate or wrongly cased files, unknown ids, frames outside their picture, stale hashes.
 - Deploy ships the seven archives, not the tree.
 
 ## Order of work

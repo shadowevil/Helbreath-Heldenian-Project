@@ -9,10 +9,10 @@ Usage:
 	python hba_pack.py manifest <tree> [--only a,b]
 	python hba_pack.py selftest
 
-pack: one archive per folder of the tree. A PNG is stored as raw RGBA pixels: a spritesheet entry with its frame
-table when <name>.frames.json lies beside it (hba_frames.py), else an image entry; the .frames.json itself is not
-stored. A WAV is stored as the whole file (audio entry), everything else as it is (data entry). Each entry is zstd
-compressed when that makes it smaller. Entry paths are the tree's, with the folder and the extension. The archive lists
+pack: one archive per folder of the tree. Every PNG has <name>.frames.json beside it (hba_frames.py) and is stored as
+a spritesheet entry: raw RGBA pixels, its frame table and its logical size; a PNG without one is an error, and the
+.frames.json itself is not stored. A WAV is stored as the whole file (audio entry), everything else as it is (data
+entry). Each entry is zstd compressed when that makes it smaller. Entry paths are the tree's, with the folder and the extension. The archive lists
 its own entries; manifest.json files are not stored. general/master.json names the archives.
 manifest: writes <pack>/manifest.json, the size and sha256 of every file of the pack (the .frames.json files included),
 our hash table for finding what changed. Other manifest.json files in a pack are left as they are and not listed.
@@ -71,10 +71,10 @@ def load(tree, rel):
 			if not (0 < w <= 0xFFFF and 0 < h <= 0xFFFF):
 				raise hba.hba_error("%s: %dx%d does not fit the format" % (rel, w, h))
 			raw = im.convert("RGBA").tobytes()
-		table = frames_of(tree).get(rel)
-		if table is not None:
-			return hba.SPRITESHEET, hba_frames.meta(w, h, table), raw
-		return hba.IMAGE, struct.pack("<4H", w, h, w, h), raw
+		sheet = frames_of(tree).get(rel)
+		if sheet is None:
+			raise hba.hba_error("%s: no %s beside it (every picture has frames)" % (rel, hba_frames.SUFFIX))
+		return hba.SPRITESHEET, hba_frames.meta(w, h, *sheet), raw
 	with open(full, "rb") as f:
 		raw = f.read()
 	if ext == ".wav":
@@ -287,7 +287,8 @@ def cmd_unpack(a):
 					if os.path.exists(side):
 						raise hba.hba_error("%s: two paths differ only in case" % p)
 					with open(side, "wb") as f:
-						f.write(hba_frames.dumps({"format": 1, "frames": hba_frames.unmeta(meta)[2]}))
+						sw, sh, table, logical = hba_frames.unmeta(meta)
+						f.write(hba_frames.dumps(hba_frames.doc_of(sw, sh, table, logical)))
 			else:
 				with open(out, "wb") as f:
 					f.write(raw)
@@ -333,8 +334,11 @@ def cmd_selftest(a):
 	for p in ("a", "a/b.png", "general/master.json", "console", "é/x"):
 		check(hba.invalid_path_reason(p) is None, "path %r refused" % p)
 	table = [(0, 0, 4, 2, -2, -1), (4, 0, 4, 2, 0, 0), (0, 2, 8, 2, 32767, -32768)]
-	sheet_meta = hba_frames.meta(8, 4, table)
-	check(hba_frames.unmeta(sheet_meta) == (8, 4, table) and len(sheet_meta) == 12 + 12 * len(table), "frame table round trip")
+	sheet_meta = hba_frames.meta(8, 4, table, (16, 6))
+	check(hba_frames.unmeta(sheet_meta) == (8, 4, table, (16, 6)) and len(sheet_meta) == 12 + 12 * len(table), "frame table round trip")
+	sized = hba_frames.doc_of(8, 4, table, (16, 6))
+	check(hba_frames._check("t", sized, 8, 4) == (table, (16, 6)) and hba_frames.dumps(hba_frames.loads("t", hba_frames.dumps(sized))) == hba_frames.dumps(sized), "logical size round trip")
+	check("logical_size" not in hba_frames.doc_of(8, 4, table, (8, 4)), "logical size written when it is the picture's")
 	for bad in (sheet_meta[:-1], sheet_meta + b"x"):
 		try:
 			hba_frames.unmeta(bad)
@@ -342,7 +346,7 @@ def cmd_selftest(a):
 		except hba_frames.frames_error:
 			pass
 	good_doc = {"format": 1, "frames": [list(f) for f in table]}
-	check(hba_frames._check("t", good_doc, 8, 4) == table, "frames file refused")
+	check(hba_frames._check("t", good_doc, 8, 4) == (table, (8, 4)), "frames file refused")
 	text = hba_frames.dumps(good_doc)
 	check(hba_frames.dumps(hba_frames.loads("t", text)) == text, "frames file layout round trip")
 	for what, doc in (("frame outside the picture", dict(good_doc, frames=[[6, 0, 4, 2, 0, 0]])), ("pivot outside i16", dict(good_doc, frames=[[0, 0, 1, 1, 32768, 0]])),
@@ -470,7 +474,7 @@ def main():
 	s.add_argument("archive")
 	s = sub.add_parser("selftest")
 	s.set_defaults(fn=cmd_selftest)
-	s.add_argument("--scratch", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "build", "hba_selftest"))
+	s.add_argument("--scratch", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scratch", "hba_selftest"))
 	s.add_argument("--every", type=int, default=7)
 	a = p.parse_args()
 	if getattr(a, "jobs", 1) < 1:
