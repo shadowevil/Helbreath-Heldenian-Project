@@ -1,13 +1,22 @@
 #include "audio_manager.h"
 #include "asset_library.h"
+#include "json.hpp"
 #include "log.h"
 #include "resolution_config.h"
 #include "game.h"
 #include "screen_on_game.h"
 #include "weather_manager.h"
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <stdexcept>
+#include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 audio_manager& audio_manager::get()
 {
@@ -59,14 +68,14 @@ bool audio_manager::initialize()
 	return true;
 }
 
-bool audio_manager::decode_file(const char* filePath, decoded_sound& out)
+bool audio_manager::decode_memory(std::span<const std::uint8_t> bytes, decoded_sound& out)
 {
 	// Decode to f32 at the engine's sample rate so playback doesn't need resampling
 	ma_uint32 engineSampleRate = ma_engine_get_sample_rate(&m_engine);
 	ma_decoder_config decoderConfig = ma_decoder_config_init(ma_format_f32, 0, engineSampleRate);
 	ma_decoder decoder;
 
-	ma_result result = ma_decoder_init_file(filePath, &decoderConfig, &decoder);
+	ma_result result = ma_decoder_init_memory(bytes.data(), bytes.size(), &decoderConfig, &decoder);
 	if (result != MA_SUCCESS)
 		return false;
 
@@ -118,22 +127,55 @@ void audio_manager::load_sounds()
 	if (!m_sound_available)
 		return;
 
-	for (int i = 1; i < AUDIO_MAX_CHARACTER_SOUNDS; i++)
+	constexpr std::string_view table_path = "general/config/sounds.json";
+	const auto& assets = hb::client::asset_library::get();
+
+	nlohmann::json table;
+	try
 	{
-		auto filename = std::format("sounds/character/c{}.wav", i);
-		decode_file(filename.c_str(), m_character_sounds[i]);
+		table = nlohmann::json::parse(assets.read_text(table_path));
+	}
+	catch (const nlohmann::json::exception& e)
+	{
+		throw std::runtime_error(std::format("malformed {}: {}", table_path, e.what()));
 	}
 
-	for (int i = 1; i < AUDIO_MAX_MONSTER_SOUNDS; i++)
+	struct sound_kind
 	{
-		auto filename = std::format("sounds/monster/m{}.wav", i);
-		decode_file(filename.c_str(), m_monster_sounds[i]);
-	}
+		std::string_view name;
+		decoded_sound* slots;
+		int count;
+	};
+	const std::array<sound_kind, 3> kinds{{
+		{ "character", m_character_sounds.data(), AUDIO_MAX_CHARACTER_SOUNDS },
+		{ "monster", m_monster_sounds.data(), AUDIO_MAX_MONSTER_SOUNDS },
+		{ "effect", m_effect_sounds.data(), AUDIO_MAX_EFFECT_SOUNDS },
+	}};
 
-	for (int i = 1; i < AUDIO_MAX_EFFECT_SOUNDS; i++)
+	if (!table.is_object())
+		throw std::runtime_error(std::format("malformed {}: not an object", table_path));
+	for (const auto& [kind_name, entries] : table.items())
 	{
-		auto filename = std::format("sounds/effects/e{}.wav", i);
-		decode_file(filename.c_str(), m_effect_sounds[i]);
+		const auto kind = std::ranges::find(kinds, kind_name, &sound_kind::name);
+		if (kind == kinds.end())
+			throw std::runtime_error(std::format("{}: unknown kind '{}'", table_path, kind_name));
+		if (!entries.is_object())
+			throw std::runtime_error(std::format("malformed {}: '{}' is not an object", table_path, kind_name));
+
+		for (const auto& [id_text, name] : entries.items())
+		{
+			int id = 0;
+			const auto parsed = std::from_chars(id_text.data(), id_text.data() + id_text.size(), id);
+			if (parsed.ec != std::errc() || parsed.ptr != id_text.data() + id_text.size() || id < 1 || id >= kind->count)
+				throw std::runtime_error(std::format("{}: {} id '{}' is outside 1-{}", table_path, kind_name, id_text, kind->count - 1));
+			if (!name.is_string())
+				throw std::runtime_error(std::format("malformed {}: {} {} is not a name", table_path, kind_name, id_text));
+
+			const std::string entry = "general/sounds/" + name.get<std::string>() + ".wav";
+			const std::vector<std::uint8_t> bytes = assets.read(entry);
+			if (!decode_memory(bytes, kind->slots[id]))
+				throw std::runtime_error(std::format("sound not decoded: {}", entry));
+		}
 	}
 }
 

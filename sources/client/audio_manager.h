@@ -6,6 +6,7 @@
 #include <vector>
 #include <array>
 #include <memory>
+#include <span>
 
 // Maximum sound effects per category
 static const int AUDIO_MAX_CHARACTER_SOUNDS = 25;   // C1-C24
@@ -106,9 +107,9 @@ private:
 	audio_manager(const audio_manager&) = delete;
 	audio_manager& operator=(const audio_manager&) = delete;
 
-	/// <summary>Decodes a WAV file to 32-bit float at the engine's sample rate (so playback needs no resampling) into a decoded_sound buffer, bypassing miniaudio's resource manager.</summary>
+	/// <summary>Decodes WAV bytes held in memory to 32-bit float at the engine's sample rate (so playback needs no resampling) into a decoded_sound buffer, bypassing miniaudio's resource manager.</summary>
 	/// <tags>wav decode</tags>
-	bool decode_file(const char* filePath, decoded_sound& out);
+	bool decode_memory(std::span<const std::uint8_t> bytes, decoded_sound& out);
 	void free_decoded_sound(decoded_sound& sound);
 
 	/// <summary>Converts a 0-100 volume to 0.0-1.0.</summary>

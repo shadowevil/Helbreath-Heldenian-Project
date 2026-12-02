@@ -20,7 +20,7 @@ asset_library& asset_library::get()
 
 asset_library::~asset_library() = default;
 
-/// <summary>Entries the client cannot run without: its animation and item sprite tables and every font it loads.</summary>
+/// <summary>Entries the client cannot run without: its animation, item sprite and sound tables and every font it loads.</summary>
 /// <remarks>Checked at open so a damaged archive stops the client with a message naming the entry. screen_login's face is a
 /// file-local constant, so it is repeated here; panel_kit's text recipes use only the bundled and serif regular faces.</remarks>
 static std::vector<std::string_view> required_entries()
@@ -28,6 +28,7 @@ static std::vector<std::string_view> required_entries()
 	std::vector<std::string_view> entries{
 		"general/config/animations.json",
 		"general/config/item_sprite_metadata.json",
+		"general/config/sounds.json",
 		hb::shared::text::bundled_font_path,
 		hb::shared::text::bundled_bold_font_path,
 		hb::shared::text::serif_font_path,
