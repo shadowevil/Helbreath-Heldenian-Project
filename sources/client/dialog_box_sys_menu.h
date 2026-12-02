@@ -122,6 +122,9 @@ private:
 	cc::button* m_restart = nullptr;
 	cc::button* m_apply = nullptr;
 	cc::button* m_revert = nullptr;
+#ifdef DEF_CLAUDE_TESTING
+	cc::button* m_debug = nullptr;   // opens the debug menu (testing builds only, HH-0622)
+#endif
 	std::vector<volume_row> m_volumes;
 
 	cc::dropdown* m_window_mode = nullptr;

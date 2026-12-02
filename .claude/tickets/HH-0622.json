@@ -1,0 +1,54 @@
+{
+  "id": "HH-0622",
+  "summary": "System Menu: Debug button at the bottom right opens the debug menu (testing builds only)",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T15:01:46Z",
+  "updated": "2026-12-02T15:08:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0621"
+    ]
+  },
+  "body": "The debug menu (DialogBox_DebugMenu, Debug builds with DEF_CLAUDE_TESTING) opens only with Ctrl+Shift+D in game (screen_on_game_hotkeys.cpp:56); the user did not find it. User, 2026-12-02, with a screenshot of the System Menu General tab and the empty area right of Log Out circled: \"Probably should add a button off to the bottom right of the page so we can easily access it\".\n\n**Done when:** a Debug button sits at the bottom right of the System Menu's lower bar (opposite Log Out, the circled area), styled like Log Out, in DEF_CLAUDE_TESTING builds only (absent in other builds), opening or raising the debug menu; it uses CControls; both platforms build; checked in the client.\n\nSource: user request, 2026-12-02.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Debug button on the System Menu",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add the button (testing builds only)",
+          "status": "done",
+          "started": "2026-12-02T15:08:46Z",
+          "done": "2026-12-02T15:08:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build both platforms",
+          "status": "done",
+          "started": "2026-12-02T15:08:46Z",
+          "done": "2026-12-02T15:08:46Z"
+        },
+        {
+          "id": "S3",
+          "title": "Check in the client",
+          "status": "done",
+          "started": "2026-12-02T15:08:46Z",
+          "done": "2026-12-02T15:08:46Z"
+        }
+      ]
+    }
+  ]
+}

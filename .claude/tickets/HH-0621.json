@@ -1,0 +1,25 @@
+{
+  "id": "HH-0621",
+  "summary": "Small TTF faces: native size antialiased rendering, hinting a player setting (replaces the 21x method)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3,
+    6
+  ],
+  "author": "pm",
+  "created": "2026-12-02T15:01:10Z",
+  "updated": "2026-12-02T15:07:12Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0620"
+    ]
+  },
+  "body": "The six small TTF faces (game_fonts.h pixel_fonts: Black Chancery lining, AvQest, Deathblow, Woundcut, Scratchmark, Wine Tahoma Bold) load through SFMLTextRenderer::load_pixel_face, which renders each glyph at 21x and point-samples it back to 1:1 (pixel_oversample, sfml_text_renderer.cpp ~1182-1290 as of 2026-12-02). That costs 50-290 ms per font on the loading screen (HH-0620 G6).\n\nAn offline comparison (Pillow, default hinting, 2026-12-02, .claude/scratch/researcher/font_native/) found native monochrome rendering matches for Deathblow, Woundcut and Scratchmark (17-24 of 94 glyphs differ, widths equal) but not for AvQest, Black Chancery and Wine Tahoma Bold (90-93 glyphs differ, thinner strokes; 5 and 11 widths differ). Hinting could not be turned off there.\n\nUser, 2026-12-02: \"Honestly I would need to see it in the client natively maybe in the debug menu add a toggle between them so I can see\".\n\nBuild a debug-menu toggle that switches the six faces at runtime between: (1) the current 21x method, (2) native size monochrome through FreeType directly with hinting off, (3) the same with hinting on. Switching rebuilds the faces' glyph atlases in place, so the user can compare in the world and the menus. User, 2026-12-02: \"Maybe with a small preview window as well\": the tab also shows a small preview of every face (sample line and digits) in the selected mode, at 1:1 and at the current UI scale. The debug menu is a Debug-build dialog (DEF_CLAUDE_TESTING) opened in game with Ctrl+Shift+D (screen_on_game_hotkeys.cpp:56); the toggle is a new tab there. The toggle is an evaluation tool: once the user decides, the losing paths and the toggle are removed (d-049, no parallel paths).\n\n**Done when:** the toggle is in the debug menu, all three modes render every face in the client, switching needs no restart, both platforms build, and the user has looked; then the user's choice is recorded and the other paths are removed.\n\nSource: user request, 2026-12-02; comparison report .claude/scratch/researcher/font_native/report.md.\n\n**Rescoped, 2026-12-02 (d-143):** user, after the offline comparison: \"I will say option C looks the cleanest of them all but we should have an option to turn off hinting for users who don't want it but I think that is the best option\"; the setting turns off \"Hinting only\"; \"Switch straight to C\". New scope: the six faces render at native size antialiased (C), the 21x method is removed, and a player setting (default on) turns FreeType hinting off. No debug toggle. Done when: C renders every face in the client at 1:1 and scaled, the hinting setting works live and persists, the 21x code is gone, load ms per face measured, both platforms build, and the user has looked.\n"
+}

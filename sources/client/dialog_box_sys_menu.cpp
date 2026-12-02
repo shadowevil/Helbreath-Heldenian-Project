@@ -93,6 +93,9 @@ namespace hb::client::sys_menu_controls
 			restart,
 			apply,
 			revert,
+#ifdef DEF_CLAUDE_TESTING
+			debug,
+#endif
 		};
 	}
 }
@@ -276,6 +279,16 @@ void DialogBox_SysMenu::build_controls()
 		disable_this_dialog();
 		add_event_list(std::format(DLGBOX_CLICK_SYSMENU1, m_game->m_restart_count).c_str(), 10);
 	});
+
+#ifdef DEF_CLAUDE_TESTING
+	// Testing builds: a Debug button opposite Log Out opens the debug menu or raises it (HH-0622)
+	m_debug = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::debug, cc::rect{dlg_w - 14 - tab_w, logout_y, tab_w, tab_h});
+	m_debug->set_render_handler(kit_button_handler(kit, [] { return std::string("Debug"); }, nullptr, &m_alpha));
+	m_debug->set_on_click([this](int)
+	{
+		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::DebugMenu, 0, 0, 0);   // raises it when already open
+	});
+#endif
 
 	// The pages, in the order of the tab enum, then the scrollbar over them
 	m_tabs->add_tab("General", [this](cc::panel* page) { build_general(page); });
@@ -599,6 +612,9 @@ void DialogBox_SysMenu::sync_controls()
 	const bool pending = is_display_pending();
 	show_control(*m_apply, pending);
 	show_control(*m_revert, pending);
+#ifdef DEF_CLAUDE_TESTING
+	show_control(*m_debug, !pending);   // Apply takes the corner while a display change is staged
+#endif
 
 	m_rows.sync_checks();
 	const bool sound = audio_manager::get().is_sound_available();
