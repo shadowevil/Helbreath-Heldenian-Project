@@ -772,3 +772,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - **HH-0609:** the font licences are in `licensing/` in the client folder instead of `fonts/`.
 - **HH-0609:** tools/hba/hba_pack.py packs the asset trial into seven .hba archives and verifies them.
 - **HH-0615:** client fonts, music, animations.json and item_sprite_metadata.json load from `data/general/`; unused Liberation Serif italics and carol0-2 are gone.
+- **HH-0609:** tools/hba/hba_pack.py stores each picture with a <name>.frames.json beside it as a spritesheet entry with its frame table; .frames.json and manifest.json files stay out of the archives, and `manifest` writes each pack's hash table of its files.

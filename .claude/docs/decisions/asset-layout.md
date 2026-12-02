@@ -45,4 +45,6 @@
 - Added 2026-12-01: "master.json could turn into the main loader document which tells the client how and what and when to load files".
 - Added 2026-12-01: "Also hba already generates a manifest file".
 - Added 2026-12-01: "equipment and items could technically merge under items as equipment can be renamed to models".
+- Added 2026-12-01: the user approved both ("Yes, both"): equipment becomes `items/models`, six archives; frames into the archives. "Ideally frame data should be per png as a pair `<name>.frames.json` and `<name>.png`".
+- Added 2026-12-01: "All config jsons should live in general/config/"; "manifest.json should not get added to the archive either"; "You don't need to archive them - they just need to be omitted - as on our end we can use it as a hash table of actual assets to detect change". .frames.json files are not stored in the archives either ("the frames.json still show up in the hba file").
 - Recorded in: the asset layout ticket.

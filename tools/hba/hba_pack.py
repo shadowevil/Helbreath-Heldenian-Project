@@ -6,16 +6,21 @@ Usage:
 	python hba_pack.py unpack  <archive.hba> <folder>
 	python hba_pack.py list    <archive.hba>
 	python hba_pack.py measure <tree> [--jobs N]
+	python hba_pack.py manifest <tree> [--only a,b]
 	python hba_pack.py selftest
 
-pack: one archive per folder of the tree. A PNG is stored as raw RGBA pixels (image entry), a WAV as the whole file
-(audio entry), everything else as it is (data entry); each is zstd compressed when that makes it smaller. Entry paths
-are the tree's, with the folder and the extension, so manifests keep naming the same files. general/master.json names
-the archives' manifests.
-verify: opens each archive with a separate reader and compares every entry with the tree: pixels, bytes, sizes,
-nothing missing, nothing extra; then the hashes the manifests give.
+pack: one archive per folder of the tree. A PNG is stored as raw RGBA pixels: a spritesheet entry with its frame
+table when <name>.frames.json lies beside it (hba_frames.py), else an image entry; the .frames.json itself is not
+stored. A WAV is stored as the whole file (audio entry), everything else as it is (data entry). Each entry is zstd
+compressed when that makes it smaller. Entry paths are the tree's, with the folder and the extension. The archive lists
+its own entries; manifest.json files are not stored. general/master.json names the archives.
+manifest: writes <pack>/manifest.json, the size and sha256 of every file of the pack (the .frames.json files included),
+our hash table for finding what changed. Other manifest.json files in a pack are left as they are and not listed.
+verify: opens each archive with a separate reader and compares every entry with the tree: pixels, frame tables, bytes,
+sizes, nothing missing, nothing extra; then reports a pack manifest that differs from the tree.
+unpack writes pictures as PNG and each spritesheet's frame table as its .frames.json.
 measure: zlib 1, zlib 6 and zstd levels over the same raw bytes.
-Reads the tree, writes only <out> or <folder>. Exit 0 when all is well, 1 on a difference, 2 on a usage error.
+Reads the tree, writes only <out> or <folder>, and manifest only <tree>/<pack>/manifest.json. Exit 0 when all is well, 1 on a difference, 2 on a usage error.
 """
 
 import argparse
@@ -37,11 +42,21 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hba_format as hba
+import hba_frames
 import xxh3
 import xxh3_fast
 
 Image.MAX_IMAGE_PIXELS = None
 MASTER = "general/master.json"
+MANIFEST = "manifest.json"
+_frames = {}
+
+
+def frames_of(tree):
+	"""hba_frames.build of the tree, once per process."""
+	if tree not in _frames:
+		_frames[tree] = hba_frames.build(tree)
+	return _frames[tree]
 
 
 def load(tree, rel):
@@ -56,6 +71,9 @@ def load(tree, rel):
 			if not (0 < w <= 0xFFFF and 0 < h <= 0xFFFF):
 				raise hba.hba_error("%s: %dx%d does not fit the format" % (rel, w, h))
 			raw = im.convert("RGBA").tobytes()
+		table = frames_of(tree).get(rel)
+		if table is not None:
+			return hba.SPRITESHEET, hba_frames.meta(w, h, table), raw
 		return hba.IMAGE, struct.pack("<4H", w, h, w, h), raw
 	with open(full, "rb") as f:
 		raw = f.read()
@@ -117,7 +135,9 @@ def files_of(tree, folder):
 	for base, dirs, names in os.walk(os.path.join(tree, folder)):
 		dirs.sort()
 		for n in names:
-			out.append(os.path.relpath(os.path.join(base, n), tree).replace(os.sep, "/"))
+			rel = os.path.relpath(os.path.join(base, n), tree).replace(os.sep, "/")
+			if n != MANIFEST and not n.endswith(hba_frames.SUFFIX):  # our hash table; carried by its picture's entry
+				out.append(rel)
 	return sorted(out)
 
 
@@ -160,32 +180,45 @@ def ordered(pool, fn, jobs, ahead):
 			p.cancel()
 
 
-def check_manifests(tree, read, report):
-	"""Every hash and size the manifests give: master.json's of the pack manifests, theirs of their files. A file stored
-	byte for byte is checked as the archive holds it, a picture as the tree does (the archive holds its pixels)."""
-	manifests, files = 0, 0
-	for pack, v in json.loads(read(MASTER))["packs"].items():
-		blob = read(v["manifest"])
-		if blob is None:
-			continue
-		manifests += 1
-		if hashlib.sha256(blob).hexdigest() != v["sha256"]:
-			report("%s: hash differs from %s" % (v["manifest"], MASTER))
-		for part in json.loads(blob)["parts"].values():
-			base = os.path.dirname(part.get("manifest", ""))
-			for name, want in part["files"].items():
-				rel = "/".join(p for p in (pack, base, name) if p)
-				files += 1
-				if rel.lower().endswith(".png"):
-					with open(os.path.join(tree, rel), "rb") as f:
-						got = f.read()
-				else:
-					got = read(rel)
-					if got is None:
-						continue
-				if len(got) != want["size"] or hashlib.sha256(got).hexdigest() != want["sha256"]:
-					report("%s: differs from the hash or size in %s" % (rel, v["manifest"]))
-	return manifests, files
+def pack_manifest(tree, pack):
+	"""The manifest a pack should have: every file but manifest.json files, with size and sha256."""
+	files = {}
+	for base, dirs, names in os.walk(os.path.join(tree, pack)):
+		dirs.sort()
+		for n in sorted(names):
+			if n == MANIFEST:
+				continue
+			full = os.path.join(base, n)
+			with open(full, "rb") as f:
+				blob = f.read()
+			files[os.path.relpath(full, os.path.join(tree, pack)).replace(os.sep, "/")] = {"size": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+	doc = {"format": 2, "pack": pack, "files": dict(sorted(files.items()))}
+	return (json.dumps(doc, indent="\t") + "\n").encode("utf-8")
+
+
+def manifest_problems(tree, pack):
+	path = os.path.join(tree, pack, MANIFEST)
+	if not os.path.isfile(path):
+		return ["%s/%s: missing (run manifest)" % (pack, MANIFEST)]
+	try:
+		with open(path, "rb") as f:
+			have = json.loads(f.read())["files"]
+		if not isinstance(have, dict):
+			raise ValueError("files is not an object")
+	except (OSError, ValueError, KeyError, TypeError) as err:
+		return ["%s/%s: unreadable (%s)" % (pack, MANIFEST, err)]
+	want = json.loads(pack_manifest(tree, pack))["files"]
+	changed = sorted(k for k in set(have) | set(want) if have.get(k) != want.get(k))
+	return ["%s/%s: %d files differ from the tree, e.g. %s" % (pack, MANIFEST, len(changed), ", ".join(changed[:3]))] if changed else []
+
+
+def cmd_manifest(a):
+	for name, _ in groups(a.tree, a.only, False):
+		blob = pack_manifest(a.tree, name)
+		with open(os.path.join(a.tree, name, MANIFEST), "wb") as f:
+			f.write(blob)
+		print("%-15s %5d files" % (name, len(json.loads(blob)["files"])))
+	return 0
 
 
 def cmd_pack(a):
@@ -205,7 +238,7 @@ def cmd_pack(a):
 
 
 def cmd_verify(a):
-	bad, found = [], {}
+	bad = []
 	expected = groups(a.tree, a.only, a.single)
 	with concurrent.futures.ProcessPoolExecutor(a.jobs) as pool:
 		for name, rels in expected:
@@ -215,8 +248,6 @@ def cmd_verify(a):
 				with hba.archive(path) as arc:
 					here = arc.paths()
 					problems = ["%s: in the archive, not in the tree" % p for p in sorted(set(here) - set(rels))]
-					for p in here:
-						found[p] = path
 			except (hba.hba_error, OSError) as err:
 				problems = ["%s: %s" % (name, err)]
 				here = []
@@ -226,26 +257,8 @@ def cmd_verify(a):
 			bad += problems
 			print("%-15s %5d entries, %5d files, %d problems, %.1f s" % (name, len(here), len(rels), len(problems), time.perf_counter() - t))
 			sys.stdout.flush()
-	open_archives = {}
-
-	def read(p):
-		if p not in found:
-			if not a.only:
-				bad.append("%s: named by a manifest, in no archive" % p)
-			return None
-		if found[p] not in open_archives:
-			open_archives[found[p]] = hba.archive(found[p])
-		return open_archives[found[p]].read(p)[2]
-
-	if MASTER not in found:
-		print("manifest hashes not checked: general is not among the archives")
-	else:
-		try:
-			print("hashes checked: %d manifests, %d files" % check_manifests(a.tree, read, bad.append))
-		except (hba.hba_error, OSError, KeyError, ValueError) as err:
-			bad.append("manifests: %r" % err)
-	for arc in open_archives.values():
-		arc.close()
+	for name, _ in groups(a.tree, a.only, False):
+		bad += manifest_problems(a.tree, name)
 	stray = [f for f in os.listdir(a.out) if f.endswith(".hba") and f[:-4] not in [n for n, _ in expected]] if not a.only else []
 	bad += ["%s: not one of the tree's archives" % f for f in stray]
 	for b in bad[:50]:
@@ -264,9 +277,17 @@ def cmd_unpack(a):
 			if os.path.exists(out):
 				raise hba.hba_error("%s: two paths differ only in case" % p)
 			os.makedirs(os.path.dirname(out), exist_ok=True)
-			if type_ == hba.IMAGE:
+			if type_ in (hba.IMAGE, hba.SPRITESHEET):
 				w, h = struct.unpack_from("<2H", meta)
 				Image.frombytes("RGBA", (w, h), raw).save(out, "PNG", compress_level=1)
+				if type_ == hba.SPRITESHEET:
+					if not p.endswith(".png"):
+						raise hba.hba_error("%s: a spritesheet entry whose path does not end in .png" % p)
+					side = out[:-4] + hba_frames.SUFFIX
+					if os.path.exists(side):
+						raise hba.hba_error("%s: two paths differ only in case" % p)
+					with open(side, "wb") as f:
+						f.write(hba_frames.dumps({"format": 1, "frames": hba_frames.unmeta(meta)[2]}))
 			else:
 				with open(out, "wb") as f:
 					f.write(raw)
@@ -311,10 +332,35 @@ def cmd_selftest(a):
 		check(hba.invalid_path_reason(p) is not None, "path %r accepted" % p)
 	for p in ("a", "a/b.png", "general/master.json", "console", "é/x"):
 		check(hba.invalid_path_reason(p) is None, "path %r refused" % p)
+	table = [(0, 0, 4, 2, -2, -1), (4, 0, 4, 2, 0, 0), (0, 2, 8, 2, 32767, -32768)]
+	sheet_meta = hba_frames.meta(8, 4, table)
+	check(hba_frames.unmeta(sheet_meta) == (8, 4, table) and len(sheet_meta) == 12 + 12 * len(table), "frame table round trip")
+	for bad in (sheet_meta[:-1], sheet_meta + b"x"):
+		try:
+			hba_frames.unmeta(bad)
+			check(False, "frame table of a wrong size accepted")
+		except hba_frames.frames_error:
+			pass
+	good_doc = {"format": 1, "frames": [list(f) for f in table]}
+	check(hba_frames._check("t", good_doc, 8, 4) == table, "frames file refused")
+	text = hba_frames.dumps(good_doc)
+	check(hba_frames.dumps(hba_frames.loads("t", text)) == text, "frames file layout round trip")
+	for what, doc in (("frame outside the picture", dict(good_doc, frames=[[6, 0, 4, 2, 0, 0]])), ("pivot outside i16", dict(good_doc, frames=[[0, 0, 1, 1, 32768, 0]])),
+			("names (they belong in general/config)", dict(good_doc, sets={"a": [0, 1]})), ("unknown key", dict(good_doc, extra=1)), ("bool frame", dict(good_doc, frames=[[True, 0, 1, 1, 0, 0]]))):
+		try:
+			hba_frames._check("t", doc, 8, 4)
+			check(False, what + " accepted")
+		except hba_frames.frames_error:
+			pass
+	try:
+		hba_frames.loads("t", b'{"format": 1, "format": 1}')
+		check(False, "a key given twice accepted")
+	except hba_frames.frames_error:
+		pass
 	os.makedirs(a.scratch, exist_ok=True)
 	with tempfile.TemporaryDirectory(dir=a.scratch) as d:
 		path = os.path.join(d, "t.hba")
-		items = [("e/%03d" % i, hba.DATA, b"", src[:i * 37 % 900]) for i in range(60)] + [("pic", hba.IMAGE, struct.pack("<4H", 8, 4, 8, 4), src[:128]),
+		items = [("e/%03d" % i, hba.DATA, b"", src[:i * 37 % 900]) for i in range(60)] + [("pic", hba.IMAGE, struct.pack("<4H", 8, 4, 8, 4), src[:128]), ("sheet", hba.SPRITESHEET, sheet_meta, src[:128]),
 			("same", hba.DATA, b"", src[:800]), ("same2", hba.DATA, b"", src[:800]), ("flat", hba.DATA, b"", bytes(5000))]
 		make = lambda: [hba.encode(*i, 9) for i in items]
 		n, shared, _ = hba.write_archive(path, make())
@@ -401,15 +447,17 @@ def main():
 	p = argparse.ArgumentParser(description="Test the conversion of the asset tree to .hba archives.")
 	sub = p.add_subparsers(dest="cmd", required=True)
 	half = max(1, (os.cpu_count() or 2) // 2)
-	for name, fn in (("pack", cmd_pack), ("verify", cmd_verify), ("measure", cmd_measure)):
+	for name, fn in (("pack", cmd_pack), ("verify", cmd_verify), ("measure", cmd_measure), ("manifest", cmd_manifest)):
 		s = sub.add_parser(name)
 		s.set_defaults(fn=fn)
 		s.add_argument("tree")
-		s.add_argument("--jobs", type=int, default=half)
-		if name != "measure":
+		if name != "manifest":
+			s.add_argument("--jobs", type=int, default=half)
+		if name in ("pack", "verify"):
 			s.add_argument("out")
-			s.add_argument("--only", type=lambda t: t.split(","), default=None)
 			s.add_argument("--single", action="store_true")
+		if name != "measure":
+			s.add_argument("--only", type=lambda t: t.split(","), default=None)
 		if name == "pack":
 			s.add_argument("--level", type=int, default=9)
 			s.add_argument("--raw-audio", action="store_true")
@@ -429,7 +477,7 @@ def main():
 		p.error("--jobs must be at least 1")
 	try:
 		return a.fn(a)
-	except (hba.hba_error, OSError, EOFError, KeyError, ValueError, wave.Error, zstandard.ZstdError, concurrent.futures.BrokenExecutor) as err:
+	except (hba.hba_error, hba_frames.frames_error, OSError, EOFError, KeyError, ValueError, wave.Error, zstandard.ZstdError, concurrent.futures.BrokenExecutor) as err:
 		print("error: %s" % ascii(str(err)))
 		return 1
 
