@@ -335,12 +335,15 @@ namespace hb::client::effect_update
 		}
 	}
 
+	/// <summary>A falling meteor. The Meteor Strike spell's meteor spawns its own ground fire, smoke and explosion
+	/// so they draw from the spell sheet; the Crusade meteor spawns the Crusade ones.</summary>
 	static void update_meteor(effect_step& step)
 	{
+		const bool is_spell = step.effect.m_type == EffectType::METEOR_STRIKE_DESCENDING;
 		if (step.effect.m_frame > step.effect.m_max_frame)
 		{
-			step.manager.add_effect(EffectType::FIRE_AURA_GROUND, step.effect.m_move_x, step.effect.m_move_y, 0, 0, 0, 0);
-			step.manager.add_effect(EffectType::FIRE_EXPLOSION_CRUSADE, step.effect.m_move_x, step.effect.m_move_y, 0, 0, 0, 0);
+			step.manager.add_effect(is_spell ? EffectType::METEOR_STRIKE_GROUND_FIRE : EffectType::FIRE_AURA_GROUND, step.effect.m_move_x, step.effect.m_move_y, 0, 0, 0, 0);
+			step.manager.add_effect(is_spell ? EffectType::METEOR_STRIKE_EXPLOSION : EffectType::FIRE_EXPLOSION_CRUSADE, step.effect.m_move_x, step.effect.m_move_y, 0, 0, 0, 0);
 			burst(step, EffectType::BURST_LARGE, 5, 5);
 			end_effect(step);
 		}
@@ -348,7 +351,7 @@ namespace hb::client::effect_update
 		{
 			step.effect.m_move_x -= 30;
 			step.effect.m_move_y += 46;
-			step.manager.add_effect(EffectType::METEOR_IMPACT, step.effect.m_move_x, step.effect.m_move_y, 0, 0, 0, 0);
+			step.manager.add_effect(is_spell ? EffectType::METEOR_STRIKE_SMOKE : EffectType::METEOR_IMPACT, step.effect.m_move_x, step.effect.m_move_y, 0, 0, 0, 0);
 		}
 	}
 
@@ -754,7 +757,8 @@ namespace hb::client::effect_update
 		case EffectType::BLIZZARD_VARIANT_3: update_blizzard_piece(step); break;
 		case EffectType::METEOR_FLYING:
 		case EffectType::METEOR_STRIKE_DESCENDING: update_meteor(step); break; // Meteor-Strike
-		case EffectType::METEOR_IMPACT: update_meteor_impact(step); break;
+		case EffectType::METEOR_IMPACT:
+		case EffectType::METEOR_STRIKE_SMOKE: update_meteor_impact(step); break;
 		case EffectType::MS_CRUSADE_CASTING: update_rising_fire(step); break; // Building fire after MS (crusade) 65 & 67
 		case EffectType::MS_CRUSADE_EXPLOSION:
 		case EffectType::EXPLOSION_FIRE_APOCALYPSE:
@@ -806,6 +810,8 @@ namespace hb::client::effect_update
 		case EffectType::BUFF_EFFECT_LIGHT:
 		case EffectType::FIRE_AURA_GROUND:
 		case EffectType::FIRE_EXPLOSION_CRUSADE:
+		case EffectType::METEOR_STRIKE_GROUND_FIRE:
+		case EffectType::METEOR_STRIKE_EXPLOSION:
 		case EffectType::WHITE_HALO:
 		case EffectType::MS_FIRE_SMOKE:
 		case EffectType::BLIZZARD_IMPACT:

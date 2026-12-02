@@ -117,6 +117,7 @@ namespace hb::client::effect_lights
 		case EffectType::MAGIC_MISSILE_EXPLOSION: draw_explosion_light(l, 2, 2); break; // Magic Missile Explosion
 		case EffectType::PROJECTILE_GENERIC:
 		case EffectType::FIRE_AURA_GROUND:
+		case EffectType::METEOR_STRIKE_GROUND_FIRE:
 		case EffectType::MS_CRUSADE_EXPLOSION:
 		case EffectType::MAGIC_MISSILE_FLYING:
 		case EffectType::ENERGY_BOLT_FLYING:

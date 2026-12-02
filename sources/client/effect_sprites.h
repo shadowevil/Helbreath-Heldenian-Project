@@ -128,6 +128,11 @@ enum id : int
 	mass_illusion_circle,
 	mass_illusion_movement_runes,
 	mass_illusion_movement_circle,
+	spell_meteor_flame,
+	spell_meteor_rock,
+	spell_meteor_smoke,
+	spell_meteor_ground_fire,
+	spell_meteor_explosion,
 
 	storm_blade,
 	mage_hero_set,

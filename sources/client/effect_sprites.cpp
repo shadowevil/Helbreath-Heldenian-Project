@@ -29,7 +29,8 @@ struct sheet_set
 };
 
 /// <summary>The sheet and set of every id, in id order. Where effects.json holds the same picture in several sheets
-/// (heal and great_heal, the two meteor strikes) the id names the sheet of the effect that draws it.</summary>
+/// (heal and great_heal; the spell and Crusade meteor strikes) the id names the sheet of the effect that draws it:
+/// spells draw spells/ sheets, the Crusade draws crusade/ (HH-0631).</summary>
 static constexpr std::array<sheet_set, count> sources{ {
 	{ ground_light, "shared/ground_light", "light" },
 	{ gold_drop, "world/gold_drop", "coins" },
@@ -135,6 +136,11 @@ static constexpr std::array<sheet_set, count> sources{ {
 	{ mass_illusion_circle, "spells/mass_illusion", "circle" },
 	{ mass_illusion_movement_runes, "spells/mass_illusion_movement", "runes" },
 	{ mass_illusion_movement_circle, "spells/mass_illusion_movement", "circle" },
+	{ spell_meteor_flame, "spells/meteor_strike", "flame" },
+	{ spell_meteor_rock, "spells/meteor_strike", "rock" },
+	{ spell_meteor_smoke, "spells/meteor_strike", "smoke" },
+	{ spell_meteor_ground_fire, "spells/meteor_strike", "ground_fire" },
+	{ spell_meteor_explosion, "spells/meteor_strike", "explosion" },
 
 	{ storm_blade, "combat/storm_blade", "blade" },
 	{ mage_hero_set, "combat/mage_hero_set", "burst" },

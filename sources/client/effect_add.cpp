@@ -418,9 +418,12 @@ namespace hb::client::effect_start
 		case EffectType::MASS_CHILL_WIND: start_impact(s, 14, 30, 45); break; //  Mass-Chill-Wind
 		case EffectType::BUFF_EFFECT_LIGHT: place_on_pixel(s, 16, 80); break;
 		case EffectType::METEOR_FLYING: start_meteor(s, s.sX, s.sY, 50); break;
-		case EffectType::FIRE_AURA_GROUND: start_heavy_explosion(s, 16, 10); break;
-		case EffectType::METEOR_IMPACT: place_on_pixel(s, 6, 100); break;
-		case EffectType::FIRE_EXPLOSION_CRUSADE: place_on_pixel(s, 16, 20); break;
+		case EffectType::FIRE_AURA_GROUND:
+		case EffectType::METEOR_STRIKE_GROUND_FIRE: start_heavy_explosion(s, 16, 10); break;
+		case EffectType::METEOR_IMPACT:
+		case EffectType::METEOR_STRIKE_SMOKE: place_on_pixel(s, 6, 100); break;
+		case EffectType::FIRE_EXPLOSION_CRUSADE:
+		case EffectType::METEOR_STRIKE_EXPLOSION: place_on_pixel(s, 16, 20); break;
 		case EffectType::WHITE_HALO: place_on_pixel(s, 15, 20); break;
 		case EffectType::MS_CRUSADE_CASTING: place_on_pixel(s, 30, 80); break; // Crusade's MS
 		case EffectType::MS_CRUSADE_EXPLOSION: start_heavy_explosion(s, 14, 30); break; // Crusade MS explosion
