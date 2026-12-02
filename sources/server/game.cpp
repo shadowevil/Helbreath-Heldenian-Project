@@ -447,8 +447,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::NpcTalk:
 	case Notify::QueryJoinParty:
 	case Notify::WhisperModeOn:
-	case Notify::WhisperModeOff:
-	case Notify::PlayerNotOnGame:
 		ret = hb::server::notify_sender::send_social_notify(*this, from_h, to_h, msg_type, v1, v2, v3, string, v4, v5, v6, v7, v8, v9, string2);
 		break;
 

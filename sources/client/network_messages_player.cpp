@@ -7,7 +7,6 @@
 #include "chat_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "audio_manager.h"
 #include "dialog_box_city_hall_menu.h"
@@ -20,8 +19,6 @@
 #include <cstdio>
 #include <string_view>
 #include <cmath>
-#include <format>
-#include <string>
 
 using namespace hb::shared::net;
 
@@ -41,31 +38,12 @@ namespace NetworkMessageHandlers {
 		if ((h_lv <= 10) && (h_lv >= 0)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.critical"), 10);
 	}
 
-	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size)
+	/// <summary>Records the server-confirmed whisper target for client history.</summary>
+	void HandleWhisperMode(char* data, uint32_t msg_size)
 	{
-		std::string txt;
-		// The not-on-game reply is the 28-byte PlayerNotOnGame and carries only the name (HH-0211).
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerNotOnGame>(data, msg_size);
-		if (!pkt) return;
-		const std::string_view name = hb::client::read_fixed_text(pkt->name);
-		txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
-		event_list_manager::get().add_event(txt.c_str(), 10);
-	}
-
-	void HandleWhisperMode(CGame* game, bool active, char* data, uint32_t msg_size)
-	{
-		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhisperMode>(data, msg_size);
 		if (!pkt) return;
-		const std::string_view name = hb::client::read_fixed_text(pkt->name);
-		if (active == true)
-		{
-			txt = std::format(NOTIFYMSG_WHISPERMODE1, name);
-			ChatManager::get().add_whisper_target(name);
-		}
-		else txt = NOTIFYMSG_WHISPERMODE2;
-
-		event_list_manager::get().add_event(txt.c_str(), 10);
+		ChatManager::get().add_whisper_target(hb::client::read_fixed_text(pkt->name));
 	}
 
 	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size)

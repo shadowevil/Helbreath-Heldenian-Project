@@ -243,7 +243,6 @@ void send_gizon_item_change(CGame& game, int client_h, int item_index, CItem* it
 	pkt.item_index = static_cast<int16_t>(item_index);
 	pkt.item_type = item->m_item_type;
 	pkt.cur_durability = item->m_instance.cur_durability;
-	copy_text(pkt.item_name, wire_text(item->m_name));
 	pkt.item_color = item->m_instance.item_color;
 	pkt.spec_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
 	item->copy_attributes_to(pkt);
@@ -1412,7 +1411,6 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 		pkt.x = static_cast<int16_t>(v7);
 		pkt.y = static_cast<int16_t>(v8);
 		pkt.range = static_cast<int16_t>(v9);
-		write_notify_text(pkt.reward_name, string);
 		write_notify_text(pkt.target_name, string2);
 		copy_text(pkt.text_key, npc_talk_key(pkt.type));
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
@@ -1442,8 +1440,6 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 	}
 
 	case Notify::WhisperModeOn:
-	case Notify::WhisperModeOff:
-	case Notify::PlayerNotOnGame:
 	{
 		hb::net::PacketNotifyPlayerNotOnGame pkt{};
 		pkt.header.msg_id = MsgId::Notify;

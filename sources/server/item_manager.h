@@ -33,7 +33,6 @@ public:
 	bool init_item_attr(CItem* item, int item_id);
 	/// <summary>Makes the item with a +N; false (logged when the item cannot be made with it) when it cannot.</summary>
 	bool init_item_attr(CItem* item, int item_id, int made_plus);
-	void reload_item_configs();
 
 	void adjust_rare_item_value(CItem* item);
 	static bool is_merien_upgradable(const CItem& item, int route);

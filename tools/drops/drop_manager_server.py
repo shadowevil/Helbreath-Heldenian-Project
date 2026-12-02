@@ -177,7 +177,11 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
         try:
             conn = self.get_conn()
             cursor = conn.cursor()
-            cursor.execute("SELECT item_id, name FROM items ORDER BY name")
+            cursor.execute("""
+                SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name
+                FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key
+                ORDER BY name, i.item_id
+            """)
             items = [{"id": row[0], "name": row[1]} for row in cursor.fetchall()]
             conn.close()
             return items
@@ -210,9 +214,11 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
             conn = self.get_conn()
             cursor = conn.cursor()
             cursor.execute("""
-                SELECT de.drop_table_id, de.tier, de.item_id, de.weight, de.min_count, de.max_count, i.name
-                FROM drop_entries de
-                LEFT JOIN items i ON de.item_id = i.item_id
+                SELECT de.drop_table_id, de.tier, de.item_id, de.weight, de.min_count, de.max_count,
+                       COALESCE(l."enUS", i.name_key)
+                FROM drop_entries AS de
+                LEFT JOIN items AS i ON de.item_id = i.item_id
+                LEFT JOIN localization AS l ON l."key" = i.name_key
                 ORDER BY de.drop_table_id, de.tier, de.weight DESC
             """)
             drops = []
@@ -387,7 +393,11 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
         """Get item name by ID"""
         if item_id == 0:
             return "Nothing"
-        cursor.execute("SELECT name FROM items WHERE item_id = ?", (item_id,))
+        cursor.execute("""
+            SELECT COALESCE(l."enUS", i.name_key)
+            FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key
+            WHERE i.item_id = ?
+        """, (item_id,))
         row = cursor.fetchone()
         return row[0] if row else f"Item#{item_id}"
     

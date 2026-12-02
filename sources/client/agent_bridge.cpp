@@ -2587,7 +2587,7 @@ namespace hb::client
 		{
 			const CItem* config = hb::client::get_item_config(&active_game, cell.m_item_id);
 			out.emplace_back(std::pair{distance, 100000 + cell.m_item_id},
-				json{{"kind", "item"}, {"name", config != nullptr ? std::string(config->m_name) : std::string{}},
+				json{{"kind", "item"}, {"name", config != nullptr ? hb::client::get_item_base_name(*config) : std::string{}},
 					{"item_id", cell.m_item_id}, {"tile", {tile_x, tile_y}}, {"distance", distance},
 					{"on_screen", on_screen}, {"point", point}});
 		}

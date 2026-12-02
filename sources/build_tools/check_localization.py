@@ -627,10 +627,11 @@ def check_map_titles(catalogs, errors):
 
 def check_config_names(catalogs, errors):
     # Config rows can share a name key, such as the inactive skill placeholders.
-    for kind in ("magic", "skill", "npc"):
-        path = SERVER_CATALOG.with_name(f"{kind}_configs.data.sql")
+    for kind in ("item", "magic", "skill", "npc"):
+        table = "items" if kind == "item" else f"{kind}_configs"
+        path = SERVER_CATALOG.with_name(f"{table}.data.sql")
         row_pattern = re.compile(
-            rf"""INSERT INTO "{kind}_configs" \("{kind}_id", "name_key", [^)]+\) VALUES \((\d+), '([^']*)', .+\);"""
+            rf"""INSERT INTO "{table}" \("{kind}_id", "name_key", [^)]+\) VALUES \((\d+), '([^']*)', .+\);"""
         )
         required = set()
         seen_ids = set()
@@ -643,6 +644,9 @@ def check_config_names(catalogs, errors):
                 errors.append(f"{location}: expected a {kind} INSERT with a name_key")
                 continue
             config_id, key = int(row[1]), row[2]
+            if kind == "item" and not 0 < config_id < 5000:
+                errors.append(f"{location}: item ID {config_id} is outside the config range")
+                continue
             if config_id in seen_ids:
                 errors.append(f"{location}: duplicate {kind} ID {config_id}")
             seen_ids.add(config_id)

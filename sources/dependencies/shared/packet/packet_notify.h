@@ -108,7 +108,6 @@ namespace net {
 		uint8_t secondary_type;
 		uint8_t secondary_value;
 		uint8_t enchant_bonus;
-		char item_name[hb::shared::limits::ItemNameLen];
 		int16_t item_id;
 	};
 
@@ -544,11 +543,10 @@ namespace net {
 		int16_t x;
 		int16_t y;
 		int16_t range;
-		char reward_name[hb::shared::limits::ItemNameLen];
 		char target_name[hb::shared::limits::NpcNameLen];
 		char text_key[64];
 	};
-	static_assert(sizeof(PacketNotifyNpcTalk) == 151);
+	static_assert(sizeof(PacketNotifyNpcTalk) == 109);
 
 	struct HB_PACKED PacketNotifyMapStatusEntry {
 		uint8_t type;
@@ -567,10 +565,13 @@ namespace net {
 		uint16_t chance;
 	};
 
-	struct HB_PACKED PacketNotifyEventFishMode {
+	/// <summary>Previews the fishable item, including its made-with bonus and half-price value.</summary>
+	struct HB_PACKED PacketNotifyEventFishMode
+	{
 		PacketHeader header;
-		uint16_t price;
-		char name[hb::shared::limits::NpcNameLen];
+		std::uint16_t price;
+		std::int16_t item_id;
+		std::uint8_t made_plus;
 	};
 
 	struct HB_PACKED PacketNotifyDownSkillIndexSet {
@@ -858,10 +859,11 @@ namespace net {
 	};
 
 #ifdef TESTER_ONLY
-	struct HB_PACKED TesterItemSearchEntry {
-		int16_t item_id;
-		int16_t effect_type;  // ItemEffectType — determines valid prefixes
-		char name[hb::shared::limits::ItemNameLen];
+	/// <summary>Identifies an item and its tester creation category.</summary>
+	struct HB_PACKED TesterItemSearchEntry
+	{
+		std::int16_t item_id;
+		std::int16_t effect_type;
 	};
 
 	struct HB_PACKED PacketNotifyTesterItemSearchResult {
@@ -869,6 +871,9 @@ namespace net {
 		int16_t count;
 		TesterItemSearchEntry entries[50];
 	};
+
+	static_assert(sizeof(TesterItemSearchEntry) == 4, "TesterItemSearchEntry wire size changed");
+	static_assert(sizeof(PacketNotifyTesterItemSearchResult) == 208, "PacketNotifyTesterItemSearchResult wire size changed");
 
 	struct HB_PACKED TesterMapEntry {
 		char name[11];
@@ -896,6 +901,8 @@ namespace net {
 	static_assert(sizeof(PacketNotifyItemSlot) == 8, "PacketNotifyItemSlot wire size changed");
 	static_assert(sizeof(PacketNotifyItemAttributes) == 19, "PacketNotifyItemAttributes wire size changed");
 	static_assert(sizeof(PacketNotifyKilled) == 114, "PacketNotifyKilled wire size changed");
+	static_assert(sizeof(PacketNotifyEventFishMode) == 11, "PacketNotifyEventFishMode wire size changed");
+	static_assert(sizeof(PacketNotifyGizonItemChange) == 21, "PacketNotifyGizonItemChange wire size changed");
 	static_assert(sizeof(PacketNotifyStatSnapshot) == 41, "PacketNotifyStatSnapshot wire size changed");
 	static_assert(sizeof(PacketNotifyMasterySnapshot) == 166, "PacketNotifyMasterySnapshot wire size changed");
 	static_assert(sizeof(PacketNotifyTeleportRejected) == 7, "PacketNotifyTeleportRejected wire size changed");

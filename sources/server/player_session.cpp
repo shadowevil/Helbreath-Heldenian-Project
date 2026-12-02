@@ -232,7 +232,7 @@ void delete_client_leave_world(CGame& game, int client_h, bool notify)
 		for(int i = 1; i < MaxClients; i++)
 			if ((game.m_client_list[i] != 0) && (game.m_client_list[i]->m_whisper_player_index == client_h)) {
 				game.m_client_list[i]->m_whisper_player_index = -1;
-				game.send_notify_msg(0, i, Notify::WhisperModeOff, 0, 0, 0, game.m_client_list[client_h]->m_char_name);
+				hb::server::notify_sender::send_notice(game, i, "notice.whisper.mode_disabled");
 			}
 
 		game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(2, client_h, hb::shared::owner_class::Player,

@@ -1,8 +1,10 @@
 // TESTER MENU — entire file is tester-only
 #include "build_flags.h"
-#include "fixed_text.h"
 #ifdef TESTER_ONLY
 #include "dialog_box_item_creator.h"
+#include "client_items.h"
+#include "fixed_text.h"
+#include "item_name_formatter.h"
 #include "game.h"
 #include "global_def.h"
 #include "sprite_id.h"
@@ -15,7 +17,9 @@
 #include "text_field_renderer.h"
 #include "item/item_enums.h"
 #include <algorithm>
+#include <cstddef>
 #include <format>
+#include <string>
 #include "input.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
@@ -172,6 +176,24 @@ void DialogBox_ItemCreator::build_valid_options(int16_t effect_type)
 	}
 }
 
+/// <summary>Resolves a tester result through the item cache with the former search-result name limit.</summary>
+static std::string tester_item_name(const CGame* game, short item_id)
+{
+	const CItem* config = hb::client::get_item_config(game, item_id);
+	if (config == nullptr)
+		return item_name_formatter::get().format(item_id).name;
+
+	auto name = hb::client::get_item_base_name(*config);
+	constexpr std::size_t name_limit = hb::shared::limits::ItemNameLen - 1;
+	if (name.size() > name_limit && name != config->m_name_key)
+	{
+		std::size_t end = name_limit;
+		while (end > 0 && (static_cast<unsigned char>(name[end]) & 0xc0) == 0x80) --end;
+		name.resize(end);
+	}
+	return name;
+}
+
 std::string DialogBox_ItemCreator::build_preview_string() const
 {
 	if (m_selected_index < 0 || m_selected_index >= m_result_count)
@@ -185,7 +207,7 @@ std::string DialogBox_ItemCreator::build_preview_string() const
 		result += " ";
 	}
 
-	result += hb::client::read_fixed_text(m_results[m_selected_index].name);
+	result += tester_item_name(m_game, m_results[m_selected_index].item_id);
 
 	if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 	{
@@ -300,7 +322,7 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 			&& mouse_y >= ry && mouse_y <= ry + layout::row_h - 2);
 
 		auto color = hover ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
-		put_left_string(sX + layout::content_x1 + 6, sX + layout::content_x2 - 6, ry, entry.name,
+		put_left_string(sX + layout::content_x1 + 6, sX + layout::content_x2 - 6, ry, tester_item_name(m_game, entry.item_id),
 			hb::client::dialog_text::style(color));
 	}
 
@@ -333,7 +355,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 {
 	if (m_selected_index >= 0 && m_selected_index < m_result_count)
 	{
-		auto info_str = std::format("{} ({})", hb::client::read_fixed_text(m_results[m_selected_index].name), category_name(m_category));
+		auto info_str = std::format("{} ({})", tester_item_name(m_game, m_results[m_selected_index].item_id), category_name(m_category));
 		// A long name wraps: its second row ends above the labels at row1_label_y
 		put_wrapped_string(sX, sX + size_x, sY + layout::item_info_y, info_str, hb::client::dialog_text::role::value, 12);
 	}

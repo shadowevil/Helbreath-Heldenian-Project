@@ -1,5 +1,6 @@
 #include "fishing_manager.h"
 #include "client_draw_extent.h"
+#include <cstdint>
 #include <cstdlib>
 #include "game.h"
 #include "skill_manager.h"
@@ -9,8 +10,6 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_progression.h"
-#include "wire_text.h"
-#include "db/text_copy.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -93,7 +92,8 @@ void FishingManager::send_event_fish_mode(int client_h, const CItem& fish_item)
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = Notify::EventFishMode;
 	pkt.price = static_cast<uint16_t>(fish_item.m_sell_price / 2);
-	hb::server::db::copy_text(pkt.name, fish_item.made_name());
+	pkt.item_id = fish_item.m_id_num;
+	pkt.made_plus = static_cast<std::uint8_t>(fish_item.m_instance.made_plus());
 	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 

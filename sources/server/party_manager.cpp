@@ -3,9 +3,11 @@
 #include "party_manager.h"
 #include "packet/shared_packets.h"
 #include "db/text_copy.h"
+#include "notify_sender.h"
 #include "wire_text.h"
 #include "log.h"
 #include "string_compat.h"
+#include <string_view>
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -561,6 +563,14 @@ void PartyManager::party_operation_result_create(int client_h, char* name, int r
 	}
 }
 
+/// <summary>Queues the event for peers before their membership update.</summary>
+static void send_party_member_notice(CGame& game, int client_h, std::string_view key, std::string_view member_name)
+{
+	member_name = member_name.substr(0, hb::shared::limits::CharNameLen - 1);
+	if (hb::server::wire_text(game.m_client_list[client_h]->m_char_name) != member_name)
+		hb::server::notify_sender::send_notice(game, client_h, key, {{"player_name", member_name}});
+}
+
 void PartyManager::party_operation_result_join(int client_h, char* name, int result, int party_id)
 {
 	if ((client_h < 0) || (client_h >= MaxClients)) return;
@@ -588,6 +598,7 @@ void PartyManager::party_operation_result_join(int client_h, char* name, int res
 
 		m_game->m_client_list[client_h]->m_party_id = party_id;
 		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Confirm;
+		send_party_member_notice(*m_game, client_h, "notice.party.member_joined", name);
 		m_game->send_notify_msg(0, client_h, Notify::Party, 4, 1, 0, name);
 
 		m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
@@ -604,6 +615,7 @@ void PartyManager::party_operation_result_join(int client_h, char* name, int res
 
 		for(int i = 1; i < MaxClients; i++)
 			if ((i != client_h) && (m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
+				send_party_member_notice(*m_game, i, "notice.party.member_joined", name);
 				m_game->send_notify_msg(0, i, Notify::Party, 4, 1, 0, name);
 			}
 		break;
@@ -636,6 +648,7 @@ void PartyManager::party_operation_result_dismiss(int client_h, char* name, int 
 
 		for(int i = 1; i < MaxClients; i++)
 			if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
+				send_party_member_notice(*m_game, i, "notice.party.member_withdrew", name);
 				m_game->send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
 			}
 

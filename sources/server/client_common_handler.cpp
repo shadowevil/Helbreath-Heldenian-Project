@@ -31,7 +31,6 @@
 #include "packet/shared_packets.h"
 #include <algorithm>
 #include <cctype>
-#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -413,18 +412,17 @@ static void tester_item_search(CGame& game, int client_h, char* data, std::size_
 	if (game.m_client_list[client_h] == nullptr) return;
 	const auto* req = game.packet_or_refuse<hb::net::PacketRequestTesterCommand>(client_h, data, msg_size);
 	if (req == nullptr) return;
-	const std::string text(hb::server::wire_text(req->text));
-	const char* string = text.c_str();
-
-	// Empty search = return first 50 items; otherwise filter by substring
-	bool has_filter = (string != nullptr && string[0] != '\0');
-	char search_lower[64]{};
-	if (has_filter)
+	const std::string_view text = hb::server::wire_text(req->text);
+	const auto lower_case = [](std::string_view value)
 	{
-		std::snprintf(search_lower, sizeof(search_lower), "%s", string);
-		for (int i = 0; search_lower[i]; i++)
-			search_lower[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(search_lower[i])));
-	}
+		std::string lower(value);
+		std::ranges::transform(lower, lower.begin(), [](unsigned char byte)
+		{
+			return static_cast<char>(std::tolower(byte));
+		});
+		return lower;
+	};
+	const auto search_lower = lower_case(text);
 
 	hb::net::PacketNotifyTesterItemSearchResult result{};
 	result.header.msg_id = MsgId::Notify;
@@ -433,31 +431,22 @@ static void tester_item_search(CGame& game, int client_h, char* data, std::size_
 
 	for (int i = 0; i < hb::server::config::MaxItemTypes && result.count < 50; i++)
 	{
-		if (game.m_item_config_list[i] == nullptr) continue;
+		const CItem* config = game.m_item_config_list[i];
+		if (config == nullptr) continue;
 
-		if (has_filter)
-		{
-			char name_lower[64]{};
-			std::snprintf(name_lower, sizeof(name_lower), "%s", game.m_item_config_list[i]->m_name);
-			for (int j = 0; name_lower[j]; j++)
-				name_lower[j] = static_cast<char>(std::tolower(static_cast<unsigned char>(name_lower[j])));
-
-			if (std::strstr(name_lower, search_lower) == nullptr)
-				continue;
-		}
+		if (!search_lower.empty() && lower_case(hb::server::wire_text(config->m_name)).find(search_lower) == std::string::npos)
+			continue;
 
 		auto& entry = result.entries[result.count];
-		entry.item_id = static_cast<int16_t>(i);
-		entry.effect_type = game.m_item_config_list[i]->m_item_effect_type;
-		std::memset(entry.name, 0, sizeof(entry.name));
-		std::snprintf(entry.name, sizeof(entry.name), "%s", game.m_item_config_list[i]->m_name);
+		entry.item_id = static_cast<std::int16_t>(i);
+		entry.effect_type = config->m_item_effect_type;
 		result.count++;
 	}
 
 	game.m_client_list[client_h]->m_socket->send_msg(
 		reinterpret_cast<char*>(&result), sizeof(result));
 	hb::logger::log<log_channel::commands>("[TesterMenu] '{}' searched items '{}' ({} results)",
-		game.m_client_list[client_h]->m_char_name, has_filter ? string : "(all)", static_cast<int>(result.count));
+		game.m_client_list[client_h]->m_char_name, text.empty() ? "(all)" : text, static_cast<int>(result.count));
 }
 
 /// <summary>Tester menu: create item.</summary>

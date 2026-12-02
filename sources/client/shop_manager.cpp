@@ -6,8 +6,8 @@
 #include "packet/packet_helpers.h"
 #include "log.h"
 #include "agent_journal.h"
-#include <algorithm>
 #include <cstddef>
+#include <memory>
 
 using namespace hb::shared::net;
 
@@ -110,7 +110,6 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		CItem* config = m_game->m_item_config_list[itemId].get();
 
 		item->m_id_num = itemId;
-		std::ranges::copy(config->m_name, item->m_name);
 		item->m_item_type = config->m_item_type;
 		item->m_equip_pos = config->m_equip_pos;
 		item->m_sell_price = config->m_sell_price;

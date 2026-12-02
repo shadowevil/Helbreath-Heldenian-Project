@@ -30,7 +30,7 @@ public:
 		uint8_t item_color = 0;
 		int item_id = -1, inv_slot = -1;
 		hb::shared::item::item_instance_data item_data;
-		std::string str1, str2;
+		std::string str2;
 	};
 
 	ExchangeSlot m_slots[8];

@@ -804,7 +804,9 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Get all items for the catalog/search
         all_items_rows = conn.execute(
-            "SELECT item_id, name FROM items ORDER BY name"
+            'SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name '
+            'FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key '
+            'ORDER BY name, i.item_id'
         ).fetchall()
         all_items = [{"item_id": r["item_id"], "name": r["name"]} for r in all_items_rows]
 
@@ -823,10 +825,11 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Get all shop_items ordered by sort_order
         shop_items_rows = conn.execute(
-            "SELECT si.shop_id, si.item_id, i.name "
-            "FROM shop_items si "
-            "LEFT JOIN items i ON si.item_id = i.item_id "
-            "ORDER BY si.shop_id, si.sort_order, si.item_id"
+            'SELECT si.shop_id, si.item_id, COALESCE(l."enUS", i.name_key) AS name '
+            'FROM shop_items AS si '
+            'LEFT JOIN items AS i ON si.item_id = i.item_id '
+            'LEFT JOIN localization AS l ON l."key" = i.name_key '
+            'ORDER BY si.shop_id, si.sort_order, si.item_id'
         ).fetchall()
 
         # Get all NPC mappings

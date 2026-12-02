@@ -65,7 +65,7 @@ namespace hb::server::quest
 
 void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 {
-	char reward_name[hb::shared::limits::ItemNameLen], target_name[hb::shared::limits::NpcNameLen];
+	char target_name[hb::shared::limits::NpcNameLen];
 	int res_mode, quest_num, quest_type, reward_type, reward_amount, contribution, iX, iY, range, target_type, target_count;
 
 	quest_num = 0;
@@ -100,23 +100,13 @@ void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 		break;
 	}
 
-	std::memset(reward_name, 0, sizeof(reward_name));
 	if (quest_num > 0) {
-		if (reward_type > 1) {
-			strcpy(reward_name, m_game->m_item_config_list[reward_type]->m_name);
-		}
-		else {
-			switch (reward_type) {
-			case -10: strcpy(reward_name, "���F-�"); break;
-			}
-		}
-
 		m_game->m_client_list[client_h]->m_asked_quest = quest_num;
 		m_game->m_client_list[client_h]->m_asked_quest_map_index = m_game->m_client_list[client_h]->m_map_index;
 		m_game->m_client_list[client_h]->m_quest_reward_type = reward_type;
 		m_game->m_client_list[client_h]->m_quest_reward_amount = reward_amount;
 
-		m_game->send_notify_msg(0, client_h, Notify::NpcTalk, quest_type, res_mode, reward_amount, reward_name, contribution,
+		m_game->send_notify_msg(0, client_h, Notify::NpcTalk, quest_type, res_mode, reward_amount, nullptr, contribution,
 			target_type, target_count, iX, iY, range, target_name);
 	}
 	else {

@@ -88,7 +88,8 @@ public:
     // Core Item Data
     //------------------------------------------------------------------------
 
-    char  m_name[hb::shared::limits::ItemNameLen];    // Internal item name (from database)
+    std::string m_name_key;                          // Key in the server localization catalog
+    char  m_name[hb::shared::limits::ItemNameLen];    // Canonical enUS for legacy server selectors and logs
 
     short m_id_num;                 // Item ID number (unique identifier / lookup key — NOT instance data)
     char  m_item_type;              // Item type (see item_type enum)

@@ -165,7 +165,8 @@ namespace hb::server::db
 			{
 				table_builder t("items");
 				t.integer("item_id").key();
-				t.text("name");
+				t.text("name_key");
+				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
 				t.integer("item_type").defaults("0");
 				t.integer("item_sub_type").defaults("0");
 				t.integer("equip_pos").defaults("0");

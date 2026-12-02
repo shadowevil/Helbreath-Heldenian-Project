@@ -17,7 +17,7 @@
 #include "config_manager.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "teleport_manager.h"
 #include "dialog_box_party.h"
 #include "packet/shared_packets.h"
@@ -28,6 +28,8 @@
 #include "effect_sprites.h"
 #include <cmath>
 #include <cstdint>
+#include <format>
+#include <string>
 #include <string_view>
 
 
@@ -758,51 +760,60 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 
 	// Crop subtypes override the base "Crop" name from config
 	if (owner_type == hb::shared::owner::Crops) {
-		static constexpr std::string_view cropNames[] = {
-			"Crop", "WaterMelon", "Pumpkin", "Garlic", "Barley", "Carrot",
-			"Radish", "Corn", "Chinese Bell Flower", "Melone", "Tomato",
-			"Grapes", "Blue Grape", "Mushroom", "Ginseng"
-		};
-		int sub = m_game->m_entity_state.m_appearance.sub_type;
-		if (sub >= 1 && sub <= 14)
-			text = cropNames[sub];
-		else
-			text = npc_name();
+		const int subtype = m_game->m_entity_state.m_appearance.sub_type;
+		switch (subtype)
+		{
+		case 1: text = hb::client::tr("ui.nameplate.crop.watermelon"); break;
+		case 2: text = hb::client::tr("ui.nameplate.crop.pumpkin"); break;
+		case 3: text = hb::client::tr("ui.nameplate.crop.garlic"); break;
+		case 4: text = hb::client::tr("ui.nameplate.crop.barley"); break;
+		case 5: text = hb::client::tr("ui.nameplate.crop.carrot"); break;
+		case 6: text = hb::client::tr("ui.nameplate.crop.radish"); break;
+		case 7: text = hb::client::tr("ui.nameplate.crop.corn"); break;
+		case 8: text = hb::client::tr("ui.nameplate.crop.chinese_bell_flower"); break;
+		case 9: text = hb::client::tr("ui.nameplate.crop.melone"); break;
+		case 10: text = hb::client::tr("ui.nameplate.crop.tomato"); break;
+		case 11: text = hb::client::tr("ui.nameplate.crop.grapes"); break;
+		case 12: text = hb::client::tr("ui.nameplate.crop.blue_grape"); break;
+		case 13: text = hb::client::tr("ui.nameplate.crop.mushroom"); break;
+		case 14: text = hb::client::tr("ui.nameplate.crop.ginseng"); break;
+		default: text = npc_name(); break;
+		}
 	}
 	else if ((owner_type == hb::shared::owner::ArrowGuardTower || owner_type == hb::shared::owner::CannonGuardTower ||
 		owner_type == hb::shared::owner::ManaCollector || owner_type == hb::shared::owner::Detector) &&
 		m_game->m_entity_state.m_appearance.HasNpcSpecialState()) {
-		text = std::format("{} Kit", npc_name());
+		text = hb::client::tr("ui.nameplate.structure_kit", {{"name", npc_name()}});
 	}
 	else {
 		text = npc_name();
 	}
-	if (status.berserk) text += DRAW_OBJECT_NAME50;//" Berserk"
-	if (status.frozen) text += DRAW_OBJECT_NAME51;//" Frozen"
+	if (status.berserk) text = hb::client::tr("ui.nameplate.berserked", {{"name", text}});
+	if (status.frozen) text = hb::client::tr("ui.nameplate.frozen", {{"name", text}});
 	queue_name_line(screen_x, screen_y, 0, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 	if (m_game->m_player->m_is_confusion || (m_ilusion_owner_h != 0))
 	{
-		queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME87, hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled)); // "(Unknown)" v2.171
+		queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.unknown"), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled));
 	}
 	else
 	{
 		if (IsHostile(status.relationship))
-			queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME90, hb::shared::text::TextStyle::with_shadow(GameColors::UIRed)); // "(Enemy)"
+			queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.enemy"), hb::shared::text::TextStyle::with_shadow(GameColors::UIRed));
 		else if (IsFriendly(status.relationship))
-			queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME89, hb::shared::text::TextStyle::with_shadow(GameColors::FriendlyNamePlate)); // "(Friendly)"
+			queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.friendly"), hb::shared::text::TextStyle::with_shadow(GameColors::FriendlyNamePlate));
 		else
-			queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME88, hb::shared::text::TextStyle::with_shadow(GameColors::NeutralNamePlate)); // "(Neutral)"
+			queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.neutral"), hb::shared::text::TextStyle::with_shadow(GameColors::NeutralNamePlate));
 	}
 	switch (status.angel_percent) {
 	case 0: break;
-	case 1: text2 = DRAW_OBJECT_NAME52; break;//"Clairvoyant"
-	case 2: text2 = DRAW_OBJECT_NAME53; break;//"Destruction of Magic Protection"
-	case 3: text2 = DRAW_OBJECT_NAME54; break;//"Anti-Physical Damage"
-	case 4: text2 = DRAW_OBJECT_NAME55; break;//"Anti-Magic Damage"
-	case 5: text2 = DRAW_OBJECT_NAME56; break;//"Poisonous"
-	case 6: text2 = DRAW_OBJECT_NAME57; break;//"Critical Poisonous"
-	case 7: text2 = DRAW_OBJECT_NAME58; break;//"Explosive"
-	case 8: text2 = DRAW_OBJECT_NAME59; break;//"Critical Explosive"
+	case 1: text2 = hb::client::tr("ui.nameplate.effect.clairvoyant"); break;
+	case 2: text2 = hb::client::tr("ui.nameplate.effect.magic_protection_destruction"); break;
+	case 3: text2 = hb::client::tr("ui.nameplate.effect.anti_physical_damage"); break;
+	case 4: text2 = hb::client::tr("ui.nameplate.effect.anti_magic_damage"); break;
+	case 5: text2 = hb::client::tr("ui.nameplate.effect.poisonous"); break;
+	case 6: text2 = hb::client::tr("ui.nameplate.effect.critical_poisonous"); break;
+	case 7: text2 = hb::client::tr("ui.nameplate.effect.explosive"); break;
+	case 8: text2 = hb::client::tr("ui.nameplate.effect.critical_explosive"); break;
 	}
 	queue_name_line(screen_x, screen_y, 28, std::move(text2), hb::shared::text::TextStyle::with_shadow(GameColors::MonsterStatusEffect));
 
@@ -883,13 +894,13 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string
 		if (m_party_status != 0)
 		{
 			if (get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->is_party_member(name))
-				text += BGET_NPC_NAME23; // ", Party Member"
+				text = hb::client::tr("ui.nameplate.party_member", {{"name", text}});
 		}
 	}
 	else text = "?????";
 
-	if (status.berserk) text += DRAW_OBJECT_NAME50;//" Berserk"
-	if (status.frozen) text += DRAW_OBJECT_NAME51;//" Frozen"
+	if (status.berserk) text = hb::client::tr("ui.nameplate.berserked", {{"name", text}});
+	if (status.frozen) text = hb::client::tr("ui.nameplate.frozen", {{"name", text}});
 
 	queue_name_line(screen_x, screen_y, 0, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 
@@ -920,7 +931,7 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string
 
 	if (is_citizen == false)
 	{
-		text = DRAW_OBJECT_NAME60;// "Traveller"
+		text = hb::client::tr("ui.citizenship.traveller");
 		red = GameColors::NeutralNamePlate.r;
 		green = GameColors::NeutralNamePlate.g;
 		blue = GameColors::NeutralNamePlate.b;
@@ -929,22 +940,22 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string
 	{
 		if (is_aresden)
 		{
-			if (is_hunter == true) text = DEF_MSG_ARECIVIL; // "Aresden Civilian"
-			else text = DEF_MSG_ARESOLDIER; // "Aresden Combatant"
+			if (is_hunter == true) text = hb::client::tr("ui.citizenship.aresden_civilian");
+			else text = hb::client::tr("ui.citizenship.aresden_combatant");
 		}
 		else
 		{
-			if (is_hunter == true) text = DEF_MSG_ELVCIVIL;// "Elvine Civilian"
-			else text = DEF_MSG_ELVSOLDIER;	// "Elvine Combatant"
+			if (is_hunter == true) text = hb::client::tr("ui.citizenship.elvine_civilian");
+			else text = hb::client::tr("ui.citizenship.elvine_combatant");
 		}
 	}
 	if (is_pk == true)
 	{
-		if (is_citizen == false) text = DEF_MSG_PK;	//"Criminal"
+		if (is_citizen == false) text = hb::client::tr("ui.citizenship.criminal");
 		else
 		{
-			if (is_aresden) text = DEF_MSG_AREPK;// "Aresden Criminal"
-			else text = DEF_MSG_ELVPK;  // "Elvine Criminal"
+			if (is_aresden) text = hb::client::tr("ui.citizenship.aresden_criminal");
+			else text = hb::client::tr("ui.citizenship.elvine_criminal");
 		}
 	}
 	queue_name_line(screen_x, screen_y, 14 + y_offset, std::move(text), hb::shared::text::TextStyle::with_shadow(hb::shared::render::Color(red, green, blue)));

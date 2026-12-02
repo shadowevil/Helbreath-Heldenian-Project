@@ -730,7 +730,9 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # All items for catalog
         all_items_rows = conn.execute(
-            "SELECT item_id, name FROM items ORDER BY name"
+            'SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name '
+            'FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key '
+            'ORDER BY name, i.item_id'
         ).fetchall()
         all_items = [{"item_id": r["item_id"], "name": r["name"]} for r in all_items_rows]
 

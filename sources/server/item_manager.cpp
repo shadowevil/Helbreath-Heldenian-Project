@@ -24,8 +24,6 @@
 #include "packet/shared_packets.h"
 #include "object_id_range.h"
 #include "skill.h"
-#include "db/world_loaders.h"
-#include "db/world_content.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include "entity/character_look.h"
@@ -5394,35 +5392,6 @@ bool ItemManager::check_is_item_upgrade_success(int client_h, int item_index, in
 	item_log(ItemLogAction::UpgradeFail, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
 	return false;
-}
-
-void ItemManager::reload_item_configs()
-{
-	hb::server::db::content_source configDb = hb::server::db::open_world_content();
-	if (!configDb)
-	{
-		hb::logger::log("Item config reload failed: {} unavailable", hb::server::db::world_content_file());
-		return;
-	}
-
-	for(int i = 0; i < MaxItemTypes; i++)
-	{
-		if (m_game->m_item_config_list[i] != 0)
-		{
-			delete m_game->m_item_config_list[i];
-			m_game->m_item_config_list[i] = 0;
-		}
-	}
-
-	if (!load_item_configs(configDb, m_game->m_item_config_list, MaxItemTypes))
-	{
-		hb::logger::log("Item config reload failed");
-		return;
-	}
-
-	hb::server::config_distribution::build_magic_manual_index(*m_game);
-	hb::server::config_distribution::compute_config_hashes(*m_game);
-	hb::logger::log("Item configs reloaded successfully");
 }
 
 bool ItemManager::is_hero_cape(int item_id)

@@ -2,7 +2,7 @@
 #include "game.h"
 #include "network_message_manager.h"
 #include "teleport_manager.h"
-#include "lan_eng.h"
+#include "server_text.h"
 #include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
@@ -185,19 +185,19 @@ void DialogBox_Commander::draw_summon_hover_aresden(short sX, short sY)
 {
 	if (mouse_in(btn_unit_1))
 	{
-		draw_unit_hover(sX + 20, sY + 220, 11, 3000, DRAW_DIALOGBOX_COMMANDER16);
+		draw_unit_hover(sX + 20, sY + 220, 11, 3000, hb::client::server_text::text("npc.battle_golem.name"));
 	}
 	else if (mouse_in(btn_unit_2))
 	{
-		draw_unit_hover(sX + 20 + 50, sY + 220, 10, 2000, DRAW_DIALOGBOX_COMMANDER18);
+		draw_unit_hover(sX + 20 + 50, sY + 220, 10, 2000, hb::client::server_text::text("npc.temple_knight.name"));
 	}
 	else if (mouse_in(btn_unit_3))
 	{
-		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, DRAW_DIALOGBOX_COMMANDER20);
+		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, hb::client::server_text::text("npc.light_war_beetle.name"));
 	}
 	else if (mouse_in(btn_unit_4))
 	{
-		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER22);
+		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, hb::client::server_text::text("npc.catapult.name"));
 	}
 	else if (mouse_in(link_faction_1))
 	{
@@ -221,19 +221,19 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 {
 	if (mouse_in(btn_unit_1))
 	{
-		draw_unit_hover(sX + 20, sY + 220, 14, 3000, DRAW_DIALOGBOX_COMMANDER28);
+		draw_unit_hover(sX + 20, sY + 220, 14, 3000, hb::client::tr("ui.crusade.commander.unit.gods_hand_knight_cavalry"));
 	}
 	else if (mouse_in(btn_unit_2))
 	{
-		draw_unit_hover(sX + 20 + 50, sY + 220, 13, 2000, DRAW_DIALOGBOX_COMMANDER30);
+		draw_unit_hover(sX + 20 + 50, sY + 220, 13, 2000, hb::client::server_text::text("npc.god_s_hand_knight.name"));
 	}
 	else if (mouse_in(btn_unit_3))
 	{
-		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, DRAW_DIALOGBOX_COMMANDER32);
+		draw_unit_hover(sX + 20 + 100, sY + 220, 12, 1000, hb::client::server_text::text("npc.light_war_beetle.name"));
 	}
 	else if (mouse_in(btn_unit_4))
 	{
-		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, DRAW_DIALOGBOX_COMMANDER34);
+		draw_unit_hover(sX + 20 + 150, sY + 220, 29, 1500, hb::client::server_text::text("npc.catapult.name"));
 	}
 	else if (mouse_in(link_faction_1))
 	{

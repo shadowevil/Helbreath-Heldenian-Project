@@ -2,6 +2,7 @@
 
 #include "packet_common.h"
 #include "packet_headers.h"
+#include "packet_notify.h"
 #include "net_constants.h"
 #include "item/item_numbers.h"
 #include <cstdint>
@@ -23,12 +24,14 @@ HB_PACK_END
 static_assert(sizeof(PacketItemPlusNumbers) == 10, "PacketItemPlusNumbers wire size changed");
 
 HB_PACK_BEGIN
-/// <summary>One item's config, which the server sends to define item properties.</summary>
+/// <summary>One item's config and canonical display key.</summary>
+/// <remarks>name_key_size counts key bytes. Unused name_key bytes are zero for deterministic cache hashes.</remarks>
 /// <tags>config, item config</tags>
 struct HB_PACKED PacketItemConfigEntry
 {
 	int16_t  itemId;                // Item ID number
-	char     name[hb::shared::limits::ItemNameLen];    // Item display name (fixed size, null-padded)
+	std::uint8_t name_key_size;
+	char name_key[notice_wire::max_key_size];
 	int8_t   itemType;              // Item type (see item_type enum)
 	int8_t   itemSubType;           // Item sub-type (see item_sub_type enum)
 	int8_t   equipPos;              // Equipment position (see EquipPos enum)
@@ -62,7 +65,7 @@ struct HB_PACKED PacketItemConfigEntry
 	PacketItemPlusNumbers plusNumbers[hb::shared::item::max_made_plus]; // Of +1, +2, ...
 };
 HB_PACK_END
-static_assert(sizeof(PacketItemConfigEntry) == 123, "PacketItemConfigEntry wire size changed");
+static_assert(sizeof(PacketItemConfigEntry) == 178, "PacketItemConfigEntry wire size changed");
 
 HB_PACK_BEGIN
 /// <summary>The header sent before a batch of item config entries.</summary>

@@ -1,7 +1,7 @@
 ﻿#include "item_name_formatter.h"
+#include "client_items.h"
 #include "item/absorption.h"
 #include "item/magic_gem.h"
-#include "fixed_text.h"
 #include "item/item.h"
 #include "lan_eng.h"
 #include "localization.h"
@@ -10,7 +10,6 @@
 
 #include <format>
 #include <string>
-#include <string_view>
 
 using hb::shared::item::EquipPos;
 
@@ -62,6 +61,12 @@ CItem* item_name_formatter::get_config(int item_id) const
 	return (*m_item_configs)[item_id].get();
 }
 
+/// <summary>Formats the label for an item ID with no usable config.</summary>
+static std::string unknown_item_name(short item_id)
+{
+	return hb::client::tr("ui.item.unknown_name", {{"id", std::to_string(item_id)}});
+}
+
 ItemNameInfo item_name_formatter::format(CItem* item)
 {
 	auto result = format(item->m_id_num, item->to_instance_data());
@@ -96,12 +101,12 @@ ItemNameInfo item_name_formatter::format(short item_id)
 {
 	ItemNameInfo result;
 	CItem* cfg = get_config(item_id);
-	if (!cfg || cfg->m_name[0] == '\0')
+	if (!cfg || cfg->m_name_key.empty())
 	{
-		result.name = std::format("Item {}", item_id);
+		result.name = unknown_item_name(item_id);
 		return result;
 	}
-	result.name = cfg->m_name;
+	result.name = hb::client::get_item_base_name(*cfg);
 	if (hb::shared::item::is_special_item(item_id)) result.is_special = true;
 	return result;
 }
@@ -120,12 +125,12 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 	uint32_t type1, type2, value1, value2;
 
 	CItem* cfg = get_config(item_id);
-	if (!cfg || cfg->m_name[0] == '\0')
+	if (!cfg || cfg->m_name_key.empty())
 	{
-		result.name = std::format("Item {}", item_id);
+		result.name = unknown_item_name(item_id);
 		return result;
 	}
-	const std::string_view name = hb::client::read_fixed_text(cfg->m_name);
+	const std::string name = hb::client::get_item_base_name(*cfg);
 
 	if (hb::shared::item::is_special_item(item_id)) result.is_special = true;
 
@@ -149,8 +154,7 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 			result.name = name;
 		else
 			result.name = hb::client::tr("ui.item.stack_name",
-				{{"count", std::format("{}", data.count)},
-				 {"item_name", std::format("{}", name)}});
+				{{"count", std::to_string(data.count)}, {"item_name", name}});
 	}
 
 	const auto effect = static_cast<hb::shared::item::AddEffectType>(cfg->m_item_effect_value1);

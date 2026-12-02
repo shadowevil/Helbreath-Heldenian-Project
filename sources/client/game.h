@@ -334,6 +334,7 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::string m_game_server_name; //  Gateway
 
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
+	hb::client::named_config_download<CItem, 5000> m_item_config_download;
 
 	hb::client::color_palette m_color_palette;
 

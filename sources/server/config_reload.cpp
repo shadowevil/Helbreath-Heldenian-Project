@@ -41,11 +41,12 @@ void local_update_configs(CGame& game, char config_type)
 	}
 }
 
-bool reload_named_configs(CGame& game, bool magic, bool skills, bool npcs)
+bool reload_named_configs(CGame& game, bool items, bool magic, bool skills, bool npcs)
 {
 	auto db = hb::server::db::open_world_content();
-	if (!db || !reload_localized_configs(db, game, magic, skills, npcs)) return false;
+	if (!db || !reload_localized_configs(db, game, items, magic, skills, npcs)) return false;
 
+	if (items) hb::server::config_distribution::build_magic_manual_index(game);
 	hb::server::config_distribution::compute_config_hashes(game);
 	return true;
 }

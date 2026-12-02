@@ -170,8 +170,7 @@ namespace NetworkMessageHandlers {
 
 	// Player
 	void HandleHunger(CGame* game, char* data, uint32_t msg_size);
-	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size);
-	void HandleWhisperMode(CGame* game, bool active, char* data, uint32_t msg_size);
+	void HandleWhisperMode(char* data, uint32_t msg_size);
 
 	// Crusade
 	void HandleCrusade(CGame* game, char* data, uint32_t msg_size);
@@ -306,9 +305,7 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 		// Player
 		case Notify::Hunger: NetworkMessageHandlers::HandleHunger(m_game, data, msg_size); return true;
-		case Notify::PlayerNotOnGame: NetworkMessageHandlers::HandlePlayerNotOnGame(m_game, data, msg_size); return true;
-		case Notify::WhisperModeOn: NetworkMessageHandlers::HandleWhisperMode(m_game, true, data, msg_size); return true;
-		case Notify::WhisperModeOff: NetworkMessageHandlers::HandleWhisperMode(m_game, false, data, msg_size); return true;
+		case Notify::WhisperModeOn: NetworkMessageHandlers::HandleWhisperMode(data, msg_size); return true;
 		case Notify::ChangePlayMode: NetworkMessageHandlers::HandleChangePlayMode(m_game, data, msg_size); return true;
 
 		// Quest

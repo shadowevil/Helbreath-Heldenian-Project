@@ -3,8 +3,8 @@
 #include "quest_manager.h"
 #include "fixed_text.h"
 #include "game.h"
-#include "client_items.h"
 #include "event_list_manager.h"
+#include "item_name_formatter.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include "localization.h"
@@ -78,8 +78,8 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 		}
 		else if (pkt->reward_kind == quest_reward_kind::item)
 		{
-			const CItem* cfg = hb::client::get_item_config(m_game, pkt->item_id);
-			prize_line = text::format_count("quest.reward.item", amount, { { "item", cfg ? cfg->m_name : std::string() } });
+			const std::string item_name = item_name_formatter::get().format(pkt->item_id).name;
+			prize_line = text::format_count("quest.reward.item", amount, {{"item", item_name}});
 		}
 
 		std::string contribution_line;

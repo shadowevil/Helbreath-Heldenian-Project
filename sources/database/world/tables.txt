@@ -13,7 +13,6 @@ gamedata/crafting_configs
 gamedata/crusade_structures
 gamedata/drop_entries
 gamedata/drop_tables
-gamedata/items
 gamedata/localization
 gamedata/magic_configs
 gamedata/npc_configs
@@ -27,6 +26,7 @@ gamedata/summon_thresholds
 gamedata/teleport_destinations
 mapinfo/maps
 gamedata/attribute_pool_entries
+gamedata/items
 mapinfo/map_apocalypse_boss
 mapinfo/map_dynamic_gate
 mapinfo/map_energy_sphere_creation

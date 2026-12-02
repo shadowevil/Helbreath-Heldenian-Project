@@ -56,7 +56,7 @@ struct attribute_secondary_type_entry
 
 // The content loaders: every function reads world.db through the content_source it is given
 // (hb::server::db::open_world_content(), db/world_content.h).
-bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int maxItems);
+bool load_item_configs(hb::server::db::content_source& db, CGame* game);
 bool load_active_maps(hb::server::db::content_source& db, CGame* game);
 bool load_npc_configs(hb::server::db::content_source& db, CGame* game);
 bool load_drop_tables(hb::server::db::content_source& db, CGame* game);
@@ -65,7 +65,7 @@ bool load_summon_thresholds(hb::server::db::content_source& db, CGame* game);
 bool load_magic_configs(hb::server::db::content_source& db, CGame* game);
 bool load_skill_configs(hb::server::db::content_source& db, CGame* game);
 /// <summary>Replaces the requested config sets with a validated snapshot of their names.</summary>
-bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool magic, bool skills, bool npcs);
+bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool items, bool magic, bool skills, bool npcs);
 bool load_quest_configs(hb::server::db::content_source& db, CGame* game);
 bool load_portion_configs(hb::server::db::content_source& db, CGame* game);
 bool load_build_item_configs(hb::server::db::content_source& db, CGame* game);

@@ -1,103 +1,99 @@
 #include "client_items.h"
-#include "fixed_text.h"
 #include "config_sync.h"
 #include "game.h"
 #include "item/item.h"
 #include "item_sprite_metadata.h"
+#include "local_cache_manager.h"
 #include "log.h"
-#include "packet/shared_packets.h"
+#include "net_constants.h"
+#include "net_messages.h"
+#include "packet/packet_item_config.h"
+#include "server_text.h"
 #include "sprite.h"
 
-#include <string_view>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <memory>
+#include <cstring>
+#include <span>
+#include <string>
 
 namespace hb::client
 {
+	/// <summary>Copies the gameplay fields of a validated item config entry.</summary>
+	static void read_item_config(const hb::net::PacketItemConfigEntry& entry, CItem& item)
+	{
+		item.m_id_num = entry.itemId;
+		item.m_item_type = entry.itemType;
+		item.m_item_sub_type = entry.itemSubType;
+		item.m_equip_pos = entry.equipPos;
+		item.m_weapon_class = entry.weaponClass;
+		item.m_item_effect_type = entry.effectType;
+		item.m_item_effect_value1 = entry.effectValue1;
+		item.m_item_effect_value2 = entry.effectValue2;
+		item.m_item_effect_value3 = entry.effectValue3;
+		item.m_item_effect_value4 = entry.effectValue4;
+		item.m_item_effect_value5 = entry.effectValue5;
+		item.m_item_effect_value6 = entry.effectValue6;
+		item.m_durability = entry.durability;
+		item.m_special_effect = entry.specialEffect;
+		item.m_sell_price = entry.sellPrice;
+		item.m_weight = entry.weight;
+		item.m_swing_speed = entry.swingSpeed;
+		item.m_level_requirement = entry.levelRequirement;
+		item.m_gender_requirement = entry.genderRequirement;
+		item.m_special_effect_value1 = entry.specialEffectValue1;
+		item.m_special_effect_value2 = entry.specialEffectValue2;
+		item.m_related_skill = entry.relatedSkill;
+		item.m_hide_armor = entry.hideArmor;
+		item.m_is_skirt = entry.isSkirt;
+		item.m_stackable = entry.stackable;
+		item.m_is_dyeable = entry.isDyeable;
+		item.m_armor_class = entry.armorClass;
+		item.m_set_id = entry.setId;
+		item.m_instance.item_color = static_cast<uint8_t>(entry.itemColor);
+		item.m_display_id = entry.displayId;
+		item.m_plus_max = entry.plusMax;
+		for (int n = 0; n < hb::shared::item::max_made_plus; ++n)
+		{
+			const hb::net::PacketItemPlusNumbers& plus = entry.plusNumbers[n];
+			item.m_plus_numbers[n] = { .level = plus.level, .durability = plus.durability, .price = plus.price, .weight = plus.weight };
+		}
+	}
+
 	bool cache_process_item_config(CGame* game, char* data, uint32_t msg_size)
 	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
-		constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
+		auto& progress = game->m_config_progress.of(ConfigCacheType::Items);
+		auto& download = game->m_item_config_download;
+		const bool replaying = LocalCacheManager::get().is_replaying();
+		hb::net::PacketItemConfigHeader header{};
+		if (msg_size < sizeof(header) || msg_size > hb::shared::limits::ConfigPageSize)
+			return download.reject_page(progress);
+		std::memcpy(&header, data, sizeof(header));
+		if (header.header.msg_id != hb::shared::net::MsgId::ItemConfigContents
+			|| header.header.msg_type != hb::shared::net::MsgType::Confirm
+			|| (replaying && (progress.complete || header.packetIndex != progress.next_page)))
+			return download.reject_page(progress);
 
-		if (msg_size < headerSize) {
+		const config_page page{header.packetIndex, header.itemCount, header.totalItems};
+		const std::span<const char> payload(data + sizeof(header), msg_size - sizeof(header));
+		if (!download.read_page<hb::net::PacketItemConfigEntry>(progress, page, payload, "item.",
+			[](const hb::net::PacketItemConfigEntry& entry) { return entry.itemId > 0 ? entry.itemId : -1; },
+			read_item_config, game->m_item_config_list, replaying))
 			return false;
-		}
 
-		const auto* pktHeader = reinterpret_cast<const hb::net::PacketItemConfigHeader*>(data);
-		uint16_t itemCount = pktHeader->itemCount;
-		uint16_t totalItems = pktHeader->totalItems;
-
-		if (msg_size < headerSize + (itemCount * entrySize)) {
-			return false;
-		}
-
-		const auto* entries = reinterpret_cast<const hb::net::PacketItemConfigEntry*>(data + headerSize);
-
-		for (uint16_t i = 0; i < itemCount; i++) {
-			const auto& entry = entries[i];
-			int itemId = entry.itemId;
-
-			if (itemId <= 0 || itemId >= 5000) {
-				continue;
-			}
-
-			if (game->m_item_config_list[itemId] != 0) {
-				game->m_item_config_list[itemId].reset();
-			}
-
-			game->m_item_config_list[itemId] = std::make_unique<CItem>();
-			CItem* item = game->m_item_config_list[itemId].get();
-
-			item->m_id_num = entry.itemId;
-			hb::client::write_fixed_text(item->m_name, hb::client::read_fixed_text(entry.name));
-			item->m_item_type = entry.itemType;
-			item->m_item_sub_type = entry.itemSubType;
-			item->m_equip_pos = entry.equipPos;
-			item->m_weapon_class = entry.weaponClass;
-			item->m_item_effect_type = entry.effectType;
-			item->m_item_effect_value1 = entry.effectValue1;
-			item->m_item_effect_value2 = entry.effectValue2;
-			item->m_item_effect_value3 = entry.effectValue3;
-			item->m_item_effect_value4 = entry.effectValue4;
-			item->m_item_effect_value5 = entry.effectValue5;
-			item->m_item_effect_value6 = entry.effectValue6;
-			item->m_durability = entry.durability;
-			item->m_special_effect = entry.specialEffect;
-			item->m_sell_price = entry.sellPrice;
-			item->m_weight = entry.weight;
-			item->m_swing_speed = entry.swingSpeed;
-			item->m_level_requirement = entry.levelRequirement;
-			item->m_gender_requirement = entry.genderRequirement;
-			item->m_special_effect_value1 = entry.specialEffectValue1;
-			item->m_special_effect_value2 = entry.specialEffectValue2;
-			item->m_related_skill = entry.relatedSkill;
-			item->m_hide_armor = entry.hideArmor;
-			item->m_is_skirt = entry.isSkirt;
-			item->m_stackable = entry.stackable;
-			item->m_is_dyeable = entry.isDyeable;
-			item->m_armor_class = entry.armorClass;
-			item->m_set_id = entry.setId;
-			item->m_instance.item_color = static_cast<uint8_t>(entry.itemColor);
-			item->m_display_id = entry.displayId;
-			item->m_plus_max = entry.plusMax;
-			for (int n = 0; n < hb::shared::item::max_made_plus; n++)
-			{
-				const hb::net::PacketItemPlusNumbers& plus = entry.plusNumbers[n];
-				item->m_plus_numbers[n] = { .level = plus.level, .durability = plus.durability, .price = plus.price, .weight = plus.weight };
-			}
-		}
-
-		hb::client::record_config_page(game, ConfigCacheType::Items, { pktHeader->packetIndex, itemCount, totalItems }, data, msg_size);
-
+		record_config_page(game, ConfigCacheType::Items, page, data, msg_size);
 		return true;
 	}
 
 	CItem* get_item_config(const CGame* game, int item_id)
 	{
-		if (item_id <= 0 || item_id >= 5000) return nullptr;
+		if (item_id <= 0 || static_cast<std::size_t>(item_id) >= game->m_item_config_list.size()) return nullptr;
 		return game->m_item_config_list[item_id].get();
+	}
+
+	std::string get_item_base_name(const CItem& config)
+	{
+		return server_text::text(config.m_name_key);
 	}
 
 	item_draw_ref get_item_draw(CGame* game, int16_t display_id, int atlas_type, bool is_female)
@@ -154,18 +150,6 @@ namespace hb::client
 		if (config == nullptr)
 			return { hb::shared::sprite::GetNullSprite(), 0 };
 		return get_item_draw(game, config->m_display_id, atlas_type, config->sprite_is_female());
-	}
-
-	short find_item_id_by_name(CGame* game, std::string_view item_name)
-	{
-		item_name = item_name.substr(0, hb::shared::limits::ItemNameLen - 1);
-		for (int i = 1; i < 5000; i++) {
-			if (game->m_item_config_list[i] != nullptr &&
-				hb::client::read_fixed_text(game->m_item_config_list[i]->m_name).substr(0, hb::shared::limits::ItemNameLen - 1) == item_name) {
-				return static_cast<short>(i);
-			}
-		}
-		return 0; // Not found
 	}
 
 	bool item_drop_history(CGame* game, short item_id)

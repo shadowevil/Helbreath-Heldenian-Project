@@ -231,7 +231,8 @@ bool DialogBox_SellList::on_item_drop()
 
 	if (player().m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
 	{
-		auto msg = hb::client::tr("notice.shop.item_unsellable", {{"item_name", std::format("{}", player().m_item_list[item_id]->m_name)}});
+		const std::string item_name = item_name_formatter::get().format(player().m_item_list[item_id]->m_id_num).name;
+		const std::string msg = hb::client::tr("notice.shop.item_unsellable", {{"item_name", item_name}});
 		add_event_list(msg.c_str(), 10);
 		return false;
 	}

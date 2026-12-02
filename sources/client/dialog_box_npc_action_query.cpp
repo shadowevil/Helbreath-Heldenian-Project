@@ -8,10 +8,8 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "global_def.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include <string_view>
-#include <format>
 #include <string>
 #include <cstdlib>
 #include <utility>
@@ -45,27 +43,27 @@ void DialogBox_NpcActionQuery::DrawMode0_NpcMenu(short sX, short sY)
 	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
 
 	if (m_action_type == 90) {
-		put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", hb::client::dialog_text::role::value);
+		put_string(sX + 33 - 1, sY + 23 - 1, hb::client::tr("ui.npc_action.heldenian_staff_officer"), hb::client::dialog_text::role::value);
 	}
 	else {
 		put_string(sX + 33 - 1, sY + 23 - 1, target_display_name(), hb::client::dialog_text::role::value);
 	}
 
 	if (m_action_type == 25) {
-		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY13, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.offer"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 	else if (m_action_type == 20) {
-		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY17, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.withdraw"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 	else if (m_action_type == 19) {
-		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY19, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.learn"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 	else {
-		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY21, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.trade"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcTalk) == false) {
-		draw_highlighted_text(sX + 125, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY25, mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 125, sY + 55, hb::client::tr("ui.button.talk"), mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
 	}
 }
 
@@ -78,14 +76,14 @@ void DialogBox_NpcActionQuery::DrawMode1_GiveToPlayer(short sX, short sY)
 
 	draw_kit_background(kit_frame::gold_box, sX, sY, 252, 87);   // the Game2 frame 6 box's size
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
-	txt = std::format("{} to", itemInfo.name);
+	txt = hb::client::tr("ui.npc_action.item_to", {{"item", itemInfo.name}});
 	txt2 = target_display_name();
 
 	put_string_up(sX + 24, sY + 25, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_string(sX + 24, sY + 40, txt2.c_str(), hb::client::dialog_text::role::label);
 
-	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY30, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
-	draw_highlighted_text(sX + 155, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY34, mouse_x, mouse_y, sX + 155, sX + 210, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.give"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 155, sY + 55, hb::client::tr("ui.button.exchange"), mouse_x, mouse_y, sX + 155, sX + 210, sY + 55, sY + 70);
 }
 
 void DialogBox_NpcActionQuery::DrawMode2_SellToShop(short sX, short sY)
@@ -98,19 +96,19 @@ void DialogBox_NpcActionQuery::DrawMode2_SellToShop(short sX, short sY)
 	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
 	auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
-	txt = std::format("{} to", itemInfo2.name);
+	txt = hb::client::tr("ui.npc_action.item_to", {{"item", itemInfo2.name}});
 	txt2 = target_display_name();
 
 	put_string_up(sX + 24, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_string(sX + 24, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
 
-	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY39, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.sell"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
 	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 	if (cfg && !cfg->is_stackable() &&
 		m_owner_type == hb::shared::owner::Tom)
 	{
-		draw_highlighted_text(sX + 125, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY43, mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 125, sY + 55, hb::client::tr("ui.button.repair"), mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
 	}
 }
 
@@ -124,13 +122,13 @@ void DialogBox_NpcActionQuery::DrawMode3_DepositToWarehouse(short sX, short sY)
 	draw_kit_background(kit_frame::gold_box, sX, sY, 252, 87);   // the Game2 frame 6 box's size
 	auto itemInfo3 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
-	txt = std::format("{} to", itemInfo3.name);
+	txt = hb::client::tr("ui.npc_action.item_to", {{"item", itemInfo3.name}});
 	txt2 = target_display_name();
 
 	put_aligned_string_up(sX, sX + 240, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_aligned_string(sX, sX + 240, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
 
-	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY48, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.deposit"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 }
 
 void DialogBox_NpcActionQuery::DrawMode4_TalkToNpcOrUnicorn(short sX, short sY)
@@ -142,7 +140,7 @@ void DialogBox_NpcActionQuery::DrawMode4_TalkToNpcOrUnicorn(short sX, short sY)
 	put_string(sX + 35 - 1, sY + 25 - 1, target_display_name(), hb::client::dialog_text::role::value);
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcTalk) == false) {
-		draw_highlighted_text(sX + 125, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY25, mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 125, sY + 55, hb::client::tr("ui.button.talk"), mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
 	}
 }
 
@@ -156,15 +154,15 @@ void DialogBox_NpcActionQuery::DrawMode5_ShopWithSell(short sX, short sY)
 
 	if (m_action_type == 24) {
 		// Repair All button (Blacksmith only)
-		draw_highlighted_text(sX + 155, sY + 22, DRAW_DIALOGBOX_NPCACTION_QUERY49, mouse_x, mouse_y, sX + 155, sX + 210, sY + 22, sY + 37);
+		draw_highlighted_text(sX + 155, sY + 22, hb::client::tr("ui.button.repair_all"), mouse_x, mouse_y, sX + 155, sX + 210, sY + 22, sY + 37);
 	}
 
-	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY21, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.trade"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
-	draw_highlighted_text(sX + 28 + 75, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY39, mouse_x, mouse_y, sX + 25 + 79, sX + 80 + 75, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 28 + 75, sY + 55, hb::client::tr("ui.button.sell"), mouse_x, mouse_y, sX + 25 + 79, sX + 80 + 75, sY + 55, sY + 70);
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcTalk) == false) {
-		draw_highlighted_text(sX + 155, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY25, mouse_x, mouse_y, sX + 155, sX + 210, sY + 55, sY + 70);
+		draw_highlighted_text(sX + 155, sY + 55, hb::client::tr("ui.button.talk"), mouse_x, mouse_y, sX + 155, sX + 210, sY + 55, sY + 70);
 	}
 }
 
@@ -174,9 +172,9 @@ void DialogBox_NpcActionQuery::DrawMode6_Gail(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
 
-	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY21, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
+	draw_highlighted_text(sX + 28, sY + 55, hb::client::tr("ui.button.trade"), mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
-	put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", hb::client::dialog_text::role::value);
+	put_string(sX + 33 - 1, sY + 23 - 1, hb::client::tr("ui.npc_action.heldenian_staff_officer"), hb::client::dialog_text::role::value);
 }
 
 bool DialogBox_NpcActionQuery::is_about_item() const
@@ -271,12 +269,12 @@ bool DialogBox_NpcActionQuery::click_give_to_player()
 {
 	if (mouse_on_link(25, 100, 55, 70))
 	{
-		give_to_player(CommonType::GiveItemToChar, DLGBOX_CLICK_NPCACTION_QUERY7);
+		give_to_player(CommonType::GiveItemToChar, hb::client::tr("ui.npc_action.give_too_far"));
 		return true;
 	}
 	if (mouse_on_link(155, 210, 55, 70))
 	{
-		give_to_player(CommonType::ExchangeItemToChar, DLGBOX_CLICK_NPCACTION_QUERY8);
+		give_to_player(CommonType::ExchangeItemToChar, hb::client::tr("ui.npc_action.exchange_too_far"));
 		return true;
 	}
 
@@ -320,11 +318,11 @@ bool DialogBox_NpcActionQuery::click_talk_to_npc()
 	{
 		switch (m_action_type)
 		{
-		case 21: talk_to(TALKING_TO_GUARD); break;
-		case 32: talk_to(TALKING_TO_UNICORN); break;
-		case 67: talk_to(TALKING_TO_MCGAFFIN); break;
-		case 68: talk_to(TALKING_TO_PERRY); break;
-		case 69: talk_to(TALKING_TO_DEVLIN); break;
+		case 21: talk_to(hb::client::tr("ui.npc_action.talking_to.guard")); break;
+		case 32: talk_to(hb::client::tr("ui.npc_action.talking_to.unicorn")); break;
+		case 67: talk_to(hb::client::tr("ui.npc_action.talking_to.mcgaffin")); break;
+		case 68: talk_to(hb::client::tr("ui.npc_action.talking_to.perry")); break;
+		case 69: talk_to(hb::client::tr("ui.npc_action.talking_to.devlin")); break;
 		}
 	}
 	disable_this_dialog();
@@ -395,11 +393,11 @@ void DialogBox_NpcActionQuery::talk_to_shop_npc()
 {
 	switch (m_item_index)
 	{
-	case 7: talk_to(TALKING_TO_GUILDHALL_OFFICER); break;
+	case 7: talk_to(hb::client::tr("ui.npc_action.talking_to.guildhall_officer")); break;
 	case 11: talk_to_keeper(); break;
-	case 13: talk_to(TALKING_TO_CITYHALL_OFFICER); break;
-	case 14: talk_to(TALKING_TO_WAREHOUSE_KEEPER); break;
-	case 16: talk_to(TALKING_TO_MAGICIAN); break;
+	case 13: talk_to(hb::client::tr("ui.npc_action.talking_to.cityhall_officer")); break;
+	case 14: talk_to(hb::client::tr("ui.npc_action.talking_to.warehouse_keeper")); break;
+	case 16: talk_to(hb::client::tr("ui.npc_action.talking_to.magician")); break;
 	}
 }
 
@@ -407,8 +405,8 @@ void DialogBox_NpcActionQuery::talk_to_keeper()
 {
 	switch (m_owner_type)
 	{
-	case 1: talk_to(TALKING_TO_SHOP_KEEPER); break;
-	case 2: talk_to(TALKING_TO_BLACKSMITH_KEEPER); break;
+	case 1: talk_to(hb::client::tr("ui.npc_action.talking_to.shop_keeper")); break;
+	case 2: talk_to(hb::client::tr("ui.npc_action.talking_to.blacksmith_keeper")); break;
 	}
 }
 

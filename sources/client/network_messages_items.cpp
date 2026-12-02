@@ -465,7 +465,7 @@ namespace NetworkMessageHandlers {
 			item->m_instance.item_color = static_cast<uint8_t>(pkt->item_color);
 	}
 
-	/// <summary>Fills one exchange slot from an offer: the amount, colour, durability, the derived maximum and performance, the item and owner names, and the instance data.</summary>
+	/// <summary>Fills an exchange slot with the offered item ID, instance data, amount, and owner name.</summary>
 	/// <tags>exchange, trade, slot, protocol 5</tags>
 	/// <remarks>The max durability and the old "performance" (special_effect_value2 + 100) come from the client's item config and the instance, not the wire.</remarks>
 	static void fill_exchange_slot(CGame* game, DialogBox_Exchange::ExchangeSlot& slot, const hb::net::PacketNotifyExchangeOffer& offer)
@@ -480,7 +480,6 @@ namespace NetworkMessageHandlers {
 		slot.v5 = static_cast<int>(offer.item.cur_durability);
 		slot.v6 = cfg ? hb::client::max_durability(*cfg, slot.item_data, game->m_prefix_multiplier) : 0;
 		slot.v7 = static_cast<int>(offer.item.special_effect_value2) + 100;
-		slot.str1.assign(cfg ? cfg->m_name : "");
 		slot.str2 = hb::client::read_fixed_text(offer.owner_name);
 		slot.item_id = offer.item.item_id;
 	}

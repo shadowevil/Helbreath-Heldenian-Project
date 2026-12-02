@@ -1205,3 +1205,62 @@
 {"key": "ui.slates.casting", "enUS": "Casting"}
 {"key": "ui.slates.item_id", "enUS": "Item ID : {id}"}
 {"key": "ui.command_hall.hire.soldier_label", "enUS": "{unit}{cost} Point"}
+{"key": "ui.item.unknown_name", "enUS": "Item {id}"}
+{"key": "ui.fishing.made_name", "enUS": "{item}+{level}"}
+{"key": "ui.button.deposit", "enUS": "Deposit"}
+{"key": "ui.button.give", "enUS": "Give"}
+{"key": "ui.button.learn", "enUS": "Learn"}
+{"key": "ui.button.offer", "enUS": "Offer"}
+{"key": "ui.button.repair_all", "enUS": "Repair All"}
+{"key": "ui.button.talk", "enUS": "Talk"}
+{"key": "ui.button.trade", "enUS": "Trade"}
+{"key": "ui.button.withdraw", "enUS": "Withdraw"}
+{"key": "ui.citizenship.aresden_criminal", "enUS": "Aresden Criminal"}
+{"key": "ui.citizenship.criminal", "enUS": "Criminal"}
+{"key": "ui.citizenship.elvine_criminal", "enUS": "Elvine Criminal"}
+{"key": "ui.crusade.commander.unit.gods_hand_knight_cavalry", "enUS": "God's Hand Knight Cavalry"}
+{"key": "ui.nameplate.berserked", "enUS": "{name} Berserked"}
+{"key": "ui.nameplate.crop.barley", "enUS": "Barley"}
+{"key": "ui.nameplate.crop.blue_grape", "enUS": "Blue Grape"}
+{"key": "ui.nameplate.crop.carrot", "enUS": "Carrot"}
+{"key": "ui.nameplate.crop.chinese_bell_flower", "enUS": "Chinese Bell Flower"}
+{"key": "ui.nameplate.crop.corn", "enUS": "Corn"}
+{"key": "ui.nameplate.crop.garlic", "enUS": "Garlic"}
+{"key": "ui.nameplate.crop.ginseng", "enUS": "Ginseng"}
+{"key": "ui.nameplate.crop.grapes", "enUS": "Grapes"}
+{"key": "ui.nameplate.crop.melone", "enUS": "Melone"}
+{"key": "ui.nameplate.crop.mushroom", "enUS": "Mushroom"}
+{"key": "ui.nameplate.crop.pumpkin", "enUS": "Pumpkin"}
+{"key": "ui.nameplate.crop.radish", "enUS": "Radish"}
+{"key": "ui.nameplate.crop.tomato", "enUS": "Tomato"}
+{"key": "ui.nameplate.crop.watermelon", "enUS": "WaterMelon"}
+{"key": "ui.nameplate.effect.anti_magic_damage", "enUS": "Anti-Magic Damage"}
+{"key": "ui.nameplate.effect.anti_physical_damage", "enUS": "Anti-Physical Damage"}
+{"key": "ui.nameplate.effect.clairvoyant", "enUS": "Clairvoyant"}
+{"key": "ui.nameplate.effect.critical_explosive", "enUS": "Critical Explosive"}
+{"key": "ui.nameplate.effect.critical_poisonous", "enUS": "Critical Poisonous"}
+{"key": "ui.nameplate.effect.explosive", "enUS": "Explosive"}
+{"key": "ui.nameplate.effect.magic_protection_destruction", "enUS": "Destruction of Magic Protection"}
+{"key": "ui.nameplate.effect.poisonous", "enUS": "Poisonous"}
+{"key": "ui.nameplate.frozen", "enUS": "{name} Frozen"}
+{"key": "ui.nameplate.party_member", "enUS": "{name}, Party Member"}
+{"key": "ui.nameplate.relationship.enemy", "enUS": "(Enemy)"}
+{"key": "ui.nameplate.relationship.friendly", "enUS": "(Friendly)"}
+{"key": "ui.nameplate.relationship.neutral", "enUS": "Neutral"}
+{"key": "ui.nameplate.relationship.unknown", "enUS": "Unknown"}
+{"key": "ui.nameplate.structure_kit", "enUS": "{name} Kit"}
+{"key": "ui.npc_action.exchange_too_far", "enUS": "Too far to exchange item."}
+{"key": "ui.npc_action.give_too_far", "enUS": "Too far to give the item."}
+{"key": "ui.npc_action.heldenian_staff_officer", "enUS": "Heldenian staff officer"}
+{"key": "ui.npc_action.item_to", "enUS": "{item} to"}
+{"key": "ui.npc_action.talking_to.blacksmith_keeper", "enUS": "Talking to Blacksmith Keeper..."}
+{"key": "ui.npc_action.talking_to.cityhall_officer", "enUS": "Talking to Cityhall Officer..."}
+{"key": "ui.npc_action.talking_to.devlin", "enUS": "Talking to a town magician..."}
+{"key": "ui.npc_action.talking_to.guard", "enUS": "Talking to Guard..."}
+{"key": "ui.npc_action.talking_to.guildhall_officer", "enUS": "Talking to Guildhall Officer..."}
+{"key": "ui.npc_action.talking_to.magician", "enUS": "Talking to Sorcerer..."}
+{"key": "ui.npc_action.talking_to.mcgaffin", "enUS": "Talking to a town man..."}
+{"key": "ui.npc_action.talking_to.perry", "enUS": "Talking to a town maiden..."}
+{"key": "ui.npc_action.talking_to.shop_keeper", "enUS": "Talking to Shop Keeper..."}
+{"key": "ui.npc_action.talking_to.unicorn", "enUS": "Talking to Unicorn..."}
+{"key": "ui.npc_action.talking_to.warehouse_keeper", "enUS": "Talking to Warehouse Keeper..."}

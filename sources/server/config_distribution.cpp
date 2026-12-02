@@ -53,8 +53,8 @@ void build_magic_manual_index(CGame& game)
 static hb::net::PacketItemConfigEntry item_config_entry(const CItem& item)
 {
 	hb::net::PacketItemConfigEntry entry{};
-	const std::string_view name = item.m_name;
-	std::copy_n(name.data(), (std::min)(name.size(), sizeof(entry.name) - 1), entry.name);
+	entry.name_key_size = static_cast<std::uint8_t>(item.m_name_key.size());
+	std::copy(item.m_name_key.begin(), item.m_name_key.end(), entry.name_key);
 	entry.itemId = item.m_id_num;
 	entry.itemType = item.m_item_type;
 	entry.itemSubType = item.m_item_sub_type;
@@ -379,18 +379,7 @@ bool send_client_localization(CGame& game, int client_h)
 
 void compute_config_hashes(CGame& game)
 {
-	{
-		std::vector<uint8_t> allData;
-		for (const std::vector<char>& packet : build_item_config_packets(game))
-		{
-			const uint16_t len = static_cast<uint16_t>(packet.size());
-			const uint8_t* lenBytes = reinterpret_cast<const uint8_t*>(&len);
-			allData.insert(allData.end(), lenBytes, lenBytes + sizeof(len));
-			allData.insert(allData.end(), packet.begin(), packet.end());
-		}
-		game.m_config_hash[0] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
-	}
-
+	game.m_config_hash[0] = hash_config_packets(build_item_config_packets(game));
 	game.m_config_hash[1] = hash_config_packets(build_magic_config_packets(game));
 	game.m_config_hash[2] = hash_config_packets(build_skill_config_packets(game));
 

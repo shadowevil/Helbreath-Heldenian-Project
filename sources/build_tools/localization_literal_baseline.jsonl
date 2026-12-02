@@ -7,7 +7,6 @@
 ["sources/client/dialog_box_item_creator.cpp", "put_string", 3, "Upgrade:", 1]
 ["sources/client/dialog_box_item_creator.cpp", "put_string", 3, "Value:", 2]
 ["sources/client/dialog_box_noticement.cpp", "put_aligned_string", 4, "...", 1]
-["sources/client/dialog_box_npc_action_query.cpp", "put_string", 3, "Heldenian staff officer", 2]
 ["sources/client/game.cpp", "Window::show_error", 1, "ERROR", 4]
 ["sources/client/game.cpp", "Window::show_error", 2, "Failed to create renderer!", 1]
 ["sources/client/game.cpp", "Window::show_error", 2, "Failed to init renderer!", 1]

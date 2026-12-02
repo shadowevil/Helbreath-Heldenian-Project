@@ -8,6 +8,7 @@ import sqlite3
 import os
 import sys
 import json
+from contextlib import closing
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
@@ -16,23 +17,56 @@ from world_db import open_world, required_world_db_path
 
 DB_PATH = required_world_db_path()
 BACKUP_FILE = os.path.join(os.path.dirname(__file__), "original_names.json")
+ITEM_SELECT = (
+    'SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name, i.gender_requirement '
+    'FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key '
+    'ORDER BY i.item_id'
+)
+# ConfigPageSize minus PacketLocalizationConfigHeader and PacketLocalizationEntryHeader.
+LOCALIZATION_ENTRY_CAPACITY = 7000 - 12 - 4
 
 def get_db():
     conn = open_world(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
+def set_item_name(conn, item_id, name):
+    """Change the enUS entry owned by one item inside the caller's write transaction."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"Item {item_id}: name cannot be empty")
+    if "\0" in name:
+        raise ValueError(f"Item {item_id}: name cannot contain a NUL")
+    current = conn.execute(
+        'SELECT i.name_key, l."enUS" FROM items AS i '
+        'LEFT JOIN localization AS l ON l."key" = i.name_key WHERE i.item_id = ?',
+        (item_id,),
+    ).fetchone()
+    if current is None:
+        return False
+    key = current["name_key"]
+    if current["enUS"] is None:
+        raise ValueError(f"Item {item_id}: missing localization for {key!r}")
+    if current["enUS"] == name:
+        return False
+    if len(name.encode("utf-8")) + len(key.encode("utf-8")) > LOCALIZATION_ENTRY_CAPACITY:
+        raise ValueError(f"Item {item_id}: name is too long for the localization cache")
+    if conn.execute(
+        "SELECT 1 FROM items WHERE name_key = ? AND item_id <> ? LIMIT 1",
+        (key, item_id),
+    ).fetchone():
+        raise ValueError(f"Item {item_id}: name key {key!r} is shared by another item")
+    conn.execute('UPDATE localization SET "enUS" = ? WHERE "key" = ?', (name, key))
+    return True
+
 def save_originals():
     """Save a snapshot of all item names for revert support."""
-    conn = get_db()
     try:
-        rows = conn.execute("SELECT item_id, name FROM items ORDER BY item_id").fetchall()
+        with closing(get_db()) as conn:
+            rows = conn.execute(ITEM_SELECT).fetchall()
     except sqlite3.OperationalError:
-        conn.close()
         return {}
-    conn.close()
     data = {str(r["item_id"]): r["name"] for r in rows}
-    with open(BACKUP_FILE, "w") as f:
+    with open(BACKUP_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     return data
 
@@ -40,7 +74,7 @@ def load_originals():
     """Load the saved original names, creating the snapshot if it doesn't exist."""
     if not os.path.exists(BACKUP_FILE):
         return save_originals()
-    with open(BACKUP_FILE, "r") as f:
+    with open(BACKUP_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
 HTML_PAGE = """<!DOCTYPE html>
@@ -421,14 +455,12 @@ class RequestHandler(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _send_items(self):
-        conn = get_db()
         try:
-            rows = conn.execute("SELECT item_id, name, gender_requirement FROM items ORDER BY item_id").fetchall()
+            with closing(get_db()) as conn:
+                rows = conn.execute(ITEM_SELECT).fetchall()
         except sqlite3.OperationalError:
-            conn.close()
             self._send_json({"items": [], "originals": {}})
             return
-        conn.close()
         originals = load_originals()
         items = [{"item_id": r["item_id"], "name": r["name"], "gender_requirement": r["gender_requirement"]} for r in rows]
         self._send_json({"items": items, "originals": originals})
@@ -440,17 +472,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not changes:
                 self._send_json({"ok": False, "error": "No changes provided"})
                 return
-            conn = get_db()
-            for c in changes:
-                item_id = int(c["item_id"])
-                name = str(c["name"]).strip()
-                if not name:
-                    conn.close()
-                    self._send_json({"ok": False, "error": f"Item {item_id}: name cannot be empty"})
-                    return
-                conn.execute("UPDATE items SET name = ? WHERE item_id = ?", (name, item_id))
-            conn.commit()
-            conn.close()
+            with closing(get_db()) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                for change in changes:
+                    set_item_name(conn, int(change["item_id"]), str(change["name"]).strip())
             self._send_json({"ok": True, "count": len(changes)})
         except Exception as e:
             self._send_json({"ok": False, "error": str(e)})
@@ -458,16 +483,12 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _handle_revert(self):
         try:
             originals = load_originals()
-            conn = get_db()
             count = 0
-            for item_id_str, name in originals.items():
-                item_id = int(item_id_str)
-                cur = conn.execute("SELECT name FROM items WHERE item_id = ?", (item_id,)).fetchone()
-                if cur and cur["name"] != name:
-                    conn.execute("UPDATE items SET name = ? WHERE item_id = ?", (name, item_id))
-                    count += 1
-            conn.commit()
-            conn.close()
+            with closing(get_db()) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                for item_id, name in originals.items():
+                    if set_item_name(conn, int(item_id), name):
+                        count += 1
             self._send_json({"ok": True, "count": count})
         except Exception as e:
             self._send_json({"ok": False, "error": str(e)})

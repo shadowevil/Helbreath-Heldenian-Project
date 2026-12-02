@@ -1,7 +1,6 @@
 #include "cmd_reload.h"
 #include "server_console.h"
 #include "game.h"
-#include "item_manager.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "string_compat.h"
@@ -93,28 +92,28 @@ static void reload_config_and_formulas(CGame* game, const reload_targets& target
 /// <summary>Notifies the clients, reloads each asked content kind and pushes the reload to the clients.</summary>
 static bool reload_content(CGame* game, const reload_targets& targets)
 {
-	const bool named_configs_requested = targets.magic || targets.skills || targets.npcs;
+	const bool named_configs_requested = targets.items || targets.magic || targets.skills || targets.npcs;
 	const bool localization = named_configs_requested
-		&& hb::server::config_reload::reload_named_configs(*game, targets.magic, targets.skills, targets.npcs);
+		&& hb::server::config_reload::reload_named_configs(*game, targets.items, targets.magic, targets.skills, targets.npcs);
+	const bool items = targets.items && localization;
 	const bool magic = targets.magic && localization;
 	const bool skills = targets.skills && localization;
 	const bool npcs = targets.npcs && localization;
-	const bool push = targets.items || magic || skills || npcs || targets.shops
+	const bool push = items || magic || skills || npcs || targets.shops
 		|| targets.formulas || targets.colors || targets.attribute_types;
 	if (push)
 	{
-		hb::server::config_reload::send_config_reload_notification(*game, targets.items, magic, skills, npcs,
+		hb::server::config_reload::send_config_reload_notification(*game, items, magic, skills, npcs,
 			targets.formulas, targets.colors, targets.attribute_types, localization);
 	}
 
-	if (targets.items)           game->m_item_manager->reload_item_configs();
 	if (targets.shops)           hb::server::config_reload::reload_shop_configs(*game);
 	if (targets.colors)          hb::server::config_reload::reload_color_palette(*game);
 	if (targets.attribute_types) hb::server::config_distribution::reload_attribute_types(*game);
 
 	if (push)
 	{
-		hb::server::config_reload::push_config_reload_to_clients(*game, targets.items, magic, skills, npcs,
+		hb::server::config_reload::push_config_reload_to_clients(*game, items, magic, skills, npcs,
 			targets.formulas, targets.colors, targets.attribute_types, localization);
 	}
 	return !named_configs_requested || localization;

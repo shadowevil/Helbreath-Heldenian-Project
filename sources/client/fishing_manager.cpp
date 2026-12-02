@@ -1,6 +1,5 @@
 
 #include "fishing_manager.h"
-#include "fixed_text.h"
 #include "game.h"
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
@@ -9,8 +8,6 @@
 #include "dialog_box_ids.h"
 #include "dialog_box_fishing.h"
 #include "audio_manager.h"
-#include <string>
-#include <string_view>
 
 void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 {
@@ -26,16 +23,16 @@ void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
-	uint16_t price;
-
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEventFishMode>(data, msg_size);
 	if (!pkt) return;
 
-	price = pkt->price;
-
-	const std::string_view name = hb::client::read_fixed_text(pkt->name);
-
-	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name);
+	auto& dialogs = m_game->get_dialog_box_manager();
+	auto* fish_dialog = dialogs.get_dialog_as<DialogBox_Fishing>(DialogBoxId::Fishing);
+	if (fish_dialog != nullptr)
+	{
+		fish_dialog->set_preview(pkt->item_id, pkt->made_plus);
+		dialogs.enable_dialog_box(DialogBoxId::Fishing, 0, 0, pkt->price);
+	}
 
 	event_list_manager::get().add_event(hb::client::tr("notice.fishing.started"), 10);
 }

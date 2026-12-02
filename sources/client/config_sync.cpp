@@ -230,6 +230,11 @@ namespace hb::client
 			if (progress.complete) game->m_npc_config_download.publish(game->m_npc_config_list);
 			else game->m_npc_config_download.reject_page(progress);
 		}
+		else if (type == ConfigCacheType::Items)
+		{
+			if (progress.complete) game->m_item_config_download.publish(game->m_item_config_list);
+			else game->m_item_config_download.reject_page(progress);
+		}
 		return progress.complete;
 	}
 
@@ -315,7 +320,8 @@ namespace hb::client
 	/// <tags>config, login, relogin</tags>
 	static void clear_config_sets(CGame* game)
 	{
-		for (auto& item : game->m_item_config_list) item.reset();
+		game->m_item_config_list = {};
+		game->m_item_config_download = {};
 		for (auto& magic : game->m_magic_cfg_list) magic.reset();
 		for (auto& skill : game->m_skill_cfg_list) skill.reset();
 		game->m_npc_config_list = {};

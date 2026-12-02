@@ -42,15 +42,13 @@ static bool is_makeable(const CGame& game, std::string_view table, int item_id, 
 	return false;
 }
 
-bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int maxItems)
-{
-	if (!db || itemList == nullptr || maxItems <= 0)
-	{
-		return false;
-	}
+using item_config_set = std::array<std::unique_ptr<CItem>, MaxItemTypes>;
 
+/// <summary>Reads candidate item configs and their canonical English selector labels.</summary>
+static bool read_item_configs(hb::server::db::content_source& db, item_config_set& configs)
+{
 	constexpr std::string_view sql =
-		"SELECT item_id, name, item_type, item_sub_type, equip_pos, weapon_class,"
+		"SELECT item_id, name_key, item_type, item_sub_type, equip_pos, weapon_class,"
 		" item_effect_type, item_effect_value1, item_effect_value2, item_effect_value3,"
 		" item_effect_value4, item_effect_value5, item_effect_value6,"
 		" durability, special_effect, sell_price, weight, swing_speed,"
@@ -60,8 +58,8 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 		" item_color, display_id, plus_max,"
 		" plus1_level, plus1_durability, plus1_price, plus1_weight,"
 		" plus2_level, plus2_durability, plus2_price, plus2_weight,"
-		" plus3_level, plus3_durability, plus3_price, plus3_weight"
-		" FROM items ORDER BY item_id;";
+		" plus3_level, plus3_durability, plus3_price, plus3_weight, localization.enUS"
+		" FROM items LEFT JOIN localization ON items.name_key = localization.key ORDER BY item_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -73,20 +71,21 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 	{
 		int col = 0;
 		int item_id = stmt->column_int(col++);
-		if (item_id < 0 || item_id >= maxItems)
+		if (item_id <= 0 || item_id >= MaxItemTypes)
 		{
 			continue;
 		}
 
-		if (itemList[item_id] != nullptr)
+		const auto name_key = stmt->column_string(col++);
+		if (!name_key.starts_with("item.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
 		{
-			delete itemList[item_id];
-			itemList[item_id] = nullptr;
+			hb::logger::warn("items: invalid localization name key for ID {}", item_id);
+			return false;
 		}
 
-		CItem* item = new CItem();
-		item->m_id_num = (short)item_id;
-		hb::server::db::copy_text(item->m_name, stmt->column_string(col++));
+		auto item = std::make_unique<CItem>();
+		item->m_id_num = static_cast<short>(item_id);
+		item->m_name_key = name_key;
 		item->m_item_type = (char)stmt->column_int(col++);
 		item->m_item_sub_type = (char)stmt->column_int(col++);
 		item->m_equip_pos = (char)stmt->column_int(col++);
@@ -125,10 +124,34 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 			plus.weight = static_cast<uint16_t>(stmt->column_int(col++));
 		}
 
-		itemList[item_id] = item;
+		const auto english_name = stmt->column_string(col++);
+		if (english_name.empty() || english_name.find('\0') != std::string_view::npos)
+		{
+			hb::logger::warn("items: missing or invalid enUS name for ID {}", item_id);
+			return false;
+		}
+		hb::server::db::copy_text(item->m_name, english_name);
+		configs[item_id] = std::move(item);
 	}
+	return !stmt->failed();
+}
 
-	stmt.reset();
+/// <summary>Publishes a checked item config set while preserving game ownership.</summary>
+static void publish_item_configs(CGame& game, item_config_set& configs)
+{
+	for (std::size_t id = 0; id < configs.size(); ++id)
+	{
+		delete game.m_item_config_list[id];
+		game.m_item_config_list[id] = configs[id].release();
+	}
+}
+
+bool load_item_configs(hb::server::db::content_source& db, CGame* game)
+{
+	if (!db || game == nullptr) return false;
+	item_config_set configs;
+	if (!read_item_configs(db, configs)) return false;
+	publish_item_configs(*game, configs);
 	return true;
 }
 
@@ -777,15 +800,17 @@ static bool valid_reload_catalog(const std::vector<localization_entry>& catalog)
 }
 
 /// <summary>Reloads the named config sets and their server catalog as one checked world snapshot.</summary>
-bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool magic, bool skills, bool npcs)
+bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, bool items, bool magic, bool skills, bool npcs)
 {
 	std::vector<localization_entry> catalog;
+	item_config_set item_configs;
 	magic_config_set spell_configs;
 	skill_config_set skill_configs;
 	npc_config_set npc_configs;
 	if (!db.read_snapshot([&]
 	{
 		return load_localization(db, catalog) && valid_reload_catalog(catalog)
+			&& (!items || read_item_configs(db, item_configs))
 			&& (!magic || read_magic_configs(db, spell_configs)) && (!skills || read_skill_configs(db, skill_configs))
 			&& (!npcs || read_npc_configs(db, npc_configs));
 	}))
@@ -808,7 +833,8 @@ bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, b
 	{
 		return config == nullptr || keys.contains(config->m_name_key);
 	};
-	if ((magic && !std::ranges::all_of(spell_configs, has_name))
+	if ((items && !std::ranges::all_of(item_configs, has_name))
+		|| (magic && !std::ranges::all_of(spell_configs, has_name))
 		|| (skills && !std::ranges::all_of(skill_configs, has_name))
 		|| (npcs && !std::ranges::all_of(npc_configs, has_name)))
 	{
@@ -824,6 +850,7 @@ bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, b
 		if (config != nullptr && !config->m_name_key.empty() && !keys.contains(config->m_name_key))
 			prior_names.insert(config->m_name_key);
 	};
+	std::ranges::for_each(game.m_item_config_list, record_prior_name);
 	std::ranges::for_each(game.m_magic_config_list, record_prior_name);
 	std::ranges::for_each(game.m_skill_config_list, record_prior_name);
 	std::ranges::for_each(game.m_npc_config_list, record_prior_name);
@@ -844,6 +871,7 @@ bool reload_localized_configs(hb::server::db::content_source& db, CGame& game, b
 	std::ranges::sort(catalog, {}, &localization_entry::key);
 
 	game.m_localization = std::move(catalog);
+	if (items) publish_item_configs(game, item_configs);
 	if (magic) publish_magic_configs(game, spell_configs);
 	if (skills) publish_skill_configs(game, skill_configs);
 	if (npcs) publish_npc_configs(game, npc_configs);
@@ -1062,7 +1090,7 @@ bool load_build_item_configs(hb::server::db::content_source& db, CGame* game)
 		build->m_attribute = (uint16_t)stmt->column_int(col++);
 		int storedItemId = stmt->column_int(col++);
 
-		// items.name holds display names now, so the stored item_id is used first and the name lookup is only the fallback.
+		// The recipe result ID is authoritative. Older rows can still resolve their canonical English selector.
 		if (storedItemId > 0 && storedItemId < MaxItemTypes && game->m_item_config_list[storedItemId] != nullptr)
 		{
 			build->m_item_id = static_cast<short>(storedItemId);

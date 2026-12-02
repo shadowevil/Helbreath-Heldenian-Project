@@ -516,7 +516,7 @@ bool boot_load_item_and_build_configs(CGame& game, hb::server::db::content_sourc
 {
 	game.m_is_item_available = false;
 	if (has_game_config_rows(configDb, "items")) {
-		game.m_is_item_available = load_item_configs(configDb, game.m_item_config_list, MaxItemTypes);
+		game.m_is_item_available = load_item_configs(configDb, &game);
 	}
 	if (!game.m_is_item_available) {
 		hb::logger::error("Cannot start server: item configs missing in world.db");
