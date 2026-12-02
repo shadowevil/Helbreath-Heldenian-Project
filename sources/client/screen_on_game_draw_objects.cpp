@@ -1,5 +1,6 @@
 // screen_on_game_draw_objects.cpp: Screen_OnGame partial implementation — draw_objects coordinator + dispatchers
 
+#include <random>
 #include "screen_on_game.h"
 #include "game.h"
 #include "client_items.h"
@@ -999,39 +1000,34 @@ void Screen_OnGame::dk_glare(int weapon_color, int16_t weapon_item_id, int* weap
 	}
 }
 
-void Screen_OnGame::abaddon_corpse(int sX, int sY)
+void Screen_OnGame::abaddon_corpse(int sX, int sY, std::uint32_t seed)
 {
-	int ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 30, 0, sX + 30, sY - 10, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 30, 0, sX + 30, sY - 10, ir + 2, ir, 2);
-	weather_manager::get().draw_thunder_effect(sX + 30, 0, sX + 30, sY - 10, ir - 2, ir, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX - 20, 0, sX - 20, sY - 35, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX - 20, 0, sX - 20, sY - 35, ir + 2, ir, 2);
-	weather_manager::get().draw_thunder_effect(sX - 20, 0, sX - 20, sY - 35, ir - 2, ir, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX - 10, 0, sX - 10, sY + 30, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX - 10, 0, sX - 10, sY + 30, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX - 10, 0, sX - 10, sY + 30, ir - 2, ir + 2, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 50, 0, sX + 50, sY + 35, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 50, 0, sX + 50, sY + 35, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX + 50, 0, sX + 50, sY + 35, ir - 2, ir + 2, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 65, 0, sX + 65, sY - 5, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 65, 0, sX + 65, sY - 5, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX + 65, 0, sX + 65, sY - 5, ir - 2, ir + 2, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 45, 0, sX + 45, sY - 50, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 45, 0, sX + 45, sY - 50, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX + 45, 0, sX + 45, sY - 50, ir - 2, ir + 2, 2);
+	// Every roll comes from the corpse's own seed, so its lightning keeps its shape frame to frame instead of re-rolling
+	std::mt19937 rng(seed);
+	const auto roll = [&rng](int range) { return static_cast<int>(rng() % static_cast<std::uint32_t>(range)); };
+	auto& weather = weather_manager::get();
 
-	for (int x = sX - 50; x <= sX + 100; x += rand() % 35)
+	// The six main channels: their x offset and end y offset from the corpse; the side strands bend down past the first two
+	struct channel
 	{
-		for (int y = sY - 30; y <= sY + 50; y += rand() % 45)
+		int x, end_y, strand_y;
+	};
+	constexpr channel channels[] = {{30, -10, 0}, {-20, -35, 0}, {-10, 30, 2}, {50, 35, 2}, {65, -5, 2}, {45, -50, 2}};
+	for (const channel& c : channels)
+	{
+		const int ir = roll(20) - 10;
+		const int x = sX + c.x;
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir, ir, 1, seed);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir + 2, ir + c.strand_y, 2, seed);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir - 2, ir + c.strand_y, 2, seed);
+	}
+
+	for (int x = sX - 50; x <= sX + 100; x += roll(35))
+	{
+		for (int y = sY - 30; y <= sY + 50; y += roll(45))
 		{
-			ir = (rand() % 20) - 10;
-			weather_manager::get().draw_thunder_effect(x, 0, x, y, ir, ir, 2);
+			const int ir = roll(20) - 10;
+			weather.draw_thunder_effect(x, 0, x, y, ir, ir, 2, seed);
 		}
 	}
 }

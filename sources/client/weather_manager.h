@@ -2,10 +2,11 @@
 
 #include <cstdint>
 #include <array>
+#include <memory>
 #include "game_constants.h"
 
 // Forward declarations only — full headers in .cpp to avoid GlobalDef.h/RenderConstants.h ordering
-namespace hb::shared::render { class IRenderer; }
+namespace hb::shared::render { class IRenderer; class ITexture; }
 namespace hb::shared::sprite { class SpriteCollection; }
 class CCamera;
 class CMapData;
@@ -29,7 +30,9 @@ public:
 	void draw();
 	void update(uint32_t current_time);
 	void set_weather(bool start, char effect_type);
-	void draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type);
+	/// <summary>One lightning channel between two screen points; shape_seed (a stable per-strike value, such as its world
+	/// tile) fixes its shape, with rX and rY as the effect's own wobble.</summary>
+	void draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type, std::uint32_t shape_seed);
 	void reset_particles();
 	/// <summary>Ends the last session's weather: none falls, no status, no Christmas snow, no particles.</summary>
 	/// <tags>weather, session, logout</tags>
@@ -57,7 +60,7 @@ public:
 
 private:
 	weather_manager() = default;
-	~weather_manager() = default;
+	~weather_manager();
 	weather_manager(const weather_manager&) = delete;
 	weather_manager& operator=(const weather_manager&) = delete;
 
@@ -84,4 +87,9 @@ private:
 	hb::shared::sprite::SpriteCollection* m_effect_sprites = nullptr;
 	CCamera* m_camera = nullptr;
 	CMapData* m_map_data = nullptr;
+
+	/// <summary>The soft-edged strip every lightning segment is drawn with (Helbreath-SDL's beam), made on first use and
+	/// freed at shutdown, before the renderer goes.</summary>
+	hb::shared::render::ITexture* bolt_strip();
+	std::unique_ptr<hb::shared::render::ITexture> m_bolt_strip;
 };

@@ -88,7 +88,8 @@ public:
     void draw_object_foe(int ix, int iy, int frame);
     void draw_angel(int sprite, short sX, short sY, char frame, uint32_t time);
     void dk_glare(int weapon_color, int16_t weapon_item_id, int* weapon_glare);
-    void abaddon_corpse(int sX, int sY);
+    /// <summary>The Abaddon corpse's lightning, its shape fixed by seed (the corpse's object id).</summary>
+    void abaddon_corpse(int sX, int sY, std::uint32_t seed);
     /// <summary>Draws the entity in m_entity_state performing the row's action, by the player or NPC renderer; an undrawn row (NullAction) draws nothing and returns the empty rect.</summary>
     /// <tags>entity, draw, action row, renderer</tags>
     hb::shared::sprite::BoundRect draw_object_for(const hb::client::action::action_handler& handler, int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);

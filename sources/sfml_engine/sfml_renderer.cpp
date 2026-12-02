@@ -1790,6 +1790,28 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
     queue_triangles(*m_target, triangles, 6, states);
 }
 
+void SFMLRenderer::draw_texture_quad(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
+                                     const std::array<float, 4>& xs, const std::array<float, 4>& ys,
+                                     const hb::shared::render::draw_tint& tint)
+{
+    if (!texture)
+        return;
+    const auto* sfml_texture = static_cast<SFMLTexture*>(texture);
+    const sf::Color color(tint.color.r, tint.color.g, tint.color.b, tint.color.a);
+    const sf::Vector2f source[4] = {{src_x, src_y}, {src_x + src_w, src_y}, {src_x + src_w, src_y + src_h}, {src_x, src_y + src_h}};
+    sf::Vertex corners[4];
+    for (std::size_t i = 0; i < 4; i++)
+        corners[i] = {{xs[i], ys[i]}, color, source[i]};
+    sf::RenderStates states(tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
+    states.texture = &sfml_texture->get_display_texture();
+    const sf::Vertex triangles[6] = {corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]};
+    // A render target's texture can be drawn into again before a flush: it draws at once
+    if (!sfml_texture->is_image_mode())
+        submit(*m_target, triangles, 6, sf::PrimitiveType::Triangles, states);
+    else
+        queue_triangles(*m_target, triangles, 6, states);
+}
+
 void SFMLRenderer::queue_triangles(sf::RenderTarget& target, const sf::Vertex* vertices, std::size_t count,
                                    const sf::RenderStates& states, bool text)
 {

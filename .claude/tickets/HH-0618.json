@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-02T13:22:49Z",
-  "updated": "2026-12-02T15:33:03Z",
+  "updated": "2026-12-02T16:24:36Z",
   "links": {
     "commits": [],
     "files": [],
@@ -37,6 +37,11 @@
       "author": "client",
       "at": "2026-12-02T15:20:27Z",
       "body": "Stopped at 97% weekly usage. Nothing committed; Windows Debug build succeeds with everything below; Linux build not run this pass.\nStep 3 (rects and lines in the UI batch) done: draw_rect_filled/_to_edges, outline, gradient, rounded fill/outline, draw_pixel, and every draw_line path (rects, bands, Lines runs keyed by primitive) queue through the batch. Patching grid on (Debug, 2560x1080): HEAD 20,508 Other draws / 351.8-354.6 ms total -> batching 4 draws / 24.3 ms -> plus one rect per tile (screen_on_game.cpp) 4 draws / 2.7-4.5 ms. Pixel-identical against a HEAD build at World AA 50% and 0% (differences only on animated sprites, FPS text, the pulsing Tester label). The grid stays in Other: no stage covers it, so a new ProfileStage is needed (not a one-line change).\nText profiler columns (txt ms, txt dr) on every row, Other and Total; overlay excluded. Three dialogs: Dialogs 11.6-12.8 ms / 65 draws, of which text 5.98-6.64 ms / 33 draws. Overhead-names town read not taken.\nHH-0621 (native-size pixel faces, hinting setting) not started."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T16:24:36Z",
+      "body": "G5 step 4 (lightning, Helbreath-SDL method): draw_thunder_effect now builds a midpoint-displaced channel (5 splits, wander 18, roughness 0.62, seeded from the call's arguments) and draws it as additive quads of a 16 px soft strip, blue glow pass then white core, through a new IRenderer::draw_texture_quad that queues into the UI batch. New Debug bridge command effect_test spawns an effect by type. Live check: LIGHTNING_BOLT (151) captured with a jagged white core, blue glow and the strand sprite (.claude/scratch/editor/hh0618/bolt/). Before look not capturable (old exe gone). Windows build verified. Draw count during a bolt unverified (derived: 64 quads per channel, one texture and blend, so one batched run)."
     }
   ],
   "goals": [
@@ -188,8 +193,8 @@
         {
           "id": "S5",
           "title": "Lightning: adopt Helbreath-SDL's method through the batch",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-02T16:08:47Z",
           "done": null
         }
       ]

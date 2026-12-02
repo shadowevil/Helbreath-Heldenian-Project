@@ -143,6 +143,9 @@ public:
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                              const hb::shared::render::draw_tint& tint) override;
+    void draw_texture_quad(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
+                           const std::array<float, 4>& xs, const std::array<float, 4>& ys,
+                           const hb::shared::render::draw_tint& tint) override;
 
     void set_clip_area(int x, int y, int w, int h) override;
     hb::shared::geometry::GameRectangle get_clip_area() const override;

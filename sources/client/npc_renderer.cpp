@@ -923,7 +923,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 
 	if (state.m_owner_type == hb::shared::owner::Abaddon)
 	{
-		m_screen->abaddon_corpse(sX, sY);
+		m_screen->abaddon_corpse(sX, sY, static_cast<std::uint32_t>(state.m_object_id));
 	}
 	else if (state.m_owner_type == hb::shared::owner::FireWyvern)
 	{

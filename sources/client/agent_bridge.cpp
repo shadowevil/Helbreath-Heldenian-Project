@@ -231,6 +231,7 @@ namespace hb::client
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
 		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
 		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame x y radius"},
+		{"effect_test", &agent_bridge::run_effect_test, "type sx sy dx dy frame"},
 		{"send_packet", &agent_bridge::run_send_packet, "sub_type payload x y dir v1 v2 v3 v4 text msg_id msg_type hex"},
 	};
 
@@ -4123,6 +4124,39 @@ namespace hb::client
 			return true;
 		}
 		write_status();
+		return true;
+	}
+
+	/// <summary>Spawns one client effect by type between two tiles (defaulting to the player's tile and one five
+	/// tiles east), so short-lived effects such as lightning can be captured without a server cast.</summary>
+	bool agent_bridge::run_effect_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		if (!active_game.m_player || !active_game.m_effect_manager)
+		{
+			error = "not in game";
+			return true;
+		}
+		const int player_x = active_game.m_player->m_player_x;
+		const int player_y = active_game.m_player->m_player_y;
+		int type = 0;
+		int sx = player_x;
+		int sy = player_y;
+		int dx = player_x + 5;
+		int dy = player_y;
+		int frame = 0;
+		if (!read_int(args, "type", true, 1, 32767, type, error)
+			|| !read_int(args, "sx", false, 0, 1023, sx, error)
+			|| !read_int(args, "sy", false, 0, 1023, sy, error)
+			|| !read_int(args, "dx", false, 0, 1023, dx, error)
+			|| !read_int(args, "dy", false, 0, 1023, dy, error)
+			|| !read_int(args, "frame", false, -100, 100, frame, error))
+		{
+			return true;
+		}
+		active_game.m_effect_manager->add_effect(static_cast<EffectType>(type), sx, sy, dx, dy, static_cast<char>(frame));
+		result["type"] = type;
+		result["from"] = {sx, sy};
+		result["to"] = {dx, dy};
 		return true;
 	}
 }

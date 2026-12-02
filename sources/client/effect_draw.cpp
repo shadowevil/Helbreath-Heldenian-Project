@@ -340,12 +340,19 @@ namespace hb::client::effect_draw
 		d.sprites[effect_sprite::lightning_arrow_flying]->draw(dX, dY, temp_frame, DrawParams::additive(0.5f));
 	}
 
+	/// <summary>A lightning effect's shape seed: its world destination tile, so the channel holds while the camera
+	/// scrolls or a bolt travels toward it.</summary>
+	static std::uint32_t strike_seed(const drawn_effect& d)
+	{
+		return (static_cast<std::uint32_t>(d.effect.m_dest_x) << 16) ^ static_cast<std::uint32_t>(d.effect.m_dest_y);
+	}
+
 	/// <summary>A strand of lightning from the top of the view down to the destination tile, its bend moved by x and y pixels.</summary>
 	static void draw_lightning_strand(const drawn_effect& d, int x, int y, char type)
 	{
 		weather_manager::get().draw_thunder_effect(d.effect.m_dest_x * 32 - d.game->m_Camera.get_x(), d.effect.m_dest_y * 32 - d.game->m_Camera.get_y() - LOGICAL_WIDTH(),
 			d.effect.m_dest_x * 32 - d.game->m_Camera.get_x(), d.effect.m_dest_y * 32 - d.game->m_Camera.get_y(),
-			d.effect.m_render_x + x, d.effect.m_render_y + y, type);
+			d.effect.m_render_x + x, d.effect.m_render_y + y, type, strike_seed(d));
 	}
 
 	/// <summary>A strand of a lightning bolt from where the effect is to the destination tile, its bend moved by x and y pixels.</summary>
@@ -353,7 +360,7 @@ namespace hb::client::effect_draw
 	{
 		weather_manager::get().draw_thunder_effect(d.effect.m_move_x - d.game->m_Camera.get_x(), d.effect.m_move_y - d.game->m_Camera.get_y(),
 			d.effect.m_dest_x * 32 - d.game->m_Camera.get_x(), d.effect.m_dest_y * 32 - d.game->m_Camera.get_y(),
-			d.effect.m_render_x + x, d.effect.m_render_y + y, type);
+			d.effect.m_render_x + x, d.effect.m_render_y + y, type, strike_seed(d));
 	}
 
 	static void draw_lightning(const drawn_effect& d)

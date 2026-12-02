@@ -7,6 +7,7 @@
 #include "game_geometry.h"
 #include "primitive_types.h"
 #include "display_settings.h"   // anti_aliasing (IRenderer::set_anti_aliasing)
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -277,6 +278,12 @@ public:
     virtual void draw_texture_region(ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                                      float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                                      const draw_tint& tint) = 0;
+    /// <summary>Draws a source rect of a texture onto any four corners (logical units) on the current target, batched like
+    /// draw_texture_region: corner 0 takes the source's top-left, 1 its top-right, 2 its bottom-right, 3 its bottom-left.</summary>
+    /// <tags>textured quad, procedural lightning, ui batch</tags>
+    /// <remarks>For geometry an axis-aligned rect cannot hold, such as a bolt segment along its direction (HH-0618).</remarks>
+    virtual void draw_texture_quad(ITexture* texture, float src_x, float src_y, float src_w, float src_h,
+                                   const std::array<float, 4>& xs, const std::array<float, 4>& ys, const draw_tint& tint) = 0;
 
     // ============== Blitting ==============
 

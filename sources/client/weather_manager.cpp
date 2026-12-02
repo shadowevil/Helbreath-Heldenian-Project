@@ -7,17 +7,140 @@
 #include "sprite_collection.h"
 #include "camera.h"
 #include "audio_manager.h"
-#include "misc.h"
 #include "common_types.h"
 #include "effect_sprites.h"
+#include "texture.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <random>
+#include <vector>
+
+/// <summary>Procedural lightning, ported from Helbreath-SDL's bolt_geometry (HH-0618 G5, d-142: "a more realistic
+/// version"): a midpoint-displaced channel drawn as soft additive quads, a wide glow pass then a narrow core.</summary>
+/// <tags>lightning, bolt, procedural, additive</tags>
+namespace hb::client::lightning
+{
+	struct point
+	{
+		double x = 0.0, y = 0.0;
+	};
+
+	/// <summary>How a channel is lit; the widths and glow are SDL's Lightning spells' own. The core is drawn struck (white
+	/// hot and wider), the glow keeps its blue.</summary>
+	struct style
+	{
+		double core_width = 2.0;   // px of the bright core
+		double glow_width = 11.0;  // px of the soft outer glow
+		hb::shared::render::Color glow{90, 90, 220};
+		double alpha = 1.0;
+	};
+
+	constexpr int strip_size = 16;              // the strip's own size; it is stretched far past this
+	constexpr double glow_pass_alpha = 0.45;    // the wide pass against the core's full strength
+	constexpr double min_visible_pass = 0.004;  // a pass dimmer than this adds under one 8-bit step
+	constexpr double lit_width_gain = 1.5;      // a struck channel burns wider...
+	constexpr hb::shared::render::Color lit_color{255, 255, 255};   // ...and white hot
+	constexpr int splits = 5;                   // subdivision levels: 2^5 segments
+	constexpr double wander = 18.0;             // px the first midpoint may stray sideways
+	constexpr double roughness = 0.62;          // how much of the wander each finer level keeps
+	constexpr std::size_t path_points = (std::size_t{1} << splits) + 1;
+
+	/// <summary>A channel's points, from its start to its end.</summary>
+	using path = std::array<point, path_points>;
+
+	/// <summary>The unit perpendicular of a segment (screen y down) and its length; a zero normal when degenerate.</summary>
+	static double segment_normal(const point& a, const point& b, double& normal_x, double& normal_y)
+	{
+		const double dx = b.x - a.x;
+		const double dy = b.y - a.y;
+		const double length = std::sqrt(dx * dx + dy * dy);
+		normal_x = length > 0.0 ? -dy / length : 0.0;
+		normal_y = length > 0.0 ? dx / length : 0.0;
+		return length;
+	}
+
+	/// <summary>Midpoint displacement from a to b: 2^splits + 1 points, a first, each level's midpoints pushed along their
+	/// segment's perpendicular so the channel wanders without doubling back.</summary>
+	static void build_path(path& out, point a, point b, std::mt19937& rng)
+	{
+		constexpr std::size_t last = path_points - 1;
+		out[0] = a;
+		out[last] = b;
+		std::uniform_real_distribution<double> sway(-1.0, 1.0);
+		double amount = wander;
+		for (std::size_t step = last; step > 1; step /= 2)
+		{
+			for (std::size_t i = 0; i < last; i += step)
+			{
+				const point& p0 = out[i];
+				const point& p1 = out[i + step];
+				double nx = 0.0;
+				double ny = 0.0;
+				segment_normal(p0, p1, nx, ny);
+				const double push = sway(rng) * amount;
+				out[i + step / 2] = {(p0.x + p1.x) * 0.5 + nx * push, (p0.y + p1.y) * 0.5 + ny * push};
+			}
+			amount *= roughness;
+		}
+	}
+
+	/// <summary>The strip's pixels: white, its alpha falling off squared from the centre row to both edges.</summary>
+	static hb::shared::render::image_pixels strip_pixels()
+	{
+		hb::shared::render::image_pixels pixels{strip_size, strip_size, std::vector<uint8_t>(strip_size * strip_size * 4, 255)};
+		const double centre = (strip_size - 1) / 2.0;
+		for (int y = 0; y < strip_size; ++y)
+		{
+			const double d = (std::min)(1.0, std::abs(y - centre) / centre);
+			const auto alpha = static_cast<uint8_t>((1.0 - d) * (1.0 - d) * 255.0 + 0.5);
+			for (int x = 0; x < strip_size; ++x)
+				pixels.rgba[static_cast<std::size_t>((y * strip_size + x) * 4 + 3)] = alpha;
+		}
+		return pixels;
+	}
+
+	/// <summary>Every segment as one additive quad of the strip, the glow pass first, then the core.</summary>
+	static void draw_path(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture& strip,
+	                      const path& channel, const style& look)
+	{
+		for (const bool core : {false, true})
+		{
+			const double a = look.alpha * (core ? 1.0 : glow_pass_alpha);
+			if (a <= min_visible_pass)
+				continue;
+			const double half_width = (core ? look.core_width : look.glow_width) * lit_width_gain * 0.5;
+			hb::shared::render::Color tint = core ? lit_color : look.glow;
+			tint.a = static_cast<uint8_t>(std::clamp(a, 0.0, 1.0) * 255.0);
+			for (std::size_t i = 0; i + 1 < channel.size(); ++i)
+			{
+				double nx = 0.0;
+				double ny = 0.0;
+				if (segment_normal(channel[i], channel[i + 1], nx, ny) <= 0.0)
+					continue;
+				nx *= half_width;
+				ny *= half_width;
+				const point& p0 = channel[i];
+				const point& p1 = channel[i + 1];
+				const std::array<float, 4> xs{static_cast<float>(p0.x - nx), static_cast<float>(p1.x - nx),
+				                              static_cast<float>(p1.x + nx), static_cast<float>(p0.x + nx)};
+				const std::array<float, 4> ys{static_cast<float>(p0.y - ny), static_cast<float>(p1.y - ny),
+				                              static_cast<float>(p1.y + ny), static_cast<float>(p0.y + ny)};
+				renderer.draw_texture_quad(&strip, 0.0f, 0.0f, static_cast<float>(strip_size), static_cast<float>(strip_size),
+				                           xs, ys, {tint, hb::shared::render::BlendMode::Additive});
+			}
+		}
+	}
+}
 
 weather_manager& weather_manager::get()
 {
 	static weather_manager instance;
 	return instance;
 }
+
+weather_manager::~weather_manager() = default;
 
 void weather_manager::initialize()
 {
@@ -32,6 +155,7 @@ void weather_manager::initialize()
 
 void weather_manager::shutdown()
 {
+	m_bolt_strip.reset();   // while the renderer that made it is still there
 	m_renderer = nullptr;
 	m_effect_sprites = nullptr;
 	m_camera = nullptr;
@@ -305,66 +429,38 @@ void weather_manager::reset_session()
 	reset_particles();
 }
 
-void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type)
+hb::shared::render::ITexture* weather_manager::bolt_strip()
+{
+	if (!m_bolt_strip && m_renderer)
+		m_bolt_strip.reset(m_renderer->create_texture_from_rgba(hb::client::lightning::strip_pixels()));
+	return m_bolt_strip.get();
+}
+
+void weather_manager::draw_thunder_effect(int sX, int sY, int dX, int dY, int rX, int rY, char type, std::uint32_t shape_seed)
 {
 	if (!m_renderer || !m_effect_sprites) return;
+	hb::shared::render::ITexture* strip = bolt_strip();
+	if (!strip) return;
 
-	int j, err, prev_x1, prev_y1, x1, y1, tX, tY;
-	direction dir;
-	prev_x1 = x1 = tX = sX;
-	prev_y1 = y1 = tY = sY;
+	namespace lightning = hb::client::lightning;
+	// The shape comes from the caller's stable seed and the effect's own wobble (rX, rY), never the screen ends, so a
+	// strike keeps it while the camera scrolls or a bolt travels; each strand of a bundle (rX differs) takes its own
+	std::seed_seq seed{shape_seed, static_cast<std::uint32_t>(rX), static_cast<std::uint32_t>(rY), static_cast<std::uint32_t>(type)};
+	std::mt19937 rng(seed);
+	lightning::path path;
+	lightning::build_path(path, {static_cast<double>(sX), static_cast<double>(sY)},
+	                      {static_cast<double>(dX), static_cast<double>(dY)}, rng);
 
-	for (j = 0; j < 100; j++)
+	// Type 1 is the main channel; type 2 a thin strand beside it, at half strength as the original drew it
+	lightning::style look;
+	if (type == 2)
 	{
-		switch (type) {
-		case 1:
-			m_renderer->draw_line(prev_x1, prev_y1, x1, y1, hb::shared::render::Color(15, 15, 20), hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1 - 1, prev_y1, x1 - 1, y1, GameColors::NightBlueMid, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1 + 1, prev_y1, x1 + 1, y1, GameColors::NightBlueMid, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1, prev_y1 - 1, x1, y1 - 1, GameColors::NightBlueMid, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1, prev_y1 + 1, x1, y1 + 1, GameColors::NightBlueMid, hb::shared::render::BlendMode::Additive);
-
-			m_renderer->draw_line(prev_x1 - 2, prev_y1, x1 - 2, y1, GameColors::NightBlueDark, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1 + 2, prev_y1, x1 + 2, y1, GameColors::NightBlueDark, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1, prev_y1 - 2, x1, y1 - 2, GameColors::NightBlueDark, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1, prev_y1 + 2, x1, y1 + 2, GameColors::NightBlueDark, hb::shared::render::BlendMode::Additive);
-
-			m_renderer->draw_line(prev_x1 - 1, prev_y1 - 1, x1 - 1, y1 - 1, GameColors::NightBlueDeep, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1 + 1, prev_y1 - 1, x1 + 1, y1 - 1, GameColors::NightBlueDeep, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1 + 1, prev_y1 - 1, x1 + 1, y1 - 1, GameColors::NightBlueDeep, hb::shared::render::BlendMode::Additive);
-			m_renderer->draw_line(prev_x1 - 1, prev_y1 + 1, x1 - 1, y1 + 1, GameColors::NightBlueDeep, hb::shared::render::BlendMode::Additive);
-			break;
-
-		case 2:
-			m_renderer->draw_line(prev_x1, prev_y1, x1, y1, hb::shared::render::Color(GameColors::NightBlueBright.r, GameColors::NightBlueBright.g, GameColors::NightBlueBright.b, 128), hb::shared::render::BlendMode::Additive);
-			break;
-		}
-		err = 0;
-		CMisc::get_point(sX, sY, dX, dY, &tX, &tY, &err, j * 10);
-		prev_x1 = x1;
-		prev_y1 = y1;
-		dir = CMisc::get_next_move_dir(x1, y1, tX, tY);
-		switch (dir) {
-		case 1:	rY -= 5; break;
-		case 2: rY -= 5; rX += 5; break;
-		case 3:	rX += 5; break;
-		case 4: rX += 5; rY += 5; break;
-		case 5: rY += 5; break;
-		case 6: rX -= 5; rY += 5; break;
-		case 7: rX -= 5; break;
-		case 8: rX -= 5; rY -= 5; break;
-		}
-		if (rX < -20) rX = -20;
-		if (rX > 20) rX = 20;
-		if (rY < -20) rY = -20;
-		if (rY > 20) rY = 20;
-		x1 = x1 + rX;
-		y1 = y1 + rY;
-		if ((abs(tX - dX) < 5) && (abs(tY - dY) < 5)) break;
+		look.core_width = 1.0;
+		look.glow_width = 5.0;
+		look.alpha = 0.5;
 	}
-	switch (type) {
-	case 1:
-		(*m_effect_sprites)[hb::client::effect_sprite::lightning_strand]->draw(x1, y1, (rand() % 2), hb::shared::sprite::DrawParams::alpha_blend(0.75f));
-		break;
-	}
+	lightning::draw_path(*m_renderer, *strip, path, look);
+
+	if (type == 1)
+		(*m_effect_sprites)[hb::client::effect_sprite::lightning_strand]->draw(dX, dY, (rand() % 2), hb::shared::sprite::DrawParams::alpha_blend(0.75f));
 }
