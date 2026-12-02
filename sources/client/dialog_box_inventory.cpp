@@ -12,6 +12,7 @@
 #include "player_controller.h"
 #include "input.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include <algorithm>
@@ -219,17 +220,17 @@ bool DialogBox_Inventory::on_click()
 	{
 		if (player().m_skill_mastery[13] == 0)
 		{
-			add_event_list(DLGBOXCLICK_INVENTORY1, 10);
-			add_event_list(DLGBOXCLICK_INVENTORY2, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.weapon_armor_skill_required"), 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.manual_source"), 10);
 		}
 		else if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.skill_active"), 10);
 			return true;
 		}
 		else if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		else
@@ -245,12 +246,12 @@ bool DialogBox_Inventory::on_click()
 				    item->m_instance.cur_durability > 0)
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 3, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY12, 10);
+					add_event_list(hb::client::tr("ui.inventory.manufacture.started"), 10);
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 					return true;
 				}
 			}
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY14, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.anvil_required"), 10);
 		}
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
@@ -265,7 +266,7 @@ bool DialogBox_Inventory::on_double_click()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (m_game->on_game()->m_item_using_status)
 	{
-		add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY1, 10);
+		add_event_list(hb::client::tr("ui.inventory.item_already_in_use"), 10);
 		return true;
 	}
 
@@ -359,17 +360,17 @@ bool DialogBox_Inventory::on_double_click()
 	{
 		if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.skill_active"), 10);
 			return true;
 		}
 		if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY6, 10);
+			add_event_list(hb::client::tr("ui.inventory.item_exhausted"), 10);
 		}
 		else
 		{
@@ -385,17 +386,17 @@ bool DialogBox_Inventory::on_double_click()
 	{
 		if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY13, 10);
+			add_event_list(hb::client::tr("ui.inventory.alchemy.skill_active"), 10);
 			return true;
 		}
 		if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY6, 10);
+			add_event_list(hb::client::tr("ui.inventory.item_exhausted"), 10);
 		}
 		else
 		{
@@ -411,17 +412,17 @@ bool DialogBox_Inventory::on_double_click()
 	{
 		if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.skill_active"), 10);
 			return true;
 		}
 		if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY6, 10);
+			add_event_list(hb::client::tr("ui.inventory.item_exhausted"), 10);
 		}
 		else
 		{
@@ -429,27 +430,27 @@ bool DialogBox_Inventory::on_double_click()
 			{
 			case 227: // Alchemy Bowl
 				if (player().m_skill_mastery[12] == 0)
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY9, 10);
+					add_event_list(hb::client::tr("ui.inventory.alchemy.skill_required"), 10);
 				else
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 1, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY10, 10);
+					add_event_list(hb::client::tr("ui.inventory.alchemy.started"), 10);
 				}
 				break;
 
 			case 236: // Smith's Anvil
 				if (player().m_skill_mastery[13] == 0)
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY11, 10);
+					add_event_list(hb::client::tr("ui.inventory.manufacture.skill_required"), 10);
 				else
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 3, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY12, 10);
+					add_event_list(hb::client::tr("ui.inventory.manufacture.started"), 10);
 				}
 				break;
 
 			case 1107: // Crafting Vessel
 				enable_dialog_box(DialogBoxId::Manufacture, 7, 0, 0);
-				add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY17, 10);
+				add_event_list(hb::client::tr("ui.inventory.crafting.started"), 10);
 				break;
 
 			case 868: // Slate UL
@@ -546,7 +547,7 @@ bool DialogBox_Inventory::on_item_drop()
 	// Can't move equipped items while using a skill
 	if (m_game->on_game()->m_skill_using_status && m_game->m_is_item_equipped[selected_id])
 	{
-		add_event_list(BITEMDROP_INVENTORY1, 10);
+		add_event_list(hb::client::tr("ui.inventory.unequip.skill_active"), 10);
 		return false;
 	}
 	if (inventory_manager::get().warn_if_locked(selected_id)) return false;

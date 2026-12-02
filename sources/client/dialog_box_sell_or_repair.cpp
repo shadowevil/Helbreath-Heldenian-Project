@@ -9,6 +9,7 @@
 #include "global_def.h"
 #include "sprite_id.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
 
@@ -75,7 +76,7 @@ void DialogBox_SellOrRepair::on_draw()
 		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM3, m_secondary_price);
 		put_string(sX + 95 + 15, sY + 53 + 75, txt.c_str(), hb::client::dialog_text::role::label);
-		put_string(sX + 55, sY + 190, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM4, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 190, hb::client::tr("ui.sell_or_repair.sell.confirm"), hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_confirm))
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 39);
@@ -104,7 +105,7 @@ void DialogBox_SellOrRepair::on_draw()
 		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM6, m_secondary_price);
 		put_string(sX + 95 + 15, sY + 53 + 75, txt.c_str(), hb::client::dialog_text::role::label);
-		put_string(sX + 55, sY + 190, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM7, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 190, hb::client::tr("ui.sell_or_repair.repair.confirm"), hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_confirm))
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 43);
@@ -119,17 +120,17 @@ void DialogBox_SellOrRepair::on_draw()
 	case mode::sell_pending:
 		draw_tall_frame(tall_frame::rivet, sX, sY, 11);   // "Item for Sale"
 
-		put_string(sX + 55, sY + 100, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM8, hb::client::dialog_text::role::label);
-		put_string(sX + 55, sY + 120, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9, hb::client::dialog_text::role::label);
-		put_string(sX + 55, sY + 135, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 100, hb::client::tr("ui.sell_or_repair.sell.processing"), hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 120, hb::client::tr("ui.sell_or_repair.transaction_pending.line_1"), hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 135, hb::client::tr("ui.sell_or_repair.transaction_pending.line_2"), hb::client::dialog_text::role::label);
 		break;
 
 	case mode::repair_pending:
 		draw_tall_frame(tall_frame::rivet, sX, sY, 10);   // "Repair Item"
 
-		put_string(sX + 55, sY + 100, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM11, hb::client::dialog_text::role::label);
-		put_string(sX + 55, sY + 120, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9, hb::client::dialog_text::role::label);
-		put_string(sX + 55, sY + 135, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 100, hb::client::tr("ui.sell_or_repair.repair.processing"), hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 120, hb::client::tr("ui.sell_or_repair.transaction_pending.line_1"), hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 135, hb::client::tr("ui.sell_or_repair.transaction_pending.line_2"), hb::client::dialog_text::role::label);
 		break;
 	}
 }

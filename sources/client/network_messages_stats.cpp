@@ -5,6 +5,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "log.h"
 #include <cstdio>
 #include <cstring>
@@ -48,10 +49,10 @@ namespace NetworkMessageHandlers {
 			if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 			{
 				game->on_game()->m_logout_count = -1;
-				event_list_manager::get().add_event(NOTIFYMSG_HP2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.logout.hp_drop_warning"), 10);
 			}
 			game->m_damaged_time = GameClock::get_time_ms();
-			if (game->m_player->m_hp < 20) event_list_manager::get().add_event(NOTIFYMSG_HP3, 10);
+			if (game->m_player->m_hp < 20) event_list_manager::get().add_event(hb::client::tr("notice.stats.critical_health"), 10);
 			txt = std::format(NOTIFYMSG_HP_DOWN, prev_hp - game->m_player->m_hp);
 			event_list_manager::get().add_event(txt.c_str(), 10);
 		}

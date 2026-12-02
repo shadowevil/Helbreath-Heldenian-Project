@@ -17,6 +17,7 @@
 #include "sprite_id.h"
 #include "text_lib_ext.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "net_messages.h"
 #include "input.h"
 #include "packet/shared_packets.h"
@@ -355,11 +356,11 @@ void DialogBox_Manufacture::draw_manufacture_list(short sX, short sY)
 	}
 	if (m_scroll_view < 0) m_scroll_view = 0;
 
-	put_aligned_string(sX, sX + m_size_x, sY + 265, DRAW_DIALOGBOX_SKILLDLG2, hb::client::dialog_text::role::label);
-	put_aligned_string(sX, sX + m_size_x, sY + 280, DRAW_DIALOGBOX_SKILLDLG3, hb::client::dialog_text::role::label);
-	put_aligned_string(sX, sX + m_size_x, sY + 295, DRAW_DIALOGBOX_SKILLDLG4, hb::client::dialog_text::role::label);
-	put_aligned_string(sX, sX + m_size_x, sY + 310, DRAW_DIALOGBOX_SKILLDLG5, hb::client::dialog_text::role::label);
-	put_aligned_string(sX, sX + m_size_x, sY + 340, DRAW_DIALOGBOX_SKILLDLG6, hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 265, hb::client::tr("ui.manufacture.available_recipes.line_1"), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 280, hb::client::tr("ui.manufacture.available_recipes.line_2"), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 295, hb::client::tr("ui.manufacture.available_recipes.line_3"), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 310, hb::client::tr("ui.manufacture.available_recipes.line_4"), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 340, hb::client::tr("ui.manufacture.select_recipe"), hb::client::dialog_text::role::label);
 }
 
 void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
@@ -384,7 +385,7 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 
 	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, DRAW_DIALOGBOX_SKILLDLG8, hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, hb::client::tr("ui.manufacture.ingredients_needed"), hb::client::dialog_text::role::label);
 
 	loc = 4;
 	for (int elem = 1; elem <= 6; elem++)
@@ -442,9 +443,9 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 			d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 		}
 
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG15, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 245 + 75, DRAW_DIALOGBOX_SKILLDLG16, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 260 + 75, DRAW_DIALOGBOX_SKILLDLG17, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, hb::client::tr("ui.manufacture.drag_ingredients.line_1"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 245 + 75, hb::client::tr("ui.manufacture.drag_ingredients.line_2"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 260 + 75, hb::client::tr("ui.manufacture.drag_ingredients.line_3"), hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_back_mfg))
 			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
@@ -462,9 +463,9 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		}
 	}
 	else {
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 200 + 75, DRAW_DIALOGBOX_SKILLDLG18, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 215 + 75, DRAW_DIALOGBOX_SKILLDLG19, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG20, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 200 + 75, hb::client::tr("ui.manufacture.missing_ingredients.line_1"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 215 + 75, hb::client::tr("ui.manufacture.missing_ingredients.line_2"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, hb::client::tr("ui.manufacture.missing_ingredients.line_3"), hb::client::dialog_text::role::label);
 		if (mouse_in(btn_back_mfg))
 			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
@@ -493,7 +494,7 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 
 	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, DRAW_DIALOGBOX_SKILLDLG8, hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, hb::client::tr("ui.manufacture.ingredients_needed"), hb::client::dialog_text::role::label);
 
 	loc = 4;
 	for (int elem = 1; elem <= 6; elem++)
@@ -549,8 +550,8 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 		d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 	}
 
-	put_string(sX + adj_x + 33, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG29, hb::client::dialog_text::role::label);
-	put_string(sX + adj_x + 33, sY + adj_y + 245 + 75, DRAW_DIALOGBOX_SKILLDLG30, hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 33, sY + adj_y + 230 + 75, hb::client::tr("ui.manufacture.crafting.line_1"), hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 33, sY + adj_y + 245 + 75, hb::client::tr("ui.manufacture.crafting.line_2"), hb::client::dialog_text::role::label);
 
 	if ((time - m_anim_timer) > 1000)
 	{
@@ -598,7 +599,7 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
 	if (m_result_flag == 1) {
-		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200 - 45, DRAW_DIALOGBOX_SKILLDLG31, hb::client::dialog_text::role::label);
+		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200 - 45, hb::client::tr("ui.manufacture.success"), hb::client::dialog_text::role::label);
 
 		std::string resultBuf;
 		if (m_done_item_type == hb::shared::item::item_type::material) {
@@ -611,7 +612,7 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 		}
 	}
 	else {
-		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200, DRAW_DIALOGBOX_SKILLDLG34, hb::client::dialog_text::role::label);
+		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200, hb::client::tr("ui.manufacture.failed"), hb::client::dialog_text::role::label);
 	}
 
 	if (mouse_in(btn_back_mfg))
@@ -802,7 +803,7 @@ bool DialogBox_Manufacture::on_click()
 			m_progress = 1;
 			m_anim_timer = m_game->m_cur_time;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			event_list_manager::get().add_event(DLGBOX_CLICK_SKILLDLG1, 10);
+			event_list_manager::get().add_event(hb::client::tr("ui.manufacture.potion_mixing"), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 41, 0);
 			return true;
 		}
@@ -813,7 +814,7 @@ bool DialogBox_Manufacture::on_click()
 		{
 			if (m_slot_1 == -1)
 			{
-				event_list_manager::get().add_event(DLGBOX_CLICK_SKILLDLG2, 10);
+				event_list_manager::get().add_event(hb::client::tr("ui.manufacture.insufficient_materials"), 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			}
 			else
@@ -822,7 +823,7 @@ bool DialogBox_Manufacture::on_click()
 				m_anim_timer = m_game->m_cur_time;
 				m_anim_frame = 1;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				event_list_manager::get().add_event(DLGBOX_CLICK_SKILLDLG3, 10);
+				event_list_manager::get().add_event(hb::client::tr("ui.manufacture.crafting_in_progress"), 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 51, 0);
 			}
 			return true;
@@ -1047,19 +1048,19 @@ bool DialogBox_Manufacture::on_item_drop()
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcActionQuery) &&
 		(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::give_to_player ||
 		 m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::sell_to_shop))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 
@@ -1089,7 +1090,7 @@ bool DialogBox_Manufacture::on_item_drop()
 		}
 
 		if (!try_add_item_to_slot(item_id, false))
-			add_event_list(BITEMDROP_SKILLDIALOG4, 10);
+			add_event_list(hb::client::tr("ui.manufacture.ingredient_slots_full"), 10);
 		break;
 	}
 
@@ -1108,7 +1109,7 @@ bool DialogBox_Manufacture::on_item_drop()
 		}
 
 		if (!try_add_item_to_slot(item_id, true))
-			add_event_list(BITEMDROP_SKILLDIALOG4, 10);
+			add_event_list(hb::client::tr("ui.manufacture.ingredient_slots_full"), 10);
 		break;
 	}
 
@@ -1123,7 +1124,7 @@ bool DialogBox_Manufacture::on_item_drop()
 		}
 
 		if (!try_add_item_to_slot(item_id, false))
-			add_event_list(BITEMDROP_SKILLDIALOG4, 10);
+			add_event_list(hb::client::tr("ui.manufacture.ingredient_slots_full"), 10);
 		break;
 	}
 	}

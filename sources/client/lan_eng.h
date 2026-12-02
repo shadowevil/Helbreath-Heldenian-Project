@@ -9,9 +9,6 @@
 #define	UPDATE_SCREEN_ON_LOADING_PROGRESS2	"Please wait a moment."
 
 
-#define	UPDATE_SCREEN_ON_WAIT_INIT_DATA1	"Press ESC key during long time of no"
-#define	UPDATE_SCREEN_ON_WAIT_INIT_DATA2	"connection and return to the main menu."
-#define	UPDATE_SCREEN_ON_WAIT_INIT_DATA3	"  Connecting to server. Please wait..."
 
 
 
@@ -41,13 +38,7 @@
 #define DEF_MSG_NOTIFY_SLATE_WRONG_MAP		"You cannot use it right here."
 
 #define DEF_MSG_NOTIFY_SLATE_BERSERK		"Berserk magic casted!"
-#define DEF_MSG_NOTIFY_CRAFTING_NO_CONTRIB  "There is not enough Contribution Point"
-#define DEF_MSG_NOTIFY_CRAFTING_NO_PART		"There is not enough material"
-#define DEF_MSG_NOTIFY_CRAFTING_FAILED		"Crafting failed"
 #define DEF_MSG_NOTIFY_ANGEL_RECEIVED		"You have received the Tutelary Angel."
-#define DEF_MSG_NOTIFY_ANGEL_FAILED			"Impossible to get a Tutelary Angel." // Invented by Snoopy...
-#define DEF_MSG_NOTIFY_ANGEL_MAJESTIC		"You need additional Majesty Points."
-#define DEF_MSG_NOTIFY_ANGEL_LOW_LVL		"Only Majesty characters can receive Tutelary Angel"
 #define DEF_MSG_NOTIFY_NOT_RELEASED			"Item cannot be released"
 #define BDLBBOX_DOUBLE_CLICK_INVENTORY17	"Initiating item Crafting..."
 #define DLGBOX_CLICK_SKILLDLG2				"There is not enough crafting materials. Please put in more materials."
@@ -236,9 +227,6 @@
 #define	ON_KEY_UP43	"Ability that protects from physical attack: Can be used after {} minutes"
 #define	ON_KEY_UP44	"Ability that makes character untouchable: Can be used after {} minutes"
 
-#define	UPDATE_SCREEN_ON_QUERY_FORCE_LOGIN1	"Character in Use"
-#define	UPDATE_SCREEN_ON_QUERY_FORCE_LOGIN2	"Account in use. Would you"
-#define	UPDATE_SCREEN_ON_QUERY_FORCE_LOGIN3	"like to break the connection?"
 
 
 #define	UPDATE_SCREEN_ON_SELECT_CHARACTER1	"Log in with the selected character."
@@ -284,8 +272,6 @@
 
 
 
-#define	UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER1	"Character Name"
-#define	UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER2	"Do you want to delete the character above?"
 
 
 #define	NOTIFY_MSG_HANDLER1	"{} joined the party."
@@ -333,26 +319,14 @@
 #define	NOTIFY_MSG_HANDLER37	"Aresden {} : Goal in!"
 #define	NOTIFY_MSG_HANDLER38	"Energy sphere was dropped in ({}, {}) of middleland!"
 #define	NOTIFY_MSG_HANDLER39	"A player who push energy sphere to the portal of his city will earn Contribution."
-#define	NOTIFY_MSG_HANDLER42	"Item manufacture success!"
-#define	NOTIFY_MSG_HANDLER43	"Failed on manufacturing item."
 #define	NOTIFY_MSG_HANDLER44	"Congratulations! You completed your quest!"
 #define	NOTIFY_MSG_HANDLER45	"You can't place flags here!"
-#define	NOTIFY_MSG_HANDLER46	"You successfully mixed a potion!"
-#define	NOTIFY_MSG_HANDLER47	"You failed on mixing a potion."
-#define	NOTIFY_MSG_HANDLER48	"Your alchemy level is too low to mix the potion."
-#define	NOTIFY_MSG_HANDLER49	"Incorrect ingredients to mix the potion."
 #define	NOTIFY_MSG_HANDLER50	"Safe attack mode activated."
 #define	NOTIFY_MSG_HANDLER51	"Safe attack mode inactivated."
-#define	NOTIFY_MSG_HANDLER52	"You can't fish anymore because you were disturbed!"
-#define	NOTIFY_MSG_HANDLER53	"The other player took first the fish. What a pity it is!"
-#define	NOTIFY_MSG_HANDLER54	"You can't fish anymore. The fish left!"
-#define	NOTIFY_MSG_HANDLER55	"You were successful on fishing!!! "
-#define	NOTIFY_MSG_HANDLER56	"You failed to fish..."
 #define	NOTIFY_MSG_HANDLER59	"You don't have rights to use guildmaster command."
 #define	NOTIFY_MSG_HANDLER60	"You succeeded in banishing guildsman."
 #define	NOTIFY_MSG_HANDLER61	"He is not your guild member."
 #define	NOTIFY_MSG_HANDLER62	"Time has run out, you are forced to recall"
-#define	NOTIFY_MSG_HANDLER63	"You cannot deposit items any more."
 #define	NOTIFY_MSG_HANDLER64	"Travelers cannot level up to 20. Become a citizen."
 #define	NOTIFY_MSG_HANDLER65	"You can't carry anymore items."
 #define	NOTIFY_MSG_HANDLER66	" Your bag is full."
@@ -364,7 +338,6 @@
 #define	NOTIFY_MSG_HANDLER72	" You took the whole admission ticket."
 #define	NOTIFY_MSG_HANDLER73	" Your reservation of the arena {} succeeded."
 
-#define	NOTIFY_MSG_ITEM_LOCKED	"This item is currently in use."
 
 #define	RESERVE_FIGHTZONE_RESPONSE_HANDLER1	"You were successful on booking arena!"
 #define	RESERVE_FIGHTZONE_RESPONSE_HANDLER2	"Failed on booking arena."
@@ -407,18 +380,9 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	BDLBBOX_DOUBLE_CLICK_INVENTORY12	"Using a manufacturing skill..."
 #define	BDLBBOX_DOUBLE_CLICK_INVENTORY13	"You are already using another skill."
 #define	BDLBBOX_DOUBLE_CLICK_INVENTORY14	"You need Smiths Anvil to manufacture item. It is purchasable in Blacksmith."
-#define	BDLBBOX_DOUBLE_CLICK_INVENTORY15	"You need Alchemy Bowl to alchemy. It is purchasable in Shop."
-#define	BDLBBOX_DOUBLE_CLICK_INVENTORY16	"You should learn alchemy skill to use alchemy skill. Alchemy manual is purchasable in Shop."
 
 
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD1	"Account"
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD2	"Password"
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD3	"New-Pass"
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD4	"Pass-Confirm"
 
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD5	"Enter your new password: 8 to 10 letters,"
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD6	"digits, symbols or spaces. The new password"
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD7	"must be different with the previous one."
 
 
 #define	DLGBOX_CLICK_SYSMENU1	"Restarting game....{}"
@@ -574,10 +538,8 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 #define	BCHECK_LOCAL_CHAT_COMMAND1	"Character {} has been released from the message refusing list."
-#define	BCHECK_LOCAL_CHAT_COMMAND2	"You can't refuse your own messages."
 #define	BCHECK_LOCAL_CHAT_COMMAND3	"Character {} has been listed on the message refusing list."
 #define	BCHECK_LOCAL_CHAT_COMMAND4	"There is no space in the refusing message character list."
-#define	BCHECK_LOCAL_CHAT_COMMAND5	"The character's name you want to refuse is too long."
 #define	BCHECK_LOCAL_CHAT_COMMAND6	"enable to listen to whispers."
 #define	BCHECK_LOCAL_CHAT_COMMAND7	"Unable to listen to whispers."
 #define	BCHECK_LOCAL_CHAT_COMMAND8	"enable to chat in public."
@@ -757,31 +719,11 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_EXCHANGE5	"{}'s item"
 
 #define	DRAW_DIALOGBOX_EXCHANGE9	"Please wait until other player decides"
-#define	DRAW_DIALOGBOX_EXCHANGE10	"to exchange. If you want to cancel the"
-#define	DRAW_DIALOGBOX_EXCHANGE11	"exchange press the CANCEL button now."
 
-#define	DRAW_DIALOGBOX_EXCHANGE12	"Other player offered an item exchange"
-#define	DRAW_DIALOGBOX_EXCHANGE13	"Select an item which you want to exc-"
-#define	DRAW_DIALOGBOX_EXCHANGE14	"hange with above item, drag it to the"
-#define	DRAW_DIALOGBOX_EXCHANGE15	"blank and press the EXCHANGE button. "
-#define	DRAW_DIALOGBOX_EXCHANGE16	"And you can also reject an offer by  "
-#define	DRAW_DIALOGBOX_EXCHANGE17	"pressing the CANCEL button."
 
-#define	DRAW_DIALOGBOX_EXCHANGE18	"The preparation for item exchange"
-#define	DRAW_DIALOGBOX_EXCHANGE19	"has been finished. Press the EXCHANGE"
-#define	DRAW_DIALOGBOX_EXCHANGE20	"button to exchange as above. Press the"
-#define	DRAW_DIALOGBOX_EXCHANGE21	"CANCEL button to cancel. Occasionally"
-#define	DRAW_DIALOGBOX_EXCHANGE22	"when you press the EXCHANGE button, you"
-#define	DRAW_DIALOGBOX_EXCHANGE23	"will not be able to cancel the exchange."
 
 #define	DRAW_DIALOGBOX_EXCHANGE33	"Please wait until {} agrees to"
-#define	DRAW_DIALOGBOX_EXCHANGE34	"exchange. The exchange can't be achieved"
-#define	DRAW_DIALOGBOX_EXCHANGE35	"unless both people agree."
 
-#define	DRAW_DIALOGBOX_EXCHANGE36	" If other player does not decide to exchange"
-#define	DRAW_DIALOGBOX_EXCHANGE37	"you can cancel the exchange by pressing the"
-#define	DRAW_DIALOGBOX_EXCHANGE38	"CANCEL button. But if other player already"
-#define	DRAW_DIALOGBOX_EXCHANGE39	"decided to exchange, you can't cancel anymore"
 
 
 
@@ -905,10 +847,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_MAGIC8	"Circle Eight"
 #define	DRAW_DIALOGBOX_MAGIC9	"Circle Nine"
 #define	DRAW_DIALOGBOX_MAGIC10	"Circle Ten"
-#define	DRAW_DIALOGBOX_MAGIC11	"You have not learned any magic."
-#define	DRAW_DIALOGBOX_MAGIC12	"You can learn magic at the Wizard"
-#define	DRAW_DIALOGBOX_MAGIC13	"Tower in town. To learn a spell"
-#define	DRAW_DIALOGBOX_MAGIC14	"you need sufficient gold and INT."
 #define	DRAW_DIALOGBOX_MAGIC15  "  "
 #define	DRAW_DIALOGBOX_MAGIC16	"Casting Probability: {}%"
 
@@ -923,12 +861,9 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_MAGICSHOP8	"Circle Eight"
 #define	DRAW_DIALOGBOX_MAGICSHOP9	"Circle Nine"
 #define	DRAW_DIALOGBOX_MAGICSHOP10	"Circle Ten"
-#define	DRAW_DIALOGBOX_MAGICSHOP11	"Spell Name"
-#define	DRAW_DIALOGBOX_MAGICSHOP13	"Cost"
 #define	DRAW_DIALOGBOX_MAGICSHOP14	"Select a magic which you want to learn."
 // Magic config
 #define DRAW_DIALOGBOX_MAGICSHOP15	"Req Str"
-#define	DRAW_DIALOGBOX_MAGICSHOP12	"Int"
 
 #define	DRAW_DIALOGBOX_NOTICEMSG1	"You should find a safe place to logout."
 
@@ -1036,14 +971,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 #define	DRAW_DIALOGBOX_SELL_LIST1  	"{} {}"
-#define	DRAW_DIALOGBOX_SELL_LIST2	"Drag the item that you want to"
-#define	DRAW_DIALOGBOX_SELL_LIST3	"sell from your bag. You can sell"
-#define	DRAW_DIALOGBOX_SELL_LIST4	"up to 12 items simultaneously."
-#define	DRAW_DIALOGBOX_SELL_LIST5	"You cannot sell exhausted items."
-#define	DRAW_DIALOGBOX_SELL_LIST6	"If you want to remove sel-"
-#define	DRAW_DIALOGBOX_SELL_LIST7	"ected item from the list, "
-#define	DRAW_DIALOGBOX_SELL_LIST8	"click the name of the item."
-#define	DRAW_DIALOGBOX_SELL_LIST9   "* Drop the items to sell here! *"
 
 
 #define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM1	"{} {}"
@@ -1051,35 +978,23 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM3	"Value: {} Gold"
 #define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM4	"Do you want to sell?"
 #define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM6	"Cost: {} Gold"
-#define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM7	"Do you want to repair?"
-#define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM8	" Processing the item sale.."
-#define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9	"You cannot give or sell"
-#define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10	"until this finishes. "
-#define	DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM11	" Processing the item repair..."
 
 
 #define	DRAW_DIALOGBOX_SHOP1	"ITEM"
 #define	DRAW_DIALOGBOX_SHOP3	"PRICE"
-#define	DRAW_DIALOGBOX_SHOP6	"Weight"
 #define	DRAW_DIALOGBOX_SHOP7	": {} Gold"
 #define	DRAW_DIALOGBOX_SHOP8	": {:.2f} Stone"
-#define	DRAW_DIALOGBOX_SHOP9	"Damage"
-#define	DRAW_DIALOGBOX_SHOP10	"Speed(Min.~Max.)"
 #define	DRAW_DIALOGBOX_SHOP11	"*Your STR should be at least {} to use this item."
-#define	DRAW_DIALOGBOX_SHOP12	"Defence"
 #define	DRAW_DIALOGBOX_SHOP15	"Available for above Str {}"
 #define	DRAW_DIALOGBOX_SHOP16	"Available for above Dex {}"
 #define	DRAW_DIALOGBOX_SHOP17	"Available for above Vit {}"
 #define	DRAW_DIALOGBOX_SHOP18	"Available for above Int {}"
 #define	DRAW_DIALOGBOX_SHOP19	"Available for above Mag {}"
 #define	DRAW_DIALOGBOX_SHOP20	"Available for above Chr {}"
-#define	DRAW_DIALOGBOX_SHOP21	"(Warning!) Your stat is too low for this item."
 #define	DRAW_DIALOGBOX_SHOP22	"(Warning!) only for male."
 #define	DRAW_DIALOGBOX_SHOP23	"(Warning!) only for female."
 #define	DRAW_DIALOGBOX_SHOP24	"Level"
 #define	DRAW_DIALOGBOX_SHOP25	": above {}"
-#define	DRAW_DIALOGBOX_SHOP26	"(Warning!) Your level is too low for this item."
-#define	DRAW_DIALOGBOX_SHOP27	"Quantity:"
 #define	DRAW_DIALOGBOX_SHOP28	"Restores Hunger: {}-{}"
 #define	TOOLTIP_WEIGHT			"Weight: {:.2f} stone"
 #define	TOOLTIP_WEIGHT_STACK	"Weight: {:.2f} stones ({:.2f})"
@@ -1144,9 +1059,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	BITEMDROP_INVENTORY1	"You can't release equipment while using current skill."
 
 
-#define	BITEMDROP_SELLLIST1	"That is already on the list."
-#define	BITEMDROP_SELLLIST2	"You cannot sell gold."
-#define	BITEMDROP_SELLLIST3	"You cannot sell more than 12 items at the same time."
 
 
 #define	BITEMDROP_SKILLDIALOG1	"Item transaction not finished."
@@ -1161,7 +1073,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 #define	DLGBOX_CLICK_MAGIC1	"Your hands must be free for casting magic."
 #define	DLGBOX_CLICK_MAGIC2	"Can't cast while using a skill."
-#define	DLGBOX_CLICK_MAGIC3	"Insufficient Intelligence to cast this spell."
 
 
 #define	TALKING_TO_GUILDHALL_OFFICER	"Talking to Guildhall Officer..."
@@ -1177,7 +1088,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	TALKING_TO_UNICORN	"Talking to Unicorn..."
 
 
-#define	DLGBOX_CLICK_SHOP1	"You cannot buy anything because your bag is full."
 
 
 #define	DLGBOX_CLICK_SKILL1	"You are already using other skill."
@@ -1187,8 +1097,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DLGBOX_CLICK_SKILLDLG1	"Mixing a potion..."
 
 
-#define	NOTIFYMSG_CANCEL_EXCHANGEITEM1	"Item exchange has been cancelled!"
-#define	NOTIFYMSG_CANCEL_EXCHANGEITEM2	"Maybe the other side has cancelled the exchange."
 
 
 #define	NOTIFYMSG_CANNOT_GIVE_ITEM1	"{} {}: dropped to the ground. Unable to transfer to {}."
@@ -1235,10 +1143,8 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	NOTIFYMSG_ENEMYKILL_REWARD6	"Enemy-Kill-Count has been increased by {}points."
 
 
-#define	NOTIFYMSG_EVENTFISHMODE1	"Started to fish..."
 
 
-#define	NOTIFYMSG_EXCHANGEITEM_COMPLETE1	"Item exchanged!"
 
 
 #define	NOTIFYMSG_FORCE_DISCONN1	"You are forced to logout from outside. You cannot cancel this logout count."
@@ -1263,11 +1169,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 
-#define	NOTIFYMSG_HUNGER1	"You are feeling hunger..."
-#define	NOTIFYMSG_HUNGER2	"You are hungry..."
-#define	NOTIFYMSG_HUNGER3	"You are very hungry..."
-#define	NOTIFYMSG_HUNGER4	"You are starving..."
-#define	NOTIFYMSG_HUNGER5	"You are starving to death!!!"
 
 
 #define	NOTIFYMSG_ITEMCOLOR_CHANGE1	"You dyed {}."
@@ -1304,8 +1205,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	NOTIFYMSG_KILLED3	"to start again, or click the Log Out button to exit."
 
 // A refused teleport auth (TeleportRejected) and a recall refused on this map (NoRecall).
-#define	NOTIFYMSG_TELEPORT_UNAVAILABLE	"Teleport not available"
-#define	NOTIFYMSG_NO_RECALL	"You can not recall in this map."
 
 
 
@@ -1390,7 +1289,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 
-#define	NOTIFYMSG_SHOW_MAP1	"There isn't any map for this area.."
 
 
 #define	NOTIFYMSG_SKILL1	"Skill {}: increased by {}%."
@@ -1409,26 +1307,11 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	NOTIFYMSG_WHISPERMODE2	"Whispering mode disabled."
 
 
-#define	DRAWDIALOGBOX_CRUSADEJOB1	"Decides your assignments while portal war"
-#define	DRAWDIALOGBOX_CRUSADEJOB2	"The assignments is indicated"
-#define	DRAWDIALOGBOX_CRUSADEJOB3	"at the bottom"
-#define	DRAWDIALOGBOX_CRUSADEJOB4	"Click the assignment you want"
 
 #define	DRAWDIALOGBOX_CRUSADEJOB5	"Commander"
 #define	DRAWDIALOGBOX_CRUSADEJOB6	"Commander"
-#define	DRAWDIALOGBOX_CRUSADEJOB7	"Soldier"
 #define	DRAWDIALOGBOX_CRUSADEJOB8	"Soldier"
 #define	DRAWDIALOGBOX_CRUSADEJOB9	"Constructor"
-#define	DRAWDIALOGBOX_CRUSADEJOB10	" Click the Help button at the bottom"
-#define	DRAWDIALOGBOX_CRUSADEJOB17	"for a detailed assignments."
-#define	DRAWDIALOGBOX_CRUSADEJOB18	"While the portal war your assignment"
-#define	DRAWDIALOGBOX_CRUSADEJOB19	"will be Soldier."
-#define	DRAWDIALOGBOX_CRUSADEJOB20	"will be Constructor."
-#define	DRAWDIALOGBOX_CRUSADEJOB21	"will be Commander."
-#define	DRAWDIALOGBOX_CRUSADEJOB22	"For a detailed assignment"
-#define	DRAWDIALOGBOX_CRUSADEJOB23	"Click here."
-#define	DRAWDIALOGBOX_CRUSADEJOB25	"If you want another assignment please"
-#define	DRAWDIALOGBOX_CRUSADEJOB26	"go to look the cityhall officer."
 
 #define	SHOW_EVENT_LIST1	"You are using a skill..."
 
@@ -1516,9 +1399,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_CONSTRUCTOR22	"Help for teleport"
 
 
-#define DRAW_DIALOGBOX_ITEM_DROP1   "Are you sure to drop away this item?"
-#define DRAW_DIALOGBOX_ITEM_DROP2   "No asking for a same item. ON"
-#define DRAW_DIALOGBOX_ITEM_DROP3   "No asking for a same item. OFF"
 
 
 #define	DRAW_DIALOGBOX_SOLDIER1	"Teleport position: {} near {}, {}"
@@ -1655,11 +1535,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define DEF_MSG_MAPNAME_HUNT		"The entrance to the Hunt-Zone"
 #define DEF_MSG_MAPNAME_ML			"The entrance to the Middle Land"
 
-#define DEF_MSG_WARNING1	" ** This is a battle area **"
-#define DEF_MSG_WARNING2	"This is a dangerous area where you"
-#define DEF_MSG_WARNING3	"cannot protected from others' attack."
-#define DEF_MSG_WARNING4	"To play the game in safe, go to the"
-#define DEF_MSG_WARNING5	" cityhall and change to civilian mode."
 
 #define	DEF_MSG_SAFEZONE	"This is a safe area."
 #define	DEF_MSG_DANGERZONE	"You cannot be protected from others' attack in this area."
@@ -1713,9 +1588,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define DRAW_DIALOGBOX_CITYHALL_MENU77  "Map Name:{} Cost : {}"
 
 
-#define DEF_MSG_NOTIFY_AGRICULTURENOAREA	"This is not an area to farm."
-#define DEF_MSG_NOTIFY_AGRICULTURESKILLLIMIT	"Farming is not possible with your current farming skill."
-#define DEF_MSG_NOTIFY_NOMOREAGRICULTURE	"You cannot farm any more."
 
 
 #define	TALKING_TO_MCGAFFIN				"Talking to a town man..."
@@ -1723,10 +1595,4 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	TALKING_TO_DEVLIN				"Talking to a town magician..."
 
 #define RESPONSE_CHARGED_TELEPORT1 "Your level is too low to go to the area."
-#define RESPONSE_CHARGED_TELEPORT2 "Civilians cannot go to the area."
-#define RESPONSE_CHARGED_TELEPORT3 "Travellers cannot go to the area."
-#define RESPONSE_CHARGED_TELEPORT4 "Criminals cannot go to the area."
-#define RESPONSE_CHARGED_TELEPORT5 "You may not teleport to the same town."
-#define RESPONSE_CHARGED_TELEPORT6 "You need more gold to teleport."
-#define RESPONSE_CHARGED_TELEPORT7 ".........................."
 

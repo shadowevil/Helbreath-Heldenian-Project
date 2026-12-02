@@ -1,6 +1,7 @@
 #include "dialog_box_change_stats_majestic.h"
 #include "game.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "net_messages.h"
 #include <string_view>
@@ -64,13 +65,13 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 	draw_tall_frame(tall_frame::stone, sX, sY, 2);   // "Level up Setting"
 	draw_stat_table(sX, sY);
 
-	put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_LEVELUP_SETTING14);
-	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING15);
+	put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.majestic.stat_exchange.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 65, hb::client::tr("ui.majestic.stat_exchange.line_2"));
 
 	int pending_cost = GetPendingMajesticCost(m_game);
 	int remaining = m_game->on_game()->m_gizon_item_upgrade_left - pending_cost;
 
-	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING16, hb::client::dialog_text::role::value);
+	put_string(sX + 20, sY + 85, hb::client::tr("ui.majestic.points_remaining"), hb::client::dialog_text::role::value);
 	txt = std::format("{}", remaining);
 	draw_stat_value(sX, sY, stat_box::points, 102, txt, remaining > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 

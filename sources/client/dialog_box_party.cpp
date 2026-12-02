@@ -5,6 +5,7 @@
 #include "packet_send_helpers.h"
 
 #include "lan_eng.h"
+#include "localization.h"
 #include <cstddef>
 #include <string_view>
 #include <format>
@@ -56,15 +57,15 @@ void DialogBox_Party::draw_main_menu(short sX, short sY, short size_x)
 	switch (m_game->on_game()->m_party_status)
 	{
 	case 0:
-		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY10);
-		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY11);
-		put_aligned_string(sX, sX + size_x, sY + 185, DRAW_DIALOGBOX_PARTY12);
+		put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.not_in_party.line_1"));
+		put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.not_in_party.line_2"));
+		put_aligned_string(sX, sX + size_x, sY + 185, hb::client::tr("ui.party.not_in_party.line_3"));
 		break;
 	case 1:
 	case 2:
-		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY13);
-		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY14);
-		put_aligned_string(sX, sX + size_x, sY + 185, DRAW_DIALOGBOX_PARTY15);
+		put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.in_party.line_1"));
+		put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.in_party.line_2"));
+		put_aligned_string(sX, sX + size_x, sY + 185, hb::client::tr("ui.party.in_party.line_3"));
 		break;
 	}
 
@@ -76,11 +77,11 @@ void DialogBox_Party::draw_invited(short sX, short sY, short size_x)
 	std::string partyBuf;
 	partyBuf = std::format(DRAW_DIALOGBOX_PARTY16, m_leader_name);
 	put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY17);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY18);
-	put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY19);
-	put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY20);
-	put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_PARTY21);
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.invite_benefits.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.invite_benefits.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.invite_benefits.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.invite_benefits.line_4"));
+	put_aligned_string(sX, sX + size_x, sY + 175, hb::client::tr("ui.party.invite.confirm"));
 
 	draw_left_button(sX, sY, 19, 18);
 	draw_right_button(sX, sY, 3, 2);
@@ -88,10 +89,10 @@ void DialogBox_Party::draw_invited(short sX, short sY, short size_x)
 
 void DialogBox_Party::draw_pointing(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY22);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY23);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY24);
-	put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY25);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.select_inviter_instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.select_inviter_instructions.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.select_inviter_instructions.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.select_inviter_instructions.line_4"));
 
 	draw_right_button(sX, sY, 17, 16);
 }
@@ -101,18 +102,18 @@ void DialogBox_Party::draw_join_requested(short sX, short sY, short size_x)
 	std::string partyBuf;
 	partyBuf = std::format(DRAW_DIALOGBOX_PARTY26, m_leader_name);
 	put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY27);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY28);
-	put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY29);
-	put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY30);
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.waiting_for_response.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.waiting_for_response.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.waiting_for_response.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.waiting_for_response.line_4"));
 
 	draw_right_button(sX, sY, 17, 16);
 }
 
 void DialogBox_Party::draw_member_list(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY31);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY32);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.member_list.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.member_list.line_2"));
 
 	int nth = 0;
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
@@ -129,60 +130,60 @@ void DialogBox_Party::draw_member_list(short sX, short sY, short size_x)
 
 void DialogBox_Party::draw_leaving(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY33);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY34);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdrawing.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.withdrawing.line_2"));
 }
 
 void DialogBox_Party::draw_withdrawn(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY35);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdrawn"));
 	draw_right_button(sX, sY, 1, 0);
 }
 
 void DialogBox_Party::draw_party_full(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY36);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY37);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY38);
-	put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY39);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdraw_failed.summary"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.withdraw_failed.instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.withdraw_failed.instructions.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.withdraw_failed.instructions.line_3"));
 	draw_right_button(sX, sY, 1, 0);
 }
 
 void DialogBox_Party::draw_failed(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY40);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY41);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY42);
-	put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY43);
-	put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY44);
-	put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY45);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.joined.summary"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.joined.benefits.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.joined.benefits.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.joined.benefits.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.joined.benefits.line_4"));
+	put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.joined.benefits.line_5"));
 
 	draw_right_button(sX, sY, 1, 0);
 }
 
 void DialogBox_Party::draw_already_in_party(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY46);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY47);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY48);
-	put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY49);
-	put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY50);
-	put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY51);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.join_failed.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.join_failed.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.join_failed.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.join_failed.line_4"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.join_failed.line_5"));
+	put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.join_failed.line_6"));
 
 	draw_right_button(sX, sY, 1, 0);
 }
 
 void DialogBox_Party::draw_disbanded(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY52);
-	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY53);
-	put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY54);
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.dissolved.summary"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.dissolved.instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.dissolved.instructions.line_2"));
 	draw_right_button(sX, sY, 1, 0);
 }
 
 void DialogBox_Party::draw_confirm_leave(short sX, short sY, short size_x)
 {
-	put_wrapped_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY55);
+	put_wrapped_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdraw.confirm"));
 	draw_left_button(sX, sY, 19, 18);
 	draw_right_button(sX, sY, 3, 2);
 }

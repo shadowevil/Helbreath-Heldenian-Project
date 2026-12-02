@@ -8,6 +8,7 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string>
 #include "input.h"
 
@@ -48,28 +49,28 @@ void DialogBox_ItemDrop::on_draw()
 		put_string_up(sX + 35, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::body));
 	}
 
-	put_string(sX + 35, sY + 36, DRAW_DIALOGBOX_ITEM_DROP1, hb::client::dialog_text::role::body);
+	put_string(sX + 35, sY + 36, hb::client::tr("ui.item.drop.confirm"), hb::client::dialog_text::role::body);
 
 	if (m_game->m_item_drop)
 	{
 		if (mouse_in(link_toggle))
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, hb::client::dialog_text::role::button_hover);
+			put_string(sX + 35, sY + 80, hb::client::tr("ui.item.drop.skip_confirmation.enabled"), hb::client::dialog_text::role::button_hover);
 		}
 		else
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, hb::client::dialog_text::role::button);
+			put_string(sX + 35, sY + 80, hb::client::tr("ui.item.drop.skip_confirmation.enabled"), hb::client::dialog_text::role::button);
 		}
 	}
 	else
 	{
 		if (mouse_in(link_toggle))
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, hb::client::dialog_text::role::button_hover);
+			put_string(sX + 35, sY + 80, hb::client::tr("ui.item.drop.skip_confirmation.disabled"), hb::client::dialog_text::role::button_hover);
 		}
 		else
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, hb::client::dialog_text::role::button);
+			put_string(sX + 35, sY + 80, hb::client::tr("ui.item.drop.skip_confirmation.disabled"), hb::client::dialog_text::role::button);
 		}
 	}
 

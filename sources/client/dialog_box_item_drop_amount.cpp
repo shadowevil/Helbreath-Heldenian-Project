@@ -4,6 +4,7 @@
 #include "item_name_formatter.h"
 #include "global_def.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include <format>
@@ -61,7 +62,7 @@ void DialogBox_ItemDropAmount::on_draw()
 		if (m_max_amount < 1000)
 			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
-		put_string(sX + 30, sY + 35, DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT3, hb::client::dialog_text::role::label);
+		put_string(sX + 30, sY + 35, hb::client::tr("ui.item.transfer.quantity_prompt"), hb::client::dialog_text::role::label);
 
 		if (m_game->get_dialog_box_manager().get_top_id() != DialogBoxId::ItemDropExternal)
 			hb::shared::text::draw_text(GameFont::Default, sX + 40, sY + 57, m_game->m_amount_string.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
@@ -83,7 +84,7 @@ void DialogBox_ItemDropAmount::on_draw()
 		if (m_max_amount < 1000)
 			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
-		put_string(sX + 30, sY + 35, DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT3, hb::client::dialog_text::role::label);
+		put_string(sX + 30, sY + 35, hb::client::tr("ui.item.transfer.quantity_prompt"), hb::client::dialog_text::role::label);
 		hb::shared::text::draw_text(GameFont::Default, sX + 40, sY + 57, m_game->m_amount_string.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 
 		txt = std::format("__________ (0 ~ {})", player().m_item_list[m_item_index]->m_instance.count);
@@ -125,7 +126,7 @@ void DialogBox_ItemDropAmount::submit(bool skill_in_use)
 {
 	if (skill_in_use || blocked_by_dialog())
 	{
-		add_event_list(UPDATE_SCREEN_ONGAME1, 10);
+		add_event_list(hb::client::tr("ui.item.transfer.transaction_pending"), 10);
 		return;
 	}
 
@@ -166,9 +167,9 @@ void DialogBox_ItemDropAmount::take_amount(int amount)
 
 	const int distance_x = std::abs(m_drop_x - player().m_player_x);
 	const int distance_y = std::abs(m_drop_y - player().m_player_y);
-	if ((distance_x == 0) && (distance_y == 0)) add_event_list(UPDATE_SCREEN_ONGAME5, 10);
+	if ((distance_x == 0) && (distance_y == 0)) add_event_list(hb::client::tr("ui.item.transfer.self_target"), 10);
 	else if ((distance_x <= 8) && (distance_y <= 8)) send_to_target(amount);
-	else add_event_list(UPDATE_SCREEN_ONGAME7, 10);
+	else add_event_list(hb::client::tr("ui.item.transfer.target_too_far"), 10);
 }
 
 void DialogBox_ItemDropAmount::send_to_target(int amount)
@@ -223,13 +224,13 @@ void DialogBox_ItemDropAmount::put_on_sell_list(int amount)
 	auto* list = get_dialog_box_as<DialogBox_SellList>(DialogBoxId::SellList);
 	if (!list->is_enabled()) return;
 	if (list->add_item(m_item_index, amount)) inventory_manager::get().lock_item(m_item_index);
-	else add_event_list(UPDATE_SCREEN_ONGAME6, 10);
+	else add_event_list(hb::client::tr("ui.item.transfer.ground_item_limit"), 10);
 }
 
 void DialogBox_ItemDropAmount::deposit_in_bank(int amount)
 {
 	const auto& give = m_game->get_dialog_box_manager().m_give_item;
-	if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items) add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
+	if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items) add_event_list(hb::client::tr("ui.bank.deposit.storage_full"), 10);
 	else send_give(give.object_id, amount);
 }
 

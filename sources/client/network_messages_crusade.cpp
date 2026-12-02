@@ -5,6 +5,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_constructor.h"
 #include "dialog_box_manager.h"
@@ -212,7 +213,7 @@ namespace NetworkMessageHandlers {
 			audio_manager::get().play_game_sound(sound_type::effect, 24, 0);
 			if (name == game->m_player->m_player_name)
 			{
-				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER33, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.crusade.sphere.enemy_portal_penalty"), 10);
 				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
 				game->m_contribution_price = 0;
 			}
@@ -239,7 +240,7 @@ namespace NetworkMessageHandlers {
 					audio_manager::get().play_game_sound(sound_type::character, 22, 0);
 					break;
 				}
-				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER35, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.crusade.sphere.portal_reward"), 10);
 				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
 			}
 			else
@@ -268,7 +269,7 @@ namespace NetworkMessageHandlers {
 		v2 = pkt->y;
 		txt = std::format(NOTIFY_MSG_HANDLER38, v1, v2);
 		event_list_manager::get().add_event(txt.c_str(), 10);
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER39, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.crusade.sphere.reward_instructions"), 10);
 	}
 
 	static void crusade_contribution_result(CGame* game, int war_contribution)

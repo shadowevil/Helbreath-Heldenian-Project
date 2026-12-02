@@ -3,6 +3,7 @@
 #include "teleport_manager.h"
 #include "map_names.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
 #include "net_messages.h"
@@ -56,7 +57,7 @@ void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
 	if (teleport_manager::get().get_map_count() > 0)
 	{
 		std::string teleportBuf;
-		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, DRAW_DIALOGBOX_CITYHALL_MENU72_1, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, hb::client::tr("ui.cityhall.civilian.restricted_areas"), hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 		for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 		{
 			teleportBuf = std::format(DRAW_DIALOGBOX_CITYHALL_MENU77, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name, teleport_manager::get().get_list()[i].cost);
@@ -67,13 +68,13 @@ void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
 	}
 	else if (teleport_manager::get().get_map_count() == -1)
 	{
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_CITYHALL_MENU73, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 150, DRAW_DIALOGBOX_CITYHALL_MENU74, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_CITYHALL_MENU75, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.cityhall.teleport.searching.line_1"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 150, hb::client::tr("ui.cityhall.teleport.searching.line_2"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 175, hb::client::tr("ui.cityhall.teleport.searching.line_3"), hb::client::dialog_text::role::label);
 	}
 	else
 	{
-		put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_CITYHALL_MENU76, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 175, hb::client::tr("ui.cityhall.teleport.no_destination"), hb::client::dialog_text::role::label);
 	}
 }
 

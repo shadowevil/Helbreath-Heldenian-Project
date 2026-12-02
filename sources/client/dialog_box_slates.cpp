@@ -6,6 +6,7 @@
 #include "inventory_manager.h"
 #include "game_fonts.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "sprite_id.h"
 #include "text_lib_ext.h"
 #include "net_messages.h"
@@ -168,19 +169,19 @@ bool DialogBox_Slates::on_item_drop()
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcActionQuery) &&
 		(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::give_to_player ||
 		 m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::sell_to_shop))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 

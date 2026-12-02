@@ -811,3 +811,5 @@ The Help index now uses the client localization catalog for every topic label.
 Bank instructions and shared dialog titles now use the client localization catalog. Builds also catch new direct text literals at the registered player-facing output sites.
 
 Server notices now send cached localization keys with named text and numeric values. Notices wait for the client catalog to finish loading, and counted messages use the appropriate plural form.
+
+Moved fixed text across game dialogs, tooltips and client notices into the localization catalog while preserving the existing wording and layout.

@@ -4,6 +4,7 @@
 #include "teleport_manager.h"
 #include "map_names.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
 #include "config_manager.h"
@@ -65,31 +66,31 @@ void DialogBox_Soldier::draw_overview(short sX, short sY)
 		locationBuf = std::format(DRAW_DIALOGBOX_SOLDIER1, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_map_name()).name, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
 		put_crusade_status(sX, sY, 40, locationBuf);
 	}
-	else put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_SOLDIER2);
+	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.soldier.teleport.position_unset"));
 
 	draw_button(btn_left, sX + 20, sY + 340, 15, 1);
 	draw_button(btn_right, sX + 244, sY + 340, 18, 4);
 
 	if (mouse_in(btn_left))
-		draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER3);
+		draw_mouse_hint(hb::client::tr("ui.crusade.soldier.teleport.choose_commander_location"));
 	else if (mouse_in(btn_right))
-		draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER4);
+		draw_mouse_hint(hb::client::tr("ui.crusade.soldier.duty_help"));
 }
 
 void DialogBox_Soldier::draw_teleport(short sX, short sY)
 {
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_SOLDIER5);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.soldier.teleport.selected_commander_location"));
 
 	draw_button(btn_left, sX + 20, sY + 340, 15, 1);
 	draw_button(btn_middle, sX + 194, sY + 340, 19, 20);
 	draw_button(btn_right, sX + 244, sY + 340, 18, 4);
 
 	if (mouse_in(btn_left))
-		draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER6);
+		draw_mouse_hint(hb::client::tr("ui.crusade.soldier.teleport.confirm"));
 	else if (mouse_in(btn_middle))
-		draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER7);
+		draw_mouse_hint(hb::client::tr("ui.crusade.soldier.teleport.back_to_duty"));
 	else if (mouse_in(btn_right))
-		draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER8);
+		draw_mouse_hint(hb::client::tr("ui.crusade.soldier.teleport.help"));
 }
 
 void DialogBox_Soldier::draw_map(short sX, short sY)

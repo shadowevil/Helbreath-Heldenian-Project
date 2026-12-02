@@ -5,6 +5,7 @@
 #include "teleport_manager.h"
 #include "item_name_formatter.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
 
@@ -176,16 +177,16 @@ bool inventory_manager::check_item_operation_enabled(int item_id)
 	{
 		if ((m_game->m_map_index == 35) || (m_game->m_map_index == 36) || (m_game->m_map_index == 37))
 		{
-			event_list_manager::get().add_event(DEF_MSG_NOTIFY_SLATE_WRONG_MAP, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.slate.wrong_map"), 10);
 			return false;
 		}
-		event_list_manager::get().add_event(DEF_MSG_NOTIFY_SLATE_ALREADYUSING, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.already_active"), 10);
 		return false;
 	}
 
 	if (m_game->get_dialog_box_manager().is_blocking_operation_active())
 	{
-		event_list_manager::get().add_event(BCHECK_ITEM_OPERATION_ENABLE1, 10);
+		event_list_manager::get().add_event(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 
@@ -259,7 +260,7 @@ bool inventory_manager::check_take_off_enabled(int item_id)
 {
 	if (m_game->on_game()->m_skill_using_status)
 	{
-		event_list_manager::get().add_event(BITEMDROP_INVENTORY1, 10);
+		event_list_manager::get().add_event(hb::client::tr("ui.inventory.unequip.skill_active"), 10);
 		return false;
 	}
 	return !warn_if_locked(item_id);
@@ -341,12 +342,12 @@ void inventory_manager::equip_item(int item_id)
 	}
 	if (cfg->get_equip_pos() == EquipPos::None)
 	{
-		event_list_manager::get().add_event(BITEMDROP_CHARACTER3, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.unavailable"), 10);
 		return;
 	}
 	if (m_game->m_player->m_item_list[item_id]->m_instance.cur_durability == 0)
 	{
-		event_list_manager::get().add_event(BITEMDROP_CHARACTER1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.durability_exhausted"), 10);
 		return;
 	}
 	int light_pct = m_game->m_player->m_item_list[item_id]->get_light_percent();
@@ -354,17 +355,17 @@ void inventory_manager::equip_item(int item_id)
 	int equip_weight = (light_pct > 0) ? numbers.weight * (100 - light_pct) / 100 : numbers.weight;
 	if (CItem::required_strength(equip_weight) > m_game->m_player->m_str + m_game->m_player->m_angelic_str)
 	{
-		event_list_manager::get().add_event(BITEMDROP_CHARACTER2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.insufficient_strength"), 10);
 		return;
 	}
 	if (!(m_game->m_player->m_item_list[item_id]->m_instance.custom_made) && (numbers.level > m_game->m_player->m_level))
 	{
-		event_list_manager::get().add_event(BITEMDROP_CHARACTER4, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.insufficient_level"), 10);
 		return;
 	}
 	if (m_game->on_game()->m_skill_using_status == true)
 	{
-		event_list_manager::get().add_event(BITEMDROP_CHARACTER5, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.skill_active"), 10);
 		return;
 	}
 	if (cfg->m_gender_requirement != 0)
@@ -375,7 +376,7 @@ void inventory_manager::equip_item(int item_id)
 		case 3:
 			if (cfg->m_gender_requirement != 1)
 			{
-				event_list_manager::get().add_event(BITEMDROP_CHARACTER6, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.item.male_restricted"), 10);
 				return;
 			}
 			break;
@@ -384,7 +385,7 @@ void inventory_manager::equip_item(int item_id)
 		case 6:
 			if (cfg->m_gender_requirement != 2)
 			{
-				event_list_manager::get().add_event(BITEMDROP_CHARACTER7, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.item.female_restricted"), 10);
 				return;
 			}
 			break;
@@ -558,7 +559,7 @@ bool inventory_manager::is_locked(int slot) const
 bool inventory_manager::warn_if_locked(int slot)
 {
 	if (!is_locked(slot)) return false;
-	event_list_manager::get().add_event(NOTIFY_MSG_ITEM_LOCKED, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.item.locked"), 10);
 	return true;
 }
 

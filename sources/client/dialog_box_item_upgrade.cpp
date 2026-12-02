@@ -12,6 +12,7 @@
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include <format>
@@ -240,7 +241,7 @@ void DialogBox_ItemUpgrade::DrawMode5_SelectUpgradeType(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 45, DRAW_DIALOGBOX_ITEMUPGRADE13, hb::client::dialog_text::role::value);
+    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 45, hb::client::tr("ui.item_upgrade.select_type"), hb::client::dialog_text::role::value);
 
     if (mouse_in(link_normal_upgrade))
     {
@@ -345,7 +346,7 @@ void DialogBox_ItemUpgrade::DrawMode8_MaxUpgrade(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, DRAW_DIALOGBOX_ITEMUPGRADE38, hb::client::dialog_text::role::value);
+    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, hb::client::tr("ui.item_upgrade.unavailable"), hb::client::dialog_text::role::value);
 
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -369,7 +370,7 @@ void DialogBox_ItemUpgrade::DrawMode10_NoPoints(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, DRAW_DIALOGBOX_ITEMUPGRADE40, hb::client::dialog_text::role::value);
+    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, hb::client::tr("ui.item_upgrade.no_points"), hb::client::dialog_text::role::value);
 
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -446,7 +447,7 @@ bool DialogBox_ItemUpgrade::on_click()
             }
             else
             {
-                event_list_manager::get().add_event(DRAW_DIALOGBOX_ITEMUPGRADE30, 10);
+                event_list_manager::get().add_event(hb::client::tr("ui.item_upgrade.missing_xelima_or_merien"), 10);
                 m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ItemUpgrade);
             }
             return true;
@@ -460,7 +461,7 @@ bool DialogBox_ItemUpgrade::on_click()
             }
             else
             {
-                event_list_manager::get().add_event(DRAW_DIALOGBOX_ITEMUPGRADE40, 10);
+                event_list_manager::get().add_event(hb::client::tr("ui.item_upgrade.no_points"), 10);
                 m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ItemUpgrade);
             }
             return true;

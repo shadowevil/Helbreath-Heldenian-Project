@@ -8,6 +8,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
 #include "dialog_box_city_hall_menu.h"
 #include "dialog_box_ids.h"
@@ -33,11 +34,11 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_hunger_status = pkt->hunger;
 
 		h_lv = game->m_player->m_hunger_status;
-		if ((h_lv <= 40) && (h_lv > 30)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER1, 10);
-		if ((h_lv <= 25) && (h_lv > 20)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER2, 10);
-		if ((h_lv <= 20) && (h_lv > 15)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER3, 10);
-		if ((h_lv <= 15) && (h_lv > 10)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER4, 10);
-		if ((h_lv <= 10) && (h_lv >= 0)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER5, 10);
+		if ((h_lv <= 40) && (h_lv > 30)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.onset"), 10);
+		if ((h_lv <= 25) && (h_lv > 20)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.hungry"), 10);
+		if ((h_lv <= 20) && (h_lv > 15)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.very_hungry"), 10);
+		if ((h_lv <= 15) && (h_lv > 10)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.starving"), 10);
+		if ((h_lv <= 10) && (h_lv >= 0)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.critical"), 10);
 	}
 
 	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size)

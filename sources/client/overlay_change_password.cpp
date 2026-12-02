@@ -7,6 +7,7 @@
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "asio_socket.h"
 #include "credential_rules.h"
@@ -197,11 +198,11 @@ void Overlay_ChangePassword::on_render()
             kit.inset(hb::client::kit_rect{157, 37 + 24 * i, 107, 20});
     }
 
-    put_string(dlgX + 53, dlgY + 43, UPDATE_SCREEN_ON_CHANGE_PASSWORD1, GameColors::UILabel);
+    put_string(dlgX + 53, dlgY + 43, hb::client::tr("ui.change_password.account"), GameColors::UILabel);
     put_string(dlgX + 161, dlgY + 43, m_game->m_account_name.c_str(), GameColors::InputValid);
-    put_string(dlgX + 53, dlgY + 67, UPDATE_SCREEN_ON_CHANGE_PASSWORD2, GameColors::UILabel);
-    put_string(dlgX + 53, dlgY + 91, UPDATE_SCREEN_ON_CHANGE_PASSWORD3, GameColors::UILabel);
-    put_string(dlgX + 53, dlgY + 115, UPDATE_SCREEN_ON_CHANGE_PASSWORD4, GameColors::UILabel);
+    put_string(dlgX + 53, dlgY + 67, hb::client::tr("ui.change_password.current_password"), GameColors::UILabel);
+    put_string(dlgX + 53, dlgY + 91, hb::client::tr("ui.change_password.new_password"), GameColors::UILabel);
+    put_string(dlgX + 53, dlgY + 115, hb::client::tr("ui.change_password.confirm_password"), GameColors::UILabel);
 
     m_controls.render();
 
@@ -212,9 +213,9 @@ void Overlay_ChangePassword::on_render()
     }
     else
     {
-        put_aligned_string(dlgX, dlgX + 334, dlgY + 146, UPDATE_SCREEN_ON_CHANGE_PASSWORD5);
-        put_aligned_string(dlgX, dlgX + 334, dlgY + 161, UPDATE_SCREEN_ON_CHANGE_PASSWORD6);
-        put_aligned_string(dlgX, dlgX + 334, dlgY + 176, UPDATE_SCREEN_ON_CHANGE_PASSWORD7);
+        put_aligned_string(dlgX, dlgX + 334, dlgY + 146, hb::client::tr("ui.change_password.requirements.line_1"));
+        put_aligned_string(dlgX, dlgX + 334, dlgY + 161, hb::client::tr("ui.change_password.requirements.line_2"));
+        put_aligned_string(dlgX, dlgX + 334, dlgY + 176, hb::client::tr("ui.change_password.requirements.line_3"));
     }
 
     draw_version();

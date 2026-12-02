@@ -12,6 +12,7 @@
 #include "misc.h"
 #include "text_lib_ext.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
 #include <algorithm>
@@ -124,10 +125,10 @@ void DialogBox_Magic::on_draw()
 
 	if (yloc == 0)
 	{
-		put_aligned_string(sX + 3, sX + 256, sY + 100, DRAW_DIALOGBOX_MAGIC11);
-		put_aligned_string(sX + 3, sX + 256, sY + 115, DRAW_DIALOGBOX_MAGIC12);
-		put_aligned_string(sX + 3, sX + 256, sY + 130, DRAW_DIALOGBOX_MAGIC13);
-		put_aligned_string(sX + 3, sX + 256, sY + 145, DRAW_DIALOGBOX_MAGIC14);
+		put_aligned_string(sX + 3, sX + 256, sY + 100, hb::client::tr("ui.magic.unlearned.empty"));
+		put_aligned_string(sX + 3, sX + 256, sY + 115, hb::client::tr("ui.magic.unlearned.instructions.line_1"));
+		put_aligned_string(sX + 3, sX + 256, sY + 130, hb::client::tr("ui.magic.unlearned.instructions.line_2"));
+		put_aligned_string(sX + 3, sX + 256, sY + 145, hb::client::tr("ui.magic.unlearned.instructions.line_3"));
 		put_aligned_string(sX + 3, sX + 256, sY + 160, DRAW_DIALOGBOX_MAGIC15);
 	}
 
@@ -239,7 +240,7 @@ bool DialogBox_Magic::on_click()
 				int int_req = m_game->m_magic_cfg_list[c_pivot + i]->m_value_2;
 				if (int_req > click_player_int)
 				{
-					event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC3, 10);
+					event_list_manager::get().add_event(hb::client::tr("ui.magic.insufficient_intelligence"), 10);
 					return true;
 				}
 				magic_casting_system::get().begin_cast(c_pivot + i);
@@ -262,7 +263,7 @@ bool DialogBox_Magic::on_click()
 
 	if (mouse_in(btn_alchemy))
 	{
-		if (player().m_skill_mastery[12] == 0) add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY16, 10);
+		if (player().m_skill_mastery[12] == 0) add_event_list(hb::client::tr("ui.inventory.alchemy.training_required"), 10);
 		else
 		{
 			for (i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -273,12 +274,12 @@ bool DialogBox_Magic::on_click()
 					(player().m_item_list[i]->m_id_num == 227)) // Alchemy Bowl
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 1, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY10, 10);
+					add_event_list(hb::client::tr("ui.inventory.alchemy.started"), 10);
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 					return true;
 				}
 			}
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY15, 10);
+			add_event_list(hb::client::tr("ui.inventory.alchemy.bowl_required"), 10);
 		}
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 	}

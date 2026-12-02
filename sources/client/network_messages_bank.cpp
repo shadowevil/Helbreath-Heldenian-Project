@@ -4,6 +4,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_bank.h"
 #include "log.h"
@@ -54,6 +55,6 @@ namespace NetworkMessageHandlers {
 
 	void HandleCannotItemToBank(CGame* game, char* data, uint32_t msg_size)
 	{
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER63, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.bank.deposit_limit"), 10);
 	}
 } // namespace NetworkMessageHandlers

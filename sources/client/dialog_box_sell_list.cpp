@@ -9,6 +9,7 @@
 #include "item_name_formatter.h"
 #include "global_def.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <format>
 #include <string>
 #include "input.h"
@@ -130,14 +131,14 @@ void DialogBox_SellList::draw_item_list(short sX, short sY, short size_x, short 
 
 void DialogBox_SellList::draw_empty_list_message(short sX, short sY, short size_x)
 {
-	put_aligned_string(sX, sX + size_x, sY + 55 + 30 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST2);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 45 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST3);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 60 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST4);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 75 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST5);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 95 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST6);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 110 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST7);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 125 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST8);
-	put_aligned_string(sX, sX + size_x, sY + 55 + 155 + 282 - 117 - 170, DRAW_DIALOGBOX_SELL_LIST9);
+	put_aligned_string(sX, sX + size_x, sY + 55 + 30 + 282 - 117 - 170, hb::client::tr("ui.sell_list.add_instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 45 + 282 - 117 - 170, hb::client::tr("ui.sell_list.add_instructions.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 60 + 282 - 117 - 170, hb::client::tr("ui.sell_list.add_instructions.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 75 + 282 - 117 - 170, hb::client::tr("ui.sell_list.exhausted_item"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 95 + 282 - 117 - 170, hb::client::tr("ui.sell_list.remove_instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 110 + 282 - 117 - 170, hb::client::tr("ui.sell_list.remove_instructions.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 125 + 282 - 117 - 170, hb::client::tr("ui.sell_list.remove_instructions.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 55 + 155 + 282 - 117 - 170, hb::client::tr("ui.sell_list.drop_target"));
 }
 
 void DialogBox_SellList::draw_buttons(short sX, short sY, short mouse_x, short mouse_y, bool has_items)
@@ -223,7 +224,7 @@ bool DialogBox_SellList::on_item_drop()
 	{
 		if (m_items[i].index == item_id)
 		{
-			add_event_list(BITEMDROP_SELLLIST1, 10);
+			add_event_list(hb::client::tr("ui.sell_list.duplicate_item"), 10);
 			return false;
 		}
 	}
@@ -265,7 +266,7 @@ bool DialogBox_SellList::on_item_drop()
 			inventory_manager::get().lock_item(item_id);
 			return true;
 		}
-		add_event_list(BITEMDROP_SELLLIST3, 10);
+		add_event_list(hb::client::tr("ui.sell_list.item_limit"), 10);
 	}
 
 	return true;

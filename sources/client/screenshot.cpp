@@ -5,6 +5,7 @@
 #include "game_constants.h"
 #include "game_fonts.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "text_lib_ext.h"
 
 #include <chrono>
@@ -59,6 +60,6 @@ namespace hb::client
 				return;
 			}
 		}
-		event_list_manager::get().add_event(NOTIFYMSG_CREATE_SCREENSHOT2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.screenshot.save_failed"), 10);
 	}
 } // namespace hb::client

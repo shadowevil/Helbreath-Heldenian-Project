@@ -7,6 +7,7 @@
 #include "network_message_manager.h"
 #include "common_types.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "asio_socket.h"
 #include "text_lib_ext.h"
@@ -87,10 +88,10 @@ void Overlay_QueryForceLogin::on_render()
     }
 
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, UPDATE_SCREEN_ON_QUERY_FORCE_LOGIN1, 38);
+    draw_centered_notice_frame(dlgX, dlgY, hb::client::tr("ui.force_login.title"), 38);
 
-    put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 65, UPDATE_SCREEN_ON_QUERY_FORCE_LOGIN2);
-    put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_QUERY_FORCE_LOGIN3);
+    put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 65, hb::client::tr("ui.force_login.confirm.line_1"));
+    put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 85, hb::client::tr("ui.force_login.confirm.line_2"));
 
     m_controls.render();
 

@@ -34,6 +34,7 @@
 #include "input.h"
 #include "global_def.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "spell_aoe.h"
@@ -434,7 +435,7 @@ void Screen_OnGame::on_update()
                     m_dwPrevChatTime = m_game->m_cur_time;
                     if (!G_cTxt.empty()) {
                         if (!ChatManager::get().is_shout_enabled() && G_cTxt[0] == '!') {
-                            event_list_manager::get().add_event(BCHECK_LOCAL_CHAT_COMMAND9, 10);
+                            event_list_manager::get().add_event(hb::client::tr("chat.public.unavailable"), 10);
                         }
                         else {
                             hb::client::send_chat_message(m_game, G_cTxt.c_str());

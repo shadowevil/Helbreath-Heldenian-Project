@@ -5,6 +5,7 @@
 #include "teleport_manager.h"
 #include "map_names.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include <format>
@@ -146,7 +147,7 @@ void DialogBox_CityHallMenu::DrawMode2_OfferingCitizenship(short sX, short sY, s
 
 void DialogBox_CityHallMenu::DrawMode3_CitizenshipSuccess(short sX, short sY, short size_x)
 {
-	put_wrapped_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_CITYHALL_MENU29, hb::client::dialog_text::role::label);
+	put_wrapped_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.cityhall.citizenship_granted"), hb::client::dialog_text::role::label);
 
 	draw_ok(sX, sY);
 }
@@ -230,12 +231,12 @@ void DialogBox_CityHallMenu::DrawMode9_ChangePlayMode(short sX, short sY, short 
 	else
 		draw_line(sX, sY + 53, size_x, DRAW_DIALOGBOX_CITYHALL_MENU58, hb::client::dialog_text::role::selected);
 
-	put_wrapped_string(sX, sX + size_x, sY + 78, DRAW_DIALOGBOX_CITYHALL_MENU59, hb::client::dialog_text::role::label);
-	hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 108, DRAW_DIALOGBOX_CITYHALL_MENU60, hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
+	put_wrapped_string(sX, sX + size_x, sY + 78, hb::client::tr("ui.cityhall.civilian.safety_hint"), hb::client::dialog_text::role::label);
+	hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 108, hb::client::tr("ui.cityhall.civilian.label"), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
 	draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU61, hb::client::dialog_text::role::label);
 	draw_line(sX, sY + 140, size_x, DRAW_DIALOGBOX_CITYHALL_MENU62, hb::client::dialog_text::role::label);
 	draw_line(sX, sY + 155, size_x, DRAW_DIALOGBOX_CITYHALL_MENU63, hb::client::dialog_text::role::label);
-	hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 177, DRAW_DIALOGBOX_CITYHALL_MENU64, hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
+	hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 177, hb::client::tr("ui.cityhall.combatant.label"), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
 	draw_line(sX, sY + 194, size_x, DRAW_DIALOGBOX_CITYHALL_MENU65, hb::client::dialog_text::role::label);
 	draw_line(sX, sY + 209, size_x, DRAW_DIALOGBOX_CITYHALL_MENU66, hb::client::dialog_text::role::label);
 	draw_line(sX, sY + 224, size_x, DRAW_DIALOGBOX_CITYHALL_MENU67, hb::client::dialog_text::role::label);
@@ -254,7 +255,7 @@ void DialogBox_CityHallMenu::DrawMode10_TeleportMenu(short sX, short sY, short s
 	{
 		draw_line(sX, sY + 50, size_x, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::role::label);
 		draw_line(sX, sY + 110, size_x, DRAW_DIALOGBOX_CITYHALL_MENU72, hb::client::dialog_text::role::label);
-		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, DRAW_DIALOGBOX_CITYHALL_MENU72_1, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, hb::client::tr("ui.cityhall.civilian.restricted_areas"), hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
 		for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 		{

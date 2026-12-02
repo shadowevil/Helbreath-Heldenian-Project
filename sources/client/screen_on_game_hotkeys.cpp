@@ -18,6 +18,7 @@
 #include "dialog_box_item_drop_amount.h"
 #include "inventory_manager.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "input.h"
 #include "ui_edges.h"
@@ -106,12 +107,12 @@ void Screen_OnGame::register_hotkeys()
 			if (runningMode)
 			{
 				config_manager::get().set_running_mode_enabled(false);
-				event_list_manager::get().add_event(NOTIFY_MSG_CONVERT_WALKING_MODE, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.hotkey.movement.walking"), 10);
 			}
 			else
 			{
 				config_manager::get().set_running_mode_enabled(true);
-				event_list_manager::get().add_event(NOTIFY_MSG_CONVERT_RUNNING_MODE, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.hotkey.movement.running"), 10);
 			}
 		});
 }
@@ -333,13 +334,13 @@ void Screen_OnGame::hotkey_use_health_potion()
 	if (m_game->m_player->m_hp <= 0) return;
 	if (m_item_using_status == true)
 	{
-		event_list_manager::get().add_event(USE_RED_POTION1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.red.item_in_use"), 10);
 		return;
 	}
 	if (!item_use_ready()) return; // within 100 ms of the last use's reply: the server would drop it (d-076)
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true)
 	{
-		event_list_manager::get().add_event(USE_RED_POTION2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.red.exchange_active"), 10);
 		return;
 	}
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -368,13 +369,13 @@ void Screen_OnGame::hotkey_use_mana_potion()
 	if (m_game->m_player->m_hp <= 0) return;
 	if (m_item_using_status == true)
 	{
-		event_list_manager::get().add_event(USE_BLUE_POTION1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.blue.item_in_use"), 10);
 		return;
 	}
 	if (!item_use_ready()) return; // within 100 ms of the last use's reply: the server would drop it (d-076)
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true)
 	{
-		event_list_manager::get().add_event(USE_BLUE_POTION2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.blue.exchange_active"), 10);
 		return;
 	}
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -431,12 +432,12 @@ void Screen_OnGame::hotkey_escape()
 		if (m_logout_count != -1) {
 			if (m_game->m_force_disconn == false) {
 				m_logout_count = -1;
-				event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 			}
 		}
 		if (m_is_get_pointing_mode == true) {
 			m_is_get_pointing_mode = false;
-			event_list_manager::get().add_event(COMMAND_PROCESSOR1, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.action.canceled"), 10);
 		}
 		m_is_f1_help_window_enabled = false;
 	}
@@ -454,14 +455,14 @@ void Screen_OnGame::hotkey_special_ability()
 			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestActivateSpecAbility));
 			m_game->m_player->m_is_special_ability_enabled = false;
 		}
-		else event_list_manager::get().add_event(ON_KEY_UP26, 10);
+		else event_list_manager::get().add_event(hb::client::tr("notice.hotkey.ability.no_item_equipped"), 10);
 	}
 	else {
-		if (m_game->m_player->m_special_ability_type == 0) event_list_manager::get().add_event(ON_KEY_UP26, 10);
+		if (m_game->m_player->m_special_ability_type == 0) event_list_manager::get().add_event(hb::client::tr("notice.hotkey.ability.no_item_equipped"), 10);
 		else {
 			std::string G_cTxt;
 			if (m_game->m_player->m_playerAppearance.effect_type != 0) {
-				event_list_manager::get().add_event(ON_KEY_UP28, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.hotkey.ability.already_active"), 10);
 				return;
 			}
 
@@ -554,12 +555,12 @@ void Screen_OnGame::hotkey_toggle_force_attack()
 	if (m_game->m_player->m_force_attack)
 	{
 		m_game->m_player->m_force_attack = false;
-		event_list_manager::get().add_event(DEF_MSG_FORCEATTACK_OFF, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.auto_attack.disabled"), 10);
 	}
 	else
 	{
 		m_game->m_player->m_force_attack = true;
-		event_list_manager::get().add_event(DEF_MSG_FORCEATTACK_ON, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.auto_attack.enabled"), 10);
 	}
 }
 
@@ -573,13 +574,13 @@ void Screen_OnGame::hotkey_cycle_detail_level()
 	config_manager::get().set_detail_level(detailLevel);
 	switch (detailLevel) {
 	case 0:
-		event_list_manager::get().add_event(NOTIFY_MSG_DETAIL_LEVEL_LOW, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.detail.low"), 10);
 		break;
 	case 1:
-		event_list_manager::get().add_event(NOTIFY_MSG_DETAIL_LEVEL_MEDIUM, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.detail.medium"), 10);
 		break;
 	case 2:
-		event_list_manager::get().add_event(NOTIFY_MSG_DETAIL_LEVEL_HIGH, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.detail.high"), 10);
 		break;
 	}
 }
@@ -593,7 +594,7 @@ void Screen_OnGame::hotkey_toggle_sound_and_music()
 		audio_manager::get().set_music_enabled(false);
 		config_manager::get().set_music_enabled(false);
 		audio_manager::get().stop_music();
-		event_list_manager::get().add_event(NOTIFY_MSG_MUSIC_OFF, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.music.disabled"), 10);
 		return;
 	}
 	if (audio_manager::get().is_sound_enabled())
@@ -601,20 +602,20 @@ void Screen_OnGame::hotkey_toggle_sound_and_music()
 		audio_manager::get().stop_sound(sound_type::effect, 38);
 		audio_manager::get().set_sound_enabled(false);
 		config_manager::get().set_sound_enabled(false);
-		event_list_manager::get().add_event(NOTIFY_MSG_SOUND_OFF, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.sound.disabled"), 10);
 		return;
 	}
 	if (audio_manager::get().is_sound_available())
 	{
 		audio_manager::get().set_music_enabled(true);
 		config_manager::get().set_music_enabled(true);
-		event_list_manager::get().add_event(NOTIFY_MSG_MUSIC_ON, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.music.enabled"), 10);
 	}
 	if (audio_manager::get().is_sound_available())
 	{
 		audio_manager::get().set_sound_enabled(true);
 		config_manager::get().set_sound_enabled(true);
-		event_list_manager::get().add_event(NOTIFY_MSG_SOUND_ON, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.sound.enabled"), 10);
 	}
 	hb::client::start_bgm(m_game);
 }

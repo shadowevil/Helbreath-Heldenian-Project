@@ -6,6 +6,7 @@
 #include "input.h"
 #include "misc.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "audio_manager.h"
@@ -61,11 +62,11 @@ void DialogBox_MagicShop::on_draw()
 	if (m_page > 9)
 		m_page = 0;
 
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP11,
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, hb::client::tr("ui.magic_shop.spell_name"),
 		hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold)); // "Spell Name"
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP12,
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, hb::client::tr("ui.magic_shop.intelligence"),
 		hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold)); // "Req.Int"
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP13,
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, hb::client::tr("ui.magic_shop.cost"),
 		hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_weight(hb::shared::text::font_weight::bold)); // "Cost"
 
 	draw_spell_list(sX, sY);

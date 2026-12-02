@@ -12,6 +12,7 @@
 #include "../game_timer.h"
 #include "../inventory_manager.h"
 #include "../lan_eng.h"
+#include "../localization.h"
 #include "../magic.h"
 #include "../map_data.h"
 #include "../misc.h"
@@ -170,7 +171,7 @@ void process_motion_commands(CGame* game, uint16_t action_type)
 	if (game->m_player->m_Controller.get_command() != Type::stop)
 	{
 		if (game->m_player->m_hp <= 0) return;
-		if (game->m_player->m_Controller.get_command_count() == 5) event_list_manager::get().add_event(COMMAND_PROCESSOR2, 10, false);
+		if (game->m_player->m_Controller.get_command_count() == 5) event_list_manager::get().add_event(hb::client::tr("notice.network.lag"), 10, false);
 		if (game->m_player->m_Controller.is_command_available() == false) return;
 		if (game->m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight) return;
 
@@ -300,7 +301,7 @@ static void execute_step(CGame* game, uint16_t /*action_type*/)
 			if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 			{
 				game->on_game()->m_logout_count = -1;
-				event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 			}
 
 			send_step(game, game->m_player->m_Controller.get_command(), move_dir);
@@ -334,7 +335,7 @@ static void execute_swing(CGame* game, uint16_t action_type)
 		if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 		{
 			game->on_game()->m_logout_count = -1;
-			event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 		}
 
 		if ((action_type == 2) || (action_type == 25))
@@ -389,7 +390,7 @@ static void execute_dash(CGame* game, uint16_t action_type)
 			if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 			{
 				game->on_game()->m_logout_count = -1;
-				event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 			}
 
 			game->m_player->m_player_dir = move_dir;
@@ -429,7 +430,7 @@ static void execute_get_item(CGame* game, uint16_t /*action_type*/)
 	if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 	{
 		game->on_game()->m_logout_count = -1;
-		event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 	}
 
 	send_motion(game, Type::GetItem, game->m_player->m_player_dir);
@@ -450,7 +451,7 @@ static void execute_cast(CGame* game, uint16_t /*action_type*/)
 	if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 	{
 		game->on_game()->m_logout_count = -1;
-		event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 	}
 
 	send_motion(game, Type::Magic, game->m_player->m_player_dir, motion_payload{.magic_type = static_cast<int16_t>(game->m_casting_magic_type)});

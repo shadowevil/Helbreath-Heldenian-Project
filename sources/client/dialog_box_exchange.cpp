@@ -16,6 +16,7 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <format>
 #include <string>
 #include "input.h"
@@ -84,27 +85,27 @@ void DialogBox_Exchange::on_draw()
 		draw_items(sX, sY, mouse_x, mouse_y, 0, 8);
 
 		if ((m_slots[0].v1 != -1) && (m_slots[4].v1 == -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE9, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE10, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE11, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.awaiting_offer_response.line_1"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.awaiting_offer_response.line_2"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.awaiting_offer_response.line_3"), hb::client::dialog_text::role::label);
 			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 == -1) && (m_slots[4].v1 != -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE12, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE13, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE14, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE15, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE16, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE17, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.incoming_offer.line_1"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.incoming_offer.line_2"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.incoming_offer.line_3"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.incoming_offer.line_4"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.incoming_offer.line_5"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.incoming_offer.line_6"), hb::client::dialog_text::role::label);
 			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE18, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE19, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE20, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE21, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE22, hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE23, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.ready_instructions.line_1"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.ready_instructions.line_2"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.ready_instructions.line_3"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.ready_instructions.line_4"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.ready_instructions.line_5"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.ready_instructions.line_6"), hb::client::dialog_text::role::label);
 			if (mouse_in(btn_exchange))
 				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 			else
@@ -127,12 +128,12 @@ void DialogBox_Exchange::on_draw()
 		std::string exchangeBuf;
 		exchangeBuf = std::format(DRAW_DIALOGBOX_EXCHANGE33, m_slots[4].str2);
 		put_aligned_string(sX, sX + size_x, sY + 215, exchangeBuf.c_str(), hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE34, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE35, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE36, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE37, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE38, hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 305, DRAW_DIALOGBOX_EXCHANGE39, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.agreement.line_1"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.agreement.line_2"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.cancellation.line_1"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.cancellation.line_2"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.cancellation.line_3"), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 305, hb::client::tr("ui.exchange.cancellation.line_4"), hb::client::dialog_text::role::label);
 		break;
 	}
 }

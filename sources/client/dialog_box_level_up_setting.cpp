@@ -1,6 +1,7 @@
 #include "dialog_box_level_up_setting.h"
 #include "game.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string_view>
 #include <algorithm>
 #include <format>
@@ -57,10 +58,10 @@ void DialogBox_LevelUpSetting::on_draw()
 	draw_tall_frame(tall_frame::stone, sX, sY, 2);   // "Level up Setting"
 	draw_stat_table(sX, sY);
 
-	put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_LEVELUP_SETTING1);
-	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING2);
+	put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.level_up.stat_increase.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 65, hb::client::tr("ui.level_up.stat_increase.line_2"));
 
-	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING3, hb::client::dialog_text::role::value);
+	put_string(sX + 20, sY + 85, hb::client::tr("ui.level_up.points_remaining"), hb::client::dialog_text::role::value);
 	txt = std::format("{}", player().m_lu_point);
 	draw_stat_value(sX, sY, stat_box::points, 102, txt,
 		player().m_lu_point > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);

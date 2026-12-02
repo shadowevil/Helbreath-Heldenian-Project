@@ -28,6 +28,7 @@
 #include "input.h"
 #include "input_state_helper.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "owner_type.h"
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
@@ -211,7 +212,7 @@ namespace hb::client
 			{
 				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::main_menu;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				event_list_manager::get().add_event(POINT_COMMAND_HANDLER1, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.party.no_inviter_selected"), 10);
 			}
 			else
 			{
@@ -456,7 +457,7 @@ namespace hb::client
 			if (game->on_game()->m_is_get_pointing_mode == true)
 			{
 				game->on_game()->m_is_get_pointing_mode = false;
-				event_list_manager::get().add_event(COMMAND_PROCESSOR1, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.action.canceled"), 10);
 			}
 			if (game->m_player->m_Controller.is_command_available() == false) return true;
 			if (game->m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight) return true;

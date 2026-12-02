@@ -10,6 +10,7 @@
 #include "global_def.h"
 #include "text_lib_ext.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string_view>
 #include <format>
 #include <string>
@@ -49,7 +50,7 @@ void DialogBox_Fishing::on_draw()
 		txt = std::format(DRAW_DIALOGBOX_FISHING1, m_fish_count);
 		put_string(sX + 98, sY + 28, txt.c_str(), hb::client::dialog_text::role::value);
 
-		put_string(sX + 97, sY + 43, DRAW_DIALOGBOX_FISHING2, hb::client::dialog_text::role::value);
+		put_string(sX + 97, sY + 43, hb::client::tr("ui.fishing.probability"), hb::client::dialog_text::role::value);
 
 		txt = std::format("{} %", m_catch_chance);
 		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::client::bitmap1_text::style(hb::client::bitmap1_text::fishing_chance));
@@ -70,7 +71,7 @@ bool DialogBox_Fishing::on_click()
 		if (mouse_in(btn_try_now))
 		{
 			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ReqGetFishThisTime));
-			event_list_manager::get().add_event(DLGBOX_CLICK_FISH1, 10);
+			event_list_manager::get().add_event(hb::client::tr("ui.fishing.attempt_started"), 10);
 			disable_dialog_box(DialogBoxId::Fishing);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;

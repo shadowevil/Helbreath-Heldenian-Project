@@ -4,6 +4,7 @@
 #include "client_npc_config.h"
 #include "map_names.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string_view>
 #include <format>
 #include <string>
@@ -32,7 +33,7 @@ void DialogBox_Quest::on_draw()
 		break;
 
 	case mode::unavailable:
-		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST35, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, hb::client::tr("ui.quest.canceled"), hb::client::dialog_text::role::label);
 		break;
 	}
 
@@ -46,7 +47,7 @@ void DialogBox_Quest::draw_details(short sX, short sY, short size_x)
 {
 	switch (m_game->on_game()->m_quest.quest_type) {
 	case 0:
-		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST1, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, hb::client::tr("ui.quest.no_active_quest"), hb::client::dialog_text::role::label);
 		break;
 
 	case 1: // Hunt
@@ -67,9 +68,9 @@ void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 	// Two rows from 40, ending above the "Rest Monster" row at 70. QUEST2 is exactly as wide as the panel shows
 	// (222 px), so its narrower box makes it wrap: one row would leave no slack at a fractional UI scale
 	if (m_game->on_game()->m_quest.is_quest_completed == false)
-		put_wrapped_string(sX + 24, sX + size_x - 24, sY + 40, DRAW_DIALOGBOX_QUEST2, hb::client::dialog_text::role::label);
+		put_wrapped_string(sX + 24, sX + size_x - 24, sY + 40, hb::client::tr("ui.quest.hunt.in_progress"), hb::client::dialog_text::role::label);
 	else
-		put_wrapped_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_QUEST3, hb::client::dialog_text::role::label);
+		put_wrapped_string(sX, sX + size_x, sY + 40, hb::client::tr("ui.quest.hunt.complete"), hb::client::dialog_text::role::label);
 
 	txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
 	put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
@@ -91,15 +92,15 @@ void DialogBox_Quest::draw_go_place(short sX, short sY, short size_x)
 	std::string_view temp;
 
 	if (m_game->on_game()->m_quest.is_quest_completed == false)
-		put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST26, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.quest.observation.in_progress"), hb::client::dialog_text::role::label);
 	else
-		put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST27, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.quest.observation.complete"), hb::client::dialog_text::role::label);
 
 	temp = quest_giver();
 	txt = std::format(DRAW_DIALOGBOX_QUEST29, temp);
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
-	put_aligned_string(sX, sX + size_x, sY + 50 + 60, DRAW_DIALOGBOX_QUEST30, hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + size_x, sY + 50 + 60, hb::client::tr("ui.quest.observation.objective"), hb::client::dialog_text::role::label);
 
 	draw_place(sX, sY, size_x);
 }

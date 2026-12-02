@@ -6,6 +6,7 @@
 #include "packet/shared_packets.h"
 #include "dialog_box_skill.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string_view>
 #include <cstdio>
 #include <cmath>
@@ -126,10 +127,10 @@ namespace NetworkMessageHandlers {
 		result = pkt->result;
 		switch (result) {
 		case 0:
-			event_list_manager::get().add_event(NOTIFYMSG_SKILL_USINGEND1, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.skill.ability_failed"), 10);
 			break;
 		case 1:
-			event_list_manager::get().add_event(NOTIFYMSG_SKILL_USINGEND2, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.skill.ability_succeeded"), 10);
 			break;
 		}
 		game->on_game()->m_skill_using_status = false;
@@ -147,17 +148,17 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Protect:
 			switch (magic_effect) {
 			case 1: // "You are completely protected from arrows!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON1, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.arrow_protection.applied"), 10);
 				break;
 			case 2: // "You are protected from magic!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.magic_protection.applied"), 10);
 				break;
 			case 3: // "Defense ratio increased by a magic shield!"
 			case 4: // "Defense ratio increased by a magic shield!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON3, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.defense_shield.applied"), 10);
 				break;
 			case 5: // "You are completely protected from magic!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON14, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.absolute_magic_protection.applied"), 10);
 				break;
 			}
 			break;
@@ -167,12 +168,12 @@ namespace NetworkMessageHandlers {
 			case 1: // "You were bounded by a Hold Person spell! Unable to move!"
 				game->m_player->m_paralyze = true;
 				game->on_game()->on_logout_effect();
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON4, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.hold_person.applied"), 10);
 				break;
 			case 2: // "You were bounded by a Paralysis spell! Unable to move!"
 				game->m_player->m_paralyze = true;
 				game->on_game()->on_logout_effect();
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON5, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.paralysis.applied"), 10);
 				break;
 			}
 			break;
@@ -180,7 +181,7 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Invisibility:
 			switch (magic_effect) {
 			case 1: // "You are now invisible, no one can see you!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON6, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.invisibility.applied"), 10);
 				break;
 			}
 			break;
@@ -188,28 +189,28 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Confuse:
 			switch (magic_effect) {
 			case 1:	// Confuse Language "No one understands you because of language confusion magic!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON7, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.language_confusion.applied"), 10);
 				break;
 
 			case 2: // Confusion "Confusion magic casted, impossible to determine player allegience."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON8, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.allegiance_confusion.applied"), 10);
 				game->m_player->m_is_confusion = true;
 				break;
 
 			case 3:	// Illusion "Illusion magic casted, impossible to tell who is who!"
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON9, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.illusion.applied"), 10);
 				set_ilusion_effect(game, owner_h);
 				break;
 
 			case 4:	// IllusionMouvement "You are thrown into confusion, and you are flustered yourself." // snoopy
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON15, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.disorientation.applied"), 10);
 				game->m_illusion_mvt = true;
 				break;
 			}
 			break;
 
 		case hb::shared::magic::Poison:
-			event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON10, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.poison.applied"), 10);
 			game->m_player->m_is_poisoned = true;
 			game->on_game()->on_logout_effect();
 			break;
@@ -217,7 +218,7 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Berserk:
 			switch (magic_effect) {
 			case 1:
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON11, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.berserk.applied"), 10);
 				break;
 			}
 			break;
@@ -225,13 +226,13 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Polymorph:
 			switch (magic_effect) {
 			case 1:
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON12, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.transformation.applied"), 10);
 				break;
 			}
 			break;
 
 		case hb::shared::magic::Ice:
-			event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_ON13, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.freeze.applied"), 10);
 			break;
 		}
 	}
@@ -247,17 +248,17 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Protect:
 			switch (magic_effect) {
 			case 1: // "Protection from arrows has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF1, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.arrow_protection.expired"), 10);
 				break;
 			case 2:	// "Protection from magic has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.magic_protection.expired"), 10);
 				break;
 			case 3:	// "Defense shield effect has vanished."
 			case 4:	// "Defense shield effect has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF3, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.defense_shield.expired"), 10);
 				break;
 			case 5:	// "Absolute Magic Protection has been vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF14, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.absolute_magic_protection.expired"), 10);
 				break;
 			}
 			break;
@@ -266,12 +267,12 @@ namespace NetworkMessageHandlers {
 			switch (magic_effect) {
 			case 1:	// "Hold person magic effect has vanished."
 				game->m_player->m_paralyze = false;
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF4, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.hold_person.expired"), 10);
 				break;
 
 			case 2:	// "Paralysis magic effect has vanished."
 				game->m_player->m_paralyze = false;
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF5, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.paralysis.expired"), 10);
 				break;
 			}
 			break;
@@ -279,7 +280,7 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Invisibility:
 			switch (magic_effect) {
 			case 1:	// "Invisibility magic effect has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF6, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.invisibility.expired"), 10);
 				break;
 			}
 			break;
@@ -287,18 +288,18 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Confuse:
 			switch (magic_effect) {
 			case 1:	// "Language confuse magic effect has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF7, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.language_confusion.expired"), 10);
 				break;
 			case 2:	// "Confusion magic has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF8, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.allegiance_confusion.expired"), 10);
 				game->m_player->m_is_confusion = false;
 				break;
 			case 3:	// "Illusion magic has vanished."
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF9, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.illusion.expired"), 10);
 				game->on_game()->m_ilusion_owner_h = 0;
 				break;
 			case 4:	// "At last, you gather your senses." // snoopy
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF15, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.disorientation.expired"), 10);
 				game->m_illusion_mvt = false;
 				break;
 			}
@@ -311,7 +312,7 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Berserk:
 			switch (magic_effect) {
 			case 1:
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF11, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.berserk.expired"), 10);
 				break;
 			}
 			break;
@@ -319,13 +320,13 @@ namespace NetworkMessageHandlers {
 		case hb::shared::magic::Polymorph:
 			switch (magic_effect) {
 			case 1:
-				event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF12, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.transformation.expired"), 10);
 				break;
 			}
 			break;
 
 		case hb::shared::magic::Ice:
-			event_list_manager::get().add_event(NOTIFYMSG_MAGICEFFECT_OFF13, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.magic_effect.freeze.expired"), 10);
 			break;
 		}
 	}
@@ -380,7 +381,7 @@ namespace NetworkMessageHandlers {
 		if (v1 == 1) // Use SA
 		{
 			audio_manager::get().play_game_sound(sound_type::effect, 35, 0);
-			event_list_manager::get().add_event(NOTIFY_MSG_HANDLER4, 10); 
+			event_list_manager::get().add_event(hb::client::tr("notice.ability.use"), 10);
 			switch (v2) {
 			case 1: G_cTxt = std::format(NOTIFY_MSG_HANDLER5, v3); break;
 			case 2: G_cTxt = std::format(NOTIFY_MSG_HANDLER6, v3); break;
@@ -404,7 +405,7 @@ namespace NetworkMessageHandlers {
 			if (game->m_player->m_special_ability_type != static_cast<int>(v2))
 			{
 				audio_manager::get().play_game_sound(sound_type::effect, 34, 0);
-				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER13, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.ability.ready"), 10);
 				if (v3 >= 60)
 				{
 					switch (v2) {
@@ -443,7 +444,7 @@ namespace NetworkMessageHandlers {
 			if (v3 == 0)
 			{
 				game->m_player->m_special_ability_time_left_sec = 1200;
-				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER30, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.ability.expired_fixed_cooldown"), 10);
 			}
 			else
 			{
@@ -456,7 +457,7 @@ namespace NetworkMessageHandlers {
 		}
 		else if (v1 == 4) // Unequiped the SA item
 		{
-			event_list_manager::get().add_event(NOTIFY_MSG_HANDLER31, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.ability.released"), 10);
 			game->m_player->m_special_ability_type = 0;
 		}
 		else if (v1 == 5) // Angel
@@ -469,7 +470,7 @@ namespace NetworkMessageHandlers {
 	{
 		if (game->m_player->m_is_special_ability_enabled == false) {
 			audio_manager::get().play_game_sound(sound_type::effect, 30, 5);
-			event_list_manager::get().add_event(NOTIFY_MSG_HANDLER32, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.ability.cooldown_finished"), 10);
 		}
 		game->m_player->m_is_special_ability_enabled = true;
 	}

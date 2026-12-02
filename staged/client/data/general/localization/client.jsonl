@@ -252,3 +252,402 @@
 {"key": "ui.crusade.commander.title", "enUS": "Commander Menu"}
 {"key": "ui.crusade.constructor.title", "enUS": "Constructor Menu"}
 {"key": "ui.crusade.soldier.title", "enUS": "Soldier Menu"}
+{"key": "chat.public.unavailable", "enUS": "Unable to chat in public."}
+{"key": "chat.refuse.name_too_long", "enUS": "The character's name you want to refuse is too long."}
+{"key": "chat.refuse.self_target", "enUS": "You can't refuse your own messages."}
+{"key": "notice.ability.cooldown_finished", "enUS": "You can now use a special ability!"}
+{"key": "notice.ability.expired_fixed_cooldown", "enUS": "Special ability has run out! Will be available in 20 minutes."}
+{"key": "notice.ability.ready", "enUS": "Special ability has been set!"}
+{"key": "notice.ability.released", "enUS": "Special ability has been released."}
+{"key": "notice.ability.use", "enUS": "Use special ability!"}
+{"key": "notice.action.canceled", "enUS": "Canceled"}
+{"key": "notice.bank.deposit_limit", "enUS": "You cannot deposit items any more."}
+{"key": "notice.combat.death.exit_instruction", "enUS": "to start again, or click the Log Out button to exit."}
+{"key": "notice.combat.death.restart_instruction", "enUS": "You have died!  Click the restart button in system menu "}
+{"key": "notice.combat.safe_attack.disabled", "enUS": "Safe attack mode inactivated."}
+{"key": "notice.combat.safe_attack.enabled", "enUS": "Safe attack mode activated."}
+{"key": "notice.combat_mode.attack", "enUS": "Converted to attack mode."}
+{"key": "notice.combat_mode.peace", "enUS": "Converted to peace mode."}
+{"key": "notice.crafting.alchemy.failed", "enUS": "You failed on mixing a potion."}
+{"key": "notice.crafting.alchemy.insufficient_skill", "enUS": "Your alchemy level is too low to mix the potion."}
+{"key": "notice.crafting.alchemy.invalid_ingredients", "enUS": "Incorrect ingredients to mix the potion."}
+{"key": "notice.crafting.alchemy.succeeded", "enUS": "You successfully mixed a potion!"}
+{"key": "notice.crafting.failed", "enUS": "Crafting failed"}
+{"key": "notice.crafting.insufficient_contribution", "enUS": "There is not enough Contribution Point"}
+{"key": "notice.crafting.insufficient_materials", "enUS": "There is not enough material"}
+{"key": "notice.crafting.manufacture.failed", "enUS": "Failed on manufacturing item."}
+{"key": "notice.crafting.manufacture.succeeded", "enUS": "Item manufacture success!"}
+{"key": "notice.crusade.sphere.enemy_portal_penalty", "enUS": "You pushed energy sphere to enemy's portal! Contribution decreased by 10 points."}
+{"key": "notice.crusade.sphere.portal_reward", "enUS": "Congulaturations! You brought energy sphere to portal and earned Contribution!"}
+{"key": "notice.crusade.sphere.reward_instructions", "enUS": "A player who push energy sphere to the portal of his city will earn Contribution."}
+{"key": "notice.exchange.canceled", "enUS": "Item exchange has been cancelled!"}
+{"key": "notice.exchange.completed", "enUS": "Item exchanged!"}
+{"key": "notice.exchange.other_player_may_have_canceled", "enUS": "Maybe the other side has cancelled the exchange."}
+{"key": "notice.farming.insufficient_skill", "enUS": "Farming is not possible with your current farming skill."}
+{"key": "notice.farming.invalid_area", "enUS": "This is not an area to farm."}
+{"key": "notice.farming.limit_reached", "enUS": "You cannot farm any more."}
+{"key": "notice.fishing.caught_by_other_player", "enUS": "The other player took first the fish. What a pity it is!"}
+{"key": "notice.fishing.failed", "enUS": "You failed to fish..."}
+{"key": "notice.fishing.fish_escaped", "enUS": "You can't fish anymore. The fish left!"}
+{"key": "notice.fishing.interrupted", "enUS": "You can't fish anymore because you were disturbed!"}
+{"key": "notice.fishing.started", "enUS": "Started to fish..."}
+{"key": "notice.fishing.succeeded", "enUS": "You were successful on fishing!!! "}
+{"key": "notice.hotkey.ability.already_active", "enUS": "You are already using a special ability."}
+{"key": "notice.hotkey.ability.no_item_equipped", "enUS": "No item with special ability is equipped."}
+{"key": "notice.hotkey.auto_attack.disabled", "enUS": "Auto Attack Mode has been disabled."}
+{"key": "notice.hotkey.auto_attack.enabled", "enUS": "Auto Attack Mode has been enabled."}
+{"key": "notice.hotkey.detail.high", "enUS": "Detail Level : High"}
+{"key": "notice.hotkey.detail.low", "enUS": "Detail Level : Low"}
+{"key": "notice.hotkey.detail.medium", "enUS": "Detail Level : Medium"}
+{"key": "notice.hotkey.movement.running", "enUS": "Converted to running mode."}
+{"key": "notice.hotkey.movement.walking", "enUS": "Converted to walking mode."}
+{"key": "notice.hotkey.music.disabled", "enUS": "Music Off"}
+{"key": "notice.hotkey.music.enabled", "enUS": "Music On"}
+{"key": "notice.hotkey.sound.disabled", "enUS": "Sound Off"}
+{"key": "notice.hotkey.sound.enabled", "enUS": "Sound On"}
+{"key": "notice.hunger.critical", "enUS": "You are starving to death!!!"}
+{"key": "notice.hunger.hungry", "enUS": "You are hungry..."}
+{"key": "notice.hunger.onset", "enUS": "You are feeling hunger..."}
+{"key": "notice.hunger.starving", "enUS": "You are starving..."}
+{"key": "notice.hunger.very_hungry", "enUS": "You are very hungry..."}
+{"key": "notice.item.bag_full", "enUS": " Your bag is full."}
+{"key": "notice.item.durability_exhausted", "enUS": "The item is exhausted. Fix it to use it."}
+{"key": "notice.item.female_restricted", "enUS": "The item is not for female."}
+{"key": "notice.item.insufficient_level", "enUS": "Your level is too low to use it."}
+{"key": "notice.item.insufficient_strength", "enUS": "The item is too heavy to equip, need more STR."}
+{"key": "notice.item.inventory_limit", "enUS": "You can't carry anymore items."}
+{"key": "notice.item.locked", "enUS": "This item is currently in use."}
+{"key": "notice.item.male_restricted", "enUS": "The item is not for male."}
+{"key": "notice.item.sell.bag_full", "enUS": "You can't sell anymore items because your bag is full."}
+{"key": "notice.item.sell.citizenship_required", "enUS": "You should get a citizenship to sell this item."}
+{"key": "notice.item.sell.reduce_bag_weight", "enUS": "Try again after removing weight off your bag."}
+{"key": "notice.item.skill_active", "enUS": "You can't use the item while using current skill."}
+{"key": "notice.item.unavailable", "enUS": "The item is not available."}
+{"key": "notice.item_upgrade.available", "enUS": "Item upgrade is possible."}
+{"key": "notice.level_up.traveler_limit", "enUS": "Travelers cannot level up to 20. Become a citizen."}
+{"key": "notice.logout.countdown_stopped", "enUS": "Logout count stopped."}
+{"key": "notice.logout.forced", "enUS": "You are forced to logout from outside. You cannot cancel this logout count."}
+{"key": "notice.logout.hp_drop_canceled", "enUS": "Logout count cancels if HP decreases while logout count."}
+{"key": "notice.logout.hp_drop_warning", "enUS": "Logout count cancels if HP decreases during the countdown."}
+{"key": "notice.magic.hands_occupied", "enUS": "Your hands must be free for casting magic."}
+{"key": "notice.magic.hotkey_unassigned", "enUS": " There is no item or magic for hotkey selected."}
+{"key": "notice.magic.skill_active", "enUS": "Can't cast while using a skill."}
+{"key": "notice.magic_effect.absolute_magic_protection.applied", "enUS": "You are completely protected from magic!"}
+{"key": "notice.magic_effect.absolute_magic_protection.expired", "enUS": "Absolute Magic Protection has been vanished."}
+{"key": "notice.magic_effect.allegiance_confusion.applied", "enUS": "Confusion magic casted, impossible to determine player allegience."}
+{"key": "notice.magic_effect.allegiance_confusion.expired", "enUS": "Confusion magic has vanished."}
+{"key": "notice.magic_effect.arrow_protection.applied", "enUS": "You are completely protected from arrows!"}
+{"key": "notice.magic_effect.arrow_protection.expired", "enUS": "Protection from arrows has vanished."}
+{"key": "notice.magic_effect.berserk.applied", "enUS": "Berserk Magic Casted!"}
+{"key": "notice.magic_effect.berserk.expired", "enUS": "Berserk mode released."}
+{"key": "notice.magic_effect.defense_shield.applied", "enUS": "Defense ratio increased by a magic shield!"}
+{"key": "notice.magic_effect.defense_shield.expired", "enUS": "Defense shield effect has vanished."}
+{"key": "notice.magic_effect.disorientation.applied", "enUS": "You are thrown into confusion, and you are flustered yourself."}
+{"key": "notice.magic_effect.disorientation.expired", "enUS": "At last, you gather your senses."}
+{"key": "notice.magic_effect.freeze.applied", "enUS": "You have been frozen! Your movement decreases to 50"}
+{"key": "notice.magic_effect.freeze.expired", "enUS": "Freeze effect released."}
+{"key": "notice.magic_effect.hold_person.applied", "enUS": "You were bounded by a Hold Person spell! Unable to move!"}
+{"key": "notice.magic_effect.hold_person.expired", "enUS": "Hold person magic effect has vanished."}
+{"key": "notice.magic_effect.illusion.applied", "enUS": "Illusion magic casted, impossible to tell who is who!"}
+{"key": "notice.magic_effect.illusion.expired", "enUS": "Illusion magic has vanished."}
+{"key": "notice.magic_effect.invisibility.applied", "enUS": "You are now invisible, no one can see you!"}
+{"key": "notice.magic_effect.invisibility.expired", "enUS": "Invisibility magic effect has vanished."}
+{"key": "notice.magic_effect.language_confusion.applied", "enUS": "No one understands you because of language confusion magic!"}
+{"key": "notice.magic_effect.language_confusion.expired", "enUS": "Language confuse magic effect has vanished."}
+{"key": "notice.magic_effect.magic_protection.applied", "enUS": "You are protected from magic!"}
+{"key": "notice.magic_effect.magic_protection.expired", "enUS": "Protection from magic has vanished."}
+{"key": "notice.magic_effect.paralysis.applied", "enUS": "You were bounded by a Paralysis spell! Unable to move!"}
+{"key": "notice.magic_effect.paralysis.expired", "enUS": "Paralysis magic effect has vanished."}
+{"key": "notice.magic_effect.poison.applied", "enUS": "You were poisoned!"}
+{"key": "notice.magic_effect.transformation.applied", "enUS": "Transformation magic effect, you have been transformed as a monster"}
+{"key": "notice.magic_effect.transformation.expired", "enUS": "Transformation magic effect released."}
+{"key": "notice.map.unavailable", "enUS": "There isn't any map for this area.."}
+{"key": "notice.network.lag", "enUS": "Network Traffic/Lag. Please wait a moment!"}
+{"key": "notice.party.no_inviter_selected", "enUS": "A character for party member has not been selected. You can not join party."}
+{"key": "notice.potion.blue.exchange_active", "enUS": "You can't use a potion while exchanging."}
+{"key": "notice.potion.blue.item_in_use", "enUS": "You can use after the usage of the other item."}
+{"key": "notice.potion.red.exchange_active", "enUS": "You can't use a potion while exchanging."}
+{"key": "notice.potion.red.item_in_use", "enUS": "You can use after the usage of the other item."}
+{"key": "notice.quest.completed", "enUS": "Congratulations! You completed your quest!"}
+{"key": "notice.recall.time_expired", "enUS": "Time has run out, you are forced to recall"}
+{"key": "notice.screenshot.save_failed", "enUS": "Unable to save anymore screenshots."}
+{"key": "notice.shop.insufficient_gold", "enUS": "Not enough Gold."}
+{"key": "notice.skill.ability_failed", "enUS": "You failed the ability attempt."}
+{"key": "notice.skill.ability_succeeded", "enUS": "You succeeded in using the ability!"}
+{"key": "notice.skill.stopped", "enUS": "Stopped using the skill."}
+{"key": "notice.slate.already_active", "enUS": "You're already using another slate."}
+{"key": "notice.slate.created", "enUS": "The ancient prophecy slate is completed."}
+{"key": "notice.slate.creation_failed", "enUS": "The slates are broken with a sharp clink."}
+{"key": "notice.slate.effect_expired", "enUS": "The effect of the prophecy-slate is disappeared."}
+{"key": "notice.slate.experience_bonus", "enUS": "You've got the wisdom. Now, the amount of experience, wich you get from enermy, is icreased."}
+{"key": "notice.slate.invincibility", "enUS": "You are invincible by divine protection of Kloness, the GOD OF JUSTICE."}
+{"key": "notice.slate.mana_refill", "enUS": "Your mana will be refilled by great Wizard."}
+{"key": "notice.slate.wrong_map", "enUS": "You cannot use it right here."}
+{"key": "notice.stats.critical_health", "enUS": "Warning! HP is very low. Danger!!"}
+{"key": "notice.system.flag_placement_denied", "enUS": "You can't place flags here!"}
+{"key": "notice.system.play_mode_changed", "enUS": "Play mode has been changed."}
+{"key": "notice.system.recall_restricted", "enUS": "You can not recall in this map."}
+{"key": "notice.teleport.civilian_ineligible", "enUS": "Civilians cannot go to the area."}
+{"key": "notice.teleport.criminal_ineligible", "enUS": "Criminals cannot go to the area."}
+{"key": "notice.teleport.insufficient_gold", "enUS": "You need more gold to teleport."}
+{"key": "notice.teleport.level_too_low", "enUS": "Your level is too low to go to the area."}
+{"key": "notice.teleport.same_town", "enUS": "You may not teleport to the same town."}
+{"key": "notice.teleport.traveler_ineligible", "enUS": "Travellers cannot go to the area."}
+{"key": "notice.teleport.unavailable", "enUS": "Teleport not available"}
+{"key": "notice.teleport.unavailable_placeholder", "enUS": ".........................."}
+{"key": "notice.tutelary_angel.acquisition_failed", "enUS": "Impossible to get a Tutelary Angel."}
+{"key": "notice.tutelary_angel.insufficient_majesty_points", "enUS": "You need additional Majesty Points."}
+{"key": "notice.tutelary_angel.majesty_required", "enUS": "Only Majesty characters can receive Tutelary Angel"}
+{"key": "ui.battle_area.civilian_instructions.line_1", "enUS": "To play the game in safe, go to the"}
+{"key": "ui.battle_area.civilian_instructions.line_2", "enUS": " cityhall and change to civilian mode."}
+{"key": "ui.battle_area.title", "enUS": " ** This is a battle area **"}
+{"key": "ui.battle_area.warning.line_1", "enUS": "This is a dangerous area where you"}
+{"key": "ui.battle_area.warning.line_2", "enUS": "cannot protected from others' attack."}
+{"key": "ui.change_password.account", "enUS": "Account"}
+{"key": "ui.change_password.confirm_password", "enUS": "Pass-Confirm"}
+{"key": "ui.change_password.current_password", "enUS": "Password"}
+{"key": "ui.change_password.new_password", "enUS": "New-Pass"}
+{"key": "ui.change_password.requirements.line_1", "enUS": "Enter your new password: 8 to 10 letters,"}
+{"key": "ui.change_password.requirements.line_2", "enUS": "digits, symbols or spaces. The new password"}
+{"key": "ui.change_password.requirements.line_3", "enUS": "must be different with the previous one."}
+{"key": "ui.cityhall.citizenship_granted", "enUS": "Congratulations!! You acquired Citizenship"}
+{"key": "ui.cityhall.civilian.label", "enUS": "Civilian:"}
+{"key": "ui.cityhall.civilian.restricted_areas", "enUS": "Civilians cannot go some area."}
+{"key": "ui.cityhall.civilian.safety_hint", "enUS": "(Civilian mode keeps you safe everywhere.)"}
+{"key": "ui.cityhall.combatant.label", "enUS": "Combatant:"}
+{"key": "ui.cityhall.teleport.no_destination", "enUS": "There is no area that you can teleport."}
+{"key": "ui.cityhall.teleport.searching.line_1", "enUS": "Now it's searching for possible area"}
+{"key": "ui.cityhall.teleport.searching.line_2", "enUS": "to teleport."}
+{"key": "ui.cityhall.teleport.searching.line_3", "enUS": "Please wait for a moment."}
+{"key": "ui.connect.wait_init.connection_pending", "enUS": "  Connecting to server. Please wait..."}
+{"key": "ui.connect.wait_init.escape_instructions.line_1", "enUS": "Press ESC key during long time of no"}
+{"key": "ui.connect.wait_init.escape_instructions.line_2", "enUS": "connection and return to the main menu."}
+{"key": "ui.crusade.assignment.result.change.line_1", "enUS": "If you want another assignment please"}
+{"key": "ui.crusade.assignment.result.change.line_2", "enUS": "go to look the cityhall officer."}
+{"key": "ui.crusade.assignment.result.commander", "enUS": "will be Commander."}
+{"key": "ui.crusade.assignment.result.constructor", "enUS": "will be Constructor."}
+{"key": "ui.crusade.assignment.result.help.line_1", "enUS": "For a detailed assignment"}
+{"key": "ui.crusade.assignment.result.help.line_2", "enUS": "Click here."}
+{"key": "ui.crusade.assignment.result.introduction", "enUS": "While the portal war your assignment"}
+{"key": "ui.crusade.assignment.result.soldier", "enUS": "will be Soldier."}
+{"key": "ui.crusade.assignment.selection.help.line_1", "enUS": " Click the Help button at the bottom"}
+{"key": "ui.crusade.assignment.selection.help.line_2", "enUS": "for a detailed assignments."}
+{"key": "ui.crusade.assignment.selection.instructions.line_1", "enUS": "The assignments is indicated"}
+{"key": "ui.crusade.assignment.selection.instructions.line_2", "enUS": "at the bottom"}
+{"key": "ui.crusade.assignment.selection.instructions.line_3", "enUS": "Click the assignment you want"}
+{"key": "ui.crusade.assignment.selection.introduction", "enUS": "Decides your assignments while portal war"}
+{"key": "ui.crusade.assignment.soldier.label", "enUS": "Soldier"}
+{"key": "ui.crusade.commander.construction.select_location", "enUS": "Select the construction area and click."}
+{"key": "ui.crusade.commander.middleland_structures", "enUS": "Middleland warfare building structure situation"}
+{"key": "ui.crusade.commander.recall.guard.follow_hint", "enUS": "Follows the owner in a safe mode"}
+{"key": "ui.crusade.commander.recall.hold.protect_hint", "enUS": "Self protect location mode"}
+{"key": "ui.crusade.commander.recall.select_unit_and_mode", "enUS": "Select the unit to recall and select active mode"}
+{"key": "ui.crusade.commander.recall.title", "enUS": "Recall warfare units"}
+{"key": "ui.crusade.commander.recall.unit_help.line_1", "enUS": "Click the unit icon. More detailed"}
+{"key": "ui.crusade.commander.recall.unit_help.line_2", "enUS": "To see the content press help button."}
+{"key": "ui.crusade.commander.teleport.confirm", "enUS": "Teleport to the selected area"}
+{"key": "ui.crusade.commander.teleport.select_location", "enUS": "Click and select the teleport location."}
+{"key": "ui.crusade.commander.unit.guard.follow_hint", "enUS": "Follows the owner in a safe mode"}
+{"key": "ui.crusade.commander.unit.guard.label", "enUS": "Guard Mode"}
+{"key": "ui.crusade.commander.unit.hold.label", "enUS": "Hold Mode"}
+{"key": "ui.crusade.commander.unit.hold.protect_hint", "enUS": "Self protect location mode"}
+{"key": "ui.crusade.constructor.building.arrow_guard_tower", "enUS": "Arrow Guard Tower"}
+{"key": "ui.crusade.constructor.building.back_to_menu", "enUS": "Back to Construction menu"}
+{"key": "ui.crusade.constructor.building.cannon_guard_tower", "enUS": "Cannon Guard Tower"}
+{"key": "ui.crusade.constructor.building.choose_action", "enUS": "Select war building"}
+{"key": "ui.crusade.constructor.building.detector", "enUS": "Detector"}
+{"key": "ui.crusade.constructor.building.help", "enUS": "Help for construction"}
+{"key": "ui.crusade.constructor.building.instructions.line_1", "enUS": "Press the building icon and"}
+{"key": "ui.crusade.constructor.building.instructions.line_2", "enUS": "the base will be formed and slowly finished"}
+{"key": "ui.crusade.constructor.building.instructions.line_3", "enUS": "Attack the building with Pickaxe."}
+{"key": "ui.crusade.constructor.building.instructions.line_4", "enUS": "Building is not activated"}
+{"key": "ui.crusade.constructor.building.instructions.line_5", "enUS": "while constructing."}
+{"key": "ui.crusade.constructor.building.location_selected", "enUS": "Constructs the war building here."}
+{"key": "ui.crusade.constructor.building.mana_collector", "enUS": "Mana Collector"}
+{"key": "ui.crusade.constructor.building.selection_title", "enUS": "Select war building"}
+{"key": "ui.crusade.constructor.building.unavailable", "enUS": "Construction unavailable: Unable to construct"}
+{"key": "ui.crusade.constructor.duty_help", "enUS": "Constructor's duty help"}
+{"key": "ui.crusade.constructor.teleport.back_to_building", "enUS": "Back to construction mode"}
+{"key": "ui.crusade.constructor.teleport.choose_commander_location", "enUS": "Teleport to position that commander pointed"}
+{"key": "ui.crusade.constructor.teleport.commander_selects", "enUS": "Commander sets the teleport position"}
+{"key": "ui.crusade.constructor.teleport.confirm", "enUS": "Confirm teleport(1 more click)"}
+{"key": "ui.crusade.constructor.teleport.help", "enUS": "Help for teleport"}
+{"key": "ui.crusade.soldier.duty_help", "enUS": "Help for soldier"}
+{"key": "ui.crusade.soldier.teleport.back_to_duty", "enUS": "Back to soldier mode"}
+{"key": "ui.crusade.soldier.teleport.choose_commander_location", "enUS": "Teleport to position that commander pointed"}
+{"key": "ui.crusade.soldier.teleport.confirm", "enUS": "Confirm teleport(1 more click)"}
+{"key": "ui.crusade.soldier.teleport.help", "enUS": "Help for teleport"}
+{"key": "ui.crusade.soldier.teleport.position_unset", "enUS": "Teleport position is not set."}
+{"key": "ui.crusade.soldier.teleport.selected_commander_location", "enUS": "Teleport to position that commander pointed"}
+{"key": "ui.delete_character.character_name", "enUS": "Character Name"}
+{"key": "ui.delete_character.confirm", "enUS": "Do you want to delete the character above?"}
+{"key": "ui.event_list.skill_active", "enUS": "You are using a skill..."}
+{"key": "ui.exchange.agreement.line_1", "enUS": "exchange. The exchange can't be achieved"}
+{"key": "ui.exchange.agreement.line_2", "enUS": "unless both people agree."}
+{"key": "ui.exchange.awaiting_offer_response.line_1", "enUS": "Please wait until other player decides"}
+{"key": "ui.exchange.awaiting_offer_response.line_2", "enUS": "to exchange. If you want to cancel the"}
+{"key": "ui.exchange.awaiting_offer_response.line_3", "enUS": "exchange press the CANCEL button now."}
+{"key": "ui.exchange.cancellation.line_1", "enUS": " If other player does not decide to exchange"}
+{"key": "ui.exchange.cancellation.line_2", "enUS": "you can cancel the exchange by pressing the"}
+{"key": "ui.exchange.cancellation.line_3", "enUS": "CANCEL button. But if other player already"}
+{"key": "ui.exchange.cancellation.line_4", "enUS": "decided to exchange, you can't cancel anymore"}
+{"key": "ui.exchange.incoming_offer.line_1", "enUS": "Other player offered an item exchange"}
+{"key": "ui.exchange.incoming_offer.line_2", "enUS": "Select an item which you want to exc-"}
+{"key": "ui.exchange.incoming_offer.line_3", "enUS": "hange with above item, drag it to the"}
+{"key": "ui.exchange.incoming_offer.line_4", "enUS": "blank and press the EXCHANGE button. "}
+{"key": "ui.exchange.incoming_offer.line_5", "enUS": "And you can also reject an offer by  "}
+{"key": "ui.exchange.incoming_offer.line_6", "enUS": "pressing the CANCEL button."}
+{"key": "ui.exchange.ready_instructions.line_1", "enUS": "The preparation for item exchange"}
+{"key": "ui.exchange.ready_instructions.line_2", "enUS": "has been finished. Press the EXCHANGE"}
+{"key": "ui.exchange.ready_instructions.line_3", "enUS": "button to exchange as above. Press the"}
+{"key": "ui.exchange.ready_instructions.line_4", "enUS": "CANCEL button to cancel. Occasionally"}
+{"key": "ui.exchange.ready_instructions.line_5", "enUS": "when you press the EXCHANGE button, you"}
+{"key": "ui.exchange.ready_instructions.line_6", "enUS": "will not be able to cancel the exchange."}
+{"key": "ui.fishing.attempt_started", "enUS": "Attempting to Fish...."}
+{"key": "ui.fishing.probability", "enUS": "Probability:"}
+{"key": "ui.force_login.confirm.line_1", "enUS": "Account in use. Would you"}
+{"key": "ui.force_login.confirm.line_2", "enUS": "like to break the connection?"}
+{"key": "ui.force_login.title", "enUS": "Character in Use"}
+{"key": "ui.inventory.alchemy.bowl_required", "enUS": "You need Alchemy Bowl to alchemy. It is purchasable in Shop."}
+{"key": "ui.inventory.alchemy.skill_active", "enUS": "You are already using another skill."}
+{"key": "ui.inventory.alchemy.skill_required", "enUS": "You should learn alchemy skill to use this item."}
+{"key": "ui.inventory.alchemy.started", "enUS": "Using alchemy skill..."}
+{"key": "ui.inventory.alchemy.training_required", "enUS": "You should learn alchemy skill to use alchemy skill. Alchemy manual is purchasable in Shop."}
+{"key": "ui.inventory.crafting.started", "enUS": "Initiating item Crafting..."}
+{"key": "ui.inventory.hands_occupied", "enUS": "Your hands should be free to use this item."}
+{"key": "ui.inventory.item_already_in_use", "enUS": "You can use after using the other item."}
+{"key": "ui.inventory.item_exhausted", "enUS": "You can't use this item because it is exhausted."}
+{"key": "ui.inventory.manufacture.anvil_required", "enUS": "You need Smiths Anvil to manufacture item. It is purchasable in Blacksmith."}
+{"key": "ui.inventory.manufacture.manual_source", "enUS": "The manufacturing manual is purchasable in Blacksmith."}
+{"key": "ui.inventory.manufacture.skill_active", "enUS": "You are already using another skill."}
+{"key": "ui.inventory.manufacture.skill_required", "enUS": "You should learn manufacturing skill to use this item.."}
+{"key": "ui.inventory.manufacture.started", "enUS": "Using a manufacturing skill..."}
+{"key": "ui.inventory.manufacture.weapon_armor_skill_required", "enUS": "To manufacture item, skill of manufacturing weapon-armor need to be learned."}
+{"key": "ui.inventory.unequip.skill_active", "enUS": "You can't release equipment while using current skill."}
+{"key": "ui.item.drop.confirm", "enUS": "Are you sure to drop away this item?"}
+{"key": "ui.item.drop.skip_confirmation.disabled", "enUS": "No asking for a same item. OFF"}
+{"key": "ui.item.drop.skip_confirmation.enabled", "enUS": "No asking for a same item. ON"}
+{"key": "ui.item.transfer.ground_item_limit", "enUS": "You can not see more than 12 items at the same time"}
+{"key": "ui.item.transfer.quantity_prompt", "enUS": "Decide the quantity."}
+{"key": "ui.item.transfer.self_target", "enUS": "You can not give the item to your self."}
+{"key": "ui.item.transfer.target_too_far", "enUS": "Too far to give the Item."}
+{"key": "ui.item.transfer.transaction_pending", "enUS": "You can not give or drop before the actual Item transaction."}
+{"key": "ui.item_upgrade.missing_xelima_or_merien", "enUS": "Stone of Xelima or Merien is not present."}
+{"key": "ui.item_upgrade.no_points", "enUS": "A point to upgrade items is not present"}
+{"key": "ui.item_upgrade.select_type", "enUS": "Select which kind of items to upgrade."}
+{"key": "ui.item_upgrade.unavailable", "enUS": "Upgrading the item is not possible any more."}
+{"key": "ui.level_up.points_remaining", "enUS": "* Points left:"}
+{"key": "ui.level_up.stat_increase.line_1", "enUS": "When level up, your specific stats"}
+{"key": "ui.level_up.stat_increase.line_2", "enUS": "will be increased by setting."}
+{"key": "ui.magic.insufficient_intelligence", "enUS": "Insufficient Intelligence to cast this spell."}
+{"key": "ui.magic.unlearned.empty", "enUS": "You have not learned any magic."}
+{"key": "ui.magic.unlearned.instructions.line_1", "enUS": "You can learn magic at the Wizard"}
+{"key": "ui.magic.unlearned.instructions.line_2", "enUS": "Tower in town. To learn a spell"}
+{"key": "ui.magic.unlearned.instructions.line_3", "enUS": "you need sufficient gold and INT."}
+{"key": "ui.magic_shop.cost", "enUS": "Cost"}
+{"key": "ui.magic_shop.intelligence", "enUS": "Int"}
+{"key": "ui.magic_shop.spell_name", "enUS": "Spell Name"}
+{"key": "ui.majestic.points_remaining", "enUS": "* Majestic Points Left"}
+{"key": "ui.majestic.stat_exchange.line_1", "enUS": "You can change 3 stats point"}
+{"key": "ui.majestic.stat_exchange.line_2", "enUS": "for each Majestic Point."}
+{"key": "ui.manufacture.available_recipes.line_1", "enUS": " List of items which you can make with"}
+{"key": "ui.manufacture.available_recipes.line_2", "enUS": "your current skill. The items you can"}
+{"key": "ui.manufacture.available_recipes.line_3", "enUS": "make now with your current stuff will"}
+{"key": "ui.manufacture.available_recipes.line_4", "enUS": "be displayed in blue. "}
+{"key": "ui.manufacture.crafting.line_1", "enUS": " Manufacturing the items...."}
+{"key": "ui.manufacture.crafting.line_2", "enUS": "Please wait until manufacture finishes."}
+{"key": "ui.manufacture.crafting_in_progress", "enUS": "Crafting the item in progress"}
+{"key": "ui.manufacture.drag_ingredients.line_1", "enUS": " Click MANUFACTURE button after"}
+{"key": "ui.manufacture.drag_ingredients.line_2", "enUS": "dragging ingredients in the blanks"}
+{"key": "ui.manufacture.drag_ingredients.line_3", "enUS": "to manufacture above item."}
+{"key": "ui.manufacture.failed", "enUS": "Failed on manufacture.."}
+{"key": "ui.manufacture.ingredient_slots_full", "enUS": "There is no more space for ingredients."}
+{"key": "ui.manufacture.ingredients_needed", "enUS": "Ingredients Needed:"}
+{"key": "ui.manufacture.insufficient_materials", "enUS": "There is not enough crafting materials. Please put in more materials."}
+{"key": "ui.manufacture.missing_ingredients.line_1", "enUS": " There are not enough ingredients to"}
+{"key": "ui.manufacture.missing_ingredients.line_2", "enUS": "manufacture. Needed materials are"}
+{"key": "ui.manufacture.missing_ingredients.line_3", "enUS": "displayed in grey."}
+{"key": "ui.manufacture.potion_mixing", "enUS": "Mixing a potion..."}
+{"key": "ui.manufacture.select_recipe", "enUS": "Select an item you want to manufacture."}
+{"key": "ui.manufacture.success", "enUS": " Success in manufacture!"}
+{"key": "ui.npc_action.gold_sale_denied", "enUS": "You cannot sell gold."}
+{"key": "ui.npc_action.target_too_far", "enUS": "Too far to give the item."}
+{"key": "ui.party.dissolved.instructions.line_1", "enUS": "If the number of members is 1"}
+{"key": "ui.party.dissolved.instructions.line_2", "enUS": "the party dismisses automatically."}
+{"key": "ui.party.dissolved.summary", "enUS": "Your party has been dismissed."}
+{"key": "ui.party.in_party.line_1", "enUS": "You are in a party. You can"}
+{"key": "ui.party.in_party.line_2", "enUS": "withdraw from the party or"}
+{"key": "ui.party.in_party.line_3", "enUS": "see the list of party members."}
+{"key": "ui.party.invite.confirm", "enUS": "Would you like to join party?"}
+{"key": "ui.party.invite_benefits.line_1", "enUS": "join the party. You can"}
+{"key": "ui.party.invite_benefits.line_2", "enUS": "share the experience by"}
+{"key": "ui.party.invite_benefits.line_3", "enUS": "the ratio of level if"}
+{"key": "ui.party.invite_benefits.line_4", "enUS": "you join the party."}
+{"key": "ui.party.join_failed.line_1", "enUS": "Failed in joining the"}
+{"key": "ui.party.join_failed.line_2", "enUS": "party. Maybe the player"}
+{"key": "ui.party.join_failed.line_3", "enUS": "rejected or the case you"}
+{"key": "ui.party.join_failed.line_4", "enUS": "offered to enemy or you"}
+{"key": "ui.party.join_failed.line_5", "enUS": "offered to player who is"}
+{"key": "ui.party.join_failed.line_6", "enUS": "not in peace mode."}
+{"key": "ui.party.joined.benefits.line_1", "enUS": "You can share the experience"}
+{"key": "ui.party.joined.benefits.line_2", "enUS": "with your party. And you don't"}
+{"key": "ui.party.joined.benefits.line_3", "enUS": "have to set the safe attack"}
+{"key": "ui.party.joined.benefits.line_4", "enUS": "mode with your party. So you"}
+{"key": "ui.party.joined.benefits.line_5", "enUS": "can play efficiently."}
+{"key": "ui.party.joined.summary", "enUS": "You joined the party."}
+{"key": "ui.party.member_list.line_1", "enUS": "The character name"}
+{"key": "ui.party.member_list.line_2", "enUS": "of your party."}
+{"key": "ui.party.not_in_party.line_1", "enUS": "You are not in a party."}
+{"key": "ui.party.not_in_party.line_2", "enUS": "You can make a party with"}
+{"key": "ui.party.not_in_party.line_3", "enUS": "other players."}
+{"key": "ui.party.select_inviter_instructions.line_1", "enUS": "Click the character which"}
+{"key": "ui.party.select_inviter_instructions.line_2", "enUS": "you want to join. Press"}
+{"key": "ui.party.select_inviter_instructions.line_3", "enUS": "cancel button to cancel"}
+{"key": "ui.party.select_inviter_instructions.line_4", "enUS": "joining the party."}
+{"key": "ui.party.waiting_for_response.line_1", "enUS": "join party. Please wait"}
+{"key": "ui.party.waiting_for_response.line_2", "enUS": "until he responds. Press"}
+{"key": "ui.party.waiting_for_response.line_3", "enUS": "cancel button to cancel"}
+{"key": "ui.party.waiting_for_response.line_4", "enUS": "making party."}
+{"key": "ui.party.withdraw.confirm", "enUS": "Would you like to withdraw from the party?"}
+{"key": "ui.party.withdraw_failed.instructions.line_1", "enUS": "If you fail repeatedly, you"}
+{"key": "ui.party.withdraw_failed.instructions.line_2", "enUS": "can withdraw from the party"}
+{"key": "ui.party.withdraw_failed.instructions.line_3", "enUS": "by logging out."}
+{"key": "ui.party.withdraw_failed.summary", "enUS": "Failed in withdrawing from the party."}
+{"key": "ui.party.withdrawing.line_1", "enUS": "withdrawing from the party."}
+{"key": "ui.party.withdrawing.line_2", "enUS": "Please wait a moment."}
+{"key": "ui.party.withdrawn", "enUS": "You withdrew from the party."}
+{"key": "ui.quest.canceled", "enUS": "Your quest has been cancelled."}
+{"key": "ui.quest.hunt.complete", "enUS": "You accomplished the monster conquering quest."}
+{"key": "ui.quest.hunt.in_progress", "enUS": "You are on a monster conquering quest."}
+{"key": "ui.quest.no_active_quest", "enUS": " You are not on a quest."}
+{"key": "ui.quest.observation.complete", "enUS": "You accomplished observation quest."}
+{"key": "ui.quest.observation.in_progress", "enUS": "You are on an observation quest"}
+{"key": "ui.quest.observation.objective", "enUS": "Objective: Observe the enemy"}
+{"key": "ui.sell_list.add_instructions.line_1", "enUS": "Drag the item that you want to"}
+{"key": "ui.sell_list.add_instructions.line_2", "enUS": "sell from your bag. You can sell"}
+{"key": "ui.sell_list.add_instructions.line_3", "enUS": "up to 12 items simultaneously."}
+{"key": "ui.sell_list.drop_target", "enUS": "* Drop the items to sell here! *"}
+{"key": "ui.sell_list.duplicate_item", "enUS": "That is already on the list."}
+{"key": "ui.sell_list.exhausted_item", "enUS": "You cannot sell exhausted items."}
+{"key": "ui.sell_list.item_limit", "enUS": "You cannot sell more than 12 items at the same time."}
+{"key": "ui.sell_list.remove_instructions.line_1", "enUS": "If you want to remove sel-"}
+{"key": "ui.sell_list.remove_instructions.line_2", "enUS": "ected item from the list, "}
+{"key": "ui.sell_list.remove_instructions.line_3", "enUS": "click the name of the item."}
+{"key": "ui.sell_or_repair.repair.confirm", "enUS": "Do you want to repair?"}
+{"key": "ui.sell_or_repair.repair.processing", "enUS": " Processing the item repair..."}
+{"key": "ui.sell_or_repair.sell.confirm", "enUS": "Do you want to sell?"}
+{"key": "ui.sell_or_repair.sell.processing", "enUS": " Processing the item sale.."}
+{"key": "ui.sell_or_repair.transaction_pending.line_1", "enUS": "You cannot give or sell"}
+{"key": "ui.sell_or_repair.transaction_pending.line_2", "enUS": "until this finishes. "}
+{"key": "ui.shop.bag_full", "enUS": "You cannot buy anything because your bag is full."}
+{"key": "ui.shop.damage", "enUS": "Damage"}
+{"key": "ui.shop.defence", "enUS": "Defence"}
+{"key": "ui.shop.level", "enUS": "Level"}
+{"key": "ui.shop.level_too_low", "enUS": "(Warning!) Your level is too low for this item."}
+{"key": "ui.shop.price", "enUS": "PRICE"}
+{"key": "ui.shop.quantity", "enUS": "Quantity:"}
+{"key": "ui.shop.speed", "enUS": "Speed(Min.~Max.)"}
+{"key": "ui.shop.stat_too_low", "enUS": "(Warning!) Your stat is too low for this item."}
+{"key": "ui.shop.weight", "enUS": "Weight"}
+{"key": "ui.skills.movement_prevents_use", "enUS": "You can't use a skill while you are moving."}
+{"key": "ui.skills.skill_active", "enUS": "You are already using other skill."}

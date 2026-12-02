@@ -2,6 +2,7 @@
 #include "event_list_manager.h"
 #include "game.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "net_constants.h"
 #include "player.h"
 #include <algorithm>
@@ -40,11 +41,11 @@ namespace hb::client::chat_commands
 
 			if (name.length() > max_refused_name_length)
 			{
-				event_list_manager::get().add_event(BCHECK_LOCAL_CHAT_COMMAND5, 10);
+				event_list_manager::get().add_event(hb::client::tr("chat.refuse.name_too_long"), 10);
 			}
 			else if (std::string_view(game->m_player->m_player_name).substr(0, max_refused_name_length) == name)
 			{
-				event_list_manager::get().add_event(BCHECK_LOCAL_CHAT_COMMAND2, 10);
+				event_list_manager::get().add_event(hb::client::tr("chat.refuse.self_target"), 10);
 			}
 			else
 			{
@@ -71,7 +72,7 @@ namespace hb::client::chat_commands
 
 			if (name.length() > max_refused_name_length)
 			{
-				event_list_manager::get().add_event(BCHECK_LOCAL_CHAT_COMMAND5, 10);
+				event_list_manager::get().add_event(hb::client::tr("chat.refuse.name_too_long"), 10);
 			}
 			else if (game->m_ex_id == name)
 			{

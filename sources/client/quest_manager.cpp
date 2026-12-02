@@ -7,6 +7,7 @@
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_npc_talk.h"
 #include "server_text.h"
@@ -116,7 +117,7 @@ void quest_manager::handle_quest_completed(char* data, uint32_t msg_size)
 		break;
 	}
 	audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER44, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.quest.completed"), 10);
 }
 
 void quest_manager::handle_quest_aborted(char* data, uint32_t msg_size)

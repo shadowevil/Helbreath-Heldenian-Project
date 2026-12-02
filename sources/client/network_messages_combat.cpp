@@ -14,6 +14,7 @@
 #include "dialog_box_tester_menu.h"
 #endif // TESTER_ONLY
 #include "lan_eng.h"
+#include "localization.h"
 #include <cstdio>
 #include <cmath>
 #include <format>
@@ -45,8 +46,8 @@ namespace NetworkMessageHandlers {
 		const std::string attacker_name(hb::client::read_fixed_text(pkt->attacker_name));
 		if (!attacker_name.empty())
 			event_list_manager::get().add_event(std::format(NOTIFYMSG_KILLED2, attacker_name).c_str(), 10);
-		event_list_manager::get().add_event(NOTIFYMSG_KILLED1, 10);
-		event_list_manager::get().add_event(NOTIFYMSG_KILLED3, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.restart_instruction"), 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.exit_instruction"), 10);
 	}
 
 	void HandlePKcaptured(CGame* game, char* data, uint32_t msg_size)
@@ -215,11 +216,11 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		switch (pkt->enabled) {
 		case 1:
-			if (!game->m_player->m_is_safe_attack_mode) event_list_manager::get().add_event(NOTIFY_MSG_HANDLER50, 10);
+			if (!game->m_player->m_is_safe_attack_mode) event_list_manager::get().add_event(hb::client::tr("notice.combat.safe_attack.enabled"), 10);
 			game->m_player->m_is_safe_attack_mode = true;
 			break;
 		case 0:
-			if (game->m_player->m_is_safe_attack_mode) event_list_manager::get().add_event(NOTIFY_MSG_HANDLER51, 10);
+			if (game->m_player->m_is_safe_attack_mode) event_list_manager::get().add_event(hb::client::tr("notice.combat.safe_attack.disabled"), 10);
 			game->m_player->m_is_safe_attack_mode = false;
 			break;
 		}

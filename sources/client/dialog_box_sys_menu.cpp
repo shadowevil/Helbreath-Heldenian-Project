@@ -5,6 +5,7 @@
 #include "event_list_manager.h"
 #include "global_def.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
 #include "config_manager.h"
 #include "input.h"
@@ -265,7 +266,7 @@ void DialogBox_SysMenu::build_controls()
 		else
 		{
 			m_game->on_game()->m_logout_count = -1;
-			add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+			add_event_list(hb::client::tr("notice.logout.countdown_stopped"), 10);
 			disable_this_dialog();
 		}
 	});

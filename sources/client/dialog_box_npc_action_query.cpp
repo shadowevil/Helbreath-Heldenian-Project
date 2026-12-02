@@ -9,6 +9,7 @@
 #include "item_name_formatter.h"
 #include "global_def.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string_view>
 #include <format>
 #include <string>
@@ -214,7 +215,7 @@ void DialogBox_NpcActionQuery::on_draw()
 bool DialogBox_NpcActionQuery::on_click()
 {
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true) {
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return true;
 	}
 
@@ -438,7 +439,7 @@ void DialogBox_NpcActionQuery::sell_item()
 {
 	if (player().m_item_list[m_item_index]->m_id_num == ItemId::Gold)
 	{
-		add_event_list(BITEMDROP_SELLLIST2, 10);
+		add_event_list(hb::client::tr("ui.npc_action.gold_sale_denied"), 10);
 		disable_this_dialog();
 		return;
 	}
@@ -469,7 +470,7 @@ void DialogBox_NpcActionQuery::deposit_item()
 	{
 		if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items)
 		{
-			add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
+			add_event_list(hb::client::tr("ui.bank.deposit.storage_full"), 10);
 		}
 		else
 		{
@@ -478,7 +479,7 @@ void DialogBox_NpcActionQuery::deposit_item()
 	}
 	else
 	{
-		add_event_list(DLGBOX_CLICK_NPCACTION_QUERY7, 10);
+		add_event_list(hb::client::tr("ui.npc_action.target_too_far"), 10);
 	}
 	disable_this_dialog();
 }

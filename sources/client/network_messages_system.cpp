@@ -239,7 +239,7 @@ void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)
 		game->on_game()->m_logout_count = 5;
 		game->on_game()->m_logout_count_time = GameClock::get_time_ms();
 	}
-	event_list_manager::get().add_event(NOTIFYMSG_FORCE_DISCONN1, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.logout.forced"), 10);
 }
 
 void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size)
@@ -313,7 +313,7 @@ void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 		game->m_player->m_citizen = false;
 		game->m_player->m_hunter = true;
 	}
-	event_list_manager::get().add_event(DEF_MSG_GAMEMODE_CHANGED, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.system.play_mode_changed"), 10);
 }
 
 void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
@@ -332,7 +332,7 @@ void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
 
 void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 {
-	event_list_manager::get().add_event(NOTIFYMSG_NO_RECALL, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.system.recall_restricted"), 10);
 }
 
 /// <summary>Handles a refused teleport auth: ends the pending teleport and tells the player why.</summary>
@@ -345,14 +345,14 @@ void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size)
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
 		teleport_manager::get().on_auth_rejected();
 	if (pkt->reason == teleport_reject_reason::recall_forbidden)
-		event_list_manager::get().add_event(NOTIFYMSG_NO_RECALL, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.system.recall_restricted"), 10);
 	else
-		event_list_manager::get().add_event(NOTIFYMSG_TELEPORT_UNAVAILABLE, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.unavailable"), 10);
 }
 
 void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)
 {
-	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER45, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.system.flag_placement_denied"), 10);
 }
 
 void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
@@ -362,12 +362,12 @@ void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
 
 void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size)
 {
-	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER64, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.level_up.traveler_limit"), 10);
 }
 
 void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)
 {
-	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER62, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.recall.time_expired"), 10);
 }
 
 void connection_establish_handler(CGame* game, char where)

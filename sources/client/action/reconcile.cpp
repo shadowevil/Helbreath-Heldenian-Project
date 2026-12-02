@@ -9,6 +9,7 @@
 #include "../game.h"
 #include "../game_timer.h"
 #include "../lan_eng.h"
+#include "../localization.h"
 #include "../map_data.h"
 #include "../network_message_manager.h"
 #include "../player.h"
@@ -305,7 +306,7 @@ void motion_response_handler(CGame* game, char* packet_data, std::size_t msg_siz
 				if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 				{
 					game->on_game()->m_logout_count = -1;
-					event_list_manager::get().add_event(MOTION_RESPONSE_HANDLER2, 10);
+					event_list_manager::get().add_event(hb::client::tr("notice.logout.hp_drop_canceled"), 10);
 				}
 			}
 			else

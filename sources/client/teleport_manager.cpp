@@ -9,6 +9,7 @@
 #include "packet/packet_response.h"
 #include "packet/packet_helpers.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
 #include <cstddef>
@@ -195,25 +196,25 @@ void teleport_manager::handle_charged_teleport(char* data, uint32_t msg_size)
 
 	switch (reject_reason) {
 	case 1:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.level_too_low"), 10);
 		break;
 	case 2:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.civilian_ineligible"), 10);
 		break;
 	case 3:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT3, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.traveler_ineligible"), 10);
 		break;
 	case 4:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT4, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.criminal_ineligible"), 10);
 		break;
 	case 5:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT5, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.same_town"), 10);
 		break;
 	case 6:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT6, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.insufficient_gold"), 10);
 		break;
 	default:
-		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT7, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.unavailable_placeholder"), 10);
 	}
 }
 

@@ -8,6 +8,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "log.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_bank.h"
@@ -565,12 +566,12 @@ namespace NetworkMessageHandlers {
 		case 3:
 			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM3, itemInfo7.name.c_str());
 			event_list_manager::get().add_event(txt.c_str(), 10);
-			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM4, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.item.sell.citizenship_required"), 10);
 			break;
 
 		case 4:
-			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM5, 10);
-			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM6, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.item.sell.bag_full"), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.item.sell.reduce_bag_weight"), 10);
 			break;
 		}
 		inventory_manager::get().release_reply(v1);
@@ -763,7 +764,7 @@ namespace NetworkMessageHandlers {
 	void HandleNotEnoughGold(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER67, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.shop.insufficient_gold"), 10);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNotEnoughGold>(data, msg_size);
 		if (!pkt) return;
 		if (pkt->item_index >= 0 && pkt->item_index < hb::shared::limits::MaxItems) {
@@ -773,8 +774,8 @@ namespace NetworkMessageHandlers {
 
 	void HandleCannotCarryMoreItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER65, 10);
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER66, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.inventory_limit"), 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.item.bag_full"), 10);
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 
@@ -865,7 +866,7 @@ namespace NetworkMessageHandlers {
 		game->on_game()->m_gizon_item_upgrade_left = pkt->left;
 		switch (pkt->reason) {
 		case 1:
-			event_list_manager::get().add_event(NOTIFY_MSG_HANDLER_GIZONITEMUPGRADELEFT1, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.item_upgrade.available"), 10);
 			break;
 		}
 	}

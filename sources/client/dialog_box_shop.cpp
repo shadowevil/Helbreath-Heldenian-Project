@@ -12,6 +12,7 @@
 #include "item_sprite_metadata.h"
 #include "input.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <algorithm>
 #include <string_view>
 #include <format>
@@ -175,8 +176,8 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
 
     put_aligned_string(sX + 25, sX + 240, sY + 50, itemInfo2.name, hb::client::dialog_text::role::value);
 
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 78 + 30 - 10, DRAW_DIALOGBOX_SHOP3, field_style());
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 93 + 30 - 10, DRAW_DIALOGBOX_SHOP6, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 78 + 30 - 10, hb::client::tr("ui.shop.price"), field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 93 + 30 - 10, hb::client::tr("ui.shop.weight"), field_style());
 
     int cost = calculate_discounted_price(item_index);
     auto shopPrice = std::format(DRAW_DIALOGBOX_SHOP7, cost);
@@ -242,8 +243,8 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 {
     int temp;
 
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP9, field_style());
-    hb::shared::text::draw_text(GameFont::Default, sX + speed_name_x, sY + 160, DRAW_DIALOGBOX_SHOP10, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, hb::client::tr("ui.shop.damage"), field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + speed_name_x, sY + 160, hb::client::tr("ui.shop.speed"), field_style());
 
     auto range = shop_manager::get().get_item_list()[item_index]->get_damage_range();
     auto damage_str = std::format(": {}-{}", range.min, range.max);
@@ -263,7 +264,7 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 
 void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool& flag_red_shown)
 {
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, hb::client::tr("ui.shop.defence"), field_style());
     const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
     put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
 
@@ -276,7 +277,7 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
 
 void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& flag_stat_low, bool& flag_red_shown)
 {
-    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, hb::client::tr("ui.shop.defence"), field_style());
     const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
     put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
     flag_stat_low = false;
@@ -354,7 +355,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         flag_red_shown = true;
     }
     else if (flag_stat_low == true) {
-        put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP21, hb::client::dialog_text::role::warning);
+        put_wrapped_string(sX + 25, sX + 240, sY + 258, hb::client::tr("ui.shop.stat_too_low"), hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
     else if ((shop_manager::get().get_item_list()[item_index]->m_gender_requirement == 1)
@@ -373,16 +374,16 @@ void DialogBox_Shop::draw_level_requirement(short sX, short sY, int item_index, 
 {
     if (shop_manager::get().get_item_list()[item_index]->m_level_requirement != 0) {
         if (player().m_level >= shop_manager::get().get_item_list()[item_index]->m_level_requirement) {
-            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, DRAW_DIALOGBOX_SHOP24, field_style());
+            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, hb::client::tr("ui.shop.level"), field_style());
             auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
             put_string(sX + value_x, sY + 190, lvlReq, hb::client::dialog_text::role::label);
         }
         else {
-            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, DRAW_DIALOGBOX_SHOP24, field_style());
+            hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, hb::client::tr("ui.shop.level"), field_style());
             auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
             put_string(sX + value_x, sY + 190, lvlReq, hb::client::dialog_text::role::warning);
             if (flag_red_shown == false) {
-                put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP26, hb::client::dialog_text::role::warning);
+                put_wrapped_string(sX + 25, sX + 240, sY + 258, hb::client::tr("ui.shop.level_too_low"), hb::client::dialog_text::role::warning);
                 flag_red_shown = true;
             }
         }
@@ -417,7 +418,7 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
         kit.piece("btn_sq_plus", sX + x + offset_x, sY + 219 + offset_y);
     }
 
-    hb::shared::text::draw_text(GameFont::Default, sX + 80, sY + 227, DRAW_DIALOGBOX_SHOP27, field_style());
+    hb::shared::text::draw_text(GameFont::Default, sX + 80, sY + 227, hb::client::tr("ui.shop.quantity"), field_style());
 
     if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::SaleMenu && z != 0) {
         m_quantity = m_quantity + z / 60;
@@ -464,7 +465,7 @@ bool DialogBox_Shop::on_click_item_list(short sX, short sY)
     for (int i = 0; i < 13; i++)
         if ((mouse_x >= sX + 20) && (mouse_x <= sX + 220) && (mouse_y >= sY + i * 18 + 65) && (mouse_y <= sY + i * 18 + 79)) {
             if (free_slots() <= 0) {
-                event_list_manager::get().add_event(DLGBOX_CLICK_SHOP1, 10);//"You cannot buy anything because your bag is full."
+                event_list_manager::get().add_event(hb::client::tr("ui.shop.bag_full"), 10);//"You cannot buy anything because your bag is full."
                 return true;
             }
 
@@ -530,7 +531,7 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
 
     if (mouse_in(btn_buy)) {
         if (free_slots() < m_quantity) {
-            event_list_manager::get().add_event(DLGBOX_CLICK_SHOP1, 10);//"ou cannot buy anything because your bag is full."
+            event_list_manager::get().add_event(hb::client::tr("ui.shop.bag_full"), 10);//"ou cannot buy anything because your bag is full."
         }
         else {
             CItem* shop_item = shop_manager::get().get_item_list()[m_mode - 1].get();

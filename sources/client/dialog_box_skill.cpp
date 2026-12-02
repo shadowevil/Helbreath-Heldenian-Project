@@ -7,6 +7,7 @@
 #include "input.h"
 #include "misc.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <algorithm>
 #include <format>
 #include <string>
@@ -126,12 +127,12 @@ bool DialogBox_Skill::on_click()
 					{
 						if (m_game->on_game()->m_skill_using_status == true)
 						{
-							add_event_list(DLGBOX_CLICK_SKILL1, 10); // "You are already using other skill."
+							add_event_list(hb::client::tr("ui.skills.skill_active"), 10); // "You are already using other skill."
 							return true;
 						}
 						if ((player().m_Controller.is_command_available() == false) || (player().m_hp <= 0))
 						{
-							add_event_list(DLGBOX_CLICK_SKILL2, 10); // "You can't use a skill while you are moving."
+							add_event_list(hb::client::tr("ui.skills.movement_prevents_use"), 10); // "You can't use a skill while you are moving."
 							return true;
 						}
 						if (m_game->on_game()->m_is_get_pointing_mode == true)

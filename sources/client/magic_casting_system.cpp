@@ -15,6 +15,7 @@
 #include "packet/shared_packets.h"
 
 #include "lan_eng.h"
+#include "localization.h"
 #include "screen_on_game.h"
 #include <cstdint>
 #include <format>
@@ -103,7 +104,7 @@ void magic_casting_system::begin_cast(int magic_no)
 	int player_int = m_game->m_player->m_int + m_game->m_player->m_angelic_int;
 	if (int_req > player_int)
 	{
-		event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC3, 10);
+		event_list_manager::get().add_event(hb::client::tr("ui.magic.insufficient_intelligence"), 10);
 		return;
 	}
 
@@ -112,12 +113,12 @@ void magic_casting_system::begin_cast(int magic_no)
 	if (get_mana_cost(magic_no) > m_game->m_player->m_mp) return;
 	if (inventory_manager::get().is_item_on_hand() == true)
 	{
-		event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.magic.hands_occupied"), 10);
 		return;
 	}
 	if (m_game->on_game()->m_skill_using_status == true)
 	{
-		event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.magic.skill_active"), 10);
 		return;
 	}
 	if (!m_game->m_player->m_playerAppearance.is_walking)
@@ -149,7 +150,7 @@ namespace hb::client
 		{
 			if (game->m_recent_short_cut == -1)
 			{
-				event_list_manager::get().add_event(MSG_SHORTCUT1, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic.hotkey_unassigned"), 10);
 				G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
@@ -192,7 +193,7 @@ namespace hb::client
 		{
 			if (game->m_short_cut[num] == -1)
 			{
-				event_list_manager::get().add_event(MSG_SHORTCUT1, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.magic.hotkey_unassigned"), 10);
 				G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]

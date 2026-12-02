@@ -8,6 +8,7 @@
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "asio_socket.h"
 #include "text_lib_ext.h"
@@ -94,7 +95,7 @@ void Overlay_QueryDeleteCharacter::on_render()
     int dlgX, dlgY;
     draw_centered_notice_frame(dlgX, dlgY, "Delete Character", 42);
 
-    put_string(dlgX + 53, dlgY + 70, UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER1, GameColors::UIBlack);
+    put_string(dlgX + 53, dlgY + 70, hb::client::tr("ui.delete_character.character_name"), GameColors::UIBlack);
     put_string(dlgX + 173, dlgY + 74, "__________", GameColors::UIBlack);
 
     if (m_game->m_enter_game_type > 0 && m_game->m_char_list[m_game->m_enter_game_type - 1] != nullptr)
@@ -102,7 +103,7 @@ void Overlay_QueryDeleteCharacter::on_render()
         put_string(dlgX + 173, dlgY + 70, m_game->m_char_list[m_game->m_enter_game_type - 1]->m_name.c_str(), GameColors::UILabel);
     }
 
-    put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 95, UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER2);
+    put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 95, hb::client::tr("ui.delete_character.confirm"));
 
     m_controls.render();
 

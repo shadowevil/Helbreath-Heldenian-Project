@@ -3,6 +3,7 @@
 #include "network_message_manager.h"
 #include "teleport_manager.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
 #include "config_manager.h"
@@ -68,7 +69,7 @@ void DialogBox_Commander::draw_main(short sX, short sY)
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100, sY + 340, 2);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150, sY + 340, 30);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-	put_crusade_status(sX, sY, 37, DRAW_DIALOGBOX_COMMANDER1);
+	put_crusade_status(sX, sY, 37, hb::client::tr("ui.crusade.commander.middleland_structures"));
 
 	if (mouse_in(btn_set_tp))
 	{
@@ -99,7 +100,7 @@ void DialogBox_Commander::draw_set_tp(short sX, short sY)
 	const short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER7);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.commander.teleport.select_location"));
 
 	if (mouse_in(btn_back))
 	{
@@ -123,7 +124,7 @@ void DialogBox_Commander::draw_use_tp(short sX, short sY)
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 340, 1);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER10);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.commander.teleport.confirm"));
 
 	if (mouse_in(btn_use_tp))
 	{
@@ -146,7 +147,7 @@ void DialogBox_Commander::draw_summon(short sX, short sY)
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
 
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER14);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.commander.recall.title"));
 
 	auto pointsBuf = std::format("{} {}", DRAW_DIALOGBOX_COMMANDER15, player().m_construction_point);
 	put_aligned_string(sX, sX + 323, sY + 190, pointsBuf.c_str(), GameColors::UIBlack);
@@ -200,11 +201,11 @@ void DialogBox_Commander::draw_summon_hover_aresden(short sX, short sY)
 	}
 	else if (mouse_in(link_faction_1))
 	{
-		draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER24);
+		draw_mouse_hint(hb::client::tr("ui.crusade.commander.unit.guard.follow_hint"));
 	}
 	else if (mouse_in(link_faction_2))
 	{
-		draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER25);
+		draw_mouse_hint(hb::client::tr("ui.crusade.commander.unit.hold.protect_hint"));
 	}
 	else if (mouse_in(btn_back))
 	{
@@ -236,11 +237,11 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 	}
 	else if (mouse_in(link_faction_1))
 	{
-		draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER36);
+		draw_mouse_hint(hb::client::tr("ui.crusade.commander.recall.guard.follow_hint"));
 	}
 	else if (mouse_in(link_faction_2))
 	{
-		draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER37);
+		draw_mouse_hint(hb::client::tr("ui.crusade.commander.recall.hold.protect_hint"));
 	}
 	else if (mouse_in(btn_back))
 	{
@@ -254,18 +255,18 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 
 void DialogBox_Commander::draw_summon_text(short sX, short sY)
 {
-	put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_COMMANDER40, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_COMMANDER41, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_COMMANDER42, GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 80, hb::client::tr("ui.crusade.commander.recall.select_unit_and_mode"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 95, hb::client::tr("ui.crusade.commander.recall.unit_help.line_1"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 110, hb::client::tr("ui.crusade.commander.recall.unit_help.line_2"), GameColors::UIBlack);
 
 	switch (m_selected_faction) {
 	case 0:
-		put_aligned_string(sX, sX + 323, sY + 140, DRAW_DIALOGBOX_COMMANDER43, GameColors::UIWhite);
-		put_aligned_string(sX, sX + 323, sY + 160, DRAW_DIALOGBOX_COMMANDER44, GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + 323, sY + 140, hb::client::tr("ui.crusade.commander.unit.guard.label"), GameColors::UIWhite);
+		put_aligned_string(sX, sX + 323, sY + 160, hb::client::tr("ui.crusade.commander.unit.hold.label"), GameColors::UIMagicBlue);
 		break;
 	case 1:
-		put_aligned_string(sX, sX + 323, sY + 140, DRAW_DIALOGBOX_COMMANDER43, GameColors::UIMagicBlue);
-		put_aligned_string(sX, sX + 323, sY + 160, DRAW_DIALOGBOX_COMMANDER44, GameColors::UIWhite);
+		put_aligned_string(sX, sX + 323, sY + 140, hb::client::tr("ui.crusade.commander.unit.guard.label"), GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + 323, sY + 160, hb::client::tr("ui.crusade.commander.unit.hold.label"), GameColors::UIWhite);
 		break;
 	}
 }
@@ -276,7 +277,7 @@ void DialogBox_Commander::draw_set_construct(short sX, short sY)
 	const short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 	m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER47);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.commander.construction.select_location"));
 
 	if (mouse_in(btn_back))
 	{

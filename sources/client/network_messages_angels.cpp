@@ -3,6 +3,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <cstdio>
 #include <cstring>
 
@@ -15,13 +16,13 @@ namespace NetworkMessageHandlers {
 		v1 = pkt->reason;
 		switch (v1) {
 		case 1:
-			event_list_manager::get().add_event(DEF_MSG_NOTIFY_ANGEL_FAILED, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.tutelary_angel.acquisition_failed"), 10);
 			break;
 		case 2:
-			event_list_manager::get().add_event(DEF_MSG_NOTIFY_ANGEL_MAJESTIC, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.tutelary_angel.insufficient_majesty_points"), 10);
 			break;
 		case 3:
-			event_list_manager::get().add_event(DEF_MSG_NOTIFY_ANGEL_LOW_LVL, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.tutelary_angel.majesty_required"), 10);
 			break;
 		}
 	}

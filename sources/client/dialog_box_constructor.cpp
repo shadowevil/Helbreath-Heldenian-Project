@@ -5,6 +5,7 @@
 #include "teleport_manager.h"
 #include "map_names.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
 #include "config_manager.h"
@@ -68,7 +69,7 @@ void DialogBox_Constructor::draw_main(short sX, short sY)
 		locationBuf = std::format(DRAW_DIALOGBOX_CONSTRUCTOR1, hb::client::map_names::get_official_map(m_game, m_game->m_construct_map_name).name, player().m_construct_loc_x, player().m_construct_loc_y);
 		put_crusade_status(sX, sY, 40, locationBuf);
 	}
-	else put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR2);
+	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.building.unavailable"));
 
 	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
@@ -77,22 +78,22 @@ void DialogBox_Constructor::draw_main(short sX, short sY)
 	draw_button(btn_help_main, sX + 244, sY + 340, 18, 4);
 
 	if (mouse_in(btn_construct))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR3);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.choose_action"));
 	else if (mouse_in(btn_set_tp))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR4);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.teleport.commander_selects"));
 	else if (mouse_in(btn_help_main))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR5);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.duty_help"));
 }
 
 void DialogBox_Constructor::draw_select_building(short sX, short sY)
 {
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR6);
-	put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_CONSTRUCTOR7, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_CONSTRUCTOR8, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_CONSTRUCTOR9, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 125, DRAW_DIALOGBOX_CONSTRUCTOR10, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 140, DRAW_DIALOGBOX_CONSTRUCTOR11, GameColors::UIBlack);
-	put_aligned_string(sX, sX + 323, sY + 155, DRAW_DIALOGBOX_CONSTRUCTOR12, GameColors::UIBlack);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.building.selection_title"));
+	put_aligned_string(sX, sX + 323, sY + 80, hb::client::tr("ui.crusade.constructor.building.location_selected"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 95, hb::client::tr("ui.crusade.constructor.building.instructions.line_1"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 110, hb::client::tr("ui.crusade.constructor.building.instructions.line_2"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 125, hb::client::tr("ui.crusade.constructor.building.instructions.line_3"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 140, hb::client::tr("ui.crusade.constructor.building.instructions.line_4"), GameColors::UIBlack);
+	put_aligned_string(sX, sX + 323, sY + 155, hb::client::tr("ui.crusade.constructor.building.instructions.line_5"), GameColors::UIBlack);
 
 	draw_button(btn_building_1, sX + 20, sY + 220, 27, 33);
 	draw_button(btn_building_2, sX + 70, sY + 220, 28, 34);
@@ -102,22 +103,22 @@ void DialogBox_Constructor::draw_select_building(short sX, short sY)
 	draw_button(btn_help_build, sX + 244, sY + 322, 18, 4);
 
 	if (mouse_in(btn_building_1))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR13);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.mana_collector"));
 	else if (mouse_in(btn_building_2))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR14);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.detector"));
 	else if (mouse_in(btn_building_3))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR15);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.arrow_guard_tower"));
 	else if (mouse_in(btn_building_4))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR16);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.cannon_guard_tower"));
 	else if (mouse_in(btn_back_build))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR17);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.back_to_menu"));
 	else if (mouse_in(btn_help_build))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR18);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.building.help"));
 }
 
 void DialogBox_Constructor::draw_teleport(short sX, short sY)
 {
-	put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR19);
+	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.teleport.choose_commander_location"));
 	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
 	draw_button(btn_set_tp, sX + 70, sY + 340, 15, 1);
@@ -125,11 +126,11 @@ void DialogBox_Constructor::draw_teleport(short sX, short sY)
 	draw_button(btn_help_main, sX + 244, sY + 340, 18, 4);
 
 	if (mouse_in(btn_set_tp))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR20);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.teleport.confirm"));
 	else if (mouse_in(btn_back_tp))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR21);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.teleport.back_to_building"));
 	else if (mouse_in(btn_help_main))
-		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR22);
+		draw_mouse_hint(hb::client::tr("ui.crusade.constructor.teleport.help"));
 }
 
 void DialogBox_Constructor::draw_map(short sX, short sY)

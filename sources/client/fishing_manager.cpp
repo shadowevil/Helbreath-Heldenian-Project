@@ -5,6 +5,7 @@
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_fishing.h"
 #include "audio_manager.h"
@@ -36,7 +37,7 @@ void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 
 	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name);
 
-	event_list_manager::get().add_event(NOTIFYMSG_EVENTFISHMODE1, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.fishing.started"), 10);
 }
 
 void fishing_manager::handle_fish_canceled(char* data, uint32_t msg_size)
@@ -46,15 +47,15 @@ void fishing_manager::handle_fish_canceled(char* data, uint32_t msg_size)
 	if (!pkt) return;
 	switch (pkt->reason) {
 	case 0:
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER52, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.fishing.interrupted"), 10);
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Fishing);
 		break;
 	case 1:
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER53, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.fishing.caught_by_other_player"), 10);
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Fishing);
 		break;
 	case 2:
-		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER54, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.fishing.fish_escaped"), 10);
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Fishing);
 		break;
 	}
@@ -63,7 +64,7 @@ void fishing_manager::handle_fish_canceled(char* data, uint32_t msg_size)
 void fishing_manager::handle_fish_success(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
-	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER55, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.fishing.succeeded"), 10);
 	audio_manager::get().play_game_sound(sound_type::effect, 23, 5);
 	audio_manager::get().play_game_sound(sound_type::effect, 17, 5);
 	switch (m_game->m_player->m_player_type) {
@@ -83,6 +84,6 @@ void fishing_manager::handle_fish_success(char* data, uint32_t msg_size)
 void fishing_manager::handle_fish_fail(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
-	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER56, 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.fishing.failed"), 10);
 	audio_manager::get().play_game_sound(sound_type::effect, 24, 5);
 }

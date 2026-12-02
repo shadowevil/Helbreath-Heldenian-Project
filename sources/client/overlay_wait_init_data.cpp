@@ -5,6 +5,7 @@
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
@@ -57,12 +58,12 @@ void Overlay_WaitInitData::on_render()
 
         if (elapsed > 7000)
         {
-            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 95, UPDATE_SCREEN_ON_WAIT_INIT_DATA1);
-            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 110, UPDATE_SCREEN_ON_WAIT_INIT_DATA2);
+            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 95, hb::client::tr("ui.connect.wait_init.escape_instructions.line_1"));
+            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 110, hb::client::tr("ui.connect.wait_init.escape_instructions.line_2"));
         }
         else
         {
-            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 100, UPDATE_SCREEN_ON_WAIT_INIT_DATA3);
+            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 100, hb::client::tr("ui.connect.wait_init.connection_pending"));
         }
 
         draw_version();

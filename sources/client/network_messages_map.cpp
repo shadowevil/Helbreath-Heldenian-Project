@@ -7,6 +7,7 @@
 #include "packet/packet_entity.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_map.h"
 #include "screen_on_game.h"
@@ -105,7 +106,7 @@ namespace NetworkMessageHandlers {
 		if (DialogBox_Map::kit_has_map(game->m_map_name))
 			dialogs.enable_dialog_box(DialogBoxId::Map, 0, w1, 0);
 		if (!dialogs.is_enabled(DialogBoxId::Map))
-			event_list_manager::get().add_event(NOTIFYMSG_SHOW_MAP1, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.map.unavailable"), 10);
 	}
 
 	bool map_data_fits(const char* data, std::size_t size)
