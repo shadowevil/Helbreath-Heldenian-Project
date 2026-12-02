@@ -28,6 +28,8 @@
 #include "char_info.h"
 #include "audio_manager.h"
 #include "sprite_factory.h"
+#include "sprite_builder.h"
+#include "effect_sprites.h"
 #include "log.h"
 #include <algorithm>
 #include <cmath>
@@ -38,17 +40,12 @@
 using namespace hb::shared::net;
 using namespace hb::shared::action;
 
-// interface/front_end/character_select.png (HH-0108), measured alpha bounds: the 1920x1080 backdrop sits 2 px
-// into the sheet; the cards are 229x402, normal above selected, in the strip to its right
+// The 1920x1080 backdrop composed from screens.json "character_select" (HH-0108, HH-0612); the cards are 229x402,
+// user_interface/screens/character_card.png and character_card_selected.png
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
-constexpr float backdrop_src_x = 2.0f;
-constexpr float backdrop_src_y = 2.0f;
 constexpr float card_w = 229.0f;
 constexpr float card_h = 402.0f;
-constexpr float card_src_x = 1932.0f;
-constexpr float card_normal_src_y = 2.0f;
-constexpr float card_selected_src_y = 414.0f;
 
 // The four cards in a row with 20 art px gaps, centred on the roped frame (x 960), just under the title plank
 // (its bottom at art y 86; the rope's top at 45)
@@ -139,10 +136,9 @@ void Screen_SelectCharacter::on_initialize()
     m_controls.set_focus_nav_horizontal(true);
     m_controls.set_enter_advances_focus(false);
 
-    const std::string art_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/character_select.png";
-    m_art.reset(m_game->m_Renderer->create_texture_from_file(art_path.c_str()));
-    if (!m_art)
-        hb::logger::error("Character select art not loaded: {}", art_path);
+    m_screen.load(*m_game->m_Renderer, "character_select");
+    m_card = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/character_card.png");
+    m_card_selected = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/character_card_selected.png");
 
     // 4 character slot buttons (in focus order); every control is placed by update_layout
     for (int i = 0; i < 4; ++i)
@@ -171,10 +167,10 @@ void Screen_SelectCharacter::on_initialize()
         });
 
         btn->set_render_handler([this, i](const cc::control& c) {
-            if (!m_art)
+            hb::shared::render::ITexture* card = c.is_focused() ? m_card_selected.get() : m_card.get();
+            if (!card)
                 return;
-            const float src_y = c.is_focused() ? card_selected_src_y : card_normal_src_y;
-            m_game->m_Renderer->draw_texture_region(m_art.get(), card_src_x, src_y, card_w, card_h,
+            m_game->m_Renderer->draw_texture_region(card, 0.0f, 0.0f, card_w, card_h,
                 slot_x(i, 0.0f), slot_y(0.0f), card_w * m_fit.scale, card_h * m_fit.scale);
         });
     }
@@ -226,7 +222,9 @@ void Screen_SelectCharacter::on_initialize()
 
 void Screen_SelectCharacter::on_uninitialize()
 {
-	m_art.reset();
+	m_screen.release();
+	m_card.reset();
+	m_card_selected.reset();
 }
 
 float Screen_SelectCharacter::slot_x(int slot, float card_px) const
@@ -465,7 +463,8 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
 void Screen_SelectCharacter::on_render()
 {
     // Background (m_fit is from this frame's on_update, or on_initialize on the first frame)
-    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit, backdrop_src_x, backdrop_src_y);
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_screen.picture(), m_fit);
+    m_screen.draw_titles(*m_game->m_Renderer, m_fit);
 
     m_controls.render();
 
@@ -550,7 +549,7 @@ void Screen_SelectCharacter::render_character_previews()
                 {
                     const int feet_x = px(slot_x(i, card_feet_x));
                     const int feet_y = px(slot_y(card_feet_y));
-                    m_game->m_effect_sprites[0]->draw(feet_x, feet_y, 1, hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
+                    m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(feet_x, feet_y, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
                     hb::client::draw_object_on_move_for_menu(m_game, 0, 0, feet_x, feet_y, false, time);
                     card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name);
                     card_text(i, card_value_x, card_level_cy, std::format("{}", m_game->m_char_list[i]->m_level));

@@ -1,4 +1,4 @@
-﻿// build_item.h: one manufacture recipe, as read from contents/bitemcfg.txt (generated from builditem_configs)
+﻿// build_item.h: one manufacture recipe, as the server's Recipes config set sends it (builditem_configs)
 
 #pragma once
 #include <cstdint>

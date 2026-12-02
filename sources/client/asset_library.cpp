@@ -3,11 +3,13 @@
 #include "game_fonts.h"
 #include "hba/archive.h"
 #include "json.hpp"
+#include "log.h"
 #include "text_renderer.h"
 
 #include <array>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 namespace hb::client
 {
@@ -20,7 +22,7 @@ asset_library& asset_library::get()
 
 asset_library::~asset_library() = default;
 
-/// <summary>Entries the client cannot run without: its animation, item sprite and sound tables and every font it loads.</summary>
+/// <summary>Entries the client cannot run without: its animation, item sprite and sound tables, its text and every font it loads.</summary>
 /// <remarks>Checked at open so a damaged archive stops the client with a message naming the entry. screen_login's face is a
 /// file-local constant, so it is repeated here; panel_kit's text recipes use only the bundled and serif regular faces.</remarks>
 static std::vector<std::string_view> required_entries()
@@ -29,6 +31,7 @@ static std::vector<std::string_view> required_entries()
 		"general/config/animations.json",
 		"general/config/item_sprite_metadata.json",
 		"general/config/sounds.json",
+		"general/localization/client.jsonl",
 		hb::shared::text::bundled_font_path,
 		hb::shared::text::bundled_bold_font_path,
 		hb::shared::text::serif_font_path,
@@ -127,6 +130,53 @@ std::shared_ptr<const std::vector<std::uint8_t>> asset_library::read_shared(std:
 	auto bytes = std::make_shared<const std::vector<std::uint8_t>>(read(path));
 	m_shared.emplace(std::string(path), bytes);
 	return bytes;
+}
+
+const hb::hba::archive* asset_library::pack_of(std::string_view path) const
+{
+	const auto pack = m_packs.find(path.substr(0, path.find('/')));
+	return pack == m_packs.end() ? nullptr : pack->second.get();
+}
+
+const hb::hba::spritesheet_meta* asset_library::sheet_meta(std::string_view path) const
+{
+	const hb::hba::archive* pack = pack_of(path);
+	const hb::hba::entry* entry = pack ? pack->find(path) : nullptr;
+	return entry ? std::get_if<hb::hba::spritesheet_meta>(&entry->meta) : nullptr;
+}
+
+std::optional<sheet_info> asset_library::sheet(std::string_view path) const
+{
+	const hb::hba::spritesheet_meta* meta = sheet_meta(path);
+	if (!meta)
+	{
+		return std::nullopt;
+	}
+	sheet_info info{meta->sheet_w, meta->sheet_h, meta->logical_w, meta->logical_h, {}};
+	info.frames.reserve(meta->frames.size());
+	for (const hb::hba::frame& f : meta->frames)
+	{
+		info.frames.push_back({f.x, f.y, f.w, f.h, f.pivot_x, f.pivot_y});
+	}
+	return info;
+}
+
+hb::shared::render::image_pixels asset_library::sheet_pixels(std::string_view path) const
+{
+	const hb::hba::spritesheet_meta* meta = sheet_meta(path);
+	if (!meta)
+	{
+		return {};
+	}
+	try
+	{
+		return {meta->sheet_w, meta->sheet_h, pack_of(path)->materialize(path)};
+	}
+	catch (const std::exception& e)
+	{
+		hb::logger::warn("sprite sheet unreadable: {}: {}", path, e.what());
+		return {};
+	}
 }
 
 }

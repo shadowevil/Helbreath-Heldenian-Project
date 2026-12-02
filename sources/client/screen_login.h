@@ -7,6 +7,7 @@
 #include "bake_debounce.h"
 #include "ccontrols.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "small_caps_label.h"
 #include "texture.h"
 #include <array>
@@ -57,7 +58,8 @@ private:
     };
 
     cc::control_collection m_controls;
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/login_screen.png
+    hb::client::composed_screen m_screen;                    // screens.json "login_screen"
+    std::unique_ptr<hb::shared::render::ITexture> m_plate;   // user_interface/screens/login_panel.png
     hb::shared::render::art_fit m_fit;
     std::array<hb::client::small_caps_label, 5> m_labels;   // title, account, password, connect, cancel
     float m_plate_alpha = 0.0f;   // this frame's plate fade; the textbox text follows it

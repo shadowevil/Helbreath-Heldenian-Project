@@ -548,6 +548,15 @@ bool boot_load_item_and_build_configs(CGame& game, hb::server::db::content_sourc
 	}
 	hb::server::config_distribution::build_multiplier_lookup(game);
 
+	// The server's text, sent to clients as the Localization config set; a missing key shows as the key
+	if (!load_localization(configDb, game.m_localization)) {
+		hb::logger::error("Cannot start server: the localization table cannot be read from world.db");
+		return false;
+	}
+	if (game.m_localization.empty()) {
+		hb::logger::warn("No localization entries found in world.db");
+	}
+
 	game.m_is_build_item_available = false;
 	if (has_game_config_rows(configDb, "builditem_configs")) {
 		game.m_is_build_item_available = load_build_item_configs(configDb, &game);

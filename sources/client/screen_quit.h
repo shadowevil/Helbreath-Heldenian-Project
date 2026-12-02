@@ -2,15 +2,16 @@
 // Exit confirmation screen with 10-second auto-quit.
 // Input is ignored for first 3 seconds to prevent accidental exit.
 //
-// The art is the HD exit sheet (HH-0103): interface/front_end/exit_screen.png, a 1920x1080 backdrop fitted
-// to the window's height like the other front-end screens', and exit_panel.png, the empty message panel.
-// The message is drawn in code.
+// The art (HH-0103): the 1920x1080 backdrop composed from screens.json "exit_screen" (HH-0612), fitted to the
+// window's height like the other front-end screens', and user_interface/screens/exit_panel.png, the empty message
+// panel. The message is drawn in code.
 
 #pragma once
 
 #include "game_screen.h"
 #include "bake_debounce.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "texture.h"
 #include <array>
 #include <memory>
@@ -25,7 +26,7 @@ public:
 	hb::shared::render::art_fit draw(CGame* game);
 
 private:
-	std::unique_ptr<hb::shared::render::ITexture> m_art;
+	hb::client::composed_screen m_screen;
 };
 
 class Screen_Quit : public IGameScreen
@@ -58,7 +59,7 @@ private:
 
     uint32_t m_dwStartTime = 0;
 	exit_backdrop m_backdrop;
-	std::unique_ptr<hb::shared::render::ITexture> m_panel;   // interface/front_end/exit_panel.png
+	std::unique_ptr<hb::shared::render::ITexture> m_panel;   // user_interface/screens/exit_panel.png
 	hb::shared::render::art_fit m_fit;
 	std::array<message_line, 4> m_lines;
 	float m_baked_scale = 0.0f;   // window px per art px the message was baked for; 0 = not yet

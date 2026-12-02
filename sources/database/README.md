@@ -26,7 +26,7 @@ sources/database/
 - **Sidecar format** (`<table>.data.sql`): one `INSERT INTO "<t>" (<columns>) VALUES (...);` per line, sorted
   by primary key (rowid if none), columns in table order, blobs as `X'hex'`, floats via `repr()`, newlines
   inside text rebuilt with `char()`. An empty table has an empty sidecar. Other readers rely on this shape
-  (`tools/parchment_map`, `sources/build_tools/gen_client_recipes.py`).
+  (`tools/parchment_map`).
 - **Bytes are stored verbatim**, UTF-8; some rows hold non-ASCII text on purpose. `.gitattributes` marks
   `sources/database/**/*.sql` as `-text`, so git never rewrites them. Never normalise their line endings.
 

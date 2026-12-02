@@ -5,12 +5,14 @@
 
 #include "sprite.h"
 #include "sprite_types.h"
+#include "sfml_sheet_cache.h"
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/Graphics/Texture.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Vertex.hpp>
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -25,8 +27,11 @@ public:
     // frames are in image pixels; art_scale > 1 marks a high-resolution sheet (image pixels per logical
     // pixel): frame rects and pivots are reported divided by it, and frames draw at that logical size
     // with smooth, mipmapped sampling.
+    // With sheets set, image_path is a spritesheet entry read through that cache, and the texture is shared
+    // with every other sprite of the entry (the cache must outlive the sprite, as the factory does).
     SFMLSprite(SFMLRenderer* renderer, const std::vector<hb::shared::sprite::SpriteRect>& frames,
-               const std::string& image_path, bool alphaEffect = true, int art_scale = 1);
+               const std::string& image_path, bool alphaEffect = true, int art_scale = 1,
+               hb::shared::sprite::sfml_sheet_cache* sheets = nullptr);
 
     virtual ~SFMLSprite();
 
@@ -53,7 +58,7 @@ public:
     bool CheckCollision(int spriteX, int spriteY, int frame, int pointX, int pointY) override;
 
     /// <summary>Resource management — Unload() releases GPU texture and collision image but keeps frame metadata and image
-    /// path for lazy reload on next draw.</summary>
+    /// path for lazy reload on next draw. A shared sheet is freed when the last of its loaded sprites unloads.</summary>
     /// <tags>texture unloading, gpu memory, lazy load</tags>
     void Preload() override;
     void Unload() override;
@@ -66,7 +71,9 @@ public:
     // SFML-Specific Methods
     //------------------------------------------------------------------
 
-    const sf::Texture& GetTexture() const { return m_texture; }
+    /// <summary>The texture, loaded on first use; nullptr when there is nothing to draw (no image, a failed load).</summary>
+    /// <tags>tile batch, texture, lazy load</tags>
+    const sf::Texture* loaded_texture();
 
     // Tile batch (SFMLRenderer::draw_tile): writes tile_vertex_count vertices (two triangles, logical units, texture
     // coordinates in image pixels) for frame at (x, y), pivot applied, in the colour a plain draw() gets (white, or
@@ -79,8 +86,8 @@ public:
     /// get_resident_gpu_bytes / get_resident_cpu_bytes).</summary>
     /// <tags>vram, memory stats, debug overlay</tags>
     /// <remarks>Process-wide totals rather than the renderer's, so a sprite outliving the renderer never reaches it.</remarks>
-    static uint64_t resident_gpu_bytes() { return s_resident_gpu_bytes; }
-    static uint64_t resident_cpu_bytes() { return s_resident_cpu_bytes; }
+    static uint64_t resident_gpu_bytes() { return hb::shared::sprite::sfml_sheet::resident_gpu_bytes(); }
+    static uint64_t resident_cpu_bytes() { return hb::shared::sprite::sfml_sheet::resident_cpu_bytes(); }
 
     void set_ambient_light_level(char level);
     char get_ambient_light_level() const { return m_ambient_light_level; }
@@ -91,8 +98,8 @@ private:
     // Internal Methods
     //------------------------------------------------------------------
 
-    /// <summary>Read the image file and create the texture and collision image; called lazily on first use and again after
-    /// Unload().</summary>
+    /// <summary>Read the image file (or acquire the shared sheet) for the texture and collision image; called lazily on first
+    /// use and again after Unload().</summary>
     /// <tags>lazy load, texture upload, hit mask</tags>
     bool load_texture();
 
@@ -117,8 +124,9 @@ private:
 
     SFMLRenderer* m_renderer;
 
-    // Image file (for lazy loading); empty for an empty sprite
+    // Image file, or spritesheet entry when m_sheets is set (for lazy loading); empty for an empty sprite
     std::string m_image_path;
+    hb::shared::sprite::sfml_sheet_cache* m_sheets;
 
     // Frame data from the asset manifest, in logical pixels (what GetFrameRect reports). With art_scale > 1
     // only width, height and pivots are meaningful; x/y are floored and never sampled (m_art_frames is)
@@ -132,14 +140,10 @@ private:
     uint16_t m_bitmapWidth;
     uint16_t m_bitmapHeight;
 
-    sf::Texture m_texture;
-    sf::Image m_collisionImage;  // Retained for pixel-perfect collision detection
+    // Texture and collision image while loaded: this sprite's own, or the sheet it shares with the entry's other sprites
+    std::shared_ptr<hb::shared::sprite::sfml_sheet> m_sheet;
     bool m_textureLoaded;
-    bool m_load_failed;  // Image unreadable: logged once, not retried until Unload() or Restore()
-    uint64_t m_gpu_bytes = 0;  // this sprite's shares of the totals while loaded
-    uint64_t m_cpu_bytes = 0;
-    static inline uint64_t s_resident_gpu_bytes = 0;
-    static inline uint64_t s_resident_cpu_bytes = 0;
+    bool m_load_failed;  // Image unreadable: logged once, not retried until Unload() (image files) or Restore() (both)
 
     bool m_alphaEffect;
     char m_ambient_light_level;

@@ -4,6 +4,7 @@
 #include "game.h"
 #include "sprite.h"
 #include "effect.h"
+#include "effect_sprites.h"
 #include "global_def.h"
 
 namespace hb::client::effect_lights
@@ -27,8 +28,8 @@ namespace hb::client::effect_lights
 			dY = (l.effect.m_move_y) - l.game->m_Camera.get_y();
 			dvalue = (l.effect.m_frame - dark_frame) * (-1);
 			if (l.effect.m_frame < fade_frame)
-				l.sprites[0]->draw(dX, dY + 30, 1, hb::shared::sprite::DrawParams::additive_no_color_key());
-			else l.sprites[0]->draw(dX, dY + 30, 1, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
+				l.sprites[effect_sprite::ground_light]->draw(dX, dY + 30, 0, hb::shared::sprite::DrawParams::additive_no_color_key());
+			else l.sprites[effect_sprite::ground_light]->draw(dX, dY + 30, 0, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
 		}
 	}
 
@@ -39,7 +40,7 @@ namespace hb::client::effect_lights
 		dX = (l.effect.m_move_x) - l.game->m_Camera.get_x();
 		dY = (l.effect.m_move_y) - l.game->m_Camera.get_y();
 		dvalue = -5;
-		l.sprites[0]->draw(dX, dY + 30, 1, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
+		l.sprites[effect_sprite::ground_light]->draw(dX, dY + 30, 0, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
 	}
 
 	static void draw_faint_ground_light(const effect_light& l)
@@ -47,7 +48,7 @@ namespace hb::client::effect_lights
 		int dX, dY;
 		dX = (l.effect.m_move_x) - l.game->m_Camera.get_x();
 		dY = (l.effect.m_move_y) - l.game->m_Camera.get_y();
-		l.sprites[0]->draw(dX, dY + 30, 1, hb::shared::sprite::DrawParams::additive(0.25f));
+		l.sprites[effect_sprite::ground_light]->draw(dX, dY + 30, 0, hb::shared::sprite::DrawParams::additive(0.25f));
 	}
 
 	static void draw_chill_wind_light(const effect_light& l)
@@ -59,13 +60,13 @@ namespace hb::client::effect_lights
 			dY = (l.effect.m_move_y) - l.game->m_Camera.get_y();
 			dvalue = (l.effect.m_frame - 7) * (-1);
 			if (l.effect.m_frame < 6)
-				l.sprites[0]->draw(dX, dY, 1, hb::shared::sprite::DrawParams::additive());
-			else l.sprites[0]->draw(dX, dY, 1, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
+				l.sprites[effect_sprite::ground_light]->draw(dX, dY, 0, hb::shared::sprite::DrawParams::additive());
+			else l.sprites[effect_sprite::ground_light]->draw(dX, dY, 0, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
 		}
 	}
 
 	/// <summary>An animated light where the effect is, once its first frame is reached.</summary>
-	static void draw_started_light(const effect_light& l, int sprite)
+	static void draw_started_light(const effect_light& l, effect_sprite::id sprite)
 	{
 		int dX, dY;
 		if (l.effect.m_frame >= 0)
@@ -76,7 +77,7 @@ namespace hb::client::effect_lights
 		}
 	}
 
-	static void draw_aura_light(const effect_light& l, int sprite, int down)
+	static void draw_aura_light(const effect_light& l, effect_sprite::id sprite, int down)
 	{
 		int dX, dY;
 		dX = (l.effect.m_move_x) - l.game->m_Camera.get_x();
@@ -85,7 +86,7 @@ namespace hb::client::effect_lights
 	}
 
 	/// <summary>An ice golem's shard light, moved by its destination step every frame.</summary>
-	static void draw_ice_golem_light(const effect_light& l, int sprite)
+	static void draw_ice_golem_light(const effect_light& l, effect_sprite::id sprite)
 	{
 		int dX, dY;
 		dX = (l.effect.m_move_x) - l.game->m_Camera.get_x();
@@ -94,7 +95,7 @@ namespace hb::client::effect_lights
 	}
 
 	/// <summary>An animated light on the effect's destination tile, down pixels below its corner.</summary>
-	static void draw_target_light(const effect_light& l, int sprite, int down)
+	static void draw_target_light(const effect_light& l, effect_sprite::id sprite, int down)
 	{
 		int dX, dY;
 		dX = (l.effect.m_dest_x * 32) - l.game->m_Camera.get_x();
@@ -127,19 +128,19 @@ namespace hb::client::effect_lights
 		case EffectType::IMPACT_EFFECT: break;
 		case EffectType::CHILL_WIND_IMPACT:
 		case EffectType::MASS_CHILL_WIND: draw_chill_wind_light(l); break;
-		case EffectType::PROTECTION_RING: draw_started_light(l, 24); break; // Protection Ring
-		case EffectType::BUFF_EFFECT_LIGHT: draw_started_light(l, 30); break;
-		case EffectType::AURA_EFFECT_1: draw_aura_light(l, 74, -34); break;
-		case EffectType::AURA_EFFECT_2: draw_aura_light(l, 75, 35); break;
-		case EffectType::ICE_GOLEM_EFFECT_1: draw_ice_golem_light(l, 76); break; // Icegolem
-		case EffectType::ICE_GOLEM_EFFECT_2: draw_ice_golem_light(l, 77); break; // Icegolem
-		case EffectType::ICE_GOLEM_EFFECT_3: draw_ice_golem_light(l, 78); break; // Icegolem
-		case EffectType::BERSERK: draw_target_light(l, 58, 0); break; // Berserk : Cirlcle 6 magic
-		case EffectType::ILLUSION: // Ilusion
-		case EffectType::MASS_ILLUSION: draw_target_light(l, 59, 0); break; // Mass Illusion
-		case EffectType::ILLUSION_MOVEMENT: // Illusion mvt
-		case EffectType::MASS_ILLUSION_MOVEMENT: draw_target_light(l, 102, 30); break; // Mass Illusion mvt
-		case EffectType::INHIBITION_CASTING: draw_target_light(l, 95, 40); break; // Inhibition casting
+		case EffectType::PROTECTION_RING: draw_started_light(l, effect_sprite::protection_from_arrow_ring); break; // Protection Ring
+		case EffectType::BUFF_EFFECT_LIGHT: draw_started_light(l, effect_sprite::casting_circle); break;
+		case EffectType::AURA_EFFECT_1: draw_aura_light(l, effect_sprite::ice_golem_ring, -34); break;
+		case EffectType::AURA_EFFECT_2: draw_aura_light(l, effect_sprite::ice_golem_ground_ring, 35); break;
+		case EffectType::ICE_GOLEM_EFFECT_1: draw_ice_golem_light(l, effect_sprite::ice_golem_mist_1); break; // Icegolem
+		case EffectType::ICE_GOLEM_EFFECT_2: draw_ice_golem_light(l, effect_sprite::ice_golem_mist_2); break; // Icegolem
+		case EffectType::ICE_GOLEM_EFFECT_3: draw_ice_golem_light(l, effect_sprite::ice_golem_mist_3); break; // Icegolem
+		case EffectType::BERSERK: draw_target_light(l, effect_sprite::berserk, 0); break; // Berserk : Cirlcle 6 magic
+		case EffectType::ILLUSION: draw_target_light(l, effect_sprite::illusion_circle, 0); break; // Ilusion
+		case EffectType::MASS_ILLUSION: draw_target_light(l, effect_sprite::mass_illusion_circle, 0); break; // Mass Illusion
+		case EffectType::ILLUSION_MOVEMENT: draw_target_light(l, effect_sprite::illusion_movement_circle, 30); break; // Illusion mvt
+		case EffectType::MASS_ILLUSION_MOVEMENT: draw_target_light(l, effect_sprite::mass_illusion_movement_circle, 30); break; // Mass Illusion mvt
+		case EffectType::INHIBITION_CASTING: draw_target_light(l, effect_sprite::inhibition_casting_light, 40); break; // Inhibition casting
 		}
 	}
 }

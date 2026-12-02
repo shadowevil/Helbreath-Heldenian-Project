@@ -26,9 +26,6 @@ constexpr int HairW                         = 11600;
 // Angels
 constexpr int TutelaryAngelsPivotPoint      = 10800;
 
-// Holiday tile variants (stored at offset from normal tile index)
-constexpr int HolidayTileOffset             = 10000;
-
 } // namespace hb::client::sprite_id
 
 // Equipment sprite index calculation for the per-item sprite folders (sprites/items/<folder>).

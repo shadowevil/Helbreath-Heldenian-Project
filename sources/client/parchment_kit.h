@@ -1,10 +1,9 @@
 // parchment_kit.h: The Map item's parchment map, composed at runtime from the map kit
 //
-// Kit files (tools/parchment_map/build_kit.py) under <sprite_dir>/mapkit/:
-//   paper.png, icons.json (frames by name, each naming its sheet), the sheets it names (icons.png,
-//   placeholders.png), and per map <map>/ink.png and <map>/placements.json.
-// placements.json holds the kit square's size (1200), tile_to_px (origin + (tile + 0.5) * px_per_tile)
-// and the icons already laid out as kit-pixel rects in draw order, so drawing is a straight scale.
+// From the asset archives: general/config/map_kit.json holds the kit square's size (1200), the paper picture and per map
+// tile_to_px (origin + (tile + 0.5) * px_per_tile), the framed box and the icons' kit-pixel top-left corners in draw
+// order. Pictures: user_interface/map_kit/paper.png, maps/<map or its "file">.png, icons/<name>.png and, for an icon
+// named creature_<name>, creatures/<name>.png; an icon is drawn at its picture's logical size in kit pixels.
 // Draw order: paper, ink, icons; the caller draws the player marker on top.
 
 #pragma once
@@ -28,11 +27,11 @@ namespace hb::client
 		parchment_kit();
 		~parchment_kit();
 
-		/// <summary>Returns true when the kit has placements for map_name (lowercased); reads nothing but the file system.</summary>
-		static bool has_map(const std::string& sprite_dir, const std::string& map_name);
+		/// <summary>Returns true when map_kit.json has map_name (lowercased); the config is read once.</summary>
+		static bool has_map(const std::string& map_name);
 
-		/// <summary>Drops what was loaded, then loads map_name's kit; false (and empty) on any missing or bad file.</summary>
-		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name);
+		/// <summary>Drops what was loaded, then loads map_name's kit; false (and empty) on a missing map or picture.</summary>
+		bool load(hb::shared::render::IRenderer& renderer, const std::string& map_name);
 		void unload();
 		bool is_loaded() const { return m_ink != nullptr; }
 		const std::string& map_name() const { return m_map_name; }
@@ -48,15 +47,14 @@ namespace hb::client
 	private:
 		struct icon
 		{
-			hb::shared::render::ITexture* sheet = nullptr;   // owned by m_sheets
-			float src_x = 0.0f, src_y = 0.0f, src_w = 0.0f, src_h = 0.0f;   // sheet pixels
-			float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;                   // kit pixels
+			hb::shared::render::ITexture* picture = nullptr;   // owned by m_pictures, drawn whole
+			float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;       // kit pixels
 		};
 
 		std::string m_map_name;
 		std::unique_ptr<hb::shared::render::ITexture> m_paper;
 		std::unique_ptr<hb::shared::render::ITexture> m_ink;
-		std::map<std::string, std::unique_ptr<hb::shared::render::ITexture>> m_sheets;
+		std::map<std::string, std::unique_ptr<hb::shared::render::ITexture>> m_pictures;   // icon pictures by entry
 		std::vector<icon> m_icons;
 		float m_size = 0.0f;          // kit square in kit pixels
 		float m_px_per_tile = 0.0f;

@@ -1,8 +1,9 @@
 // hud_kit.h: The HUD action bar drawn from the staged HUD kit (presentation only)
 //
-// Kit files (tools/panel_kit/build_hud_kit.py) under <sprite_dir>/hudkit/: hud_kit.png (the HD atlas, cut
-// from the 2.4x HUD sheet) and hud_kit.json (frames by name with their atlas rect and game-pixel size, the
-// bar-relative layout and the gauge offsets). Spec: .claude/design/plans/hud-kit-runtime.md.
+// From the asset archives: the HD pictures user_interface/hud/<name>.png (each drawn at its logical size), the
+// gauges sheet user_interface/hud/gauges.png and, in general/config/user_interface.json, its "hud/gauges" sheet
+// (frame sizes, gauge offsets) and "hud_layout" (the bar-relative layout); all packed into one CPU sheet at load
+// (kit_atlas). Spec: .claude/design/plans/hud-kit-runtime.md.
 //
 // All positions, sizes and gauge math are in game pixels (UI units), and each HD frame is drawn scaled into
 // its game-pixel rect at every scale, 1x included (HH-0100), nearest on whole window pixels (kit_art, d-105). The layout is for an 800-wide bar. Only the
@@ -56,10 +57,11 @@ namespace hb::client
 		hud_kit();
 		~hud_kit();
 
-		/// <summary>Loads &lt;sprite_dir&gt;/hudkit; returns false (and stays empty) on any missing or bad file, and the HUD then keeps drawing the old sprites.</summary>
-		/// <tags>action bar</tags>
+		/// <summary>Loads the HUD from the asset archives; returns false (and stays empty), logged, on a missing or bad config
+		/// or picture.</summary>
+		/// <tags>action bar, asset archive</tags>
 		/// <remarks>The renderer must outlive the kit.</remarks>
-		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir);
+		bool load(hb::shared::render::IRenderer& renderer);
 		bool is_loaded() const { return m_data != nullptr; }
 
 		/// <summary>Draws the background stretched over left..left + width, top..top + height.</summary>

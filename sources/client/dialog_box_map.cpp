@@ -23,7 +23,7 @@ DialogBox_Map::DialogBox_Map(CGame* game)
 
 bool DialogBox_Map::kit_has_map(const std::string& map_name)
 {
-	return hb::client::parchment_kit::has_map(hb::shared::sprite::Sprites::get_sprite_path(), map_name);
+	return hb::client::parchment_kit::has_map(map_name);
 }
 
 bool DialogBox_Map::load_kit_for_current_map()
@@ -35,7 +35,7 @@ bool DialogBox_Map::load_kit_for_current_map()
 	m_kit.unload();
 	if (!kit_has_map(m_game->m_map_name))
 		return false;
-	return m_kit.load(*m_game->m_Renderer, hb::shared::sprite::Sprites::get_sprite_path(), m_game->m_map_name);
+	return m_kit.load(*m_game->m_Renderer, m_game->m_map_name);
 }
 
 bool DialogBox_Map::on_enable(int type, int64_t v1, int v2, std::string_view string)

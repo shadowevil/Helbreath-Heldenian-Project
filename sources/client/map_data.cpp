@@ -21,6 +21,7 @@
 #include "game/action/action_timing.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
+#include "world_art.h"
 
 #include <algorithm>
 #include <charconv>
@@ -344,19 +345,24 @@ bool CMapData::open_map_data_file(const std::string& fn)
 		m_map_size_y = old_size_y;
 		return false;
 	}
+	// The file names the old sprite numbers: each cell's pictures are translated once, here (HH-0609)
+	const hb::client::world_art& world = hb::client::world_art::get();
+	const auto read_short = [](const char* at)
+	{
+		int16_t value = 0;
+		std::memcpy(&value, at, sizeof(value));
+		return value;
+	};
 	const char* cp = tiles.data();
 	for (int y = 0; y < m_map_size_y; y++)
 	{
 		for (int x = 0; x < m_map_size_x; x++)
 		{
-			std::memcpy(&m_tile[x][y].m_sTileSprite, cp, sizeof(short));
-			cp += 2;
-			std::memcpy(&m_tile[x][y].m_sTileSpriteFrame, cp, sizeof(short));
-			cp += 2;
-			std::memcpy(&m_tile[x][y].m_sObjectSprite, cp, sizeof(short));
-			cp += 2;
-			std::memcpy(&m_tile[x][y].m_sObjectSpriteFrame, cp, sizeof(short));
-			cp += 2;
+			const hb::client::ground_ref ground = world.ground(read_short(cp), read_short(cp + 2));
+			m_tile[x][y].m_ground_slot = ground.slot;
+			m_tile[x][y].m_ground_frame = ground.frame;
+			m_tile[x][y].m_object = world.object_id(read_short(cp + 4), read_short(cp + 6));
+			cp += 8;
 			m_tile[x][y].m_bIsMoveAllowed = ((*cp) & 0x80) == 0;
 			m_tile[x][y].m_bIsTeleport = ((*cp) & 0x40) != 0;
 			cp += 2;

@@ -1,24 +1,31 @@
 // parchment_kit.cpp: The Map item's parchment map, composed at runtime from the map kit
 
 #include "parchment_kit.h"
+#include "asset_library.h"
 #include "renderer.h"
+#include "sprite_builder.h"
 #include "texture.h"
 #include "json.hpp"
 #include "log.h"
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
-#include <fstream>
+#include <exception>
+#include <optional>
+#include <string>
+#include <string_view>
 
 using json = nlohmann::json;
 
 namespace hb::client
 {
 	constexpr float tile_centre = 0.5f;
+	constexpr std::string_view map_kit_config = "general/config/map_kit.json";
+	constexpr std::string_view map_kit_pictures = "user_interface/map_kit/";
+	constexpr std::string_view creature_prefix = "creature_";
 
-	/// <summary>Returns the kit folder name for a map: the name lowercased, or empty when it holds anything but [a-z0-9_].</summary>
-	/// <remarks>The name comes from the server, so a path separator or ".." never reaches the filesystem.</remarks>
+	/// <summary>Returns the kit's key for a map: the name lowercased, or empty when it holds anything but [a-z0-9_].</summary>
+	/// <remarks>The name comes from the server, so a path separator or ".." never reaches an entry path.</remarks>
 	static std::string lowercase(std::string text)
 	{
 		for (char& c : text)
@@ -30,39 +37,45 @@ namespace hb::client
 		return text;
 	}
 
-	static std::string kit_dir_of(const std::string& sprite_dir)
+	/// <summary>map_kit.json, read from the archives once; null when it cannot be read (logged once).</summary>
+	static const json& kit_config()
 	{
-		return sprite_dir + "/mapkit";
+		static const json config = []
+		{
+			try
+			{
+				return json::parse(asset_library::get().read_text(map_kit_config));
+			}
+			catch (const std::exception& e)
+			{
+				hb::logger::warn("parchment_kit: {} not read ({}); no map has a parchment", map_kit_config, e.what());
+				return json();
+			}
+		}();
+		return config;
 	}
 
-	static bool read_json(const std::string& path, json& out)
+	/// <summary>The picture entry of an icon name: creature_&lt;name&gt; from creatures/, any other from icons/; empty when the
+	/// kit lists neither.</summary>
+	static std::string icon_entry(const json& kit, const std::string& name)
 	{
-		std::ifstream file(path);
-		if (!file.is_open())
+		if (name.starts_with(creature_prefix))
 		{
-			hb::logger::warn("parchment_kit: {} not found", path);
-			return false;
+			const std::string creature = name.substr(creature_prefix.size());
+			if (kit.at("creatures").contains(creature))
+				return std::string(map_kit_pictures) + "creatures/" + creature + ".png";
 		}
-		try
-		{
-			out = json::parse(file);
-			return true;
-		}
-		catch (const json::exception& e)
-		{
-			hb::logger::warn("parchment_kit: invalid {} ({})", path, e.what());
-			return false;
-		}
+		const json& icons = kit.at("icons");
+		if (std::find(icons.begin(), icons.end(), name) != icons.end())
+			return std::string(map_kit_pictures) + "icons/" + name + ".png";
+		return {};
 	}
 
-	static std::unique_ptr<hb::shared::render::ITexture> load_texture(hb::shared::render::IRenderer& renderer, const std::string& path)
+	static std::unique_ptr<hb::shared::render::ITexture> load_texture(hb::shared::render::IRenderer& renderer, const std::string& entry)
 	{
-		std::unique_ptr<hb::shared::render::ITexture> texture(renderer.create_texture_from_file(path.c_str()));
+		std::unique_ptr<hb::shared::render::ITexture> texture = load_picture(renderer, entry);
 		if (!texture || texture->get_width() == 0 || texture->get_height() == 0)
-		{
-			hb::logger::warn("parchment_kit: cannot load {}", path);
-			return nullptr;
-		}
+			return nullptr;   // load_picture warned
 		return texture;
 	}
 
@@ -76,13 +89,11 @@ namespace hb::client
 	parchment_kit::parchment_kit() = default;
 	parchment_kit::~parchment_kit() = default;
 
-	bool parchment_kit::has_map(const std::string& sprite_dir, const std::string& map_name)
+	bool parchment_kit::has_map(const std::string& map_name)
 	{
 		const std::string name = lowercase(map_name);
-		if (name.empty())
-			return false;
-		std::error_code ec;
-		return std::filesystem::is_regular_file(kit_dir_of(sprite_dir) + "/" + name + "/placements.json", ec);
+		const json& kit = kit_config();
+		return !name.empty() && kit.is_object() && kit.contains("maps") && kit.at("maps").contains(name);
 	}
 
 	void parchment_kit::unload()
@@ -91,85 +102,79 @@ namespace hb::client
 		m_paper.reset();
 		m_ink.reset();
 		m_icons.clear();
-		m_sheets.clear();
+		m_pictures.clear();
 		m_size = 0.0f;
 	}
 
-	bool parchment_kit::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name)
+	bool parchment_kit::load(hb::shared::render::IRenderer& renderer, const std::string& map_name)
 	{
 		unload();
+		if (!has_map(map_name))
+			return false;
 		const std::string name = lowercase(map_name);
-		if (name.empty())
-			return false;
-
-		const std::string kit_dir = kit_dir_of(sprite_dir);
-		const std::string map_dir = kit_dir + "/" + name;
-		json placements;
-		if (!read_json(map_dir + "/placements.json", placements))
-			return false;
+		const json& kit = kit_config();
+		std::string paper_entry;
+		std::string ink_entry;
 		try
 		{
-			m_size = placements.at("size").get<float>();
-			m_px_per_tile = placements.at("px_per_tile").get<float>();
-			m_origin_x = placements.at("origin_x").get<float>();
-			m_origin_y = placements.at("origin_y").get<float>();
-			const json& box = placements.at("box");
+			const json& map = kit.at("maps").at(name);
+			m_size = kit.at("size").get<float>();
+			paper_entry = kit.at("paper").get<std::string>();
+			m_px_per_tile = map.at("px_per_tile").get<float>();
+			m_origin_x = map.at("origin_x").get<float>();
+			m_origin_y = map.at("origin_y").get<float>();
+			const json& box = map.at("box");
 			m_box_lo = box.at(0).get<float>();
 			m_box_hi = box.at(1).get<float>();
+			// 24 maps share another map's picture
+			ink_entry = std::string(map_kit_pictures) + "maps/" + map.value("file", name + ".png");
 		}
 		catch (const json::exception& e)
 		{
-			hb::logger::warn("parchment_kit: invalid {}/placements.json ({})", map_dir, e.what());
+			hb::logger::warn("parchment_kit: invalid {} entry for {} ({})", map_kit_config, name, e.what());
 			unload();
 			return false;
 		}
 		if (m_size <= 0.0f || m_px_per_tile <= 0.0f)
 		{
-			hb::logger::warn("parchment_kit: {}/placements.json has no size or scale", map_dir);
+			hb::logger::warn("parchment_kit: {} has no size or scale for {}", map_kit_config, name);
 			unload();
 			return false;
 		}
 
-		m_paper = load_texture(renderer, kit_dir + "/paper.png");
-		auto ink = load_texture(renderer, map_dir + "/ink.png");
-		json atlas;
-		if (!m_paper || !ink || !read_json(kit_dir + "/icons.json", atlas))
+		m_paper = load_texture(renderer, paper_entry);
+		auto ink = load_texture(renderer, ink_entry);
+		if (!m_paper || !ink)
 		{
 			unload();
 			return false;
 		}
 		try
 		{
-			const json& frames = atlas.at("frames");
-			for (const json& entry : placements.at("icons"))
+			for (const json& entry : kit.at("maps").at(name).at("icons"))
 			{
-				const std::string frame_name = entry.at("icon").get<std::string>();
-				if (!frames.contains(frame_name))
+				const std::string picture = icon_entry(kit, entry.at("icon").get<std::string>());
+				if (picture.empty())
 					continue;
-				const json& frame = frames.at(frame_name);
-				const std::string sheet_name = frame.at("image").get<std::string>();
-				auto it = m_sheets.find(sheet_name);
-				if (it == m_sheets.end())
-					it = m_sheets.emplace(sheet_name, load_texture(renderer, kit_dir + "/" + sheet_name)).first;
-				if (!it->second)
-					continue;   // a missing sheet loses its icons, not the map
+				const std::optional<sheet_info> sheet = asset_library::get().sheet(picture);
+				auto it = m_pictures.find(picture);
+				if (it == m_pictures.end())
+					it = m_pictures.emplace(picture, load_texture(renderer, picture)).first;
+				if (!it->second || !sheet)
+					continue;   // a missing picture loses its icons, not the map
 
 				icon placed;
-				placed.sheet = it->second.get();
-				placed.src_x = frame.at("x").get<float>();
-				placed.src_y = frame.at("y").get<float>();
-				placed.src_w = frame.at("w").get<float>();
-				placed.src_h = frame.at("h").get<float>();
+				placed.picture = it->second.get();
 				placed.x = entry.at("x").get<float>();
 				placed.y = entry.at("y").get<float>();
-				placed.w = entry.at("w").get<float>();
-				placed.h = entry.at("h").get<float>();
+				placed.w = static_cast<float>(sheet->logical_width);
+				placed.h = static_cast<float>(sheet->logical_height);
 				m_icons.push_back(placed);
 			}
 		}
 		catch (const json::exception& e)
 		{
-			hb::logger::warn("parchment_kit: invalid icon data for {} ({})", map_dir, e.what());
+			hb::logger::warn("parchment_kit: invalid icon data for {} ({})", name, e.what());
 			unload();
 			return false;
 		}
@@ -188,7 +193,8 @@ namespace hb::client
 		const float scale = static_cast<float>(size) / m_size;
 		for (const icon& placed : m_icons)
 		{
-			renderer.draw_texture_region(placed.sheet, placed.src_x, placed.src_y, placed.src_w, placed.src_h,
+			renderer.draw_texture_region(placed.picture, 0.0f, 0.0f,
+				static_cast<float>(placed.picture->get_width()), static_cast<float>(placed.picture->get_height()),
 				static_cast<float>(x) + placed.x * scale, static_cast<float>(y) + placed.y * scale,
 				placed.w * scale, placed.h * scale, alpha);
 		}

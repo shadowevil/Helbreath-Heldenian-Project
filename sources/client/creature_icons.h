@@ -1,7 +1,8 @@
-// creature_icons.h: Creature icons from the map kit (mapkit/creatures.png + creatures.json)
+// creature_icons.h: Creature icons from the map kit (map_kit.json "creatures", user_interface/map_kit/creatures/<name>.png)
 //
-// Each creature is one rect of the sheet, keyed here by the npc ids it lists (the id the server
-// sends in a spawn event). Used by the guide map's monster-event marker.
+// Each creature is one picture, keyed here by the npc ids it lists (the id the server sends in a spawn event). Used by
+// the guide map's monster-event marker, at the picture's own pixel size (the parchment draws the same pictures at their
+// larger logical size).
 
 #pragma once
 
@@ -23,14 +24,14 @@ namespace hb::client
 		creature_icons();
 		~creature_icons();
 
-		/// <summary>Loads &lt;sprite_dir&gt;/mapkit/creatures.json and creatures.png; returns false, leaving the set
-		/// empty, when either file is missing or bad.</summary>
+		/// <summary>Loads the creatures of map_kit.json and their pictures from the asset archives; returns false, leaving
+		/// the set empty, when the config cannot be read or no picture loads.</summary>
 		/// <tags>map kit, guide map</tags>
-		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir);
+		bool load(hb::shared::render::IRenderer& renderer);
 
-		/// <summary>Frees the sheet and forgets every icon.</summary>
+		/// <summary>Frees the pictures and forgets every icon.</summary>
 		void unload();
-		bool is_loaded() const { return m_sheet != nullptr; }
+		bool is_loaded() const { return !m_pictures.empty(); }
 
 		/// <summary>Draws the icon for npc_id fitted into a box_size square centred on (centre_x, centre_y),
 		/// never enlarged. Draws nothing for an unknown id.</summary>
@@ -40,10 +41,11 @@ namespace hb::client
 	private:
 		struct icon
 		{
-			float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;   // sheet pixels
+			hb::shared::render::ITexture* picture = nullptr;   // owned by m_pictures
+			float w = 0.0f, h = 0.0f;                           // picture pixels
 		};
 
-		std::unique_ptr<hb::shared::render::ITexture> m_sheet;
-		std::map<int, icon> m_icons;   // npc id -> rect
+		std::map<std::string, std::unique_ptr<hb::shared::render::ITexture>> m_pictures;   // by creature name
+		std::map<int, icon> m_icons;   // npc id -> picture
 	};
 }

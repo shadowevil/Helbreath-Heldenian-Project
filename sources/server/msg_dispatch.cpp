@@ -80,14 +80,16 @@ static void handle_request_config_data(CGame& game, int client_h, char* data, si
 	const uint32_t last_request = game.m_client_list[client_h]->m_last_config_request_time;
 	if (last_request != 0 && time - last_request < 30000) return;   // 0: none yet, also on a server up for less than 30 s
 	game.m_client_list[client_h]->m_last_config_request_time = time;
-	if (reqPkt->requestItems)   game.m_item_manager->send_client_item_configs(client_h);
-	if (reqPkt->requestMagic)   game.m_magic_manager->send_client_magic_configs(client_h);
-	if (reqPkt->requestSkills)  game.m_skill_manager->send_client_skill_configs(client_h);
-	if (reqPkt->requestNpcs)    hb::server::config_distribution::send_client_npc_configs(game, client_h);
-	if (reqPkt->requestMaps)    hb::server::config_distribution::send_client_map_configs(game, client_h);
-	if (reqPkt->requestBalance) hb::server::config_distribution::send_client_balance_config(game, client_h);
-	if (reqPkt->requestColorPalette) hb::server::config_distribution::send_client_color_palette(game, client_h);
-	if (reqPkt->requestAttributeTypes) hb::server::config_distribution::send_client_attribute_types(game, client_h);
+	if (reqPkt->request_items)   game.m_item_manager->send_client_item_configs(client_h);
+	if (reqPkt->request_magic)   game.m_magic_manager->send_client_magic_configs(client_h);
+	if (reqPkt->request_skills)  game.m_skill_manager->send_client_skill_configs(client_h);
+	if (reqPkt->request_npcs)    hb::server::config_distribution::send_client_npc_configs(game, client_h);
+	if (reqPkt->request_maps)    hb::server::config_distribution::send_client_map_configs(game, client_h);
+	if (reqPkt->request_balance) hb::server::config_distribution::send_client_balance_config(game, client_h);
+	if (reqPkt->request_color_palette) hb::server::config_distribution::send_client_color_palette(game, client_h);
+	if (reqPkt->request_attribute_types) hb::server::config_distribution::send_client_attribute_types(game, client_h);
+	if (reqPkt->request_recipes) hb::server::config_distribution::send_client_recipe_configs(game, client_h);
+	if (reqPkt->request_localization) hb::server::config_distribution::send_client_localization(game, client_h);
 }
 
 /// <summary>Handles one message from a game client: the stale-slot, header, init-data and message-id checks, then its handler.</summary>

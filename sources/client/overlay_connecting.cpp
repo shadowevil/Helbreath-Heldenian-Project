@@ -4,11 +4,10 @@
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
-#include <format>
 #include <string>
 using namespace hb::client::sprite_id;
 
@@ -70,17 +69,16 @@ void Overlay_Connecting::on_render()
     uint32_t elapsed = time - m_dwStartTime;
 
     int dlgX, dlgY;
-    const std::string txt = std::format("Connecting to Server... {:3}Sec", elapsed / 1000);
+    const std::string txt = hb::client::tr("overlay.connecting.title", {{"seconds", std::to_string(elapsed / 1000)}});
     draw_centered_notice_frame(dlgX, dlgY, txt, 72);
 
     if (elapsed > 7000)
     {
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_CONNECTING1);
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 115, UPDATE_SCREEN_ON_CONNECTING2);
+        put_aligned_lines(dlgX + 18, dlgX + 301, dlgY + 100, hb::client::tr("overlay.connecting.escape_hint"));
     }
     else
     {
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_CONNECTING3);
+        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, hb::client::tr("overlay.connecting.wait"));
     }
 
     draw_version();

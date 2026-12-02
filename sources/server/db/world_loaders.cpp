@@ -497,6 +497,28 @@ bool load_color_palette(hb::server::db::content_source& db, std::vector<color_pa
 	return true;
 }
 
+bool load_localization(hb::server::db::content_source& db, std::vector<localization_entry>& out)
+{
+	out.clear();
+	if (!db) return false;
+
+	auto stmt = db.prepare(R"(SELECT "key", "enUS" FROM localization ORDER BY "key";)");
+	if (!stmt)
+	{
+		hb::logger::warn("Failed to prepare localization query");
+		return false;
+	}
+
+	while (stmt->step())
+	{
+		out.push_back({ std::string(stmt->column_string(0)), std::string(stmt->column_string(1)) });
+	}
+
+	stmt.reset();
+	hb::logger::log("- {} localization entries loaded", out.size());
+	return true;
+}
+
 bool load_attribute_prefix_types(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out)
 {
 	if (!db) return false;

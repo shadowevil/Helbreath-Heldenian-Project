@@ -66,4 +66,59 @@
 {"key": "help.movement.text", "enUS": "Coming soon..."}
 {"key": "help.points_and_skills.text", "enUS": "Coming soon..."}
 {"key": "help.story.text", "enUS": "Coming soon..."}
-{"key": "npc.magic_tower.talk", "enUS": "\"So you want to enter the world of magic?\nThen listen carefully. Many have tried to\nbecome a grand wizard (or sorcerer) and\nfailed. That was because they were\nbewitched by the power of magic and lost\nthemselves in it. If you wish to become a\ngreat wizard (or sorcerer), always keep in\nmind that you must learn control, overcome\nthe power of mana and free yourself from\nits influence. Are you sure you can do it?\nI wish you luck.\""}
+{"key": "login.refused.invalid_class", "enUS": "That class cannot be chosen."}
+{"key": "login.refused.invalid_name", "enUS": "That name is not allowed."}
+{"key": "login.refused.invalid_password", "enUS": "Use 8 to 10 letters, digits, symbols or spaces."}
+{"key": "login.refused.invalid_stats", "enUS": "The character's stats are not valid."}
+{"key": "login.refused.name_taken", "enUS": "That name is already taken."}
+{"key": "login.refused.no_such_character", "enUS": "That character is not on this account."}
+{"key": "login.refused.passwords_differ", "enUS": "The new password and its confirmation differ."}
+{"key": "login.refused.server_error", "enUS": "The server could not finish this. Try again later."}
+{"key": "login.refused.too_many_attempts", "enUS": "Too many attempts. Please wait and try again."}
+{"key": "login.refused.wrong_password", "enUS": "The current password is not correct."}
+{"key": "login.refused.wrong_world", "enUS": "That world is not available here."}
+{"key": "overlay.connecting.escape_hint", "enUS": "Press ESC if there is still no connection\nto return to the main menu."}
+{"key": "overlay.connecting.title", "enUS": "Connecting to the server... {seconds} s"}
+{"key": "overlay.connecting.wait", "enUS": "Connecting to the server. Please wait..."}
+{"key": "overlay.connection_lost.body", "enUS": "You will be returned to the main menu."}
+{"key": "overlay.connection_lost.title", "enUS": "Connection lost!"}
+{"key": "overlay.log_res.account_created.body", "enUS": "The new account has been created.\nYou can now log in with your account name."}
+{"key": "overlay.log_res.account_created.title", "enUS": "New account created."}
+{"key": "overlay.log_res.account_failed.body", "enUS": "The new account could not be created."}
+{"key": "overlay.log_res.account_failed.title", "enUS": "Cannot create the new account!"}
+{"key": "overlay.log_res.character_created.body", "enUS": "The new character has been created."}
+{"key": "overlay.log_res.character_created.title", "enUS": "New character created."}
+{"key": "overlay.log_res.character_deleted.body", "enUS": "The character was deleted safely."}
+{"key": "overlay.log_res.character_deleted.title", "enUS": "Character deleted."}
+{"key": "overlay.log_res.character_failed.body", "enUS": "The new character could not be created."}
+{"key": "overlay.log_res.character_failed.title", "enUS": "Cannot create the new character!"}
+{"key": "overlay.log_res.game_server_unreachable.body", "enUS": "You cannot connect to the game server\nbecause it is not available.\nTry again later."}
+{"key": "overlay.log_res.game_server_unreachable.title", "enUS": "Cannot connect to the game server!"}
+{"key": "overlay.log_res.no_such_account.body", "enUS": "That account does not exist.\nCheck your account name."}
+{"key": "overlay.log_res.no_such_account.title", "enUS": "No such account!"}
+{"key": "overlay.log_res.password_change_failed.body", "enUS": "The password could not be changed."}
+{"key": "overlay.log_res.password_change_failed.title", "enUS": "Cannot change the password!"}
+{"key": "overlay.log_res.password_changed.body", "enUS": "The password was changed successfully."}
+{"key": "overlay.log_res.password_changed.title", "enUS": "Password changed."}
+{"key": "overlay.log_res.request_refused.body", "enUS": "The server refused this request."}
+{"key": "overlay.log_res.request_refused.password_hint", "enUS": "Your password may not be correct."}
+{"key": "overlay.log_res.request_refused.title", "enUS": "Request refused!"}
+{"key": "overlay.log_res.world_server_full.body", "enUS": "Please try another world server."}
+{"key": "overlay.log_res.world_server_full.title", "enUS": "World server full"}
+{"key": "overlay.log_res.wrong_password.body", "enUS": "The password is not correct."}
+{"key": "overlay.log_res.wrong_password.title", "enUS": "Wrong password!"}
+{"key": "overlay.version_not_match.body", "enUS": "The client version does not match the server's version.\nDownload the latest version and try again."}
+{"key": "overlay.version_not_match.client", "enUS": "Client {version}"}
+{"key": "overlay.waiting_response.title", "enUS": "Connected. Waiting for response..."}
+{"key": "overlay.waiting_response.wait", "enUS": "Connected to the server. Please wait..."}
+{"key": "ui.create_character.title", "enUS": "Create New Character"}
+{"key": "ui.login.account", "enUS": "Account"}
+{"key": "ui.login.cancel", "enUS": "Cancel"}
+{"key": "ui.login.connect", "enUS": "Connect"}
+{"key": "ui.login.help", "enUS": "Enter your account name and password.\nIf you do not have an account,\ncreate one first, then log in."}
+{"key": "ui.login.password", "enUS": "Password"}
+{"key": "ui.login.title", "enUS": "Log In"}
+{"key": "ui.main_menu.exit", "enUS": "Exit"}
+{"key": "ui.main_menu.log_in", "enUS": "Log In"}
+{"key": "ui.main_menu.new_account", "enUS": "New Account"}
+{"key": "ui.select_character.title", "enUS": "Character List"}

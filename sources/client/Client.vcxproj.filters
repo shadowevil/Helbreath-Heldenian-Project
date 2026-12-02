@@ -87,6 +87,9 @@
     <ClInclude Include="asset_library.h">
       <Filter>Managers</Filter>
     </ClInclude>
+    <ClInclude Include="localization.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="audio_manager.h">
       <Filter>Managers</Filter>
     </ClInclude>
@@ -172,6 +175,9 @@
       <Filter>Managers</Filter>
     </ClInclude>
     <ClInclude Include="kit_art.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
+    <ClInclude Include="kit_atlas.h">
       <Filter>Managers</Filter>
     </ClInclude>
     <ClInclude Include="color_palette.h">
@@ -360,6 +366,9 @@
     <ClInclude Include="effect_manager.h">
       <Filter>Effects</Filter>
     </ClInclude>
+    <ClInclude Include="effect_sprites.h">
+      <Filter>Effects</Filter>
+    </ClInclude>
     <ClInclude Include="entity_motion.h">
       <Filter>Entities</Filter>
     </ClInclude>
@@ -546,6 +555,9 @@
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="screen_splash.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="screen_compositor.h">
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="screen_test.h">
@@ -833,6 +845,9 @@
     <ClInclude Include="config_sync.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="server_text.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="client_skills.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -842,11 +857,35 @@
     <ClInclude Include="sprite_residency.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="sprite_builder.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_load_interface.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_load_entities.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_load_items.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="world_art.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="object_shadows.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="shadow_mask.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
     <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="asset_library.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="localization.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="audio_manager.cpp">
@@ -919,6 +958,9 @@
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="kit_art.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="kit_atlas.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="common_types.cpp">
@@ -1090,6 +1132,9 @@
       <Filter>Effects</Filter>
     </ClCompile>
     <ClCompile Include="effect_lights.cpp">
+      <Filter>Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="effect_sprites.cpp">
       <Filter>Effects</Filter>
     </ClCompile>
     <ClCompile Include="effect_update.cpp">
@@ -1321,6 +1366,9 @@
     <ClCompile Include="screen_splash.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
+    <ClCompile Include="screen_compositor.cpp">
+      <Filter>Screens</Filter>
+    </ClCompile>
     <ClCompile Include="screen_test.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
@@ -1397,6 +1445,9 @@
     <ClCompile Include="config_sync.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="server_text.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="client_skills.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -1404,6 +1455,27 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="sprite_residency.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_builder.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_load_interface.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_load_entities.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_load_items.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="world_art.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="object_shadows.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="shadow_mask.cpp">
       <Filter>Core</Filter>
     </ClCompile>
   </ItemGroup>

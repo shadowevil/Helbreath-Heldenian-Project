@@ -30,6 +30,14 @@ struct creation_item_entry
 	int sort_order;
 };
 
+/// <summary>One row of the localization table: a dotted snake_case key and its enUS text.</summary>
+/// <tags>localization, server text</tags>
+struct localization_entry
+{
+	std::string key;
+	std::string text;
+};
+
 struct attribute_prefix_type_entry
 {
 	uint8_t prefix_id;
@@ -64,6 +72,9 @@ bool load_creation_items(hb::server::db::content_source& db, std::vector<creatio
 bool load_color_palette(hb::server::db::content_source& db, std::vector<color_palette_entry>& out_entries);
 bool load_attribute_prefix_types(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out);
 bool load_attribute_secondary_types(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out);
+/// <summary>Reads the localization table into out, ordered by key; returns false when it cannot be read.</summary>
+/// <tags>localization, server text, world content</tags>
+bool load_localization(hb::server::db::content_source& db, std::vector<localization_entry>& out);
 bool has_game_config_rows(hb::server::db::content_source& db, std::string_view tableName);
 
 namespace hb::shared { class formula_engine; }

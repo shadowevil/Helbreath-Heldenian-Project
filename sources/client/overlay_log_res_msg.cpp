@@ -5,7 +5,7 @@
 #include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "audio_manager.h"
 #include "text_lib_ext.h"
@@ -91,45 +91,45 @@ void Overlay_LogResMsg::on_update()
     }
 }
 
-/// <summary>The kit title of a message code; empty for the codes that show only body lines.</summary>
+/// <summary>The localization key prefix of a message code (its .title and .body entries); empty for a code this client does not know.</summary>
 /// <tags>login result, message, title</tags>
-static std::string_view message_title(hb::client::login_message::type message)
+static std::string_view message_key(hb::client::login_message::type message)
 {
 	switch (message)
 	{
-	case hb::client::login_message::wrong_password: return "Password is not correct!";
-	case hb::client::login_message::no_such_account: return "Not existing account!";
-	case hb::client::login_message::game_server_unreachable: return "Can not connect to game server!";
-	case hb::client::login_message::account_created: return "New account created.";
-	case hb::client::login_message::account_failed: return "Can not create new account!";
-	case hb::client::login_message::character_created: return "New character created.";
-	case hb::client::login_message::character_failed: return "Can not create new character!";
-	case hb::client::login_message::character_deleted: return "Character deleted.";
-	case hb::client::login_message::password_changed: return "Password changed.";
-	case hb::client::login_message::password_change_failed: return "Can not change password!";
-	case hb::client::login_message::world_server_full: return "World Server Full";
-	case hb::client::login_message::request_refused: return "Request refused!";
+	case hb::client::login_message::wrong_password: return "overlay.log_res.wrong_password";
+	case hb::client::login_message::no_such_account: return "overlay.log_res.no_such_account";
+	case hb::client::login_message::game_server_unreachable: return "overlay.log_res.game_server_unreachable";
+	case hb::client::login_message::account_created: return "overlay.log_res.account_created";
+	case hb::client::login_message::account_failed: return "overlay.log_res.account_failed";
+	case hb::client::login_message::character_created: return "overlay.log_res.character_created";
+	case hb::client::login_message::character_failed: return "overlay.log_res.character_failed";
+	case hb::client::login_message::character_deleted: return "overlay.log_res.character_deleted";
+	case hb::client::login_message::password_changed: return "overlay.log_res.password_changed";
+	case hb::client::login_message::password_change_failed: return "overlay.log_res.password_change_failed";
+	case hb::client::login_message::world_server_full: return "overlay.log_res.world_server_full";
+	case hb::client::login_message::request_refused: return "overlay.log_res.request_refused";
 	default: return {};
 	}
 }
 
-/// <summary>The player-facing line for a login_fail_reason; empty for none and for a value this client does not know.</summary>
+/// <summary>The localization key of a login_fail_reason's line; empty for none and for a value this client does not know.</summary>
 /// <tags>login, reason, message, protocol 5</tags>
-static std::string_view reason_text(uint8_t reason)
+static std::string_view reason_key(uint8_t reason)
 {
 	switch (reason)
 	{
-	case login_fail_reason::name_taken: return UPDATE_SCREEN_ON_LOG_REASON_NAME_TAKEN;
-	case login_fail_reason::invalid_name: return UPDATE_SCREEN_ON_LOG_REASON_INVALID_NAME;
-	case login_fail_reason::invalid_stats: return UPDATE_SCREEN_ON_LOG_REASON_INVALID_STATS;
-	case login_fail_reason::invalid_class: return UPDATE_SCREEN_ON_LOG_REASON_INVALID_CLASS;
-	case login_fail_reason::wrong_password: return UPDATE_SCREEN_ON_LOG_REASON_WRONG_PASSWORD;
-	case login_fail_reason::passwords_differ: return UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER;
-	case login_fail_reason::server_error: return UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR;
-	case login_fail_reason::invalid_password: return new_password_rule_text;
-	case login_fail_reason::too_many_attempts: return log_reason_too_many_attempts;
-	case login_fail_reason::no_such_character: return log_reason_no_such_character;
-	case login_fail_reason::wrong_world: return log_reason_wrong_world;
+	case login_fail_reason::name_taken: return "login.refused.name_taken";
+	case login_fail_reason::invalid_name: return "login.refused.invalid_name";
+	case login_fail_reason::invalid_stats: return "login.refused.invalid_stats";
+	case login_fail_reason::invalid_class: return "login.refused.invalid_class";
+	case login_fail_reason::wrong_password: return "login.refused.wrong_password";
+	case login_fail_reason::passwords_differ: return "login.refused.passwords_differ";
+	case login_fail_reason::server_error: return "login.refused.server_error";
+	case login_fail_reason::invalid_password: return "login.refused.invalid_password";
+	case login_fail_reason::too_many_attempts: return "login.refused.too_many_attempts";
+	case login_fail_reason::no_such_character: return "login.refused.no_such_character";
+	case login_fail_reason::wrong_world: return "login.refused.wrong_world";
 	default: return {};
 	}
 }
@@ -145,77 +145,33 @@ void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::
     const auto* result = hb::net::PacketCast<hb::net::PacketLogResult>(data, msg_size);
     const uint8_t reason = result ? result->reason : static_cast<uint8_t>(login_fail_reason::none);
     game->m_login_result = {return_to, message,
-        !reason_text(reason).empty() ? reason : static_cast<uint8_t>(login_fail_reason::none)};
+        !reason_key(reason).empty() ? reason : static_cast<uint8_t>(login_fail_reason::none)};
     hb::client::change_game_mode(game, GameMode::LogResMsg);
 }
 
 void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
 {
-    switch (m_result.message)
+    constexpr int body_y = 70;
+    constexpr int reason_y = 92;
+    const std::string_view prefix = message_key(m_result.message);
+    const std::string_view reason = reason_key(m_result.reason);
+    if (!prefix.empty())
     {
-    case hb::client::login_message::wrong_password:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG5);
-        break;
-
-    case hb::client::login_message::no_such_account:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG6);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 90, UPDATE_SCREEN_ON_LOG_MSG7);
-        break;
-
-    case hb::client::login_message::game_server_unreachable:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG8);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG9);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 100, UPDATE_SCREEN_ON_LOG_MSG10);
-        break;
-
-    case hb::client::login_message::account_created:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG11);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG12);
-        break;
-
-    case hb::client::login_message::account_failed:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG13);
-        break;
-
-    case hb::client::login_message::character_created:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG16);
-        break;
-
-    case hb::client::login_message::character_failed:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG17);
-        break;
-
-    case hb::client::login_message::character_deleted:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG20);
-        break;
-
-    case hb::client::login_message::password_changed:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG21);
-        break;
-
-    case hb::client::login_message::password_change_failed:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG22);
-        break;
-
-    case hb::client::login_message::world_server_full:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Please ! Try Other World Server");
-        break;
-
-    case hb::client::login_message::request_refused:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, request_refused_text);
-        if (reason_text(m_result.reason).empty())
-            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, request_refused_password_text);
-        break;
+        const int y = m_result.message == hb::client::login_message::world_server_full ? 85 : body_y;
+        const int step = m_result.message == hb::client::login_message::no_such_account ? 20 : 15;   // as the original spaced it
+        put_aligned_lines(dlgX + 36, dlgX + 291, dlgY + y, hb::client::tr(std::string(prefix) + ".body"), step);
     }
-
-    if (const std::string reason(reason_text(m_result.reason)); !reason.empty())
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, reason.c_str());
+    if (m_result.message == hb::client::login_message::request_refused && reason.empty())
+        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + reason_y, hb::client::tr("overlay.log_res.request_refused.password_hint"));
+    if (!reason.empty())
+        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + reason_y, hb::client::tr(reason));
 }
 
 void Overlay_LogResMsg::on_render()
 {
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, message_title(m_result.message), 46);
+    const std::string_view prefix = message_key(m_result.message);
+    draw_centered_notice_frame(dlgX, dlgY, prefix.empty() ? std::string_view{} : std::string_view(hb::client::tr(std::string(prefix) + ".title")), 46);
 
     render_message(dlgX, dlgY);
 

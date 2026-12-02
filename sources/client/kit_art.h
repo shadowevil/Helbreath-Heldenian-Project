@@ -58,8 +58,9 @@ namespace hb::client
 		kit_art();
 		~kit_art();
 
-		/// <summary>Reads the sheet; throws std::runtime_error when it cannot. The renderer must outlive this.</summary>
-		void load(hb::shared::render::IRenderer& renderer, const std::string& path);
+		/// <summary>Takes the sheet's pixels (a kit_atlas packed from archive pictures); throws std::runtime_error when they
+		/// are empty or malformed. The renderer must outlive this.</summary>
+		void load(hb::shared::render::IRenderer& renderer, hb::shared::render::image_pixels pixels);
 		/// <summary>Throws std::runtime_error unless the source is a non-empty part of the sheet.</summary>
 		void check(const source& src, const std::string& name) const;
 		/// <summary>True when every pixel of the source is the same: it then draws as a plain fill.</summary>

@@ -20,9 +20,10 @@
 #include "audio_manager.h"
 #include "panel_kit.h"
 #include "renderer.h"
-#include "sprite_factory.h"
+#include "sprite_builder.h"
 #include "text_renderer.h"
 #include "log.h"
+#include "localization.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,14 +34,12 @@
 
 using namespace hb::shared::net;
 
-// interface/front_end/login_screen.png (HH-0089): the user's sheet, the 1920x1080 backdrop at the top and, below
-// it, the login plate (measured from the file: x 10-607, y 1093-1426). The plate is the original 332x184 panel
-// at 1.8x, drawn where the original drew it, UI (99,182) = art (418,328); everything on it is laid out in the
-// original panel's pixels, times 1.8 art px, through the same height fit as the main menu.
+// The 1920x1080 backdrop is composed from screens.json "login_screen" (HH-0612); the login plate is
+// user_interface/screens/login_panel.png (HH-0089), the original 332x184 panel at 1.8x, drawn where the original
+// drew it, UI (99,182) = art (418,328); everything on it is laid out in the original panel's pixels, times 1.8 art
+// px, through the same height fit as the main menu.
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
-constexpr float plate_src_x = 10.0f;
-constexpr float plate_src_y = 1093.0f;
 constexpr float plate_w = 598.0f;
 constexpr float plate_h = 334.0f;
 constexpr float plate_art_x = 418.0f;
@@ -66,7 +65,7 @@ namespace hb::client::login_screen_layout
 {
 	struct label_spec
 	{
-		std::string_view text;
+		std::string_view key;   // the localization key of the label
 		float x;   // panel px: the anchor on the baseline
 		float y;
 		hb::client::small_caps_label::anchor where;
@@ -77,11 +76,11 @@ namespace hb::client::login_screen_layout
 
 using anchor = hb::client::small_caps_label::anchor;
 constexpr std::array<hb::client::login_screen_layout::label_spec, 5> labels{{
-	{"Log In", 162.0f, 21.0f, anchor::centre, 30.0f, false},
-	{"Account", 126.0f, 50.5f, anchor::right, 24.0f, false},
-	{"Password", 126.0f, 75.0f, anchor::right, 24.0f, false},
-	{"Connect", 83.0f, 176.0f, anchor::centre, 24.0f, true},
-	{"Cancel", 255.0f, 176.0f, anchor::centre, 24.0f, true},
+	{"ui.login.title", 162.0f, 21.0f, anchor::centre, 30.0f, false},
+	{"ui.login.account", 126.0f, 50.5f, anchor::right, 24.0f, false},
+	{"ui.login.password", 126.0f, 75.0f, anchor::right, 24.0f, false},
+	{"ui.login.connect", 83.0f, 176.0f, anchor::centre, 24.0f, true},
+	{"ui.login.cancel", 255.0f, 176.0f, anchor::centre, 24.0f, true},
 }};
 constexpr int label_connect = 3;
 constexpr int label_cancel = 4;
@@ -108,11 +107,7 @@ constexpr float help_y = 107.0f;
 constexpr float help_step = 13.5f;
 constexpr float help_ascent = 11.0f;   // the default font's baseline below its top, UI units
 constexpr hb::shared::render::Color help_color{240, 232, 214};
-constexpr std::array<std::string_view, 3> help_lines{
-	"Enter Account Name and password.",
-	"If you don't have any account,",
-	"log in after creating new account.",
-};
+constexpr std::string_view help_key = "ui.login.help";   // three lines, split at the line breaks
 
 Screen_Login::Screen_Login(CGame* game)
     : IGameScreen(game)
@@ -123,10 +118,8 @@ void Screen_Login::on_initialize()
 {
     m_game->m_arrow_pressed = 0;
 
-    const std::string art_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/login_screen.png";
-    m_art.reset(m_game->m_Renderer->create_texture_from_file(art_path.c_str()));
-    if (!m_art)
-        hb::logger::error("Login screen art not loaded: {}", art_path);
+    m_screen.load(*m_game->m_Renderer, "login_screen");
+    m_plate = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/login_panel.png");
 
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(false);
@@ -181,7 +174,8 @@ void Screen_Login::on_initialize()
 
 void Screen_Login::on_uninitialize()
 {
-	m_art.reset();
+	m_screen.release();
+	m_plate.reset();
 	for (hb::client::small_caps_label& label : m_labels)
 		label.release();
 	m_baked_scale = 0.0f;
@@ -213,7 +207,7 @@ void Screen_Login::bake_labels()
 			style.glow_dilate = (std::max)(1, static_cast<int>(std::lround(static_cast<float>(glow_dilate_art) * window_per_art)));
 			style.glow_blur = glow_blur_art * window_per_art;
 		}
-		m_labels[i].bake(std::string(labels[i].text), style, ui_scale);
+		m_labels[i].bake(hb::client::tr(labels[i].key), style, ui_scale);
 	}
 }
 
@@ -335,7 +329,7 @@ void Screen_Login::on_render()
 {
 	// m_fit is from this frame's on_update (or on_initialize on the frame the screen is switched in)
 	hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-	hb::client::draw_front_end_backdrop(*renderer, m_art.get(), m_fit);
+	hb::client::draw_front_end_backdrop(*renderer, m_screen.picture(), m_fit);
 
 	// The plate with everything on it fades in: fade_delay_ms, then fade_duration_ms
 	const uint32_t elapsed = get_elapsed_ms();
@@ -354,9 +348,9 @@ void Screen_Login::on_render()
 void Screen_Login::draw_plate(float alpha)
 {
 	hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-	if (m_art)
+	if (m_plate)
 	{
-		renderer->draw_texture_region(m_art.get(), plate_src_x, plate_src_y, plate_w, plate_h,
+		renderer->draw_texture_region(m_plate.get(), 0.0f, 0.0f, plate_w, plate_h,
 			m_fit.x(plate_art_x), m_fit.y(plate_art_y), plate_w * m_fit.scale, plate_h * m_fit.scale, alpha);
 	}
 
@@ -387,9 +381,10 @@ void Screen_Login::draw_plate(float alpha)
 
 	const auto help_style = hb::shared::text::TextStyle::with_shadow(help_color).with_alpha(alpha);
 	const int x = static_cast<int>(std::lround(m_fit.x(plate_art_x + help_x * panel_scale)));
-	for (std::size_t i = 0; i < help_lines.size(); i++)
+	std::size_t line = 0;
+	for (const std::string_view text : hb::client::split_lines(hb::client::tr(help_key)))
 	{
-		const float baseline = m_fit.y(plate_art_y + (help_y + help_step * static_cast<float>(i)) * panel_scale);
-		hb::shared::text::draw_text(GameFont::Default, x, static_cast<int>(std::lround(baseline - help_ascent)), help_lines[i], help_style);
+		const float baseline = m_fit.y(plate_art_y + (help_y + help_step * static_cast<float>(line++)) * panel_scale);
+		hb::shared::text::draw_text(GameFont::Default, x, static_cast<int>(std::lround(baseline - help_ascent)), text, help_style);
 	}
 }

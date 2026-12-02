@@ -94,39 +94,37 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 
 	// Send configs FIRST so the client has item/magic/skill definitions
 	// before receiving player data that references them.
-	std::string clientItemHash, clientMagicHash, clientSkillHash, clientNpcHash, clientMapHash, clientBalanceHash, clientColorPaletteHash, clientAttributeTypeHash;
+	// A set is current when the client names the hash the server has for it; an empty hash never is
+	const auto cache_valid = [&game](const char (&client_hash)[65], int set)
 	{
-		clientItemHash = hb::server::wire_text(exReq->itemConfigHash);
-		clientMagicHash = hb::server::wire_text(exReq->magicConfigHash);
-		clientSkillHash = hb::server::wire_text(exReq->skillConfigHash);
-		clientNpcHash = hb::server::wire_text(exReq->npcConfigHash);
-		clientMapHash = hb::server::wire_text(exReq->mapConfigHash);
-		clientBalanceHash = hb::server::wire_text(exReq->balanceConfigHash);
-		clientColorPaletteHash = hb::server::wire_text(exReq->colorPaletteConfigHash);
-		clientAttributeTypeHash = hb::server::wire_text(exReq->attributeTypeConfigHash);
-	}
-
-	bool item_cache_valid    = (!clientItemHash.empty() && clientItemHash == game.m_config_hash[0]);
-	bool magic_cache_valid   = (!clientMagicHash.empty() && clientMagicHash == game.m_config_hash[1]);
-	bool skill_cache_valid   = (!clientSkillHash.empty() && clientSkillHash == game.m_config_hash[2]);
-	bool npc_cache_valid     = (!clientNpcHash.empty() && clientNpcHash == game.m_config_hash[3]);
-	bool map_cache_valid     = (!clientMapHash.empty() && clientMapHash == game.m_config_hash[4]);
-	bool balance_cache_valid = (!clientBalanceHash.empty() && clientBalanceHash == game.m_config_hash[5]);
-	bool color_palette_cache_valid = (!clientColorPaletteHash.empty() && clientColorPaletteHash == game.m_config_hash[6]);
-	bool attribute_type_cache_valid = (!clientAttributeTypeHash.empty() && clientAttributeTypeHash == game.m_config_hash[7]);
+		const std::string_view hash = hb::server::wire_text(client_hash);
+		return !hash.empty() && hash == game.m_config_hash[set];
+	};
+	const bool item_cache_valid = cache_valid(exReq->item_config_hash, 0);
+	const bool magic_cache_valid = cache_valid(exReq->magic_config_hash, 1);
+	const bool skill_cache_valid = cache_valid(exReq->skill_config_hash, 2);
+	const bool npc_cache_valid = cache_valid(exReq->npc_config_hash, 3);
+	const bool map_cache_valid = cache_valid(exReq->map_config_hash, 4);
+	const bool balance_cache_valid = cache_valid(exReq->balance_config_hash, 5);
+	const bool color_palette_cache_valid = cache_valid(exReq->color_palette_config_hash, 6);
+	const bool attribute_type_cache_valid = cache_valid(exReq->attribute_type_config_hash, 7);
+	const bool recipe_cache_valid = cache_valid(exReq->recipe_config_hash, 8);
+	const bool localization_cache_valid = cache_valid(exReq->localization_config_hash, 9);
 
 	{
 		hb::net::PacketResponseConfigCacheStatus cacheStatus{};
 		cacheStatus.header.msg_id = MSGID_RESPONSE_CONFIGCACHESTATUS;
 		cacheStatus.header.msg_type = MsgType::Confirm;
-		cacheStatus.itemCacheValid = item_cache_valid ? 1 : 0;
-		cacheStatus.magicCacheValid = magic_cache_valid ? 1 : 0;
-		cacheStatus.skillCacheValid = skill_cache_valid ? 1 : 0;
-		cacheStatus.npcCacheValid = npc_cache_valid ? 1 : 0;
-		cacheStatus.mapCacheValid = map_cache_valid ? 1 : 0;
-		cacheStatus.balanceCacheValid = balance_cache_valid ? 1 : 0;
-		cacheStatus.colorPaletteCacheValid = color_palette_cache_valid ? 1 : 0;
-		cacheStatus.attributeTypeCacheValid = attribute_type_cache_valid ? 1 : 0;
+		cacheStatus.item_cache_valid = item_cache_valid ? 1 : 0;
+		cacheStatus.magic_cache_valid = magic_cache_valid ? 1 : 0;
+		cacheStatus.skill_cache_valid = skill_cache_valid ? 1 : 0;
+		cacheStatus.npc_cache_valid = npc_cache_valid ? 1 : 0;
+		cacheStatus.map_cache_valid = map_cache_valid ? 1 : 0;
+		cacheStatus.balance_cache_valid = balance_cache_valid ? 1 : 0;
+		cacheStatus.color_palette_cache_valid = color_palette_cache_valid ? 1 : 0;
+		cacheStatus.attribute_type_cache_valid = attribute_type_cache_valid ? 1 : 0;
+		cacheStatus.recipe_cache_valid = recipe_cache_valid ? 1 : 0;
+		cacheStatus.localization_cache_valid = localization_cache_valid ? 1 : 0;
 		game.m_client_list[client_h]->m_socket->send_msg(
 			reinterpret_cast<char*>(&cacheStatus), sizeof(cacheStatus));
 	}
@@ -139,6 +137,8 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	if (!balance_cache_valid) hb::server::config_distribution::send_client_balance_config(game, client_h);
 	if (!color_palette_cache_valid) hb::server::config_distribution::send_client_color_palette(game, client_h);
 	if (!attribute_type_cache_valid) hb::server::config_distribution::send_client_attribute_types(game, client_h);
+	if (!recipe_cache_valid) hb::server::config_distribution::send_client_recipe_configs(game, client_h);
+	if (!localization_cache_valid) hb::server::config_distribution::send_client_localization(game, client_h);
 
 	// A failed config send disconnects the client and frees its slot; the senders after it then send nothing
 	if (game.m_client_list[client_h] == nullptr) return;

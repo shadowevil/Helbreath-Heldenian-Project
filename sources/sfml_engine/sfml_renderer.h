@@ -110,6 +110,10 @@ public:
     hb::shared::render::ITexture* create_texture_from_file(const char* path, hb::shared::render::texture_filter filter) override;
     hb::shared::render::image_pixels load_image_pixels(const std::string& path) override;
     hb::shared::render::ITexture* create_texture_from_pixels(const hb::shared::render::image_pixels& pixels) override;
+    hb::shared::render::ITexture* create_texture_from_memory(std::span<const std::uint8_t> encoded,
+                                                             hb::shared::render::texture_filter filter) override;
+    hb::shared::render::ITexture* create_texture_from_rgba(const hb::shared::render::image_pixels& pixels,
+                                                           hb::shared::render::texture_filter filter) override;
     void destroy_texture(hb::shared::render::ITexture* texture) override;
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha) override;

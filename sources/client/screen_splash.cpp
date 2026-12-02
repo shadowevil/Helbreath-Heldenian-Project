@@ -12,11 +12,11 @@
 #include "text_lib_ext.h"
 #include "input.h"
 #include "renderer.h"
-#include "sprite_factory.h"
+#include "sprite_builder.h"
 #include "log.h"
 #include <string>
 
-// interface/front_end/splash_logo.png (HH-0107): the logo cut from the 1920x1080 splash art, its alpha box
+// user_interface/screens/splash_logo.png (HH-0107): the logo cut from the 1920x1080 splash art, its alpha box
 // (679,365)-(1241,716) plus 16 px of padding, the colour of the transparent edge bled outward so smooth
 // filtering leaves no white halo. Drawn over black at its place in the art, through the height fit.
 constexpr float art_width = 1920.0f;
@@ -31,10 +31,7 @@ Screen_Splash::Screen_Splash(CGame* game)
 
 void Screen_Splash::on_initialize()
 {
-	const std::string logo_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/splash_logo.png";
-	m_logo.reset(m_game->m_Renderer->create_texture_from_file(logo_path.c_str()));
-	if (!m_logo)
-		hb::logger::error("Splash logo not loaded: {}", logo_path);
+	m_logo = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/splash_logo.png");
 
     m_credits = {{
         { "Centuu - HelbreathServer starting base", "https://github.com/centuu/HelbreathServer" },

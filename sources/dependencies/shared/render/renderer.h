@@ -9,6 +9,7 @@
 #include "display_settings.h"   // anti_aliasing (IRenderer::set_anti_aliasing)
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -232,6 +233,16 @@ public:
     /// <summary>A nearest, unmipmapped display texture of these pixels; nullptr on failure.</summary>
     /// <tags>baked texture, nearest</tags>
     virtual ITexture* create_texture_from_pixels(const image_pixels& pixels) = 0;
+    /// <summary>create_texture_from_file for an encoded image held in memory (a JPG or PNG entry of the asset archives);
+    /// nullptr when it cannot be decoded or uploaded.</summary>
+    /// <tags>ui art, image loading, asset archive, minimap</tags>
+    virtual ITexture* create_texture_from_memory(std::span<const std::uint8_t> encoded,
+                                                 texture_filter filter = texture_filter::smooth) = 0;
+    /// <summary>create_texture_from_file for raw RGBA pixels (a picture entry of the asset archives): the same bleed,
+    /// downsampling above the GPU limit and filtering; nullptr when the pixels are malformed or the upload fails.</summary>
+    /// <tags>ui art, raw pixels, asset archive</tags>
+    virtual ITexture* create_texture_from_rgba(const image_pixels& pixels,
+                                               texture_filter filter = texture_filter::smooth) = 0;
     virtual void destroy_texture(ITexture* texture) = 0;
     /// <summary>Draw part of a texture from create_texture_from_file on the current target, sampled with the texture's own
     /// filtering. src_* in texture pixels, dst_* in logical units. alpha is opacity (1 = opaque), the same meaning as

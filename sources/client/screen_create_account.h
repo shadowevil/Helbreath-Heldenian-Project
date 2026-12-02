@@ -5,6 +5,7 @@
 #include "bake_debounce.h"
 #include "panel_kit.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "texture.h"
 #include <cstdint>
 #include <memory>
@@ -59,7 +60,7 @@ private:
     };
 
     cc::control_collection m_controls;
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/create_new_account.png
+    hb::client::composed_screen m_screen;   // screens.json "create_new_account"
     hb::shared::render::art_fit m_fit;
     int m_form_x = 0;   // the form's top-left in UI units
     int m_form_y = 0;

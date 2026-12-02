@@ -4,7 +4,7 @@
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
@@ -39,7 +39,7 @@ void Overlay_ConnectionLost::on_update()
 void Overlay_ConnectionLost::on_render()
 {
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, "Connection Lost!", 62);
-    put_string(dlgX + 60, dlgY + 85, UPDATE_SCREEN_ON_CONNECTION_LOST, GameColors::UIBlack);
+    draw_centered_notice_frame(dlgX, dlgY, hb::client::tr("overlay.connection_lost.title"), 62);
+    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 85, hb::client::tr("overlay.connection_lost.body"));
     draw_version();
 }

@@ -1,11 +1,20 @@
 ﻿#pragma once
 
+#include "primitive_types.h"
 #include "sprite.h"
 #include "sprite_types.h"
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace hb::shared::sprite {
+
+/// <summary>Where sheet pixels come from: the raw RGBA of the spritesheet entry at a path (width, height and
+/// width * height * 4 bytes); width 0 when the entry is absent or not a sheet. Must not throw.</summary>
+/// <tags>sprite sheet, asset archive, pixels</tags>
+/// <remarks>The client sets it from its asset archives (sprite_builder); the engine calls it at a sheet's first draw.</remarks>
+using sheet_source = std::function<hb::shared::render::image_pixels(std::string_view entry)>;
 
 class ISpriteFactory {
 public:
@@ -30,6 +39,21 @@ public:
     virtual ISprite* create_sprite_from_metadata(
         const std::vector<SpriteRect>& frames,
         const std::string& image_path,
+        bool alphaEffect = true,
+        int art_scale = 1) = 0;
+
+    /// <summary>Sets the source every sheet sprite reads its pixels from (create_sprite_from_sheet).</summary>
+    /// <tags>sprite sheet, asset archive, startup</tags>
+    virtual void set_sheet_source(sheet_source source) = 0;
+
+    /// <summary>Create a sprite that shows frames of a spritesheet entry; no pixels are read here.</summary>
+    /// <tags>sprite sheet, asset archive, shared texture</tags>
+    /// <remarks>frames are in sheet pixels, in the order the sprite numbers them; art_scale as for create_sprite_from_metadata.
+    /// Every sprite of one entry shares one texture, read from the sheet source at the first draw of any of them and
+    /// released when the last of them unloads. No frames, or an entry the source cannot give, draws nothing.</remarks>
+    virtual ISprite* create_sprite_from_sheet(
+        std::string_view entry,
+        std::vector<SpriteRect> frames,
         bool alphaEffect = true,
         int art_scale = 1) = 0;
 

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 // Night darkening of an alpha-effect sprite (ambient light level 2): RGB scaled by this, in DrawInternal and the tile batch
 static constexpr float night_darkening = 0.7f;
@@ -111,9 +112,11 @@ static hb::shared::sprite::SpriteRect to_logical(const hb::shared::sprite::Sprit
 }
 
 SFMLSprite::SFMLSprite(SFMLRenderer* renderer, const std::vector<hb::shared::sprite::SpriteRect>& frames,
-                       const std::string& image_path, bool alphaEffect, int art_scale)
+                       const std::string& image_path, bool alphaEffect, int art_scale,
+                       hb::shared::sprite::sfml_sheet_cache* sheets)
     : m_renderer(renderer)
     , m_image_path(image_path)
+    , m_sheets(sheets)
     , m_frames(frames)
     , m_art_scale(std::max(1, art_scale))
     , m_bitmapWidth(0)
@@ -149,41 +152,36 @@ bool SFMLSprite::load_texture()
 
     const auto load_start = std::chrono::steady_clock::now();
 
-    const std::vector<uint8_t> imageData = hb::shared::sprite::read_file_bytes(m_image_path);
-    const bool decoded = !imageData.empty() && m_collisionImage.loadFromMemory(imageData.data(), imageData.size());
-
-    // The art keys transparent texels white; bleed them before upload so a scaled draw has no light fringe
-    // (HH-0203). Pixel art samples bilinear only at one-texel reach; a high-resolution sheet is mipmapped
-    // and reaches further. The collision image reads alpha only, which the bleed keeps.
-    if (decoded)
-        bleed_transparent_rgb(m_collisionImage, m_art_scale > 1 ? bleed_mipmap_rings : bleed_bilinear_rings);
-    if (!decoded || !m_texture.loadFromImage(m_collisionImage))
+    // A sheet another sprite already holds costs no upload, and is not counted as a load
+    bool uploaded = true;
+    if (m_sheets)
+    {
+        // The cache warns once per entry it cannot give
+        m_sheet = m_sheets->acquire(m_image_path, m_art_scale, uploaded);
+    }
+    else
+    {
+        const std::vector<uint8_t> imageData = hb::shared::sprite::read_file_bytes(m_image_path);
+        sf::Image image;
+        // create warns itself when the upload fails
+        if (!imageData.empty() && image.loadFromMemory(imageData.data(), imageData.size()))
+            m_sheet = hb::shared::sprite::sfml_sheet::create(std::move(image), m_art_scale, m_image_path);
+        else
+            hb::logger::warn("Sprite image failed to load, not retried until unloaded: {}", m_image_path);
+    }
+    if (!m_sheet)
     {
         m_load_failed = true;
-        m_collisionImage = sf::Image();
-        hb::logger::warn("Sprite image failed to load, not retried until unloaded: {}", m_image_path);
         return false;
     }
 
-    sf::Vector2u size = m_collisionImage.getSize();
+    sf::Vector2u size = m_sheet->hit_image().getSize();
     m_bitmapWidth = static_cast<uint16_t>(size.x);
     m_bitmapHeight = static_cast<uint16_t>(size.y);
 
-    // Pixel art stays nearest (crisp, no edge bleed). A high-resolution sheet is always drawn scaled,
-    // so it samples smooth with mipmaps; its frames are packed with gaps for that (HH-0083).
-    // Mipmaps are a quality improvement only; without them the sheet still draws.
-    m_texture.setSmooth(m_art_scale > 1);
-    bool mipmapped = false;
-    if (m_art_scale > 1)
-        mipmapped = m_texture.generateMipmap();
-
-    // RGBA8 texture on the GPU (a mip chain adds a third), and the same-size collision image in memory
-    m_cpu_bytes = static_cast<uint64_t>(size.x) * size.y * 4;
-    m_gpu_bytes = mipmapped ? m_cpu_bytes * 4 / 3 : m_cpu_bytes;
-    s_resident_gpu_bytes += m_gpu_bytes;
-    s_resident_cpu_bytes += m_cpu_bytes;
-
     m_textureLoaded = true;
+    if (!uploaded)
+        return true;
 
     // Loads run on the game thread at first draw: a slow one is a visible hitch (HH-0141)
     constexpr double slow_load_ms = 2.0;
@@ -193,6 +191,11 @@ bool SFMLSprite::load_texture()
     if (load_ms > slow_load_ms)
         hb::logger::debug("Slow texture load: {:.1f} ms, {}x{}, {}", load_ms, size.x, size.y, m_image_path);
     return true;
+}
+
+const sf::Texture* SFMLSprite::loaded_texture()
+{
+    return load_texture() ? &m_sheet->texture() : nullptr;
 }
 
 void SFMLSprite::draw(int x, int y, int frame, const hb::shared::sprite::DrawParams& params)
@@ -313,7 +316,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         int drawX = x + frameRect.pivotX;
         int drawY = y + frameRect.pivotY;
 
-        sf::Sprite sprite(m_texture, art_src);
+        sf::Sprite sprite(m_sheet->texture(), art_src);
         sprite.setScale({inv_scale, inv_scale});
 
         // Semi-transparent black for shadow
@@ -377,7 +380,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
 
     hb::shared::sprite::BoundRect view = get_view_bounds(*target);
 
-    sf::Sprite sprite(m_texture);
+    sf::Sprite sprite(m_sheet->texture());
     if (m_art_scale > 1)
     {
         // High-resolution sheet: the whole frame at its exact logical size and pivot (sub-pixel), clipped
@@ -430,7 +433,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
 
     // Scaled-UI smoothing; set before the blend-mode code reads isSmooth(), so it neither re-toggles nor
     // restores early. A high-resolution sheet is already smooth, so this leaves it alone.
-    scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter);
+    scoped_ui_smoothing ui_smoothing(m_sheet->texture(), m_renderer, params.m_nearest_filter);
 
     // Skip multiplicative tint for AdditiveOffset — shader handles the color offset
     bool is_additive_offset = (params.m_blend_mode == hb::shared::sprite::BlendMode::AdditiveOffset);
@@ -496,7 +499,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
     }
 
     sf::RenderStates states;
-    bool wasSmooth = m_texture.isSmooth();
+    bool wasSmooth = m_sheet->texture().isSmooth();
     bool needSmoothRestore = false;
     // Additive draws sample bilinear, which at logical size reads texel centres only (the same pixels as
     // nearest); a supersampled world target magnifies, so there they stay nearest to keep those pixels
@@ -507,7 +510,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // Matches DDraw PutTransSpriteRGB: dest += clamp(src + (r, g, b))
         states.blendMode = sf::BlendAdd;
         if (smooth_additive) {
-            m_texture.setSmooth(true);
+            m_sheet->texture().setSmooth(true);
             needSmoothRestore = true;
         }
 
@@ -540,7 +543,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // Skip for bitmap fonts (m_nearest_filter) — bilinear filtering causes
         // glyph edge bleed artifacts, especially on Linux/OpenGL.
         if (smooth_additive) {
-            m_texture.setSmooth(true);
+            m_sheet->texture().setSmooth(true);
             needSmoothRestore = true;
         }
     } else if (params.m_blend_mode == hb::shared::sprite::BlendMode::Average) {
@@ -564,7 +567,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
     ui_smoothing.draw(*target, sprite, states);
 
     if (needSmoothRestore) {
-        m_texture.setSmooth(false);
+        m_sheet->texture().setSmooth(false);
     }
 }
 
@@ -613,14 +616,14 @@ void SFMLSprite::DrawWidth(int x, int y, int frame, int width, bool vertical)
     }
 
     const float inv_scale = 1.0f / static_cast<float>(m_art_scale);
-    sf::Sprite sprite(m_texture, srcRect);
+    sf::Sprite sprite(m_sheet->texture(), srcRect);
     sprite.setScale({inv_scale, inv_scale});
     sprite.setPosition({x + art.pivotX * inv_scale, y + art.pivotY * inv_scale});
 
     // Use explicit alpha blending to respect PNG transparency
     if (sf::RenderTarget* target = m_renderer->get_current_target())
     {
-        scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, false);
+        scoped_ui_smoothing ui_smoothing(m_sheet->texture(), m_renderer, false);
         ui_smoothing.draw(*target, sprite, sf::RenderStates(sf::BlendAlpha));
     }
 
@@ -711,7 +714,7 @@ void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, co
         {art.x + srcX * m_art_scale, art.y + srcY * m_art_scale},
         {srcW * m_art_scale, srcH * m_art_scale}
     );
-    sf::Sprite sprite(m_texture, srcRect);
+    sf::Sprite sprite(m_sheet->texture(), srcRect);
     sprite.setScale({inv_scale, inv_scale});
 
     if (params.m_alpha < 1.0f)
@@ -726,7 +729,7 @@ void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, co
     // its edge (HH-0203) and the key colour elsewhere; no caller uses DrawShifted today
     sf::RenderStates states;
     states.blendMode = params.m_alpha < 1.0f ? sf::BlendAlpha : sf::BlendNone;
-    scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter);
+    scoped_ui_smoothing ui_smoothing(m_sheet->texture(), m_renderer, params.m_nearest_filter);
     ui_smoothing.draw(*target, sprite, states);
 
     m_inUse = false;
@@ -814,18 +817,20 @@ bool SFMLSprite::CheckCollision(int spriteX, int spriteY, int frame, int pointX,
     if (!m_textureLoaded)
         load_texture();
 
-    if (m_collisionImage.getSize().x == 0)
+    if (!m_sheet)
         return true; // Fallback to bounding box if image not available
 
     // Logical offset into the frame, read from the image at the art scale
     const hb::shared::sprite::SpriteRect& art = art_rect(frame);
     const int artX = std::min((pointX - left) * m_art_scale, art.width - 1);
     const int artY = std::min((pointY - top) * m_art_scale, art.height - 1);
-    sf::Color pixel = m_collisionImage.getPixel({
-        static_cast<unsigned int>(art.x + artX),
-        static_cast<unsigned int>(art.y + artY)
-    });
-    return pixel.a > 0;
+    const sf::Image& hit = m_sheet->hit_image();
+    const unsigned int px = static_cast<unsigned int>(art.x + artX);
+    const unsigned int py = static_cast<unsigned int>(art.y + artY);
+    // A frame rect past its image (sprite_builder refuses those) never reads outside it
+    if (artX < 0 || artY < 0 || px >= hit.getSize().x || py >= hit.getSize().y)
+        return false;
+    return hit.getPixel({px, py}).a > 0;
 }
 
 void SFMLSprite::Preload()
@@ -836,23 +841,18 @@ void SFMLSprite::Preload()
 
 void SFMLSprite::Unload()
 {
-    m_load_failed = false;  // a later draw retries the image
+    m_load_failed = false;  // a later draw retries an image file; a failed sheet waits for Restore()
 
     if (!m_textureLoaded)
         return;
 
-    m_texture = sf::Texture();
-
-    m_collisionImage = sf::Image();
+    // Frees the texture and collision image unless another loaded sprite shares the sheet
+    m_sheet.reset();
 
     m_bitmapWidth = 0;
     m_bitmapHeight = 0;
 
     m_textureLoaded = false;
-    s_resident_gpu_bytes -= m_gpu_bytes;
-    s_resident_cpu_bytes -= m_cpu_bytes;
-    m_gpu_bytes = 0;
-    m_cpu_bytes = 0;
 
     // Keep: m_frames, m_image_path — needed for reload
 }
@@ -864,8 +864,10 @@ bool SFMLSprite::IsLoaded() const
 
 void SFMLSprite::Restore()
 {
-    // Recreate texture if needed (e.g. after device loss); retries a failed image
+    // Recreate texture if needed (e.g. after device loss); retries a failed image or sheet
     m_load_failed = false;
+    if (m_sheets && !m_textureLoaded)
+        m_sheets->forget_failure(m_image_path);
     if (!m_textureLoaded)
         load_texture();
 }

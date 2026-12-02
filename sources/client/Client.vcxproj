@@ -302,6 +302,7 @@
     <ClInclude Include="dialog_box_manufacture.h" />
     <ClInclude Include="effect_body_height.h" />
     <ClInclude Include="effect_manager.h" />
+    <ClInclude Include="effect_sprites.h" />
     <ClInclude Include="entity_motion.h" />
     <ClInclude Include="net_link.h" />
     <ClInclude Include="network_message_manager.h" />
@@ -334,6 +335,7 @@
     <ClInclude Include="small_caps_label.h" />
     <ClInclude Include="hud_kit.h" />
     <ClInclude Include="kit_art.h" />
+    <ClInclude Include="kit_atlas.h" />
     <ClInclude Include="color_palette.h" />
     <ClInclude Include="item_durability.h" />
     <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
@@ -346,6 +348,7 @@
     <ClInclude Include="config_manager.h" />
     <ClInclude Include="local_cache_manager.h" />
     <ClInclude Include="asset_library.h" />
+    <ClInclude Include="localization.h" />
     <ClInclude Include="audio_manager.h" />
     <ClInclude Include="chat_command_manager.h" />
     <ClInclude Include="combat_system.h" />
@@ -398,6 +401,7 @@
     <ClInclude Include="screen_quit.h" />
     <ClInclude Include="screen_loading.h" />
     <ClInclude Include="screen_splash.h" />
+    <ClInclude Include="screen_compositor.h" />
     <ClInclude Include="screen_test.h" />
     <ClInclude Include="screen_test_primitives.h" />
     <ClInclude Include="overlay_connecting.h" />
@@ -487,9 +491,17 @@
     <ClInclude Include="client_npc_config.h" />
     <ClInclude Include="login_session.h" />
     <ClInclude Include="config_sync.h" />
+    <ClInclude Include="server_text.h" />
     <ClInclude Include="client_skills.h" />
     <ClInclude Include="menu_character_draw.h" />
     <ClInclude Include="sprite_residency.h" />
+    <ClInclude Include="sprite_builder.h" />
+    <ClInclude Include="sprite_load_interface.h" />
+    <ClInclude Include="sprite_load_entities.h" />
+    <ClInclude Include="sprite_load_items.h" />
+    <ClInclude Include="world_art.h" />
+    <ClInclude Include="object_shadows.h" />
+    <ClInclude Include="shadow_mask.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="common_types.cpp" />
@@ -572,6 +584,7 @@
     <ClCompile Include="screen_quit.cpp" />
     <ClCompile Include="screen_loading.cpp" />
     <ClCompile Include="screen_splash.cpp" />
+    <ClCompile Include="screen_compositor.cpp" />
     <ClCompile Include="screen_test.cpp" />
     <ClCompile Include="screen_test_primitives.cpp" />
     <ClCompile Include="overlay_connecting.cpp" />
@@ -589,6 +602,7 @@
     <ClCompile Include="effect_update.cpp" />
     <ClCompile Include="effect_draw.cpp" />
     <ClCompile Include="effect_lights.cpp" />
+    <ClCompile Include="effect_sprites.cpp" />
     <ClCompile Include="net_link.cpp" />
     <ClCompile Include="network_message_manager.cpp" />
     <ClCompile Include="network_messages_admin.cpp" />
@@ -622,6 +636,7 @@
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="..\dependencies\shared\render\application.cpp" />
     <ClCompile Include="asset_library.cpp" />
+    <ClCompile Include="localization.cpp" />
     <ClCompile Include="audio_manager.cpp" />
     <ClCompile Include="chat_command_manager.cpp" />
     <ClCompile Include="combat_system.cpp" />
@@ -648,6 +663,7 @@
     <ClCompile Include="small_caps_label.cpp" />
     <ClCompile Include="hud_kit.cpp" />
     <ClCompile Include="kit_art.cpp" />
+    <ClCompile Include="kit_atlas.cpp" />
     <ClCompile Include="miniaudio_impl.cpp" />
     <ClCompile Include="weather_manager.cpp" />
     <ClCompile Include="floating_text_manager.cpp" />
@@ -680,9 +696,17 @@
     <ClCompile Include="client_npc_config.cpp" />
     <ClCompile Include="login_session.cpp" />
     <ClCompile Include="config_sync.cpp" />
+    <ClCompile Include="server_text.cpp" />
     <ClCompile Include="client_skills.cpp" />
     <ClCompile Include="menu_character_draw.cpp" />
     <ClCompile Include="sprite_residency.cpp" />
+    <ClCompile Include="sprite_builder.cpp" />
+    <ClCompile Include="sprite_load_interface.cpp" />
+    <ClCompile Include="sprite_load_entities.cpp" />
+    <ClCompile Include="sprite_load_items.cpp" />
+    <ClCompile Include="world_art.cpp" />
+    <ClCompile Include="object_shadows.cpp" />
+    <ClCompile Include="shadow_mask.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="game.rc" />

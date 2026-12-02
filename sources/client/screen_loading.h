@@ -5,6 +5,7 @@
 #pragma once
 
 #include "game_screen.h"
+#include "screen_compositor.h"
 #include "texture.h"
 #include <memory>
 
@@ -27,9 +28,9 @@ public:
 
 private:
     void LoadStage_Interface();      // Stage 0: UI sprites, dialog boxes
-    void LoadStage_Tiles1();         // Stage 4: Map tiles, structures, trees
-    void LoadStage_Tiles2();         // Stage 8: More tiles, objects
-    void LoadStage_Tiles3();         // Stage 12: More tiles, items
+    void LoadStage_Tiles1();         // Stage 4: Map tiles, rooms, objects
+    void LoadStage_Tiles2();         // Stage 8: Object shadows
+    void LoadStage_Tiles3();         // Stage 12: Dynamic objects, items
     void LoadStage_Equipment1();     // Stage 16: Male/Female equipment base
     void LoadStage_Angels();         // Stage 20: Tutelary angels, player bodies
     void LoadStage_Monsters1();      // Stage 24: Monsters (slime to William)
@@ -43,16 +44,12 @@ private:
     void LoadStage_EquipmentBatch();  // Stages 56-96: per-item equipment from metadata
     void LoadStage_Effects();        // Stage 100: Effects, sounds, finish
 
-    void make_sprite(const char* FileName, short start, short count, bool alpha_effect);
-    void make_tile_spr(const char* FileName, short start, short count, bool alpha_effect);
-    void make_effect_spr(const char* FileName, short start, short count, bool alpha_effect);
-
     int m_iLoadingStage = 0;
     int m_equip_load_cursor = 0;
 
-    // staged interface/front_end/loading_screen.png (the user's loading_screen_no_text.png): 16:9 backdrop
-    // fitted to the window's height (centre 4:3 crop in letterbox)
-    std::unique_ptr<hb::shared::render::ITexture> m_art;
+    // screens.json "loading_screen" (the user's loading_screen_no_text.png): 16:9 backdrop fitted to the
+    // window's height (centre 4:3 crop in letterbox)
+    hb::client::composed_screen m_screen;
     // "Loading Data ..." baked once from Liberation Serif at art resolution, in the art's white and gold;
     // the gold copy over the white one is the progress bar
     std::unique_ptr<hb::shared::render::ITexture> m_label_white;

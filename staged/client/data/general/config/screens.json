@@ -153,7 +153,7 @@
 				},
 				{
 					"draw": "text",
-					"text": "Character List",
+					"key": "ui.select_character.title",
 					"center": [956, 48],
 					"width": 264,
 					"font": "liberation_serif_bold",
@@ -243,7 +243,7 @@
 				},
 				{
 					"draw": "text",
-					"text": "Create New Character",
+					"key": "ui.create_character.title",
 					"center": [966, 46],
 					"width": 256,
 					"font": "liberation_serif_bold",

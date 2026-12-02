@@ -525,6 +525,16 @@
 				"death": {}
 			}
 		},
+		"crusade/energy_sphere": {
+			"npc_type": 35,
+			"actions": {
+				"stand": {},
+				"walk": {},
+				"attack": {},
+				"hurt": {},
+				"death": {}
+			}
+		},
 		"crusade/energy_shield_generator": {
 			"npc_type": 40,
 			"actions": {

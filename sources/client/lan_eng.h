@@ -2,9 +2,6 @@
 
 #include <string_view>
 
-#define	UPDATE_SCREEN_ON_CONNECTING1	"Press ESC key during long time of no"
-#define	UPDATE_SCREEN_ON_CONNECTING2	"connection and return to the main menu."
-#define	UPDATE_SCREEN_ON_CONNECTING3	"  Connecting to server. Please wait..."
 #define	UPDATE_SCREEN_ON_CONNECTING4	"Fuck! the fucking thing fucked up..."
 
 
@@ -17,7 +14,6 @@
 #define	UPDATE_SCREEN_ON_WAIT_INIT_DATA3	"  Connecting to server. Please wait..."
 
 
-#define	UPDATE_SCREEN_ON_CONNECTION_LOST	"Connection Lost!"
 
 #define MSG_WORLDNAME2	"APOCALYPSE Server"
 #define MSG_WORLDNAME3	"3rd Server"
@@ -286,9 +282,6 @@
 
 #define	UPDATE_SCREEN_ON_SELECT_CHARACTER43	"Last Logout : {}/{}/{}  {} : {}"
 
-#define	UPDATE_SCREEN_ON_WATING_RESPONSE1	"Press ESC key during long time of no"
-#define	UPDATE_SCREEN_ON_WATING_RESPONSE2	"connection and return to the main menu."
-#define	UPDATE_SCREEN_ON_WATING_RESPONSE3	"  Connecting to server. Please wait..."
 
 
 #define	UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER1	"Character Name"
@@ -381,39 +374,11 @@
 #define	UPDATE_SCREEN_ON_LOG_MSG2	"Password"
 #define	UPDATE_SCREEN_ON_LOG_MSG3	"New-Pass"
 #define	UPDATE_SCREEN_ON_LOG_MSG4	"Pass-Confirm"
-#define	UPDATE_SCREEN_ON_LOG_MSG5	"Password is not correct!"
-#define	UPDATE_SCREEN_ON_LOG_MSG6	"Non-existing account!"
-#define	UPDATE_SCREEN_ON_LOG_MSG7	"Check your account ID."
-#define	UPDATE_SCREEN_ON_LOG_MSG8	"You can't connect to game server"
-#define	UPDATE_SCREEN_ON_LOG_MSG9	"because game server isn't available."
-#define	UPDATE_SCREEN_ON_LOG_MSG10	"Try again later."
-#define	UPDATE_SCREEN_ON_LOG_MSG11	"New account created."
-#define	UPDATE_SCREEN_ON_LOG_MSG12	"You can login with your ID."
-#define	UPDATE_SCREEN_ON_LOG_MSG13	"Cannot create new account!"
-#define	UPDATE_SCREEN_ON_LOG_MSG16	"New character created."
-#define	UPDATE_SCREEN_ON_LOG_MSG17	"Cannot create new character!"
-#define	UPDATE_SCREEN_ON_LOG_MSG20	"Character deleted safely."
-#define	UPDATE_SCREEN_ON_LOG_MSG21	"Password changed succesfully."
-#define	UPDATE_SCREEN_ON_LOG_MSG22	"Cannot change password."
 
-// A refused delete or enter-game request; the password line is shown when the server gave no reason.
-inline constexpr std::string_view request_refused_text = "The server refused this request.";
-inline constexpr std::string_view request_refused_password_text = "Your password may not be correct.";
 
 // The new-password rule (credential_rules.h), as a reason line and in the forms that set a password.
 inline constexpr std::string_view new_password_rule_text = "Use 8 to 10 letters, digits, symbols or spaces.";
 
-// The reason line under a failed login-server reply, one per login_fail_reason (HH-0288, d-079).
-#define	UPDATE_SCREEN_ON_LOG_REASON_NAME_TAKEN	"That name is already taken."
-#define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_NAME	"That name is not allowed."
-#define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_STATS	"The character's stats are not valid."
-#define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_CLASS	"That class cannot be chosen."
-#define	UPDATE_SCREEN_ON_LOG_REASON_WRONG_PASSWORD	"The current password is not correct."
-#define	UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER	"The new password and its confirmation differ."
-#define	UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR	"The server could not finish this. Try again later."
-inline constexpr std::string_view log_reason_too_many_attempts = "Too many attempts. Please wait and try again.";
-inline constexpr std::string_view log_reason_no_such_character = "That character is not on this account.";
-inline constexpr std::string_view log_reason_wrong_world = "That world is not available here.";
 inline constexpr std::string_view logout_refused_held = "You cannot log out while you are held or paralysed.";
 inline constexpr std::string_view logout_refused_poisoned = "You cannot log out while you are poisoned.";
 
@@ -514,8 +479,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 
-#define	UPDATE_SCREEN_ON_VERSION_NO_MATCH1	"Client program version does not match with server!"
-#define	UPDATE_SCREEN_ON_VERSION_NO_MATCH2	"Download recent version and try again."
 
 
 #define	DRAW_VERSION1	"This is the administrator version."
@@ -628,25 +591,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 #define	NPC_TALK_HANDLER16	"Objective: slay {} {}"
-#define	NPC_TALK_HANDLER17	"Location : Anywhere"
-#define	NPC_TALK_HANDLER18	"Map : {}"
-#define	NPC_TALK_HANDLER19	"Position: {},{} within {} blocks"
-#define	NPC_TALK_HANDLER20	"Contribution:{}Points"
-#define	NPC_TALK_HANDLER21	"Objective: Observe the enemy"
-#define	NPC_TALK_HANDLER22	"Location : Anywhere"
-#define	NPC_TALK_HANDLER23	"Map : {}"
-#define	NPC_TALK_HANDLER24	"Position: {},{} within {} blocks"
-#define	NPC_TALK_HANDLER25	"Contribution: {}Points"
-#define	NPC_TALK_HANDLER26	"Operation plan: Enemy rear invasion"
-#define	NPC_TALK_HANDLER27	"Direct teleport to enemy's rear region"
-#define	NPC_TALK_HANDLER28	"and try to destroy the main facilities"
-#define	NPC_TALK_HANDLER29	"or a mission of making guerila tactics"
-#define	NPC_TALK_HANDLER30	"to obstruct their actions"
-#define	NPC_TALK_HANDLER31	"Teleport destination: presuposition unknown"
-#define	NPC_TALK_HANDLER32	"Teleport destination: {}"
-#define	NPC_TALK_HANDLER33	"I will appreciate it if you succeed."
-#define	NPC_TALK_HANDLER34	"So, would you?"
-#define	NPC_TALK_HANDLER35	"Would you try this quest?"
 
 
 #define BGET_NPC_NAME23	", Party Member"
@@ -1443,10 +1387,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	NOTIFYMSG_PLAYER_STATUS3    "Player {} is not connected to the game server"
 
 
-#define	NOTIFYMSG_QUEST_REWARD1	"Prize: Experience {} points"
-#define	NOTIFYMSG_QUEST_REWARD2	"Prize: {} {}"
-#define	NOTIFYMSG_QUEST_REWARD3	"Contribution ascent to {} points."
-#define	NOTIFYMSG_QUEST_REWARD4	"Contribution descent to {} points."
 
 
 

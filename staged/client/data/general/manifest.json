@@ -15,8 +15,8 @@
 			"sha256": "b6d6b5ce6b52c17ce0c735c8ba34804ff130dd8ddff9579c49d4c7cb479c995c"
 		},
 		"config/entities.json": {
-			"size": 128984,
-			"sha256": "70ed7ab88a71d01285164e5e66c249b6471d058b1bc9290310d68e7bc1e231c3"
+			"size": 129141,
+			"sha256": "0cb9ababff9fa5d53e56c6a0064357666fc8863af4dfd1f51925477d3ff1ef6f"
 		},
 		"config/item_sprite_metadata.json": {
 			"size": 60120,
@@ -47,8 +47,8 @@
 			"sha256": "aab282caae41699faf2bc2f0c4b93cae9762a1b0edcf47304d2704b63db7f005"
 		},
 		"config/screens.json": {
-			"size": 5515,
-			"sha256": "670b694f30a27fa5b586f93cd00137b5388ff8ba931be9917d6fe1c5ac852b33"
+			"size": 5529,
+			"sha256": "94b4d8501e2e1752fdc0e746e0205ccf7af21a73bf9627062788da841892255b"
 		},
 		"config/sounds.json": {
 			"size": 7261,
@@ -59,8 +59,8 @@
 			"sha256": "9dbff6ea987175f6bf28bc2baf756b876b589efa73ed21c5f0f1bb9f9f9fd2de"
 		},
 		"config/user_interface.json": {
-			"size": 6699,
-			"sha256": "ffd68c234efabff49f2e0ab05bdd6b9b0e422a98c4624d15703a3ece2db0e90f"
+			"size": 6769,
+			"sha256": "e074ab3c8c345f9909c86ec910b57e7611925eb1ae1824079146346eb85211a6"
 		},
 		"fonts/avqest.ttf": {
 			"size": 51536,
@@ -103,8 +103,8 @@
 			"sha256": "aa2bcb3b8a6022bccdbff0bc959c786455323756c8777e4774c9706925559f1c"
 		},
 		"localization/client.jsonl": {
-			"size": 19457,
-			"sha256": "62bbd0a7dceea5da688aa97bc74eba102585949d540a04e832197121ba1bc001"
+			"size": 23852,
+			"sha256": "5580229dd742c5d0991c1061d9167ed9b9a57c4b801dfcce1349960cb9909b43"
 		},
 		"master.json": {
 			"size": 272,

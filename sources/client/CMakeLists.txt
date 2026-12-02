@@ -24,6 +24,7 @@ set(SFMLENGINE_SOURCES
     ../sfml_engine/sfml_bitmap_font.cpp
     ../sfml_engine/sfml_input.cpp
     ../sfml_engine/sfml_renderer.cpp
+    ../sfml_engine/sfml_sheet_cache.cpp
     ../sfml_engine/sfml_sprite.cpp
     ../sfml_engine/sfml_sprite_factory.cpp
     ../sfml_engine/sfml_text_renderer.cpp

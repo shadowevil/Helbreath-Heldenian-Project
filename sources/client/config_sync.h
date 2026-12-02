@@ -69,7 +69,7 @@ namespace hb::client
 
 	/// <summary>Asks the server for the configs marked true.</summary>
 	/// <tags>config, server request, protocol</tags>
-	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs = false, bool maps = false, bool balance = false, bool color_palette = false, bool attribute_types = false);
+	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs = false, bool maps = false, bool balance = false, bool color_palette = false, bool attribute_types = false, bool recipes = false, bool localization = false);
 
 	/// <summary>Restarts the config wait, marks the configs ready once every page of every set has arrived, an empty page included, and clears the waiting overlay if the init data is in too.</summary>
 	/// <tags>config, login, loading, waiting overlay</tags>

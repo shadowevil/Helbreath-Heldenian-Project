@@ -1,9 +1,11 @@
 // panel_kit.cpp: Dialog panels and text buttons composed at runtime from the staged panel kit
 
 #include "panel_kit.h"
+#include "asset_library.h"
 #include "button_frames.h"
 #include "game.h"
 #include "kit_art.h"
+#include "kit_atlas.h"
 #include "renderer.h"
 #include "text_renderer.h"
 #include "text_lib.h"
@@ -20,7 +22,6 @@
 #include <compare>
 #include <cstddef>
 #include <cstdlib>
-#include <fstream>
 #include <functional>
 #include <map>
 #include <optional>
@@ -631,40 +632,43 @@ namespace hb::client
 		m_data.reset();
 	}
 
-	bool panel_kit::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir)
+	bool panel_kit::load(hb::shared::render::IRenderer& renderer)
 	{
 		unload();
-		const std::string dir = sprite_dir + "/panelkit";
-		const std::string json_path = dir + "/panel_kit.json";
-		std::ifstream file(json_path);
-		if (!file.is_open())
-		{
-			hb::logger::warn("panel_kit: {} not found", json_path);
-			return false;
-		}
-
+		constexpr std::string_view config_path = "general/config/panel_kit.json";
 		auto data = std::make_unique<kit_data>();
 		try
 		{
-			const json doc = json::parse(file);
-			std::string sheet_name;
-			for (const auto& [name, f] : doc.at("frames").items())
+			const json doc = json::parse(hb::client::asset_library::get().read_text(config_path));
+			// Every frame names its picture; a frame without a rect is the whole picture, one without a size is drawn at
+			// the picture's logical size
+			hb::client::kit_atlas atlas;
+			const json& frames = doc.at("frames");
+			if (frames.empty())
+				throw std::runtime_error("no frames");
+			for (const auto& [name, f] : frames.items())
+				atlas.add(f.at("image").get<std::string>());
+			atlas.pack();
+			for (const auto& [name, f] : frames.items())
 			{
-				sheet_name = f.at("image").get<std::string>();
+				const std::string image = f.at("image").get<std::string>();
+				const hb::shared::geometry::GameRectangle whole = atlas.where(image);
+				const std::optional<hb::client::sheet_info> sheet = hb::client::asset_library::get().sheet(image);
 				kit_data::piece p;
-				p.art = {f.at("x").get<int>(), f.at("y").get<int>(), f.at("w").get<int>(), f.at("h").get<int>()};
-				p.w = f.at("size").at(0).get<int>();
-				p.h = f.at("size").at(1).get<int>();
+				p.art = f.contains("x") ? kit_art::source{whole.x + f.at("x").get<int>(), whole.y + f.at("y").get<int>(),
+					f.at("w").get<int>(), f.at("h").get<int>()} : whole;
+				p.w = f.contains("size") ? f.at("size").at(0).get<int>() : (sheet ? sheet->logical_width : 0);
+				p.h = f.contains("size") ? f.at("size").at(1).get<int>() : (sheet ? sheet->logical_height : 0);
 				if (p.w <= 0 || p.h <= 0)
 					throw std::runtime_error("frame " + name + " has an empty size");
 				if ((p.art.width > p.w) != (p.art.height > p.h))
 					throw std::runtime_error("frame " + name + " has art larger than its size on one axis only");
+				if (p.art.x < whole.x || p.art.y < whole.y || p.art.Right() > whole.Right() || p.art.Bottom() > whole.Bottom())
+					throw std::runtime_error("frame " + name + " lies outside its picture " + image);
 				data->pieces[name] = p;
 			}
-			if (sheet_name.empty())
-				throw std::runtime_error("no frames");
 
-			data->art.load(renderer, dir + "/" + sheet_name);
+			data->art.load(renderer, std::move(atlas.pixels()));
 			for (auto& [name, p] : data->pieces)
 			{
 				data->art.check(p.art, name);
@@ -840,7 +844,7 @@ namespace hb::client
 		}
 		catch (const std::exception& e)
 		{
-			hb::logger::error("panel_kit: invalid kit in {} ({})", dir, e.what());
+			hb::logger::error("panel_kit: invalid kit in {} ({})", config_path, e.what());
 			return false;
 		}
 

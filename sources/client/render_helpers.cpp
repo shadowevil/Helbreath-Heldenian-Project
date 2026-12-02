@@ -4,6 +4,7 @@
 #include "floating_text_manager.h"
 #include "common_types.h"
 #include "config_manager.h"
+#include "effect_sprites.h"
 #include <algorithm>
 using namespace hb::shared::direction;
 
@@ -104,7 +105,7 @@ void draw_shield(CGame& game, hb::shared::sprite::SpriteCollection& sprites,
 		int sf = game.on_game()->m_draw_flag;
 		switch (eq.m_shield_glare) {
 		case 1:
-			// GM sprite (m_effect_sprites[45]) is only drawn by draw_gm_effect when gm_mode is true
+			// The game master tag (effect_sprite::status_game_master) is only drawn by draw_gm_effect when gm_mode is true
 			// fallthrough to case 2 for green offset shield glare
 		case 2: sprites[eq.m_shield_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::additive_tinted(0, sf, 0)); break;
 		case 3: sprites[eq.m_shield_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::additive_tinted(0, 0, sf)); break;
@@ -231,7 +232,7 @@ void draw_player_layers(CGame& game, const EquipmentIndices& eq,
 		draw_shadow(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type);
 
 		if (state.m_owner_type == hb::shared::owner::EnergySphere)
-			game.m_effect_sprites[0]->draw(sX, sY, 1, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+			game.m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(sX, sY, 0, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 
 		draw_body(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type, state.m_status.frozen, admin_invis);
 		DrawEquipmentStack(game, eq, state, sX, sY, inv, mantleOrder, equipFrameMul);
@@ -241,7 +242,7 @@ void draw_player_layers(CGame& game, const EquipmentIndices& eq,
 		draw_shadow(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type);
 
 		if (state.m_owner_type == hb::shared::owner::EnergySphere)
-			game.m_effect_sprites[0]->draw(sX, sY, 1, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+			game.m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(sX, sY, 0, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 
 		draw_body(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type, state.m_status.frozen, admin_invis);
 		DrawEquipmentStack(game, eq, state, sX, sY, inv, mantleOrder, equipFrameMul);
@@ -261,7 +262,7 @@ void draw_npc_layers(CGame& game, const EquipmentIndices& eq,
 	draw_shadow(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type);
 
 	if (state.m_owner_type == hb::shared::owner::EnergySphere)
-		game.m_effect_sprites[0]->draw(sX, sY, 1, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+		game.m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(sX, sY, 0, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 
 	draw_body(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type, state.m_status.frozen);
 }
@@ -351,7 +352,7 @@ void draw_npc_light(CGame& game, short owner_type, int sX, int sY)
 	case hb::shared::owner::Catapult:
 	case hb::shared::owner::HBT:
 	case hb::shared::owner::Gail:
-		game.m_effect_sprites[0]->draw(sX, sY, 1, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+		game.m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(sX, sY, 0, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 		break;
 	}
 }
@@ -361,8 +362,8 @@ void draw_effect_auras(CGame& game, const CEntityRenderState& state, int sX, int
 {
 	if (state.m_effect_type == 0) return;
 	switch (state.m_effect_type) {
-	case 1: game.m_effect_sprites[26]->draw(sX, sY, state.m_effect_frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-	case 2: game.m_effect_sprites[27]->draw(sX, sY, state.m_effect_frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+	case 1: game.m_effect_sprites[hb::client::effect_sprite::aura_ring_gold]->draw(sX, sY, state.m_effect_frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+	case 2: game.m_effect_sprites[hb::client::effect_sprite::aura_ring_green]->draw(sX, sY, state.m_effect_frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
 	}
 }
 
@@ -381,47 +382,48 @@ void draw_abaddon_effects(CGame& game, const CEntityRenderState& state, int sX, 
 {
 	if (state.m_owner_type != hb::shared::owner::Abaddon) return;
 
+	namespace fx = hb::client::effect_sprite;
 	int randFrame = state.m_frame % 12;
-	game.m_effect_sprites[154]->draw(sX - 50, sY - 50, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-	game.m_effect_sprites[155]->draw(sX - 20, sY - 80, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-	game.m_effect_sprites[156]->draw(sX + 70, sY - 50, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-	game.m_effect_sprites[157]->draw(sX - 30, sY, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-	game.m_effect_sprites[158]->draw(sX - 60, sY + 90, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-	game.m_effect_sprites[159]->draw(sX + 65, sY + 85, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+	game.m_effect_sprites[fx::abaddon_spirit_1]->draw(sX - 50, sY - 50, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+	game.m_effect_sprites[fx::abaddon_spirit_2]->draw(sX - 20, sY - 80, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+	game.m_effect_sprites[fx::abaddon_spirit_3]->draw(sX + 70, sY - 50, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+	game.m_effect_sprites[fx::abaddon_spirit_4]->draw(sX - 30, sY, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+	game.m_effect_sprites[fx::abaddon_spirit_5]->draw(sX - 60, sY + 90, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+	game.m_effect_sprites[fx::abaddon_spirit_6]->draw(sX + 65, sY + 85, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
 	int ef = state.m_effect_frame;
 	switch (state.m_dir) {
 	case 1:
-		game.m_effect_sprites[153]->draw(sX, sY + 108, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 50, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX, sY + 108, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 50, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 2:
-		game.m_effect_sprites[153]->draw(sX, sY + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 70, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX, sY + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 70, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 3:
-		game.m_effect_sprites[153]->draw(sX, sY + 105, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 90, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX, sY + 105, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 90, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 4:
-		game.m_effect_sprites[153]->draw(sX - 35, sY + 100, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 80, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX - 35, sY + 100, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 80, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 5:
-		game.m_effect_sprites[153]->draw(sX, sY + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 65, sY - 5, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX, sY + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 65, sY - 5, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 6:
-		game.m_effect_sprites[153]->draw(sX + 45, sY + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 31, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX + 45, sY + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 31, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 7:
-		game.m_effect_sprites[153]->draw(sX + 40, sY + 110, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 30, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX + 40, sY + 110, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 30, sY + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	case 8:
-		game.m_effect_sprites[153]->draw(sX + 20, sY + 110, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		game.m_effect_sprites[164]->draw(sX - 20, sY + 16, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_petals]->draw(sX + 20, sY + 110, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		game.m_effect_sprites[fx::abaddon_ground_flames]->draw(sX - 20, sY + 16, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 		break;
 	}
 }
@@ -430,7 +432,7 @@ void draw_abaddon_effects(CGame& game, const CEntityRenderState& state, int sX, 
 void draw_gm_effect(CGame& game, const CEntityRenderState& state, int sX, int sY)
 {
 	if (state.m_status.gm_mode && state.is_player())
-		game.m_effect_sprites[45]->draw(sX - 13, sY - 34, 0, hb::shared::sprite::DrawParams::additive(1.0f));
+		game.m_effect_sprites[hb::client::effect_sprite::status_game_master]->draw(sX - 13, sY - 34, 0, hb::shared::sprite::DrawParams::additive(1.0f));
 }
 
 // -----------------------------------------------------------------------
@@ -439,8 +441,6 @@ void draw_afk_effect(CGame& game, const CEntityRenderState& state, int sX, int s
 	if (!state.is_player()) return;
 	if (!state.m_status.afk) return;
 
-	// effects/effect9 sprite 19 = m_effect_sprites[66 + 19 = 85], 17 frames (0-16)
-	constexpr int AFK_SPRITE_INDEX = 85;
 	constexpr int AFK_MAX_FRAMES = 17;
 
 	// Note: static frame counter is shared across all AFK entities, so they animate in sync.
@@ -454,7 +454,7 @@ void draw_afk_effect(CGame& game, const CEntityRenderState& state, int sX, int s
 		s_dwNextFrameTime = time + 100 + (rand() % 101); // 100-200ms
 	}
 
-	game.m_effect_sprites[AFK_SPRITE_INDEX]->draw(sX + 56, sY+32, s_iAfkFrame, hb::shared::sprite::DrawParams::alpha_blend(0.8f));
+	game.m_effect_sprites[hb::client::effect_sprite::status_away]->draw(sX + 56, sY+32, s_iAfkFrame, hb::shared::sprite::DrawParams::alpha_blend(0.8f));
 }
 
 } // namespace RenderHelpers

@@ -31,9 +31,11 @@
 #include "character_look.h"
 #include "char_info.h"
 #include "audio_manager.h"
-#include "sprite_factory.h"
+#include "sprite_builder.h"
 #include "log.h"
 #include <algorithm>
+#include <array>
+#include <string_view>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -44,18 +46,17 @@
 using namespace hb::shared::net;
 using namespace hb::shared::action;
 
-// interface/front_end/character_create.png (HH-0122), measured alpha bounds: the 1920x1080 backdrop at sheet
-// (0,0); the eight 48x33 strip buttons in two columns to its right, rows arrows, lit arrows, +/-, lit +/-
+// The 1920x1080 backdrop composed from screens.json "character_create" (HH-0122, HH-0612); the eight 48x33 row
+// buttons are the user_interface/buttons/wide pictures (pixel-checked against the old sheet's strip)
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
 constexpr float strip_w = 48.0f;
 constexpr float strip_h = 33.0f;
-constexpr float strip_left_x = 1922.0f;
-constexpr float strip_right_x = 1973.0f;
-constexpr float strip_arrow_y = 2.0f;
-constexpr float strip_arrow_lit_y = 38.0f;
-constexpr float strip_plus_minus_y = 75.0f;
-constexpr float strip_plus_minus_lit_y = 112.0f;
+constexpr std::array<std::string_view, 8> strip_pictures{
+	"user_interface/buttons/wide/left.png", "user_interface/buttons/wide/left_hover.png",
+	"user_interface/buttons/wide/right.png", "user_interface/buttons/wide/right_hover.png",
+	"user_interface/buttons/wide/plus.png", "user_interface/buttons/wide/plus_hover.png",
+	"user_interface/buttons/wide/minus.png", "user_interface/buttons/wide/minus_hover.png"};
 
 // The original screen's elements keep their places: each old panel face (UI px, measured: left x 138.1-383.8,
 // y 141.3-503.8; top-right x 451.9-666.3, y 141.3-310.0; bottom-right y 373.8-503.8) is mapped onto its HD face
@@ -165,10 +166,9 @@ void Screen_CreateNewCharacter::on_initialize()
     m_game->m_arrow_pressed = 0;
     m_dwNewCharMTime = GameClock::get_time_ms();
 
-    const std::string art_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/character_create.png";
-    m_art.reset(m_game->m_Renderer->create_texture_from_file(art_path.c_str()));
-    if (!m_art)
-        hb::logger::error("Character create art not loaded: {}", art_path);
+    m_screen.load(*m_game->m_Renderer, "character_create");
+    for (std::size_t i = 0; i < strip_pictures.size(); i++)
+        m_strip[i] = hb::client::load_picture(*m_game->m_Renderer, strip_pictures[i]);
 
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(true);
@@ -224,21 +224,20 @@ void Screen_CreateNewCharacter::on_initialize()
     for (int row = 0; row < row_count; ++row)
     {
         const bool stat_row = row >= appearance_rows;
-        const float lit_y = stat_row ? strip_plus_minus_lit_y : strip_arrow_lit_y;
-        const float dark_y = stat_row ? strip_plus_minus_y : strip_arrow_y;
         for (int side = 0; side < 2; ++side)
         {
             const int delta = (side == 0) == stat_row ? 1 : -1;
             auto* btn = m_controls.add<cc::button>((side == 0 ? BTN_ROW_LEFT : BTN_ROW_RIGHT) + row, cc::rect{0, 0, 1, 1});
             btn->set_click_sound(click_sound);
             btn->set_on_click([change_row, row, delta](int) { change_row(row, delta); });
-            const float src_x = side == 0 ? strip_left_x : strip_right_x;
-            btn->set_render_handler([this, src_x, lit_y, dark_y](const cc::control& c) {
-                if (!m_art)
+            // strip_pictures order: the stat rows' pair after the arrows, right after left, lit after dark
+            const std::size_t first = (stat_row ? 4u : 0u) + static_cast<std::size_t>(side) * 2u;
+            btn->set_render_handler([this, first](const cc::control& c) {
+                hb::shared::render::ITexture* picture = m_strip[first + ((c.is_hovered() || c.is_held()) ? 1u : 0u)].get();
+                if (!picture)
                     return;
                 const auto sb = c.screen_bounds();
-                const float src_y = (c.is_hovered() || c.is_held()) ? lit_y : dark_y;
-                m_game->m_Renderer->draw_texture_region(m_art.get(), src_x, src_y, strip_w, strip_h,
+                m_game->m_Renderer->draw_texture_region(picture, 0.0f, 0.0f, strip_w, strip_h,
                     static_cast<float>(sb.x), static_cast<float>(sb.y), strip_w * m_fit.scale, strip_h * m_fit.scale);
             });
         }
@@ -278,7 +277,9 @@ void Screen_CreateNewCharacter::on_initialize()
 
 void Screen_CreateNewCharacter::on_uninitialize()
 {
-    m_art.reset();
+    m_screen.release();
+    for (auto& picture : m_strip)
+        picture.reset();
 }
 
 void Screen_CreateNewCharacter::apply_class_preset(int class_button)
@@ -501,7 +502,8 @@ void Screen_CreateNewCharacter::on_render()
     uint32_t time = GameClock::get_time_ms();
     using hb::shared::text::Align;
 
-    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit);
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_screen.picture(), m_fit);
+    m_screen.draw_titles(*m_game->m_Renderer, m_fit);
 
     const auto line = [&](float x0, float x1, float cy, std::string_view text, const hb::shared::render::Color& color, Align align) {
         draw_art_text(x0, cy - box_h / 2.0f, x1, cy + box_h / 2.0f, text, color, label_font_size, align);

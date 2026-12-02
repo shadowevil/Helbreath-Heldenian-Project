@@ -35,31 +35,6 @@ namespace hb::client
 		}
 	}
 
-	int load_text_dlg_contents2(CGame* game, int type)
-	{
-		for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
-		{
-			game->on_game()->m_msg_text_list2[i].clear();
-		}
-
-		std::string fileName = std::format("contents/contents{}.txt", type);
-
-		std::ifstream file(fileName);
-		if (!file) return -1;
-
-		std::string line;
-		int index = 0;
-		while (std::getline(file, line) && index < game_limits::max_text_dlg_lines)
-		{
-			if (!line.empty())
-			{
-				game->on_game()->m_msg_text_list2[index] = line;
-				index++;
-			}
-		}
-		return index;
-	}
-
 	void load_game_msg_text_contents(CGame* game)
 	{
 		for (int i = 0; i < game_limits::max_game_msgs; i++)

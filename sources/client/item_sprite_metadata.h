@@ -1,4 +1,4 @@
-// Atlas-based item sprite metadata: display_id to frame index lookups for the items/item_atlas sheets, loaded from item_sprite_metadata.json.
+// Atlas-based item sprite metadata: display_id to frame index lookups for the items/atlas sheets, loaded from item_sprite_metadata.json.
 
 #pragma once
 
@@ -44,7 +44,7 @@ struct item_sprite_gender_data
 struct item_sprite_entry
 {
 	int16_t id;
-	std::string sprite_folder;	// asset folder stem under sprites/items/; empty when not equippable
+	std::string sprite_folder;	// model folder under items/models/ in the archives; empty when not equippable
 	item_sprite_gender_data male;
 	item_sprite_gender_data female;
 	int16_t inventory_frame = -1;	// non-equippable items only

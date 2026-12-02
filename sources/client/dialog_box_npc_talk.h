@@ -28,6 +28,10 @@ public:
 	int m_dialog_id{};
 
 private:
+	/// <summary>Fills the talk text (m_msg_text_list2) with the server text an NPC talk code names, one row per line; returns the row count.</summary>
+	/// <tags>npc talk, quest, localization, server text</tags>
+	int load_talk_text(int code);
+
 	void draw_buttons(short sX, short sY);
 	void draw_text_content(short sX, short sY);
 	void draw_scroll_bar(short sX, short sY, int total_lines);

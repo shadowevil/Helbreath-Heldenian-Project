@@ -14,7 +14,9 @@ enum class ConfigCacheType : uint8_t
 	BalanceConfig  = 5,
 	ColorPalette   = 6,
 	AttributeTypes = 7,
-	COUNT          = 8
+	Recipes        = 8,
+	Localization   = 9,
+	COUNT          = 10
 };
 
 class LocalCacheManager
@@ -63,8 +65,8 @@ private:
 		bool active;
 	};
 
-	CacheState  m_state[8]{};
-	Accumulator m_accum[8]{};
+	CacheState  m_state[static_cast<int>(ConfigCacheType::COUNT)]{};
+	Accumulator m_accum[static_cast<int>(ConfigCacheType::COUNT)]{};
 	bool m_bIsReplaying = false;
 
 	const char* _GetFilename(ConfigCacheType type) const;

@@ -1,7 +1,8 @@
 // minimap.h: Two-tier minimap for the corner guide map
 //
-// Loads sprites/minimaps/<map>/02.jpg (mid) and 03.jpg (coarsest, the whole map); the finest level's
-// role belongs to the parchment map view (d-033). The widget shows a fixed window of 170 level pixels
+// Loads world/minimaps/<map>_near.jpg (mid, the old 02.jpg) and _whole.jpg (coarsest, the whole map, the old
+// 03.jpg) from the asset archives, as minimaps.json lists them (HH-0609); the finest level's role belongs to the
+// parchment map view (d-033). The widget shows a fixed window of 170 level pixels
 // along the long side (the native size of level 03), centred on the player and clamped to the level,
 // mapped into the widget. So the coarse tier shows the whole map and the mid one about a third.
 // A map without art leaves the minimap empty: nothing is drawn and the caller treats the area as world.
@@ -32,9 +33,9 @@ namespace hb::client
 		minimap();
 		~minimap();
 
-		/// <summary>Drops the previous textures, then loads the two levels of map_name (lowercased) from
-		/// sprite_dir/minimaps/&lt;map&gt;/. A missing folder or any level failing leaves it empty.</summary>
-		void load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name);
+		/// <summary>Drops the previous textures, then loads the two levels of map_name (lowercased) as minimaps.json
+		/// lists it: its own pictures, or another map's. A map it does not list, or any level failing, leaves it empty.</summary>
+		void load(hb::shared::render::IRenderer& renderer, const std::string& map_name);
 		void unload();
 		bool is_empty() const { return m_levels[0] == nullptr; }
 

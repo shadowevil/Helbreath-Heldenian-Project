@@ -42,13 +42,13 @@ namespace hb::client
 	}
 
 	void draw_front_end_backdrop(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture* picture,
-		const hb::shared::render::art_fit& fit, float src_x, float src_y)
+		const hb::shared::render::art_fit& fit)
 	{
 		if (!picture)
 			return;
 		const float width = picture_w * fit.scale;
 		const float height = picture_h * fit.scale;
-		renderer.draw_texture_region(picture, src_x, src_y, picture_w, picture_h, fit.origin_x, fit.origin_y, width, height);
+		renderer.draw_texture_region(picture, 0.0f, 0.0f, picture_w, picture_h, fit.origin_x, fit.origin_y, width, height);
 
 		const float bar = fit.origin_x - renderer.get_screen_extent().x;
 		if (bar * renderer.ui_scale() < least_bar_px)

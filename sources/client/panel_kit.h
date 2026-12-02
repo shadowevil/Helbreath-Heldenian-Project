@@ -1,8 +1,8 @@
 // panel_kit.h: Dialog panels and text buttons composed at runtime from the staged panel kit
 //
-// Kit files (tools/panel_kit/build_panel_kit.py) under <sprite_dir>/panelkit/: panel_kit.png (the atlas)
-// and panel_kit.json (frames by name, backgrounds, border and corner styles, inner pieces, flourishes,
-// buttons and text recipes). tools/panel_kit/compose.py is the reference composer: this code draws what
+// From the asset archives: general/config/panel_kit.json (frames by name, each naming its user_interface picture,
+// backgrounds, border and corner styles, inner pieces, flourishes, buttons and text recipes); the pictures are
+// packed into one CPU sheet at load (kit_atlas). tools/panel_kit/compose.py is the reference composer: this code draws what
 // it draws, with the same build order and integer layout.
 //
 // Classes (API: .claude/design/plans/panel-kit-runtime.md, "Client API"):
@@ -174,10 +174,11 @@ namespace hb::client
 		panel_kit();
 		~panel_kit();
 
-		/// <summary>Loads the panelkit folder under sprite_dir. Returns false, leaving the kit empty, on any missing or bad file.</summary>
-		/// <tags>ui skin, atlas, fallback sprites</tags>
-		/// <remarks>Callers then keep drawing the old sprites. The renderer must outlive the kit.</remarks>
-		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir);
+		/// <summary>Loads the kit from the asset archives. Returns false, logged, leaving the kit empty, on a missing or bad
+		/// config or picture.</summary>
+		/// <tags>ui skin, atlas, asset archive</tags>
+		/// <remarks>The renderer must outlive the kit.</remarks>
+		bool load(hb::shared::render::IRenderer& renderer);
 		void unload();
 		bool is_loaded() const { return m_data != nullptr; }
 

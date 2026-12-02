@@ -5,11 +5,10 @@
 #include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "renderer_factory.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "audio_manager.h"
 #include "version.h"
-#include <format>
 #include <string>
 
 Overlay_VersionNotMatch::Overlay_VersionNotMatch(CGame* game)
@@ -74,10 +73,10 @@ void Overlay_VersionNotMatch::on_render()
 
     int dlgX, dlgY;
     draw_centered_notice_frame(dlgX, dlgY);
-    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 35, UPDATE_SCREEN_ON_VERSION_NO_MATCH1);
-    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 55, UPDATE_SCREEN_ON_VERSION_NO_MATCH2);
-    const std::string client_line = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
-    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 75, client_line.c_str());
+    put_aligned_lines(dlgX + 6, dlgX + 312, dlgY + 35, hb::client::tr("overlay.version_not_match.body"), 20);
+    const std::string client_line = hb::client::tr("overlay.version_not_match.client",
+        {{"version", hb::shared::version::version_string(hb::shared::version::component::client)}});
+    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 75, client_line);
 
     m_controls.render();
 

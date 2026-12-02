@@ -44,6 +44,8 @@
 		"inventory/bag": {
 			"logical_rect": [3, 3, 223, 185]
 		},
+		"inventory/upgrade_hover": {},
+		"inventory/manufacture_hover": {},
 		"crafting/pot": {
 			"logical_rect": [0, 0, 197, 213]
 		},

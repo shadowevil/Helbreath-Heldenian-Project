@@ -1,17 +1,18 @@
 // screen_create_new_character.h: Create New Character Screen Class
 // Handles character creation UI including appearance customization and stat allocation.
-// The art is the HD sheet (HH-0122): interface/front_end/character_create.png, a 1920x1080 backdrop fitted
-// to the window's height like the other front-end screens', with the arrow and +/- buttons in a strip beside it. The original layout is
-// mapped onto the HD panels keeping every element's place; tools/front_end/make_create_backdrop.py bakes the
-// value-box recesses from the same numbers.
+// The art (HH-0122): a 1920x1080 backdrop composed from screens.json "character_create" (HH-0612), fitted to the
+// window's height like the other front-end screens', and the arrow and +/- button pictures. The original layout is
+// mapped onto the HD panels keeping every element's place; the value-box insets are screens.json layers.
 
 #pragma once
 
 #include "game_screen.h"
 #include "control_collection.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "text_lib.h"
 #include "texture.h"
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -91,7 +92,8 @@ private:
     bool m_bNewCharFlag;
 
     // HD art and this frame's height fit
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/character_create.png
+    hb::client::composed_screen m_screen;   // screens.json "character_create"
+    std::array<std::unique_ptr<hb::shared::render::ITexture>, 8> m_strip;   // the row buttons, strip_pictures order
     hb::shared::render::art_fit m_fit;
 
     // Rows: 0-4 appearance (gender, skin, hair style, hair colour, underwear), 5-10 stats (str, vit, dex, int,

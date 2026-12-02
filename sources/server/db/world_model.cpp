@@ -212,6 +212,13 @@ namespace hb::server::db
 				model.add_table(t.take());
 			}
 			{
+				// The server's player-facing text (HH-0601): a dotted snake_case key and its text, one column per locale
+				table_builder t("localization");
+				t.text("key").key();
+				t.text("enUS");
+				model.add_table(t.take());
+			}
+			{
 				table_builder t("magic_configs");
 				t.integer("magic_id").key();
 				t.text("name");

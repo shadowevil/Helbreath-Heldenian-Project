@@ -17,7 +17,6 @@
 #include "audio_manager.h"
 #include "panel_kit.h"
 #include "renderer.h"
-#include "sprite_factory.h"
 #include "text_renderer.h"
 #include "log.h"
 #include <algorithm>
@@ -27,7 +26,7 @@
 
 using namespace hb::shared::net;
 
-// interface/front_end/create_new_account.png (HH-0087): the main menu backdrop with a blank stone tablet. The
+// screens.json "create_new_account" (HH-0087, composed HH-0612): the main menu backdrop with a blank stone tablet. The
 // original 800x600 screen maps onto the art's centre 4:3 region (x 240-1680, 1.8 art px per UI unit); the form
 // is laid out in UI units on the tablet, whose top-left is UI (403,194), and drawn at the kit's own size
 constexpr float art_width = 1920.0f;
@@ -80,10 +79,7 @@ void Screen_CreateAccount::on_initialize()
 {
     m_game->m_arrow_pressed = 0;
 
-    const std::string art_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/create_new_account.png";
-    m_art.reset(m_game->m_Renderer->create_texture_from_file(art_path.c_str()));
-    if (!m_art)
-        hb::logger::error("Create account art not loaded: {}", art_path);
+    m_screen.load(*m_game->m_Renderer, "create_new_account");
 
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(false);
@@ -235,7 +231,7 @@ void Screen_CreateAccount::draw_title(const hb::client::panel_kit& kit, int cx, 
 
 void Screen_CreateAccount::on_uninitialize()
 {
-    m_art.reset();
+    m_screen.release();
     m_title_glow.reset();
     m_glow_scale = 0.0f;
 }
@@ -328,7 +324,7 @@ void Screen_CreateAccount::on_render()
     auto help_style = hb::shared::text::TextStyle::from_color(help_color);
 
     // m_fit and the form's place are from this frame's on_update (or on_initialize on the frame the screen is switched in)
-    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_art.get(), m_fit);
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_screen.picture(), m_fit);
 
     // The form on the tablet: kit title, labels, inset fields and rule; the controls draw the text and buttons
     const hb::client::panel_kit& kit = m_game->get_panel_kit();

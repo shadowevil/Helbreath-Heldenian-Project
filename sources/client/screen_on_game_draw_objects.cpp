@@ -22,7 +22,11 @@
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "net_messages.h"
+#include "object_shadows.h"
+#include "world_art.h"
+#include "effect_sprites.h"
 #include <cmath>
+#include <cstdint>
 #include <string_view>
 
 
@@ -84,7 +88,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	uint8_t item_color;
 	bool is_player_drawed = false;
 	bool ret = false;
-	short obj_spr, obj_spr_frame, dynamic_object, dynamic_object_frame;
+	short dynamic_object, dynamic_object_frame;
 	char dynamic_object_data1, dynamic_object_data2, dynamic_object_data3, dynamic_object_data4;
 	// Xmas tree bulb positions — static arrays shared across all trees (same bulb pattern each frame).
 	// 100 entries matches the loop count at line ~725; indexed by j in [0..99].
@@ -132,6 +136,19 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	const int visMaxX = res_x + 16;
 	const int visMinY = -mod_y;
 	const int visMaxY = res_y + 32 + 16;
+
+	// Dock shadows lie under every object, so they go down before any (object_shadows.json under_objects, HH-0609)
+	for (int tileY = startTileY; tileY <= endTileY; tileY++)
+	{
+		const int cell_y = div_y + pivot_y + tileY;
+		for (int tileX = startTileX; tileX <= endTileX; tileX++)
+		{
+			const int cell_x = div_x + pivot_x + tileX;
+			if (cell_x >= 0 && cell_x < 752 && cell_y >= 0 && cell_y < 752)
+				hb::client::draw_under_object_shadow(*m_game, m_game->m_map_data->m_tile[cell_x][cell_y].m_object,
+					tileX * TILE_SIZE - mod_x - 16, tileY * TILE_SIZE - mod_y - 16);
+		}
+	}
 
 	for (int tileY = startTileY; tileY <= endTileY; tileY++)
 	{
@@ -315,51 +332,22 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				}
 			}
 
-			// Bounds check for tile array access (752x752)
-			if (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
+			// Bounds check for tile array access (752x752); the cell's object was translated when the map was read (HH-0609)
+			const std::uint16_t object_id = (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
+				? m_game->m_map_data->m_tile[indexX][indexY].m_object : 0;
+			if (const hb::client::world_object* object = hb::client::world_art::get().object(object_id))
 			{
-				obj_spr = m_game->m_map_data->m_tile[indexX][indexY].m_sObjectSprite;
-				obj_spr_frame = m_game->m_map_data->m_tile[indexX][indexY].m_sObjectSpriteFrame;
-			}
-			else
-			{
-				obj_spr = 0;
-				obj_spr_frame = 0;
-			}
-
-			if (obj_spr != 0)
-			{
-				if ((obj_spr < 100) || (obj_spr >= 200))
+				// The lights below still key on the map file's pair
+				const short obj_spr = object->map_sheet;
+				const short obj_spr_frame = object->map_frame;
+				hb::shared::sprite::ISprite& object_sprite = *m_game->m_tile_spr[object->slot];
+				const int detail_level = config_manager::get().get_detail_level();
+				if (!object->is_tree)
 				{
-					switch (obj_spr) {
-					case 200:
-					case 223:
-						m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame, hb::shared::sprite::DrawParams::shadow());
-						break;
-
-					case 224:
-						switch (obj_spr_frame) {
-						case hb::shared::owner::Tom:
-						case hb::shared::owner::Dummy:
-						case hb::shared::owner::EnergySphere:
-						case hb::shared::owner::ArrowGuardTower:
-						case hb::shared::owner::CannonGuardTower:
-						case hb::shared::owner::ManaCollector:
-							break;
-						default:
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame, hb::shared::sprite::DrawParams::shadow());
-							break;
-						}
-					}
-					if (config_manager::get().get_detail_level() == 0) // Special Grass & Flowers
-					{
-						if ((obj_spr != 6) && (obj_spr != 9))
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
-					}
-					else
-					{
-						m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
-					}
+					// Shadows come from object_shadows.json (d-141); grass and flowers wait for their detail level
+					hb::client::draw_object_shadow(*m_game, object_id, ix - 16, iy - 16, false);
+					if (detail_level >= object->min_detail)
+						object_sprite.draw(ix - 16, iy - 16, object->frame);
 
 					switch (obj_spr) {
 					case 223:
@@ -368,9 +356,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 							if (weather_manager::get().is_night())
 							{
 								// Lamp fixture lights (the actual light sources on the lamp)
-								m_game->m_effect_sprites[0]->draw(ix + 2, iy - 147, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
-								m_game->m_effect_sprites[0]->draw(ix + 16, iy - 94, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
-								m_game->m_effect_sprites[0]->draw(ix - 19, iy - 126, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
+								m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix + 2, iy - 147, 0,hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
+								m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix + 16, iy - 94, 0,hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
+								m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix - 19, iy - 126, 0,hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
 							}
 						}
 						break;
@@ -409,28 +397,23 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						break;
 					}
 				}
-				else // sprites 100..199: Trees and tree shadows
+				else // trees: a stand-in at detail level 0; the shadow lighter and the tree averaged while it covers the player
 				{
-					m_game->m_tile_spr[obj_spr]->CalculateBounds(ix - 16, iy - 16, obj_spr_frame);
-					if (config_manager::get().get_detail_level() == 0)
+					object_sprite.CalculateBounds(ix - 16, iy - 16, object->frame);
+					const hb::client::world_object* stand_in = hb::client::world_art::get().object(object->low_detail);
+					if (detail_level == 0 && stand_in != nullptr)
 					{
-						m_game->m_tile_spr[hb::client::tree_stand_in_sprite(obj_spr)]->draw(ix - 16, iy - 16, obj_spr_frame);
+						m_game->m_tile_spr[stand_in->slot]->draw(ix - 16, iy - 16, stand_in->frame);
 					}
 					else
 					{
-						// obj_spr is [100..199] here; obj_spr+50 is the tree shadow sprite [150..249].
-						// SpriteCollection returns NullSprite for missing entries, so no crash if shadow is absent.
-						if ((is_player_drawed == true) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().top <= m_game->m_player_rect.Top()) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().bottom >= m_game->m_player_rect.Bottom()) &&
-							(config_manager::get().get_detail_level() >= 2) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().left <= m_game->m_player_rect.Left()) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().right >= m_game->m_player_rect.Right()))
-						{
-							m_game->m_tile_spr[obj_spr + 50]->draw(ix, iy, obj_spr_frame, hb::shared::sprite::DrawParams::fade());
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame, hb::shared::sprite::DrawParams::average());
-						}
-						else
-						{
-							m_game->m_tile_spr[obj_spr + 50]->draw(ix, iy, obj_spr_frame);
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
-						}
+						const hb::shared::sprite::BoundRect bounds = object_sprite.GetBoundRect();
+						const bool covers_player = object->fade_over_player && is_player_drawed && detail_level >= 2
+							&& bounds.top <= m_game->m_player_rect.Top() && bounds.bottom >= m_game->m_player_rect.Bottom()
+							&& bounds.left <= m_game->m_player_rect.Left() && bounds.right >= m_game->m_player_rect.Right();
+						hb::client::draw_object_shadow(*m_game, object_id, ix - 16, iy - 16, covers_player);
+						object_sprite.draw(ix - 16, iy - 16, object->frame,
+							covers_player ? hb::shared::sprite::DrawParams::average() : hb::shared::sprite::DrawParams{});
 						if (m_is_xmas == true)
 						{
 							if (weather_manager::get().is_night())
@@ -448,9 +431,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 
 								for (int j = 0; j < 100; j++)
 								{
-									if (m_game->m_tile_spr[obj_spr]->CheckCollision(ix - 16, iy - 16, obj_spr_frame, ix + ix1[j], iy + iy2[j]))
+									if (object_sprite.CheckCollision(ix - 16, iy - 16, object->frame, ix + ix1[j], iy + iy2[j]))
 									{
-										m_game->m_effect_sprites[66 + (j % 6)]->draw(ix + ix1[j], iy + iy2[j], (xmas_tree_bulb_delay >> 2), hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+										m_game->m_effect_sprites[hb::client::effect_sprite::christmas_bulbs[j % 6]]->draw(ix + ix1[j], iy + iy2[j], (xmas_tree_bulb_delay >> 2), hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 									}
 								}
 							}
@@ -464,38 +447,38 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				switch (dynamic_object) {
 				case dynamic_object::PCloudBegin:	// 10
 					if (dynamic_object_frame >= 0)
-						m_game->m_effect_sprites[23]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+						m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_begin]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
 					break;
 
 				case dynamic_object::PCloudLoop:		// 11
-					m_game->m_effect_sprites[23]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame + 8, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_loop]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
 					break;
 
 				case dynamic_object::PCloudEnd:		// 12
-					m_game->m_effect_sprites[23]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame + 16, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_end]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
 					break;
 
 				case dynamic_object::IceStorm:		// 8
 					dvalue = (rand() % 5) * (-1);
-					m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams::tinted_alpha(192 + 2 * dvalue, 192 + 2 * dvalue, 192 + 2 * dvalue, 0.7f));
-					m_game->m_effect_sprites[13]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::tinted_alpha(192 + 2 * dvalue, 192 + 2 * dvalue, 192 + 2 * dvalue, 0.7f));
+					m_game->m_effect_sprites[hb::client::effect_sprite::ice_storm_whirl]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
 					break;
 
 				case dynamic_object::Fire:			// 1
 				case dynamic_object::Fire3:			// 14
 					switch (rand() % 3) {
-					case 0: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
-					case 1: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
-					case 2: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
+					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
+					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
+					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
 					}
-					m_game->m_effect_sprites[9]->draw(ix, iy, dynamic_object_frame / 3, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::fire_field]->draw(ix, iy, dynamic_object_frame / 3, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
 					break;
 
 				case dynamic_object::Fire2:			// 13
 					switch (rand() % 3) {
-					case 0: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
-					case 1: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
-					case 2: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
+					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
+					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
+					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
 					}
 					break;
 
@@ -522,7 +505,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					break;
 
 				case dynamic_object::Spike:			// 9
-					m_game->m_effect_sprites[17]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::spike_field]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
 					break;
 
 				case dynamic_object::AresdenFlag1:  // 6
@@ -700,9 +683,8 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 
 			if (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
 			{
-				short spr = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSprite;
-				short spr_frame = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSpriteFrame;
-				renderer.draw_tile(*m_game->m_tile_spr[spr], ix - 16, iy - 16, spr_frame);
+				const CTileSpr& cell = m_game->m_map_data->m_tile[indexX][indexY];
+				renderer.draw_tile(*m_game->m_tile_spr[cell.m_ground_slot], ix - 16, iy - 16, cell.m_ground_frame);
 			}
 		}
 	}
@@ -763,7 +745,7 @@ void Screen_OnGame::draw_object_foe(int ix, int iy, int frame)
 {
 	if (IsHostile(m_game->m_entity_state.m_status.relationship)) // red crusade circle
 	{
-		if (frame <= 4) m_game->m_effect_sprites[38]->draw(ix, iy, frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+		if (frame <= 4) m_game->m_effect_sprites[hb::client::effect_sprite::foe_circle]->draw(ix, iy, frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 	}
 }
 

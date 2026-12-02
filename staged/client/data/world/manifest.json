@@ -2,6 +2,30 @@
 	"format": 2,
 	"pack": "world",
 	"files": {
+		"dynamic_objects/fish.frames.json": {
+			"size": 980,
+			"sha256": "4aa00857630973566df61b9ab470b0300132298d1ac4a1a3afec6972990e78f0"
+		},
+		"dynamic_objects/fish.png": {
+			"size": 15449,
+			"sha256": "464d414967421fbe10a59ba0b6aefe8557da429cf9b9be921e4854e962ff8e72"
+		},
+		"dynamic_objects/flag.frames.json": {
+			"size": 322,
+			"sha256": "d258bf3218ebcc41e5f34c2fc75400fe3e1eb1045e76fad02ea66dc3f3d187ff"
+		},
+		"dynamic_objects/flag.png": {
+			"size": 11563,
+			"sha256": "5932da4fba42fec37d05567700da2f78da42d4a57ea904492ec7ba8d4e4cd7e1"
+		},
+		"dynamic_objects/mineral.frames.json": {
+			"size": 145,
+			"sha256": "502282fa1a6fb7866b5d4537753b8cb99978ad3479621284638aab92a7cced5b"
+		},
+		"dynamic_objects/mineral.png": {
+			"size": 10437,
+			"sha256": "d0c36aaaa0d1348b6cea2a00e0c7194f2ff81d827d870cdefe7502abae9822a1"
+		},
 		"minimaps/2ndmiddle_near.jpg": {
 			"size": 143838,
 			"sha256": "745d95c3a85b7188bffa2e425430e5aa5476753f57ed1e7631e949597833185e"

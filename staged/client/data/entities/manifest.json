@@ -1962,6 +1962,46 @@
 			"size": 11170,
 			"sha256": "c2e961f43f85ffe6631ef53ba1b00fde975a23479d452f323faddb5de4ad0124"
 		},
+		"crusade/energy_sphere/attack.frames.json": {
+			"size": 1032,
+			"sha256": "822c0d27d460fdd4e6768c91a0faae500ece22d391d18720fd04da1b0fa76b8d"
+		},
+		"crusade/energy_sphere/attack.png": {
+			"size": 34383,
+			"sha256": "638582227026334b627e2ca298d91927cd18b56935ab17887207e499a6b70689"
+		},
+		"crusade/energy_sphere/death.frames.json": {
+			"size": 2064,
+			"sha256": "15692f19979247575747f277d5398251a1cf17d9b70b1c66b31c7a8471e64595"
+		},
+		"crusade/energy_sphere/death.png": {
+			"size": 71214,
+			"sha256": "17fdd22418048a3413e37d6eddea534d6623b096380b8f7d0e7b73436e10d327"
+		},
+		"crusade/energy_sphere/hurt.frames.json": {
+			"size": 2064,
+			"sha256": "15692f19979247575747f277d5398251a1cf17d9b70b1c66b31c7a8471e64595"
+		},
+		"crusade/energy_sphere/hurt.png": {
+			"size": 71214,
+			"sha256": "17fdd22418048a3413e37d6eddea534d6623b096380b8f7d0e7b73436e10d327"
+		},
+		"crusade/energy_sphere/stand.frames.json": {
+			"size": 2560,
+			"sha256": "a02d6bf86b6344aa5d6352c75633645417b0bfd88ccc36d1734f441740c5fafc"
+		},
+		"crusade/energy_sphere/stand.png": {
+			"size": 86890,
+			"sha256": "7df339590833bb7479702bdd7af568fae7b77063b96955a9c25166f24c47d852"
+		},
+		"crusade/energy_sphere/walk.frames.json": {
+			"size": 1032,
+			"sha256": "822c0d27d460fdd4e6768c91a0faae500ece22d391d18720fd04da1b0fa76b8d"
+		},
+		"crusade/energy_sphere/walk.png": {
+			"size": 34383,
+			"sha256": "638582227026334b627e2ca298d91927cd18b56935ab17887207e499a6b70689"
+		},
 		"crusade/gods_hand_knight/attack.frames.json": {
 			"size": 2082,
 			"sha256": "6adf2440aa4f367316338251dbd8b84b273db4805fe40963f73ead180ad3b959"

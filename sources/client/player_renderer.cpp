@@ -7,6 +7,7 @@
 #include "equipment_indices.h"
 #include "render_helpers.h"
 #include "common_types.h"
+#include "effect_sprites.h"
 #include <algorithm>
 using namespace hb::shared::direction;
 using hb::shared::item::EquipPos;
@@ -50,9 +51,9 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_stop(int indexX, int indexY,
 		if (state.m_owner_type == hb::shared::owner::Crops)
 		{
 			switch (state.m_frame) {
-			case 0: m_game.m_effect_sprites[84]->draw(sX + 52, sY + 54, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-			case 1: m_game.m_effect_sprites[83]->draw(sX + 53, sY + 59, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-			case 2: m_game.m_effect_sprites[82]->draw(sX + 53, sY + 65, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+			case 0: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_sprout]->draw(sX + 52, sY + 54, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+			case 1: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_growing]->draw(sX + 53, sY + 59, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+			case 2: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_ripe]->draw(sX + 53, sY + 65, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
 			}
 		}
 
@@ -456,7 +457,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_magic(int indexX, int indexY
 	{
 		hb::client::check_active_aura(&m_game, sX, sY, time, state.m_owner_type);
 
-		m_game.m_effect_sprites[30]->draw(sX, sY + 8, state.m_frame % 16, hb::shared::sprite::DrawParams::additive());
+		m_game.m_effect_sprites[hb::client::effect_sprite::casting_circle]->draw(sX, sY + 8, state.m_frame % 16, hb::shared::sprite::DrawParams::additive());
 
 		// draw all equipment layers — equipFrameMul=16 for magic
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, inv, mantle_draw_order, 16, admin_invis);

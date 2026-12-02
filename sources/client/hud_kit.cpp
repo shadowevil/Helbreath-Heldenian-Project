@@ -1,16 +1,21 @@
 // hud_kit.cpp: The HUD action bar drawn from the staged HUD kit (presentation only)
 
 #include "hud_kit.h"
+#include "asset_library.h"
 #include "kit_art.h"
+#include "kit_atlas.h"
 #include "renderer.h"
 #include "json.hpp"
 #include "log.h"
 
 #include <algorithm>
 #include <array>
-#include <fstream>
+#include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 
 using json = nlohmann::json;
 
@@ -94,36 +99,64 @@ namespace hb::client
 	hud_kit::hud_kit() = default;
 	hud_kit::~hud_kit() = default;
 
-	/// <summary>Loads hud_kit.json and its atlas from the hudkit folder under the sprite directory.
-	/// Returns false, leaving the kit empty, when the file is missing or invalid.</summary>
-	/// <tags>atlas, hd art, scaling</tags>
-	bool hud_kit::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir)
+	/// <summary>Loads the HUD from the asset archives: user_interface.json's hud/gauges sheet, hud_layout and the
+	/// user_interface/hud pictures, packed into one CPU sheet. Returns false, leaving the kit empty, when any is missing or
+	/// invalid.</summary>
+	/// <tags>atlas, hd art, scaling, asset archive</tags>
+	bool hud_kit::load(hb::shared::render::IRenderer& renderer)
 	{
 		m_data.reset();
-		const std::string dir = sprite_dir + "/hudkit";
-		const std::string json_path = dir + "/hud_kit.json";
-		std::ifstream file(json_path);
-		if (!file.is_open())
-		{
-			hb::logger::warn("hud_kit: {} not found", json_path);
-			return false;
-		}
+		constexpr std::string_view config_path = "general/config/user_interface.json";
+		constexpr std::string_view gauges_entry = "user_interface/hud/gauges.png";
 
 		auto data = std::make_unique<kit_data>();
 		try
 		{
-			const json doc = json::parse(file);
-			const json& frames = doc.at("frames");
-			data->art.load(renderer, dir + "/" + frames.at("bar").at("image").get<std::string>());
+			const json config = json::parse(asset_library::get().read_text(config_path));
+			const json& gauge_sheet = config.at("sheets").at("hud/gauges");
+			const json& gauge_frames = gauge_sheet.at("frames");
+			const std::optional<sheet_info> gauges = asset_library::get().sheet(gauges_entry);
+			if (!gauges)
+				throw std::runtime_error(std::string("missing ") + std::string(gauges_entry));
+
+			// A gauge part is a frame of the gauges sheet sized by the config; any other part is a whole picture
+			// user_interface/hud/<name>.png at its logical size
+			const auto picture_of = [](const std::string& name) { return "user_interface/hud/" + name + ".png"; };
+			kit_atlas atlas;
+			atlas.add(gauges_entry);
+			for (const auto& [name, f] : config.at("frames").items())
+			{
+				if (name.starts_with("hud/"))
+					atlas.add(picture_of(name.substr(4)));
+			}
+			atlas.pack();
+			const hb::shared::geometry::GameRectangle gauges_at = atlas.where(gauges_entry);
+
 			const auto part_of = [&](const std::string& name)
 			{
-				const json& f = frames.at(name);
-				const hud_kit_geometry::point size = point_of(f.at("size"));
-				if (size.x <= 0 || size.y <= 0)
+				kit_data::part p;
+				if (gauge_frames.contains(name))
+				{
+					const json& f = gauge_frames.at(name);
+					const std::size_t index = f.at("frame").get<std::size_t>();
+					if (index >= gauges->frames.size())
+						throw std::runtime_error("gauge frame " + name + " is past the sheet");
+					const hb::shared::sprite::SpriteRect& r = gauges->frames[index];
+					if (r.width == 0 || r.height == 0 || r.x + r.width > gauges_at.width || r.y + r.height > gauges_at.height)
+						throw std::runtime_error("gauge frame " + name + " lies outside the gauges sheet");
+					const hud_kit_geometry::point size = point_of(f.at("size"));
+					p = {{gauges_at.x + r.x, gauges_at.y + r.y, r.width, r.height}, size.x, size.y};
+				}
+				else
+				{
+					const std::string entry = picture_of(name);
+					const std::optional<sheet_info> sheet = asset_library::get().sheet(entry);
+					if (!sheet)
+						throw std::runtime_error("missing " + entry);
+					p = {atlas.where(entry), sheet->logical_width, sheet->logical_height};
+				}
+				if (p.w <= 0 || p.h <= 0)
 					throw std::runtime_error("frame " + name + " has an empty size");
-				const kit_data::part p{{f.at("x").get<int>(), f.at("y").get<int>(), f.at("w").get<int>(), f.at("h").get<int>()},
-					size.x, size.y};
-				data->art.check(p.art, name);
 				return p;
 			};
 			data->bar = part_of("bar");
@@ -148,7 +181,7 @@ namespace hb::client
 			data->mode_cross = part_of("mode_cross");
 			data->mode_cross_lit = part_of("mode_cross_lit");
 
-			const json& layout = doc.at("layout");
+			const json& layout = config.at("hud_layout");
 			const json& order = layout.at("menu_order");
 			if (order.size() != menu_count)
 				throw std::runtime_error("menu_order needs 6 buttons");
@@ -168,17 +201,19 @@ namespace hb::client
 			data->at_menu = point_of(layout.at("menu"));
 			data->menu_step = layout.at("menu_step").get<int>();
 
-			const json& gauges = doc.at("gauges");
-			data->tube_fill = point_of(gauges.at("tube").at("fill_offset"));
-			data->tube_cap_left = gauges.at("tube").at("cap_left").get<int>();
-			data->tube_cap_right = gauges.at("tube").at("cap_right").get<int>();
-			data->sp_fill_at = point_of(gauges.at("sp").at("fill_offset"));
-			data->hunger_fill_at = point_of(gauges.at("hunger").at("fill_offset"));
-			data->hunger_cap = gauges.at("hunger").at("cap").get<int>();
+			const json& rules = gauge_sheet.at("gauges");
+			data->tube_fill = point_of(rules.at("tube").at("fill_offset"));
+			data->tube_cap_left = rules.at("tube").at("cap_left").get<int>();
+			data->tube_cap_right = rules.at("tube").at("cap_right").get<int>();
+			data->sp_fill_at = point_of(rules.at("sp").at("fill_offset"));
+			data->hunger_fill_at = point_of(rules.at("hunger").at("fill_offset"));
+			data->hunger_cap = rules.at("hunger").at("cap").get<int>();
+
+			data->art.load(renderer, std::move(atlas.pixels()));
 		}
 		catch (const std::exception& e)
 		{
-			hb::logger::warn("hud_kit: invalid kit in {} ({})", dir, e.what());
+			hb::logger::warn("hud_kit: invalid kit ({})", e.what());
 			return false;
 		}
 

@@ -4,9 +4,9 @@
 #include "game.h"
 #include "log.h"
 #include "map_data.h"
-#include "sprite_id.h"
 #include "tile_spr.h"
 #include "weather_manager.h"
+#include "world_art.h"
 
 #include <algorithm>
 #include <chrono>
@@ -24,9 +24,9 @@ namespace hb::client
 
 		if (is_xmas != game->m_holiday_tiles_active)
 		{
-			for (int i = 0; i < 16; i++)
+			for (const auto& [room_slot, holiday_slot] : world_art::get().holiday_swaps())
 			{
-				game->m_tile_spr.swap_indices(406 + i, hb::client::sprite_id::HolidayTileOffset + 406 + i);
+				game->m_tile_spr.swap_indices(room_slot, holiday_slot);
 			}
 			game->m_holiday_tiles_active = is_xmas;
 		}
@@ -71,16 +71,21 @@ namespace hb::client
 			{
 				return now - a->GetLastAccessTime() > now - b->GetLastAccessTime();
 			});
-			std::size_t released = 0;
+			// A sprite of a shared sheet frees its bytes only when the sheet's last loaded sprite unloads, so the loop
+			// measures what each unload freed rather than assuming it
+			std::size_t unloaded = 0;
+			uint64_t freed_bytes = 0;
 			for (hb::shared::sprite::ISprite* spr : candidates)
 			{
-				if (game->m_Renderer->get_resident_gpu_bytes() <= gpu_budget_bytes)
+				const uint64_t resident = game->m_Renderer->get_resident_gpu_bytes();
+				if (resident <= gpu_budget_bytes)
 					break;
 				spr->Unload();
-				++released;
+				++unloaded;
+				freed_bytes += resident - std::min(resident, game->m_Renderer->get_resident_gpu_bytes());
 			}
-			hb::logger::debug("Sprite budget: released {} idle sprites, {} MB of textures resident", released,
-				game->m_Renderer->get_resident_gpu_bytes() / (1024 * 1024));
+			hb::logger::debug("Sprite budget: unloaded {} idle sprites, freed {} MB, {} MB of textures resident", unloaded,
+				freed_bytes / (1024 * 1024), game->m_Renderer->get_resident_gpu_bytes() / (1024 * 1024));
 		}
 
 		audio_manager::get().update();
@@ -88,20 +93,19 @@ namespace hb::client
 
 	void pin_map_tile_sprites(CGame* game)
 	{
-		// Every m_tile_spr index a map cell draws (screen_on_game_draw_objects.cpp: the ground tile, the object,
-		// a tree's shadow at +50 and, at detail level 0, the tree's stand-in)
-		const auto for_each_sprite = [](const CTileSpr& tile, const auto& use)
+		// Every m_tile_spr slot a map cell draws (screen_on_game_draw_objects.cpp: the ground sheet, the object's sheet and,
+		// at detail level 0, its stand-in's sheet)
+		const world_art& world = world_art::get();
+		const auto for_each_sprite = [&world](const CTileSpr& tile, const auto& use)
 		{
-			use(tile.m_sTileSprite);
-			const short object = tile.m_sObjectSprite;
-			if (object == 0)
+			if (tile.m_ground_slot != world_art::no_slot)
+				use(tile.m_ground_slot);
+			const world_object* object = world.object(tile.m_object);
+			if (object == nullptr)
 				return;
-			use(object);
-			if (hb::client::is_tree_sprite(object))
-			{
-				use(hb::client::tree_shadow_sprite(object));
-				use(hb::client::tree_stand_in_sprite(object));
-			}
+			use(object->slot);
+			if (const world_object* stand_in = world.object(object->low_detail))
+				use(stand_in->slot);
 		};
 		const auto start = std::chrono::steady_clock::now();
 		constexpr int tile_array_size = 752;  // CMapData::m_tile

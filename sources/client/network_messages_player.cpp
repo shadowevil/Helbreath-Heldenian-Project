@@ -179,14 +179,17 @@ namespace NetworkMessageHandlers {
 		{
 			hb::net::PacketRequestInitDataHashes req{};
 			req.header.msg_id = MsgId::RequestInitData;
-			hb::client::write_fixed_text(req.itemConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Items));
-			hb::client::write_fixed_text(req.magicConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Magic));
-			hb::client::write_fixed_text(req.skillConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Skills));
-			hb::client::write_fixed_text(req.npcConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Npcs));
-			hb::client::write_fixed_text(req.mapConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Maps));
-			hb::client::write_fixed_text(req.balanceConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::BalanceConfig));
-			hb::client::write_fixed_text(req.colorPaletteConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::ColorPalette));
-			hb::client::write_fixed_text(req.attributeTypeConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes));
+			const LocalCacheManager& cache = LocalCacheManager::get();
+			hb::client::write_fixed_text(req.item_config_hash, cache.get_hash(ConfigCacheType::Items));
+			hb::client::write_fixed_text(req.magic_config_hash, cache.get_hash(ConfigCacheType::Magic));
+			hb::client::write_fixed_text(req.skill_config_hash, cache.get_hash(ConfigCacheType::Skills));
+			hb::client::write_fixed_text(req.npc_config_hash, cache.get_hash(ConfigCacheType::Npcs));
+			hb::client::write_fixed_text(req.map_config_hash, cache.get_hash(ConfigCacheType::Maps));
+			hb::client::write_fixed_text(req.balance_config_hash, cache.get_hash(ConfigCacheType::BalanceConfig));
+			hb::client::write_fixed_text(req.color_palette_config_hash, cache.get_hash(ConfigCacheType::ColorPalette));
+			hb::client::write_fixed_text(req.attribute_type_config_hash, cache.get_hash(ConfigCacheType::AttributeTypes));
+			hb::client::write_fixed_text(req.recipe_config_hash, cache.get_hash(ConfigCacheType::Recipes));
+			hb::client::write_fixed_text(req.localization_config_hash, cache.get_hash(ConfigCacheType::Localization));
 			game->send_game_packet(req);
 			hb::client::begin_config_wait(game);
 			hb::client::change_game_mode(game, GameMode::WaitingInitData);

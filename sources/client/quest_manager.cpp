@@ -9,6 +9,7 @@
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_npc_talk.h"
+#include "server_text.h"
 #include <cstdio>
 #include <format>
 #include <string>
@@ -68,20 +69,21 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 		int index = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcTalk>(DialogBoxId::NpcTalk)->m_text_line_count;
 		if (index < 0 || index + 3 >= game_limits::max_text_dlg_lines) return;
 
+		namespace text = hb::client::server_text;
 		std::string prize_line;
 		if (pkt->reward_kind == quest_reward_kind::experience)
 		{
-			if (amount > 0) prize_line = std::format(NOTIFYMSG_QUEST_REWARD1, amount);
+			if (amount > 0) prize_line = text::format_count("quest.reward.experience", amount);
 		}
 		else if (pkt->reward_kind == quest_reward_kind::item)
 		{
 			const CItem* cfg = hb::client::get_item_config(m_game, pkt->item_id);
-			prize_line = std::format(NOTIFYMSG_QUEST_REWARD2, amount, cfg ? cfg->m_name : "");
+			prize_line = text::format_count("quest.reward.item", amount, { { "item", cfg ? cfg->m_name : std::string() } });
 		}
 
 		std::string contribution_line;
-		if (contribution_change > 0) contribution_line = std::format(NOTIFYMSG_QUEST_REWARD3, contribution_change);
-		else if (contribution_change < 0) contribution_line = std::format(NOTIFYMSG_QUEST_REWARD4, -contribution_change);
+		if (contribution_change > 0) contribution_line = text::format_count("quest.reward.contribution_up", contribution_change);
+		else if (contribution_change < 0) contribution_line = text::format_count("quest.reward.contribution_down", -contribution_change);
 
 		const auto add_line = [&](const std::string& text)
 		{

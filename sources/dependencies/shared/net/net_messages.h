@@ -43,6 +43,8 @@ namespace MsgId
 		BalanceConfigContents                   = 0x0FA314E7,
 		ColorPaletteConfigContents              = 0x0FA314E9,
 		AttributeTypeConfigContents             = 0x0FA314EA,
+		RecipeConfigContents                    = 0x0FA314EB,
+		LocalizationConfigContents              = 0x0FA314EC,
 		RequestConfigData                       = 0x0FA314E3,
 		NotifyConfigReload                      = 0x0FA314E5,
 		ServerConfigUpdate                      = 0x0FA314E8,

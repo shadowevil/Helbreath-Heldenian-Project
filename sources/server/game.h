@@ -422,8 +422,11 @@ public:
 	class CSkill  * m_skill_config_list[hb::shared::limits::MaxSkillType];
 	std::unordered_map<int, int> m_magic_to_manual_item; // magic_index → item_id
 
-	std::string m_config_hash[8];
+	// One per config cache set, in wire order: items, magic, skills, npcs, maps, balance, color palette,
+	// attribute types, recipes, localization
+	std::string m_config_hash[10];
 
+	std::vector<localization_entry> m_localization;   // the localization table, by key
 	std::vector<color_palette_entry> m_color_palette;
 	std::vector<attribute_prefix_type_entry> m_attribute_prefix_types;
 	std::vector<attribute_secondary_type_entry> m_attribute_secondary_types;

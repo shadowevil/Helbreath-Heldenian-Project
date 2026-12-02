@@ -11,6 +11,7 @@
 #include "global_def.h"
 #include "ccontrols.h"
 #include "input_state_helper.h"
+#include "localization.h"
 
 IGameScreen::IGameScreen(CGame* game)
     : m_game(game)
@@ -50,6 +51,16 @@ void IGameScreen::put_aligned_string(int x1, int x2, int iY, std::string_view st
 {
     hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string,
                              hb::shared::text::TextStyle::from_color(color), hb::shared::text::Align::TopCenter);
+}
+
+void IGameScreen::put_aligned_lines(int x1, int x2, int iY, std::string_view text, int step,
+                                    const hb::shared::render::Color& color)
+{
+    for (const std::string_view line : hb::client::split_lines(text))
+    {
+        put_aligned_string(x1, x2, iY, line, color);
+        iY += step;
+    }
 }
 
 void IGameScreen::put_string_spr_font(int iX, int iY, std::string_view str, uint8_t r, uint8_t g, uint8_t b)

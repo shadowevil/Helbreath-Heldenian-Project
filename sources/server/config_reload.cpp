@@ -99,13 +99,14 @@ void send_config_reload_notification(CGame& game, bool items, bool magic, bool s
 	hb::net::PacketNotifyConfigReload pkt{};
 	pkt.header.msg_id = MsgId::NotifyConfigReload;
 	pkt.header.msg_type = MsgType::Confirm;
-	pkt.reloadItems = items ? 1 : 0;
-	pkt.reloadMagic = magic ? 1 : 0;
-	pkt.reloadSkills = skills ? 1 : 0;
-	pkt.reloadNpcs = npcs ? 1 : 0;
-	pkt.reloadBalance = balance ? 1 : 0;
-	pkt.reloadColorPalette = colors ? 1 : 0;
-	pkt.reloadAttributeTypes = attribute_types ? 1 : 0;
+	pkt.reload_items = items ? 1 : 0;
+	pkt.reload_magic = magic ? 1 : 0;
+	pkt.reload_skills = skills ? 1 : 0;
+	pkt.reload_npcs = npcs ? 1 : 0;
+	pkt.reload_balance = balance ? 1 : 0;
+	pkt.reload_color_palette = colors ? 1 : 0;
+	pkt.reload_attribute_types = attribute_types ? 1 : 0;
+	// reload_recipes and reload_localization stay 0: reserved until a live reload of those sets exists
 
 	for(int i = 1; i < MaxClients; i++)
 	{

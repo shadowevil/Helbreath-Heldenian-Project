@@ -1,12 +1,19 @@
 // minimap.cpp: Two-tier minimap for the corner guide map
 
 #include "minimap.h"
+#include "asset_library.h"
+#include "json.hpp"
+#include "log.h"
 #include "renderer.h"
+#include "sprite_builder.h"
 #include "texture.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
+#include <exception>
+#include <string_view>
 
 namespace hb::client
 {
@@ -41,22 +48,43 @@ namespace hb::client
 			level.reset();
 	}
 
-	void minimap::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name)
+	void minimap::load(hb::shared::render::IRenderer& renderer, const std::string& map_name)
 	{
 		unload();
 
-		std::string folder = map_name;
-		std::transform(folder.begin(), folder.end(), folder.begin(),
+		std::string name = map_name;
+		std::transform(name.begin(), name.end(), name.begin(),
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		if (folder.empty())
+		if (name.empty())
 			return;
 
-		// SDL's level files are 01 (finest) .. 03 (whole map); 01 is not shipped (d-033)
-		constexpr int first_level_file = 2;
+		// minimaps.json: maps[name] is {} for its own pictures or {near, whole} for another map's; a map it does not list
+		// (an interior, say) has none
+		nlohmann::json entry;
+		try
+		{
+			const nlohmann::json root = nlohmann::json::parse(asset_library::get().read_text("general/config/minimaps.json"), nullptr, false);
+			if (!root.is_object() || !root.contains("maps") || !root["maps"].is_object())
+				hb::logger::error("Minimap: general/config/minimaps.json needs a maps object");
+			else if (root["maps"].contains(name))
+				entry = root["maps"][name];
+		}
+		catch (const std::exception& ex)
+		{
+			hb::logger::error("Minimap: cannot read general/config/minimaps.json: {}", ex.what());
+		}
+		if (!entry.is_object())
+			return;
+
+		// Level 0 is the near view (SDL's 02.jpg), level 1 the whole map (03.jpg); 01 is not shipped (d-033)
+		constexpr std::array<std::string_view, tier_count> level_keys = {"near", "whole"};
 		for (int i = 0; i < tier_count; i++)
 		{
-			const std::string path = sprite_dir + "/minimaps/" + folder + "/0" + std::to_string(i + first_level_file) + ".jpg";
-			m_levels[i].reset(renderer.create_texture_from_file(path.c_str()));
+			const std::string key(level_keys[i]);
+			const std::string path = entry.contains(key) && entry[key].is_string()
+				? entry[key].get<std::string>()
+				: "world/minimaps/" + name + "_" + key + ".jpg";
+			m_levels[i] = load_picture(renderer, path);
 			if (!m_levels[i] || m_levels[i]->get_width() == 0 || m_levels[i]->get_height() == 0)
 			{
 				// no art for this map (an interior, say) or a damaged set: stay empty

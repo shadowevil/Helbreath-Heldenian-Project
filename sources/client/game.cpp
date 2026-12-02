@@ -1,5 +1,6 @@
 #include "game.h"
 #include "asset_library.h"
+#include "localization.h"
 #include "game_mode_manager.h"
 #include "net_link.h"
 #include "network_message_manager.h"
@@ -33,12 +34,14 @@
 
 // hb::shared::render::Renderer
 #include "renderer_factory.h"
+#include "sprite_builder.h"
 #include "sprite_loader.h"
 
 // Manager singletons
 #include "config_manager.h"
 #include "audio_manager.h"
 #include "weather_manager.h"
+#include "object_shadows.h"
 #include "chat_manager.h"
 #include "item_name_formatter.h"
 #include "combat_system.h"
@@ -135,6 +138,7 @@ bool CGame::on_initialize()
 	try
 	{
 		hb::client::asset_library::get().open("data");
+		hb::client::localization::get().load(hb::client::asset_library::get().read_text("general/localization/client.jsonl"));
 	}
 	catch (const std::exception& e)
 	{
@@ -185,15 +189,6 @@ bool CGame::on_initialize()
 	hb::client::load_game_msg_text_contents(this);
 	m_world_server_name = NAME_WORLDNAME1;
 
-	// The manufacture recipes, loaded once at startup as 3.82's bInit did (_bDecodeBuildItemContents), which also
-	// refused to start without them (HH-0179). The parser logs the first malformed line and returns false (HH-0181)
-	if (!build_item_manager::get().load_recipes())
-	{
-		hb::logger::error("contents/bitemcfg.txt is missing, unreadable or malformed: the manufacture recipes cannot load");
-		hb::shared::render::Window::show_error("ERROR", "contents/bitemcfg.txt is missing, unreadable or malformed (see log).");
-		return false;
-	}
-
 	weather_manager::get().initialize();
 	ChatManager::get().initialize();
 	item_name_formatter::get().set_item_configs(m_item_config_list);
@@ -241,6 +236,7 @@ bool CGame::on_start()
 
 	m_sprite_factory.reset(hb::shared::render::CreateSpriteFactory(m_Renderer));
 	hb::shared::sprite::Sprites::set_factory(m_sprite_factory.get());
+	hb::client::install_sheet_source(*m_sprite_factory);
 
 	// The saved anti-aliasing strengths reach the renderer before any scaled draw (HH-0206, HH-0216); the system
 	// menu applies later changes itself
@@ -318,6 +314,7 @@ void CGame::on_uninitialize()
 
 	m_sprite.clear();
 	m_tile_spr.clear();
+	hb::client::unload_object_shadows();
 	m_effect_sprites.clear();
 	m_cursor_art.unload();
 	m_panel_kit.reset();
@@ -607,17 +604,16 @@ Screen_OnGame* CGame::on_game()
 
 bool CGame::load_ui_kits()
 {
-	const std::string sprite_dir = hb::shared::sprite::Sprites::get_sprite_path();
 	auto panel = std::make_unique<hb::client::panel_kit>();
-	if (!panel->load(*m_Renderer, sprite_dir))
+	if (!panel->load(*m_Renderer))
 	{
-		hb::logger::error("Panel kit {}/panelkit failed to load; the client cannot draw its dialogs without it", sprite_dir);
+		hb::logger::error("Panel kit failed to load (general/config/panel_kit.json); the client cannot draw its dialogs without it");
 		return false;
 	}
 	auto hud = std::make_unique<hb::client::hud_kit>();
-	if (!hud->load(*m_Renderer, sprite_dir))
+	if (!hud->load(*m_Renderer))
 	{
-		hb::logger::error("HUD kit {}/hudkit failed to load; the client cannot draw its action bar without it", sprite_dir);
+		hb::logger::error("HUD kit failed to load (user_interface.json hud); the client cannot draw its action bar without it");
 		return false;
 	}
 	m_panel_kit = std::move(panel);

@@ -1,4 +1,5 @@
 #include "config_distribution.h"
+#include "build_item.h"
 #include "game.h"
 #include "client.h"
 #include "item.h"
@@ -268,6 +269,147 @@ std::vector<std::vector<char>> build_item_config_packets(const CGame& game)
 	return packets;
 }
 
+std::vector<std::vector<char>> build_recipe_config_packets(const CGame& game)
+{
+	std::vector<hb::net::PacketRecipeConfigEntry> entries;
+	for (int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
+	{
+		const CBuildItem* recipe = game.m_build_item_list[i];
+		if (recipe == nullptr) continue;
+		hb::net::PacketRecipeConfigEntry& entry = entries.emplace_back();
+		entry.build_id = static_cast<uint16_t>(i);
+		std::memcpy(entry.name, recipe->m_name, sizeof(entry.name));
+		entry.item_id = recipe->m_item_id;
+		entry.made_plus = static_cast<uint8_t>(recipe->made_plus());
+		entry.skill_limit = static_cast<int16_t>(recipe->m_skill_limit);
+		entry.max_skill = static_cast<int16_t>(recipe->m_max_skill);
+		for (int slot = 0; slot < 6; slot++)
+		{
+			entry.material_id[slot] = static_cast<int16_t>(recipe->m_material_item_id[slot]);
+			entry.material_count[slot] = recipe->m_material_item_count[slot];
+		}
+	}
+
+	constexpr std::size_t header_size = sizeof(hb::net::PacketRecipeConfigHeader);
+	constexpr std::size_t entry_size = sizeof(hb::net::PacketRecipeConfigEntry);
+	constexpr std::size_t per_packet = (hb::shared::limits::ConfigPageSize - header_size) / entry_size;
+
+	std::vector<std::vector<char>> packets;
+	std::size_t first = 0;
+	do   // an empty set is one empty page
+	{
+		const std::size_t count = (std::min)(per_packet, entries.size() - first);
+		hb::net::PacketRecipeConfigHeader header{};
+		header.header.msg_id = MsgId::RecipeConfigContents;
+		header.header.msg_type = MsgType::Confirm;
+		header.recipe_count = static_cast<uint16_t>(count);
+		header.total_recipes = static_cast<uint16_t>(entries.size());
+		header.packet_index = static_cast<uint16_t>(packets.size());
+
+		std::vector<char>& packet = packets.emplace_back(header_size + count * entry_size);
+		std::memcpy(packet.data(), &header, header_size);
+		if (count > 0) std::memcpy(packet.data() + header_size, entries.data() + first, count * entry_size);
+		first += per_packet;
+	} while (first < entries.size());
+	return packets;
+}
+
+std::vector<std::vector<char>> build_localization_config_packets(const CGame& game)
+{
+	constexpr std::size_t header_size = sizeof(hb::net::PacketLocalizationConfigHeader);
+	constexpr std::size_t entry_header_size = sizeof(hb::net::PacketLocalizationEntryHeader);
+	constexpr std::size_t page_capacity = hb::shared::limits::ConfigPageSize - header_size;
+
+	// An entry has to fit one page; a longer one is left out (and shows as its key)
+	std::vector<const localization_entry*> sendable;
+	for (const localization_entry& entry : game.m_localization)
+	{
+		if (entry_header_size + entry.key.size() + entry.text.size() <= page_capacity)
+			sendable.push_back(&entry);
+		else
+			hb::logger::warn("Localization key '{}' is too long to send ({} bytes of text)", entry.key, entry.text.size());
+	}
+
+	std::vector<std::vector<char>> packets;
+	std::vector<char> page(header_size);
+	uint16_t count = 0;
+	const auto close_page = [&]()
+	{
+		hb::net::PacketLocalizationConfigHeader header{};
+		header.header.msg_id = MsgId::LocalizationConfigContents;
+		header.header.msg_type = MsgType::Confirm;
+		header.entry_count = count;
+		header.total_entries = static_cast<uint16_t>(sendable.size());
+		header.packet_index = static_cast<uint16_t>(packets.size());
+		std::memcpy(page.data(), &header, header_size);
+		packets.push_back(std::move(page));
+		page.assign(header_size, 0);
+		count = 0;
+	};
+
+	for (const localization_entry* entry : sendable)
+	{
+		const std::size_t size = entry_header_size + entry->key.size() + entry->text.size();
+		if (page.size() - header_size + size > page_capacity) close_page();
+
+		const hb::net::PacketLocalizationEntryHeader sizes{ static_cast<uint16_t>(entry->key.size()), static_cast<uint16_t>(entry->text.size()) };
+		const char* sizes_bytes = reinterpret_cast<const char*>(&sizes);
+		page.insert(page.end(), sizes_bytes, sizes_bytes + entry_header_size);
+		page.insert(page.end(), entry->key.begin(), entry->key.end());
+		page.insert(page.end(), entry->text.begin(), entry->text.end());
+		count++;
+	}
+	if (count > 0 || packets.empty()) close_page();   // an empty set is one empty page
+	return packets;
+}
+
+/// <summary>The hash of a config set as the client's cache holds it: each packet as a 2-byte little-endian length, then the packet. Empty for no packets.</summary>
+/// <tags>config, hash, cache</tags>
+static std::string hash_config_packets(const std::vector<std::vector<char>>& packets)
+{
+	std::vector<uint8_t> cached;
+	for (const std::vector<char>& packet : packets)
+	{
+		const auto length = static_cast<uint16_t>(packet.size());
+		cached.push_back(static_cast<uint8_t>(length & 0xFF));
+		cached.push_back(static_cast<uint8_t>(length >> 8));
+		cached.insert(cached.end(), packet.begin(), packet.end());
+	}
+	return cached.empty() ? std::string{} : hb::shared::util::sha256(cached.data(), cached.size());
+}
+
+/// <summary>Sends a config set's packets in order; a failed send disconnects the client.</summary>
+/// <tags>config, config cache, send</tags>
+static bool send_config_packets(CGame& game, int client_h, std::vector<std::vector<char>> packets, std::string_view set_name)
+{
+	if (game.m_client_list[client_h] == nullptr) return false;
+
+	for (std::size_t i = 0; i < packets.size(); i++)
+	{
+		const int ret = game.m_client_list[client_h]->m_socket->send_msg(packets[i].data(), static_cast<int>(packets[i].size()));
+		switch (ret) {
+		case sock::Event::QueueFull:
+		case sock::Event::SocketError:
+		case sock::Event::CriticalError:
+		case sock::Event::SocketClosed:
+			hb::logger::log("Failed to send {} config: Client({}) Packet({})", set_name, client_h, i);
+			game.delete_client(client_h, true, true);
+			return false;
+		}
+	}
+	return true;
+}
+
+bool send_client_recipe_configs(CGame& game, int client_h)
+{
+	return send_config_packets(game, client_h, build_recipe_config_packets(game), "recipe");
+}
+
+bool send_client_localization(CGame& game, int client_h)
+{
+	return send_config_packets(game, client_h, build_localization_config_packets(game), "localization");
+}
+
 void compute_config_hashes(CGame& game)
 {
 	{
@@ -508,6 +650,8 @@ void compute_config_hashes(CGame& game)
 	compute_balance_hash(game);
 	compute_color_palette_hash(game);
 	compute_attribute_types_hash(game);
+	game.m_config_hash[8] = hash_config_packets(build_recipe_config_packets(game));
+	game.m_config_hash[9] = hash_config_packets(build_localization_config_packets(game));
 
 	hb::logger::log("Config hashes computed:");
 	hb::logger::log("- Items: {}", game.m_config_hash[0]);
@@ -518,6 +662,8 @@ void compute_config_hashes(CGame& game)
 	hb::logger::log("- Balance: {}", game.m_config_hash[5]);
 	hb::logger::log("- ColorPalette: {}", game.m_config_hash[6]);
 	hb::logger::log("- AttributeTypes: {}", game.m_config_hash[7]);
+	hb::logger::log("- Recipes: {}", game.m_config_hash[8]);
+	hb::logger::log("- Localization: {}", game.m_config_hash[9]);
 }
 
 /// <summary>Adds one packet to the bytes a config set is hashed over, as the client's cache holds it: a 2-byte length, then the packet.</summary>

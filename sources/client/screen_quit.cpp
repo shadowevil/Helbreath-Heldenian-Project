@@ -7,7 +7,7 @@
 #include "common_types.h"
 #include "input.h"
 #include "renderer.h"
-#include "sprite_factory.h"
+#include "sprite_builder.h"
 #include "text_renderer.h"
 #include "log.h"
 #include <algorithm>
@@ -18,7 +18,7 @@
 
 namespace MouseButton = hb::shared::input::MouseButton;
 
-// The sheet (HH-0103): the 1920x1080 backdrop maps as art_x = 240 + ui_x * 1.8, art_y = ui_y * 1.8. The message
+// The backdrop (HH-0103, composed from screens.json "exit_screen", HH-0612): the 1920x1080 picture maps as art_x = 240 + ui_x * 1.8, art_y = ui_y * 1.8. The message
 // panel is 802x265 art px, centred where the original 356x102 panel sat, UI (335,183): its middle (513,234).
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
@@ -54,22 +54,19 @@ constexpr std::array<hb::client::quit_screen_layout::line_spec, 4> message{{
 
 void exit_backdrop::load(CGame* game)
 {
-	const std::string path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/exit_screen.png";
-	m_art.reset(game->m_Renderer->create_texture_from_file(path.c_str()));
-	if (!m_art)
-		hb::logger::error("Exit screen art not loaded: {}", path);
+	m_screen.load(*game->m_Renderer, "exit_screen");
 }
 
 void exit_backdrop::release()
 {
-	m_art.reset();
+	m_screen.release();
 }
 
 hb::shared::render::art_fit exit_backdrop::draw(CGame* game)
 {
 	hb::shared::render::IRenderer* renderer = game->m_Renderer;
 	const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), art_width, art_height);
-	hb::client::draw_front_end_backdrop(*renderer, m_art.get(), fit);
+	hb::client::draw_front_end_backdrop(*renderer, m_screen.picture(), fit);
 	return fit;
 }
 
@@ -83,10 +80,7 @@ void Screen_Quit::on_initialize()
     m_dwStartTime = GameClock::get_time_ms();
 
 	m_backdrop.load(m_game);
-	const std::string panel_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/exit_panel.png";
-	m_panel.reset(m_game->m_Renderer->create_texture_from_file(panel_path.c_str()));
-	if (!m_panel)
-		hb::logger::error("Exit panel art not loaded: {}", panel_path);
+	m_panel = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/exit_panel.png");
 	update_layout();
 
     m_game->game_link().close();

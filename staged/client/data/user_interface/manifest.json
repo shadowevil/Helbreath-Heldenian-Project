@@ -651,24 +651,24 @@
 			"sha256": "9e7e0b17581d6d2e290d91ea8c8fc1a414ae804a4718aaabeb418f5ad718c571"
 		},
 		"cursors/arrow.frames.json": {
-			"size": 141,
-			"sha256": "2d0829280491a57b5489e9c5cac76bc11672a616458f2f030f4beb5dae06989b"
+			"size": 142,
+			"sha256": "5c3956bb90b08f66b5c6ab7dc2e2d8b70fbf5dbf99010fc1ecab2fb9149d6db8"
 		},
 		"cursors/arrow.png": {
 			"size": 39781,
 			"sha256": "3ac2fcdeae506f412db1aa0dd8267859224030740b3c1e310959f97b3cf30e95"
 		},
 		"cursors/arrow_blue.frames.json": {
-			"size": 141,
-			"sha256": "5453eae90e16028a6e9a2e23088f0bbe96608064f108042b5f4141e73842ea73"
+			"size": 142,
+			"sha256": "6a986b11979f09b9cd7a1e03014cb402fb8ad27a03a6cb90f17a764f9b905838"
 		},
 		"cursors/arrow_blue.png": {
 			"size": 47924,
 			"sha256": "6684f2b3600279e48287618bb4f1820502490f56d4721e6ab853f6f083d5d62e"
 		},
 		"cursors/arrow_red.frames.json": {
-			"size": 141,
-			"sha256": "67e156c11807f5f608ba8450374bbc9fffa9094c62c5eb542130dee4342fa9e1"
+			"size": 142,
+			"sha256": "dfd22b6a5fb73406ebe06ecc0d141bc053766f2e17d714efdcefac3fdb48b167"
 		},
 		"cursors/arrow_red.png": {
 			"size": 49677,
@@ -691,48 +691,48 @@
 			"sha256": "ac054e2e2c33022ac34fe55a08e8e2bb0640e89b86bd8d45642334b88a6a2156"
 		},
 		"cursors/grab_closed.frames.json": {
-			"size": 141,
-			"sha256": "c38ab571a85a4ed38c9293160d4205863f2748269dbb278b0c2796d7c9672951"
+			"size": 143,
+			"sha256": "a48d0240bf8ecd1c6e153ce9506ceab9ec6f9aa6993e6d204e4f81a9f473dde1"
 		},
 		"cursors/grab_closed.png": {
 			"size": 39923,
 			"sha256": "c577bd9bf8ef80cb4f0b0352d96d3c2b57e6830e4e6809c3150c9060fc8bd067"
 		},
 		"cursors/grab_open.frames.json": {
-			"size": 141,
-			"sha256": "2454bfd44232b34bdf47bc639353534d1bc5e4294820f55644761aaf852c9e07"
+			"size": 145,
+			"sha256": "bcf0124bb3b7fd8f8baf1cee90369de9cea7cc6475159291397517be39a507a4"
 		},
 		"cursors/grab_open.png": {
 			"size": 49933,
 			"sha256": "24254e70be567f8601260a98f9861d43c88000b68f90d70f52fddcb07bde57d0"
 		},
 		"cursors/hourglass.frames.json": {
-			"size": 141,
-			"sha256": "fb0fbfd999e84860dfb1c3b54bdc55ba3ebb2aeb419841ab546767176754504e"
+			"size": 143,
+			"sha256": "a6f87f151655d10783810e09977658fde51d7d3cb383b54a8096899eda7da746"
 		},
 		"cursors/hourglass.png": {
 			"size": 53125,
 			"sha256": "238e4b8d77207f44aa832bf5d97fcccaed5fa2da76755d49ba31df0432c74142"
 		},
 		"cursors/item_target.frames.json": {
-			"size": 141,
-			"sha256": "b9d26ed6ed7c0fdc2f431f24236917bbb3849a46a5346cd49d672aeacdf28308"
+			"size": 145,
+			"sha256": "55c068c1f72ddbcfd3dfbb7cff5ab0618ac4846ab41c0cf78e368d7ab8bd8b8e"
 		},
 		"cursors/item_target.png": {
 			"size": 37287,
 			"sha256": "b8bdd0ae3dfc7393b898e9de0b724bbb6163ce76d89a6f11e8260e2af2ade05e"
 		},
 		"cursors/item_target_2.frames.json": {
-			"size": 141,
-			"sha256": "95b8e5b67d0fbbc26975bb42ed29a006cb9a60fb22c5bc296272b6ccd9117846"
+			"size": 145,
+			"sha256": "f78fd9efa0fba4a61b39dee1a92bf81168d99566886daf0a09b489e706e82df3"
 		},
 		"cursors/item_target_2.png": {
 			"size": 36654,
 			"sha256": "70f48c9251346c82c58d0e23a2c5f34ac07ed291f162709c7913f04eb2230944"
 		},
 		"cursors/item_target_3.frames.json": {
-			"size": 141,
-			"sha256": "388fd3746dec5999e3f20f8a4595aa69a91c7ca6ce2df1fc117b32afec6dc0eb"
+			"size": 145,
+			"sha256": "f7b79640d3728fc17f47b0ee5be6493c86a82016902fc59c1eca904e8b380df5"
 		},
 		"cursors/item_target_3.png": {
 			"size": 28346,
@@ -1017,6 +1017,22 @@
 		"inventory/bag.png": {
 			"size": 862449,
 			"sha256": "6fc233c5ad1992bed94d4f462813b8c658c082e045e9aaf3f5abfe318a0a9340"
+		},
+		"inventory/manufacture_hover.frames.json": {
+			"size": 112,
+			"sha256": "f0aa6d686ca3ee306499ac9263710c8b1f4bbaa3df27707425728ba58fbebadc"
+		},
+		"inventory/manufacture_hover.png": {
+			"size": 1826,
+			"sha256": "cf2d1745d8cd5162894df7047a465eedada6ee3d28daab1a32d283099f0e32e0"
+		},
+		"inventory/upgrade_hover.frames.json": {
+			"size": 112,
+			"sha256": "10df233301107dedc2d7f2eb3f61e8b53d9c39652d4ee50678a959d776a3a0b7"
+		},
+		"inventory/upgrade_hover.png": {
+			"size": 1410,
+			"sha256": "6c943146fad6a8887ec3931fdece785073cc25ec8ed6516dd2d819dfe8c6d2a8"
 		},
 		"magic/circle_01.frames.json": {
 			"size": 112,

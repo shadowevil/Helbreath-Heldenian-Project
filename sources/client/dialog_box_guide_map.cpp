@@ -27,10 +27,9 @@ void DialogBox_GuideMap::load_map(const std::string& map_name)
 {
 	if (m_game->m_Renderer == nullptr)
 		return;
-	const std::string sprite_dir = hb::shared::sprite::Sprites::get_sprite_path();
 	if (!m_creature_icons.is_loaded())
-		m_creature_icons.load(*m_game->m_Renderer, sprite_dir);
-	m_minimap.load(*m_game->m_Renderer, sprite_dir, map_name);
+		m_creature_icons.load(*m_game->m_Renderer);
+	m_minimap.load(*m_game->m_Renderer, map_name);
 	m_minimap.set_zoom_level(config_manager::get().get_minimap_zoom_level());
 }
 

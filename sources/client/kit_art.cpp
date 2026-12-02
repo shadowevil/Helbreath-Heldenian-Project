@@ -81,12 +81,13 @@ namespace hb::client
 	kit_art::kit_art() = default;
 	kit_art::~kit_art() = default;
 
-	void kit_art::load(render::IRenderer& renderer, const std::string& path)
+	void kit_art::load(render::IRenderer& renderer, render::image_pixels pixels)
 	{
+		if (pixels.width <= 0 || pixels.height <= 0
+			|| pixels.rgba.size() != static_cast<std::size_t>(pixels.width) * static_cast<std::size_t>(pixels.height) * 4)
+			throw std::runtime_error("kit sheet has no pixels");
 		m_renderer = &renderer;
-		m_pixels = renderer.load_image_pixels(path);
-		if (m_pixels.width == 0)
-			throw std::runtime_error("cannot load " + path);
+		m_pixels = std::move(pixels);
 	}
 
 	void kit_art::check(const source& src, const std::string& name) const

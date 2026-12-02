@@ -1,4 +1,5 @@
 #include "config_sync.h"
+#include "build_item_manager.h"
 #include "client_log_channels.h"
 #include "client_skills.h"
 #include "game.h"
@@ -15,6 +16,7 @@
 #include "packet/shared_packets.h"
 #include "overlay_connection_lost.h"
 #include "screen_on_game.h"
+#include "server_text.h"
 
 #include <algorithm>
 #include <array>
@@ -195,7 +197,8 @@ namespace hb::client
 	static constexpr std::array<config_processor, static_cast<std::size_t>(ConfigCacheType::COUNT)> config_processors
 	{
 		cache_process_item_config, cache_process_magic_config, cache_process_skill_config, cache_process_npc_config,
-		map_names::cache_process_map_config, cache_process_balance_config, cache_process_color_palette, cache_process_attribute_types
+		map_names::cache_process_map_config, cache_process_balance_config, cache_process_color_palette, cache_process_attribute_types,
+		cache_process_recipe_config, server_text::cache_process_localization_config
 	};
 
 	/// <summary>Reads a config set back from its local cache; returns whether every page of it was there.</summary>
@@ -219,19 +222,21 @@ namespace hb::client
 		return replay_config_set(game, static_cast<ConfigCacheType>(type));
 	}
 
-	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs, bool maps, bool balance, bool color_palette, bool attribute_types)
+	void request_configs_from_server(CGame* game, bool items, bool magic, bool skills, bool npcs, bool maps, bool balance, bool color_palette, bool attribute_types, bool recipes, bool localization)
 	{
 		hb::net::PacketRequestConfigData pkt{};
 		pkt.header.msg_id = MsgId::RequestConfigData;
 		pkt.header.msg_type = 0;
-		pkt.requestItems = items ? 1 : 0;
-		pkt.requestMagic = magic ? 1 : 0;
-		pkt.requestSkills = skills ? 1 : 0;
-		pkt.requestNpcs = npcs ? 1 : 0;
-		pkt.requestMaps = maps ? 1 : 0;
-		pkt.requestBalance = balance ? 1 : 0;
-		pkt.requestColorPalette = color_palette ? 1 : 0;
-		pkt.requestAttributeTypes = attribute_types ? 1 : 0;
+		pkt.request_items = items ? 1 : 0;
+		pkt.request_magic = magic ? 1 : 0;
+		pkt.request_skills = skills ? 1 : 0;
+		pkt.request_npcs = npcs ? 1 : 0;
+		pkt.request_maps = maps ? 1 : 0;
+		pkt.request_balance = balance ? 1 : 0;
+		pkt.request_color_palette = color_palette ? 1 : 0;
+		pkt.request_attribute_types = attribute_types ? 1 : 0;
+		pkt.request_recipes = recipes ? 1 : 0;
+		pkt.request_localization = localization ? 1 : 0;
 		hb::client::send_game_packet_raw(game, reinterpret_cast<const char*>(&pkt), sizeof(pkt), false);
 	}
 
@@ -301,6 +306,8 @@ namespace hb::client
 		game->m_color_palette.clear();
 		std::ranges::fill(game->m_prefix_multiplier, uint8_t{ 0 });
 		std::ranges::fill(game->m_secondary_multiplier, uint8_t{ 0 });
+		build_item_manager::get().clear_recipes();
+		server_text::clear();
 		game->m_config_progress.sets = {};
 	}
 
@@ -311,17 +318,21 @@ namespace hb::client
 
 		clear_config_sets(game);
 
-		const bool need_items = replay_or_need(game, ConfigCacheType::Items, cachePkt->itemCacheValid != 0);
-		const bool need_magic = replay_or_need(game, ConfigCacheType::Magic, cachePkt->magicCacheValid != 0);
-		const bool need_skills = replay_or_need(game, ConfigCacheType::Skills, cachePkt->skillCacheValid != 0);
-		const bool need_npcs = replay_or_need(game, ConfigCacheType::Npcs, cachePkt->npcCacheValid != 0);
-		const bool need_maps = replay_or_need(game, ConfigCacheType::Maps, cachePkt->mapCacheValid != 0);
-		const bool need_balance = replay_or_need(game, ConfigCacheType::BalanceConfig, cachePkt->balanceCacheValid != 0);
-		const bool need_color_palette = replay_or_need(game, ConfigCacheType::ColorPalette, cachePkt->colorPaletteCacheValid != 0);
-		const bool need_attribute_types = replay_or_need(game, ConfigCacheType::AttributeTypes, cachePkt->attributeTypeCacheValid != 0);
+		const bool need_items = replay_or_need(game, ConfigCacheType::Items, cachePkt->item_cache_valid != 0);
+		const bool need_magic = replay_or_need(game, ConfigCacheType::Magic, cachePkt->magic_cache_valid != 0);
+		const bool need_skills = replay_or_need(game, ConfigCacheType::Skills, cachePkt->skill_cache_valid != 0);
+		const bool need_npcs = replay_or_need(game, ConfigCacheType::Npcs, cachePkt->npc_cache_valid != 0);
+		const bool need_maps = replay_or_need(game, ConfigCacheType::Maps, cachePkt->map_cache_valid != 0);
+		const bool need_balance = replay_or_need(game, ConfigCacheType::BalanceConfig, cachePkt->balance_cache_valid != 0);
+		const bool need_color_palette = replay_or_need(game, ConfigCacheType::ColorPalette, cachePkt->color_palette_cache_valid != 0);
+		const bool need_attribute_types = replay_or_need(game, ConfigCacheType::AttributeTypes, cachePkt->attribute_type_cache_valid != 0);
+		const bool need_recipes = replay_or_need(game, ConfigCacheType::Recipes, cachePkt->recipe_cache_valid != 0);
+		const bool need_localization = replay_or_need(game, ConfigCacheType::Localization, cachePkt->localization_cache_valid != 0);
 
-		if (need_items || need_magic || need_skills || need_npcs || need_maps || need_balance || need_color_palette || need_attribute_types) {
-			hb::client::request_configs_from_server(game, need_items, need_magic, need_skills, need_npcs, need_maps, need_balance, need_color_palette, need_attribute_types);
+		if (need_items || need_magic || need_skills || need_npcs || need_maps || need_balance || need_color_palette || need_attribute_types
+			|| need_recipes || need_localization) {
+			hb::client::request_configs_from_server(game, need_items, need_magic, need_skills, need_npcs, need_maps, need_balance,
+				need_color_palette, need_attribute_types, need_recipes, need_localization);
 		}
 		check_configs_ready_and_enter_game(game);
 	}
@@ -339,28 +350,32 @@ namespace hb::client
 		const auto* reloadPkt = hb::net::PacketCast<hb::net::PacketNotifyConfigReload>(data, msg_size);
 		if (!reloadPkt) return;
 
-		if (reloadPkt->reloadItems)
+		if (reloadPkt->reload_items)
 			begin_config_resend(game, ConfigCacheType::Items);
-		if (reloadPkt->reloadMagic)
+		if (reloadPkt->reload_magic)
 			begin_config_resend(game, ConfigCacheType::Magic);
-		if (reloadPkt->reloadSkills)
+		if (reloadPkt->reload_skills)
 			begin_config_resend(game, ConfigCacheType::Skills);
-		if (reloadPkt->reloadNpcs) {
+		if (reloadPkt->reload_npcs) {
 			begin_config_resend(game, ConfigCacheType::Npcs);
 			game->m_npc_config_list.fill({});
 		}
-		if (reloadPkt->reloadMaps) {
+		if (reloadPkt->reload_maps) {
 			begin_config_resend(game, ConfigCacheType::Maps);
 			game->m_map_display_names.clear();
 		}
-		if (reloadPkt->reloadBalance) {
+		if (reloadPkt->reload_balance) {
 			begin_config_resend(game, ConfigCacheType::BalanceConfig);
 			game->m_formula_engine.clear();
 		}
-		if (reloadPkt->reloadColorPalette)
+		if (reloadPkt->reload_color_palette)
 			begin_config_resend(game, ConfigCacheType::ColorPalette);
-		if (reloadPkt->reloadAttributeTypes)
+		if (reloadPkt->reload_attribute_types)
 			begin_config_resend(game, ConfigCacheType::AttributeTypes);
+		if (reloadPkt->reload_recipes)
+			begin_config_resend(game, ConfigCacheType::Recipes);
+		if (reloadPkt->reload_localization)
+			begin_config_resend(game, ConfigCacheType::Localization);
 
 		hb::client::set_top_msg(game, "Administration kicked off a config reload, some lag may occur.", 5);
 	}

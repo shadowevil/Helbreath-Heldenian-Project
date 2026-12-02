@@ -23,6 +23,7 @@
 #include <initializer_list>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // Fragment shader: adds a flat color offset to each pixel before output.
@@ -878,7 +879,11 @@ void SFMLRenderer::draw_tile(hb::shared::sprite::ISprite& sheet, int x, int y, i
     if (!sprite)
         return;
 
-    tile_bucket& bucket = tile_bucket_for(sprite->GetTexture());
+    // The bucket keys on the texture, which a sheet sprite only has once loaded
+    const sf::Texture* texture = sprite->loaded_texture();
+    if (!texture)
+        return;
+    tile_bucket& bucket = tile_bucket_for(*texture);
     // Grown by doubling and written by index, so a frame's ~500 tiles do not push_back vertex by vertex
     if (bucket.count + SFMLSprite::tile_vertex_count > bucket.vertices.size())
         bucket.vertices.resize((std::max)(bucket.vertices.size() * 2, std::size_t{64} * SFMLSprite::tile_vertex_count));
@@ -1563,19 +1568,11 @@ static sf::Image downsample_half(const sf::Image& src)
     return dst;
 }
 
-hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char* path, hb::shared::render::texture_filter filter)
+/// <summary>A display texture of a decoded image: transparent texels bled, halved until it fits the GPU limit, filtered
+/// as asked (create_texture_from_file and its in-memory forms); nullptr when the upload fails.</summary>
+/// <tags>ui art, texture upload, downsample, bleed</tags>
+static hb::shared::render::ITexture* make_display_texture(sf::Image image, hb::shared::render::texture_filter filter)
 {
-    if (!path)
-    {
-        return nullptr;
-    }
-
-    sf::Image image;
-    if (!image.loadFromFile(path))
-    {
-        return nullptr;
-    }
-
     unsigned int max_size = sf::Texture::getMaximumSize();
     auto [w, h] = image.getSize();
 
@@ -1608,6 +1605,33 @@ hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char*
     {
         return nullptr;
     }
+}
+
+hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char* path, hb::shared::render::texture_filter filter)
+{
+    sf::Image image;
+    if (!path || !image.loadFromFile(path))
+        return nullptr;
+    return make_display_texture(std::move(image), filter);
+}
+
+hb::shared::render::ITexture* SFMLRenderer::create_texture_from_memory(std::span<const std::uint8_t> encoded,
+                                                                       hb::shared::render::texture_filter filter)
+{
+    sf::Image image;
+    if (encoded.empty() || !image.loadFromMemory(encoded.data(), encoded.size()))
+        return nullptr;
+    return make_display_texture(std::move(image), filter);
+}
+
+hb::shared::render::ITexture* SFMLRenderer::create_texture_from_rgba(const hb::shared::render::image_pixels& pixels,
+                                                                     hb::shared::render::texture_filter filter)
+{
+    if (pixels.width <= 0 || pixels.height <= 0
+        || pixels.rgba.size() != static_cast<std::size_t>(pixels.width) * static_cast<std::size_t>(pixels.height) * 4)
+        return nullptr;
+    sf::Image image({static_cast<unsigned int>(pixels.width), static_cast<unsigned int>(pixels.height)}, pixels.rgba.data());
+    return make_display_texture(std::move(image), filter);
 }
 
 hb::shared::render::image_pixels SFMLRenderer::load_image_pixels(const std::string& path)

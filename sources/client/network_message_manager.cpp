@@ -538,6 +538,12 @@ namespace NetworkMessageHandlers
 		case MsgId::AttributeTypeConfigContents:
 			hb::client::config_page_handler(game, ConfigCacheType::AttributeTypes, data, msg_size);
 			break;
+		case MsgId::RecipeConfigContents:
+			hb::client::config_page_handler(game, ConfigCacheType::Recipes, data, msg_size);
+			break;
+		case MsgId::LocalizationConfigContents:
+			hb::client::config_page_handler(game, ConfigCacheType::Localization, data, msg_size);
+			break;
 		case MsgId::ResponseInitPlayer:
 			NetworkMessageHandlers::init_player_response_handler(game, data, msg_size);
 			break;

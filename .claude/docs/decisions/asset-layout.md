@@ -1,6 +1,6 @@
 # decisions: Asset layout
 
-*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there). One cohesive ruling, kept whole.*
+*Sidecar of `.claude/docs/decisions.md` (index, rules there). One cohesive ruling, kept whole.*
 
 ## Contents
 
@@ -26,7 +26,7 @@
 - Added 2026-12-01, minimaps: "Or well minimaps can join world it's not as big as I thought" (replaces "minimaps should be their own file").
 - Added 2026-12-01, effects: "Lets do effects and we will want to name them intelligently as previously the naming was not that great".
 - Added 2026-12-01, effects: one sheet per spell, or per thing that is not a spell: "Ideally we should create an effect sheet per spell or effect frames"; "Might end up with duplicate assets but still"; asked whether the generic parts (ground light, particles, casting circle, twinkle, cast sparkle) are shared: "Yes, share generics".
-- Added 2026-12-01, Energy Ball (the soccer ball): "Not really used anymore so archived is fine".
+- Added 2026-12-01, Energy Ball (the soccer ball): "Not really used anymore so archived is fine"; then "Unarchive it if the server still spawns it" (it does): `entities/crusade`.
 - Added 2026-12-01, entities: "I would split the creatures up by creature, npc, player, crusade etc..."; "the folder can be called entities"; the training dummy "is considered a creature".
 - Added 2026-12-01: "copy fonts music and sounds into the data_trial under general folder".
 - Added 2026-12-01, files: "The files should be saved as png" (large file size, fastest saving); "When we move to storing them in hba format, we store them as raw pixel data and let zlib handle the compression".
@@ -53,4 +53,4 @@
 - Added 2026-12-01: "amd files won't be archived": the client reads `mapdata/*.amd` loose.
 - Added 2026-12-01: "We can rename it to data and keep it since it will be the source of truth"; "Once we have fully swapped to the data folder for everything, we can drop the old legacy setup in staged".
 - Added 2026-12-01: "we can drop the uncompressed loading in favor of only using compressed format": the client reads assets only from the archives.
-- Recorded in: the asset layout ticket.
+- Recorded in: HH-0609.

@@ -1,39 +1,17 @@
 #pragma once
 
+#include <cstdint>
 
+/// <summary>One map cell as the map file gives it, its pictures already translated (world_art, HH-0609).</summary>
+/// <remarks>A default cell is what the map file's pair (0, 0) translates to: ground tile 0, no object.</remarks>
 class CTileSpr
 {
 public:
-	inline CTileSpr()
-	{
-		m_sTileSprite = 0;
-		m_sTileSpriteFrame = 0;
-		m_sObjectSprite = 0;
-		m_sObjectSpriteFrame = 0;
-		m_bIsMoveAllowed = true;
-		m_bIsTeleport = false;
-	}
-
-	inline ~CTileSpr()
-	{
-	}
-
-	short m_sTileSprite;
-	short m_sTileSpriteFrame;
-	short m_sObjectSprite;
-	short m_sObjectSpriteFrame;
-	bool  m_bIsMoveAllowed;
-	bool  m_bIsTeleport;
+	/// <summary>The ground picture: an m_tile_spr slot (world_art::no_slot for none) and a frame of it.</summary>
+	std::uint16_t m_ground_slot = 0;
+	std::uint16_t m_ground_frame = 0;
+	/// <summary>The object on the cell: a world_art object id, 0 for none.</summary>
+	std::uint16_t m_object = 0;
+	bool m_bIsMoveAllowed = true;
+	bool m_bIsTeleport = false;
 };
-
-namespace hb::client
-{
-	// Trees are the object sprites 100..199; each has its shadow 50 indices on, and detail level 0 draws one of
-	// four stand-ins in its place (draw_objects, and the map's tile sprite pins)
-	inline constexpr bool is_tree_sprite(int object) { return object >= 100 && object < 200; }
-	inline constexpr int tree_shadow_sprite(int tree) { return tree + 50; }
-	inline constexpr int tree_stand_in_sprite(int tree)
-	{
-		return tree < 111 ? 104 : tree < 123 ? 109 : tree < 132 ? 123 : 132;
-	}
-}

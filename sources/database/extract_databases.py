@@ -8,8 +8,7 @@ reproduces every sidecar byte for byte.
 
 Format of a sidecar: one `INSERT INTO "<t>" (<columns>) VALUES (...);` per line, sorted by primary key (rowid if
 there is none), columns in table order, blobs as X'hex', floats via repr(), newlines inside text rebuilt with
-char(). An empty table has an empty sidecar. Other readers rely on this shape (tools/parchment_map,
-sources/build_tools/gen_client_recipes.py): keep it.
+char(). An empty table has an empty sidecar. Other readers rely on this shape (tools/parchment_map): keep it.
 
 Checks, before anything is written:
   - world.db holds exactly the tables world/tables.txt lists (besides Schemata's own __schemata_*, the
