@@ -68,6 +68,10 @@ public:
     // Set to 0 to disable background throttling (default).
     virtual void set_background_fps_limit(int limit) = 0;
     virtual int get_background_fps_limit() const = 0;
+    // Frame-rate ceiling for the current screen (the front-end screens use 60): the lowest of this, the
+    // refresh setting and the background limit wins, and it holds under vsync. 0 = no ceiling (default).
+    virtual void set_fps_ceiling(int limit) = 0;
+    virtual int get_fps_ceiling() const = 0;
 
     // ============== Platform (stageable — set before realize) ==============
     virtual void set_native_instance(hb::shared::types::NativeInstance instance) = 0;

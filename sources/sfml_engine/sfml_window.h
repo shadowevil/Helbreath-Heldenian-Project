@@ -50,6 +50,8 @@ public:
 
     void set_background_fps_limit(int limit) override;
     int get_background_fps_limit() const override;
+    void set_fps_ceiling(int limit) override;
+    int get_fps_ceiling() const override;
 
     void set_native_instance(hb::shared::types::NativeInstance instance) override;
     void set_icon_resource_id(int id) override;
@@ -91,9 +93,9 @@ private:
     /// <summary>Re-point input and the renderer at the recreated window.</summary>
     /// <tags>window recreate, input rebind</tags>
     void relink_window();
-    /// <summary>The software frame cap in Hz for the current state: the background throttle, else none under vsync (the
-    /// present paces), else the refresh setting (0 = unlimited), at the monitor's exact rate when it rounds to the
-    /// setting.</summary>
+    /// <summary>The software frame cap in Hz for the current state: the lowest of the background throttle, the screen's
+    /// ceiling and the refresh setting (0 = unlimited; none under vsync, the present paces), at the monitor's exact
+    /// rate when it rounds to the cap.</summary>
     /// <tags>fps cap, background throttle, software frame limit</tags>
     double current_frame_cap() const;
     /// <summary>Unfocused with the background throttle on: the cap limits the drawn frames only, the loop keeps updating.</summary>
@@ -160,6 +162,7 @@ private:
     mutable hb::shared::render::display_mode m_desktop_cache;  // the desktop mode, kept while exclusive hides it
     bool m_mouse_capture_enabled;
     int m_background_fps_limit;  // 0 = disabled, >0 = throttle to this FPS on focus loss
+    int m_fps_ceiling;  // 0 = none, >0 = the screen's own frame-rate ceiling (set_fps_ceiling)
     hb::shared::types::NativeInstance m_nativeInstance;
     int m_icon_resource_id;
     sf::Vector2u m_watched_desktop{};  // the desktop size last seen by watch_desktop_mode (0 until first look)

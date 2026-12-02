@@ -261,6 +261,10 @@ void GameModeManager::apply_screen_change()
             hb::shared::render::IWindow* window = hb::shared::render::Window::get();
             if (window)
             {
+                // Every screen but the world is a front-end screen, capped at 60 fps whatever the Refresh Rate
+                // setting (HH-0619); the world keeps the user's setting
+                constexpr int front_end_fps_ceiling = 60;
+                window->set_fps_ceiling(m_currentMode == GameMode::MainGame ? 0 : front_end_fps_ceiling);
                 window->apply_display_settings(window->get_display_settings());
             }
         }

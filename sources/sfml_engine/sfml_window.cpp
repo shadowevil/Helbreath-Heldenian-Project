@@ -45,6 +45,7 @@ SFMLWindow::SFMLWindow()
     , m_in_exclusive(false)
     , m_mouse_capture_enabled(false)
     , m_background_fps_limit(0)
+    , m_fps_ceiling(0)
     , m_nativeInstance{}
     , m_icon_resource_id(0)
 {
@@ -412,17 +413,21 @@ bool SFMLWindow::background_throttled() const
 double SFMLWindow::current_frame_cap() const
 {
     if (background_throttled())
-        return m_background_fps_limit;
-    // Real vsync: display() waits for the refresh, so a software cap would only beat against it (the
-    // renderer caps by itself if the driver ignores vsync: SFMLRenderer::set_vsync_watch)
-    if (m_display.vsync || m_display.refresh_rate <= 0)
-        return 0.0;
+        return (m_fps_ceiling > 0 && m_fps_ceiling < m_background_fps_limit) ? m_fps_ceiling : m_background_fps_limit;
     // A cap at the monitor's own rate takes its exact period (59.94, not 60), so frames do not drift against
     // the refresh and drop one every few seconds
-    const double monitor_rate = get_refresh_rate();
-    if (monitor_rate > 0.0 && std::lround(monitor_rate) == m_display.refresh_rate)
-        return monitor_rate;
-    return m_display.refresh_rate;
+    const auto snap_to_monitor = [this](int rate)
+    {
+        const double monitor_rate = get_refresh_rate();
+        return (monitor_rate > 0.0 && std::lround(monitor_rate) == rate) ? monitor_rate : static_cast<double>(rate);
+    };
+    // Real vsync: display() waits for the refresh, so a software cap would only beat against it (the
+    // renderer caps by itself if the driver ignores vsync: SFMLRenderer::set_vsync_watch); only the
+    // screen's ceiling still applies on top of it
+    const bool refresh_capped = !m_display.vsync && m_display.refresh_rate > 0;
+    if (m_fps_ceiling > 0 && (!refresh_capped || m_fps_ceiling < m_display.refresh_rate))
+        return snap_to_monitor(m_fps_ceiling);
+    return refresh_capped ? snap_to_monitor(m_display.refresh_rate) : 0.0;
 }
 
 void SFMLWindow::show()
@@ -465,6 +470,18 @@ void SFMLWindow::set_background_fps_limit(int limit)
 int SFMLWindow::get_background_fps_limit() const
 {
     return m_background_fps_limit;
+}
+
+void SFMLWindow::set_fps_ceiling(int limit)
+{
+    m_fps_ceiling = (limit > 0) ? limit : 0;
+    if (SFMLRenderer* renderer = sfml_renderer())
+        renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
+}
+
+int SFMLWindow::get_fps_ceiling() const
+{
+    return m_fps_ceiling;
 }
 
 void SFMLWindow::set_native_instance(hb::shared::types::NativeInstance instance)
