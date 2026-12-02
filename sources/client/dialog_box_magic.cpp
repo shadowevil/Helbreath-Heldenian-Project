@@ -210,7 +210,7 @@ void DialogBox_Magic::on_draw()
 	if (player().m_sp < 1) result = result * 9 / 10;
 	if (result < 1) result = 1;
 
-	auto cTxt_str = std::format(DRAW_DIALOGBOX_MAGIC16, result);
+	auto cTxt_str = hb::client::tr("ui.magic.casting_probability", {{"percent", std::format("{}", result)}});
 	put_aligned_string(sX, sX + 256, sY + 267, cTxt_str.c_str(), hb::client::dialog_text::role::value);
 
 	if (mouse_in(btn_alchemy))

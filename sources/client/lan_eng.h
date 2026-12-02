@@ -538,7 +538,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 #define	BCHECK_LOCAL_CHAT_COMMAND1	"Character {} has been released from the message refusing list."
-#define	BCHECK_LOCAL_CHAT_COMMAND3	"Character {} has been listed on the message refusing list."
 #define	BCHECK_LOCAL_CHAT_COMMAND4	"There is no space in the refusing message character list."
 #define	BCHECK_LOCAL_CHAT_COMMAND6	"enable to listen to whispers."
 #define	BCHECK_LOCAL_CHAT_COMMAND7	"Unable to listen to whispers."
@@ -557,8 +556,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 #define BGET_NPC_NAME23	", Party Member"
 
-#define	GET_ITEM_NAME1	"Purity: {}%"
-#define	GET_ITEM_NAME2	"Completion: {}%"
 #define	GET_ITEM_NAME3	"Critical "
 #define	GET_ITEM_NAME4	"Poisoning "
 #define	GET_ITEM_NAME5	"Righteous "
@@ -632,8 +629,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_BANK4	"or click an item to take out on the list."
 #define	DRAW_DIALOGBOX_BANK5	"item to take out on the list."
 
-#define	DRAW_DIALOGBOX_CHARACTER1	"Criminal ({})"
-#define	DRAW_DIALOGBOX_CHARACTER2	"Contribution ({})"
 #define	DRAW_DIALOGBOX_CHARACTER3	"Aresden {} GuildMaster"
 #define	DRAW_DIALOGBOX_CHARACTER4	"Elvine {} GuildMaster"
 #define	DRAW_DIALOGBOX_CHARACTER5	"Aresden {} Guildsman"
@@ -722,7 +717,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 
-#define	DRAW_DIALOGBOX_EXCHANGE33	"Please wait until {} agrees to"
 
 
 
@@ -848,7 +842,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_MAGIC9	"Circle Nine"
 #define	DRAW_DIALOGBOX_MAGIC10	"Circle Ten"
 #define	DRAW_DIALOGBOX_MAGIC15  "  "
-#define	DRAW_DIALOGBOX_MAGIC16	"Casting Probability: {}%"
 
 
 #define	DRAW_DIALOGBOX_MAGICSHOP1	"Circle One"
@@ -875,7 +868,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY21	"Trade"
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY25	"Talk"
 #define DRAW_DIALOGBOX_NPCACTION_QUERY29	"{} {} to"
-#define DRAW_DIALOGBOX_NPCACTION_QUERY29_1  "{}"
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY30	"Give"
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY34	"Exchange"
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY39	"Sell"
@@ -945,8 +937,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_PARTY55	"Would you like to withdraw from the party?"
 
 
-#define	DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT1	" Dropping {}."
-#define	DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2	"{}: give to {}."
 #define	DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT3	"Decide the quantity."
 #define	DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT4	"Dropping {}."
 #define	DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT5	"{}: give to {}."
@@ -982,26 +972,11 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 #define	DRAW_DIALOGBOX_SHOP1	"ITEM"
 #define	DRAW_DIALOGBOX_SHOP3	"PRICE"
-#define	DRAW_DIALOGBOX_SHOP7	": {} Gold"
-#define	DRAW_DIALOGBOX_SHOP8	": {:.2f} Stone"
-#define	DRAW_DIALOGBOX_SHOP11	"*Your STR should be at least {} to use this item."
-#define	DRAW_DIALOGBOX_SHOP15	"Available for above Str {}"
-#define	DRAW_DIALOGBOX_SHOP16	"Available for above Dex {}"
-#define	DRAW_DIALOGBOX_SHOP17	"Available for above Vit {}"
-#define	DRAW_DIALOGBOX_SHOP18	"Available for above Int {}"
-#define	DRAW_DIALOGBOX_SHOP19	"Available for above Mag {}"
-#define	DRAW_DIALOGBOX_SHOP20	"Available for above Chr {}"
 #define	DRAW_DIALOGBOX_SHOP22	"(Warning!) only for male."
 #define	DRAW_DIALOGBOX_SHOP23	"(Warning!) only for female."
 #define	DRAW_DIALOGBOX_SHOP24	"Level"
-#define	DRAW_DIALOGBOX_SHOP25	": above {}"
-#define	DRAW_DIALOGBOX_SHOP28	"Restores Hunger: {}-{}"
-#define	TOOLTIP_WEIGHT			"Weight: {:.2f} stone"
 #define	TOOLTIP_WEIGHT_STACK	"Weight: {:.2f} stones ({:.2f})"
 #define	TOOLTIP_USAGES			"Usages: {}/{}"
-#define	TOOLTIP_RESTORES_HP		"Restores HP: {}-{}"
-#define	TOOLTIP_RESTORES_MP		"Restores MP: {}-{}"
-#define	TOOLTIP_RESTORES_SP		"Restores SP: {}-{}"
 
 
 

@@ -140,8 +140,16 @@ void inventory_manager::erase_item(int item_id)
 			auto itemInfo = item_name_formatter::get().format(m_game->m_player->m_item_list[item_id].get());
 			auto effect = itemInfo.effect_text();
 			auto extra = itemInfo.extra_text();
-			if (i < 3) G_cTxt = std::format(ERASE_ITEM, itemInfo.name.c_str(), effect.c_str(), extra.c_str(), i + 1);
-			else G_cTxt = std::format(ERASE_ITEM, itemInfo.name.c_str(), effect.c_str(), extra.c_str(), i + 7);
+			if (i < 3) G_cTxt = hb::client::tr("notice.hotkey.item_removed",
+				{{"item_name", std::format("{}", itemInfo.name.c_str())},
+				 {"item_effect", std::format("{}", effect.c_str())},
+				 {"item_details", std::format("{}", extra.c_str())},
+				 {"function_key", std::format("{}", i + 1)}});
+			else G_cTxt = hb::client::tr("notice.hotkey.item_removed",
+				{{"item_name", std::format("{}", itemInfo.name.c_str())},
+				 {"item_effect", std::format("{}", effect.c_str())},
+				 {"item_details", std::format("{}", extra.c_str())},
+				 {"function_key", std::format("{}", i + 7)}});
 			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			m_game->m_short_cut[i] = -1;
 		}
@@ -212,7 +220,7 @@ void inventory_manager::unequip_slot(int equip_pos)
 	}
 
 	auto itemInfo2 = item_name_formatter::get().format(m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]].get());
-	G_cTxt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo2.name.c_str());
+	G_cTxt = hb::client::tr("notice.inventory.item_unequipped", {{"item_name", std::format("{}", itemInfo2.name.c_str())}});
 	event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 	m_game->m_is_item_equipped[m_game->m_item_equipment_status[equip_pos]] = false;
 	m_game->m_item_equipment_status[equip_pos] = -1;
@@ -455,7 +463,7 @@ void inventory_manager::equip_item(int item_id)
 	note_swing_change(weapon_before, angelic_str_before);
 
 	auto itemInfo3 = item_name_formatter::get().format(m_game->m_player->m_item_list[item_id].get());
-	G_cTxt = std::format(BITEMDROP_CHARACTER9, itemInfo3.name.c_str());
+	G_cTxt = hb::client::tr("notice.inventory.item_equipped", {{"item_name", std::format("{}", itemInfo3.name.c_str())}});
 	event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 	{
 		short id = m_game->m_player->m_item_list[item_id]->m_id_num;

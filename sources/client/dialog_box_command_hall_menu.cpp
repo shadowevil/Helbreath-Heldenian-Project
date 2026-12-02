@@ -60,7 +60,9 @@ void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
 		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, hb::client::tr("ui.cityhall.civilian.restricted_areas"), hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 		for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 		{
-			teleportBuf = std::format(DRAW_DIALOGBOX_CITYHALL_MENU77, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name, teleport_manager::get().get_list()[i].cost);
+			teleportBuf = hb::client::tr("ui.cityhall.teleport.destination_quote",
+				{{"map_name", std::format("{}", hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name)},
+				 {"gold_cost", std::format("{}", teleport_manager::get().get_list()[i].cost)}});
 			if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
 				put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button_hover);
 			else put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button);
@@ -106,7 +108,7 @@ void DialogBox_CommandHallMenu::draw_tutelary_angel(short sX, short sY, short si
 	put_aligned_string(sX, sX + size_x, sY + 45, "5 majestic points will be deducted", hb::client::dialog_text::role::button);
 	put_wrapped_string(sX, sX + size_x, sY + 80, "upon receiving the Pendant of Tutelary Angel.", hb::client::dialog_text::role::button);
 	put_wrapped_string(sX, sX + size_x, sY + 105, "Would you like to receive the Tutelary Angel?", hb::client::dialog_text::role::button);
-	auto angelBuf = std::format(DRAW_DIALOGBOX_ITEMUPGRADE11, m_game->on_game()->m_gizon_item_upgrade_left);
+	auto angelBuf = hb::client::tr("ui.item_upgrade.points_available", {{"points", std::format("{}", m_game->on_game()->m_gizon_item_upgrade_left)}});
 	put_aligned_string(sX, sX + size_x, sY + 140, angelBuf.c_str(), hb::client::dialog_text::role::value);
 
 	draw_angel(link_angel_str, sX, sY + 175, size_x, "Tutelary Angel (STR) will be given out.");

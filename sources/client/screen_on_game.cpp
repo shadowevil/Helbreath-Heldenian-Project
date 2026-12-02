@@ -336,7 +336,7 @@ bool Screen_OnGame::update_logout_countdown()
         if ((m_time - m_logout_count_time) > 1000) {
             m_logout_count--;
             m_logout_count_time = m_time;
-            event_list_manager::get().add_event(std::format(UPDATE_SCREEN_ONGAME13, m_logout_count), 10);
+            event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown", {{"seconds", std::format("{}", m_logout_count)}}), 10);
         }
     }
     if (m_logout_count == 0) {
@@ -461,7 +461,7 @@ void Screen_OnGame::on_update()
         if ((m_time - m_game->m_restart_count_time) > 1000) {
             m_game->m_restart_count--;
             m_game->m_restart_count_time = m_time;
-            G_cTxt = std::format(UPDATE_SCREEN_ONGAME14, m_game->m_restart_count);
+            G_cTxt = hb::client::tr("notice.restart.countdown", {{"seconds", std::format("{}", m_game->m_restart_count)}});
             event_list_manager::get().add_event(G_cTxt.c_str(), 10);
         }
     }
@@ -879,25 +879,33 @@ void Screen_OnGame::render_item_tooltip()
     if (effectType == ItemEffectType::HP)
     {
         auto range = parse_dice(cfg->m_item_effect_value1, cfg->m_item_effect_value2, cfg->m_item_effect_value3);
-        G_cTxt = std::format(TOOLTIP_RESTORES_HP, range.min, range.max);
+        G_cTxt = hb::client::tr("ui.item.tooltip.restores_hp",
+            {{"minimum", std::format("{}", range.min)},
+             {"maximum", std::format("{}", range.max)}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
     else if (effectType == ItemEffectType::MP)
     {
         auto range = parse_dice(cfg->m_item_effect_value1, cfg->m_item_effect_value2, cfg->m_item_effect_value3);
-        G_cTxt = std::format(TOOLTIP_RESTORES_MP, range.min, range.max);
+        G_cTxt = hb::client::tr("ui.item.tooltip.restores_mp",
+            {{"minimum", std::format("{}", range.min)},
+             {"maximum", std::format("{}", range.max)}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
     else if (effectType == ItemEffectType::SP)
     {
         auto range = parse_dice(cfg->m_item_effect_value1, cfg->m_item_effect_value2, cfg->m_item_effect_value3);
-        G_cTxt = std::format(TOOLTIP_RESTORES_SP, range.min, range.max);
+        G_cTxt = hb::client::tr("ui.item.tooltip.restores_sp",
+            {{"minimum", std::format("{}", range.min)},
+             {"maximum", std::format("{}", range.max)}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
     else if (effectType == ItemEffectType::HPStock)
     {
         auto range = parse_dice(cfg->m_item_effect_value1, cfg->m_item_effect_value2, cfg->m_item_effect_value3);
-        G_cTxt = std::format(DRAW_DIALOGBOX_SHOP28, range.min, range.max);
+        G_cTxt = hb::client::tr("ui.item.tooltip.restores_hunger",
+            {{"minimum", std::format("{}", range.min)},
+             {"maximum", std::format("{}", range.max)}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
@@ -932,11 +940,13 @@ void Screen_OnGame::render_item_tooltip()
         {
             int stack_raw = CItem::calc_item_stack_weight(eff_weight, static_cast<int>(item->m_instance.count));
             float total_stones = CItem::weight_to_stones(stack_raw);
-            G_cTxt = std::format(TOOLTIP_WEIGHT_STACK, total_stones, unit_stones);
+            G_cTxt = hb::client::tr("ui.item.tooltip.stack_weight",
+                {{"total_stones", std::format("{:.2f}", total_stones)},
+                 {"unit_stones", std::format("{:.2f}", unit_stones)}});
         }
         else
         {
-            G_cTxt = std::format(TOOLTIP_WEIGHT, unit_stones);
+            G_cTxt = hb::client::tr("ui.item.tooltip.unit_weight", {{"unit_stones", std::format("{:.2f}", unit_stones)}});
         }
         if (!weight_mod_str.empty())
             tooltip.add_dual_line(G_cTxt, GameColors::InfoGrayLight, weight_mod_str, GameColors::UIItemName_Special);
@@ -956,13 +966,17 @@ void Screen_OnGame::render_item_tooltip()
         }
         else
         {
-            G_cTxt = std::format(UPDATE_SCREEN_ONGAME10, item->m_instance.cur_durability, max_durability);
+            G_cTxt = hb::client::tr("ui.item.tooltip.durability",
+                {{"current_durability", std::format("{}", item->m_instance.cur_durability)},
+                 {"max_durability", std::format("{}", max_durability)}});
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
         }
     }
     else if (effectType == ItemEffectType::AlterItemDrop && max_durability > 0)
     {
-        G_cTxt = std::format(TOOLTIP_USAGES, item->m_instance.cur_durability, max_durability);
+        G_cTxt = hb::client::tr("ui.item.tooltip.usages",
+            {{"remaining_uses", std::format("{}", item->m_instance.cur_durability)},
+             {"max_uses", std::format("{}", max_durability)}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
@@ -975,7 +989,7 @@ void Screen_OnGame::render_item_tooltip()
 
         if (count > 1)
         {
-            G_cTxt = std::format(DEF_MSG_TOTAL_NUMBER, static_cast<int>(count));
+            G_cTxt = hb::client::tr("ui.item.tooltip.total_count", {{"count", std::format("{}", static_cast<int>(count))}});
             tooltip.add_line(G_cTxt, GameColors::UIDescription);
         }
     }

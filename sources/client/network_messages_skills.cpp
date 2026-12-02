@@ -1,5 +1,4 @@
 ﻿#include "game.h"
-#include "fixed_text.h"
 #include "floating_text_manager.h"
 #include "event_list_manager.h"
 #include "network_message_manager.h"
@@ -7,7 +6,6 @@
 #include "dialog_box_skill.h"
 #include "lan_eng.h"
 #include "localization.h"
-#include <string_view>
 #include <cstdio>
 #include <cmath>
 #include <format>
@@ -27,60 +25,26 @@ namespace NetworkMessageHandlers {
 		if (skill_dlg) skill_dlg->m_is_down_skill_pending = false;
 	}
 
-	void HandleMagicStudyFail(CGame* game, char* data, uint32_t msg_size)
-	{
-		char magic_num, fail_code;
-		std::string txt;
-		int cost, req_int;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMagicStudyFail>(data, msg_size);
-		if (!pkt) return;
-		fail_code = static_cast<char>(pkt->result);
-		magic_num = static_cast<char>(pkt->magic_id);
-		const std::string_view name = hb::client::read_fixed_text(pkt->magic_name);
-		cost = pkt->cost;
-		req_int = pkt->req_int;
-
-		if (cost > 0)
-		{
-			txt = std::format(NOTIFYMSG_MAGICSTUDY_FAIL1, name);
-			event_list_manager::get().add_event(txt.c_str(), 10);
-		}
-		else
-		{
-			txt = std::format(NOTIFYMSG_MAGICSTUDY_FAIL2, name);
-			event_list_manager::get().add_event(txt.c_str(), 10);
-			txt = std::format(NOTIFYMSG_MAGICSTUDY_FAIL3, req_int);
-			event_list_manager::get().add_event(txt.c_str(), 10);
-		}
-	}
-
 	void HandleMagicStudySuccess(CGame* game, char* data, uint32_t msg_size)
 	{
 		char magic_num;
-		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMagicStudySuccess>(data, msg_size);
 		if (!pkt) return;
 		magic_num = static_cast<char>(pkt->magic_id);
 		if (magic_num < 0 || magic_num >= hb::shared::limits::MaxMagicType) return;
 		game->m_player->m_magic_mastery[magic_num] = 1;
-		const std::string_view name = hb::client::read_fixed_text(pkt->magic_name);
-		txt = std::format(NOTIFYMSG_MAGICSTUDY_SUCCESS1, name);
-		event_list_manager::get().add_event(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
 	}
 
 	void HandleSkillTrainSuccess(CGame* game, char* data, uint32_t msg_size)
 	{
 		char skill_num, skill_level;
-		std::string temp;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySkillTrainSuccess>(data, msg_size);
 		if (!pkt) return;
 		skill_num = static_cast<char>(pkt->skill_num);
 		if (skill_num < 0 || skill_num >= hb::shared::limits::MaxSkillType) return;
 		if (!game->m_skill_cfg_list[skill_num]) return;
 		skill_level = static_cast<char>(pkt->skill_level);
-		temp = std::format(NOTIFYMSG_SKILL_TRAIN_SUCCESS1, game->m_skill_cfg_list[skill_num]->m_name, static_cast<int>(skill_level));
-		event_list_manager::get().add_event(temp.c_str(), 10);
 		game->m_skill_cfg_list[skill_num]->m_level = skill_level;
 		game->m_player->m_skill_mastery[skill_num] = static_cast<unsigned char>(skill_level);
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
@@ -98,20 +62,24 @@ namespace NetworkMessageHandlers {
 		if (!game->m_skill_cfg_list[skill_index]) return;
 		value = static_cast<short>(pkt->skill_value);
 		game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
-		if (game->m_skill_cfg_list[skill_index]->m_level < value)
+		const auto& skill_name = game->m_skill_cfg_list[skill_index]->m_name;
+		const int level = game->m_skill_cfg_list[skill_index]->m_level;
+		if (level < value)
 		{
-			txt = std::format(NOTIFYMSG_SKILL1, game->m_skill_cfg_list[skill_index]->m_name, value - game->m_skill_cfg_list[skill_index]->m_level);
+			const auto increase = std::to_string(value - level);
+			txt = hb::client::tr("notice.skill.increased", {{"skill", skill_name}, {"change", increase}});
 			event_list_manager::get().add_event(txt.c_str(), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-			txt = std::format("{} +{}%", game->m_skill_cfg_list[skill_index]->m_name, value - game->m_skill_cfg_list[skill_index]->m_level);
+			txt = hb::client::tr("floating.skill.increased", {{"skill", skill_name}, {"change", increase}});
 			game->get_floating_text().add_notify_text(notify_text_type::skill_change, txt, game->m_cur_time,
 				game->m_player->m_player_object_id, game->m_map_data.get());
 		}
-		else if (game->m_skill_cfg_list[skill_index]->m_level > value) {
-			txt = std::format(NOTIFYMSG_SKILL2, game->m_skill_cfg_list[skill_index]->m_name, game->m_skill_cfg_list[skill_index]->m_level - value);
+		else if (level > value)
+		{
+			txt = hb::client::tr("notice.skill.decreased", {{"skill", skill_name}, {"change", std::to_string(level - value)}});
 			event_list_manager::get().add_event(txt.c_str(), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 24, 0);
-			txt = std::format("{} -{}%", game->m_skill_cfg_list[skill_index]->m_name, value - game->m_skill_cfg_list[skill_index]->m_level);
+			txt = hb::client::tr("floating.skill.decreased", {{"skill", skill_name}, {"change", std::to_string(value - level)}});
 			game->get_floating_text().add_notify_text(notify_text_type::skill_change, txt, game->m_cur_time,
 				game->m_player->m_player_object_id, game->m_map_data.get());
 		}
@@ -338,7 +306,7 @@ namespace NetworkMessageHandlers {
 		apply_stat_snapshot(game, *pkt);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ChangeStatsMajestic);
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
-		event_list_manager::get().add_event("Your stat has been changed.", 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.stats.change_succeeded"), 10);
 	}
 
 	void HandleForceMasteryRefresh(CGame* game, char* data, uint32_t msg_size)
@@ -359,12 +327,12 @@ namespace NetworkMessageHandlers {
 	{
 		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ChangeStatsMajestic);
-		event_list_manager::get().add_event("Your stat has not been changed.", 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.stats.change_failed"), 10);
 	}
 
 	void HandleSettingFailed(CGame* game, char* data, uint32_t msg_size)
 	{
-		event_list_manager::get().add_event("Your stat has not been changed.", 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.stats.change_failed"), 10);
 		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 	}
 

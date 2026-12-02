@@ -231,7 +231,7 @@ bool DialogBox_SellList::on_item_drop()
 
 	if (player().m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
 	{
-		auto msg = std::format(NOTIFYMSG_CANNOT_SELL_ITEM3, player().m_item_list[item_id]->m_name);
+		auto msg = hb::client::tr("notice.shop.item_unsellable", {{"item_name", std::format("{}", player().m_item_list[item_id]->m_name)}});
 		add_event_list(msg.c_str(), 10);
 		return false;
 	}
@@ -240,7 +240,7 @@ bool DialogBox_SellList::on_item_drop()
 	{
 		std::string G_cTxt;
 		auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[item_id].get());
-		G_cTxt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM2, itemInfo2.name.c_str());
+		G_cTxt = hb::client::tr("notice.shop.item_exhausted", {{"item_name", std::format("{}", itemInfo2.name.c_str())}});
 		add_event_list(G_cTxt.c_str(), 10);
 		return false;
 	}

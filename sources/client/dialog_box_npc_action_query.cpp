@@ -77,7 +77,7 @@ void DialogBox_NpcActionQuery::DrawMode1_GiveToPlayer(short sX, short sY)
 	draw_kit_background(kit_frame::gold_box, sX, sY, 252, 87);   // the Game2 frame 6 box's size
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 	txt = std::format("{} to", itemInfo.name);
-	txt2 = std::format(DRAW_DIALOGBOX_NPCACTION_QUERY29_1, m_npc_name);
+	txt2 = m_npc_name;
 
 	put_string_up(sX + 24, sY + 25, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_string(sX + 24, sY + 40, txt2.c_str(), hb::client::dialog_text::role::label);
@@ -97,7 +97,7 @@ void DialogBox_NpcActionQuery::DrawMode2_SellToShop(short sX, short sY)
 	auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
 	txt = std::format("{} to", itemInfo2.name);
-	txt2 = std::format(DRAW_DIALOGBOX_NPCACTION_QUERY29_1, m_npc_name);
+	txt2 = m_npc_name;
 
 	put_string_up(sX + 24, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_string(sX + 24, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
@@ -123,7 +123,7 @@ void DialogBox_NpcActionQuery::DrawMode3_DepositToWarehouse(short sX, short sY)
 	auto itemInfo3 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
 	txt = std::format("{} to", itemInfo3.name);
-	txt2 = std::format(DRAW_DIALOGBOX_NPCACTION_QUERY29_1, m_npc_name);
+	txt2 = m_npc_name;
 
 	put_aligned_string_up(sX, sX + 240, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	put_aligned_string(sX, sX + 240, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);

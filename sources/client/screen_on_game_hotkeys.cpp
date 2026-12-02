@@ -472,26 +472,26 @@ void Screen_OnGame::hotkey_special_ability()
 
 			if (i < 60) {
 				switch (m_game->m_player->m_special_ability_type) {
-				case 1: G_cTxt = std::format(ON_KEY_UP29, i); break;
-				case 2: G_cTxt = std::format(ON_KEY_UP30, i); break;
-				case 3: G_cTxt = std::format(ON_KEY_UP31, i); break;
-				case 4: G_cTxt = std::format(ON_KEY_UP32, i); break;
-				case 5: G_cTxt = std::format(ON_KEY_UP33, i); break;
-				case 50:G_cTxt = std::format(ON_KEY_UP34, i); break;
-				case 51:G_cTxt = std::format(ON_KEY_UP35, i); break;
-				case 52:G_cTxt = std::format(ON_KEY_UP36, i); break;
+				case 1: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.halve_enemy_hp.cooldown_seconds", i); break;
+				case 2: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.freeze_enemy.cooldown_seconds", i); break;
+				case 3: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.paralyze_enemy.cooldown_seconds", i); break;
+				case 4: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.instant_kill.cooldown_seconds", i); break;
+				case 5: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.steal_enemy_hp.cooldown_seconds", i); break;
+				case 50:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.exhaust_enemy_weapon.cooldown_seconds", i); break;
+				case 51:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.block_physical_attacks.cooldown_seconds", i); break;
+				case 52:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.untouchable.cooldown_seconds", i); break;
 				}
 			}
 			else {
 				switch (m_game->m_player->m_special_ability_type) {
-				case 1: G_cTxt = std::format(ON_KEY_UP37, i / 60); break;
-				case 2: G_cTxt = std::format(ON_KEY_UP38, i / 60); break;
-				case 3: G_cTxt = std::format(ON_KEY_UP39, i / 60); break;
-				case 4: G_cTxt = std::format(ON_KEY_UP40, i / 60); break;
-				case 5: G_cTxt = std::format(ON_KEY_UP41, i / 60); break;
-				case 50:G_cTxt = std::format(ON_KEY_UP42, i / 60); break;
-				case 51:G_cTxt = std::format(ON_KEY_UP43, i / 60); break;
-				case 52:G_cTxt = std::format(ON_KEY_UP44, i / 60); break;
+				case 1: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.halve_enemy_hp.cooldown_minutes", i / 60); break;
+				case 2: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.freeze_enemy.cooldown_minutes", i / 60); break;
+				case 3: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.paralyze_enemy.cooldown_minutes", i / 60); break;
+				case 4: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.instant_kill.cooldown_minutes", i / 60); break;
+				case 5: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.steal_enemy_hp.cooldown_minutes", i / 60); break;
+				case 50:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.exhaust_enemy_weapon.cooldown_minutes", i / 60); break;
+				case 51:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.block_physical_attacks.cooldown_minutes", i / 60); break;
+				case 52:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.untouchable.cooldown_minutes", i / 60); break;
 				}
 			}
 			event_list_manager::get().add_event(G_cTxt.c_str(), 10);

@@ -815,3 +815,5 @@ Server notices now send cached localization keys with named text and numeric val
 Moved fixed text across game dialogs, tooltips and client notices into the localization catalog while preserving the existing wording and layout.
 
 Localized character selection and creation help, shared button captions, and chat history and notification formatting.
+
+Localized formatted client text with named values and singular and plural cooldown messages. Magic study and skill training now use server-selected localization keys.

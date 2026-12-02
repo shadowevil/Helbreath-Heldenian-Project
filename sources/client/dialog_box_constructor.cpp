@@ -66,7 +66,10 @@ void DialogBox_Constructor::draw_main(short sX, short sY)
 	if (player().m_construct_loc_x != -1)
 	{
 		std::string locationBuf;
-		locationBuf = std::format(DRAW_DIALOGBOX_CONSTRUCTOR1, hb::client::map_names::get_official_map(m_game, m_game->m_construct_map_name).name, player().m_construct_loc_x, player().m_construct_loc_y);
+		locationBuf = hb::client::tr("ui.crusade.constructor.construction_location",
+			{{"map_name", std::format("{}", hb::client::map_names::get_official_map(m_game, m_game->m_construct_map_name).name)},
+			 {"x", std::format("{}", player().m_construct_loc_x)},
+			 {"y", std::format("{}", player().m_construct_loc_y)}});
 		put_crusade_status(sX, sY, 40, locationBuf);
 	}
 	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.building.unavailable"));

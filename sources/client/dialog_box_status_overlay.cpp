@@ -7,6 +7,7 @@
 #include "text_lib_ext.h"
 #include "input.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
 #include <algorithm>
@@ -129,7 +130,7 @@ void DialogBox_StatusOverlay::handle_click(entry kind)
 	{
 		m_game->m_restart_count = 5;
 		m_game->m_restart_count_time = GameClock::get_time_ms();
-		const std::string txt = std::format(DLGBOX_CLICK_SYSMENU1, m_game->m_restart_count);
+		const std::string txt = hb::client::tr("ui.restart.countdown", {{"seconds", std::format("{}", m_game->m_restart_count)}});
 		add_event_list(txt.c_str(), 10);
 		break;
 	}

@@ -56,7 +56,7 @@ namespace hb::client
 			if (!std::filesystem::exists(fileName))
 			{
 				game->m_Renderer->screenshot(fileName.c_str(), stamp_time);
-				event_list_manager::get().add_event(std::format(NOTIFYMSG_CREATE_SCREENSHOT1, fileName).c_str(), 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.screenshot.saved", {{"file_path", std::format("{}", fileName)}}).c_str(), 10);
 				return;
 			}
 		}

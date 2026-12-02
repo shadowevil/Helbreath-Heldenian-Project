@@ -50,7 +50,7 @@ namespace hb::client::chat_commands
 			else
 			{
 				game->m_ex_id = name;
-				const std::string text = std::format(BCHECK_LOCAL_CHAT_COMMAND3, name);
+				const std::string text = hb::client::tr("chat.refuse.character_added", {{"character_name", std::format("{}", name)}});
 				event_list_manager::get().add_event(text.c_str(), 10);
 			}
 			return true;
@@ -77,7 +77,7 @@ namespace hb::client::chat_commands
 			else if (game->m_ex_id == name)
 			{
 				game->m_ex_id.clear();
-				const std::string text = std::format(BCHECK_LOCAL_CHAT_COMMAND1, name);
+				const std::string text = hb::client::tr("chat.refuse.character_removed", {{"character_name", std::format("{}", name)}});
 				event_list_manager::get().add_event(text.c_str(), 10);
 			}
 			return true;

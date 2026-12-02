@@ -159,7 +159,6 @@ namespace NetworkMessageHandlers {
 	// Skills
 	void HandleSkillTrainSuccess(CGame* game, char* data, uint32_t msg_size);
 	void HandleMagicStudySuccess(CGame* game, char* data, uint32_t msg_size);
-	void HandleMagicStudyFail(CGame* game, char* data, uint32_t msg_size);
 	void HandleDownSkillIndexSet(CGame* game, char* data, uint32_t msg_size);
 	void HandleSkill(CGame* game, char* data, uint32_t msg_size);
 	void HandleSkillUsingEnd(CGame* game, char* data, uint32_t msg_size);
@@ -297,7 +296,7 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		// Skills
 		case Notify::SkillTrainSuccess: NetworkMessageHandlers::HandleSkillTrainSuccess(m_game, data, msg_size); return true;
 		case Notify::MagicStudySuccess: NetworkMessageHandlers::HandleMagicStudySuccess(m_game, data, msg_size); return true;
-		case Notify::MagicStudyFail: NetworkMessageHandlers::HandleMagicStudyFail(m_game, data, msg_size); return true;
+		// Notify::MagicStudyFail stays reserved. Study refusals use cached notices.
 		case Notify::DownSkillIndexSet: NetworkMessageHandlers::HandleDownSkillIndexSet(m_game, data, msg_size); return true;
 		case Notify::Skill: NetworkMessageHandlers::HandleSkill(m_game, data, msg_size); return true;
 		case Notify::SkillUsingEnd: NetworkMessageHandlers::HandleSkillUsingEnd(m_game, data, msg_size); return true;

@@ -180,11 +180,11 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
     hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 93 + 30 - 10, hb::client::tr("ui.shop.weight"), field_style());
 
     int cost = calculate_discounted_price(item_index);
-    auto shopPrice = std::format(DRAW_DIALOGBOX_SHOP7, cost);
+    auto shopPrice = hb::client::tr("ui.shop.price_value", {{"gold", std::format("{}", cost)}});
     put_string(sX + value_x, sY + 98, shopPrice, hb::client::dialog_text::role::label);
 
     float weight = CItem::weight_to_stones(shop_manager::get().get_item_list()[item_index]->m_weight);
-    auto shopWeight = std::format(DRAW_DIALOGBOX_SHOP8, weight);
+    auto shopWeight = hb::client::tr("ui.shop.weight_value", {{"weight", std::format("{:.2f}", weight)}});
     put_string(sX + value_x, sY + 113, shopWeight, hb::client::dialog_text::role::label);
 
     switch (shop_manager::get().get_item_list()[item_index]->get_equip_pos()) {
@@ -217,13 +217,21 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
         auto range = parse_dice(shop_item->m_item_effect_value1, shop_item->m_item_effect_value2, shop_item->m_item_effect_value3);
         std::string restoreStr;
         if (shop_effect == ItemEffectType::HP)
-            restoreStr = std::format(TOOLTIP_RESTORES_HP, range.min, range.max);
+            restoreStr = hb::client::tr("ui.item.tooltip.restores_hp",
+                {{"minimum", std::format("{}", range.min)},
+                 {"maximum", std::format("{}", range.max)}});
         else if (shop_effect == ItemEffectType::MP)
-            restoreStr = std::format(TOOLTIP_RESTORES_MP, range.min, range.max);
+            restoreStr = hb::client::tr("ui.item.tooltip.restores_mp",
+                {{"minimum", std::format("{}", range.min)},
+                 {"maximum", std::format("{}", range.max)}});
         else if (shop_effect == ItemEffectType::SP)
-            restoreStr = std::format(TOOLTIP_RESTORES_SP, range.min, range.max);
+            restoreStr = hb::client::tr("ui.item.tooltip.restores_sp",
+                {{"minimum", std::format("{}", range.min)},
+                 {"maximum", std::format("{}", range.max)}});
         else
-            restoreStr = std::format(DRAW_DIALOGBOX_SHOP28, range.min, range.max);
+            restoreStr = hb::client::tr("ui.item.tooltip.restores_hunger",
+                {{"minimum", std::format("{}", range.min)},
+                 {"maximum", std::format("{}", range.max)}});
         put_string(sX + 40, sY + 145, restoreStr, hb::client::dialog_text::role::label);
     }
 
@@ -256,7 +264,7 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
     put_string(sX + value_x, sY + 160, temp_buf, hb::client::dialog_text::role::label);
 
     if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
-        auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight));
+        auto strWarn = hb::client::tr("ui.shop.minimum_strength_warning", {{"strength", std::format("{}", CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight))}});
         put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
@@ -269,7 +277,7 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
     put_string(sX + value_x, sY + 145, temp, hb::client::dialog_text::role::label);
 
     if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
-        auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight));
+        auto strWarn = hb::client::tr("ui.shop.minimum_strength_warning", {{"strength", std::format("{}", CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight))}});
         put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
@@ -285,7 +293,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
     std::string statReq;
     switch (shop_manager::get().get_item_list()[item_index]->m_item_effect_value4) {
     case 10://"Available for above Str %d"
-        statReq = std::format(DRAW_DIALOGBOX_SHOP15, shop_manager::get().get_item_list()[item_index]->m_item_effect_value5);
+        statReq = hb::client::tr("ui.shop.strength_requirement", {{"strength", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value5)}});
         if (player().m_str >= shop_manager::get().get_item_list()[item_index]->m_item_effect_value5) {
             put_aligned_string(sX + 25, sX + 240, sY + 160, statReq, hb::client::dialog_text::role::label);
         }
@@ -295,7 +303,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         }
         break;
     case 11: // "Available for above Dex %d"
-        statReq = std::format(DRAW_DIALOGBOX_SHOP16, shop_manager::get().get_item_list()[item_index]->m_item_effect_value5);
+        statReq = hb::client::tr("ui.shop.dexterity_requirement", {{"dexterity", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value5)}});
         if (player().m_dex >= shop_manager::get().get_item_list()[item_index]->m_item_effect_value5) {
             put_aligned_string(sX + 25, sX + 240, sY + 160, statReq, hb::client::dialog_text::role::label);
         }
@@ -305,7 +313,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         }
         break;
     case 12: // "Available for above Vit %d"
-        statReq = std::format(DRAW_DIALOGBOX_SHOP17, shop_manager::get().get_item_list()[item_index]->m_item_effect_value5);
+        statReq = hb::client::tr("ui.shop.vitality_requirement", {{"vitality", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value5)}});
         if (player().m_vit >= shop_manager::get().get_item_list()[item_index]->m_item_effect_value5) {
             put_aligned_string(sX + 25, sX + 240, sY + 160, statReq, hb::client::dialog_text::role::label);
         }
@@ -315,7 +323,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         }
         break;
     case 13: // "Available for above Int %d"
-        statReq = std::format(DRAW_DIALOGBOX_SHOP18, shop_manager::get().get_item_list()[item_index]->m_item_effect_value5);
+        statReq = hb::client::tr("ui.shop.intelligence_requirement", {{"intelligence", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value5)}});
         if (player().m_int >= shop_manager::get().get_item_list()[item_index]->m_item_effect_value5) {
             put_aligned_string(sX + 25, sX + 240, sY + 160, statReq, hb::client::dialog_text::role::label);
         }
@@ -325,7 +333,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         }
         break;
     case 14: // "Available for above Mag %d"
-        statReq = std::format(DRAW_DIALOGBOX_SHOP19, shop_manager::get().get_item_list()[item_index]->m_item_effect_value5);
+        statReq = hb::client::tr("ui.shop.magic_requirement", {{"magic", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value5)}});
         if (player().m_mag >= shop_manager::get().get_item_list()[item_index]->m_item_effect_value5) {
             put_aligned_string(sX + 25, sX + 240, sY + 160, statReq, hb::client::dialog_text::role::label);
         }
@@ -335,7 +343,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         }
         break;
     case 15: // "Available for above Chr %d"
-        statReq = std::format(DRAW_DIALOGBOX_SHOP20, shop_manager::get().get_item_list()[item_index]->m_item_effect_value5);
+        statReq = hb::client::tr("ui.shop.charisma_requirement", {{"charisma", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_item_effect_value5)}});
         if (player().m_charisma >= shop_manager::get().get_item_list()[item_index]->m_item_effect_value5) {
             put_aligned_string(sX + 25, sX + 240, sY + 160, statReq, hb::client::dialog_text::role::label);
         }
@@ -350,7 +358,7 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
 
     // One warning at a time, two rows at y 258 and 273, clear of the buttons at 292
     if (CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight) > player().m_str + player().m_angelic_str) {
-        auto strWarn2 = std::format(DRAW_DIALOGBOX_SHOP11, CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight));
+        auto strWarn2 = hb::client::tr("ui.shop.minimum_strength_warning", {{"strength", std::format("{}", CItem::required_strength(shop_manager::get().get_item_list()[item_index]->m_weight))}});
         put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn2, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
@@ -375,12 +383,12 @@ void DialogBox_Shop::draw_level_requirement(short sX, short sY, int item_index, 
     if (shop_manager::get().get_item_list()[item_index]->m_level_requirement != 0) {
         if (player().m_level >= shop_manager::get().get_item_list()[item_index]->m_level_requirement) {
             hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, hb::client::tr("ui.shop.level"), field_style());
-            auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
+            auto lvlReq = hb::client::tr("ui.shop.level_requirement", {{"level", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_level_requirement)}});
             put_string(sX + value_x, sY + 190, lvlReq, hb::client::dialog_text::role::label);
         }
         else {
             hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 190, hb::client::tr("ui.shop.level"), field_style());
-            auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
+            auto lvlReq = hb::client::tr("ui.shop.level_requirement", {{"level", std::format("{}", shop_manager::get().get_item_list()[item_index]->m_level_requirement)}});
             put_string(sX + value_x, sY + 190, lvlReq, hb::client::dialog_text::role::warning);
             if (flag_red_shown == false) {
                 put_wrapped_string(sX + 25, sX + 240, sY + 258, hb::client::tr("ui.shop.level_too_low"), hb::client::dialog_text::role::warning);

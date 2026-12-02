@@ -735,3 +735,106 @@
 {"key": "ui.select_character.help.some_characters", "enUS": "You can start game by clicking START\nbutton, and make a new character.\nIf you want to delete a character,\npress the DELETE CHARACTER button\nafter you select a character which\nyou want to delete."}
 {"key": "ui.select_character.last_logout", "enUS": "Last Logout : {year}/{month}/{day}  {hour} : {minute}"}
 {"key": "ui.select_character.server_label", "enUS": "Test Server"}
+{"key": "floating.skill.decreased", "enUS": "{skill} -{change}%"}
+{"key": "floating.skill.increased", "enUS": "{skill} +{change}%"}
+{"key": "notice.skill.decreased", "enUS": "Skill {skill}: decreased by {change}%."}
+{"key": "notice.skill.increased", "enUS": "Skill {skill}: increased by {change}%."}
+{"key": "notice.stats.change_failed", "enUS": "Your stat has not been changed."}
+{"key": "notice.stats.change_succeeded", "enUS": "Your stat has been changed."}
+{"key": "chat.refuse.character_added", "enUS": "Character {character_name} has been listed on the message refusing list."}
+{"key": "chat.refuse.character_removed", "enUS": "Character {character_name} has been released from the message refusing list."}
+{"key": "notice.hotkey.ability.block_physical_attacks.cooldown_minutes.one", "enUS": "Ability that protects from physical attack: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.block_physical_attacks.cooldown_minutes.other", "enUS": "Ability that protects from physical attack: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.block_physical_attacks.cooldown_seconds.one", "enUS": "Ability that protects from physical attack: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.block_physical_attacks.cooldown_seconds.other", "enUS": "Ability that protects from physical attack: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.exhaust_enemy_weapon.cooldown_minutes.one", "enUS": "Ability that exhausts enemy's weapon: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.exhaust_enemy_weapon.cooldown_minutes.other", "enUS": "Ability that exhausts enemy's weapon: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.exhaust_enemy_weapon.cooldown_seconds.one", "enUS": "Ability that exhausts enemy's weapon: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.exhaust_enemy_weapon.cooldown_seconds.other", "enUS": "Ability that exhausts enemy's weapon: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.freeze_enemy.cooldown_minutes.one", "enUS": "Ability that freezes enemy: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.freeze_enemy.cooldown_minutes.other", "enUS": "Ability that freezes enemy: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.freeze_enemy.cooldown_seconds.one", "enUS": "Ability that freezes enemy: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.freeze_enemy.cooldown_seconds.other", "enUS": "Ability that freezes enemy: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.halve_enemy_hp.cooldown_minutes.one", "enUS": "Ability that decreases enemy's HP by 50%: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.halve_enemy_hp.cooldown_minutes.other", "enUS": "Ability that decreases enemy's HP by 50%: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.halve_enemy_hp.cooldown_seconds.one", "enUS": "Ability that decreases enemy's HP by 50%: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.halve_enemy_hp.cooldown_seconds.other", "enUS": "Ability that decreases enemy's HP by 50%: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.instant_kill.cooldown_minutes.one", "enUS": "Ability that kills enemy at one time: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.instant_kill.cooldown_minutes.other", "enUS": "Ability that kills enemy at one time: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.instant_kill.cooldown_seconds.one", "enUS": "Ability that kills enemy at one time: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.instant_kill.cooldown_seconds.other", "enUS": "Ability that kills enemy at one time: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.paralyze_enemy.cooldown_minutes.one", "enUS": "Ability that paralyzes enemy: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.paralyze_enemy.cooldown_minutes.other", "enUS": "Ability that paralyzes enemy: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.paralyze_enemy.cooldown_seconds.one", "enUS": "Ability that paralyzes enemy: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.paralyze_enemy.cooldown_seconds.other", "enUS": "Ability that paralyzes enemy: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.steal_enemy_hp.cooldown_minutes.one", "enUS": "Ability that earns same HP as you decrease enemy's HP: Can use after {count}Min"}
+{"key": "notice.hotkey.ability.steal_enemy_hp.cooldown_minutes.other", "enUS": "Ability that earns same HP as you decrease enemy's HP: Can use after {count}Min"}
+{"key": "notice.hotkey.ability.steal_enemy_hp.cooldown_seconds.one", "enUS": "Ability that earns same HP as you decrease enemy's HP: Can use after {count}Sec"}
+{"key": "notice.hotkey.ability.steal_enemy_hp.cooldown_seconds.other", "enUS": "Ability that earns same HP as you decrease enemy's HP: Can use after {count}Sec"}
+{"key": "notice.hotkey.ability.untouchable.cooldown_minutes.one", "enUS": "Ability that makes character untouchable: Can be used after {count} minute"}
+{"key": "notice.hotkey.ability.untouchable.cooldown_minutes.other", "enUS": "Ability that makes character untouchable: Can be used after {count} minutes"}
+{"key": "notice.hotkey.ability.untouchable.cooldown_seconds.one", "enUS": "Ability that makes character untouchable: Can be used after {count} sec"}
+{"key": "notice.hotkey.ability.untouchable.cooldown_seconds.other", "enUS": "Ability that makes character untouchable: Can be used after {count} sec"}
+{"key": "notice.hotkey.cast_magic_first", "enUS": " Cast a spell first then press the [control]-[F{function_key}] to set as a hotkey"}
+{"key": "notice.hotkey.equip_item_or_magic", "enUS": " To Equip an item, weapon, or magic in the F{function_key} Key"}
+{"key": "notice.hotkey.item_assigned", "enUS": "Item({item_name} {item_effect} {item_details}) : set to [F{function_key}]."}
+{"key": "notice.hotkey.item_removed", "enUS": "Item ({item_name} {item_effect} {item_details}) : has been released from hotkey [F{function_key}]."}
+{"key": "notice.hotkey.magic_assigned", "enUS": "Magic({spell_name}) : set to [F{function_key}]."}
+{"key": "notice.inventory.item_equipped", "enUS": "You equipped {item_name}."}
+{"key": "notice.inventory.item_unequipped", "enUS": "Item {item_name}: equipment has been released."}
+{"key": "notice.logout.countdown", "enUS": "Logging out...{seconds}"}
+{"key": "notice.restart.countdown", "enUS": "Restarting game...{seconds}"}
+{"key": "notice.screenshot.saved", "enUS": "Screenshot saved to {file_path}."}
+{"key": "notice.shop.item_exhausted", "enUS": "Item {item_name}: You can't sell an exhausted item."}
+{"key": "notice.shop.item_unsellable", "enUS": "Item {item_name}: You can't sell this item."}
+{"key": "ui.character.contribution", "enUS": "Contribution ({contribution})"}
+{"key": "ui.character.criminal_status", "enUS": "Criminal ({pk_count})"}
+{"key": "ui.cityhall.reward.amount_line", "enUS": "activities is {gold} Gold. Do"}
+{"key": "ui.cityhall.teleport.destination_quote", "enUS": "Map Name:{map_name} Cost : {gold_cost}"}
+{"key": "ui.crusade.constructor.construction_location", "enUS": "Construction location: {map_name} near {x},{y}"}
+{"key": "ui.crusade.soldier.teleport_location", "enUS": "Teleport position: {map_name} near {x}, {y}"}
+{"key": "ui.exchange.item_completion", "enUS": "Completion: {percent}%"}
+{"key": "ui.exchange.item_durability", "enUS": "Durability: {current_durability}/{max_durability}"}
+{"key": "ui.exchange.item_purity", "enUS": "Purity: {percent}%"}
+{"key": "ui.exchange.item_quantity", "enUS": "Quantity: {quantity}"}
+{"key": "ui.exchange.wait_for_acceptance", "enUS": "Please wait until {player_name} agrees to"}
+{"key": "ui.fishing.value", "enUS": "Value: {gold} Gold"}
+{"key": "ui.inventory.item.choose_position", "enUS": "Item {item_name}: Select a position which you want to use."}
+{"key": "ui.inventory.item.choose_target", "enUS": "Item {item_name}: Select an item which you want to use."}
+{"key": "ui.inventory.scroll.damage_cooldown", "enUS": "Item {item_name}: Scrolls cannot be used until 10 seconds after taking damage."}
+{"key": "ui.item.stack_name", "enUS": "{count} {item_name}"}
+{"key": "ui.item.tooltip.durability", "enUS": "Durability: {current_durability}/{max_durability}"}
+{"key": "ui.item.tooltip.restores_hp", "enUS": "Restores HP: {minimum}-{maximum}"}
+{"key": "ui.item.tooltip.restores_hunger", "enUS": "Restores Hunger: {minimum}-{maximum}"}
+{"key": "ui.item.tooltip.restores_mp", "enUS": "Restores MP: {minimum}-{maximum}"}
+{"key": "ui.item.tooltip.restores_sp", "enUS": "Restores SP: {minimum}-{maximum}"}
+{"key": "ui.item.tooltip.stack_weight", "enUS": "Weight: {total_stones} stones ({unit_stones})"}
+{"key": "ui.item.tooltip.total_count", "enUS": "Total : {count}"}
+{"key": "ui.item.tooltip.unit_weight", "enUS": "Weight: {unit_stones} stone"}
+{"key": "ui.item.tooltip.usages", "enUS": "Usages: {remaining_uses}/{max_uses}"}
+{"key": "ui.item_drop.amount.drop_item", "enUS": " Dropping {item_name}."}
+{"key": "ui.item_drop.amount.give_item", "enUS": "{item_name}: give to {recipient_name}."}
+{"key": "ui.item_upgrade.armor_upgrade_count", "enUS": "The number of upgrade(armor): {count}"}
+{"key": "ui.item_upgrade.points_available", "enUS": "Item upgrade point : {points}"}
+{"key": "ui.item_upgrade.points_needed", "enUS": "Needed upgrade point : {points}"}
+{"key": "ui.item_upgrade.weapon_upgrade_count", "enUS": "The number of upgrade(weapon): {count}"}
+{"key": "ui.magic.casting_probability", "enUS": "Casting Probability: {percent}%"}
+{"key": "ui.manufacture.result.completion", "enUS": "The completion of product is {percent}%."}
+{"key": "ui.manufacture.result.purity", "enUS": "The purity of product is {percent}%."}
+{"key": "ui.manufacture.skill_level", "enUS": "Skill level: {minimum_skill}/{maximum_skill}"}
+{"key": "ui.party.invitation.outgoing", "enUS": "You asked {player_name} to"}
+{"key": "ui.quest.quest_giver", "enUS": "Client: {quest_giver}"}
+{"key": "ui.restart.countdown", "enUS": "Restarting game....{seconds}"}
+{"key": "ui.shop.charisma_requirement", "enUS": "Available for above Chr {charisma}"}
+{"key": "ui.shop.confirm.durability", "enUS": "Durability: {current_durability}"}
+{"key": "ui.shop.confirm.repair_cost", "enUS": "Cost: {gold} Gold"}
+{"key": "ui.shop.confirm.sale_value", "enUS": "Value: {gold} Gold"}
+{"key": "ui.shop.dexterity_requirement", "enUS": "Available for above Dex {dexterity}"}
+{"key": "ui.shop.intelligence_requirement", "enUS": "Available for above Int {intelligence}"}
+{"key": "ui.shop.level_requirement", "enUS": ": above {level}"}
+{"key": "ui.shop.magic_requirement", "enUS": "Available for above Mag {magic}"}
+{"key": "ui.shop.minimum_strength_warning", "enUS": "*Your STR should be at least {strength} to use this item."}
+{"key": "ui.shop.price_value", "enUS": ": {gold} Gold"}
+{"key": "ui.shop.strength_requirement", "enUS": "Available for above Str {strength}"}
+{"key": "ui.shop.vitality_requirement", "enUS": "Available for above Vit {vitality}"}
+{"key": "ui.shop.weight_value", "enUS": ": {weight} Stone"}

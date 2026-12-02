@@ -102,14 +102,14 @@ void DialogBox_ItemUpgrade::DrawMode1_GizonUpgrade(int sX, int sY)
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 60, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE3, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
     hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 46);
 
-    txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE11, m_game->on_game()->m_gizon_item_upgrade_left);
+    txt = hb::client::tr("ui.item_upgrade.points_available", {{"points", std::format("{}", m_game->on_game()->m_gizon_item_upgrade_left)}});
     put_aligned_string(sX + 24, sX + 248, sY + 100, txt, hb::client::dialog_text::role::value);
 
     if ((item_index != -1) && (player().m_item_list[item_index] != nullptr))
     {
         int value = calculate_upgrade_cost(item_index);
 
-        txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE12, value);
+        txt = hb::client::tr("ui.item_upgrade.points_needed", {{"points", std::format("{}", value)}});
         if (m_game->on_game()->m_gizon_item_upgrade_left < value)
             put_aligned_string(sX + 24, sX + 248, sY + 115, txt, hb::client::dialog_text::role::warning);
         else
@@ -297,7 +297,7 @@ void DialogBox_ItemUpgrade::DrawMode6_StoneUpgrade(int sX, int sY)
     }
     else
     {
-        txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE34, so_x);
+        txt = hb::client::tr("ui.item_upgrade.weapon_upgrade_count", {{"count", std::format("{}", so_x)}});
         put_aligned_string(sX + 24, sX + 248, sY + 20 + 80, txt, hb::client::dialog_text::role::value);
     }
 
@@ -307,7 +307,7 @@ void DialogBox_ItemUpgrade::DrawMode6_StoneUpgrade(int sX, int sY)
     }
     else
     {
-        txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE35, so_m);
+        txt = hb::client::tr("ui.item_upgrade.armor_upgrade_count", {{"count", std::format("{}", so_m)}});
         put_aligned_string(sX + 24, sX + 248, sY + 20 + 95, txt, hb::client::dialog_text::role::value);
     }
 

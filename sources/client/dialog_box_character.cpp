@@ -15,6 +15,7 @@
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include <algorithm>
@@ -302,10 +303,10 @@ void DialogBox_Character::on_draw()
 	std::string infoBuf = player().m_player_name + " : ";
 
 	if (player().m_pk_count > 0) {
-		txt2 = std::format(DRAW_DIALOGBOX_CHARACTER1, player().m_pk_count);
+		txt2 = hb::client::tr("ui.character.criminal_status", {{"pk_count", std::format("{}", player().m_pk_count)}});
 		infoBuf += txt2;
 	}
-	txt2 = std::format(DRAW_DIALOGBOX_CHARACTER2, player().m_contribution);
+	txt2 = hb::client::tr("ui.character.contribution", {{"contribution", std::format("{}", player().m_contribution)}});
 	infoBuf += txt2;
 	// 7 px wider each side than the original box, same centre: a criminal's line needs the room
 	const int info_x1 = sX + 17;

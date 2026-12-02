@@ -16,6 +16,8 @@
 #include "entity_stream.h"
 #include "config_distribution.h"
 #include "net_constants.h"
+#include "notify_sender.h"
+#include "wire_text.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -142,6 +144,13 @@ bool SkillManager::train_skill_response(bool success, int client_h, int skill_nu
 		case sock::Event::SocketClosed:
 			m_game->delete_client(client_h, true, true);
 			break;
+		}
+		const auto* skill_config = m_game->m_skill_config_list[skill_num];
+		if ((ret >= 0 || ret == sock::Event::Block) && skill_config != nullptr)
+		{
+			const auto skill_name = hb::server::wire_text(skill_config->m_name).substr(0, hb::shared::limits::ItemNameLen - 1);
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.skill.learned",
+				{{"skill", skill_name}, {"level", static_cast<std::int64_t>(skill_level)}});
 		}
 		return true;
 	}

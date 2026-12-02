@@ -151,9 +151,9 @@ namespace hb::client
 			if (game->m_recent_short_cut == -1)
 			{
 				event_list_manager::get().add_event(hb::client::tr("notice.magic.hotkey_unassigned"), 10);
-				G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.equip_item_or_magic", {{"function_key", std::format("{}", index)}});// [F%d]
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
-				G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.cast_magic_first", {{"function_key", std::format("{}", index)}});// [Control]-[F%d]
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 			else
@@ -172,7 +172,11 @@ namespace hb::client
 					auto itemInfo2 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 					auto effect2 = itemInfo2.effect_text();
 					auto extra2 = itemInfo2.extra_text();
-					G_cTxt = std::format(MSG_SHORTCUT4, itemInfo2.name.c_str(), effect2.c_str(), extra2.c_str(), index);// (%s %s %s) [F%d]
+					G_cTxt = hb::client::tr("notice.hotkey.item_assigned",
+						{{"item_name", std::format("{}", itemInfo2.name.c_str())},
+						 {"item_effect", std::format("{}", effect2.c_str())},
+						 {"item_details", std::format("{}", extra2.c_str())},
+						 {"function_key", std::format("{}", index)}});// (%s %s %s) [F%d]
 					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				}
 				else if (game->m_short_cut[num] >= 100)
@@ -184,7 +188,9 @@ namespace hb::client
 						game->m_recent_short_cut = -1;
 						return;
 					}
-					G_cTxt = std::format(MSG_SHORTCUT5, magic->m_name, index);// %s) [F%d])
+					G_cTxt = hb::client::tr("notice.hotkey.magic_assigned",
+						{{"spell_name", std::format("{}", magic->m_name)},
+						 {"function_key", std::format("{}", index)}});// %s) [F%d])
 					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				}
 			}
@@ -194,9 +200,9 @@ namespace hb::client
 			if (game->m_short_cut[num] == -1)
 			{
 				event_list_manager::get().add_event(hb::client::tr("notice.magic.hotkey_unassigned"), 10);
-				G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.equip_item_or_magic", {{"function_key", std::format("{}", index)}});// [F%d]
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
-				G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.cast_magic_first", {{"function_key", std::format("{}", index)}});// [Control]-[F%d]
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 			else if (game->m_short_cut[num] < 100)

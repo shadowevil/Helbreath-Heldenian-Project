@@ -126,7 +126,7 @@ void DialogBox_Exchange::on_draw()
 		draw_items(sX, sY, mouse_x, mouse_y, 0, 8);
 
 		std::string exchangeBuf;
-		exchangeBuf = std::format(DRAW_DIALOGBOX_EXCHANGE33, m_slots[4].str2);
+		exchangeBuf = hb::client::tr("ui.exchange.wait_for_acceptance", {{"player_name", std::format("{}", m_slots[4].str2)}});
 		put_aligned_string(sX, sX + size_x, sY + 215, exchangeBuf.c_str(), hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.agreement.line_1"), hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.agreement.line_2"), hb::client::dialog_text::role::label);
@@ -201,7 +201,7 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 				txt2 = hb::client::format_comma_number(m_slots[item_index].v3);
 			}
 			else {
-				txt2 = std::format(DRAW_DIALOGBOX_EXCHANGE2, m_slots[item_index].v3);
+				txt2 = hb::client::tr("ui.exchange.item_quantity", {{"quantity", std::format("{}", m_slots[item_index].v3)}});
 			}
 			y = put_wrapped_string(row_x1, row_x2, y, txt2, hb::client::dialog_text::role::label);
 			lines++;
@@ -211,20 +211,22 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 			CItem* magin_cfg = hb::client::get_item_config(m_game, m_slots[item_index].item_id);
 			if (magin_cfg && magin_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::accessory && magin_cfg->get_item_type() == hb::shared::item::item_type::equipment) {
 				// Magic gems (Diamond/Emerald/Ruby/Sapphire Ware) � show completion %
-				txt = std::format(GET_ITEM_NAME2, (m_slots[item_index].v7 - 100));
+				txt = hb::client::tr("ui.exchange.item_completion", {{"percent", std::format("{}", (m_slots[item_index].v7 - 100))}});
 			}
 			else if (magin_cfg && magin_cfg->get_item_type() == hb::shared::item::item_type::material) {
-				txt = std::format(GET_ITEM_NAME1, (m_slots[item_index].v7 - 100));
+				txt = hb::client::tr("ui.exchange.item_purity", {{"percent", std::format("{}", (m_slots[item_index].v7 - 100))}});
 			}
 			else {
-				txt = std::format(GET_ITEM_NAME2, m_slots[item_index].v7);
+				txt = hb::client::tr("ui.exchange.item_completion", {{"percent", std::format("{}", m_slots[item_index].v7)}});
 			}
 			y = put_wrapped_string(row_x1, row_x2, y, txt, hb::client::dialog_text::role::label);
 			lines++;
 		}
 
 		if (lines < 3) {
-			txt = std::format(DRAW_DIALOGBOX_EXCHANGE3, m_slots[item_index].v5, m_slots[item_index].v6);
+			txt = hb::client::tr("ui.exchange.item_durability",
+				{{"current_durability", std::format("{}", m_slots[item_index].v5)},
+				 {"max_durability", std::format("{}", m_slots[item_index].v6)}});
 			y = put_wrapped_string(row_x1, row_x2, y, txt, hb::client::dialog_text::role::label);
 		}
 	}

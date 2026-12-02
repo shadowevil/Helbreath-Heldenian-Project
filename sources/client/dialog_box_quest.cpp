@@ -76,7 +76,7 @@ void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 	put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
 
 	temp = quest_giver();
-	txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
+	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", std::format("{}", temp)}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
 	temp = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type).substr(0, 20);
@@ -97,7 +97,7 @@ void DialogBox_Quest::draw_go_place(short sX, short sY, short size_x)
 		put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.quest.observation.complete"), hb::client::dialog_text::role::label);
 
 	temp = quest_giver();
-	txt = std::format(DRAW_DIALOGBOX_QUEST29, temp);
+	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", std::format("{}", temp)}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
 	put_aligned_string(sX, sX + size_x, sY + 50 + 60, hb::client::tr("ui.quest.observation.objective"), hb::client::dialog_text::role::label);

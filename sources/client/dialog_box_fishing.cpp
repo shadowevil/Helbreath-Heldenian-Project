@@ -47,7 +47,7 @@ void DialogBox_Fishing::on_draw()
 		txt = m_fish_name;
 		put_string(sX + 98, sY + 14, txt.c_str(), hb::client::dialog_text::role::value);
 
-		txt = std::format(DRAW_DIALOGBOX_FISHING1, m_fish_count);
+		txt = hb::client::tr("ui.fishing.value", {{"gold", std::format("{}", m_fish_count)}});
 		put_string(sX + 98, sY + 28, txt.c_str(), hb::client::dialog_text::role::value);
 
 		put_string(sX + 97, sY + 43, hb::client::tr("ui.fishing.probability"), hb::client::dialog_text::role::value);

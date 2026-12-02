@@ -383,7 +383,9 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 	temp = itemInfo2.name.c_str();
 	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
-	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
+	temp = hb::client::tr("ui.manufacture.skill_level",
+		{{"minimum_skill", std::format("{}", build_item_manager::get().get_display_list()[m_progress]->m_skill_limit)},
+		 {"maximum_skill", std::format("{}", build_item_manager::get().get_display_list()[m_progress]->m_max_skill)}});
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, hb::client::tr("ui.manufacture.ingredients_needed"), hb::client::dialog_text::role::label);
 
@@ -492,7 +494,9 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 	temp = itemInfo4.name.c_str();
 	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
-	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
+	temp = hb::client::tr("ui.manufacture.skill_level",
+		{{"minimum_skill", std::format("{}", build_item_manager::get().get_display_list()[m_progress]->m_skill_limit)},
+		 {"maximum_skill", std::format("{}", build_item_manager::get().get_display_list()[m_progress]->m_max_skill)}});
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, hb::client::tr("ui.manufacture.ingredients_needed"), hb::client::dialog_text::role::label);
 
@@ -603,11 +607,11 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 
 		std::string resultBuf;
 		if (m_done_item_type == hb::shared::item::item_type::material) {
-			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG32, m_result_value);
+			resultBuf = hb::client::tr("ui.manufacture.result.purity", {{"percent", std::format("{}", m_result_value)}});
 			put_string(sX + adj_x + 33 + 11, sY + adj_y + 215 - 45, resultBuf.c_str(), hb::client::dialog_text::role::label);
 		}
 		else {
-			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG33, m_result_value + 100);
+			resultBuf = hb::client::tr("ui.manufacture.result.completion", {{"percent", std::format("{}", m_result_value + 100)}});
 			put_string(sX + adj_x + 33, sY + adj_y + 215 - 45, resultBuf.c_str(), hb::client::dialog_text::role::label);
 		}
 	}

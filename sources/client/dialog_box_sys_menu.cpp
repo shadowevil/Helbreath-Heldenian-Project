@@ -278,7 +278,7 @@ void DialogBox_SysMenu::build_controls()
 		m_game->m_restart_count = 5;
 		m_game->m_restart_count_time = GameClock::get_time_ms();
 		disable_this_dialog();
-		add_event_list(std::format(DLGBOX_CLICK_SYSMENU1, m_game->m_restart_count).c_str(), 10);
+		add_event_list(hb::client::tr("ui.restart.countdown", {{"seconds", std::format("{}", m_game->m_restart_count)}}).c_str(), 10);
 	});
 
 #ifdef DEF_CLAUDE_TESTING

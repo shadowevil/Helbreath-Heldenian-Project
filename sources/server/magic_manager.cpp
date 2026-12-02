@@ -2823,10 +2823,11 @@ bool MagicManager::request_study_magic_handler(int client_h, const char* name, b
 			gold_count = m_game->m_item_manager->get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold);
 			if (static_cast<uint64_t>(cost) > gold_count)  magic = false;
 			// Bought spells are studied only in a wizard tower (a "wzdtwr" map, either town's), as in 2.20
-			// (m_bIsOnTower, d-074). The magician who sells them stands only there. A refusal gets MagicStudyFail.
+			// (m_bIsOnTower, d-074). The magician who sells them stands only there. A refusal sends a cached notice.
 			if (m_game->m_client_list[client_h]->m_is_inside_wizard_tower == false) magic = false;
 		}
 		if (m_game->m_client_list[client_h]->m_magic_mastery[ret] != 0) return false;
+		const auto spell_name = hb::server::wire_text(magic_name);
 
 		if ((req_int <= (m_game->m_client_list[client_h]->m_int + m_game->m_client_list[client_h]->m_angelic_int)) && (magic)) {
 
@@ -2842,7 +2843,7 @@ bool MagicManager::request_study_magic_handler(int client_h, const char* name, b
 				pkt.header.msg_id = MsgId::Notify;
 				pkt.header.msg_type = Notify::MagicStudySuccess;
 				pkt.magic_id = static_cast<uint8_t>(ret);
-				hb::server::wire_text(magic_name).copy(pkt.magic_name, sizeof(pkt.magic_name)); // a 30-character name fills the field, with no terminator
+				spell_name.copy(pkt.magic_name, sizeof(pkt.magic_name)); // a 30-character name fills the field, with no terminator
 				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 			}
 
@@ -2853,30 +2854,23 @@ bool MagicManager::request_study_magic_handler(int client_h, const char* name, b
 			case sock::Event::SocketClosed:
 				m_game->delete_client(client_h, true, true);
 				break;
+			}
+			if (ret >= 0 || ret == sock::Event::Block)
+			{
+				hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.learned", {{"spell", spell_name}});
 			}
 			return true;
 		}
-		else {
-			{
-
-				hb::net::PacketNotifyMagicStudyFail pkt{};
-				pkt.header.msg_id = MsgId::Notify;
-				pkt.header.msg_type = Notify::MagicStudyFail;
-				pkt.result = 1;
-				pkt.magic_id = static_cast<uint8_t>(ret);
-				hb::server::wire_text(magic_name).copy(pkt.magic_name, sizeof(pkt.magic_name)); // a 30-character name fills the field, with no terminator
-				pkt.cost = static_cast<int32_t>(cost);
-				pkt.req_int = static_cast<int32_t>(req_int);
-				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
-			switch (ret) {
-			case sock::Event::QueueFull:
-			case sock::Event::SocketError:
-			case sock::Event::CriticalError:
-			case sock::Event::SocketClosed:
-				m_game->delete_client(client_h, true, true);
-				break;
-			}
+		else if (cost > 0)
+		{
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.insufficient_gold_or_intelligence",
+				{{"spell", spell_name}});
+		}
+		else
+		{
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.failed", {{"spell", spell_name}});
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.magic_study.required_intelligence",
+				{{"intelligence", static_cast<std::int64_t>(req_int)}});
 		}
 	}
 	return false;

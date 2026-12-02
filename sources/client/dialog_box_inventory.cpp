@@ -334,7 +334,7 @@ bool DialogBox_Inventory::on_double_click()
 			if ((cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::Magic) && (cfg->m_item_effect_value1 == 1))
 			{
 				std::string G_cTxt;
-				G_cTxt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY3, itemInfo.name.c_str());
+				G_cTxt = hb::client::tr("ui.inventory.scroll.damage_cooldown", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 				add_event_list(G_cTxt.c_str(), 10);
 				return true;
 			}
@@ -377,7 +377,7 @@ bool DialogBox_Inventory::on_double_click()
 			m_game->on_game()->m_is_get_pointing_mode = true;
 			m_game->on_game()->m_point_command_type = item_id;
 			std::string txt;
-			txt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY7, itemInfo.name.c_str());
+			txt = hb::client::tr("ui.inventory.item.choose_position", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 			add_event_list(txt.c_str(), 10);
 		}
 	}
@@ -403,7 +403,7 @@ bool DialogBox_Inventory::on_double_click()
 			m_game->on_game()->m_is_get_pointing_mode = true;
 			m_game->on_game()->m_point_command_type = item_id;
 			std::string txt;
-			txt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY8, itemInfo.name.c_str());
+			txt = hb::client::tr("ui.inventory.item.choose_target", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 			add_event_list(txt.c_str(), 10);
 		}
 	}

@@ -55,9 +55,11 @@ void DialogBox_ItemDropAmount::on_draw()
 		auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
 		if (m_label.empty())
-			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT1, itemInfo.name.c_str());
+			txt = hb::client::tr("ui.item_drop.amount.drop_item", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 		else
-			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2, itemInfo.name.c_str(), m_label);
+			txt = hb::client::tr("ui.item_drop.amount.give_item",
+				{{"item_name", std::format("{}", itemInfo.name.c_str())},
+				 {"recipient_name", std::format("{}", m_label)}});
 
 		if (m_max_amount < 1000)
 			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
@@ -77,9 +79,11 @@ void DialogBox_ItemDropAmount::on_draw()
 		auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
 		if (m_label.empty())
-			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT1, itemInfo2.name.c_str());
+			txt = hb::client::tr("ui.item_drop.amount.drop_item", {{"item_name", std::format("{}", itemInfo2.name.c_str())}});
 		else
-			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2, itemInfo2.name.c_str(), m_label);
+			txt = hb::client::tr("ui.item_drop.amount.give_item",
+				{{"item_name", std::format("{}", itemInfo2.name.c_str())},
+				 {"recipient_name", std::format("{}", m_label)}});
 
 		if (m_max_amount < 1000)
 			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));

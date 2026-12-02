@@ -166,7 +166,7 @@ void DialogBox_CityHallMenu::DrawMode5_RewardGold(short sX, short sY, short size
 	std::string txt;
 
 	draw_line(sX, sY + 125, size_x, DRAW_DIALOGBOX_CITYHALL_MENU33, hb::client::dialog_text::role::label);
-	txt = std::format(DRAW_DIALOGBOX_CITYHALL_MENU34, player().m_reward_gold);
+	txt = hb::client::tr("ui.cityhall.reward.amount_line", {{"gold", std::format("{}", player().m_reward_gold)}});
 	put_aligned_string(sX, sX + size_x, sY + 140, txt, hb::client::dialog_text::role::label);
 	draw_line(sX, sY + 155, size_x, DRAW_DIALOGBOX_CITYHALL_MENU35, hb::client::dialog_text::role::label);
 
@@ -259,7 +259,9 @@ void DialogBox_CityHallMenu::DrawMode10_TeleportMenu(short sX, short sY, short s
 
 		for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 		{
-			teleportBuf = std::format(DRAW_DIALOGBOX_CITYHALL_MENU77, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name, teleport_manager::get().get_list()[i].cost);
+			teleportBuf = hb::client::tr("ui.cityhall.teleport.destination_quote",
+				{{"map_name", std::format("{}", hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name)},
+				 {"gold_cost", std::format("{}", teleport_manager::get().get_list()[i].cost)}});
 
 			if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
 				put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf, hb::client::dialog_text::role::button_hover);

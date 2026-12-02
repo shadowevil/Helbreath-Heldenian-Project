@@ -100,7 +100,7 @@ void DialogBox_Party::draw_pointing(short sX, short sY, short size_x)
 void DialogBox_Party::draw_join_requested(short sX, short sY, short size_x)
 {
 	std::string partyBuf;
-	partyBuf = std::format(DRAW_DIALOGBOX_PARTY26, m_leader_name);
+	partyBuf = hb::client::tr("ui.party.invitation.outgoing", {{"player_name", std::format("{}", m_leader_name)}});
 	put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
 	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.waiting_for_response.line_1"));
 	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.waiting_for_response.line_2"));

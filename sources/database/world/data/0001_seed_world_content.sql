@@ -2841,10 +2841,15 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.control_limit',
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.insufficient_intelligence', 'Insufficient Intelligence to cast this spell.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.summon_area_limit', 'The summoning fails - too many creatures in this area.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.summon_failed', 'The summoning fails.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.failed', 'Magic ({spell}): You failed learning!');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.insufficient_gold_or_intelligence', 'Magic ({spell}) :You failed learning magic! Insufficient Gold or Int .');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.learned', 'Magic({spell}): learned!');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.required_intelligence', 'INT must be more than {intelligence} to learn.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.quest.offer_unavailable', 'That quest is no longer on offer; ask the officer again.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.resurrection.offer_expired', 'The resurrection offer has expired.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.config_updated', 'Server config updated. Your character has been adjusted.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.rotating', '{text}');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.skill.learned', 'Skill({skill}): You have learned a new ability! The ability level is {level}%.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.destination_unavailable', 'That destination is not available.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.maximum_level', 'Your level is too high to enter this area. (Max level: {level})');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.minimum_level', 'You must be at least level {level} to enter this area.');

@@ -63,7 +63,10 @@ void DialogBox_Soldier::draw_overview(short sX, short sY)
 	if (teleport_manager::get().get_loc_x() != -1)
 	{
 		std::string locationBuf;
-		locationBuf = std::format(DRAW_DIALOGBOX_SOLDIER1, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_map_name()).name, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
+		locationBuf = hb::client::tr("ui.crusade.soldier.teleport_location",
+			{{"map_name", std::format("{}", hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_map_name()).name)},
+			 {"x", std::format("{}", teleport_manager::get().get_loc_x())},
+			 {"y", std::format("{}", teleport_manager::get().get_loc_y())}});
 		put_crusade_status(sX, sY, 40, locationBuf);
 	}
 	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.soldier.teleport.position_unset"));

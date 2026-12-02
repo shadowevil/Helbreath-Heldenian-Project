@@ -4,6 +4,7 @@
 #include "fixed_text.h"
 #include "item/item.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_constants.h"
 #include "owner_type.h"
 
@@ -147,7 +148,9 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 		if (data.count <= 1)
 			result.name = name;
 		else
-			result.name = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM1, data.count, name);
+			result.name = hb::client::tr("ui.item.stack_name",
+				{{"count", std::format("{}", data.count)},
+				 {"item_name", std::format("{}", name)}});
 	}
 
 	const auto effect = static_cast<hb::shared::item::AddEffectType>(cfg->m_item_effect_value1);
