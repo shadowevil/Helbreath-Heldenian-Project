@@ -10,8 +10,7 @@
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
 #include "input.h"
-#include "lan_eng.h"
-#include <format>
+#include "localization.h"
 #include "text_input_manager.h"
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
@@ -19,6 +18,7 @@
 #include "balance_constants.h"
 #include "ui_edges.h"
 #include <algorithm>
+#include <string>
 
 
 using namespace hb::shared::net;
@@ -43,12 +43,12 @@ void DialogBox_Bank::on_draw()
 	short sY = m_y;
 	short size_x = m_size_x - 5;
 
-	draw_tall_frame(tall_frame::rivet, sX, sY, 21, tall_panel::scrollbar);   // "Items In Storage"
+	draw_tall_frame(tall_frame::rivet, sX, sY, 21, tall_panel::scrollbar);
 
 	switch (m_mode) {
 	case mode::waiting:
-		put_string(sX + 30 + 15, sY + 70, DRAW_DIALOGBOX_BANK1, hb::client::dialog_text::role::value);
-		put_left_wrapped_string(sX + 30 + 15, sY + 85, DRAW_DIALOGBOX_BANK2, hb::client::dialog_text::role::value);
+		put_string(sX + 30 + 15, sY + 70, hb::client::tr("ui.bank.withdraw.pending"), hb::client::dialog_text::role::value);
+		put_left_wrapped_string(sX + 30 + 15, sY + 85, hb::client::tr("ui.bank.withdraw.wait"), hb::client::dialog_text::role::value);
 		break;
 
 	case mode::list:
@@ -91,9 +91,9 @@ void DialogBox_Bank::draw_item_list(short sX, short sY, short size_x)
 	draw_scrollbar(sX, sY, total_lines);
 
 	if (!flag) {
-		put_aligned_string(sX, sX + size_x, sY + 45, DRAW_DIALOGBOX_BANK3);
-		put_aligned_string(sX, sX + size_x, sY + 60, DRAW_DIALOGBOX_BANK4);
-		put_aligned_string(sX, sX + size_x, sY + 75, DRAW_DIALOGBOX_BANK5);
+		put_aligned_string(sX, sX + size_x, sY + 45, hb::client::tr("ui.bank.instructions.deposit"));
+		put_aligned_string(sX, sX + size_x, sY + 60, hb::client::tr("ui.bank.instructions.withdraw"));
+		put_aligned_string(sX, sX + size_x, sY + 75, hb::client::tr("ui.bank.instructions.withdraw_list"));
 	}
 }
 
@@ -134,8 +134,8 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 	const hb::shared::item::item_numbers numbers = cfg->numbers(item->m_instance.made_plus());
 	if (numbers.level != 0) {
 		loc += 15;
-		auto buf = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, numbers.level);
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, buf.c_str(), hb::client::dialog_text::role::disabled);
+		const auto level_label = hb::client::tr("ui.item.requirements.level", {{"level", std::to_string(numbers.level)}});
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, level_label, hb::client::dialog_text::role::disabled);
 	}
 
 	// Weight for equipment (use cfg base weight, apply light attribute from item)
@@ -147,8 +147,9 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 		loc += 15;
 		int _wWeight = 0;
 		if (eff_weight % wups) _wWeight = 1;
-		auto strReq = std::format(DRAW_DIALOGBOX_SHOP15, eff_weight / wups + _wWeight);
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, strReq.c_str(), hb::client::dialog_text::role::disabled);
+		const auto strength_label = hb::client::tr("ui.item.requirements.strength",
+			{{"strength", std::to_string(eff_weight / wups + _wWeight)}});
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, strength_label, hb::client::dialog_text::role::disabled);
 	}
 
 	auto bank_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
@@ -218,7 +219,7 @@ bool DialogBox_Bank::on_click()
 				int itemIndex = m_scroll_offset + i;
 				if ((itemIndex < hb::shared::limits::MaxBankItems) && (player().m_bank_list[itemIndex] != 0)) {
 					if (inventory_manager::get().get_total_item_count() >= 50) {
-						add_event_list(DLGBOX_CLICK_BANK1, 10);
+						add_event_list(hb::client::tr("ui.bank.withdraw.bag_full"), 10);
 						return true;
 					}
 					{
@@ -269,24 +270,24 @@ bool DialogBox_Bank::on_item_drop()
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcActionQuery) &&
 		(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::give_to_player ||
 		 m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::sell_to_shop))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropConfirm))
 	{
-		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		add_event_list(hb::client::tr("ui.item.transaction_pending"), 10);
 		return false;
 	}
 
@@ -308,7 +309,7 @@ bool DialogBox_Bank::on_item_drop()
 	{
 		if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items)
 		{
-			add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
+			add_event_list(hb::client::tr("ui.bank.deposit.storage_full"), 10);
 		}
 		else
 		{

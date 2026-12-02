@@ -807,3 +807,5 @@ NPC dialogue now uses keys selected by the server and resolved from the client's
 Windows and Linux builds now check the localization catalogs and statically recognizable key references.
 
 The Help index now uses the client localization catalog for every topic label.
+
+Bank instructions and shared dialog titles now use the client localization catalog. Builds also catch new direct text literals at the registered player-facing output sites.

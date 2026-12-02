@@ -229,3 +229,26 @@
 {"key": "ui.loading.error.game_art", "enUS": "Unable to load game art: {detail}"}
 {"key": "ui.loading.error.interface", "enUS": "Unable to load the interface kits ({files})"}
 {"key": "ui.loading.error.world_art", "enUS": "Unable to load the world art ({files})"}
+{"key": "ui.bank.withdraw.pending", "enUS": "Taking back items."}
+{"key": "ui.bank.withdraw.wait", "enUS": "Please wait until process is finished."}
+{"key": "ui.bank.instructions.deposit", "enUS": "Either drag an item to restore from bag"}
+{"key": "ui.bank.instructions.withdraw", "enUS": "or click an item to take out on the list."}
+{"key": "ui.bank.instructions.withdraw_list", "enUS": "item to take out on the list."}
+{"key": "ui.bank.withdraw.bag_full", "enUS": "You cannot withdraw the item because your bag is full."}
+{"key": "ui.item.transaction_pending", "enUS": "Item transaction not finished."}
+{"key": "ui.bank.deposit.storage_full", "enUS": "There is no empty space left in warehouse."}
+{"key": "ui.item.requirements.level", "enUS": "Level: {level}"}
+{"key": "ui.item.requirements.strength", "enUS": "Available for above Str {strength}"}
+{"key": "ui.shop.title", "enUS": "Item for Sale"}
+{"key": "ui.repair.title", "enUS": "Repair Item"}
+{"key": "ui.bank.title", "enUS": "Items In Storage"}
+{"key": "ui.skills.title", "enUS": "Skills"}
+{"key": "ui.quest.title", "enUS": "Quest"}
+{"key": "ui.party.title", "enUS": "Party Menu"}
+{"key": "ui.cityhall.title", "enUS": "Cityhall Menu"}
+{"key": "ui.guild.title", "enUS": "Guild Menu"}
+{"key": "ui.level_up.title", "enUS": "Level up Setting"}
+{"key": "ui.item_upgrade.title", "enUS": "Item Upgrade"}
+{"key": "ui.crusade.commander.title", "enUS": "Commander Menu"}
+{"key": "ui.crusade.constructor.title", "enUS": "Constructor Menu"}
+{"key": "ui.crusade.soldier.title", "enUS": "Soldier Menu"}

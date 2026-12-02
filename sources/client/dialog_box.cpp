@@ -13,6 +13,7 @@
 #include "ui_edges.h"
 #include "renderer.h"
 #include "log.h"
+#include "localization.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -376,24 +377,24 @@ namespace hb::client::dialog_frame
 	struct tall_title
 	{
 		int text_frame;
-		std::string_view text;
+		std::string_view key;
 		int y;   // from the baked strip's cap rows, placed as the system menu title (HH-0065)
 	};
 	constexpr tall_title tall_titles[] = {
-		{11, "Item for Sale", 21},
-		{10, "Repair Item", 22},
-		{21, "Items In Storage", 22},
-		{1, "Skills", 20},
-		{4, "Quest", 20},
-		{3, "Party Menu", 20},
-		{18, "Cityhall Menu", 21},
-		{19, "Guild Menu", 21},
-		{2, "Level up Setting", 19},
-		{5, "Item Upgrade", 19},
+		{11, "ui.shop.title", 21},
+		{10, "ui.repair.title", 22},
+		{21, "ui.bank.title", 22},
+		{1, "ui.skills.title", 20},
+		{4, "ui.quest.title", 20},
+		{3, "ui.party.title", 20},
+		{18, "ui.cityhall.title", 21},
+		{19, "ui.guild.title", 21},
+		{2, "ui.level_up.title", 19},
+		{5, "ui.item_upgrade.title", 19},
 		// The crusade map dialogs' strips (draw_crusade_frame)
-		{15, "Commander Menu", 20},
-		{16, "Constructor Menu", 20},
-		{17, "Soldier Menu", 20},
+		{15, "ui.crusade.commander.title", 20},
+		{16, "ui.crusade.constructor.title", 20},
+		{17, "ui.crusade.soldier.title", 20},
 	};
 
 	const tall_title* find_title(int text_frame)
@@ -412,7 +413,7 @@ void IDialogBox::draw_tall_frame(tall_frame::type style, int x, int y, int title
 		style == tall_frame::rivet ? kit_frame_style(kit_frame::rivet_box) : stone);
 	// A title_frame missing from tall_titles draws no kit title: add new callers' titles to the table
 	if (const tall_title* title = find_title(title_frame))
-		dialog.title(title->text, title->y, kit_layout::title_fill, "divider_wave", 14);
+		dialog.title(hb::client::tr(title->key), title->y, kit_layout::title_fill, "divider_wave", 14);
 	const hb::client::kit_rect& content = panel == tall_panel::scrollbar ? kit_layout::tall_scroll_panel : kit_layout::tall_panel;
 	dialog.inset(content);
 	clip_content(x, y, content);
@@ -431,7 +432,7 @@ void IDialogBox::draw_crusade_frame(int title_frame, int x, int y, bool transpar
 	const hb::client::kit_dialog dialog(m_game->get_panel_kit(), crusade_size, hb::client::kit_point{x, y},
 		hb::client::dialog_alpha(transparent), kit_frame_style(kit_frame::gold_box));
 	if (const tall_title* title = find_title(title_frame))
-		dialog.title(title->text, title->y, kit_layout::title_fill, "divider_wave", 14);
+		dialog.title(hb::client::tr(title->key), title->y, kit_layout::title_fill, "divider_wave", 14);
 	dialog.inset(kit_layout::crusade_status);
 	clip_frame(x, y, crusade_size);
 }
