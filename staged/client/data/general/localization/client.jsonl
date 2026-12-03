@@ -1306,3 +1306,14 @@
 {"key": "ui.item.tooltip.craft_quality_percent", "enUS": "{percent}%"}
 {"key": "ui.item.tooltip.purity", "enUS": "Purity: "}
 {"key": "ui.item.tooltip.completion", "enUS": "Completion: "}
+{"key": "notice.config.reload_started", "enUS": "Administration kicked off a config reload, some lag may occur."}
+{"key": "notice.apocalypse.portal_opened", "enUS": "The portal to the Apocalypse is opened."}
+{"key": "notice.apocalypse.portal_closed", "enUS": "The portal to the Apocalypse is closed."}
+{"key": "notice.apocalypse.forced_recall", "enUS": "You are recalled by force, because the Apocalypse is started."}
+{"key": "notice.heldenian.teleport_available", "enUS": "Teleport to Heldenian field is available from now. Magic casting is forbidden until real battle."}
+{"key": "notice.heldenian.ended", "enUS": "Heldenian holy war has been closed."}
+{"key": "notice.heldenian.battle_started", "enUS": "Heldenian real battle has been started form now on."}
+{"key": "notice.heldenian.forced_recall", "enUS": "Characters will be recalled by force as Heldenian begins."}
+{"key": "notice.shop.empty", "enUS": "This shop has no items available."}
+{"key": "notice.teleport.debug_destination_list", "enUS": "Teleport ???"}
+{"key": "notice.teleport.debug_charge_result", "enUS": "charged teleport ?"}

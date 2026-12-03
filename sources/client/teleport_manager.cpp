@@ -162,7 +162,7 @@ void teleport_manager::handle_teleport_list(char* data, uint32_t msg_size)
 {
 	int i;
 #ifdef _DEBUG
-	event_list_manager::get().add_event("Teleport ???", 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.teleport.debug_destination_list"), 10);
 #endif
 	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(data, msg_size);
 	if (!header) return;
@@ -191,7 +191,7 @@ void teleport_manager::handle_charged_teleport(char* data, uint32_t msg_size)
 	reject_reason = pkt->reason;
 
 #ifdef _DEBUG
-	event_list_manager::get().add_event("charged teleport ?", 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.teleport.debug_charge_result"), 10);
 #endif
 
 	switch (reject_reason) {

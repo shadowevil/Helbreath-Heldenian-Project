@@ -849,3 +849,5 @@ Localized item affix names, tooltip effects, and Tester previews. Initial forced
 Localized Item Creator controls and gem, mana-save, purity, and completion tooltip text.
 
 Stored only unique names for item, NPC, magic, and skill localization references. The server and offline tools reconstruct the canonical catalog keys when they read them.
+
+Localized client captions for config reload, Apocalypse, Heldenian, empty shops, and developer teleport diagnostics.

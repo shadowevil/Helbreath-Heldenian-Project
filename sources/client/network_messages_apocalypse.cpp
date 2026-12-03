@@ -4,6 +4,7 @@
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <string_view>
 #include <cstdio>
 #include <format>
@@ -14,12 +15,12 @@ namespace NetworkMessageHandlers {
 
 void HandleApocGateStart(CGame* game, char* data, uint32_t msg_size)
 {
-	hb::client::set_top_msg(game, "The portal to the Apocalypse is opened.", 10);
+	hb::client::set_top_msg(game, hb::client::tr("notice.apocalypse.portal_opened"), 10);
 }
 
 void HandleApocGateEnd(CGame* game, char* data, uint32_t msg_size)
 {
-	hb::client::set_top_msg(game, "The portal to the Apocalypse is closed.", 10);
+	hb::client::set_top_msg(game, hb::client::tr("notice.apocalypse.portal_closed"), 10);
 }
 
 void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size)
@@ -33,7 +34,7 @@ void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size)
 
 void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size)
 {
-	event_list_manager::get().add_event("You are recalled by force, because the Apocalypse is started.", 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.apocalypse.forced_recall"), 10);
 }
 
 void HandleAbaddonKilled(CGame* game, char* data, uint32_t msg_size)

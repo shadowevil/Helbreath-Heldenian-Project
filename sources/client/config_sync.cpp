@@ -12,6 +12,7 @@
 #include "game_timer.h"
 #include "local_cache_manager.h"
 #include "log.h"
+#include "localization.h"
 #include "net_constants.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
@@ -396,7 +397,7 @@ namespace hb::client
 			game->m_config_progress.of(ConfigCacheType::Localization) = {};
 		}
 
-		hb::client::set_top_msg(game, "Administration kicked off a config reload, some lag may occur.", 5);
+		hb::client::set_top_msg(game, hb::client::tr("notice.config.reload_started"), 5);
 	}
 
 	void config_page_handler(CGame* game, ConfigCacheType type, char* data, uint32_t msg_size)
