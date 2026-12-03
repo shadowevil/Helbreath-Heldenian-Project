@@ -212,8 +212,8 @@ namespace hb::client::effect_draw
 		d.sprites[effect_sprite::star_twinkle]->draw(d.effect.m_move_x, d.effect.m_move_y, d.effect.m_frame, DrawParams::additive_no_color_key());
 	}
 
-	/// <summary>A falling meteor, from the sheet of the Meteor Strike spell or of the Crusade.</summary>
-	static void draw_meteor(const drawn_effect& d, effect_sprite::id rock, effect_sprite::id flame)
+	/// <summary>A falling meteor, shared by the Meteor Strike spell and the Crusade.</summary>
+	static void draw_meteor(const drawn_effect& d)
 	{
 		char temp_frame = d.effect.m_frame;
 		if (temp_frame > 4)
@@ -222,27 +222,27 @@ namespace hb::client::effect_draw
 		}
 		if (temp_frame >= 0)
 		{
-			d.sprites[rock]->draw(move_x(d), move_y(d), temp_frame);
-			d.sprites[flame]->draw(move_x(d), move_y(d), temp_frame, DrawParams::additive(0.5f));
+			d.sprites[effect_sprite::meteor_rock]->draw(move_x(d), move_y(d), temp_frame);
+			d.sprites[effect_sprite::meteor_flame]->draw(move_x(d), move_y(d), temp_frame, DrawParams::additive(0.5f));
 		}
 	}
 
-	static void draw_meteor_impact(const drawn_effect& d, effect_sprite::id smoke)
+	static void draw_meteor_impact(const drawn_effect& d)
 	{
 		char temp_frame = d.effect.m_frame;
 		if (temp_frame > 0)
 		{
 			temp_frame = temp_frame - 1;
 			// The original draws the trail with PutRevTransSprite, which subtracts the smoke from the ground: dark smoke
-			d.sprites[smoke]->draw(move_x(d), move_y(d), temp_frame, DrawParams::subtract());
+			d.sprites[effect_sprite::smoke]->draw(move_x(d), move_y(d), temp_frame, DrawParams::subtract());
 		}
 	}
 
-	/// <summary>Rising smoke, subtracted from the ground like the meteor trail (PutRevTransSprite in the original): the
-	/// Crusade's burning structures draw crusade/meteor_strike, building chimneys shared/smoke.</summary>
-	static void draw_crusade_casting(const drawn_effect& d, effect_sprite::id smoke)
+	/// <summary>Rising smoke, subtracted from the ground like the meteor trail (PutRevTransSprite in the original), for the
+	/// Crusade's burning structures and building chimneys.</summary>
+	static void draw_crusade_casting(const drawn_effect& d)
 	{
-		d.sprites[smoke]->draw(move_x(d), move_y(d), d.effect.m_frame / 6, DrawParams::subtract());
+		d.sprites[effect_sprite::smoke]->draw(move_x(d), move_y(d), d.effect.m_frame / 6, DrawParams::subtract());
 	}
 
 	static void draw_crusade_explosion(const drawn_effect& d)
@@ -438,17 +438,13 @@ namespace hb::client::effect_draw
 		case EffectType::UNUSED_55: draw_in_view(d); break;
 		case EffectType::MASS_CHILL_WIND: draw_moving(d, effect_sprite::mass_chill_wind, d.effect.m_frame, DrawParams::additive_no_color_key(0.5f)); break; // Mass-Chill-Wind
 		case EffectType::BUFF_EFFECT_LIGHT: break; // absent (220 et 351)
-		case EffectType::METEOR_FLYING: draw_meteor(d, effect_sprite::meteor_rock, effect_sprite::meteor_flame); break;
-		case EffectType::METEOR_STRIKE_DESCENDING: draw_meteor(d, effect_sprite::spell_meteor_rock, effect_sprite::spell_meteor_flame); break; // MS
+		case EffectType::METEOR_FLYING:
+		case EffectType::METEOR_STRIKE_DESCENDING: draw_meteor(d); break; // MS
 		case EffectType::FIRE_AURA_GROUND: draw_moving(d, effect_sprite::meteor_ground_fire, d.effect.m_frame, DrawParams::additive_no_color_key()); break; // Fire aura on ground (crueffect1, 1)
-		case EffectType::METEOR_STRIKE_GROUND_FIRE: draw_moving(d, effect_sprite::spell_meteor_ground_fire, d.effect.m_frame, DrawParams::additive_no_color_key()); break;
-		case EffectType::METEOR_IMPACT: draw_meteor_impact(d, effect_sprite::meteor_smoke); break; // MS strike
-		case EffectType::METEOR_STRIKE_SMOKE: draw_meteor_impact(d, effect_sprite::spell_meteor_smoke); break;
+		case EffectType::METEOR_IMPACT: draw_meteor_impact(d); break; // MS strike
 		case EffectType::FIRE_EXPLOSION_CRUSADE: draw_moving(d, effect_sprite::meteor_explosion, d.effect.m_frame, DrawParams::additive_no_color_key()); break; // Fire explosion (crueffect1, 2)
-		case EffectType::METEOR_STRIKE_EXPLOSION: draw_moving(d, effect_sprite::spell_meteor_explosion, d.effect.m_frame, DrawParams::additive_no_color_key()); break;
 		case EffectType::WHITE_HALO: draw_moving(d, effect_sprite::war_unit_halo, d.effect.m_frame, DrawParams::additive_no_color_key()); break; // Whitish halo effect
-		case EffectType::MS_CRUSADE_CASTING: draw_crusade_casting(d, effect_sprite::meteor_smoke); break; // MS from crusade striking
-		case EffectType::CHIMNEY_SMOKE: draw_crusade_casting(d, effect_sprite::chimney_smoke); break;
+		case EffectType::MS_CRUSADE_CASTING: draw_crusade_casting(d); break; // MS from crusade striking
 		case EffectType::MS_CRUSADE_EXPLOSION: draw_crusade_explosion(d); break; // MS explodes on the ground
 		case EffectType::MS_FIRE_SMOKE: draw_fire_smoke(d); break; // MS fire with smoke
 		case EffectType::WORM_BITE: draw_worm_bite(d); break; // worm-bite

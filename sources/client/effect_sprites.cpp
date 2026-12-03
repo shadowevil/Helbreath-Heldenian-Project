@@ -29,8 +29,8 @@ struct sheet_set
 };
 
 /// <summary>The sheet and set of every id, in id order. Where effects.json holds the same picture in several sheets
-/// (heal and great_heal; the spell and Crusade meteor strikes) the id names the sheet of the effect that draws it:
-/// spells draw spells/ sheets, the Crusade draws crusade/ (HH-0631).</summary>
+/// (heal and great_heal) the id names the sheet of the effect that draws it. The Meteor Strike spell and the Crusade
+/// meteor share spells/meteor_strike, and every smoke is shared/smoke (HH-0631).</summary>
 static constexpr std::array<sheet_set, count> sources{ {
 	{ ground_light, "shared/ground_light", "light" },
 	{ gold_drop, "world/gold_drop", "coins" },
@@ -136,12 +136,6 @@ static constexpr std::array<sheet_set, count> sources{ {
 	{ mass_illusion_circle, "spells/mass_illusion", "circle" },
 	{ mass_illusion_movement_runes, "spells/mass_illusion_movement", "runes" },
 	{ mass_illusion_movement_circle, "spells/mass_illusion_movement", "circle" },
-	{ spell_meteor_flame, "spells/meteor_strike", "flame" },
-	{ spell_meteor_rock, "spells/meteor_strike", "rock" },
-	{ spell_meteor_smoke, "spells/meteor_strike", "smoke" },
-	{ spell_meteor_ground_fire, "spells/meteor_strike", "ground_fire" },
-	{ spell_meteor_explosion, "spells/meteor_strike", "explosion" },
-	{ chimney_smoke, "shared/smoke", "smoke" },
 
 	{ storm_blade, "combat/storm_blade", "blade" },
 	{ mage_hero_set, "combat/mage_hero_set", "burst" },
@@ -163,11 +157,11 @@ static constexpr std::array<sheet_set, count> sources{ {
 	{ status_away, "status/away", "zzz" },
 	{ status_game_master, "status/game_master", "tag" },
 
-	{ meteor_flame, "crusade/meteor_strike", "flame" },
-	{ meteor_rock, "crusade/meteor_strike", "rock" },
-	{ meteor_smoke, "crusade/meteor_strike", "smoke" },
-	{ meteor_ground_fire, "crusade/meteor_strike", "ground_fire" },
-	{ meteor_explosion, "crusade/meteor_strike", "explosion" },
+	{ meteor_flame, "spells/meteor_strike", "flame" },
+	{ meteor_rock, "spells/meteor_strike", "rock" },
+	{ smoke, "shared/smoke", "smoke" },
+	{ meteor_ground_fire, "spells/meteor_strike", "ground_fire" },
+	{ meteor_explosion, "spells/meteor_strike", "explosion" },
 	{ meteor_structure_explosion, "crusade/meteor_strike", "structure_explosion" },
 	{ war_unit_halo, "crusade/war_unit_halo", "halo" },
 	{ foe_circle, "crusade/foe_circle", "circle" },
