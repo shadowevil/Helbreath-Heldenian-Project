@@ -74,9 +74,8 @@ void DialogBox_Party::draw_main_menu(short sX, short sY, short size_x)
 
 void DialogBox_Party::draw_invited(short sX, short sY, short size_x)
 {
-	std::string partyBuf;
-	partyBuf = std::format(DRAW_DIALOGBOX_PARTY16, m_leader_name);
-	put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
+	put_aligned_string(sX, sX + size_x, sY + 95,
+		hb::client::tr("ui.party.invitation.incoming", {{"player_name", m_leader_name}}));
 	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.invite_benefits.line_1"));
 	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.invite_benefits.line_2"));
 	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.invite_benefits.line_3"));

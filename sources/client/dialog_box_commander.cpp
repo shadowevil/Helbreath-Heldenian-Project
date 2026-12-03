@@ -221,7 +221,7 @@ void DialogBox_Commander::draw_summon_hover_elvine(short sX, short sY)
 {
 	if (mouse_in(btn_unit_1))
 	{
-		draw_unit_hover(sX + 20, sY + 220, 14, 3000, hb::client::tr("ui.crusade.commander.unit.gods_hand_knight_cavalry"));
+		draw_unit_hover(sX + 20, sY + 220, 14, 3000, hb::client::server_text::text("crusade.unit.gods_hand_knight_cavalry"));
 	}
 	else if (mouse_in(btn_unit_2))
 	{

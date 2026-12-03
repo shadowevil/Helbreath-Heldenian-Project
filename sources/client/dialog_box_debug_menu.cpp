@@ -259,7 +259,11 @@ void DialogBox_DebugMenu::sync_animation()
 		std::vector<uint16_t> ids;
 		for (const auto& entry : found)
 			ids.push_back(entry.first);
-		if (ids != m_tune_ids)
+		const auto& options = m_tune_entity->options();
+		const bool labels_match = options.size() == found.size() + 1
+			&& std::equal(found.begin(), found.end(), options.begin() + 1,
+				[](const auto& entry, const auto& label) { return entry.second == label; });
+		if (ids != m_tune_ids || !labels_match)
 		{
 			std::vector<std::string> labels{hb::client::tr("ui.debug_menu.animation.no_entity")};
 			for (auto& entry : found)

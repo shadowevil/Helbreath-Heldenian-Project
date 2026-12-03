@@ -816,6 +816,7 @@
 {"key": "ui.manufacture.result.completion", "enUS": "The completion of product is {percent}%."}
 {"key": "ui.manufacture.result.purity", "enUS": "The purity of product is {percent}%."}
 {"key": "ui.manufacture.skill_level", "enUS": "Skill level: {minimum_skill}/{maximum_skill}"}
+{"key": "ui.party.invitation.incoming", "enUS": "{player_name} offered you to"}
 {"key": "ui.party.invitation.outgoing", "enUS": "You asked {player_name} to"}
 {"key": "ui.quest.quest_giver", "enUS": "Client: {quest_giver}"}
 {"key": "ui.restart.countdown", "enUS": "Restarting game....{seconds}"}
@@ -1252,7 +1253,6 @@
 {"key": "ui.citizenship.aresden_criminal", "enUS": "Aresden Criminal"}
 {"key": "ui.citizenship.criminal", "enUS": "Criminal"}
 {"key": "ui.citizenship.elvine_criminal", "enUS": "Elvine Criminal"}
-{"key": "ui.crusade.commander.unit.gods_hand_knight_cavalry", "enUS": "God's Hand Knight Cavalry"}
 {"key": "ui.nameplate.berserked", "enUS": "{name} Berserked"}
 {"key": "ui.nameplate.crop.barley", "enUS": "Barley"}
 {"key": "ui.nameplate.crop.blue_grape", "enUS": "Blue Grape"}
@@ -1341,6 +1341,7 @@
 {"key": "ui.item.tooltip.purity", "enUS": "Purity: "}
 {"key": "ui.item.tooltip.completion", "enUS": "Completion: "}
 {"key": "notice.config.reload_started", "enUS": "Administration kicked off a config reload, some lag may occur."}
+{"key": "notice.config.updated", "enUS": "Server configuration has been updated."}
 {"key": "notice.apocalypse.portal_opened", "enUS": "The portal to the Apocalypse is opened."}
 {"key": "notice.apocalypse.portal_closed", "enUS": "The portal to the Apocalypse is closed."}
 {"key": "notice.apocalypse.forced_recall", "enUS": "You are recalled by force, because the Apocalypse is started."}

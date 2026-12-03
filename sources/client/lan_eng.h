@@ -795,7 +795,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	DRAW_DIALOGBOX_PARTY14	"withdraw from the party or"
 #define	DRAW_DIALOGBOX_PARTY15	"see the list of party members."
 
-#define	DRAW_DIALOGBOX_PARTY16	"{} offered you to"
 #define	DRAW_DIALOGBOX_PARTY17	"join the party. You can"
 #define	DRAW_DIALOGBOX_PARTY18	"share the experience by"
 #define	DRAW_DIALOGBOX_PARTY19	"the ratio of level if"

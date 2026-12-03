@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T05:31:13Z",
+  "updated": "2026-12-03T05:39:02Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -39,7 +39,8 @@
       "16b7fb65",
       "fa70f3bc",
       "c0dd52e8",
-      "2d5d29cd"
+      "2d5d29cd",
+      "ba939c71"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -281,6 +282,11 @@
       "author": "pm",
       "at": "2026-12-03T05:31:12Z",
       "body": "Live verified the Xelima Blade cue and duration (60 seconds measured), subsequent 20-minute expiry message, login News shortcut and opaque F1 news, and the four slate slots 12-15 through normal casting and a server craft-failure response. Both developer screens rendered via temporary gated MCP after catalog load. Windows paired build and independent review passed. Developer protocol 16 pair redeployed and 6801 canonical world rows verified. Ability equip Status 2 and readiness remain active; mixed builds on protocol 16 should use matching artifacts to preserve ability caption behavior."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T05:39:00Z",
+      "body": "Paired Debug build and independent review passed. Verified Elvine cavalry and ordinary knight captions and costs, NPC label refresh for the same object across a real scratch reload, normal two-player party offer/join/list/withdraw, whisper success/off/unavailable/disconnect and literal braces, and real server configuration banner. Clean protocol-16 pair deployed and all 6802 canonical world rows verified. Existing NPC identity and using the Animation selector by object ID were preserved."
     }
   ],
   "goals": [
@@ -432,9 +438,9 @@
         {
           "id": "S18",
           "title": "sources/client/dialog_box_commander.cpp - Resolve the eight remaining unit tooltip names through server NPC keys",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T04:50:27Z",
-          "done": null
+          "done": "2026-12-03T05:39:00Z"
         },
         {
           "id": "S19",
@@ -523,9 +529,9 @@
         {
           "id": "S31",
           "title": "sources/client/dialog_box_party.cpp - Key party controls and route authoritative party outcome through server notice",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:39:01Z",
+          "done": "2026-12-03T05:39:01Z"
         },
         {
           "id": "S32",
@@ -607,16 +613,16 @@
         {
           "id": "S43",
           "title": "sources/client/network_messages_party.cpp - Move party join and withdraw wording to server notice with opaque member names",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:39:01Z",
+          "done": "2026-12-03T05:39:01Z"
         },
         {
           "id": "S44",
           "title": "sources/client/network_messages_player.cpp - Move connectivity/whisper results to keyed notices and preserve player name as a value",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:39:01Z",
+          "done": "2026-12-03T05:39:01Z"
         },
         {
           "id": "S45",
@@ -712,23 +718,23 @@
         {
           "id": "S58",
           "title": "sources/server/party_manager.cpp - Key join/withdraw and outcome text, preserving party membership packet and player names",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:39:01Z",
+          "done": "2026-12-03T05:39:01Z"
         },
         {
           "id": "S59",
           "title": "sources/server/game_cmd_whisper.cpp - Key whisper on/off and unavailable-player notices, leaving entered player names opaque",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:39:02Z",
+          "done": "2026-12-03T05:39:02Z"
         },
         {
           "id": "S60",
           "title": "sources/server/player_session.cpp - Key remote logout whisper-off outcome through same handler and preserve disconnect timing",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:39:02Z",
+          "done": "2026-12-03T05:39:02Z"
         },
         {
           "id": "S61",
@@ -1216,9 +1222,9 @@
         {
           "id": "S130",
           "title": "sources/client/dialog_box_debug_menu.cpp - Use authoritative NPC name keys for the debug inspector",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:48:12Z",
-          "done": null
+          "done": "2026-12-03T05:39:02Z"
         },
         {
           "id": "S131",
