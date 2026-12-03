@@ -1,7 +1,7 @@
 {
   "id": "HH-0515",
   "summary": "The come command on an offline player reports success and does nothing",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:26:44Z",
-  "updated": "2026-12-03T18:44:50Z",
+  "updated": "2026-12-03T18:48:16Z",
   "links": {
     "commits": [],
     "files": [],
@@ -37,15 +37,15 @@
         {
           "id": "S1",
           "title": "Implement checked offline position update",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T18:44:50Z",
-          "done": null
+          "done": "2026-12-03T18:48:16Z"
         },
         {
           "id": "S2",
           "title": "Review and compile on Windows and Linux",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T18:48:16Z",
           "done": null
         },
         {
