@@ -490,15 +490,15 @@ void Screen_OnGame::on_update()
 
     m_game->m_Camera.update(m_time);
 
-    // Glare color shift — triangle wave: 0..200..0 over 4 seconds.
-    // Used as a channel reduction for non-primary colors in additive glare rendering.
-    // Range 0-200 matches original DDraw proportion (0-25 on 5-bit channels ≈ 81%).
+    // Glare colour offset, a triangle wave 0..25..0 over 4 seconds in the original's 5-bit colour steps
+    // (m_iDrawFlag), passed to the additive-offset blend as is.
     {
+        constexpr uint32_t glare_peak = 25;
         uint32_t phase = GameClock::get_time_ms() % 4000;
         if (phase < 2000)
-            m_draw_flag = (phase * 200) / 2000;
+            m_draw_flag = (phase * glare_peak) / 2000;
         else
-            m_draw_flag = 200 - ((phase - 2000) * 200) / 2000;
+            m_draw_flag = glare_peak - ((phase - 2000) * glare_peak) / 2000;
     }
 }
 
@@ -650,22 +650,22 @@ void Screen_OnGame::on_render()
     m_floating_text.queue_visible(-100, 0, LOGICAL_WIDTH(), LOGICAL_HEIGHT(), m_world_overlay);
 
     if (m_game->m_map_index == 26) {
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1296 - m_game->m_Camera.get_x(), 1283 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1520 - m_game->m_Camera.get_x(), 1123 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1488 - m_game->m_Camera.get_x(), 3971 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_smoking_flame]->draw(2574 - m_game->m_Camera.get_x(), 3677 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_smoking_flame]->draw(3018 - m_game->m_Camera.get_x(), 3973 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1296 - m_game->m_Camera.get_x(), 1283 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1520 - m_game->m_Camera.get_x(), 1123 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1488 - m_game->m_Camera.get_x(), 3971 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_smoking_flame]->draw(2574 - m_game->m_Camera.get_x(), 3677 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_smoking_flame]->draw(3018 - m_game->m_Camera.get_x(), 3973 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
     }
     else if (m_game->m_map_index == 27) {
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1293 - m_game->m_Camera.get_x(), 3657 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(944 - m_game->m_Camera.get_x(), 3881 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1325 - m_game->m_Camera.get_x(), 4137 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1648 - m_game->m_Camera.get_x(), 3913 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1293 - m_game->m_Camera.get_x(), 3657 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(944 - m_game->m_Camera.get_x(), 3881 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1325 - m_game->m_Camera.get_x(), 4137 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
+        m_game->m_effect_sprites[hb::client::effect_sprite::infernia_flame]->draw(1648 - m_game->m_Camera.get_x(), 3913 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive());
     }
 
     if ((m_gate_posit_x >= m_game->m_Camera.get_x() / 32) && (m_gate_posit_x <= m_game->m_Camera.get_x() / 32 + VIEW_TILE_WIDTH())
         && (m_gate_posit_y >= m_game->m_Camera.get_y() / 32) && (m_gate_posit_y <= m_game->m_Camera.get_y() / 32 + VIEW_TILE_HEIGHT())) {
-        m_game->m_effect_sprites[hb::client::effect_sprite::apocalypse_gate]->draw(m_gate_posit_x * 32 - m_game->m_Camera.get_x() - 96, m_gate_posit_y * 32 - m_game->m_Camera.get_y() - 69, m_game->m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+        m_game->m_effect_sprites[hb::client::effect_sprite::apocalypse_gate]->draw(m_gate_posit_x * 32 - m_game->m_Camera.get_x() - 96, m_gate_posit_y * 32 - m_game->m_Camera.get_y() - 69, m_game->m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::additive());
     }
 
     // Composite the world onto the window, shifted back by the camera's sub-pixel remainder; UI from here on draws

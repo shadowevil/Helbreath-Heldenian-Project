@@ -120,7 +120,7 @@ namespace hb::client::effect_draw
 	static void draw_large_burst(const drawn_effect& d)
 	{
 		char temp_frame = (rand() % 6);
-		d.sprites[effect_sprite::particle_fire_spark]->draw(move_x(d), move_y(d), temp_frame, DrawParams::additive(0.5f));
+		d.sprites[effect_sprite::particle_fire_spark]->draw(move_x(d), move_y(d), temp_frame, DrawParams::additive());
 	}
 
 	/// <summary>A bubble that grows over frames 0..12, then pops.</summary>
@@ -223,7 +223,7 @@ namespace hb::client::effect_draw
 		if (temp_frame >= 0)
 		{
 			d.sprites[effect_sprite::meteor_rock]->draw(move_x(d), move_y(d), temp_frame);
-			d.sprites[effect_sprite::meteor_flame]->draw(move_x(d), move_y(d), temp_frame, DrawParams::additive(0.5f));
+			d.sprites[effect_sprite::meteor_flame]->draw(move_x(d), move_y(d), temp_frame, DrawParams::additive());
 		}
 	}
 
@@ -288,7 +288,7 @@ namespace hb::client::effect_draw
 	static void draw_earth_shock_wave(const drawn_effect& d)
 	{
 		d.sprites[effect_sprite::earth_shock_wave_rock]->draw(move_x(d), move_y(d), d.effect.m_frame); // The number of arguments differs in 3.51
-		d.sprites[effect_sprite::earth_shock_wave_dust]->draw(move_x(d), move_y(d), d.effect.m_frame, DrawParams::additive(0.5f));
+		d.sprites[effect_sprite::earth_shock_wave_dust]->draw(move_x(d), move_y(d), d.effect.m_frame, DrawParams::additive());
 	}
 
 	static void draw_apocalypse_gate(const drawn_effect& d)
@@ -332,16 +332,16 @@ namespace hb::client::effect_draw
 		d.sprites[effect_sprite::lightning_arrow_flying]->draw(x4, y4, temp_frame, DrawParams::additive_no_color_key(0.25f));
 		temp_frame = (d.effect.m_dir - 1) * 4 + (rand() % 4);
 		if (temp_frame < 0) return;
-		d.sprites[effect_sprite::lightning_arrow_flying]->draw(x3, y3, temp_frame, DrawParams::additive_no_color_key());
+		d.sprites[effect_sprite::lightning_arrow_flying]->draw(x3, y3, temp_frame, DrawParams::additive_no_color_key(0.5f));
 		temp_frame = (d.effect.m_dir - 1) * 4 + (rand() % 4);
 		if (temp_frame < 0) return;
-		d.sprites[effect_sprite::lightning_arrow_flying]->draw(x2, y2, temp_frame, DrawParams::additive_no_color_key());
+		d.sprites[effect_sprite::lightning_arrow_flying]->draw(x2, y2, temp_frame, DrawParams::additive_no_color_key(0.5f));
 		temp_frame = (d.effect.m_dir - 1) * 4 + (rand() % 4);
 		if (temp_frame < 0) return;
 		d.sprites[effect_sprite::lightning_arrow_flying]->draw(rX, rY, temp_frame, DrawParams::additive_no_color_key(0.7f));
 		temp_frame = (d.effect.m_dir - 1) * 4 + (rand() % 4);
 		if (temp_frame < 0) return;
-		d.sprites[effect_sprite::lightning_arrow_flying]->draw(dX, dY, temp_frame, DrawParams::additive(0.5f));
+		d.sprites[effect_sprite::lightning_arrow_flying]->draw(dX, dY, temp_frame, DrawParams::additive());
 	}
 
 	/// <summary>A lightning effect's shape seed: its world destination tile, so the channel holds while the camera
@@ -434,7 +434,7 @@ namespace hb::client::effect_draw
 		case EffectType::SPARKLE_SMALL: draw_sparkle(d); break;
 		case EffectType::PROTECTION_RING: break; // Protection Ring - disabled (no visual effect)
 		case EffectType::HOLD_TWIST: draw_moving(d, effect_sprite::hold_person, d.effect.m_frame, DrawParams::additive_no_color_key()); break; // Hold Twist
-		case EffectType::STAR_TWINKLE: draw_moving(d, effect_sprite::star_twinkle, d.effect.m_frame, DrawParams::additive(0.5f)); break; //  star twingkling (effect armes brillantes)
+		case EffectType::STAR_TWINKLE: draw_moving(d, effect_sprite::star_twinkle, d.effect.m_frame, DrawParams::additive()); break; //  star twingkling (effect armes brillantes)
 		case EffectType::UNUSED_55: draw_in_view(d); break;
 		case EffectType::MASS_CHILL_WIND: draw_moving(d, effect_sprite::mass_chill_wind, d.effect.m_frame, DrawParams::additive_no_color_key(0.5f)); break; // Mass-Chill-Wind
 		case EffectType::BUFF_EFFECT_LIGHT: break; // absent (220 et 351)
@@ -500,14 +500,14 @@ namespace hb::client::effect_draw
 		case EffectType::CANCELLATION: draw_at_target(d, effect_sprite::cancellation, DrawParams::additive_no_color_key(), 50, 85); break; // Cancellation
 		case EffectType::ILLUSION_MOVEMENT: draw_target_fading(d, effect_sprite::illusion_movement_runes, 3, 9); break; // Illusion-Movement
 		case EffectType::ILLUSION: draw_target_fading(d, effect_sprite::illusion_runes, 3, 9); break; // Illusion
-		case EffectType::MASS_MAGIC_MISSILE_FLYING: draw_moving(d, effect_sprite::mass_magic_missile_flying, d.effect.m_frame, DrawParams::additive(0.5f)); break; //Mass-Magic-Missile
+		case EffectType::MASS_MAGIC_MISSILE_FLYING: draw_moving(d, effect_sprite::mass_magic_missile_flying, d.effect.m_frame, DrawParams::additive()); break; //Mass-Magic-Missile
 		case EffectType::INHIBITION_CASTING: draw_target_fading(d, effect_sprite::inhibition_casting, 3, 9, 40); break; // Inhibition-Casting
-		case EffectType::MASS_MM_AURA_CASTER: draw_moving(d, effect_sprite::mass_magic_missile_cast, d.effect.m_frame, DrawParams::additive(0.5f)); break; // Snoopy: Moved for new spells: Caster aura for Mass MagicMissile
+		case EffectType::MASS_MM_AURA_CASTER: draw_moving(d, effect_sprite::mass_magic_missile_cast, d.effect.m_frame, DrawParams::additive()); break; // Snoopy: Moved for new spells: Caster aura for Mass MagicMissile
 		case EffectType::MASS_ILLUSION: draw_target_fading(d, effect_sprite::mass_illusion_runes, 3, 9); break; // Mass-Illusion
 		case EffectType::MASS_ILLUSION_MOVEMENT: draw_target_fading(d, effect_sprite::mass_illusion_movement_runes, 3, 9); break; // Mass-Illusion-Movement
 		case EffectType::MAGE_HERO_SET: draw_at_target(d, effect_sprite::mage_hero_set, DrawParams::additive_no_color_key(), 50, 57); break;
 		case EffectType::WAR_HERO_SET: draw_at_target(d, effect_sprite::warrior_hero_set, DrawParams::additive_no_color_key(), 65, 80); break;
-		case EffectType::RESURRECTION: draw_at_target(d, effect_sprite::resurrection, DrawParams::additive(0.5f)); break; // Resurrection
+		case EffectType::RESURRECTION: draw_at_target(d, effect_sprite::resurrection, DrawParams::additive()); break; // Resurrection
 		case EffectType::SHOTSTAR_FALL_1: draw_in_view_random(d, effect_sprite::falling_star_left, 15); break; // shotstar fall on ground
 		case EffectType::SHOTSTAR_FALL_2: draw_in_view_random(d, effect_sprite::falling_star_right, 15); break; // shotstar fall on ground
 		case EffectType::SHOTSTAR_FALL_3: draw_in_view_random(d, effect_sprite::falling_star_steep, 15); break; // shotstar fall on ground

@@ -51,9 +51,9 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_stop(int indexX, int indexY, in
 		if (state.m_owner_type == hb::shared::owner::Crops)
 		{
 			switch (state.m_frame) {
-			case 0: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_sprout]->draw(sX + 52, sY + 54, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-			case 1: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_growing]->draw(sX + 53, sY + 59, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-			case 2: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_ripe]->draw(sX + 53, sY + 65, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+			case 0: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_sprout]->draw(sX + 52, sY + 54, (time % 3000) / 120, hb::shared::sprite::DrawParams::additive()); break;
+			case 1: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_growing]->draw(sX + 53, sY + 59, (time % 3000) / 120, hb::shared::sprite::DrawParams::additive()); break;
+			case 2: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_ripe]->draw(sX + 53, sY + 65, (time % 3000) / 120, hb::shared::sprite::DrawParams::additive()); break;
 			}
 		}
 
@@ -166,9 +166,9 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 	if (state.m_owner_type == hb::shared::owner::IceGolem)
 	{
 		switch (rand() % 3) {
-		case 0: m_game.m_effect_sprites[hb::client::effect_sprite::ice_golem_mist_1]->draw(fix_x, fix_y, state.m_frame, hb::shared::sprite::DrawParams::alpha_blend(0.7f)); break;
-		case 1: m_game.m_effect_sprites[hb::client::effect_sprite::ice_golem_mist_2]->draw(fix_x, fix_y, state.m_frame, hb::shared::sprite::DrawParams::alpha_blend(0.7f)); break;
-		case 2: m_game.m_effect_sprites[hb::client::effect_sprite::ice_golem_mist_3]->draw(fix_x, fix_y, state.m_frame, hb::shared::sprite::DrawParams::alpha_blend(0.7f)); break;
+		case 0: m_game.m_effect_sprites[hb::client::effect_sprite::ice_golem_mist_1]->draw(fix_x, fix_y, state.m_frame, hb::shared::sprite::DrawParams::additive(0.7f)); break;
+		case 1: m_game.m_effect_sprites[hb::client::effect_sprite::ice_golem_mist_2]->draw(fix_x, fix_y, state.m_frame, hb::shared::sprite::DrawParams::additive(0.7f)); break;
+		case 2: m_game.m_effect_sprites[hb::client::effect_sprite::ice_golem_mist_3]->draw(fix_x, fix_y, state.m_frame, hb::shared::sprite::DrawParams::additive(0.7f)); break;
 		}
 	}
 
@@ -197,46 +197,46 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 	// direction-based effects use fix_x/fix_y (entity-following)
 	if (state.m_owner_type == hb::shared::owner::Abaddon)
 	{
-		int randFrame = state.m_effect_frame % 12;
-		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_1]->draw(sX - 50, sY - 50, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_2]->draw(sX - 20, sY - 80, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_3]->draw(sX + 70, sY - 50, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_4]->draw(sX - 30, sY, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_5]->draw(sX - 60, sY + 90, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_6]->draw(sX + 65, sY + 85, randFrame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		int randFrame = state.m_frame % 12;
+		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_1]->draw(sX - 50, sY - 50, randFrame, hb::shared::sprite::DrawParams::additive(0.7f));
+		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_2]->draw(sX - 20, sY - 80, randFrame, hb::shared::sprite::DrawParams::additive(0.7f));
+		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_3]->draw(sX + 70, sY - 50, randFrame, hb::shared::sprite::DrawParams::additive(0.7f));
+		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_4]->draw(sX - 30, sY, randFrame, hb::shared::sprite::DrawParams::additive(0.7f));
+		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_5]->draw(sX - 60, sY + 90, randFrame, hb::shared::sprite::DrawParams::additive(0.7f));
+		m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_spirit_6]->draw(sX + 65, sY + 85, randFrame, hb::shared::sprite::DrawParams::additive(0.7f));
 		int ef = state.m_effect_frame;
 		switch (state.m_dir) {
 		case 1:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 108, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 50, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 108, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 50, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 2:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 70, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 95, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 70, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 3:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 105, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 90, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 105, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 90, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 4:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x - 35, fix_y + 100, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 80, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x - 35, fix_y + 100, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 80, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 5:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 65, fix_y - 5, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x, fix_y + 95, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 65, fix_y - 5, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 6:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x + 45, fix_y + 95, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 31, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x + 45, fix_y + 95, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 31, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 7:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x + 40, fix_y + 110, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 30, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x + 40, fix_y + 110, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 30, fix_y + 10, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		case 8:
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x + 20, fix_y + 110, ef % 28, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 20, fix_y + 16, ef % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_petals]->draw(fix_x + 20, fix_y + 110, ef % 28, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_ground_flames]->draw(fix_x - 20, fix_y + 16, ef % 15, hb::shared::sprite::DrawParams::additive(0.7f));
 			break;
 		}
 	}
@@ -718,28 +718,28 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 
 		if (state.m_owner_type == hb::shared::owner::Abaddon)
 		{
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_mist]->draw(sX - 80, sY - 15, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_mist]->draw(sX, sY - 15, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_mist]->draw(sX - 40, sY, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_4]->draw(sX - 90, sY - 80, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_1]->draw(sX - 60, sY - 50, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_2]->draw(sX - 30, sY - 20, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_3]->draw(sX, sY - 100, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_4]->draw(sX + 30, sY - 30, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_3]->draw(sX + 60, sY - 90, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_4]->draw(sX + 90, sY - 50, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_mist]->draw(sX - 80, sY - 15, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_mist]->draw(sX, sY - 15, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_mist]->draw(sX - 40, sY, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_4]->draw(sX - 90, sY - 80, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_1]->draw(sX - 60, sY - 50, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_2]->draw(sX - 30, sY - 20, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_3]->draw(sX, sY - 100, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_4]->draw(sX + 30, sY - 30, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_3]->draw(sX + 60, sY - 90, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
+			m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death_spirit_4]->draw(sX + 90, sY - 50, state.m_effect_frame % 12, hb::shared::sprite::DrawParams::additive(0.7f));
 			if (state.m_dir >= 1 && state.m_dir <= 8 && frame >= 0 && frame < 16)
-				m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death]->draw(sX, sY, (state.m_dir - 1) * 16 + frame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+				m_game.m_effect_sprites[hb::client::effect_sprite::abaddon_death]->draw(sX, sY, (state.m_dir - 1) * 16 + frame, hb::shared::sprite::DrawParams::additive(0.7f));
 		}
 		else if (state.m_owner_type == hb::shared::owner::Wyvern)
 		{
-			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::additive());
 		}
 		else if (state.m_owner_type == hb::shared::owner::FireWyvern)
 		{
-			m_game.m_sprite[33]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+			m_game.m_sprite[33]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::additive());
 			if (state.m_dir >= 1 && state.m_dir <= 8 && frame >= 0 && frame < 8)
-				m_game.m_effect_sprites[hb::client::effect_sprite::fire_wyvern_death]->draw(sX, sY, (state.m_dir - 1) * 8 + frame, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+				m_game.m_effect_sprites[hb::client::effect_sprite::fire_wyvern_death]->draw(sX, sY, (state.m_dir - 1) * 8 + frame, hb::shared::sprite::DrawParams::additive(0.7f));
 		}
 		else
 		{
@@ -884,22 +884,14 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 		}
 		else if (state.m_status.berserk)
 		{
-			// Berserk corpse fade — smoothly reaches full transparency by frame 10
-			int remaining = (std::max)(0, 10 - state.m_frame);
-			int r = 202 * remaining / 10;
-			int gb = 182 * remaining / 10;
-			float alpha = 0.7f * remaining / 10.0f;
+			// The original's PutTransSpriteRGB corpse: additive, darkened by two a frame
 			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX, sY, frame,
-				hb::shared::sprite::DrawParams::tinted_alpha(r, gb, gb, alpha));
+				hb::shared::sprite::DrawParams::additive_tinted(-2 * state.m_frame + 5, -2 * state.m_frame - 5, -2 * state.m_frame - 5));
 		}
 		else
 		{
-			// Normal corpse fade — smoothly reaches full transparency by frame 10
-			int remaining = (std::max)(0, 10 - state.m_frame);
-			int fade = 192 * remaining / 10;
-			float alpha = 0.7f * remaining / 10.0f;
 			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX, sY, frame,
-				hb::shared::sprite::DrawParams::tinted_alpha(fade, fade, fade, alpha));
+				hb::shared::sprite::DrawParams::additive_tinted(-2 * state.m_frame, -2 * state.m_frame, -2 * state.m_frame));
 		}
 	}
 	else if (!state.m_name.empty())
@@ -927,7 +919,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 	}
 	else if (state.m_owner_type == hb::shared::owner::FireWyvern)
 	{
-		m_game.m_effect_sprites[hb::client::effect_sprite::fire_wyvern_corpse_fire]->draw(sX + 20, sY - 15, rand() % 10, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+		m_game.m_effect_sprites[hb::client::effect_sprite::fire_wyvern_corpse_fire]->draw(sX + 20, sY - 15, rand() % 10, hb::shared::sprite::DrawParams::additive(0.7f));
 	}
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();

@@ -22,7 +22,7 @@ namespace RenderHelpers
 	/// <param name="sprites">The collection to draw from: m_sprite for cosmetics, m_equip_sprites for equipment.</param>
 	/// <param name="frame">Usually (dir-1)*equipFrameMul + animFrame.</param>
 	void draw_equip_layer(CGame& game, hb::shared::sprite::SpriteCollection& sprites, int spriteIndex, int sX, int sY, int frame,
-	                    bool inv, int colorIndex);
+	                    bool inv, int colorIndex, bool average_when_invisible = false);
 
 	/// <summary>Draws the weapon sprite with color tint and the dk_glare overlay.</summary>
 	/// <tags>weapon, glare, equipment</tags>

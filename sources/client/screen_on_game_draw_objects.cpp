@@ -436,7 +436,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 								{
 									if (object_sprite.CheckCollision(ix - 16, iy - 16, object->frame, ix + ix1[j], iy + iy2[j]))
 									{
-										m_game->m_effect_sprites[hb::client::effect_sprite::christmas_bulbs[j % 6]]->draw(ix + ix1[j], iy + iy2[j], (xmas_tree_bulb_delay >> 2), hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+										m_game->m_effect_sprites[hb::client::effect_sprite::christmas_bulbs[j % 6]]->draw(ix + ix1[j], iy + iy2[j], (xmas_tree_bulb_delay >> 2), hb::shared::sprite::DrawParams::additive());
 									}
 								}
 							}
@@ -450,38 +450,38 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				switch (dynamic_object) {
 				case dynamic_object::PCloudBegin:	// 10
 					if (dynamic_object_frame >= 0)
-						m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_begin]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+						m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_begin]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f));
 					break;
 
 				case dynamic_object::PCloudLoop:		// 11
-					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_loop]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_loop]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f));
 					break;
 
 				case dynamic_object::PCloudEnd:		// 12
-					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_end]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_end]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f));
 					break;
 
 				case dynamic_object::IceStorm:		// 8
 					dvalue = (rand() % 5) * (-1);
-					m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::tinted_alpha(192 + 2 * dvalue, 192 + 2 * dvalue, 192 + 2 * dvalue, 0.7f));
-					m_game->m_effect_sprites[hb::client::effect_sprite::ice_storm_whirl]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
+					m_game->m_effect_sprites[hb::client::effect_sprite::ice_storm_whirl]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams::additive_no_color_key(0.7f));
 					break;
 
 				case dynamic_object::Fire:			// 1
 				case dynamic_object::Fire3:			// 14
 					switch (rand() % 3) {
-					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
-					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
-					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
+					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f)); break;
+					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f)); break;
+					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.7f)); break;
 					}
-					m_game->m_effect_sprites[hb::client::effect_sprite::fire_field]->draw(ix, iy, dynamic_object_frame / 3, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::fire_field]->draw(ix, iy, dynamic_object_frame / 3, hb::shared::sprite::DrawParams::additive_no_color_key(0.7f));
 					break;
 
 				case dynamic_object::Fire2:			// 13
 					switch (rand() % 3) {
-					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
-					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
-					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
+					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f)); break;
+					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f)); break;
+					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.7f)); break;
 					}
 					break;
 
@@ -491,7 +491,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					char tmp_d_oframe;
 					tmp_d_odir = CMisc::calc_direction(dynamic_object_data1, dynamic_object_data2, dynamic_object_data1 + dynamic_object_data3, dynamic_object_data2 + dynamic_object_data4);
 					tmp_d_oframe = ((tmp_d_odir - 1) * 4) + (rand() % 4);
-					m_game->m_sprite[ItemDynamicPivotPoint + 0]->draw(ix + dynamic_object_data1, iy + dynamic_object_data2, tmp_d_oframe, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
+					m_game->m_sprite[ItemDynamicPivotPoint + 0]->draw(ix + dynamic_object_data1, iy + dynamic_object_data2, tmp_d_oframe, hb::shared::sprite::DrawParams::average());
 				}
 				break;
 
@@ -508,7 +508,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					break;
 
 				case dynamic_object::Spike:			// 9
-					m_game->m_effect_sprites[hb::client::effect_sprite::spike_field]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::spike_field]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams::additive_no_color_key(0.7f));
 					break;
 
 				case dynamic_object::AresdenFlag1:  // 6
@@ -748,7 +748,7 @@ void Screen_OnGame::draw_object_foe(int ix, int iy, int frame)
 {
 	if (IsHostile(m_game->m_entity_state.m_status.relationship)) // red crusade circle
 	{
-		if (frame <= 4) m_game->m_effect_sprites[hb::client::effect_sprite::foe_circle]->draw(ix, iy, frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+		if (frame <= 4) m_game->m_effect_sprites[hb::client::effect_sprite::foe_circle]->draw(ix, iy, frame, hb::shared::sprite::DrawParams::additive());
 	}
 }
 

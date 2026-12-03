@@ -507,10 +507,12 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         if (shader)
         {
             auto* mutableShader = const_cast<sf::Shader*>(shader);
+            // PutTransSpriteRGB offsets count the screen's 5-bit colour steps (0..31), not 0..255
+            constexpr float rgb_offset_steps = 31.0f;
             mutableShader->setUniform("colorOffset", sf::Glsl::Vec3(
-                params.m_tint_r / 255.0f,
-                params.m_tint_g / 255.0f,
-                params.m_tint_b / 255.0f));
+                params.m_tint_r / rgb_offset_steps,
+                params.m_tint_g / rgb_offset_steps,
+                params.m_tint_b / rgb_offset_steps));
             states.shader = shader;
         }
 

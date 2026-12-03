@@ -51,9 +51,9 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_stop(int indexX, int indexY,
 		if (state.m_owner_type == hb::shared::owner::Crops)
 		{
 			switch (state.m_frame) {
-			case 0: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_sprout]->draw(sX + 52, sY + 54, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-			case 1: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_growing]->draw(sX + 53, sY + 59, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
-			case 2: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_ripe]->draw(sX + 53, sY + 65, (time % 3000) / 120, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); break;
+			case 0: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_sprout]->draw(sX + 52, sY + 54, (time % 3000) / 120, hb::shared::sprite::DrawParams::additive()); break;
+			case 1: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_growing]->draw(sX + 53, sY + 59, (time % 3000) / 120, hb::shared::sprite::DrawParams::additive()); break;
+			case 2: m_game.m_effect_sprites[hb::client::effect_sprite::crop_glow_ripe]->draw(sX + 53, sY + 65, (time % 3000) / 120, hb::shared::sprite::DrawParams::additive()); break;
 			}
 		}
 
@@ -728,22 +728,14 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dead(int indexX, int indexY,
 		}
 		else if (state.m_status.berserk)
 		{
-			// Berserk corpse fade — smoothly reaches full transparency by frame 10
-			int remaining = (std::max)(0, 10 - state.m_frame);
-			int r = 202 * remaining / 10;
-			int gb = 182 * remaining / 10;
-			float alpha = 0.7f * remaining / 10.0f;
+			// The original's PutTransSpriteRGB corpse: additive, darkened by two a frame
 			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX, sY, frame,
-				hb::shared::sprite::DrawParams::tinted_alpha(r, gb, gb, alpha));
+				hb::shared::sprite::DrawParams::additive_tinted(-2 * state.m_frame + 5, -2 * state.m_frame - 5, -2 * state.m_frame - 5));
 		}
 		else
 		{
-			// Normal corpse fade — smoothly reaches full transparency by frame 10
-			int remaining = (std::max)(0, 10 - state.m_frame);
-			int fade = 192 * remaining / 10;
-			float alpha = 0.7f * remaining / 10.0f;
 			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX, sY, frame,
-				hb::shared::sprite::DrawParams::tinted_alpha(fade, fade, fade, alpha));
+				hb::shared::sprite::DrawParams::additive_tinted(-2 * state.m_frame, -2 * state.m_frame, -2 * state.m_frame));
 		}
 	}
 	else if (!state.m_name.empty())
