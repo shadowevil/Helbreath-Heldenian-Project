@@ -899,3 +899,5 @@ Verified that party rosters refresh after withdrawal, disbanding, re-forming, an
 Verified that a rejected Hero armor upgrade preserves its saved level, durability, and the Merien stones.
 
 Verified all item ID mappings against live config data and confirmed special item coloring in the drop dialog.
+
+Verified that +1 and +2 Merien armor retain their maximum durability after relogging. Recorded button centering measurements at all supported UI scales.
