@@ -1051,3 +1051,5 @@ Verified the distinct spell-damage bonuses, improved mana saving, and the remova
 Verified that known manuals and a summon scroll refused in the arena remain available after use.
 
 Recorded the live bowl waiting layouts, chat scrolling, historical Audio label comparison, and verified Heldenian flag placement and payout evidence.
+
+Verified that Heldenian start removes an existing battlefield NPC, creates the expected event tower, and leaves the warehouse keeper in place.

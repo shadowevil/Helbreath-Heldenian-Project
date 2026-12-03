@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:23Z",
-  "updated": "2026-12-03T18:25:10Z",
+  "updated": "2026-12-03T21:37:06Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -36,6 +36,11 @@
       "author": "pm",
       "at": "2026-12-03T18:25:10Z",
       "body": "During a real Type 1 battle Vc1351 saw Crossbow Turret at (205,171) and two Ancient Giant Cannons in range. The observer died before logout and initially returned in a resurrection room, so that snapshot was excluded. After the war ended with no player on the battlefield, the private offline observer was returned to the exact observation tile and neither tower type was in range, while normal monsters remained. Capture HH-0544-type1-after-vacant-same-map.json. Natural combat was also destroying towers before war end, and stale-at-start flags remain unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:37:06Z",
+      "body": "Private P20 Type 1 controller ended from off-map. The actual Elvine turret config110 object19025 was alive immediately before the end and then gone. The observer had died to ambient monsters and its corpse remained loaded on the same map, so this is not a vacant Type 1 check. Exact off-map Warehouse Keeper remained present. Evidence live_data/heldenian_lifecycle_p20/HH-0441-HH-0544-native.json."
     }
   ],
   "goals": [
