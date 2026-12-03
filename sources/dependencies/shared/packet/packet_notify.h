@@ -74,11 +74,6 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyForceRecallTime {
-		PacketHeader header;
-		uint16_t seconds_left;
-	};
-
 	struct HB_PACKED PacketNotifyLevelUpPoints {
 		PacketHeader header;
 		uint16_t lu_point;

@@ -20,6 +20,9 @@ CLIENT_DATA = Path("staged/client/data/general")
 CLIENT_CATALOG = CLIENT_DATA / "localization/client.jsonl"
 SERVER_CATALOG = Path("sources/database/gamedata/localization.data.sql")
 MAP_INVENTORY = Path("sources/database/mapinfo/maps.data.sql")
+AFFIX_ENUMS = Path("sources/dependencies/shared/item/item_attributes.h")
+TESTER_AFFIXES = Path("sources/client/dialog_box_item_creator.cpp")
+NOTICE_SENDER = Path("sources/server/notify_sender.cpp")
 # Each row records [path, sink, 1-based argument, literal text, count].
 # Remove rows or reduce counts when these existing literals are localized.
 LITERAL_BASELINE = Path("sources/build_tools/localization_literal_baseline.jsonl")
@@ -38,7 +41,7 @@ KEY_TABLES = {
     ),
     Path("sources/client/screen_login.cpp"): ("labels", "help_key"),
     Path("sources/client/screen_main_menu.cpp"): ("items",),
-    Path("sources/server/notify_sender.cpp"): ("npc_talk_keys",),
+    NOTICE_SENDER: ("npc_talk_keys",),
 }
 BAKED_BUTTONS = Path("sources/client/panel_kit.cpp")
 LOGIN_RESULTS = Path("sources/client/overlay_log_res_msg.cpp")
@@ -150,7 +153,7 @@ def server_rows(path, errors):
 
 
 def load_catalog(path, read_rows, errors):
-    entries = set()
+    entries = {}
     for location, key, words in read_rows(path, errors):
         if not isinstance(key, str) or not DOTTED_KEY.fullmatch(key):
             errors.append(f"{location}: invalid dotted localization key {key!r}")
@@ -159,7 +162,7 @@ def load_catalog(path, read_rows, errors):
             errors.append(f"{location}: duplicate localization key {key!r}")
         if not isinstance(words, str) or not words.strip() or "\0" in words:
             errors.append(f"{location}: expected nonempty enUS text for {key!r}")
-        entries.add(key)
+        entries[key] = words
     if not entries:
         errors.append(f"{path}: no localization entries")
     return entries
@@ -244,6 +247,21 @@ def direct_lookups(path, tokens, values):
               and values[index - 2] in server_names and in_hb_namespace(values, index - 2, "client")):
             catalog = SERVER_CATALOG
             suffixes = SERVER_LOOKUPS[name]
+        elif name == "send_notice_packet" and path == NOTICE_SENDER:
+            arguments, _ = group_arguments(values, index + 1)
+            if len(arguments) < 5:
+                continue
+            for token, key in static_key_choices(tokens, values, *arguments[2]):
+                count_start, count_end = arguments[4]
+                count = values[count_start:count_end]
+                if count == ["std", "::", "nullopt"]:
+                    suffixes = ("",)
+                elif count[:2] == ["notice_value", "{"]:
+                    suffixes = COUNT_SUFFIXES
+                else:
+                    raise ValueError(f"expected an explicit count or std::nullopt for {key!r}")
+                yield SERVER_CATALOG, token, key, suffixes
+            continue
         elif (name in NOTICE_LOOKUPS and path.parts[1] == "server" and index >= 2
               and values[index - 2:index] == ["notify_sender", "::"]
               and in_hb_namespace(values, index - 2, "server")):
@@ -308,6 +326,30 @@ def baked_button_lookups(tokens, values):
         yield CLIENT_CATALOG, tokens[key_start], key, ("",)
 
 
+def tester_affix_lookups(tokens, values):
+    """Check string arguments in Tester option rows whose keys are resolved later."""
+    for index, value in enumerate(values):
+        if value not in ("m_valid_prefixes", "m_valid_secondaries"):
+            continue
+        if values[index + 1:index + 5] != [".", "push_back", "(", "{"]:
+            continue
+        fields, _ = group_arguments(values, index + 4)
+        if len(fields) != 3:
+            raise ValueError("expected an ID, key and multiplier in a Tester affix option")
+        id_start, id_end = fields[0]
+        if id_end != id_start + 1 or not values[id_start].isdecimal():
+            raise ValueError("expected a numeric ID in a Tester affix option")
+        key_start, key_end = fields[1]
+        if values[id_start] == "0" and values[key_start:key_end] == ["{", "}"]:
+            continue  # The Tester uses its local None label for the zero option.
+        key = literal_argument(tokens, values, key_start, key_end)
+        family = "prefix" if value == "m_valid_prefixes" else "secondary"
+        namespace = f"affix.{family}_{values[id_start]}."
+        if key is None or not key.startswith(namespace):
+            raise ValueError(f"expected a Tester affix key in {namespace!r}")
+        yield SERVER_CATALOG, tokens[key_start], key, ("",)
+
+
 def named_lookups(path, tokens, values):
     for name in KEY_TABLES.get(path, ()):
         for index, value in enumerate(values):
@@ -324,6 +366,9 @@ def named_lookups(path, tokens, values):
             key = string_value(token)
             if key is not None:
                 yield catalog, token, key, ("",)
+
+    if path == TESTER_AFFIXES:
+        yield from tester_affix_lookups(tokens, values)
 
     if path == BAKED_BUTTONS:
         yield from baked_button_lookups(tokens, values)
@@ -536,7 +581,7 @@ def source_checks(catalogs, errors):
             # opaque to the scanner, while requiring UTF-8 in both catalogs.
             source = filename.read_text(encoding="utf-8", errors="surrogateescape")
             has_lookups = (LOOKUP_NAMES.search(source) or path in KEY_TABLES or path in KEY_ARRAY_ROWS
-                           or path in (LOGIN_RESULTS, BAKED_BUTTONS))
+                           or path in (LOGIN_RESULTS, BAKED_BUTTONS, TESTER_AFFIXES))
             has_sinks = path.parts[1] in ("client", "server") and SINK_NAMES.search(source)
             if not has_lookups and not has_sinks:
                 continue
@@ -672,6 +717,70 @@ def check_config_names(catalogs, errors):
             errors.append(f"{CLIENT_CATALOG}: {kind} name key {key!r} belongs in {SERVER_CATALOG}")
 
 
+def affix_enum_values(source, name):
+    """Read explicit protocol IDs from the shared affix enum."""
+    declaration = re.search(rf"enum class {name}\s*:\s*uint8_t\s*\{{([^}}]+)\}};", source)
+    if declaration is None:
+        raise ValueError(f"{AFFIX_ENUMS}: missing affix enum {name}")
+    body = re.sub(r"//[^\n]*", "", declaration[1])
+    members = {}
+    for declaration_line in body.split(","):
+        if not declaration_line.strip():
+            continue
+        entry = re.fullmatch(r"\s*(\w+)\s*=\s*(\d+)\s*", declaration_line)
+        if entry is None:
+            raise ValueError(f"{AFFIX_ENUMS}: expected an explicit numeric ID in {name}")
+        members[entry[1]] = int(entry[2])
+    return members
+
+
+def check_affix_catalog(catalogs, errors):
+    source = (ROOT / AFFIX_ENUMS).read_text(encoding="utf-8")
+    try:
+        prefix = affix_enum_values(source, "AttributePrefixType")
+        secondary = affix_enum_values(source, "SecondaryEffectType")
+        visible_prefixes = set(prefix.values()) - {prefix["None"], prefix["Reserved4"]}
+        labeled_prefixes = visible_prefixes - {prefix["Righteous"]}
+        inline_prefixes = {prefix[name] for name in ("Light", "Sharp", "Ancient", "ManaConverting")}
+        value_prefixes = labeled_prefixes - inline_prefixes - {prefix["Agile"]}
+        tester_prefixes = {prefix[name] for name in ("ManaConverting", "CritChance")}
+        secondaries = set(secondary.values()) - {secondary["None"]}
+    except (ValueError, KeyError) as error:
+        errors.append(f"{AFFIX_ENUMS}: could not read affix IDs ({error})")
+        return
+
+    required = {}
+    for family, role, ids, formatted in (
+        ("prefix", "name", visible_prefixes, False),
+        ("prefix", "effect_label", labeled_prefixes - inline_prefixes, False),
+        ("prefix", "effect_label", inline_prefixes, True),
+        ("prefix", "effect_value", value_prefixes, True),
+        ("prefix", "tester_label", tester_prefixes, False),
+        ("secondary", "effect_label", secondaries, False),
+        ("secondary", "effect_value", secondaries, True),
+        ("secondary", "tester_label", secondaries, False),
+    ):
+        for affix_id in ids:
+            required[f"affix.{family}_{affix_id}.{role}"] = ["value"] if formatted else []
+
+    server = {key: words for key, words in catalogs[SERVER_CATALOG].items() if key.startswith("affix.")}
+    for key in sorted(required.keys() - server.keys()):
+        errors.append(f"{SERVER_CATALOG}: missing affix key {key!r}")
+    for key in sorted(server.keys() - required.keys()):
+        errors.append(f"{SERVER_CATALOG}: unexpected affix key {key!r}")
+    for key in sorted(required.keys() & server.keys()):
+        pattern = server[key]
+        if not isinstance(pattern, str):
+            continue  # The catalog reader reports invalid values.
+        names = [name for name in re.findall(r"\{\{|\}\}|\{([^{}]+)\}", pattern) if name]
+        if names != required[key]:
+            errors.append(f"{SERVER_CATALOG}: unexpected placeholders for {key!r}: {names!r}"
+                          f" (expected {required[key]!r})")
+    for key in sorted(catalogs[CLIENT_CATALOG]):
+        if key.startswith("affix."):
+            errors.append(f"{CLIENT_CATALOG}: affix key {key!r} belongs in {SERVER_CATALOG}")
+
+
 def check_lookup(location, catalog, key, suffixes, catalogs, errors):
     if not isinstance(key, str) or not DOTTED_KEY.fullmatch(key):
         errors.append(f"{location}: invalid dotted localization key {key!r}")
@@ -690,10 +799,11 @@ def main():
             CLIENT_CATALOG: load_catalog(CLIENT_CATALOG, client_rows, errors),
             SERVER_CATALOG: load_catalog(SERVER_CATALOG, server_rows, errors),
         }
-        for key in sorted(catalogs[CLIENT_CATALOG] & catalogs[SERVER_CATALOG]):
+        for key in sorted(catalogs[CLIENT_CATALOG].keys() & catalogs[SERVER_CATALOG].keys()):
             errors.append(f"{CLIENT_CATALOG}: key {key!r} also exists in {SERVER_CATALOG}")
         check_map_titles(catalogs, errors)
         check_config_names(catalogs, errors)
+        check_affix_catalog(catalogs, errors)
         source_checks(catalogs, errors)
         try:
             for lookup in screen_lookups(screen_config):

@@ -59,6 +59,9 @@ void send_counted_notice(CGame& game, int client_h, std::string_view key, std::i
 void send_counted_notice(CGame& game, int client_h, std::string_view key, std::uint64_t count,
 	std::initializer_list<notice_value> values = {});
 
+/// <summary>Sends the forced recall warning during init data, after the localization cache is enqueued.</summary>
+void send_initial_force_recall(CGame& game, int client_h, int ticks_left);
+
 /// <summary>Sends Notify::ItemAttributeChange (PacketNotifyItemAttributes) with the item's attributes and special effect values.</summary>
 /// <tags>item attributes, enchantment, item upgrade</tags>
 /// <remarks>enchant_before is the enchant bonus before an upgrade attempt: a changed bonus is item_upgrade_result::success, an unchanged one failed (the diff the client once made); -1 is a plain update.</remarks>

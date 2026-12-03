@@ -16,10 +16,13 @@
 #include "text_input_manager.h"
 #include "text_field_renderer.h"
 #include "item/item_enums.h"
+#include "localization.h"
+#include "server_text.h"
 #include <algorithm>
 #include <cstddef>
 #include <format>
 #include <string>
+#include <string_view>
 #include "input.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
@@ -28,6 +31,16 @@ using namespace hb::shared::net;
 using namespace hb::client::sprite_id;
 using namespace hb::shared::item;
 using render_color = hb::shared::render::Color;
+
+namespace hb::client
+{
+	/// <summary>Looks up a Tester affix label when it is drawn so a catalog refresh can change it.</summary>
+	/// <tags>tester, affix, localization</tags>
+	static std::string tester_affix_name(std::string_view key)
+	{
+		return key.empty() ? tr("ui.item_creator.affix.none") : server_text::text(key);
+	}
+}
 
 namespace layout
 {
@@ -128,47 +141,47 @@ void DialogBox_ItemCreator::build_valid_options(int16_t effect_type)
 	m_valid_prefixes.clear();
 	m_valid_secondaries.clear();
 
-	m_valid_prefixes.push_back({0, "None", 0});
-	m_valid_secondaries.push_back({0, "None", 0});
+	m_valid_prefixes.push_back({0, {}, 0});
+	m_valid_secondaries.push_back({0, {}, 0});
 
 	switch (m_category)
 	{
 	case item_category::weapon:
-		m_valid_prefixes.push_back({1, "Critical", m_game->m_prefix_multiplier[1]});
-		m_valid_prefixes.push_back({2, "Poisoning", m_game->m_prefix_multiplier[2]});
-		m_valid_prefixes.push_back({3, "Righteous", m_game->m_prefix_multiplier[3]});
-		m_valid_prefixes.push_back({5, "Agile", m_game->m_prefix_multiplier[5]});
-		m_valid_prefixes.push_back({6, "Light", m_game->m_prefix_multiplier[6]});
-		m_valid_prefixes.push_back({7, "Sharp", m_game->m_prefix_multiplier[7]});
-		m_valid_prefixes.push_back({8, "Strong", m_game->m_prefix_multiplier[8]});
-		m_valid_prefixes.push_back({9, "Ancient", m_game->m_prefix_multiplier[9]});
-		m_valid_secondaries.push_back({2, "HitProb", m_game->m_secondary_multiplier[2]});
-		m_valid_secondaries.push_back({10, "ConsecAtk", m_game->m_secondary_multiplier[10]});
-		m_valid_secondaries.push_back({11, "ExpBonus", m_game->m_secondary_multiplier[11]});
-		m_valid_secondaries.push_back({12, "GoldBonus", m_game->m_secondary_multiplier[12]});
+		m_valid_prefixes.push_back({1, "affix.prefix_1.name", m_game->m_prefix_multiplier[1]});
+		m_valid_prefixes.push_back({2, "affix.prefix_2.name", m_game->m_prefix_multiplier[2]});
+		m_valid_prefixes.push_back({3, "affix.prefix_3.name", m_game->m_prefix_multiplier[3]});
+		m_valid_prefixes.push_back({5, "affix.prefix_5.name", m_game->m_prefix_multiplier[5]});
+		m_valid_prefixes.push_back({6, "affix.prefix_6.name", m_game->m_prefix_multiplier[6]});
+		m_valid_prefixes.push_back({7, "affix.prefix_7.name", m_game->m_prefix_multiplier[7]});
+		m_valid_prefixes.push_back({8, "affix.prefix_8.name", m_game->m_prefix_multiplier[8]});
+		m_valid_prefixes.push_back({9, "affix.prefix_9.name", m_game->m_prefix_multiplier[9]});
+		m_valid_secondaries.push_back({2, "affix.secondary_2.tester_label", m_game->m_secondary_multiplier[2]});
+		m_valid_secondaries.push_back({10, "affix.secondary_10.tester_label", m_game->m_secondary_multiplier[10]});
+		m_valid_secondaries.push_back({11, "affix.secondary_11.tester_label", m_game->m_secondary_multiplier[11]});
+		m_valid_secondaries.push_back({12, "affix.secondary_12.tester_label", m_game->m_secondary_multiplier[12]});
 		break;
 
 	case item_category::armor:
-		m_valid_prefixes.push_back({8, "Strong", m_game->m_prefix_multiplier[8]});
-		m_valid_prefixes.push_back({6, "Light", m_game->m_prefix_multiplier[6]});
-		m_valid_prefixes.push_back({11, "ManaConvert", m_game->m_prefix_multiplier[11]});
-		m_valid_prefixes.push_back({12, "CritChance", m_game->m_prefix_multiplier[12]});
-		m_valid_secondaries.push_back({3, "DefRatio", m_game->m_secondary_multiplier[3]});
-		m_valid_secondaries.push_back({1, "PoisonRes", m_game->m_secondary_multiplier[1]});
-		m_valid_secondaries.push_back({5, "SPRecov", m_game->m_secondary_multiplier[5]});
-		m_valid_secondaries.push_back({4, "HPRecov", m_game->m_secondary_multiplier[4]});
-		m_valid_secondaries.push_back({6, "MPRecov", m_game->m_secondary_multiplier[6]});
-		m_valid_secondaries.push_back({7, "MagicRes", m_game->m_secondary_multiplier[7]});
-		m_valid_secondaries.push_back({8, "PhysAbsorb", m_game->m_secondary_multiplier[8]});
-		m_valid_secondaries.push_back({9, "MagicAbsorb", m_game->m_secondary_multiplier[9]});
+		m_valid_prefixes.push_back({8, "affix.prefix_8.name", m_game->m_prefix_multiplier[8]});
+		m_valid_prefixes.push_back({6, "affix.prefix_6.name", m_game->m_prefix_multiplier[6]});
+		m_valid_prefixes.push_back({11, "affix.prefix_11.tester_label", m_game->m_prefix_multiplier[11]});
+		m_valid_prefixes.push_back({12, "affix.prefix_12.tester_label", m_game->m_prefix_multiplier[12]});
+		m_valid_secondaries.push_back({3, "affix.secondary_3.tester_label", m_game->m_secondary_multiplier[3]});
+		m_valid_secondaries.push_back({1, "affix.secondary_1.tester_label", m_game->m_secondary_multiplier[1]});
+		m_valid_secondaries.push_back({5, "affix.secondary_5.tester_label", m_game->m_secondary_multiplier[5]});
+		m_valid_secondaries.push_back({4, "affix.secondary_4.tester_label", m_game->m_secondary_multiplier[4]});
+		m_valid_secondaries.push_back({6, "affix.secondary_6.tester_label", m_game->m_secondary_multiplier[6]});
+		m_valid_secondaries.push_back({7, "affix.secondary_7.tester_label", m_game->m_secondary_multiplier[7]});
+		m_valid_secondaries.push_back({8, "affix.secondary_8.tester_label", m_game->m_secondary_multiplier[8]});
+		m_valid_secondaries.push_back({9, "affix.secondary_9.tester_label", m_game->m_secondary_multiplier[9]});
 		break;
 
 	case item_category::magic_weapon:
-		m_valid_prefixes.push_back({10, "Special", m_game->m_prefix_multiplier[10]});
-		m_valid_secondaries.push_back({2, "HitProb", m_game->m_secondary_multiplier[2]});
-		m_valid_secondaries.push_back({10, "ConsecAtk", m_game->m_secondary_multiplier[10]});
-		m_valid_secondaries.push_back({11, "ExpBonus", m_game->m_secondary_multiplier[11]});
-		m_valid_secondaries.push_back({12, "GoldBonus", m_game->m_secondary_multiplier[12]});
+		m_valid_prefixes.push_back({10, "affix.prefix_10.name", m_game->m_prefix_multiplier[10]});
+		m_valid_secondaries.push_back({2, "affix.secondary_2.tester_label", m_game->m_secondary_multiplier[2]});
+		m_valid_secondaries.push_back({10, "affix.secondary_10.tester_label", m_game->m_secondary_multiplier[10]});
+		m_valid_secondaries.push_back({11, "affix.secondary_11.tester_label", m_game->m_secondary_multiplier[11]});
+		m_valid_secondaries.push_back({12, "affix.secondary_12.tester_label", m_game->m_secondary_multiplier[12]});
 		break;
 
 	default:
@@ -199,30 +212,27 @@ std::string DialogBox_ItemCreator::build_preview_string() const
 	if (m_selected_index < 0 || m_selected_index >= m_result_count)
 		return "";
 
-	std::string result;
+	auto result = tester_item_name(m_game, m_results[m_selected_index].item_id);
 
 	if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 	{
-		result += m_valid_prefixes[m_prefix_index].name;
-		result += " ";
-	}
-
-	result += tester_item_name(m_game, m_results[m_selected_index].item_id);
-
-	if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
-	{
-		int real_val = m_prefix_value * m_valid_prefixes[m_prefix_index].multiplier;
-		result += std::format(" {}", real_val);
+		const auto& option = m_valid_prefixes[m_prefix_index];
+		result = hb::client::tr("ui.item_creator.affix.preview_prefix",
+			{{"prefix", hb::client::tester_affix_name(option.key)}, {"item", result},
+				{"value", std::to_string(m_prefix_value * option.multiplier)}});
 	}
 
 	if (m_secondary_index > 0 && m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
 	{
-		int real_val = m_secondary_value * m_valid_secondaries[m_secondary_index].multiplier;
-		result += std::format(" {} {}", m_valid_secondaries[m_secondary_index].name, real_val);
+		const auto& option = m_valid_secondaries[m_secondary_index];
+		result = hb::client::tr("ui.item_creator.affix.preview_secondary",
+			{{"item", result}, {"effect", hb::client::tester_affix_name(option.key)},
+				{"value", std::to_string(m_secondary_value * option.multiplier)}});
 	}
 
 	if (m_enchant_value > 0)
-		result += std::format(" +{}", m_enchant_value);
+		result = hb::client::tr("ui.item_creator.affix.preview_upgrade",
+			{{"item", result}, {"upgrade", std::to_string(m_enchant_value)}});
 
 	return result;
 }
@@ -381,19 +391,19 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		put_string(lx + 4, sY + layout::row1_label_y, "First Stat", hb::client::dialog_text::role::value);
 		put_string(rx + 4, sY + layout::row1_label_y, "Second Stat", hb::client::dialog_text::role::value);
 
-		std::string_view prefix_name = (m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
-			? m_valid_prefixes[m_prefix_index].name : "None";
+		const auto prefix_name = hb::client::tester_affix_name(m_prefix_index < static_cast<int>(m_valid_prefixes.size())
+			? m_valid_prefixes[m_prefix_index].key : std::string_view{});
 		bool pn_open = (m_open_dropdown == dropdown_id::prefix_type);
 		bool pn_hover = !pn_open && (mouse_x >= lx && mouse_x <= lx + layout::col_left_w
 			&& mouse_y >= sY + layout::row1_sel_y && mouse_y < sY + layout::row1_sel_y + dropdown_h);
 		draw_dropdown_field(lx, sY + layout::row1_sel_y, layout::col_left_w, prefix_name, pn_open, pn_hover);
 
-		std::string_view sec_name = (m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
-			? m_valid_secondaries[m_secondary_index].name : "None";
+		const auto secondary_name = hb::client::tester_affix_name(m_secondary_index < static_cast<int>(m_valid_secondaries.size())
+			? m_valid_secondaries[m_secondary_index].key : std::string_view{});
 		bool sn_open = (m_open_dropdown == dropdown_id::effect_type);
 		bool sn_hover = !sn_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
 			&& mouse_y >= sY + layout::row1_sel_y && mouse_y < sY + layout::row1_sel_y + dropdown_h);
-		draw_dropdown_field(rx, sY + layout::row1_sel_y, layout::col_right_w, sec_name, sn_open, sn_hover);
+		draw_dropdown_field(rx, sY + layout::row1_sel_y, layout::col_right_w, secondary_name, sn_open, sn_hover);
 
 		if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 		{
@@ -492,12 +502,12 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		case dropdown_id::prefix_type:
 			dd_x = lx; dd_y = sY + layout::row1_sel_y; dd_w = layout::col_left_w;
 			dd_selected = m_prefix_index;
-			for (auto& p : m_valid_prefixes) options.emplace_back(p.name);
+			for (const auto& option : m_valid_prefixes) options.push_back(hb::client::tester_affix_name(option.key));
 			break;
 		case dropdown_id::effect_type:
 			dd_x = rx; dd_y = sY + layout::row1_sel_y; dd_w = layout::col_right_w;
 			dd_selected = m_secondary_index;
-			for (auto& s : m_valid_secondaries) options.emplace_back(s.name);
+			for (const auto& option : m_valid_secondaries) options.push_back(hb::client::tester_affix_name(option.key));
 			break;
 		case dropdown_id::prefix_value:
 			if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))

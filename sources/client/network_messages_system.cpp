@@ -18,7 +18,6 @@
 
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
-#include "lan_eng.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -28,7 +27,6 @@
 #include <span>
 #include <cstdio>
 #include <cmath>
-#include <format>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -428,20 +426,6 @@ void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 		game->m_player->m_hunter = true;
 	}
 	event_list_manager::get().add_event(hb::client::tr("notice.system.play_mode_changed"), 10);
-}
-
-void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
-{
-	short v1;
-	std::string txt;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyForceRecallTime>(data, msg_size);
-	if (!pkt) return;
-	v1 = static_cast<short>(pkt->seconds_left);
-	if (static_cast<int>(v1 / 20) > 0)
-		txt = std::format(NOTIFY_MSG_FORCERECALLTIME1, static_cast<int>(v1 / 20));
-	else
-		txt = NOTIFY_MSG_FORCERECALLTIME2;
-	event_list_manager::get().add_event(txt.c_str(), 10);
 }
 
 void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)

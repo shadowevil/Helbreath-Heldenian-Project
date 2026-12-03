@@ -105,11 +105,12 @@ static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_v
 
 /// <summary>Encodes and sends a notice after the recipient's localization cache has been enqueued.</summary>
 static void send_notice_packet(CGame& game, int client_h, std::string_view key,
-	std::initializer_list<notice_value> values, std::optional<notice_value> count)
+	std::initializer_list<notice_value> values, std::optional<notice_value> count, bool requires_init_data_sent = true)
 {
 	if (client_h < 0 || client_h >= MaxClients) return;
 	const CClient* client = game.m_client_list[client_h];
-	if (client == nullptr || client->m_socket == nullptr || !client->m_is_init_data_sent) return;
+	if (client == nullptr || client->m_socket == nullptr
+		|| (requires_init_data_sent && !client->m_is_init_data_sent)) return;
 
 	const std::size_t argument_count = values.size() + (count.has_value() ? 1 : 0);
 	if (!notice_wire::valid_key(key) || argument_count > notice_wire::max_arguments) return;
@@ -153,6 +154,23 @@ void send_counted_notice(CGame& game, int client_h, std::string_view key, std::u
 	std::initializer_list<notice_value> values)
 {
 	send_notice_packet(game, client_h, key, values, notice_value{ notice_wire::count_name, count });
+}
+
+void send_initial_force_recall(CGame& game, int client_h, int ticks_left)
+{
+	constexpr int ticks_per_minute = 20;
+	// Preserve the signed timer value the old countdown packet displayed.
+	const int minutes_left = static_cast<std::int16_t>(ticks_left) / ticks_per_minute;
+	constexpr bool requires_init_data_sent = false;
+	if (minutes_left > 0)
+	{
+		send_notice_packet(game, client_h, "notice.recall.countdown", {},
+			notice_value{notice_wire::count_name, minutes_left}, requires_init_data_sent);
+	}
+	else
+	{
+		send_notice_packet(game, client_h, "notice.recall.imminent", {}, std::nullopt, requires_init_data_sent);
+	}
 }
 
 constexpr std::array<std::pair<int, std::string_view>, 25> npc_talk_keys{{
@@ -1105,16 +1123,6 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
-
-	case Notify::ForceRecallTime:
-	{
-		hb::net::PacketNotifyForceRecallTime pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.seconds_left = static_cast<uint16_t>(v1);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
 
 	case Notify::Unknown0BE8:
 	case Notify::HeldenianTeleport:

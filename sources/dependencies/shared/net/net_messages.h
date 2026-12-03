@@ -264,7 +264,6 @@ namespace Notify
 		ItemAttributeChange                     = 0x0BA3,
 		GizonItemUpgradeLeft                    = 0x0BA4,
 		GizoneItemChange                        = 0x0BA5,
-		ForceRecallTime                         = 0x0BA7,
 		ItemUpgradeFail                         = 0x0BA8,
 		ChangePlayMode                          = 0x0BA9,
 		SpawnEvent                              = 0x0BAA,

@@ -52,7 +52,7 @@ private:
 	struct attr_option
 	{
 		int type;
-		std::string_view name;
+		std::string_view key;
 		int multiplier;
 	};
 	std::vector<attr_option> m_valid_prefixes;

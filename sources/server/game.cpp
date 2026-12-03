@@ -410,7 +410,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::NoRecall:
 	case Notify::TeleportApproved:
 	case Notify::TeleportRejected:
-	case Notify::ForceRecallTime:
 	case Notify::Unknown0BE8:
 	case Notify::HeldenianTeleport:
 	case Notify::HeldenianEnd:

@@ -193,7 +193,6 @@ namespace NetworkMessageHandlers {
 	void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size);
 	void HandleServerChange(CGame* game, char* data, uint32_t msg_size);
 	void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size);
-	void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size);
 	void HandleNoRecall(CGame* game, char* data, uint32_t msg_size);
 	void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size);
 	void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size);
@@ -400,7 +399,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::ForceDisconn: NetworkMessageHandlers::HandleForceDisconn(m_game, data, msg_size); return true;
 		case Notify::SettingSuccess: NetworkMessageHandlers::HandleSettingSuccess(m_game, data, msg_size); return true;
 		case Notify::ServerChange: NetworkMessageHandlers::HandleServerChange(m_game, data, msg_size); return true;
-		case Notify::ForceRecallTime: NetworkMessageHandlers::HandleForceRecallTime(m_game, data, msg_size); return true;
 		case Notify::NoRecall: NetworkMessageHandlers::HandleNoRecall(m_game, data, msg_size); return true;
 		case Notify::TeleportRejected: NetworkMessageHandlers::HandleTeleportRejected(m_game, data, msg_size); return true;
 		case Notify::TeleportApproved: teleport_manager::get().on_auth_approved(); return true;

@@ -353,8 +353,11 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 		hb::server::force_recall::set_force_recall_time(game, client_h);
 	}
 
-	if ((game.m_client_list[client_h]->m_time_left_force_recall > 0) && (game.m_client_list[client_h]->m_is_war_location) && hb::server::map::is_enemy_zone(game, client_h)) {
-		game.send_notify_msg(0, client_h, Notify::ForceRecallTime, game.m_client_list[client_h]->m_time_left_force_recall, 0, 0, 0);
+	const auto& recall_client = *game.m_client_list[client_h];
+	if (recall_client.m_time_left_force_recall > 0 && recall_client.m_is_war_location
+		&& hb::server::map::is_enemy_zone(game, client_h))
+	{
+		hb::server::notify_sender::send_initial_force_recall(game, client_h, recall_client.m_time_left_force_recall);
 	}
 
 	if (game.m_client_list[client_h]->m_gizon_item_upgrade_left < 0) {

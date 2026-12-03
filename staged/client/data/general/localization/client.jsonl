@@ -1264,3 +1264,9 @@
 {"key": "ui.npc_action.talking_to.shop_keeper", "enUS": "Talking to Shop Keeper..."}
 {"key": "ui.npc_action.talking_to.unicorn", "enUS": "Talking to Unicorn..."}
 {"key": "ui.npc_action.talking_to.warehouse_keeper", "enUS": "Talking to Warehouse Keeper..."}
+{"key": "ui.item.affix.prefixed_name", "enUS": "{prefix} {item}"}
+{"key": "ui.item.affix.upgraded_name", "enUS": "{item}+{upgrade}"}
+{"key": "ui.item_creator.affix.none", "enUS": "None"}
+{"key": "ui.item_creator.affix.preview_prefix", "enUS": "{prefix} {item} {value}"}
+{"key": "ui.item_creator.affix.preview_secondary", "enUS": "{item} {effect} {value}"}
+{"key": "ui.item_creator.affix.preview_upgrade", "enUS": "{item} +{upgrade}"}
