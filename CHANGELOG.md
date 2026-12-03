@@ -872,3 +872,4 @@ Closed the final localization audit gaps in combat, Crusade reports, menus, UI a
 Closed the reopened localization ticket after the protocol 19 developer deployment passed world entry and the revised localization paths passed live checks.
 Closed eight verified tickets after checking deployed data, gameplay captures, and committed audit deliverables.
 Verified seasonal shop purchase and empty-stock behavior, both Dark Knight Full-Helm renders, panel art, and the approved button sizes.
+Verified damaging Fire Wyvern melee attacks in a private developer instance.
