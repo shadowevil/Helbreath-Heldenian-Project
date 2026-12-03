@@ -995,3 +995,7 @@ Completed the database text migration verification after the offline summon fix 
 Verified visible ownership and removal at the west-edge client pivot and successful live initialization at both map boundaries.
 
 Verified a real server-initiated force recall from Aresden to Elvine, with notices, map initialization, and saved destination.
+
+Verified large shop sale quote and payout consistency, no dropped Gold, and real stat allocation persistence. Filed the separate partial stack heading issue.
+
+Fixed one-way trades for overloaded players and required both players to approve the current offer. Verified the trade and its safeguards with paired live clients.

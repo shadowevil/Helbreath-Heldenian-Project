@@ -1,7 +1,7 @@
 {
   "id": "HH-0564",
   "summary": "Overloaded players can sell and trade items away",
-  "status": "in_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:05:43Z",
-  "updated": "2026-12-03T19:02:40Z",
+  "updated": "2026-12-03T19:20:03Z",
   "links": {
     "commits": [
-      "751a2814"
+      "751a2814",
+      "aa586e60"
     ],
     "files": [],
     "tickets": [],
@@ -33,6 +34,11 @@
       "author": "pm",
       "at": "2026-12-03T19:02:40Z",
       "body": "Protocol-20 paired Windows clients verified one-way overloaded giving in both affirmative orders, zero transfer after first Yes, exact saved transfer after second, ordinary No cancellation, accepted add invalidating an unanswered prompt, add after Yes cancelling both, near-cap and overloaded receipt refusals, and ordinary two-way completion after an explicitly seeded under-limit private control. Native offer updates were 50 bytes and confirmations 10. Old protocol 19 client was refused. Stale transport ordering was independently reviewed; the live check exercised ordinary changed-offer handling. Evidence tester/live-client/hh0564-p20-*.json and screenshots. Linux builds remain in progress."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:20:02Z",
+      "body": "Independent review passed. Client and server builds passed for Windows and Linux using the reviewed source hashes. Correction committed as aa586e60."
     }
   ],
   "goals": [
@@ -74,7 +80,7 @@
     {
       "id": "G2",
       "title": "Finish one-way exchange end to end",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -86,9 +92,9 @@
         {
           "id": "S2",
           "title": "Review and compile client and server",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T18:52:13Z",
-          "done": null
+          "done": "2026-12-03T19:20:03Z"
         },
         {
           "id": "S3",
