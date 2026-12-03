@@ -945,3 +945,5 @@ Verified the moved client systems through live quests, citizenship, a saved scre
 Verified server logging after the shared text buffer removal through live startup, admin commands, Crusade and Heldenian.
 
 Verified the three Windows server headers each compile and run with standard min and max, and the deployed server passes live startup and login.
+
+Verified live block-list persistence and Command Hall text fitting. Reproduced the offline summon success notice without a saved location change.
