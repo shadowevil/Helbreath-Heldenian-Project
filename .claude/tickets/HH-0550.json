@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T00:04:50Z",
-  "updated": "2026-12-01T17:38:25Z",
+  "updated": "2026-12-03T18:26:34Z",
   "links": {
     "commits": [
       "803fa969"
@@ -56,16 +56,16 @@
         {
           "id": "S2",
           "title": "Build on Windows and Linux",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T16:41:29Z",
-          "done": null
+          "done": "2026-12-03T18:26:34Z"
         },
         {
           "id": "S3",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:26:34Z",
+          "done": "2026-12-03T18:26:34Z"
         },
         {
           "id": "S4",

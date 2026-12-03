@@ -961,3 +961,5 @@ Corrected the unknown item drop result. The amount prompt and request were obser
 Verified unknown item sales and exchange quantity selection, including a truthful refusal when the recipient could not carry the selected quantity.
 
 Verified the moved client and server entry points with persisted display settings, cold content sync, map transitions, notices, and live config reload.
+
+Verified live server subsystem paths, including a City Hall play-mode round trip and real day/night updates. Recorded the Type 1 tower observations.
