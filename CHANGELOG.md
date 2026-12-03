@@ -1047,3 +1047,5 @@ Verified the configured stat gain and live allocation at the cap, plus real star
 Recorded live retention and reuse after expired arena tickets and applying dye removal to an uncolored item.
 
 Verified the distinct spell-damage bonuses, improved mana saving, and the removal of the old melee bonus on the two staffs.
+
+Verified that known manuals and a summon scroll refused in the arena remain available after use.
