@@ -887,3 +887,5 @@ Verified that an expired Crusade notice appears once and that clicks on its dial
 Verified password changes with a dot through character creation and world entry. Verified config page sizing and compared the downloaded palette with the developer database.
 
 Verified dropping a worn weapon, equipping a replacement in the same hand, and picking up the dropped weapon.
+
+Verified hair color wrapping and confirmed that rejected dye targets leave the dye in inventory.
