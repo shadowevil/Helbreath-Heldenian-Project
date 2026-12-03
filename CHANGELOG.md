@@ -891,3 +891,5 @@ Verified dropping a worn weapon, equipping a replacement in the same hand, and p
 Verified hair color wrapping and confirmed that rejected dye targets leave the dye in inventory.
 
 Verified two-way chat, history, and whisper targeting in the running client. Recorded the remaining Text dialog checks and the TEST and PROD preflight results.
+
+Reopened the Map dialog ticket after confirming that its coordinate text can extend beyond the visible parchment.

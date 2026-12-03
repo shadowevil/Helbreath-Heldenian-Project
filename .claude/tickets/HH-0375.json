@@ -1,7 +1,7 @@
 {
   "id": "HH-0375",
   "summary": "Map dialog: marker coordinates can pass the parchment's edge",
-  "status": "verified",
+  "status": "open",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:04:45Z",
-  "updated": "2026-12-01T02:41:18Z",
+  "updated": "2026-12-03T16:48:57Z",
   "links": {
     "commits": [
       "9f6ce023"
@@ -23,6 +23,13 @@
     ]
   },
   "body": "dialog_box_map.cpp keeps its own layout; a marker's coordinate text near the right edge can draw past the parchment (d-082).\n\n**Done when:** the text stays inside the parchment and readable, seen live.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n\n**Editor, 2026-11-30 (checkpoint ba797767, uncommitted):** the marker's coordinates are measured in their font, moved left at the parchment's right edge and above the marker at its bottom edge; the marker and text are also clipped to the 300x300 parchment. Windows Debug built (verified); Linux and live: unverified. Noted, not changed: the dialog's hit rect is 290x290 for a 300x300 parchment.\n\n**Committed, 2026-11-30 (pm):** 9f6ce023. First Opus review FAIL (a repair cost's last digit), fixed; re-review PASS, low notes only. Windows client built by the editor; Linux pending; not run live. For the user's eye once deployed: the ... and tooltip look, sell list effects only in the tooltip, the upgrade name over its slot, the notice's ... row, repair rows shortened a little earlier.\n\n**Clean build, 2026-11-30 (pm):** HEAD 45f172cd exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:48:57Z",
+      "body": "Live verification failed in Middleland. A real Map item opened the parchment at tile (502,90). The final digit was readable but yellow foreground pixels at (792,165) and (792,166) were outside the visible paper. The corresponding shipped parchment and map art pixels were transparent. The bottom-edge run was recalled before its screenshot, so that case remains unverified. Evidence: hh0375-right-edge.png and .claude/scratch/tester/hh0375/paper-boundary.json. Leave the live step open."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
