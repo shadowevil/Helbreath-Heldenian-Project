@@ -1035,3 +1035,5 @@ Verified that a silent client still takes real damage after seven seconds under 
 Verified live combat logout protection after a genuine connection timeout and confirmed a native Linux client login on the matched protocol.
 
 Verified direct resurrection clears Pretend Corpse after a real death and allows immediate ordinary movement.
+
+Verified the client subsystem smoke, including live music controls, casting hand restrictions, and Illusion appearance through a real equipment change and expiry.

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-12-01T02:42:39Z",
+  "updated": "2026-12-03T20:57:14Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-30T13:50:47Z",
       "body": "Fixed (bak 6c0be8d0), for review: body_height moved from effect_add.cpp to the new effect_body_height.h (entity_visual) and used by the three reads in aura_renderer.cpp; the three reads in effect_add.cpp use it too. Client.vcxproj and its filters do not list the new header yet (outside the write area). Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not seen live."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:57:14Z",
+      "body": "Native protocol 20 Illusion rendered its stock runic effect on the actual victim HUD and world view, with MagicEffectOn and natural MagicEffectOff. Earlier Protection From Arrow and poison captures cover other stock rendering. The out-of-range body-type fallback was unexercised. Evidence live_data/pvp_silence_linux_p20/HH-0348-HH-0438-victim-live.json."
     }
   ],
   "goals": [

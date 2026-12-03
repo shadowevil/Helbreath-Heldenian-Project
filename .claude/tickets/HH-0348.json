@@ -1,7 +1,7 @@
 {
   "id": "HH-0348",
   "summary": "d-090 client waves C1-C11: move client game.cpp functions to their subsystems",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-12-03T19:27:47Z",
+  "updated": "2026-12-03T20:57:13Z",
   "links": {
     "commits": [
       "4d45c70d",
@@ -49,13 +49,18 @@
       "author": "pm",
       "at": "2026-12-03T19:27:47Z",
       "body": "Live protocol 20 Fire Ball on an empty farm tile used 21 MP and received the normal spell event. World art shifted (+1,-1) pixel against a registered settled frame while fixed HUD pixels were identical and the character tile remained (124,151). Real Triple Energy Bolt at two distances also reached the server; the second used an assigned native spell shortcut. Evidence tester/hh0348-p20. Distinct remaining subsystem checks stay pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:57:13Z",
+      "body": "Final protocol 20 native client smoke exercised C7 Music off/on in Elvine and Arena 1 with saved options and muted master volume. C10 a real Main Gauche equip blocked a spell with the hands message and no cast; restoring the wand allowed a genuine self-cast. C9 actual opposite-side Illusion displayed its notice and ??? name, kept the caster appearance cached through a real weapon change, and restored name and changed blade after MagicEffectOff 20.343 seconds later. Earlier live coverage includes camera, portal, session/text dialogs, play statistics, shortcuts, inventory and cast auras. Named music track and hero-set variant are unverified. Evidence tester/hh0348-p20 and live_data/pvp_silence_linux_p20/HH-0348-HH-0438-victim-live.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -81,9 +86,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T20:57:13Z",
+          "done": "2026-12-03T20:57:13Z"
         }
       ]
     }
