@@ -1,7 +1,7 @@
 {
   "id": "HH-0390",
   "summary": "Bank slots 128 and up cannot be withdrawn: uint16 slot, soft cap to 2000, default 120",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:44:13Z",
-  "updated": "2026-12-01T02:41:41Z",
+  "updated": "2026-12-03T16:07:08Z",
   "links": {
     "commits": [
       "21817c15"
@@ -38,13 +38,18 @@
       "author": "server",
       "at": "2026-11-30T15:39:54Z",
       "body": "In review. Checkpoints e114af55 (15 files, two of them unedited) and 66abc887 (`game_boot.cpp`, one line).\n`DefaultBankItems = 120` in `net_constants.h` is now the one source of the default: server config, server boot, client.\n\nMeasured: Windows Debug All `-NoDeploy` exit 0, sources the same before and after, template check OK (155 lines).\nLinux snapshot of HEAD 5602b9e0 plus the 15 HH-0390 files: server exit 0, client exit 0, no error or warning lines,\nlive files and copies unchanged since the copy.\n\nNot done: `/simplify`, and no in-game run (deposit at the cap, over-cap bank, withdrawal from slot 128 and up).\n\nDeploy notes: a `max_bank_items` value already in `server.local.json` is kept. A server that has not imported\n`server_config.json` writes its legacy 200 as a local override. An older build run afterwards loses slots 1000 and up."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:07:08Z",
+      "body": "Verified the withdrawn-slot regression live on 2026-12-03. A private server at the configured 2,000-slot cap loaded 2,000 contiguous rows. Normal Warehouse Keeper interactions returned successful requests at slots 1,999, 256 and 128. Normal logout persisted the three unique marker items exactly once in the bag and reduced the bank to 1,997 rows. These were the cap boundary and both field-width boundaries, rather than every individual slot. Packet, screenshot and persisted-value evidence is recorded under .claude/scratch/pm/verified_live_batch/HH-0390-*.json and build/screenshots/hh0390-*.png."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +75,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T16:07:08Z",
+          "done": "2026-12-03T16:07:08Z"
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0588",
   "summary": "Dice are uneven on Windows for large ranges (rand() % range)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T07:41:27Z",
-  "updated": "2026-12-01T19:32:22Z",
+  "updated": "2026-12-03T16:06:31Z",
   "links": {
     "commits": [
       "c7503d0d"
@@ -30,13 +30,18 @@
       "author": "pm",
       "at": "2026-12-01T13:47:05Z",
       "body": "Loot table 20010 tier 2 has weights 300000 (nothing) and 12500 for item 220 (Slime Jelly): Windows could never reach it, so it never dropped; with even dice it has 4% per such roll (derived by the agent). For the user to know. Off-by-ones found and not changed: gold, stack counts and NPC exp never give their minimum (dice(1, max - min) + min); hit locations 4999/2500/1500/1001; slates 24% for a stated 25; crafting risk one percent less; stagger 0.01 more."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:06:30Z",
+      "body": "Verified 2026-12-03 on the actual running Windows Debug server, with observation enabled only in the scratch build. Sampled 200,000 actual dice rolls at each of 1-10,000 and 1-100,000. No out-of-range observations, maxima reached both limits, and chi-square statistics 13.998 and 8.513 passed the preselected 27.877 cutoff. Linux build evidence remains the implementation record. Raw counts and analysis: .claude/scratch/pm/verified_live_batch/HH-0588-dice.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Even rolls",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -69,9 +74,9 @@
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T16:06:30Z",
+          "done": "2026-12-03T16:06:30Z"
         }
       ]
     }

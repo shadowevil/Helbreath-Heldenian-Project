@@ -873,3 +873,4 @@ Closed the reopened localization ticket after the protocol 19 developer deployme
 Closed eight verified tickets after checking deployed data, gameplay captures, and committed audit deliverables.
 Verified seasonal shop purchase and empty-stock behavior, both Dark Knight Full-Helm renders, panel art, and the approved button sizes.
 Verified damaging Fire Wyvern melee attacks in a private developer instance.
+Verified natural town fish spawns, large-range server dice distributions, and bank withdrawals at slot-width boundaries and the configured cap.
