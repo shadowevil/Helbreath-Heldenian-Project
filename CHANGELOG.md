@@ -1025,3 +1025,5 @@ Verified live party member removal, survivor notifications, and equal experience
 Verified a real Crusade meteor strikes the loaded points, damages an unshielded structure, and reaches the defender with the full report.
 
 Verified active Crusade role dialogs alongside the live civic hall, NPC, quest, and party checks.
+
+Verified that a normal war-mode melee hit reveals an invisible attacker and recorded a separate peace-mode movement control.

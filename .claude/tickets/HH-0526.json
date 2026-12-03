@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:45:59Z",
-  "updated": "2026-12-01T02:44:19Z",
+  "updated": "2026-12-03T20:26:57Z",
   "links": {
     "commits": [
       "a6687206"
@@ -24,6 +24,13 @@
     ]
   },
   "body": "**User ruling, 2026-11-30 (d-112):** \"Attacking should uninvis the invisible player revealing their location\".\n\nToday the reveal is in the damage calculation (`combat_manager.cpp`, player about 2230 and npc about 2467) and in the spell cast (`magic_manager.cpp`, `player_magic_reveal_caster`), so an attack that never gets that far (an empty tile, some refusals, arrows) does not reveal. Which cases exist is not measured yet.\n\n**Done when:** every accepted attack (swing, shot, dash, spell cast; hit or miss) ends the attacker's invisibility before the attack is broadcast, players and NPCs; the HH-0466 plan drops what that makes unneeded (hidden dash, its swing class); both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**User, 2026-11-30:** \"Swings cannot be done at an empty tile\". The empty-tile example in this ticket is withdrawn; what is left (a target that moved or died before the swing lands) is being read.\n\n**User ruling, 2026-11-30 (replaces every accepted attack):** \"Any swing/attack that lands damage should reveal\", \"Or towards a hit-able object. Only exception would be in peace mode\". Non-hostile spells stay as they are.\n\n**Investigation and go, 2026-11-30:** see the agent reports; edits in progress (pm). HH-0526: attacks at a live hittable target in war mode reveal, also out of reach, without arrows and within 100 ms of the last action; nothing on the tile and peace mode stay hidden; safe zones as today; NPCs with HH-0516. HH-0527: the reachable case is stack 507 becoming 505 (drop, give, deposit, exchange), which doubles the sale price; 20 recipes make nothing (line 4293).\n\n**Done when (corrected, Coordinator, 2026-11-30; replaces the one above):** a player's accepted, broadcast swing, shot or dash in war mode at a live player or NPC ends his invisibility before that attack is broadcast, hit or miss, also out of reach, without arrows or within 100 ms of his last attack; so does mining with an axe in reach in war mode. A swing at nothing (a corpse included) or in peace mode leaves him hidden. No change on a no-attack map, for a civilian at a player outside a crusade, or for spells. NPCs are HH-0516. The HH-0466 plan keeps the hidden dash. Both platforms, reviewed, seen live.\n\nThe out of reach, no arrows and 100 ms cases are in the HH-0523 handler: a patch to apply over guard 35be3a9e.\n\n**Review, 2026-11-30: FAIL on one point** (the dash was sent with the swing's facing); being fixed. The rest PASS. Rulings (pm): out of reach, no arrows and within 100 ms of the last action at a live target in war mode reveal; attack-disabled maps and civilians as today; hittable = a live player or NPC, or a mineral with the tool in reach.\n\n**Committed, 2026-11-30 (pm):** a6687206. Review PASS. Windows Debug exit 0 joined, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:26:57Z",
+      "body": "Native protocol 20 verified actual Invisibility, peace-mode walking while still translucent, and a genuine adjacent living Slime swing in war mode, with acknowledged action, damage, and opaque attacker after the strike. The wider miss/range/ammo/dash/cooldown and mining matrix, and another observer ordering, remain unverified. Evidence tester/hh0348-p20/reach-invisibility.json and nearby screenshots."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

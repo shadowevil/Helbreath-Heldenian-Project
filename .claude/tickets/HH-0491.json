@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:32:32Z",
-  "updated": "2026-12-01T02:43:23Z",
+  "updated": "2026-12-03T20:28:22Z",
   "links": {
     "commits": [
       "93e334ba"
@@ -38,6 +38,11 @@
       "author": "server",
       "at": "2026-11-30T15:30:59Z",
       "body": "d-102 as amended on 2026-11-30 (\"Remove the extra tile\") supersedes the server-only tile and the static_assert in this ticket's Done when: both sides call attack_reach(type) unchanged, for every type, so there is no difference left to assert."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:28:22Z",
+      "body": "Actual native protocol 20 control hit a live Slime at one diagonal tile with acknowledged normal melee and visible damage. Exact two-tile Ctrl-click on a second live Slime emitted no attack. A farther normal click emitted movement but target movement prevented an approach-to-swing observation. Other shared attack types and exact chase/range coverage remain pending. Evidence tester/hh0348-p20/reach-invisibility.json."
     }
   ],
   "goals": [
