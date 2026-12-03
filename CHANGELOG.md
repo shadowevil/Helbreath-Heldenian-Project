@@ -889,3 +889,5 @@ Verified password changes with a dot through character creation and world entry.
 Verified dropping a worn weapon, equipping a replacement in the same hand, and picking up the dropped weapon.
 
 Verified hair color wrapping and confirmed that rejected dye targets leave the dye in inventory.
+
+Verified two-way chat, history, and whisper targeting in the running client. Recorded the remaining Text dialog checks and the TEST and PROD preflight results.
