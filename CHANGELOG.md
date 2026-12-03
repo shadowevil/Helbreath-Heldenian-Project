@@ -1063,3 +1063,5 @@ Verified a fully populated native Chat History pane and display of a long map ti
 Verified that an aimed bow click just outside the south range moves to the first legal tile and that the subsequent native shot lands from the boundary.
 
 Recorded native refusal dialogs for normal character deletion and world entry after the selected character was removed.
+
+Verified distinct native Dagger, Storm Bringer and bow reach boundaries against the same stationary target.

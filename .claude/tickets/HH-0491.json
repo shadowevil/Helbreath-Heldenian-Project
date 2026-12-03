@@ -1,7 +1,7 @@
 {
   "id": "HH-0491",
   "summary": "One shared attack reach: client and server use the same value per attack type",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:32:32Z",
-  "updated": "2026-12-03T20:28:22Z",
+  "updated": "2026-12-03T21:53:18Z",
   "links": {
     "commits": [
       "93e334ba"
@@ -43,13 +43,18 @@
       "author": "pm",
       "at": "2026-12-03T20:28:22Z",
       "body": "Actual native protocol 20 control hit a live Slime at one diagonal tile with acknowledged normal melee and visible damage. Exact two-tile Ctrl-click on a second live Slime emitted no attack. A farther normal click emitted movement but target movement prevented an approach-to-swing observation. Other shared attack types and exact chase/range coverage remain pending. Evidence tester/hh0348-p20/reach-invisibility.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:53:17Z",
+      "body": "Private protocol 20 used one stationary target for measured native boundaries. Dagger at two tiles sent no attack, while one tile produced MotionConfirm and actual damage. With native INT allocation accepted and real Storm Bringer equip confirmed, four tiles sent no attack and three produced a normal confirmed hit, taking HP 815 to 797. The bow nine-south approach stopped at eight and then confirmed a shot and count reply. Provisional clicks before successful Storm equip were ordinary bow shots and were excluded from the melee evidence. Evidence live_data/native_reach_p20/HH-0463-HH-0491-native-live.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -75,9 +80,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T21:53:18Z",
+          "done": "2026-12-03T21:53:18Z"
         }
       ]
     }
