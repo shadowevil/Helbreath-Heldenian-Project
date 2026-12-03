@@ -245,6 +245,10 @@ bool save_character_snapshot(hb::server::db::player_db* db, CClient* client);
 /// <summary>The rows of save_character_snapshot alone, inside the caller's transaction, which the caller rolls back when this returns false, and after whose end it calls m_saved_rows.note_ended(). Numbered rows are written only when they changed; the character row always, as exactly one row must be there (HH-0501).</summary>
 /// <tags>character save, snapshot, group save, player db</tags>
 bool write_character_rows(hb::server::db::player_db* db, CClient* client);
+/// <summary>Updates only the saved map and coordinates of a character owned by the specified account.</summary>
+/// <returns>The stored character name after a successful update, or nullopt on failure.</returns>
+std::optional<std::string> update_character_location(hb::server::db::player_db* db, std::string_view account_name,
+	std::string_view character_name, std::string_view map_name, int map_x, int map_y);
 /// <summary>Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.</summary>
 /// <remarks>Scoped to the owning account because player.db holds every account's characters in one table.</remarks>
 bool delete_character_data(hb::server::db::player_db* db, std::string_view account_name, std::string_view character_name);
@@ -257,7 +261,7 @@ bool save_block_list(hb::server::db::player_db* db, std::string_view account_nam
 /// <summary>The account that owns the character, nullopt when no character of that name exists; names compare without case.</summary>
 std::optional<std::string> resolve_character_to_account(std::string_view character_name);
 /// <summary>Legacy form of resolve_character_to_account that copies the account name into a char buffer, truncating to fit.</summary>
-/// <remarks>Callers outside db/: cmd_set_admin.cpp, game_cmd_block.cpp, game_cmd_come.cpp, game_cmd_goto.cpp.</remarks>
+/// <remarks>Callers outside db/: cmd_set_admin.cpp, game_cmd_block.cpp, game_cmd_goto.cpp.</remarks>
 bool resolve_character_to_account(std::string_view character_name, char* outAccountName, size_t accountNameSize);
 
 /// <summary>Whether a character of that name exists in any account. Names compare without case.</summary>

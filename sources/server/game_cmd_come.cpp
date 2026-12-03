@@ -2,8 +2,10 @@
 #include "game.h"
 #include "notify_sender.h"
 #include "db/player_store.h"
-#include <cstring>
 #include "server_command.h"
+#include "unsaved_sessions.h"
+#include "wire_text.h"
+#include <optional>
 
 bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 {
@@ -16,14 +18,14 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	const char* gmMap = game->m_client_list[client_h]->m_map_name;
-	short gmX = game->m_client_list[client_h]->m_x;
-	short gmY = game->m_client_list[client_h]->m_y;
+	const auto& gm_map = game->m_client_list[client_h]->m_map_name;
+	const short gm_x = game->m_client_list[client_h]->m_x;
+	const short gm_y = game->m_client_list[client_h]->m_y;
 
 	int target_h = hb::server::admin::find_client_by_name(*game, args);
 	if (target_h != 0 && game->m_client_list[target_h] != nullptr)
 	{
-		if (hb::server::admin::gm_teleport_to(*game, target_h, gmMap, gmX, gmY))
+		if (hb::server::admin::gm_teleport_to(*game, target_h, gm_map, gm_x, gm_y))
 		{
 			hb::server::notify_sender::send_notice(*game, target_h, "notice.gm.come_summoned");
 
@@ -37,38 +39,31 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	char account_name[12];
-	std::memset(account_name, 0, sizeof(account_name));
-	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))
-	{
-		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_not_found");
-		return true;
-	}
-
-	hb::server::db::player_db* db = hb::server::db::open_player_database();
+	auto* db = hb::server::db::open_player_database();
 	if (db == nullptr)
 	{
 		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_database_open_failed");
 		return true;
 	}
 
-	character_state state{};
-	bool loaded = load_character_state(db, args, state);
-	if (!loaded)
+	const auto account_name = resolve_character_to_account(args);
+	if (!account_name)
 	{
-		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.character_load_failed");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_not_found");
 		return true;
 	}
 
-	std::memset(state.map_name, 0, sizeof(state.map_name));
-	std::memcpy(state.map_name, gmMap, 10);
-	state.map_x = gmX;
-	state.map_y = gmY;
-
-	insert_character_state(db, state);
+	// A parked session can still save its own coordinates when the database recovers.
+	const auto saved_name = game->m_unsaved_sessions->blocks_character(args) ? std::nullopt
+		: update_character_location(db, *account_name, args, hb::server::wire_text(gm_map), gm_x, gm_y);
+	if (!saved_name)
+	{
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.come_summon_failed");
+		return true;
+	}
 
 	hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.come_offline_success",
-		{{"name", state.character_name}});
+		{{"name", *saved_name}});
 
 	return true;
 }

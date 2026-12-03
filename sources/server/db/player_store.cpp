@@ -1174,6 +1174,34 @@ bool insert_character_record(hb::server::db::player_db* db, const character_reco
 	return ok;
 }
 
+std::optional<std::string> update_character_location(hb::server::db::player_db* db, std::string_view account_name,
+	std::string_view character_name, std::string_view map_name, int map_x, int map_y)
+{
+	if (db == nullptr)
+	{
+		return std::nullopt;
+	}
+
+	constexpr std::string_view sql =
+		"UPDATE characters SET map_name = ?, map_x = ?, map_y = ? "
+		"WHERE character_name = ? COLLATE NOCASE AND account_name = ? COLLATE NOCASE "
+		"RETURNING character_name;";
+	auto stmt = db->prepare(sql);
+	if (!stmt || !bind_text_ok(*stmt, 1, map_name) || stmt->bind_int(2, map_x) != player_ok
+		|| stmt->bind_int(3, map_y) != player_ok || !bind_text_ok(*stmt, 4, character_name)
+		|| !bind_text_ok(*stmt, 5, account_name) || stmt->step() != player_row)
+	{
+		return std::nullopt;
+	}
+
+	std::string saved_name(stmt->column_string(0));
+	if (stmt->step() != player_done || db->changes() != 1)
+	{
+		return std::nullopt;
+	}
+	return saved_name;
+}
+
 bool delete_character_data(hb::server::db::player_db* db, std::string_view account_name, std::string_view character_name)
 {
 	if (db == nullptr)
