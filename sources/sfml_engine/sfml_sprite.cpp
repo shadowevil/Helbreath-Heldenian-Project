@@ -549,6 +549,11 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // BlendMultiply ignores alpha, and load_texture() bleeds edge colour into the transparent texels next to
         // the art (HH-0203), so those texels darken around the art here; no caller uses Multiply today
         states.blendMode = sf::BlendMultiply;
+    } else if (params.m_blend_mode == hb::shared::sprite::BlendMode::Subtract) {
+        // dst - src * src_alpha: transparent texels subtract nothing (DDraw PutRevTransSprite)
+        states.blendMode = sf::BlendMode(sf::BlendMode::Factor::SrcAlpha, sf::BlendMode::Factor::One,
+            sf::BlendMode::Equation::ReverseSubtract, sf::BlendMode::Factor::Zero, sf::BlendMode::Factor::One,
+            sf::BlendMode::Equation::Add);
     } else {
         states.blendMode = sf::BlendAlpha;
     }

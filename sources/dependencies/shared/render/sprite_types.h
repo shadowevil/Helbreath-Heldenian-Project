@@ -44,7 +44,8 @@ enum class BlendMode {
     Additive,       // Additive blending: result = src + dst (for light effects)
     AdditiveOffset, // Additive blend with per-pixel color offset (DDraw PutTransSpriteRGB)
     Average,        // 50/50 averaging: result = (src + dst) / 2 (original PutTransSprite2)
-    Multiply        // Multiply blending: result = src * dst (DDraw PutDarkSprite, for dark fog/shadow)
+    Multiply,       // Multiply blending: result = src * dst (DDraw PutDarkSprite, for dark fog/shadow)
+    Subtract        // Subtractive blending: result = dst - src (DDraw PutRevTransSprite, for dark smoke)
 };
 
 /// <summary>Drawing parameters for sprite rendering.</summary>
@@ -185,6 +186,17 @@ struct DrawParams {
         DrawParams p;
         p.m_alpha = a;
         p.m_blend_mode = BlendMode::Multiply;
+        return p;
+    }
+
+    /// <summary>Subtractive blend: result = dst - src * alpha, clamped at black.</summary>
+    /// <tags>darkening, smoke, blend, legacy ddraw</tags>
+    /// <remarks>Bright sprite pixels darken the background most, black pixels leave it as it is: the original
+    /// PutRevTransSprite, which draws the meteor trail and Crusade smoke as dark clouds.</remarks>
+    static DrawParams subtract(float a = 1.0f) {
+        DrawParams p;
+        p.m_alpha = a;
+        p.m_blend_mode = BlendMode::Subtract;
         return p;
     }
 };

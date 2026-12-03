@@ -174,7 +174,7 @@ namespace hb::client::effect_draw
 	{
 		const size_t variant = static_cast<size_t>(d.effect.m_type) - static_cast<size_t>(EffectType::BLIZZARD_VARIANT_1);
 		const effect_sprite::id piece = effect_sprite::blizzard_pieces[variant];
-		d.sprites[effect_sprite::blizzard_piece_shadows[variant]]->draw((d.effect.m_x - d.game->m_Camera.get_x()), (d.effect.m_y - d.game->m_Camera.get_y()), 0, DrawParams::alpha_blend(0.7f));
+		d.sprites[effect_sprite::blizzard_piece_shadows[variant]]->draw((d.effect.m_x - d.game->m_Camera.get_x()), (d.effect.m_y - d.game->m_Camera.get_y()), 0, DrawParams::subtract());
 		int dvalue;
 		char temp_frame = d.effect.m_frame;
 		if (temp_frame < 7) {
@@ -233,18 +233,20 @@ namespace hb::client::effect_draw
 		if (temp_frame > 0)
 		{
 			temp_frame = temp_frame - 1;
-			d.sprites[smoke]->draw(move_x(d), move_y(d), temp_frame, DrawParams::alpha_blend(0.7f));
+			// The original draws the trail with PutRevTransSprite, which subtracts the smoke from the ground: dark smoke
+			d.sprites[smoke]->draw(move_x(d), move_y(d), temp_frame, DrawParams::subtract());
 		}
 	}
 
 	static void draw_crusade_casting(const drawn_effect& d)
 	{
-		d.sprites[effect_sprite::meteor_smoke]->draw(move_x(d), move_y(d), d.effect.m_frame / 6, DrawParams::alpha_blend(0.7f));
+		// Subtracted from the ground like the meteor trail (PutRevTransSprite in the original)
+		d.sprites[effect_sprite::meteor_smoke]->draw(move_x(d), move_y(d), d.effect.m_frame / 6, DrawParams::subtract());
 	}
 
 	static void draw_crusade_explosion(const drawn_effect& d)
 	{
-		d.sprites[effect_sprite::meteor_structure_explosion]->draw(move_x(d), move_y(d), d.effect.m_frame, DrawParams::alpha_blend(0.7f));
+		d.sprites[effect_sprite::meteor_structure_explosion]->draw(move_x(d), move_y(d), d.effect.m_frame, DrawParams::subtract());
 		d.sprites[effect_sprite::meteor_structure_explosion]->draw(move_x(d), move_y(d), d.effect.m_frame, DrawParams::additive_no_color_key());
 	}
 
@@ -266,7 +268,7 @@ namespace hb::client::effect_draw
 		{
 			d.sprites[effect_sprite::earthworm_strike_jaws]->draw(move_x(d), move_y(d), d.effect.m_frame);
 			d.sprites[effect_sprite::earthworm_strike_teeth]->draw(move_x(d), move_y(d), d.effect.m_frame, DrawParams::additive_no_color_key(0.5f));
-			d.sprites[effect_sprite::earthworm_strike_dust]->draw(move_x(d) - 2, move_y(d) - 3, d.effect.m_frame, DrawParams::alpha_blend(0.7f));
+			d.sprites[effect_sprite::earthworm_strike_dust]->draw(move_x(d) - 2, move_y(d) - 3, d.effect.m_frame, DrawParams::subtract());
 			d.sprites[effect_sprite::earthworm_strike_dust]->draw(move_x(d) - 4, move_y(d) - 3, d.effect.m_frame, DrawParams::additive_no_color_key());
 		}
 		else
@@ -376,7 +378,7 @@ namespace hb::client::effect_draw
 
 	static void draw_armor_break(const drawn_effect& d)
 	{
-		d.sprites[effect_sprite::armor_break_shadow]->draw(target_x(d), target_y(d) + 35, d.effect.m_frame, DrawParams::tinted_alpha(0, 0, 0, 0.7f));
+		d.sprites[effect_sprite::armor_break_shadow]->draw(target_x(d), target_y(d) + 35, d.effect.m_frame, DrawParams::subtract());
 		d.sprites[effect_sprite::armor_break]->draw(target_x(d), target_y(d), d.effect.m_frame, DrawParams::additive(0.5f));
 	}
 
