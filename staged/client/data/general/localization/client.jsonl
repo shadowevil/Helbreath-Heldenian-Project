@@ -823,6 +823,38 @@
 {"key": "ui.item_upgrade.points_available", "enUS": "Item upgrade point : {points}"}
 {"key": "ui.item_upgrade.points_needed", "enUS": "Needed upgrade point : {points}"}
 {"key": "ui.item_upgrade.weapon_upgrade_count", "enUS": "The number of upgrade(weapon): {count}"}
+{"key": "ui.item_upgrade.majestic.instructions.line_1", "enUS": "Drag item needed to be upgraded"}
+{"key": "ui.item_upgrade.majestic.instructions.line_2", "enUS": "from the inventory. Then press"}
+{"key": "ui.item_upgrade.majestic.instructions.line_3", "enUS": "'Upgrade' button."}
+{"key": "ui.item_upgrade.in_progress.summary", "enUS": "Item upgrade is in process now."}
+{"key": "ui.item_upgrade.in_progress.wait_hint", "enUS": "Wait a moment..."}
+{"key": "ui.item_upgrade.success.line_1", "enUS": "Congratulation! item upgrade"}
+{"key": "ui.item_upgrade.success.line_2", "enUS": "has been succeeded."}
+{"key": "ui.item_upgrade.failed", "enUS": "Item upgrade has failed."}
+{"key": "ui.item_upgrade.normal.option", "enUS": "Normal item upgrade"}
+{"key": "ui.item_upgrade.majestic.option", "enUS": "Majestic item upgrade"}
+{"key": "ui.item_upgrade.normal.about.line_1", "enUS": "Upgrading a normal item."}
+{"key": "ui.item_upgrade.normal.about.line_2", "enUS": "With upgrading weapon"}
+{"key": "ui.item_upgrade.normal.about.line_3", "enUS": "items, Stone of Xelima"}
+{"key": "ui.item_upgrade.normal.about.line_4", "enUS": "is needed. With upgrading"}
+{"key": "ui.item_upgrade.normal.about.line_5", "enUS": "armor items, Stone of"}
+{"key": "ui.item_upgrade.normal.about.line_6", "enUS": "Merien is needed."}
+{"key": "ui.item_upgrade.majestic.about.line_1", "enUS": "Upgrading majestic items."}
+{"key": "ui.item_upgrade.majestic.about.line_2", "enUS": "In order to upgrade majestic items,"}
+{"key": "ui.item_upgrade.majestic.about.line_3", "enUS": "enough upgrade points for"}
+{"key": "ui.item_upgrade.majestic.about.line_4", "enUS": "majestic items are required."}
+{"key": "ui.item_upgrade.normal.restriction.line_1", "enUS": "* Majestic items cannot be"}
+{"key": "ui.item_upgrade.normal.restriction.line_2", "enUS": "upgraded with this performance."}
+{"key": "ui.item_upgrade.majestic.restriction.line_1", "enUS": "* Normal items cannot be"}
+{"key": "ui.item_upgrade.majestic.restriction.line_2", "enUS": "upgraded with this performance."}
+{"key": "ui.item_upgrade.stone.instructions.line_1", "enUS": "After bring a normal item to"}
+{"key": "ui.item_upgrade.stone.instructions.line_2", "enUS": "upgrade from the inventory,"}
+{"key": "ui.item_upgrade.stone.instructions.line_3", "enUS": "press the 'Upgrade' button."}
+{"key": "ui.item_upgrade.item_lost.line_1", "enUS": "Due to the failure of upgrade, the"}
+{"key": "ui.item_upgrade.item_lost.line_2", "enUS": "item is gone. Try next time!"}
+{"key": "ui.item_upgrade.not_upgradable", "enUS": "Upgrading the item is not possible."}
+{"key": "ui.item_upgrade.stone.armor_only", "enUS": "You can upgrade only armor."}
+{"key": "ui.item_upgrade.stone.weapon_only", "enUS": "You can upgrade only weapon."}
 {"key": "ui.magic.casting_probability", "enUS": "Casting Probability: {percent}%"}
 {"key": "ui.manufacture.result.completion", "enUS": "The completion of product is {percent}%."}
 {"key": "ui.manufacture.result.purity", "enUS": "The purity of product is {percent}%."}

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T06:27:25Z",
+  "updated": "2026-12-03T06:33:51Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -44,7 +44,8 @@
       "785f361c",
       "32652f8f",
       "a447c661",
-      "1dcf0a22"
+      "1dcf0a22",
+      "cc8790d0"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -321,6 +322,16 @@
       "author": "pm",
       "at": "2026-12-03T06:27:25Z",
       "body": "Verified real Party join, member list and withdrawal with solo and joined menu captions. City Hall rejected the level-2 citizenship request and displayed the localized result. The active hunt displayed Cat, Aresden Farm and contribution. The warehouse stack prompt showed 3 Gold and Warehouse Keeper, retained the zero-to-three quantity range, and canceled without an outbound give or drop request. The developer client executable and general archive match the live-tested scratch artifacts. Quest coordinate and NONE branches remain open."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:32:47Z",
+      "body": "Verified the existing localized Crusade Job Help control and linked jobs guide, the Next caption and Perry body through normal NPC packet dispatch, and the resurrection caption and Yes/No layout through normal client packet dispatch. These dormant displays were exercised only through the gated Debug scratch fixture, which was reverted before rebuilding. Natural resurrection initiation and replies remain unverified. Prior real quest reward and offer evidence verifies the server target/reward identities for S70."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:33:51Z",
+      "body": "Item Upgrade control and material caption slice deployed after an independent review and clean Windows Debug All build. Gated live screens verified three and zero stones, separate armor and weapon warnings, item artwork with Dagger name, and no upgrade request. Authoritative outcome notices remain open under S25. Fishing fixture placed a real pool, but no server preview arrived before the inventory action could be verified."
     }
   ],
   "goals": [
@@ -486,9 +497,9 @@
         {
           "id": "S20",
           "title": "sources/client/dialog_box_crusade_job.cpp - Key Help and audit job artwork for baked text",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T23:03:10Z",
-          "done": null
+          "done": "2026-12-03T06:32:47Z"
         },
         {
           "id": "S21",
@@ -521,8 +532,8 @@
         {
           "id": "S25",
           "title": "sources/client/dialog_box_item_upgrade.cpp - Key upgrade controls, preserve material IDs and move authoritative outcome words to keyed notices",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:28:13Z",
           "done": null
         },
         {
@@ -556,9 +567,9 @@
         {
           "id": "S30",
           "title": "sources/client/dialog_box_npc_talk.cpp - Key Next in NPC dialogue, preserve server-owned cached conversation",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:36:09Z",
-          "done": null
+          "done": "2026-12-03T06:32:47Z"
         },
         {
           "id": "S31",
@@ -584,9 +595,9 @@
         {
           "id": "S34",
           "title": "sources/client/dialog_box_resurrect.cpp - Key resurrect prompt while preserving server trigger and choices",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:36:09Z",
-          "done": null
+          "done": "2026-12-03T06:32:48Z"
         },
         {
           "id": "S35",
@@ -836,9 +847,9 @@
         {
           "id": "S70",
           "title": "sources/server/quest_manager.cpp - Convert target/reward display values to typed references while preserving quest branches and existing cached sentences",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:32:48Z",
+          "done": "2026-12-03T06:32:48Z"
         },
         {
           "id": "S71",
@@ -1207,22 +1218,22 @@
         {
           "id": "S123",
           "title": "sources/server/fishing_manager.cpp - Send a typed fishing preview item ID and preserve state",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:28:13Z",
           "done": null
         },
         {
           "id": "S124",
           "title": "sources/client/fishing_manager.cpp - Resolve the fish preview by item ID and authoritative cached name",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:28:13Z",
           "done": null
         },
         {
           "id": "S125",
           "title": "sources/client/dialog_box_fishing.cpp - Render the fish preview through the item catalog lookup",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:28:13Z",
           "done": null
         },
         {

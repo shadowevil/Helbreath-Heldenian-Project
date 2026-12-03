@@ -863,3 +863,4 @@ Moved ability equip and readiness messages and shutdown countdowns to the server
 Localized startup errors and client stat changes, and preserved window cleanup when initialization fails.
 Localized the authoritative level-up notice and preserved the order of stat updates and experience feedback.
 Localized Party, City Hall, and quest captions and restored the named recipient in item stack prompts.
+Localized the Item Upgrade controls, instructions, and material count captions.
