@@ -1011,3 +1011,5 @@ Recorded the live Crusade payout and verified normal login and logout after depl
 Measured live combat logout timing and interruption, Fire Ball camera movement, and native magic shortcut casting. Captured Item Creator and Tester map-list clipping states.
 
 Verified that the Heldenian end removes occupation flags on all three marked maps and restores walkability on the two retested tiles. Checked normal Windows server console input editing.
+
+Recorded the Heldenian cleanup verification and a successful developer reconnection after restoring the protocol 20 server. Verified a normal same-map quest acceptance during the follow-up.

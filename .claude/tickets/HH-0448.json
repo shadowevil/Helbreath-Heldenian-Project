@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:45Z",
-  "updated": "2026-12-01T02:42:55Z",
+  "updated": "2026-12-03T19:42:54Z",
   "links": {
     "commits": [
       "8b136329"
@@ -33,6 +33,11 @@
       "author": "server",
       "at": "2026-11-30T18:53:20Z",
       "body": "HH-0448 fix (server editor, uncommitted; guard ea09e3fe: quest_manager.cpp/.h, client.h/.cpp, gen_build_id.py): d-100 wins over the plan's view test. The accept no longer needs the officer in view: it holds at any distance, on the map where the offer was made. The offer remembers that map (new CClient field m_asked_quest_map_index, one line in client.h and one in client.cpp; a5709 holds client.h for HH-0449, so those two lines go in with their set or by blob); a changed map finds no offer. Kept: the offer is taken once, the active-quest refusal, the search limits (is_offerable). Added: the talk's two tests, town matches the map and no player kills, now one helper offer_block (-2/-3, the talk's own answers) used by the talk and the accept. A pending offer that is refused answers with a NoticeMsg line (\"That quest is no longer on offer; ask the officer again.\"), nothing new on the wire. officer_in_view is deleted. Plan note added to A12 in hh-0432-authority/medium-a.md.\nHH-0476: the long format line in main is wrapped; the template comment and environments.md now say what the #error sees: what reaches version.cpp (a /D or -D, CMake flags, the CL environment variable, build_flags.h), not a define another file makes (the scan covers those files). The live tree has exactly one place (the header), measured.\nBuilds: Windows Debug and Release of a snapshot (HEAD plus my files; client.h/.cpp as HEAD plus my two lines) succeeded, 0 errors. HH-0451 stays staged (hh0451/hh0451.patch)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:42:54Z",
+      "body": "Real City Hall officer offer was visible through a normal same-map walk from (50,41) to (57,44). Native Accept then sent QuestAccepted 2594 and the server assigned the 20-Cyclops Promiseland quest. A separate real exit to Aresden dismissed the old offer dialog, so its stale server rejection could not be exercised through ordinary UI. Evidence tester/hh0448/same-map.json and cross-map.json."
     }
   ],
   "goals": [
