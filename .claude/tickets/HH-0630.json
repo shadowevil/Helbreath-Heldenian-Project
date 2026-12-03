@@ -1,0 +1,53 @@
+{
+  "id": "HH-0630",
+  "summary": "Hero set effects never show (warrior crit flames, mage cast)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T23:23:06Z",
+  "updated": "2026-12-03T04:39:17Z",
+  "links": {
+    "commits": [
+      "cc55f364"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The hero-set effects never show: the warrior set's crit flames (WAR_HERO_SET) and the mage set's cast effect (MAGE_HERO_SET) never appear.\n\n- Cause (verified): the client's has_hero_set (sources/client/aura_renderer.cpp) matched sets by each item's set_id. Every hero item, ids 403-426 in sources/database/gamedata/items.data.sql, has set_id 0.\n- Second problem: the warrior and mage sets share hauberk 419-422 and leggings 423-426, so one set id per item cannot tell them apart.\n- The draw triggers in map_data.cpp (kind::critical_hit and kind::mage_hero_set) and the appearance item ids are intact.\n\nFix: match by item id, as the 3.82 server's _cCheckHeroItemEquipped does. For variant i in 0-3, warrior is helm 403+i, armor 411+i, hauberk 419+i, leggings 423+i; mage is cap 407+i, robe 415+i, hauberk 419+i, leggings 423+i. Client only; no protocol change.\n\n**Done when:** in game, a full warrior hero set shows flames on a critical hit, and a mage hero set shows the casting effect.\n\nSource: user report and researcher trace, 2026-12-02.\n\n**Live check, 2026-12-02:** the user tested the 19:55 Debug client in game: \"Everything looked good good job\". Verified by the user's in-game check.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Hero set effects show",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Match hero sets by item id in has_hero_set",
+          "status": "done",
+          "started": "2026-12-02T23:23:12Z",
+          "done": "2026-12-02T23:23:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build and review",
+          "status": "done",
+          "started": "2026-12-02T23:23:53Z",
+          "done": "2026-12-02T23:23:53Z"
+        },
+        {
+          "id": "S3",
+          "title": "Check live: warrior crit flames, mage cast effect",
+          "status": "done",
+          "started": "2026-12-03T04:39:17Z",
+          "done": "2026-12-03T04:39:17Z"
+        }
+      ]
+    }
+  ]
+}

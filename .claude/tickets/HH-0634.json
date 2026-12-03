@@ -1,0 +1,24 @@
+{
+  "id": "HH-0634",
+  "summary": "Blend leftovers from HH-0633: dash afterimage, Abaddon moving, invisible pick-up and hair",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-03T04:39:28Z",
+  "updated": "2026-12-03T04:39:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0633"
+    ]
+  },
+  "body": "Three blend differences from the original were left open by HH-0633 (closed after the user's live check, 2026-12-02):\n\n- **Dash afterimage:** the original draws it with PutTransSpriteRGB (additive with RGB offsets); ours is still plain alpha. The offsets are not mapped yet (unverified which values the original passes).\n- **Abaddon while moving:** 3.82 draws his body at 0.7 when he moves in directions 2-6, and at full strength otherwise. This looks like a 3.82 quirk. **User's call** whether to copy it.\n- **Invisible body in the pick-up pose:** the original uses PutTransSprite2 (average) there; ours uses the general invisible path.\n- **Invisible hair** (noted in HH-0633): the original draws it opaque; ours stays alpha 0.25. **User's call.**\n\nReferences: the 2.20 client in .claude/scratch/researcher_hero/c/, the 3.82 client in .claude/scratch/editor/src382/Game.cpp.\n\n**Done when:** each item matches the original, or is ruled out by the user.\n\nSource: HH-0633 audit, 2026-12-02.\n"
+}
