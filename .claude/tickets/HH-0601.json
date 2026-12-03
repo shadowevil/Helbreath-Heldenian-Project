@@ -1,7 +1,7 @@
 {
   "id": "HH-0601",
   "summary": "Localization: all player-facing text by dotted key, database table and client JSONL (d-139)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T07:57:14Z",
+  "updated": "2026-12-03T07:57:16Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -48,7 +48,8 @@
       "cc8790d0",
       "8294f832",
       "6dd52cd9",
-      "a4aa25be"
+      "a4aa25be",
+      "a4209d5a"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"

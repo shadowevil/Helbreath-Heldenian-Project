@@ -867,3 +867,4 @@ Localized the Item Upgrade controls, instructions, and material count captions.
 Updated protocol 18 with keyed combat rewards and Crusade sphere messages, and published affix cache updates atomically.
 Localized upgrade outcomes, quest details, and nameplates, kept recipe results tied to item IDs, and removed unused legacy English declarations.
 Localized the remaining tooltips, Heldenian HUD, stat and war notices, and restored cached NPC names in warehouse receipts.
+Closed HH-0601 after completing the conversion review and verifying the final developer deployment.
