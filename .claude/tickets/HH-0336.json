@@ -1,7 +1,7 @@
 {
   "id": "HH-0336",
   "summary": "d-089 W3: Remove the client m_msg shared buffer (char[200], game.h:524, 15 writers)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:45Z",
-  "updated": "2026-12-03T17:19:59Z",
+  "updated": "2026-12-03T17:23:06Z",
   "links": {
     "commits": [
       "e7f4dd31"
@@ -28,13 +28,18 @@
       "author": "pm",
       "at": "2026-12-03T17:19:59Z",
       "body": "Live typed result checks exercised wrong login password, duplicate account, rejected password change and a refused world entry. A fresh login after the rejection entered successfully. A closed login port stayed on Connecting until Escape, then returned to Login. The rejected password change also left the Character List using the incorrect credential, now tracked in HH-0639. Force login and a normal successful character deletion remain to be checked. Evidence: HH-0336-live-results.json and HH-0336-login-port-closed.json under verification scratch."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:23:05Z",
+      "body": "Completed the remaining live result transitions. At world entry the second client showed Force Login; No preserved the original session, and Yes moved control to the second client while the original received Connection Lost. With valid credentials, creating a disposable second character reached the Character List; canceling removal preserved both rows and confirming removed only the disposable row, returning to the Character List. Evidence: HH-0336-force.json and HH-0336-delete.json. The second scratch client displayed untranslated keys in the delete capture, so its copy was not used to judge localization. The separate stale credential behavior remains tracked by HH-0639."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T17:23:05Z",
+          "done": "2026-12-03T17:23:05Z"
         }
       ]
     }

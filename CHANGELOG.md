@@ -917,3 +917,5 @@ Verified that the running server loads and alternates rotating notices and the c
 Recorded live login-result checks and filed the rejected password change and display footer regressions.
 
 Verified aligned text keeps its first glyph at supported scales. Recorded additional live dropdown and magic shop text checks.
+
+Verified force-login confirmation and cancellation, and checked character creation and deletion against the live database.
