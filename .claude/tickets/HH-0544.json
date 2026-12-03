@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:23Z",
-  "updated": "2026-12-03T21:37:06Z",
+  "updated": "2026-12-03T21:40:06Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -41,6 +41,11 @@
       "author": "pm",
       "at": "2026-12-03T21:37:06Z",
       "body": "Private P20 Type 1 controller ended from off-map. The actual Elvine turret config110 object19025 was alive immediately before the end and then gone. The observer had died to ambient monsters and its corpse remained loaded on the same map, so this is not a vacant Type 1 check. Exact off-map Warehouse Keeper remained present. Evidence live_data/heldenian_lifecycle_p20/HH-0441-HH-0544-native.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:40:06Z",
+      "body": "A second private protocol 20 Type 1 run disabled only ambient battlefield generation. A healthy native observer saw live turret 14714 at (205,171), logged out normally, and its game socket was gone. The only character still online was the GM at the off-map warehouse, who issued the real end. Native relog reached the identical battlefield tile and showed that turret absent. The exact off-map Keeper remained. Together with prior vacant Type 2 gate evidence, end cleanup is verified for both event types. Start cleanup of stale flags remains unverified. Evidence live_data/heldenian_lifecycle_p20/HH-0544-vacant-type1-retry-live.json."
     }
   ],
   "goals": [
