@@ -268,6 +268,7 @@ public:
 	// each offered item as the partner was shown it; confirm refuses a slot that no longer matches (HH-0272, H4)
 	hb::shared::item::item_instance_data m_exchange_item_data[max_exchange_items]{};
 
+	uint32_t m_exchange_revision{};
 	bool  m_is_exchange_confirm;			// Has the user hit confirm? 
 	int	  exchange_count;				//Keeps track of items which are on list
 

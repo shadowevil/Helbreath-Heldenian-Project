@@ -3797,11 +3797,12 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 		std::memset(m_game->m_client_list[owner_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[owner_h]->m_exchange_name));
 		strcpy(m_game->m_client_list[owner_h]->m_exchange_name, m_game->m_client_list[client_h]->m_char_name);
 
+		const uint32_t offer_revision = update_exchange_revision(client_h, owner_h);
 		hb::server::notify_sender::send_exchange_item_notify(*m_game, client_h, client_h, Notify::OpenExchangeWindow, exchange_side::mine,
-			item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+			item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount, offer_revision);
 
 		hb::server::notify_sender::send_exchange_item_notify(*m_game, client_h, owner_h, Notify::OpenExchangeWindow, exchange_side::theirs,
-			item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+			item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount, offer_revision);
 	}
 }
 
@@ -3860,18 +3861,19 @@ bool ItemManager::take_exchange_offer(int client_h, int item_index, int amount)
 			if (refuse_trade_for_load(client_h, ex_h, item_index, amount, false)) return false;
 
 			record_exchange_offer(client_h, item_index, amount);
+			const uint32_t offer_revision = update_exchange_revision(client_h, ex_h);
 			hb::server::notify_sender::send_exchange_item_notify(*m_game, client_h, client_h, Notify::set_exchange_item, exchange_side::mine,
-				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount, offer_revision);
 
 			hb::server::notify_sender::send_exchange_item_notify(*m_game, client_h, ex_h, Notify::set_exchange_item, exchange_side::theirs,
-				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount, offer_revision);
 			return true;
 		}
 	}
 	return false;
 }
 
-void ItemManager::confirm_exchange_item(int client_h)
+void ItemManager::confirm_exchange_item(int client_h, uint32_t offer_revision)
 {
 	int ex_h;
 	CItem* item_a[CClient::max_exchange_items], * item_b[CClient::max_exchange_items];
@@ -3894,6 +3896,16 @@ void ItemManager::confirm_exchange_item(int client_h)
 				return;
 			}
 			else {
+				if (offer_revision == 0 ||
+					offer_revision != m_game->m_client_list[client_h]->m_exchange_revision ||
+					offer_revision != m_game->m_client_list[ex_h]->m_exchange_revision ||
+					(m_game->m_client_list[client_h]->exchange_count == 0 && m_game->m_client_list[ex_h]->exchange_count == 0))
+				{
+					clear_exchange_status(client_h);
+					clear_exchange_status(ex_h);
+					return;
+				}
+
 				m_game->m_client_list[client_h]->m_is_exchange_confirm = true;
 				if (m_game->m_client_list[ex_h]->m_is_exchange_confirm) {
 
@@ -5100,9 +5112,23 @@ void ItemManager::clear_exchange_status(int to_h)
 
 }
 
+/// <summary>Assign both participants a new revision for the accepted offer set.</summary>
+uint32_t ItemManager::update_exchange_revision(int client_h, int peer_h)
+{
+	if (++m_last_exchange_revision == 0)
+	{
+		++m_last_exchange_revision;
+	}
+
+	m_game->m_client_list[client_h]->m_exchange_revision = m_last_exchange_revision;
+	m_game->m_client_list[peer_h]->m_exchange_revision = m_last_exchange_revision;
+	return m_last_exchange_revision;
+}
+
 void ItemManager::reset_exchange_offers(int client_h)
 {
 	CClient& client = *m_game->m_client_list[client_h];
+	client.m_exchange_revision = 0;
 	client.m_is_exchange_confirm = false;
 	client.exchange_count = 0;
 	for (int i = 0; i < CClient::max_exchange_items; i++)

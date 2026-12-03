@@ -101,7 +101,7 @@ public:
 	void refuse_item_use(int client_h, int item_index);
 	void note_unknown_use(int client_h, int item_index);
 	void end_invisibility(int client_h);
-	void confirm_exchange_item(int client_h);
+	void confirm_exchange_item(int client_h, uint32_t offer_revision);
 	void cancel_exchange_item(int client_h);
 	void clear_exchange_status(int to_h);
 
@@ -164,6 +164,7 @@ private:
 	item_count_update set_item_count_and_report(int client_h, int item_index, uint64_t count);
 	bool is_stocked_by(int npc_h, short item_id, int made_plus) const;
 	void log_purchase_refusal(int client_h, const char* reason, int item_id, int made_plus, int num);
+	uint32_t update_exchange_revision(int client_h, int peer_h);
 	void reset_exchange_offers(int client_h);
 	void record_exchange_offer(int client_h, int item_index, int amount);
 	bool is_offered_in_exchange(int client_h, int item_index) const;
@@ -179,5 +180,6 @@ private:
 	int exchange_slots_vacated(int client_h) const;
 	int exchange_slots_needed(int giver_h, int receiver_h, bool receiver_offers_leave_first) const;
 
+	uint32_t m_last_exchange_revision{};
 	CGame* m_game = nullptr;
 };

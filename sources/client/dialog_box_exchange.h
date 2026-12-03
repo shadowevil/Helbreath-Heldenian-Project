@@ -34,6 +34,11 @@ public:
 	};
 
 	ExchangeSlot m_slots[8];
+	/// <summary>Whether either player has offered an item.</summary>
+	bool has_offers() const;
+	uint32_t offer_revision() const { return m_offer_revision; }
+	/// <summary>Remember the displayed offer revision and close any unanswered confirmation.</summary>
+	void on_offer_changed(uint32_t offer_revision);
 	void reset_slots();
 	int find_empty_slot(int start, int end) const;
 
@@ -41,6 +46,7 @@ private:
 	void draw_items(short sX, short sY, short mouse_x, short mouse_y, int start_index, int end_index);
 	void draw_item_info(short sX, short sY, short size_x, short mouse_x, short mouse_y, int item_index, short xadd);
 
+	uint32_t m_offer_revision{};
 	static constexpr ui_rect btn_exchange{200, 310, 75, 21};
 	static constexpr ui_rect btn_cancel{450, 310, 75, 21};
 };

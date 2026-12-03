@@ -500,7 +500,7 @@ void send_gizon_item_change(CGame& game, int client_h, int item_index, CItem* it
 	send_notice(game, client_h, "notice.item_upgrade.outcome.success", {});
 }
 
-void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount)
+void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount, uint32_t offer_revision)
 {
 	if (game.m_client_list[to_h] == nullptr) return;
 
@@ -512,6 +512,7 @@ void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_t
 	pkt.amount = static_cast<int32_t>(amount);
 	copy_text(pkt.owner_name, wire_text(game.m_client_list[from_h]->m_char_name));
 	pkt.item = ItemManager::item_instance_of(*item);
+	pkt.offer_revision = offer_revision;
 	game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 

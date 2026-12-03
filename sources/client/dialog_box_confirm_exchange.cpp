@@ -46,21 +46,19 @@ void DialogBox_ConfirmExchange::on_draw()
 
 bool DialogBox_ConfirmExchange::on_click()
 {
-	short sX = m_x;
-	short sY = m_y;
-
 	switch (m_mode)
 	{
 	case mode::question:
 		if (mouse_in(btn_yes))
 		{
-			if ((get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1 != -1) && (get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[4].v1 != -1))
+			auto* exchange = get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange);
+			if (exchange->is_enabled() && exchange->has_offers())
 			{
-				{
-					send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::confirm_exchange_item));
-				}
+				auto request = hb::net::make_common_request<hb::net::PacketRequestConfirmExchange>(CommonType::confirm_exchange_item);
+				request.offer_revision = exchange->offer_revision();
+				send_game_packet(request);
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_mode = DialogBox_Exchange::mode::confirmed;
+				exchange->m_mode = DialogBox_Exchange::mode::confirmed;
 				m_mode = mode::waiting;
 			}
 			return true;

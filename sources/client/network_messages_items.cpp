@@ -495,6 +495,7 @@ namespace NetworkMessageHandlers {
 			dialog.m_slots[place].inv_slot = offer.item_index;
 			inventory_manager::get().lock_item(offer.item_index);
 			fill_exchange_slot(game, dialog.m_slots[place], offer);
+			dialog.on_offer_changed(offer.offer_revision);
 		}
 		inventory_manager::get().release_reply(offer.item_index);
 	}
@@ -502,7 +503,7 @@ namespace NetworkMessageHandlers {
 	void HandleSetExchangeItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeOffer>(data, msg_size);
-		if (!pkt) return;
+		if (pkt == nullptr || pkt->offer_revision == 0) return;
 
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
 		if (pkt->side == exchange_side::mine)
@@ -511,13 +512,17 @@ namespace NetworkMessageHandlers {
 			return;
 		}
 		const int place = exDlg->find_empty_slot(4, 8);
-		if (place != -1) fill_exchange_slot(game, exDlg->m_slots[place], *pkt);
+		if (exDlg->is_enabled() && place != -1)
+		{
+			fill_exchange_slot(game, exDlg->m_slots[place], *pkt);
+			exDlg->on_offer_changed(pkt->offer_revision);
+		}
 	}
 
 	void HandleOpenExchangeWindow(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeOffer>(data, msg_size);
-		if (!pkt) return;
+		if (pkt == nullptr || pkt->offer_revision == 0) return;
 
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Exchange, 1, 0, 0);
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
@@ -549,6 +554,7 @@ namespace NetworkMessageHandlers {
 			i = 4;
 		}
 		fill_exchange_slot(game, exDlg->m_slots[i], *pkt);
+		exDlg->on_offer_changed(pkt->offer_revision);
 		if (pkt->side == exchange_side::mine) inventory_manager::get().release_reply(pkt->item_index);
 	}
 

@@ -673,7 +673,7 @@ namespace net {
 
 	/// <summary>OpenExchangeWindow and set_exchange_item: one item offered in a trade, on side mine or theirs.</summary>
 	/// <tags>exchange, trade, item</tags>
-	/// <remarks>item_index is the sender's own inventory slot for side mine, 0xFF for theirs. The client derives max durability and the "performance" value (special_effect_value2 + 100) itself.</remarks>
+	/// <remarks>item_index is the sender's own inventory slot for side mine, 0xFF for theirs. The client derives max durability and the "performance" value (special_effect_value2 + 100) itself. Both peers receive the same offer_revision.</remarks>
 	struct HB_PACKED PacketNotifyExchangeOffer {
 		PacketHeader header;
 		uint8_t side;                    // exchange_side
@@ -681,6 +681,7 @@ namespace net {
 		int32_t amount;
 		char owner_name[hb::shared::limits::CharNameLen];
 		PacketItemInstance item;
+		uint32_t offer_revision;
 	};
 
 	/// <summary>SellItemPrice: the sell-price quote.</summary>
@@ -890,7 +891,7 @@ namespace net {
 	static_assert(sizeof(PacketNotifyItemsGained) == 31, "PacketNotifyItemsGained wire size changed");
 	static_assert(sizeof(PacketNotifyItemBought) == 34, "PacketNotifyItemBought wire size changed");
 	static_assert(sizeof(PacketNotifyItemBanked) == 32, "PacketNotifyItemBanked wire size changed");
-	static_assert(sizeof(PacketNotifyExchangeOffer) == 46, "PacketNotifyExchangeOffer wire size changed");
+	static_assert(sizeof(PacketNotifyExchangeOffer) == 50, "PacketNotifyExchangeOffer wire size changed");
 	static_assert(sizeof(PacketNotifySellQuote) == 17, "PacketNotifySellQuote wire size changed");
 	static_assert(sizeof(PacketNotifyRepairQuote) == 13, "PacketNotifyRepairQuote wire size changed");
 	static_assert(sizeof(PacketNotifyItemRefused) == 10, "PacketNotifyItemRefused wire size changed");

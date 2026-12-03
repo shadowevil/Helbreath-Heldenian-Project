@@ -12,9 +12,15 @@ namespace net {
 	HB_PACK_BEGIN
 	/// <summary>A request that is its header alone, among them every CommandCommon sub-type without data, RequestHeldenianTpList and MsgId::CommandChatMsg (the NUL-terminated text follows).</summary>
 	/// <tags>request, header only, command common, chat</tags>
-	/// <remarks>Header-only CommandCommon sub-types: the toggles, reward money, fish, special ability, cancel quest, occupy flag, cancel and confirm exchange, the repair-all pair, hunt mode, quest accepted, magic ability, party leave and party members. Chat and slash commands share one id (d-079); the server builds the relay (PacketChatRelayHeader).</remarks>
+	/// <remarks>Header-only CommandCommon sub-types: the toggles, reward money, fish, special ability, cancel quest, occupy flag, cancel exchange, the repair-all pair, hunt mode, quest accepted, magic ability, party leave and party members. Chat and slash commands share one id (d-079); the server builds the relay (PacketChatRelayHeader).</remarks>
 	struct HB_PACKED PacketRequestHeaderOnly : packet_base {
 		PacketHeader header;
+	};
+
+	/// <summary>Confirm exchange terms at the server revision the client displayed.</summary>
+	struct HB_PACKED PacketRequestConfirmExchange : packet_base {
+		PacketHeader header;
+		uint32_t offer_revision;
 	};
 
 	/// <summary>MsgId::RequestTeleportList: the teleport NPC whose destinations the client asks for.</summary>
@@ -329,6 +335,7 @@ namespace net {
 	// The CommandCommon request wire sizes: the server requires the whole struct for its msg_type.
 	static_assert(sizeof(PacketHeader) == 6, "PacketHeader wire size changed");
 	static_assert(sizeof(PacketRequestHeaderOnly) == 6, "PacketRequestHeaderOnly wire size changed");
+	static_assert(sizeof(PacketRequestConfirmExchange) == 10, "PacketRequestConfirmExchange wire size changed");
 	static_assert(sizeof(PacketRequestItemIndex) == 7, "PacketRequestItemIndex wire size changed");
 	static_assert(sizeof(PacketRequestSkillIndex) == 7, "PacketRequestSkillIndex wire size changed");
 	static_assert(sizeof(PacketRequestItemAmount) == 11, "PacketRequestItemAmount wire size changed");

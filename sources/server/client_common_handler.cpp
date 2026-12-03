@@ -636,8 +636,12 @@ void dispatch(CGame& game, int client_h, char* data, std::size_t msg_size)
 		break;
 
 	case CommonType::confirm_exchange_item:
-		game.m_item_manager->confirm_exchange_item(client_h);
+	{
+		const auto* req = game.packet_or_refuse<hb::net::PacketRequestConfirmExchange>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		game.m_item_manager->confirm_exchange_item(client_h, req->offer_revision);
 		break;
+	}
 
 	case CommonType::set_exchange_item:
 	{

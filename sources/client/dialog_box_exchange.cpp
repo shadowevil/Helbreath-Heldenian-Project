@@ -83,22 +83,8 @@ void DialogBox_Exchange::on_draw()
 
 		draw_items(sX, sY, mouse_x, mouse_y, 0, 8);
 
-		if ((m_slots[0].v1 != -1) && (m_slots[4].v1 == -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.awaiting_offer_response.line_1"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.awaiting_offer_response.line_2"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.awaiting_offer_response.line_3"), hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.exchange.button.submit"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
-		}
-		else if ((m_slots[0].v1 == -1) && (m_slots[4].v1 != -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.incoming_offer.line_1"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.incoming_offer.line_2"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.incoming_offer.line_3"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.incoming_offer.line_4"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.incoming_offer.line_5"), hb::client::dialog_text::role::label);
-			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.incoming_offer.line_6"), hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.exchange.button.submit"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
-		}
-		else if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
+		if (has_offers())
+		{
 			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.ready_instructions.line_1"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.ready_instructions.line_2"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.ready_instructions.line_3"), hb::client::dialog_text::role::label);
@@ -124,11 +110,17 @@ void DialogBox_Exchange::on_draw()
 
 		draw_items(sX, sY, mouse_x, mouse_y, 0, 8);
 
-		std::string exchangeBuf;
-		exchangeBuf = hb::client::tr("ui.exchange.wait_for_acceptance", {{"player_name", std::format("{}", m_slots[4].str2)}});
-		put_aligned_string(sX, sX + size_x, sY + 215, exchangeBuf.c_str(), hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.agreement.line_1"), hb::client::dialog_text::role::label);
-		put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.agreement.line_2"), hb::client::dialog_text::role::label);
+		if (m_slots[4].v1 != -1)
+		{
+			const auto waiting = hb::client::tr("ui.exchange.wait_for_acceptance", {{"player_name", m_slots[4].str2}});
+			put_aligned_string(sX, sX + size_x, sY + 215, waiting, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 230, hb::client::tr("ui.exchange.agreement.line_1"), hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.agreement.line_2"), hb::client::dialog_text::role::label);
+		}
+		else
+		{
+			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.confirm.waiting"), hb::client::dialog_text::role::label);
+		}
 		put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.cancellation.line_1"), hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.cancellation.line_2"), hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.cancellation.line_3"), hb::client::dialog_text::role::label);
@@ -236,7 +228,8 @@ bool DialogBox_Exchange::on_click()
 	switch (m_mode) {
 	case mode::pending:
 		if (mouse_in(btn_exchange)) {
-			if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
+			if (has_offers())
+			{
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 				m_mode = mode::confirmed;
 				m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ConfirmExchange, 0, 0, 0);
@@ -305,6 +298,7 @@ bool DialogBox_Exchange::on_enable(int type, int64_t v1, int v2, std::string_vie
 {
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);
+	m_offer_revision = 0;
 	for (int i = 0; i < 8; i++)
 	{
 		m_slots[i].v1 = -1;
@@ -326,6 +320,7 @@ bool DialogBox_Exchange::on_enable(int type, int64_t v1, int v2, std::string_vie
 
 bool DialogBox_Exchange::on_disable()
 {
+	m_offer_revision = 0;
 	for (int i = 0; i < 8; i++)
 	{
 		int slot = m_slots[i].inv_slot;
@@ -348,6 +343,7 @@ bool DialogBox_Exchange::on_disable()
 
 void DialogBox_Exchange::reset_slots()
 {
+	m_offer_revision = 0;
 	for (int i = 0; i < 8; i++)
 	{
 		m_slots[i].v1 = -1;
@@ -368,4 +364,20 @@ int DialogBox_Exchange::find_empty_slot(int start, int end) const
 	for (int i = start; i < end; i++)
 		if (m_slots[i].v1 == -1) return i;
 	return -1;
+}
+
+bool DialogBox_Exchange::has_offers() const
+{
+	return m_offer_revision != 0 && (m_slots[0].v1 != -1 || m_slots[4].v1 != -1);
+}
+
+void DialogBox_Exchange::on_offer_changed(uint32_t offer_revision)
+{
+	m_offer_revision = offer_revision;
+	auto* confirm = get_dialog_box_as<DialogBox_ConfirmExchange>(DialogBoxId::ConfirmExchange);
+	if (confirm->is_enabled() && confirm->m_mode == DialogBox_ConfirmExchange::mode::question)
+	{
+		disable_dialog_box(DialogBoxId::ConfirmExchange);
+		m_mode = mode::pending;
+	}
 }

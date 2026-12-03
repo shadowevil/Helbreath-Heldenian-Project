@@ -89,7 +89,7 @@ void send_gizon_item_change(CGame& game, int client_h, int item_index, CItem* it
 /// <summary>Sends an exchange notify of the given type to to_h, describing one item and amount from from_h.</summary>
 /// <tags>exchange, trade</tags>
 /// <remarks>side is exchange_side::mine for the offerer's own window (item_index is its slot), theirs for the partner's (the slot is not sent).</remarks>
-void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount);
+void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount, uint32_t offer_revision);
 
 /// <summary>Crusade (PacketNotifyCrusadeState): the crusade begins, the player's duty changes, or it ends (active 0).</summary>
 /// <tags>crusade, notify</tags>
