@@ -1,7 +1,7 @@
 {
   "id": "HH-0374",
   "summary": "Dark Knight Full-Helm: worn frame lies outside the character dialog",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:04:45Z",
-  "updated": "2026-12-01T02:41:16Z",
+  "updated": "2026-12-03T15:53:07Z",
   "links": {
     "commits": [
       "bf4df003"
@@ -28,13 +28,18 @@
       "author": "database",
       "at": "2026-11-30T05:57:10Z",
       "body": "Editor, 2026-11-29: items.data.sql edited (bak 890b2e97). 707 and 725 display_id 21 -> 0 (colour 6 kept); 706 renamed \"Dark Knight Hauberk (M)\". Checked against rows, ItemSpriteMetadata.json (id 0 full_helm helm, id 21 hauberk) and 3.82 Item3.cfg:70,71,91,92. Only 707 and 725 are head rows with display_id 21. No name-based lookup of 706 found (server uses item ids). build_databases.py not run: PM to run it, then check live."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T15:53:06Z",
+      "body": "Live 2026-12-03. A private copy of the deployed server and data served items 707 and 725 to the matching test bodies. Inspected both bag captures and both correctly rendered full helmets on the doll. The male test equipped using normal inventory input; the female worn case loaded persisted equipment from the private fixture. Captures: build/screenshots/hh0374-male-bag.png, hh0374-male-worn.png, hh0374-female-bag.png and hh0374-female-equipped-on-login.png."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T15:53:07Z",
+          "done": "2026-12-03T15:53:07Z"
         }
       ]
     }
