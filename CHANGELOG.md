@@ -907,3 +907,5 @@ Verified long Text dialog scrolling and live NPC quest text alongside chat and C
 Verified that newly received items occupy separate visible spots near the bag edge and keep their positions after logout.
 
 Verified action-bar and panel sampling at the supported scales, including anti-aliasing seam changes.
+
+Verified Hero Cape purchases and upgrade refusals. Reopened the ticket because one missing upgrade target is still referenced.
