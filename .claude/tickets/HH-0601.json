@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T06:03:08Z",
+  "updated": "2026-12-03T06:19:58Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -42,7 +42,8 @@
       "2d5d29cd",
       "ba939c71",
       "785f361c",
-      "32652f8f"
+      "32652f8f",
+      "a447c661"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -304,6 +305,16 @@
       "author": "pm",
       "at": "2026-12-03T06:03:08Z",
       "body": "Windows Debug Game build and separate startup/stat reviews verified. Read two actual Windows startup dialogs: missing general archive falls back to dotted keys and missing effects archive shows the localized title/body with native detail. The Windows input tool did not dismiss the dialogs, so their natural exit code was unverified. Clean build could start, join the P17 game and display HP +20, MP +20 and SP +3 from normal supplies/regeneration. Deployed client-only artifact. Exact window allocation failure and authoritative level-up remain active."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:09:13Z",
+      "body": "Verified the S52 native allocation error through a closed Debug-only launcher fault after intact archives loaded. Windows accessibility showed ERROR / Failed to allocate window!, and the scratch log recorded bad allocation. The fixture was reverted before the clean build. Natural modal exit remains unverified because Windows input was denied."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:19:50Z",
+      "body": "Verified Level 12 and same-level stat reset live. Packet sequence was 0x0B16 stat snapshot, 0x0B46 typed notice, then 0x0B0A experience. The same-level tester command suppressed the headline. Natural leveling is unverified. Clean Debug developer pair rolled forward on protocol 17 and verified 6,829 canonical world rows in 43 tables. Fishing remained unverified because the shoreline patrol found no eligible pool."
     }
   ],
   "goals": [
@@ -546,9 +557,9 @@
         {
           "id": "S31",
           "title": "sources/client/dialog_box_party.cpp - Key party controls and route authoritative party outcome through server notice",
-          "status": "done",
+          "status": "active",
           "started": "2026-12-03T05:39:01Z",
-          "done": "2026-12-03T05:39:01Z"
+          "done": null
         },
         {
           "id": "S32",
@@ -651,9 +662,9 @@
         {
           "id": "S46",
           "title": "sources/client/network_messages_stats.cpp - Key seven local delta presentations and move authoritative level-up notice to server",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T05:54:07Z",
-          "done": null
+          "done": "2026-12-03T06:19:58Z"
         },
         {
           "id": "S47",
@@ -693,9 +704,9 @@
         {
           "id": "S52",
           "title": "sources/client/wmain.cpp - Provide boot-accessible keys for visible failure to allocate a window",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T05:54:07Z",
-          "done": null
+          "done": "2026-12-03T06:09:13Z"
         },
         {
           "id": "S53",
@@ -756,16 +767,16 @@
         {
           "id": "S61",
           "title": "sources/server/client_common_handler.cpp - Make authoritative level-up notices use server keys while preserving existing stat, point and EXP envelopes",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:19:58Z",
+          "done": "2026-12-03T06:19:58Z"
         },
         {
           "id": "S62",
           "title": "sources/server/player_progression.cpp - Emit keyed level-up event with authoritative level while preserving stat and points changes",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:19:58Z",
+          "done": "2026-12-03T06:19:58Z"
         },
         {
           "id": "S63",

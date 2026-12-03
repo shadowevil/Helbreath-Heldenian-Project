@@ -1071,9 +1071,6 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 
 
 
-#define	NOTIFYMSG_LEVELUP1	"Level up!!! Level {}!"
-#define	NOTIFYMSG_LEVELUP2	"Level up!"
-
 
 #define	NOTIFYMSG_LIMITED_LEVEL1	" Trial version user can not rise anymore the experience!"
 

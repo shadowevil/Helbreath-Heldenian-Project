@@ -861,3 +861,4 @@ Localized Party invitations, configuration update banners, and the Commander cav
 Moved ability equip and readiness messages and shutdown countdowns to the server localization catalog. Preserved ability state, timed milestones, and operator-authored shutdown text.
 
 Localized startup errors and client stat changes, and preserved window cleanup when initialization fails.
+Localized the authoritative level-up notice and preserved the order of stat updates and experience feedback.

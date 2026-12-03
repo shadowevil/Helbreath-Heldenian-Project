@@ -876,6 +876,7 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.learned',
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic_study.required_intelligence', 'INT must be more than {intelligence} to learn.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.party.member_joined', '{player_name} joined the party.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.party.member_withdrew', '{player_name} withdrew from the party.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.progression.level_up', 'Level up!!! Level {level}!');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.quest.offer_unavailable', 'That quest is no longer on offer; ask the officer again.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.countdown.one', 'You have {count} minute to get forced recall. Recall is not available in the opposite town.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.countdown.other', 'You have {count} minutes to get forced recall. Recall is not available in the opposite town.');

@@ -4,13 +4,11 @@
 #include "floating_text_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "log.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
-#include <format>
 #include <string>
 #include "screen_on_game.h"
 #include "audio_manager.h"
@@ -122,8 +120,6 @@ namespace NetworkMessageHandlers {
 
 	void HandleLevelUp(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string txt;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 		if (!pkt) return;
 
@@ -131,9 +127,6 @@ namespace NetworkMessageHandlers {
 
 		// Reset exp so the subsequent Notify::Exp (with remainder) shows as an increase, not a decrease
 		game->m_player->m_exp = 0;
-
-		txt = std::format(NOTIFYMSG_LEVELUP1, game->m_player->m_level);
-		event_list_manager::get().add_event(txt.c_str(), 10);
 
 		switch (game->m_player->m_player_type) {
 		case 1:

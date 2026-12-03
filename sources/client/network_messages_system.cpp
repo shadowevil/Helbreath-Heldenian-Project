@@ -481,9 +481,17 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 		return true;
 	}
 
-	if (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
+	// Keep the level-up headline ahead of the snapshot's following EXP feedback.
+	const bool level_up = key == "notice.progression.level_up";
+	if (level_up && (header->flags != 0 || header->argument_count != 1 || arguments.entries.front().name != "level"
+		|| !std::holds_alternative<std::int64_t>(arguments.entries.front().value)))
+	{
+		return true;
+	}
+	const bool show_level_up_now = level_up && hb::client::server_text::has_published_catalog();
+	if (!show_level_up_now && (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
 		|| (arguments.requires_items && !game->m_config_progress.of(ConfigCacheType::Items).complete)
-		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete))
+		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete)))
 	{
 		return false;
 	}

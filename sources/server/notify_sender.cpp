@@ -821,6 +821,12 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.levelup_points = static_cast<uint16_t>(std::max(game.m_client_list[to_h]->m_levelup_pool, 0));
 		pkt.majestic_points = static_cast<int32_t>(game.m_client_list[to_h]->m_gizon_item_upgrade_left);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (msg_type == Notify::LevelUp && ret >= 0 && bound_notice_client(game, to_h) != nullptr)
+		{
+			constexpr bool requires_init_data_sent = false;
+			send_notice_packet(game, to_h, "notice.progression.level_up", {{"level", pkt.level}},
+				std::nullopt, requires_init_data_sent);
+		}
 		break;
 	}
 
