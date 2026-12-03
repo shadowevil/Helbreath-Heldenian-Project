@@ -993,3 +993,5 @@ Fixed offline summon so it updates only the resolved character's saved location 
 Completed the database text migration verification after the offline summon fix passed Windows and Linux compilation and live persistence checks.
 
 Verified visible ownership and removal at the west-edge client pivot and successful live initialization at both map boundaries.
+
+Verified a real server-initiated force recall from Aresden to Elvine, with notices, map initialization, and saved destination.

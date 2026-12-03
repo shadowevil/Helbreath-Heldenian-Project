@@ -1,0 +1,24 @@
+{
+  "id": "HH-0640",
+  "summary": "Partial shop sale quote shows the held stack quantity",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-03T19:12:08Z",
+  "updated": "2026-12-03T19:12:08Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0568"
+    ]
+  },
+  "body": "On the protocol 20 private Windows server, selecting a partial sale of 32,768 Snake Tongues from 73,000 rendered 73,000 as the item quantity in the native sale quote heading. The footer quoted 819,200 Gold, and the server sold exactly 32,768 and paid 819,200. The remaining 40,232 were visible and later sold in the separate capped scenario. Evidence tester/live-client/hh0568-p20-sale-32768.json and its quote screenshot.\n\n**Done when:** the native quote identifies the selected sale quantity and displays the correct item name for a partial or full stack. Verify both modes with a real Shop Keeper quote.\n"
+}

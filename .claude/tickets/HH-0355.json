@@ -1,7 +1,7 @@
 {
   "id": "HH-0355",
   "summary": "d-090 server waves S23-S31: move server game.cpp functions to their subsystems",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:13Z",
-  "updated": "2026-12-01T02:40:45Z",
+  "updated": "2026-12-03T19:12:51Z",
   "links": {
     "commits": [
       "dbbb55fc",
@@ -36,13 +36,18 @@
       "author": "server",
       "at": "2026-11-30T08:06:48Z",
       "body": "Leftovers (bak 8b1e4b4c) and S27-S31 moved out of server game.cpp (uncommitted). bak ids: S27 15ea0a67, S28 0553a2e0, S29 55c0dfba, S30 b4781295, S31 488c7a51. proof3.py S27..S31 passed; Windows and Linux Debug server builds verified, sources unchanged. S27 admin functions are free functions in hb::server::admin (server_command.h/.cpp); get_level_exp went with S28; response_save_player_data_reply_handler no longer exists; claim_teleport_approval moved with S31 (the unnamed namespace is gone)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:12:51Z",
+      "body": "Verified representative real paths for S23-S31: live weighted outcome capture, real battlefield broadcasts and NPCs, player stats, GM goto and come, cold/warm configuration distribution, database persistence, and both denied and accepted native map teleport authorization. Actual protocol 20 native level-up allocation consumed the three available points and persisted STR 14 to 17, pool 3 to 0 after clean logout. Evidence HH-0355-level-points-live.json, live_data/approved_fixes_p20/HH-0515-live.json, HH-0403-valid-door-retry.json, HH-0554-live-audit.json and earlier live distribution, war and NPC captures. This is representative live gameplay across the reviewed moves."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -68,9 +73,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T19:12:51Z",
+          "done": "2026-12-03T19:12:51Z"
         }
       ]
     }

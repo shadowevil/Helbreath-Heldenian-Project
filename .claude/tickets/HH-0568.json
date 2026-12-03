@@ -1,7 +1,7 @@
 {
   "id": "HH-0568",
   "summary": "Shop sale: confirm price casts the count to short, and gold can land on the ground",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T03:31:24Z",
-  "updated": "2026-12-01T06:04:03Z",
+  "updated": "2026-12-03T19:12:51Z",
   "links": {
     "commits": [
       "751a2814"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "Two older faults in the shop sale, by reading, 2026-11-30: the confirm price casts the count to short while the quote uses int, so they differ above 32,767; a partial stack sale with a full bag and no gold stack drops the gold on the ground.\n\n**Done when:** quote and confirm use the same count and price, and no sale puts gold on the ground.\n\nSource: HH-0564 work.\n\n**Committed, 2026-11-30 (pm):** 751a2814. Reviews PASS. Windows Debug server exit 0, Linux server exit 0 (files equal). Live text: 586 checks, 0 failed; 84 of 85 mutants caught, the other is an unreachable guard. Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:12:50Z",
+      "body": "Verified native sale arithmetic and payout safety live. Full bag with no Gold stack returned the real bag-full refusal and left all 73,000 Snake Tongues. After creating a Gold stack, selected 32,768 quoted and paid exactly 819,200, leaving 40,232. Native input of 40,233 clamped to 40,232 and quote and payout both capped at 1,000,000. Final saved bag had one Gold stack of 1,819,202, 48 fillers and zero tongues. No ItemDrop events or ground entities appeared in all four sale scenarios. The partial quote heading used the held count, tracked separately in HH-0640. Evidence tester/live-client/hh0568-p20-*.json and real screenshots."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T19:12:51Z",
+          "done": "2026-12-03T19:12:51Z"
         }
       ]
     }
