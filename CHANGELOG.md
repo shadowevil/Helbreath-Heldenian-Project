@@ -921,3 +921,5 @@ Verified aligned text keeps its first glyph at supported scales. Recorded additi
 Verified force-login confirmation and cancellation, and checked character creation and deletion against the live database.
 
 Verified live event, chat, NPC dialog, level-up and Majestic stat text.
+
+Verified all four Angelic pendant upgrades, Majestic point costs, the +10 cap, and the Merien stone refusal.
