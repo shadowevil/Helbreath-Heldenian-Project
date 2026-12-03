@@ -1,7 +1,7 @@
 {
   "id": "HH-0331",
   "summary": "Remove client CMsg: chat and text lines as std::string",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:12:21Z",
-  "updated": "2026-12-03T16:45:43Z",
+  "updated": "2026-12-03T16:59:00Z",
   "links": {
     "commits": [
       "30e626a2",
@@ -29,13 +29,18 @@
       "author": "pm",
       "at": "2026-12-03T16:45:43Z",
       "body": "Live chats and F9 history verified with two clients, including white normal lines, gray whispers, scrolling and wrapped-line Ctrl+T. Actual Help and the HH-0569 ended-Crusade Text dialog were observed. Keep the live step open for the remaining long Text scroll and NPC quest text cases. Evidence: .claude/scratch/tester/live-client/chat-media.json, whispers.json, and HH-0569 modal evidence."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:59:00Z",
+      "body": "Completed the remaining live cases on the same deployed client against an isolated server. Help > News received a real ResponseNoticement carrying 32 seeded lines. Scrolling revealed lines 16 through 32 and scrolling back reproduced the same top text pixels. In Elvine Cityhall, the actual officer sent NpcTalk, the client rendered the Slime quest text and normal Accept received QuestContents. Together with the two-client chat, history and whisper hotkey run and the expired Crusade Text dialog, this covers the affected paths. Evidence: HH-0331-live-news.json and HH-0331-live-npc-quest.json under verification scratch."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -61,9 +66,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T16:59:00Z",
+          "done": "2026-12-03T16:59:00Z"
         }
       ]
     }

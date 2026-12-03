@@ -901,3 +901,5 @@ Verified that a rejected Hero armor upgrade preserves its saved level, durabilit
 Verified all item ID mappings against live config data and confirmed special item coloring in the drop dialog.
 
 Verified that +1 and +2 Merien armor retain their maximum durability after relogging. Recorded button centering measurements at all supported UI scales.
+
+Verified long Text dialog scrolling and live NPC quest text alongside chat and Crusade notices.
