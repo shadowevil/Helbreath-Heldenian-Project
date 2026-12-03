@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:35:04Z",
-  "updated": "2026-12-01T02:40:14Z",
+  "updated": "2026-12-03T18:09:53Z",
   "links": {
     "commits": [
       "9a395d5a"
@@ -33,6 +33,11 @@
       "author": "client",
       "at": "2026-11-30T03:46:51Z",
       "body": "Review findings F1-F5 (checkpoints `661e519d`, `7ba40a44`). Widths measured with the client's own SFML (`sf::Text`, wine_tahoma 12), not Pillow. Nothing was seen in a client; Linux not built (other Linux client builds were running).\n\n- **F1** shop warnings, item upgrade (3 lines, 2 counts), city hall (2 lines, teleport rows) and the bank wait line go through the aligned/wrapped helpers. The shop's armour STR warning moved from y 288 (over the buttons) to rows 258/273, as the other warnings. No wording changed.\n- **F2** Text and NPC talk draw a wrapped copy of their lists and count and scroll by wrapped rows. NPC talk now shows 15 rows (was 17): rows 16 and 17 lay on the buttons, and more texts reach them once wrapped.\n- **F3** the crusade Help link is at x 200 (was 210), hit rect 201..241.\n- **F4** put_aligned_string keeps HEAD's place whenever the clip shows the whole line there, so dialogs without a content clip cut nothing.\n- **Quest** \"You are on a monster conquering quest.\" is one row again, at its old y 50 (222 px, fits).\n- **F5** `.claude/scratch/editor/hh0323/calls.py` (all 413 text call sites of the 21 clipped dialogs), `contents.py` (staged contents), `real.py` (format lines with the seed's names and numbers). No fixed text is cut except the two `====` separators in contents1000. Names and effects at runtime stay with HH-0369."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:09:53Z",
+      "body": "Live representative dialogs passed clipping checks with no warnings, including the original Crusade Job text on the gated live dialog, actual Command Hall Trade/Hire, Guide Map, and a live normal HUD/dialog sweep. Full linked HH-0328 checklist remains open. Evidence and exact gaps at tester/hh0328/comprehensive-checklist.md."
     }
   ],
   "goals": [

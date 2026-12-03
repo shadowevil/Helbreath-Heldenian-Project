@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:11Z",
-  "updated": "2026-12-01T02:40:42Z",
+  "updated": "2026-12-03T18:09:53Z",
   "links": {
     "commits": [
       "f3d729b4"
@@ -28,6 +28,11 @@
       "author": "server",
       "at": "2026-11-30T05:44:04Z",
       "body": "S10-S16 moved out of server game.cpp (uncommitted; bak layers 0e2ba613 S10, 10690456 S11, dfa17407 S12, 70a4df96 S13, 868db400 S14, fe501f0b S15, 0f5fb6ca S16). 34 functions + move-loc tables/builder + 2 empty-pos tables moved; register_map skipped (called from db/world_loaders.cpp, off limits). Windows Debug and Linux Debug builds verified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:09:53Z",
+      "body": "Live private console reload all while Fx5127 remained connected. Server logged reload of named configs, formulas, shops, colors and attributes, and Config reload pushed to 1 client. The client journal recorded the config reload control and new pages consecutively. Evidence HH-0353-private-reload-packets.json and the hh0463-server runtime log. Angel acquisition and the special ability event remain to be exercised alongside prior movement, login, network and 78-map startup evidence."
     }
   ],
   "goals": [

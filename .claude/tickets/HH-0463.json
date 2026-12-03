@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:52Z",
-  "updated": "2026-12-01T02:43:13Z",
+  "updated": "2026-12-03T18:09:53Z",
   "links": {
     "commits": [
       "93e334ba",
@@ -29,6 +29,11 @@
       "author": "server",
       "at": "2026-11-30T15:31:00Z",
       "body": "The client's \"walks nearer\" for a bow click out of range was confirmed by the user on 2026-11-30 (\"That sounds solid to me\"). A single click stops at the first tile that has the target in cast range."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:09:53Z",
+      "body": "Live normal bow shot verified at exactly 12 columns. At (112,68), the real Dark Elf at (125,68) was absent from the client entity stream. One normal walk to (113,68) made it appear at distance 12. Clicking sent normal attack action 3, got a motion confirmation and set-item-count reply, and the persisted arrow stack fell from 497 to 496. The natural stream limit equals 12 columns, so the required one-click auto-walk from a visible horizontal out-of-range target remains unverified. Evidence HH-0463-horizontal-boundary.json and screenshots in verification scratch."
     }
   ],
   "goals": [
