@@ -915,3 +915,5 @@ Verified unsigned palette IDs, untinted rendering for missing colors, and live i
 Verified that the running server loads and alternates rotating notices and the client displays both messages.
 
 Recorded live login-result checks and filed the rejected password change and display footer regressions.
+
+Verified aligned text keeps its first glyph at supported scales. Recorded additional live dropdown and magic shop text checks.
