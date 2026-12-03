@@ -1043,3 +1043,5 @@ Verified that Majestic strength changes and removal of a two-handed weapon immed
 Verified exact item identity and counts across ground splits, bank operations, exchange, and Give. A withdrawal joined the offered stack without changing the quantity agreed for trade.
 
 Verified the configured stat gain and live allocation at the cap, plus real startup refusal of invalid point ranges and incompatible stat settings.
+
+Recorded live retention and reuse after expired arena tickets and applying dye removal to an uncolored item.

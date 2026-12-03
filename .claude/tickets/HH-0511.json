@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:51:33Z",
-  "updated": "2026-12-03T18:32:16Z",
+  "updated": "2026-12-03T21:18:24Z",
   "links": {
     "commits": [
       "8b136329",
@@ -49,6 +49,11 @@
       "author": "pm",
       "at": "2026-12-03T18:32:16Z",
       "body": "Live normal bag uses for Health 91, Big Health 92 and Mana 93 each sent ReqUseItem and received the matching SetItemCount result. Resource values stayed (47,29,18), all three separate item counts stayed one through logout, and each following command succeeded, exercising lock release. Remaining targeted dye/manual/ticket/scroll branches have only the reviewed historical proof or separate ticket checks. Evidence HH-0511-full-potions-confirmed.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:18:24Z",
+      "body": "Native protocol 20 used an expired Arena Ticket twice at the warehouse. Both uses received a notice and matching count reply, and the same ticket persisted at count one after logout. Applying Dye Removal to a dyeable dagger already at color zero returned an item-color acknowledgement and notice, retaining both the remover and unchanged dagger. One additional untouched test ticket was created while reopening the Item Creator and was distinguished by its separate saved slot. Manual and refused-scroll paths stay open. Evidence tester/hh0348-p20/hh0511-ticket-dye-persisted.json and the corresponding journals."
     }
   ],
   "goals": [
