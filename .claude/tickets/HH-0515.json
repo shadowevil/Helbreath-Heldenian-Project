@@ -1,7 +1,7 @@
 {
   "id": "HH-0515",
   "summary": "The come command on an offline player reports success and does nothing",
-  "status": "in_review",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:26:44Z",
-  "updated": "2026-12-03T19:02:39Z",
+  "updated": "2026-12-03T19:04:32Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "00f32a27"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -37,7 +39,7 @@
     {
       "id": "G1",
       "title": "Fix and verify offline summon",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -49,9 +51,9 @@
         {
           "id": "S2",
           "title": "Review and compile on Windows and Linux",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T18:48:16Z",
-          "done": null
+          "done": "2026-12-03T19:04:32Z"
         },
         {
           "id": "S3",

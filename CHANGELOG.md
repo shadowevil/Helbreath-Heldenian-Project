@@ -985,3 +985,7 @@ Verified inactive portal refusal, ordinary movement and save after refusal, and 
 Verified that a live server accepts the legacy Apocalypse config and remains playable across the retired event window.
 
 Verified real Windows and Linux shutdown signals persist online players and close databases. Measured a named missing-map startup failure and clean exit.
+
+Verified protocol 20 exchange and offline summon on Windows, plus live Hoe equip and release and the Protection From Arrow aura.
+
+Fixed offline summon so it updates only the resolved character's saved location and reports a failure when SQLite cannot write it. Verified offline and online summon in live play.
