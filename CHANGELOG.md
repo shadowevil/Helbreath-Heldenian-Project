@@ -911,3 +911,5 @@ Verified action-bar and panel sampling at the supported scales, including anti-a
 Verified Hero Cape purchases and upgrade refusals. Reopened the ticket because one missing upgrade target is still referenced.
 
 Verified unsigned palette IDs, untinted rendering for missing colors, and live item durability and exchange purity. Filed the duplicate exchange purity row separately.
+
+Verified that the running server loads and alternates rotating notices and the client displays both messages.

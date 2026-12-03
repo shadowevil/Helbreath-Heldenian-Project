@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:45Z",
-  "updated": "2026-12-01T02:40:25Z",
+  "updated": "2026-12-03T17:10:26Z",
   "links": {
     "commits": [
       "b0757f75"
@@ -23,6 +23,13 @@
     ]
   },
   "body": "W2 of HH-0332 (d-089). put_aligned_string (306 callers), put_string (107), add_event_list (363), set_top_msg. Mode 1, 3 cycles. Depends on W1.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n## W2 done, 2026-11-30 (bak dff05819, 9 files)\n\n- event_list_manager::add_event and add_event_top, and add_event_list in IDialogBox and IGameScreen take std::string_view; the event list still stores std::string. set_top_msg and every put_* already did (HH-0334 and HH-0350 moves).\n- From HH-0337's W1 notes: draw_stat_value takes std::string_view and the four (char*) casts at put_string calls are gone. Still W4: measure_run, draw_run, bake_run, bake_glow and the NUL contract line (shared), TesterItemSearchEntry and TesterMapEntry names.\n- Audit: 378 sites (declarations and forwards included); no caller can pass null, a raw buffer or an unterminated name.\n- Windows client Debug and Release build; Linux and live play (event lines, level-up and majestic dialogs, NPC query) unverified.\n\n**Committed, 2026-11-30 (pm):** b0757f75. Opus review PASS (386 sites parsed, no behaviour change). Windows client Debug and Release built by the editor. Linux and live checks pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD d075f4f7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:10:26Z",
+      "body": "Live event list, ordinary dialog rendering, a real type-2 shout and the HH-0331 two-client whispers are verified in the running build. The editor also named level-up and Majestic dialogs; those have not been run in this batch. Evidence: HH-0335-live-shout.json, hh0335-live-shout.png, and HH-0330-rotating-notices.json in verification scratch."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
