@@ -1,7 +1,7 @@
 {
   "id": "HH-0338",
   "summary": "d-089 W5: Remove the server G_cTxt global buffer (char[512], wmain.cpp:37)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:46Z",
-  "updated": "2026-12-01T02:40:29Z",
+  "updated": "2026-12-03T18:02:00Z",
   "links": {
     "commits": [
       "8ce8dfe0"
@@ -28,13 +28,18 @@
       "author": "server",
       "at": "2026-11-30T02:28:19Z",
       "body": "G_cTxt removed: definition (wmain.cpp) and all 14 extern lines deleted; 0 uses left in sources/server and sources/dependencies. game.cpp: 5 sprintf+log pairs became a single hb::logger call with std::format placeholders (same text). Dead writes (value never read) deleted: game.cpp \"empty player handle\" and the empty \"Unknown message received\" if/else, entity_manager.cpp tower-broken and mob-event, skill_manager.cpp commented-out block. Two sites logged a G_cTxt nobody had written (stale text): request_resurrect_player now logs its own \"(!!!) Player({}) Tried To Use Resurrection Hack\" message (it was built into a local buff and never logged), and war_manager.cpp's strike-point log of the stale buffer was deleted. bak 4df0f336. Windows build passes; Linux build see below.\nLinux server Debug build passes."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:01:59Z",
+      "body": "Verified the planned live server startup, admin command and war-log checks. The private deployed runtime opened all 78 configured maps and recorded two actual Heldenian starts and ends from GM commands, corroborated by battlefield entry, a gate at its configured tile, and player HP changes. The developer runtime logged the real Crusade cycle corroborated by the HH-0601 report and reward. Sources are heldenian_combat/server/gamelogs/server.log, HH-0549-live-command-cycle.json and the developer server log."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:01:59Z",
+          "done": "2026-12-03T18:01:59Z"
         }
       ]
     }

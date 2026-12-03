@@ -939,3 +939,5 @@ Verified Heldenian counts reach both battlefield clients during live play.
 Verified that single-target magic damages enemy players during and after Heldenian.
 
 Verified that the TEST and PROD release build entry point refuses TESTER_ONLY before compilation.
+
+Verified the moved client systems through live quests, citizenship, a saved screenshot, login and skills, character rendering, map transitions, server news and chat. Recorded the vacant Type 2 battlefield gate cleanup.
