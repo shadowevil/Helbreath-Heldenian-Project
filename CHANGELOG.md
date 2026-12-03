@@ -951,3 +951,5 @@ Verified live block-list persistence and Command Hall text fitting. Reproduced t
 Verified live client dialog opening, file paths and name tables across login, shop, items and NPC services.
 
 Verified a bow shot and persisted arrow use at 12 columns, live config reload, City Hall and quest flows, and Guide Map clipping.
+
+Verified unknown item fallback labels and artwork after a live config reload. Overloaded sales obeyed weight limits, but a valid one-way exchange did not open confirmation.

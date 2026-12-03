@@ -1,7 +1,7 @@
 {
   "id": "HH-0353",
   "summary": "d-090 server waves S10-S16: move server game.cpp functions to their subsystems",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:11Z",
-  "updated": "2026-12-03T18:09:53Z",
+  "updated": "2026-12-03T18:16:58Z",
   "links": {
     "commits": [
       "f3d729b4"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T18:09:53Z",
       "body": "Live private console reload all while Fx5127 remained connected. Server logged reload of named configs, formulas, shops, colors and attributes, and Config reload pushed to 1 client. The client journal recorded the config reload control and new pages consecutively. Evidence HH-0353-private-reload-packets.json and the hh0463-server runtime log. Angel acquisition and the special ability event remain to be exercised alongside prior movement, login, network and 78-map startup evidence."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:16:58Z",
+      "body": "Verified live regression across S10-S16. Map init and movement streamed real tiles and actors, 78/78 maps initialized and normal teleports loaded, rotating news and new sessions worked, and a private console reload all pushed config pages to an active client. Real Gail Command Hall purchase produced Strength Angel 1108 and reduced Majestic points 74 to 69, persisted after logout. Double-clicking a real Xelima Rapier 612 equipped it, Page Up sent request 0x0A40 and the server answered 0x0B93; equipped item and positive cooldown 1161 persisted after logout. Evidence HH-0353 JSON and screenshots in verification scratch. Rare timed event drops were outside this representative regression."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:16:58Z",
+          "done": "2026-12-03T18:16:58Z"
         }
       ]
     }
