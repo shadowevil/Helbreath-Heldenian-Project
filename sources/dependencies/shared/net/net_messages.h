@@ -250,7 +250,6 @@ namespace Notify
 		SpecialAbilityEnabled                   = 0x0B92,
 		SpecialAbilityStatus                    = 0x0B93,
 		Crusade                                 = 0x0B94,
-		LockedMap                               = 0x0B95,
 		CrusadeResult                           = 0x0B96, // PacketNotifyCrusadeResult
 		CrusadeContribution                     = 0x0B99, // PacketNotifyCrusadeContribution
 		MapStatusNext                           = 0x0B97, // PacketNotifyCrusadeMapPage, every page (is_last marks the final one)

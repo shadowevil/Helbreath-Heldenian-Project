@@ -1335,15 +1335,16 @@ std::string_view Screen_OnGame::logout_refusal() const
     return {};
 }
 
-void Screen_OnGame::cancel_logout(const char* text)
+bool Screen_OnGame::cancel_logout()
 {
-    if ((m_logout_count <= 0) || m_game->m_force_disconn) return;
+    if ((m_logout_count <= 0) || m_game->m_force_disconn) return false;
     m_logout_count = -1;
-    event_list_manager::get().add_event(text, 10);
+    return true;
 }
 
 void Screen_OnGame::on_logout_effect()
 {
     if (m_logout_by_window && !effect_refuses_window_close) return;
-    cancel_logout(std::string(logout_refusal()).c_str());
+    if (cancel_logout())
+        event_list_manager::get().add_event(logout_refusal(), 10);
 }

@@ -702,14 +702,16 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 
 namespace hb::client
 {
-	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec)
+	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec,
+		std::optional<std::uint32_t> received_at)
 	{
-		if (game->on_game() == nullptr) return;
+		auto* screen = game->on_game();
+		if (screen == nullptr) return;
 
-		game->on_game()->m_top_msg = string;
-
-		game->on_game()->m_top_msg_last_sec = last_sec;
-		game->on_game()->m_top_msg_time = GameClock::get_time_ms();
+		screen->m_top_msg = string;
+		screen->m_top_msg_last_sec = last_sec;
+		screen->m_top_msg_time = received_at ? *received_at : GameClock::get_time_ms();
+		++screen->m_top_msg_generation;
 	}
 }
 

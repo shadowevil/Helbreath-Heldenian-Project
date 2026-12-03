@@ -59,6 +59,12 @@ void send_counted_notice(CGame& game, int client_h, std::string_view key, std::i
 void send_counted_notice(CGame& game, int client_h, std::string_view key, std::uint64_t count,
 	std::initializer_list<notice_value> values = {});
 
+/// <summary>Sends operator text to a bound client, including while its login cache is pending.</summary>
+void send_server_broadcast(CGame& game, int client_h, std::string_view body);
+
+/// <summary>Sends a bound client the lock time and cached title of its locked map.</summary>
+void send_map_locked(CGame& game, int client_h);
+
 /// <summary>Sends the forced recall warning during init data, after the localization cache is enqueued.</summary>
 void send_initial_force_recall(CGame& game, int client_h, int ticks_left);
 

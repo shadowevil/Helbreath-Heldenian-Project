@@ -156,6 +156,47 @@ void send_counted_notice(CGame& game, int client_h, std::string_view key, std::u
 	send_notice_packet(game, client_h, key, values, notice_value{ notice_wire::count_name, count });
 }
 
+/// <summary>Returns the client after its character bind has completed.</summary>
+static const CClient* bound_notice_client(const CGame& game, int client_h)
+{
+	if (client_h < 1 || client_h >= MaxClients) return nullptr;
+	const CClient* client = game.m_client_list[client_h];
+	return client != nullptr && client->m_is_init_complete ? client : nullptr;
+}
+
+void send_server_broadcast(CGame& game, int client_h, std::string_view body)
+{
+	if (bound_notice_client(game, client_h) == nullptr) return;
+	constexpr bool requires_init_data_sent = false;
+	send_notice_packet(game, client_h, "notice.server.broadcast", {{"text", body}}, std::nullopt, requires_init_data_sent);
+}
+
+void send_map_locked(CGame& game, int client_h)
+{
+	const CClient* client = bound_notice_client(game, client_h);
+	if (client == nullptr) return;
+
+	const auto seconds = static_cast<std::int16_t>(client->m_locked_map_time);
+	const std::string_view map_id = wire_text(client->m_locked_map_name).substr(0, hb::shared::limits::MapNameLen - 1);
+	std::string title_key;
+	if (!map_id.empty())
+	{
+		title_key = "map.";
+		for (const char character : map_id)
+			title_key += character >= 'A' && character <= 'Z' ? static_cast<char>(character + ('a' - 'A')) : character;
+		title_key += ".name";
+	}
+
+	const notice_value destination = notice_wire::valid_localized_name_key(title_key)
+		? notice_value{"destination", localized_name_key{title_key}}
+		: notice_value{"destination", std::string_view{title_key}};
+
+	// A server-driven move can reach this path after bind but before the initial cache is sent.
+	constexpr bool requires_init_data_sent = false;
+	send_notice_packet(game, client_h, "notice.teleport.map_locked", {{"seconds", seconds}, destination},
+		std::nullopt, requires_init_data_sent);
+}
+
 void send_initial_force_recall(CGame& game, int client_h, int ticks_left)
 {
 	constexpr int ticks_per_minute = 20;
@@ -1148,17 +1189,6 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
-
-	case Notify::LockedMap:
-	{
-		hb::net::PacketNotifyLockedMap pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.seconds_left = static_cast<int16_t>(v1);
-		write_notify_text(pkt.map_name, string);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
 
 	case Notify::cannot_construct:
 	{

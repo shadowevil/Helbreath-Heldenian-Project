@@ -118,12 +118,6 @@ namespace net {
 		int16_t phase;
 	};
 
-	struct HB_PACKED PacketNotifyLockedMap {
-		PacketHeader header;
-		int16_t seconds_left;
-		char map_name[hb::shared::limits::MapNameLen];
-	};
-
 	struct HB_PACKED PacketNotifyCannotConstruct {
 		PacketHeader header;
 		int16_t reason;

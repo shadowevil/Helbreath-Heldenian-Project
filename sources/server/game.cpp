@@ -418,7 +418,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::SlateMana:
 	case Notify::SlateInvincible:
 	case Notify::ChangePlayMode:
-	case Notify::LockedMap:
 	case Notify::cannot_construct:
 	case Notify::meteor_strike_coming:
 	case Notify::MeteorStrikeHit:

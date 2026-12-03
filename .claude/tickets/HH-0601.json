@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-02T19:37:54Z",
+  "updated": "2026-12-03T05:15:43Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -19,7 +19,26 @@
       "7559f29f",
       "ffd7f742",
       "1005c0e2",
-      "0bbbf60a"
+      "0bbbf60a",
+      "fc8e6709",
+      "4cc1ce95",
+      "fe0d9d2e",
+      "e2b44d4a",
+      "ef974326",
+      "54e4869d",
+      "38f57a15",
+      "75d83077",
+      "49d65175",
+      "f33fd49a",
+      "7f90afde",
+      "409861ee",
+      "b7317f25",
+      "05d584fa",
+      "4bbe0038",
+      "5407b32d",
+      "16b7fb65",
+      "fa70f3bc",
+      "c0dd52e8"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -30,7 +49,7 @@
       "HH-0614"
     ]
   },
-  "body": "User, 2026-12-01 (d-139): all text players see, client and server, moves to a tall localization table in the database and a JSONL file for the client, with dot-separated keys as in SDL.\n\nSDL's form, read in `C:/Users/ShadowEvil/source/Helbreath-SDL` (read-only, located): table `localization (key, locale, text, date_updated)`, primary key `(key, locale)` (`Helbreath/stage/server/db/world/0029_unified_localization.sql`); key `<identifier>.<entity>.<field>`, snake_case parts, for example `item.dagger.name`, `effect.heal.description`, built by `key()` in `Helbreath-Demo/source/src/shared/game/localization.h`; locale `enUS`. SDL's client keeps its own UI text in `lang.json` with keys like `demo.window_title` and `{n}` placeholders (`src/client/lang.h`); an unknown key shows itself and warns once. The server never resolves a key into text on the wire.\n\nHere: `sources/client/lan_eng.h` has about 1375 define/constexpr lines (measured by grep, not all are text); about 53 server send sites carry literal text by a rough grep (lower bound). Not known: literals drawn directly in the client, and text kept in item, NPC, spell and quest rows.\n\nNot decided: whether the server's table text reaches the client from a generated JSONL or over the config sync; which locales come first; whether log, admin console and GM command text count; the wire change (key plus arguments in place of text) and its protocol step.\n\n**Done when:** an inventory of every player-facing text exists; the plan is approved by the user; no player-facing literal is left in client or server, and a check fails the build or the review on a new one or on a missing key.\n\nSource: user, 2026-12-01.\n\n**User, 2026-12-01:** asked whether the server should send a text key and values, with the client looking up the words: \"Yes, as SDL does\". Still open: how the table reaches the client, the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** \"Server side text should come in as cache upon login. Client side localization can live in the client natively\". So the table holds the server's text and goes to the client with the cached data at login (d-073); the client's own text is in the JSONL shipped with it, and is not in the table. The plan covers text needed before the cache arrives (login refusals, for example), which has to be in the client's file. Still open: the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** on starting with enUS as the only locale: \"Yes, enUS only\". Still open: GM replies, the protocol step.\n\n**User, 2026-12-01:** on whether GM command replies count: \"Everything that would be sent over the wire should be a cache of localization and a key sent over the wire for the instance for the client to do a look up\". So GM replies are included; server logs and the server console are not on the wire. PM's reading, for the plan: text people type (chat, player and guild names) has no key and travels as a value. Still open: the protocol step.\n\n**User, 2026-12-01:** \"Fallback just showing the key\". A key with no text shows the key itself.\n\n**User, 2026-12-01:** \"The only thing that does not need to be in the localization is logging - things that are rendered on screen are required\". The inventory covers everything the client renders: login and menu screens, dialogs, debug and tester overlays and GM screens included. PM's reading: the server console is logging.\n\n**User, 2026-12-01:** \"We can use the localization to format chat output and alike systems\". Chat lines (shout, guild, party, whisper) and similar output are entries with placeholders, for example `chat.whisper.format` = `{name}: {text}` (example key, not decided). For the plan and its tests: typed text is substituted once and never read as a format or a key, so a player typing `{name}` or a key sees just that.\n\n**User, 2026-12-01:** the text field is named by locale (\"text should be `enUS` or `en**`\"); game messages, crusade and help texts are client localization; quest texts come from the server as cache. First entries drafted in `staged/client/data_trial/general/localization/client.jsonl` (68) and `_dev/server_localization/server.jsonl` (8), see HH-0609.\n\n**User, 2026-12-01:** \"Remember server localization gets cached and sent to the client, so we're not duplicating on the client\". The server's text exists only in the server table and reaches the client through the login cache. The client file carries none of it. Client-side copies of server-owned text (item, NPC, spell, quest and map names, and the like) are duplicates to remove. The client JSONL holds only the client's own text, plus what is needed before the cache arrives.\n\n**Steps landed, 2026-12-02 (commit e029f37b):**\n- Step 1, client loader: `hb::client::localization` reads general/localization/client.jsonl (text, named placeholders with {{ }} escapes, .one/.other counts, missing key shows the key); the login screen and the login overlays use it. Reviewed PASS (two fixes applied).\n- Server cache: the `localization` world table (52 rows, sidecar gamedata/localization.data.sql, seed regenerated) and the recipes ride two new login cache sets (Recipes 8, Localization 9; protocol 7 -> 8). NPC talk, quest offer/reward lines and the manufacture list read them through `server_text`, which shares the client formatter. bitemcfg.txt, gen_client_recipes.py and the server-owned contents files are removed. Opus review FAIL -> fixed (formatter shared, dead code, empty-line layout, reload flags noted) -> applied; the world.db predated 0001 and was moved aside to game/server/db/world.db.stale-hh0601, then rebuilt.\n- Live (verified): login completes with Recipes 97 and Localization 52; Perry's talk shows real sentences. The manufacture list was not reached (no anvil item).\n- Wording beyond grammar listed for the user (Eldiniel, armor and robes, Perry softened, guards' cries, rear-invasion sentence, contribution \"rose/fell by\").\n\n**Left:** crusade, help (\"Coming soon...\"), gamemsglist and contents1000 into client.jsonl; \"Loading Data ...\" and the world-art error text; the four unread contents files 0/10/15/20 (user's call); NpcTalk still sends a number (HH-0484).\n\n**Staged folder cutover, 2026-12-02:** Client game-message and guide lookups now use client.jsonl, server news is held in memory for the Help menu, and deploy skips the legacy staged client contents and sprites trees. The Crusade report index gap is filled with a localized sixth line. Verified: Windows Debug client compile, general.hba repack, catalog/manifest static check, and Debug and Release deploy previews. Review caught the report guard rejecting a blank entry and Windows notice CRLF; both fixed and rebuilt. Live screens unverified. Legacy offline art tools still reference the sprite-folder layout. Existing staged assets were retained, including the owner's sprite edit.\n\n**Checklist audit, 2026-12-02:** G2 S1 is complete. Commit e029f37b is in Development and contains the world localization table, login cache, and archived client JSONL loader. The recorded live login loaded the localization cache and displayed Perry's dialogue. G2 S2 is partial (legacy client text remains). G2 S3 is partial (NoticeMsg still carries rendered text). G2 S4 remains open (no project-wide build check for new literals and missing keys). G2 S5 is the final conversion review and remains open. G3 S3 remains unverified live and G3 S4 remains open (offline tools reference staged/client/sprites).\n",
+  "body": "User, 2026-12-01 (d-139): all text players see, client and server, moves to a tall localization table in the database and a JSONL file for the client, with dot-separated keys as in SDL.\n\nSDL's form, read in `C:/Users/ShadowEvil/source/Helbreath-SDL` (read-only, located): table `localization (key, locale, text, date_updated)`, primary key `(key, locale)` (`Helbreath/stage/server/db/world/0029_unified_localization.sql`); key `<identifier>.<entity>.<field>`, snake_case parts, for example `item.dagger.name`, `effect.heal.description`, built by `key()` in `Helbreath-Demo/source/src/shared/game/localization.h`; locale `enUS`. SDL's client keeps its own UI text in `lang.json` with keys like `demo.window_title` and `{n}` placeholders (`src/client/lang.h`); an unknown key shows itself and warns once. The server never resolves a key into text on the wire.\n\nHere: `sources/client/lan_eng.h` has about 1375 define/constexpr lines (measured by grep, not all are text); about 53 server send sites carry literal text by a rough grep (lower bound). Not known: literals drawn directly in the client, and text kept in item, NPC, spell and quest rows.\n\nNot decided: whether the server's table text reaches the client from a generated JSONL or over the config sync; which locales come first; whether log, admin console and GM command text count; the wire change (key plus arguments in place of text) and its protocol step.\n\n**Done when:** an inventory of every player-facing text exists; the plan is approved by the user; no player-facing literal is left in client or server, and a check fails the build or the review on a new one or on a missing key.\n\nSource: user, 2026-12-01.\n\n**User, 2026-12-01:** asked whether the server should send a text key and values, with the client looking up the words: \"Yes, as SDL does\". Still open: how the table reaches the client, the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** \"Server side text should come in as cache upon login. Client side localization can live in the client natively\". So the table holds the server's text and goes to the client with the cached data at login (d-073); the client's own text is in the JSONL shipped with it, and is not in the table. The plan covers text needed before the cache arrives (login refusals, for example), which has to be in the client's file. Still open: the first locales, GM replies, the protocol step.\n\n**User, 2026-12-01:** on starting with enUS as the only locale: \"Yes, enUS only\". Still open: GM replies, the protocol step.\n\n**User, 2026-12-01:** on whether GM command replies count: \"Everything that would be sent over the wire should be a cache of localization and a key sent over the wire for the instance for the client to do a look up\". So GM replies are included; server logs and the server console are not on the wire. PM's reading, for the plan: text people type (chat, player and guild names) has no key and travels as a value. Still open: the protocol step.\n\n**User, 2026-12-01:** \"Fallback just showing the key\". A key with no text shows the key itself.\n\n**User, 2026-12-01:** \"The only thing that does not need to be in the localization is logging - things that are rendered on screen are required\". The inventory covers everything the client renders: login and menu screens, dialogs, debug and tester overlays and GM screens included. PM's reading: the server console is logging.\n\n**User, 2026-12-01:** \"We can use the localization to format chat output and alike systems\". Chat lines (shout, guild, party, whisper) and similar output are entries with placeholders, for example `chat.whisper.format` = `{name}: {text}` (example key, not decided). For the plan and its tests: typed text is substituted once and never read as a format or a key, so a player typing `{name}` or a key sees just that.\n\n**User, 2026-12-01:** the text field is named by locale (\"text should be `enUS` or `en**`\"); game messages, crusade and help texts are client localization; quest texts come from the server as cache. First entries drafted in `staged/client/data_trial/general/localization/client.jsonl` (68) and `_dev/server_localization/server.jsonl` (8), see HH-0609.\n\n**User, 2026-12-01:** \"Remember server localization gets cached and sent to the client, so we're not duplicating on the client\". The server's text exists only in the server table and reaches the client through the login cache. The client file carries none of it. Client-side copies of server-owned text (item, NPC, spell, quest and map names, and the like) are duplicates to remove. The client JSONL holds only the client's own text, plus what is needed before the cache arrives.\n\n**Steps landed, 2026-12-02 (commit e029f37b):**\n- Step 1, client loader: `hb::client::localization` reads general/localization/client.jsonl (text, named placeholders with {{ }} escapes, .one/.other counts, missing key shows the key); the login screen and the login overlays use it. Reviewed PASS (two fixes applied).\n- Server cache: the `localization` world table (52 rows, sidecar gamedata/localization.data.sql, seed regenerated) and the recipes ride two new login cache sets (Recipes 8, Localization 9; protocol 7 -> 8). NPC talk, quest offer/reward lines and the manufacture list read them through `server_text`, which shares the client formatter. bitemcfg.txt, gen_client_recipes.py and the server-owned contents files are removed. Opus review FAIL -> fixed (formatter shared, dead code, empty-line layout, reload flags noted) -> applied; the world.db predated 0001 and was moved aside to game/server/db/world.db.stale-hh0601, then rebuilt.\n- Live (verified): login completes with Recipes 97 and Localization 52; Perry's talk shows real sentences. The manufacture list was not reached (no anvil item).\n- Wording beyond grammar listed for the user (Eldiniel, armor and robes, Perry softened, guards' cries, rear-invasion sentence, contribution \"rose/fell by\").\n\n**Left:** crusade, help (\"Coming soon...\"), gamemsglist and contents1000 into client.jsonl; \"Loading Data ...\" and the world-art error text; the four unread contents files 0/10/15/20 (user's call); NpcTalk still sends a number (HH-0484).\n\n**Staged folder cutover, 2026-12-02:** Client game-message and guide lookups now use client.jsonl, server news is held in memory for the Help menu, and deploy skips the legacy staged client contents and sprites trees. The Crusade report index gap is filled with a localized sixth line. Verified: Windows Debug client compile, general.hba repack, catalog/manifest static check, and Debug and Release deploy previews. Review caught the report guard rejecting a blank entry and Windows notice CRLF; both fixed and rebuilt. Live screens unverified. Legacy offline art tools still reference the sprite-folder layout. Existing staged assets were retained, including the owner's sprite edit.\n\n**Checklist audit, 2026-12-02:** G2 S1 is complete. Commit e029f37b is in Development and contains the world localization table, login cache, and archived client JSONL loader. The recorded live login loaded the localization cache and displayed Perry's dialogue. G2 S2 is partial (legacy client text remains). G2 S3 is partial (NoticeMsg still carries rendered text). G2 S4 remains open (no project-wide build check for new literals and missing keys). G2 S5 is the final conversion review and remains open. G3 S3 remains unverified live and G3 S4 remains open (offline tools reference staged/client/sprites).\n\nPer-file conversion audit (owner direction). The original 8/11 milestone count and the expanded file checklist use different denominators. Track progress using the expanded checklist. Parallel editors own disjoint files, guard changes and stage catalog payloads separately. Integrate one compatible batch, build, review independently, live-test in a batch, link the commit and mark only covered file steps done. Remaining scope in a file has a separate step where needed.\n\nMeasured on f33fd49a: 279 legacy references (231 symbols, 218 exact texts) and 153 raw literal sites in two disjoint static scans. The verified controls tranche 7f90afde removed 42 macro references and one raw site, leaving 237 references (197 symbols, 192 exact texts) and 152 measured raw sites. The latter include 51 test fixture occurrences with live reachability unverified, nine boot errors and three decorative patterns. Counts describe known sites, with indirect wrappers and baked art still subject to audit. Database measurements: 502 item rows and distinct names, 115 NPC rows and 95 distinct names, and 51 text-bearing fields across 26 affix rows (not counted as visible source sites; client supplies current display). Player-entered text and stable IDs stay values. The file lists, source anchors and scripts are in .claude/scratch/researcher/hh0601_current/.\n\nControls verification: Windows Debug build and independent review passed. Muted live HUD, six stat labels, and Commander preview passed. Logout and movement branches were source-reviewed. The existing plural spacing was preserved. The deployed client matches the verified archive and executable; protocol 13 developer server stayed online.\n\nFinal audit extension: source review added the indirect wrapper and formatting sites to the two automated scans. Measured after the verified controls batch: 495 known localization-related source sites across 47 files, representing 389 distinct exact text values. This includes 237 macro references and 258 raw literal/template sites. The matched pre-controls baseline was 549 sites across 51 files and 427 exact values. Both inventories include technical fixtures, decorations, and boot messages that still need classification, so neither number is a count of new catalog keys. Exact rows and the reproducible scanner are in .claude/scratch/researcher/hh0601_current/. The expanded checklist now tracks the editing batches by file.\n\nAudit refresh on committed 05d584fa: measured 367 known localization-related sites across 31 files and 317 distinct exact text values; the same pinned scan measured 495 sites / 47 files / 389 values at 7f90afde. Breakdown: 177 macro sites, 75 named-sink raw sites, 14 extra wrappers and 101 reviewed indirect sites (190 raw sites total). Includes technical/test/formatting sites and is a lower bound, not a new-key count. Reproducible anchors and output: .claude/scratch/researcher/hh0601_current/refresh_05d584fa/. Database migration remains separately tracked.\n",
   "comments": [
     {
       "author": "pm",
@@ -81,6 +100,181 @@
       "author": "pm",
       "at": "2026-12-02T19:37:54Z",
       "body": "Help index conversion passed separate review, Windows Debug compile and the isolated protocol-9 live check. All fourteen captions rendered and a topic opened normally. Evidence: .claude/scratch/editor/hh0601_art_tools/live/hh0601_p9_localized_help_index.png and hh0601_p9_localized_help_article.png. The original developer server was restored; both listeners were verified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:39:58Z",
+      "body": "Owner directed continuing until HH-0601 is complete. Dispatched client bank text migration, review of the complete server NoticeMsg cutover, and a build gate for new literals at defined player-visible sinks. The broader client and server migration goals remain active."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:43:03Z",
+      "body": "Owner approved advancing the running developer pair. Deployed the verified protocol-9 binaries to game/client and game/server and verified byte matches and both listeners. Previous protocol-8 deploy files are preserved in a repo-only rollback snapshot; no rollback was needed."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:52:57Z",
+      "body": "Verified and separately reviewed the bank and shared-title catalog slice, including normal Warehouse Keeper -> Withdraw live on the protocol-9 developer server. Screenshot: build/screenshots/hh0601_enUS_bank_live.png. The existing repeated English hint line was intentionally preserved. The new-literal gate passed Windows Debug client/server and both Linux checker targets, plus scratch negatives; static coverage is for direct literals at named sinks, with arbitrary expressions/macros still subject to review. Server NoticeMsg transport and gameplay caller conversion are now in progress."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T19:54:34Z",
+      "body": "Server NoticeMsg conversion dispatched by owned file group: protocol-10 typed transport, gameplay/tester, GM commands, and cache-ready timing/operator announcements. The verified protocol-9 developer pair remains running during source edits. Catalog merge, removal of covered literal baseline debt, and complete review will follow before any protocol-10 deploy."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T20:25:23Z",
+      "body": "Protocol-10 NoticeMsg cutover committed and deployed to the developer pair. Verified Windows Debug server/client, both Linux localization targets, scratch cold download and same-process cache replay, direct fixed/named/count variants, and non-recursive string values through /block. Rotating notices were source-reviewed; the first scratch fixture was missing the two required notify_msg rows, so rotation was not observed live. Invalid disk-cache recovery was source-reviewed. The running developer world rebuilt from the updated seed, matches all sidecars and listens on both ports; protocol-9 static files remain in a rollback snapshot."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T20:34:57Z",
+      "body": "Fixed client text Mode 2 pass committed and deployed: 450 uses across 60 C++ files, 399 new entries, 134 unused definitions removed. Separate byte-replay review passed. Windows Debug compile, archive repack and live samples passed: Party guidance, local chat validation, item-drop prompt and cancellation with inventory item intact. Evidence: .claude/scratch/tester/hh0601_bulk/. Developer server stayed up on protocol 10. Beginning character screen and shared button follow-up; legacy dynamic text and metadata ownership still pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T20:40:55Z",
+      "body": "Character selection/creation help, shared buttons and chat patterns reviewed, built, live-sampled, and deployed on the protocol-10 developer pair. Selection and creation labels/tooltips and nonmutating Cancel passed. Chat history preserved literal brace text and its separator. Nonlocal notification chat format was source-reviewed but not exercised live. Beginning second Mode 2 client pass: about 107 verified client-owned format sites; packet-handler text is being classified separately against d-139 before any related commit."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T20:43:47Z",
+      "body": "Ownership review of skill/item messages retained 6 genuinely client-owned status and skill-delta entries and held the remaining entries out of any client commit. Magic study/training messages are being routed through the existing P10 server notice transport while typed gameplay state is preserved. Item result messages need a structured localized item argument to preserve prefixes, suffixes, upgrade level and stacks; requested the owner's input on this next wire scope. Separately preparing the local-only formatted text Mode 2 pass."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T20:51:12Z",
+      "body": "Second Mode 2 pass applied under checkpoint 033f99f6 after independent review and fresh dry-run/verify: 100 client-owned template replacements (16 counted), 3 name passthroughs, 27 files and 97 catalog rows. Seven server-owned/source-overlap expressions excluded. Separately integrated five server keys for study/training with existing P10 wire notice envelope and six client-owned skill/state entries. Seed, key verifier and both Windows Debug builds passed; paired scratch live check underway. Mixed old/new P10 binaries can omit or duplicate study notices, so deploy only as a pair."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T21:08:50Z",
+      "body": "The second client format pass and magic-study/skill-training notices are reviewed, committed, and deployed together on the P10 developer pair. Live verified both magic study failure and success through normal Sorcerer UI on the isolated pair, and integer contribution plus Health Potion HP/0.30-stone decimal tooltip on developer. Training result and mixed P10 peers were source-reviewed only; paired deployment keeps them aligned. Combined Windows Debug and Linux checker targets passed. The owner approved structured item-name notice arguments; protocol-11 transport and the buy/gain/bank first producer partition are in progress while P10 remains running."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T21:36:03Z",
+      "body": "Owner approved structured item references. The protocol-11 item notice transport passed separate review and the ordering correction passed re-review and Windows Debug compilation. Scratch login and the plural Health Potion creation notice passed live. Bank and item variant checks are running. The map-title cutover has a measured 79-title inventory and keeps 34 existing picture indices."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T21:40:52Z",
+      "body": "Protocol 11 verified and deployed as the developer pair (54e4869d). Windows Debug builds, independent transport and producer reviews, localization/seed checks, and deployment hashes passed. Live scratch checks verified Health Potion x2 creation (ID 91), Critical Dagger+1 gain, warehouse deposit and withdrawal preserving the affix/upgrade, and all eight English City Hall menu options. City Hall first loaded the older developer archive because the launcher used its working directory; explicit scratch working directory fixed the setup and the repeat passed. The developer settings were restored exactly from the before snapshot. Developer listeners 2500/9907 and world seed parity (43 tables, 5951 rows measured) passed. Split/drop/refusal packet acceptance was source-reviewed; negative send outcomes and the remaining City Hall confirmations were not exercised live. G2 S2/S3 still active."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T21:41:22Z",
+      "body": "Account creation and three connection overlays are in review preparation. Maps: client lookup and readiness routing are implemented behind the in-progress paired cache cutover. Separate editors own client/shared and server source changes. The verified protocol-11 pair stays deployed while they work."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T21:54:20Z",
+      "body": "Protocol 12 and account UI verified and deployed as 75d83077. Independent review verified exactly 79 map-title rows, all 34 picture indices and matching parchment classifications. Windows Debug paired build and localization check passed. Live cold login, warm rejoin, corrupted Localization cache recovery and same-link tester teleport each displayed exactly one localized map notice; New Account, Change Password and Delete Character displayed English and were dismissed without submitting. Scratch launch isolation is also live verified (38f57a15). Cross-world transfer is source-reviewed only because the scratch setup has one world. Developer binaries, archive and seed match tested artifacts, both ports listen, and all 6030 measured world rows match source. Remaining client text and server config/event names keep G2 S2/S3 in progress."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-02T21:55:12Z",
+      "body": "Scan review accepted using the current cached NPC config label for an existing NPC after a hot reload. Scan still uses the NPC instance for HP and MP. Verified source and seed integration for three catalog rows (measured). Compilation and live Scan remain unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T22:10:03Z",
+      "body": "Scan and System Menu verified and deployed in 49d65175 (protocol 12 unchanged). Windows Debug both builds and independent reviews passed. Normal self-cast and Rabbit targeting produced the legacy HGServer player and NPC text via localized notices. With F9 open a repeat entered history without duplicating it on the HUD. General, Graphics/Display, Audio, and Gameplay tabs rendered English in the isolated live client; display apply/revert was source-reviewed only. Deployed artifact hashes match the tested pair, both ports listen, and all 6033 measured world rows match source. Diagnostics UI and Magic/Skill cached name keys are now being prepared."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T22:15:41Z",
+      "body": "P13 Magic and Skill and Diagnostics changes passed the first Windows Debug paired build and static checks. Separate review measured exact name/ID and gameplay-field parity for 64 spells and 24 skills and found two reload issues. Editors are fixing paired catalog delivery and partial read handling before re-review. Verified developer P12 remains up, and no P13 deployment occurred."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T22:28:32Z",
+      "body": "Protocol 13 is verified and deployed (f33fd49a). Independent review and Windows Debug paired builds passed. Live cold download, warm replay, Sorcerer study refusal and success, Fishing training to 20%, casting caption, Tester, Debug and frame statistics passed. The scratch hot-reload probe published the catalog before the spell pages; the open book and map HUD updated without a duplicate arrival. Wrong-family reload was refused with no config push and the prior captions stayed intact. Canonical replay restored both captions. Both developer ports listen and each deployed artifact matches the tested build. Measured 6116 world rows matching the canonical seed. The owner requested a per-file audit and conversion checklist. Until it is added, the original checklist stands at 8/11."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T22:45:47Z",
+      "body": "Client captions and Guide Map batch verified and deployed as 409861ee. Independent review and Windows Debug incremental build passed. Live Character fields, F9 History, empty Repair All, static landmark Magicshop, cached Command Hall and numeric coordinate fallback passed; those four file steps are done. Exchange, Fishing, NPC Talk Next and Resurrect were source-reviewed, built and deployed but remain active for explicit live samples. NPC Talk Next is not reachable with current 84 measured staged response-mode-1 quests. Fishing item-name wire work is tracked separately. Developer server remains on verified protocol 13 and both listeners stayed up."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:01:57Z",
+      "body": "P14 NPC names verified and deployed in b7317f25. Measured 115 NPC IDs and 95 enUS names; ordinary cold/warm login, nameplate, service, Scan and GM spawn all passed. Accepted reload sent localization before NPC pages and updated existing nameplate and service; invalid key retained client state and sent no config pages; canonical restoration passed. Ordinary NPC death delivered the measured 114-byte state packet and HP reached zero; exact transient attacker caption source-reviewed only. Offline NPC editor and supporting readers passed SQLite parity, rollback and shared-name checks. Mixed Item/NPC file steps stay open for Item work. Deployed artifacts match scratch; developer ports 2500/9907 and all 6211 measured world rows verified. Item migration data is prepared and the separate seven-dialog source batch is in progress."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:10:11Z",
+      "body": "Service caption batch 05d584fa passed Windows Debug, independent review and live Spellbook, Sorcerer, Manufacture preview, Blacksmith weapon group and Command Hall hire captions. Armor group, Slates and Crusade Job were source-reviewed only; dedicated Slates/Crusade steps remain active. No live actions submitted. Scratch client is stopped and dev P14 server stays online. Developer client deployment is pending because the owner's deployed Game.exe is running; kept the tested scratch artifacts and requested client closure in chat. P15 Item source work continues in disjoint files."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:18:48Z",
+      "body": "The developer client was released and the verified P14 service-dialog client was installed from its exact scratch artifacts. Both developer server listeners stayed online. Owner directed .claude pruning: moved two one-off scripts into ignored scratch; removed 35 stale debug symbol copies and 66 static archive copies from completed runs, measured 28.42 GiB from file sizes. Current P15 fixture and latest P14 rollback are temporary scratch; audit decisions and live evidence summaries are recorded here. P15 first compile found a missing Tester include, fixed along with removal of unused NPC Talk reward prose; paired rebuild and re-review in progress."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:23:44Z",
+      "body": "P15 paired Windows Debug rebuild and corrective source review passed. The exact scratch deploy is staged and tester is ready. Preflight left P14 developer server online because the owner reopened the developer client; user was asked for a test window. Next disjoint client text batch continues in parallel with temporary files kept under ignored scratch."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:29:19Z",
+      "body": "Expanded checklist measured 40/143 done. Build/review-complete P15 package is pinned in ignored scratch, pending live checks. The developer client relaunched during preflight, so protocol 14 and both listeners remain online. Independent next-batch sources for NPC action/nameplates/Commander are reviewed, and party/whisper source edits and reserved-route cleanup are prepared. Their catalog payloads remain in scratch. Both batches are awaiting integration and build/live checks after P15 to keep the tested package reproducible. Only HH-0601 is maintained as a durable .claude record for this pass."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:39:51Z",
+      "body": "Wrap-up 4bbe0038: full Windows Debug All compile completed with 0 errors; localization, canonical seed, and separate review passed. Scratch P15 cold login/item config and Tester case-insensitive substring search and Critical Dagger+1 creation verified. Scratch console did not process rename commands; restored the isolated fixture. Warm replay, Fishing, Party/Whisper and the newly keyed NPC UI paths remain unverified live for this build. Developer pair restarted on P15 and verified listening on TCP 2500/9907. Startup loaded all 502 items, read-only extraction matched all 6718 world rows, and a stock item reload completed with no clients connected. Initial deployment rolled back after Windows denied replacement of the locally modified effects archive. The successful retry copied only the tested binaries, general archive and seed and preserved the local effects hash and player database. Outstanding file steps remain active."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T02:37:52Z",
+      "body": "Resumed after effect/render commits through 36179fb0. Assigned independent affix presentation and recall/map-event slices. Existing smoke archive, staged deletions, project edits and other tickets are outside the localization diff."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T02:49:26Z",
+      "body": "Affix and initial force-recall changes passed paired Windows Debug compile, review, and localization and seed checks. The verified scratch package is ready. Live preflight found the developer client open, so the developer server remains online and no deployment occurred. Requested a short test window. Map-lock plan is prepared in scratch separately."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T02:52:51Z",
+      "body": "Linux client and server localization checker targets passed as well. The scratch package contains the exact staged catalog and seed, and its effects archive matches the current developer archive. Prepared and independently reviewed the next Item Creator and tooltip patch in ignored scratch only. No developer files or processes were changed."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T03:06:15Z",
+      "body": "Affix and initial recall cycle verified live and deployed as 5407b32d. Verified Critical Dagger+1 gain/title, ordered prefix and secondary tooltip values, Tester preview and enemy-side two-minute recall. Other affix variants source-reviewed. Windows Debug All and both Linux localization targets passed. Navicat lock initially prevented replacement, returning the prior server to service. After the owner closed the connection, deployed matching protocol 15 pair, restarted the developer server, and verified both listeners and canonical 6785 world rows. Player state was not replaced.\nOwner clarified database references store only the unique name. Catalog keys retain <classification>.<unique_name>.<field>. Measured 705 reference rows across items, NPC, Magic and Skill; shared NPC and skill labels retain their common name. Map records already store raw IDs. Coordinating paired loader/schema and offline-tool changes; current protocol layouts remain unchanged by deriving the full key at runtime."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T03:11:52Z",
+      "body": "Item Creator and non-affix tooltip cycle 16b7fb65 built and deployed client-only, leaving the server online. Independent review measured 176 legacy wording/format matches. Live search, categories, help, affix previews and single/multiple Create captions passed without creating items. Existing Health Potion tooltip rendered normally. Gem and crafted-item branches remain unverified live and the formatter step stays active. Unique-name work is implemented, static parity verified for 705 DB references and 10 offline tools, and Server Debug compile passed. Isolated schema startup and paired login pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T03:17:08Z",
+      "body": "Unique-name database requirement verified and deployed as fa70f3bc. Four schema/config families store only unique_name (items 502, NPCs 115, Magic 64, Skills 24; measured 705). The live developer database stores dagger for item ID 1 and derives item.dagger.name at runtime. Full catalog and protocol 15 wire unchanged; measured all five runtime cache fingerprints identical. Independently reviewed strict malformed/missing checks including SQLite BLOB rejection. Ten offline consumers passed scratch SQLite parity, writer consistency and rollback checks. Server Debug build, cold stock DB creation and isolated warm login passed without config retransmission. Developer server restarted and both listeners are online; all 6785 canonical world rows verified. Player database was not replaced. Outstanding original localization and unsampled gem/crafted tooltip paths stay active."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T04:42:09Z",
+      "body": "Resumed client event captions and audited server broadcast, shutdown, crafting and locked-map routes. Windows Debug Game compile and separate source review passed for the caption batch. Live routes and developer-only fixtures are being prepared."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T04:49:35Z",
+      "body": "Verified 11 client receive-path captions via gated Debug MCP fixtures and archived catalog. Verified six inventory tooltips on a stopped scratch player copy with distinct item positions. Client-only rollout installed the clean executable and general archive. Developer server restored on protocol 15. Apocalypse scheduling and actual empty-stock/charge are outside these presentation fixtures."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T05:12:36Z",
+      "body": "Protocol 16 paired build and revised independent review verified. Scratch world matched all 6788 canonical rows. Verified normal GM broadcast with braces via HUD/history, City Hall lock banner plus empty-list rejection, Recall Scroll lock redirect, and two-player exchange confirmation/cancellation. Ordinary City Hall portal reached the tile but did not transition in the scratch route. Charged refusal and pre-init routing source-reviewed. Logout fixture now in progress before protocol 16 deployment."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T05:15:41Z",
+      "body": "Verified ten logout cases through the running Debug MCP client, including zero damage, forced logout, hold, poison, and window close. The clean Windows pair is deployed on protocol 16. Executable, archive and migration hashes matched the isolated deployment, and all 6788 canonical world rows were verified."
     }
   ],
   "goals": [
@@ -134,9 +328,9 @@
         {
           "id": "S4",
           "title": "Check for new literals and missing keys",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T19:26:19Z",
-          "done": null
+          "done": "2026-12-02T19:52:57Z"
         },
         {
           "id": "S5",
@@ -144,6 +338,958 @@
           "status": "pending",
           "started": null,
           "done": null
+        },
+        {
+          "id": "S6",
+          "title": "Convert client control text in sources/client/action/reconcile.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:00Z",
+          "done": "2026-12-02T22:35:32Z"
+        },
+        {
+          "id": "S7",
+          "title": "Convert client control text in sources/client/dialog_box_change_stats_majestic.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:00Z",
+          "done": "2026-12-02T22:35:32Z"
+        },
+        {
+          "id": "S8",
+          "title": "Convert client control text in sources/client/dialog_box_commander.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:01Z",
+          "done": "2026-12-02T22:35:33Z"
+        },
+        {
+          "id": "S9",
+          "title": "Convert client control text in sources/client/dialog_box_commander.h",
+          "status": "done",
+          "started": "2026-12-02T22:30:01Z",
+          "done": "2026-12-02T22:35:33Z"
+        },
+        {
+          "id": "S10",
+          "title": "Convert client control text in sources/client/dialog_box_hud_panel.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:02Z",
+          "done": "2026-12-02T22:35:33Z"
+        },
+        {
+          "id": "S11",
+          "title": "Convert client control text in sources/client/dialog_box_hud_panel.h",
+          "status": "done",
+          "started": "2026-12-02T22:30:02Z",
+          "done": "2026-12-02T22:35:33Z"
+        },
+        {
+          "id": "S12",
+          "title": "Convert client control text in sources/client/dialog_box_level_up_setting.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:03Z",
+          "done": "2026-12-02T22:35:34Z"
+        },
+        {
+          "id": "S13",
+          "title": "Convert client control text in sources/client/dialog_box_noticement.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:03Z",
+          "done": "2026-12-02T22:35:34Z"
+        },
+        {
+          "id": "S14",
+          "title": "Convert client control text in sources/client/screen_on_game.cpp",
+          "status": "done",
+          "started": "2026-12-02T22:30:04Z",
+          "done": "2026-12-02T22:35:34Z"
+        },
+        {
+          "id": "S15",
+          "title": "sources/client/dialog_box_character.cpp - Key five character stat-helper labels and reconcile with shared Stat/Character UI keys",
+          "status": "done",
+          "started": "2026-12-02T22:36:08Z",
+          "done": "2026-12-02T22:45:46Z"
+        },
+        {
+          "id": "S16",
+          "title": "sources/client/dialog_box_city_hall_menu.cpp - Key City Hall result messages and retain server-selected outcome and item/map values",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S17",
+          "title": "sources/client/dialog_box_command_hall_menu.cpp - Key Command Hall captions and link wrapper; use NPC/item/title data as typed values",
+          "status": "done",
+          "started": "2026-12-02T23:03:10Z",
+          "done": "2026-12-02T23:10:10Z"
+        },
+        {
+          "id": "S18",
+          "title": "sources/client/dialog_box_commander.cpp - Resolve the eight remaining unit tooltip names through server NPC keys",
+          "status": "active",
+          "started": "2026-12-03T04:50:27Z",
+          "done": null
+        },
+        {
+          "id": "S19",
+          "title": "sources/client/dialog_box_confirm_exchange.cpp - Key exchange confirmation and pending status",
+          "status": "done",
+          "started": "2026-12-02T22:36:08Z",
+          "done": "2026-12-03T05:15:41Z"
+        },
+        {
+          "id": "S20",
+          "title": "sources/client/dialog_box_crusade_job.cpp - Key Help and audit job artwork for baked text",
+          "status": "active",
+          "started": "2026-12-02T23:03:10Z",
+          "done": null
+        },
+        {
+          "id": "S21",
+          "title": "sources/client/dialog_box_exchange.cpp - Key Exchange and Cancel skin button states and separate identical action labels",
+          "status": "done",
+          "started": "2026-12-02T22:36:08Z",
+          "done": "2026-12-03T05:15:41Z"
+        },
+        {
+          "id": "S22",
+          "title": "sources/client/dialog_box_fishing.cpp - Key fishing actions and review remaining bait/fish status presentation",
+          "status": "active",
+          "started": "2026-12-02T22:36:09Z",
+          "done": null
+        },
+        {
+          "id": "S23",
+          "title": "sources/client/dialog_box_guide_map.cpp - Replace 38 duplicated pin titles using cached map names, preserve unique landmark aliases and localize coordinate layout",
+          "status": "done",
+          "started": "2026-12-02T22:36:32Z",
+          "done": "2026-12-02T22:45:46Z"
+        },
+        {
+          "id": "S24",
+          "title": "sources/client/dialog_box_item_creator.cpp - Key GM item creator control/preview text and use authoritative item and affix labels",
+          "status": "done",
+          "started": "2026-12-03T02:37:51Z",
+          "done": "2026-12-03T03:11:52Z"
+        },
+        {
+          "id": "S25",
+          "title": "sources/client/dialog_box_item_upgrade.cpp - Key upgrade controls, preserve material IDs and move authoritative outcome words to keyed notices",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S26",
+          "title": "sources/client/dialog_box_magic.cpp - Key spellbook headers/helpers using client catalog and preserve the nontext empty spacer",
+          "status": "done",
+          "started": "2026-12-02T23:03:10Z",
+          "done": "2026-12-02T23:10:10Z"
+        },
+        {
+          "id": "S27",
+          "title": "sources/client/dialog_box_magic_shop.cpp - Key learn-magics hover prompt and keep cached magic name",
+          "status": "done",
+          "started": "2026-12-02T23:03:11Z",
+          "done": "2026-12-02T23:10:10Z"
+        },
+        {
+          "id": "S28",
+          "title": "sources/client/dialog_box_manufacture.cpp - Key manufacture controls, headings, and completion hint; resolve recipe display through canonical item IDs",
+          "status": "done",
+          "started": "2026-12-02T23:03:11Z",
+          "done": "2026-12-02T23:10:11Z"
+        },
+        {
+          "id": "S29",
+          "title": "sources/client/dialog_box_npc_action_query.cpp - Key service controls, whole item transfer phrases and replace NPC role names through cache",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S30",
+          "title": "sources/client/dialog_box_npc_talk.cpp - Key Next in NPC dialogue, preserve server-owned cached conversation",
+          "status": "active",
+          "started": "2026-12-02T22:36:09Z",
+          "done": null
+        },
+        {
+          "id": "S31",
+          "title": "sources/client/dialog_box_party.cpp - Key party controls and route authoritative party outcome through server notice",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S32",
+          "title": "sources/client/dialog_box_quest.cpp - Key quest wording and provider/target display with typed NPC/map/item identities",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S33",
+          "title": "sources/client/dialog_box_repair_all.cpp - Key empty repair list caption",
+          "status": "done",
+          "started": "2026-12-02T22:36:09Z",
+          "done": "2026-12-02T22:45:46Z"
+        },
+        {
+          "id": "S34",
+          "title": "sources/client/dialog_box_resurrect.cpp - Key resurrect prompt while preserving server trigger and choices",
+          "status": "active",
+          "started": "2026-12-02T22:36:09Z",
+          "done": null
+        },
+        {
+          "id": "S35",
+          "title": "sources/client/dialog_box_shop.cpp - Key shop controls with existing item display lookup",
+          "status": "done",
+          "started": "2026-12-02T23:03:11Z",
+          "done": "2026-12-02T23:10:11Z"
+        },
+        {
+          "id": "S36",
+          "title": "sources/client/dialog_box_slates.cpp - Key Slate text and use a shared item-ID fallback format with the item formatter",
+          "status": "active",
+          "started": "2026-12-02T23:03:11Z",
+          "done": null
+        },
+        {
+          "id": "S37",
+          "title": "sources/client/entity_updates.cpp - Reuse logout cancellation localization when hit",
+          "status": "done",
+          "started": "2026-12-03T04:50:27Z",
+          "done": "2026-12-03T05:15:42Z"
+        },
+        {
+          "id": "S38",
+          "title": "sources/client/game.cpp - Localize reachable boot errors using catalog available at each load phase",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S39",
+          "title": "sources/client/item_name_formatter.cpp - Use catalog for 11 affix prefixes and raw effects, plus client composition for numeric and missing-item fallbacks",
+          "status": "done",
+          "started": "2026-12-03T02:37:51Z",
+          "done": "2026-12-03T04:49:33Z"
+        },
+        {
+          "id": "S40",
+          "title": "sources/client/network_messages_combat.cpp - Move death, PK and enemy reward text to typed server notices and preserve attacker identity and event sequence",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S41",
+          "title": "sources/client/network_messages_crusade.cpp - Move six authoritative event messages to server catalog and key two client durability report format sites",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S42",
+          "title": "sources/client/network_messages_map.cpp - Move locked-map message with duration and typed destination to server notice",
+          "status": "done",
+          "started": "2026-12-03T02:37:51Z",
+          "done": "2026-12-03T05:15:42Z"
+        },
+        {
+          "id": "S43",
+          "title": "sources/client/network_messages_party.cpp - Move party join and withdraw wording to server notice with opaque member names",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S44",
+          "title": "sources/client/network_messages_player.cpp - Move connectivity/whisper results to keyed notices and preserve player name as a value",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S45",
+          "title": "sources/client/network_messages_skills.cpp - Send special-ability effects and cooldown notices as keys and counts while retaining state updates",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S46",
+          "title": "sources/client/network_messages_stats.cpp - Key seven local delta presentations and move authoritative level-up notice to server",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S47",
+          "title": "sources/client/network_messages_system.cpp - Move forced recall time and imminent recall wording to server notices",
+          "status": "done",
+          "started": "2026-12-03T02:37:52Z",
+          "done": "2026-12-03T03:06:14Z"
+        },
+        {
+          "id": "S48",
+          "title": "sources/client/screen_on_game.cpp - Reuse the logout-cancellation key at the remaining call site",
+          "status": "done",
+          "started": "2026-12-03T04:50:27Z",
+          "done": "2026-12-03T05:15:42Z"
+        },
+        {
+          "id": "S49",
+          "title": "sources/client/screen_on_game_draw_objects.cpp - Key nameplate ranks, crop variants and Kit suffix; resolve NPC metadata and preserve opaque identities",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S50",
+          "title": "sources/client/screen_test.cpp - Confirm test-screen entry point and localize rendered guidance/labels while preserving code/numeric samples as data",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S51",
+          "title": "sources/client/screen_test_primitives.cpp - Confirm primitive test entry point and localize guidance/labels while preserving API and numeric examples as data",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S52",
+          "title": "sources/client/wmain.cpp - Provide boot-accessible keys for visible failure to allocate a window",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S53",
+          "title": "sources/server/notify_sender.cpp - Inventory typed notices and remaining raw name arguments; preserve state packets, sequencing and per-field identities",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S54",
+          "title": "sources/server/game.cpp - Keep state dispatch separate from event notices and pass explicit typed identities for remaining text-bearing packets",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S55",
+          "title": "sources/server/combat_manager.cpp - Set explicit NPC display key or config identity on death and kill feeds, leaving player names opaque",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S56",
+          "title": "sources/server/loot_manager.cpp - Move PK/capture/reward display to keyed server notices while preserving counts, state and ordering",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S57",
+          "title": "sources/server/war_manager.cpp - Key beginner warning, sphere creation/drop and goal messages with side, name and coordinates supplied as data",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S58",
+          "title": "sources/server/party_manager.cpp - Key join/withdraw and outcome text, preserving party membership packet and player names",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S59",
+          "title": "sources/server/game_cmd_whisper.cpp - Key whisper on/off and unavailable-player notices, leaving entered player names opaque",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S60",
+          "title": "sources/server/player_session.cpp - Key remote logout whisper-off outcome through same handler and preserve disconnect timing",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S61",
+          "title": "sources/server/client_common_handler.cpp - Make authoritative level-up notices use server keys while preserving existing stat, point and EXP envelopes",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S62",
+          "title": "sources/server/player_progression.cpp - Emit keyed level-up event with authoritative level while preserving stat and points changes",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S63",
+          "title": "sources/server/connection_monitor.cpp - Use keyed activation/cooldown notices without losing status timing",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S64",
+          "title": "sources/server/special_event.cpp - Key exceptional ability activation through shared notice path",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S65",
+          "title": "sources/server/magic_manager.cpp - Key ability event with duration and preserve Scan's config-ID, type-10 route and fixed body limit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S66",
+          "title": "sources/server/init_data.cpp - Use keyed initial forced recall and ability notices while preserving cache readiness and state",
+          "status": "active",
+          "started": "2026-12-03T02:37:52Z",
+          "done": null
+        },
+        {
+          "id": "S67",
+          "title": "sources/server/teleport_handler.cpp - Send typed locked-map warning with time and map title identity",
+          "status": "done",
+          "started": "2026-12-03T02:37:52Z",
+          "done": "2026-12-03T05:15:42Z"
+        },
+        {
+          "id": "S68",
+          "title": "sources/server/teleport_list_manager.cpp - Key confirm/refusal events and typed locked-map warnings; preserve identity fields",
+          "status": "done",
+          "started": "2026-12-03T04:50:28Z",
+          "done": "2026-12-03T05:15:43Z"
+        },
+        {
+          "id": "S69",
+          "title": "sources/server/item_manager.cpp - Preserve item IDs/variants through vendor, give, upgrade, repair and depletion; key NPC recipient and authoritative upgrade outcomes",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S70",
+          "title": "sources/server/quest_manager.cpp - Convert target/reward display values to typed references while preserving quest branches and existing cached sentences",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S71",
+          "title": "sources/server/game_cmd_spawn.cpp - Send NPC catalog key in existing keyed GM spawn notice",
+          "status": "done",
+          "started": "2026-12-02T22:48:06Z",
+          "done": "2026-12-02T23:01:55Z"
+        },
+        {
+          "id": "S72",
+          "title": "sources/server/npc.h - Separate NPC identity from catalog-backed display key",
+          "status": "done",
+          "started": "2026-12-02T22:36:09Z",
+          "done": "2026-12-02T23:01:55Z"
+        },
+        {
+          "id": "S73",
+          "title": "sources/server/npc.cpp - Preserve initialized NPC instance identity and display reference",
+          "status": "done",
+          "started": "2026-12-02T22:36:10Z",
+          "done": "2026-12-02T23:01:55Z"
+        },
+        {
+          "id": "S74",
+          "title": "sources/server/entity_manager.cpp - Keep spawn identity/config ID separate from localized display; review entity/event labels",
+          "status": "done",
+          "started": "2026-12-02T22:36:10Z",
+          "done": "2026-12-02T23:01:55Z"
+        },
+        {
+          "id": "S75",
+          "title": "sources/server/config_distribution.cpp - Convert NPC/item and address affix display metadata; use deterministic shared delivery/hash and order localization before dependents",
+          "status": "active",
+          "started": "2026-12-02T22:36:10Z",
+          "done": null
+        },
+        {
+          "id": "S76",
+          "title": "sources/server/db/world_loaders.cpp - Validate/cache NPC/item display keys, preserve ordering and recipe identity; avoid reactivating unused sidecar wording by accident",
+          "status": "done",
+          "started": "2026-12-02T22:36:10Z",
+          "done": "2026-12-03T04:50:26Z"
+        },
+        {
+          "id": "S77",
+          "title": "sources/server/db/world_model.cpp - Define item/NPC catalog relations and preserve seed constraints/schema order",
+          "status": "done",
+          "started": "2026-12-02T22:36:11Z",
+          "done": "2026-12-03T04:50:26Z"
+        },
+        {
+          "id": "S78",
+          "title": "sources/server/config_reload.cpp - Pair DB/config/catalog candidate reload with failure retention and safe ordering",
+          "status": "done",
+          "started": "2026-12-02T22:36:11Z",
+          "done": "2026-12-02T23:01:55Z"
+        },
+        {
+          "id": "S79",
+          "title": "sources/server/cmd_reload.cpp - Route GM reload through atomic changed families, keeping command feedback keyed",
+          "status": "done",
+          "started": "2026-12-02T22:36:11Z",
+          "done": "2026-12-02T23:01:56Z"
+        },
+        {
+          "id": "S80",
+          "title": "sources/server/crafting_manager.cpp - Retain recipe-to-item ID result mapping for item name migration",
+          "status": "active",
+          "started": "2026-12-03T04:38:50Z",
+          "done": null
+        },
+        {
+          "id": "S81",
+          "title": "sources/server/event_broadcast.cpp - Key the system sender or chat wrapper while carrying GM-entered broadcast content as opaque text",
+          "status": "done",
+          "started": "2026-12-03T04:38:51Z",
+          "done": "2026-12-03T05:15:43Z"
+        },
+        {
+          "id": "S82",
+          "title": "sources/server/cmd_broadcast.cpp - Preserve command arguments as an opaque value for a keyed server broadcast wrapper",
+          "status": "done",
+          "started": "2026-12-03T04:38:51Z",
+          "done": "2026-12-03T05:15:43Z"
+        },
+        {
+          "id": "S83",
+          "title": "sources/server/notice_manager.cpp - Keep rotating notice keyed wrapper and authored login news payload; review any static headers/banners",
+          "status": "active",
+          "started": "2026-12-03T04:38:51Z",
+          "done": null
+        },
+        {
+          "id": "S84",
+          "title": "sources/server/cmd_shutdown.cpp - Preserve shutdown announcement content as opaque operator input under client-visible keyed wrapper",
+          "status": "active",
+          "started": "2026-12-03T04:38:51Z",
+          "done": null
+        },
+        {
+          "id": "S85",
+          "title": "sources/server/game_timer.cpp - Preserve restart timer payload ordering and keyed timed wrappers",
+          "status": "active",
+          "started": "2026-12-03T04:38:52Z",
+          "done": null
+        },
+        {
+          "id": "S86",
+          "title": "sources/dependencies/shared/packet/packet_item_config.h - Carry stable item display key while preserving runtime item identifiers and definition fields",
+          "status": "done",
+          "started": "2026-12-02T23:03:11Z",
+          "done": "2026-12-02T23:39:44Z"
+        },
+        {
+          "id": "S87",
+          "title": "sources/dependencies/shared/packet/packet_npc_config.h - Carry stable NPC display key with existing model/config id semantics",
+          "status": "done",
+          "started": "2026-12-02T22:36:11Z",
+          "done": "2026-12-02T23:01:56Z"
+        },
+        {
+          "id": "S88",
+          "title": "sources/dependencies/shared/packet/packet_attribute_type_config.h - Reconcile legacy unused affix text arrays with authoritative keyed labels and multiplier shape",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S89",
+          "title": "sources/dependencies/shared/packet/packet_notify.h - Preserve gameplay state and use typed NPC/item identity in affected event packets",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S90",
+          "title": "sources/dependencies/shared/packet/packet_chat.h - Preserve opaque author/body and system-chat routing",
+          "status": "done",
+          "started": "2026-12-03T04:38:52Z",
+          "done": "2026-12-03T05:15:43Z"
+        },
+        {
+          "id": "S91",
+          "title": "sources/dependencies/shared/version.h - Advance paired protocol only when wire layouts require it",
+          "status": "done",
+          "started": "2026-12-03T04:57:17Z",
+          "done": "2026-12-03T05:15:43Z"
+        },
+        {
+          "id": "S92",
+          "title": "sources/database/gamedata/items.data.sql - Reference canonical item catalog keys from 502 names",
+          "status": "done",
+          "started": "2026-12-02T23:03:12Z",
+          "done": "2026-12-02T23:39:45Z"
+        },
+        {
+          "id": "S93",
+          "title": "sources/database/gamedata/npc_configs.data.sql - Reference canonical NPC catalog keys from 115 configs",
+          "status": "done",
+          "started": "2026-12-02T22:48:07Z",
+          "done": "2026-12-02T23:01:56Z"
+        },
+        {
+          "id": "S94",
+          "title": "sources/database/gamedata/attribute_prefix_types.data.sql - Reconcile client effect labels/abbreviations with canonical display metadata and preserve existing behavior",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S95",
+          "title": "sources/database/gamedata/attribute_secondary_types.data.sql - Reconcile client effect label/format with canonical display metadata",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S96",
+          "title": "sources/database/gamedata/localization.data.sql - Add only server-owned enUS data and event wording; verify every typed key resolves",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S97",
+          "title": "sources/database/gamedata/quest_configs.data.sql - Preserve map IDs and NONE target sentinel while using locale lookup only at presentation",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S98",
+          "title": "sources/database/gamedata/builditem_configs.data.sql - Reuse item_id for manufacture display; retain selected recipe identity",
+          "status": "done",
+          "started": "2026-12-03T05:11:53Z",
+          "done": "2026-12-03T05:11:53Z"
+        },
+        {
+          "id": "S99",
+          "title": "sources/database/gamedata/crafting_configs.data.sql - Keep recipe lookup identity compatible with item name migration",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S100",
+          "title": "sources/database/gamedata/potion_configs.data.sql - Keep potion lookup identity compatible with item name migration",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S101",
+          "title": "sources/database/build_databases.py - Regenerate or verify world database seed using normal source-of-truth workflow",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S102",
+          "title": "sources/database/world/data/0001_seed_world_content.sql - Regenerate seed from sidecars and compare all unaffected gameplay fields",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S103",
+          "title": "sources/build_tools/check_localization.py - Require exact NPC/item/affix coverage and scan migrated wrappers/typed arguments; preserve current key checks",
+          "status": "done",
+          "started": "2026-12-03T02:48:06Z",
+          "done": "2026-12-03T03:06:14Z"
+        },
+        {
+          "id": "S104",
+          "title": "sources/build_tools/localization_literal_baseline.jsonl - Remove each converted fingerprint and verify the remaining exception ledger",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S105",
+          "title": "staged/client/data/general/localization/client.jsonl - Integrate remaining client-owned templates and verify the archived catalog",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S106",
+          "title": "sources/client/lan_eng.h - Remove legacy declarations once all active references are migrated; delete unused symbols without adding keys",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S107",
+          "title": "tools/creation_item_manager/app.py - Follow item catalog join for labels and preserve item ID mutations",
+          "status": "done",
+          "started": "2026-12-02T23:11:47Z",
+          "done": "2026-12-02T23:39:45Z"
+        },
+        {
+          "id": "S108",
+          "title": "tools/display_id_manager/item_db_viewer.py - Follow item catalog join for display names",
+          "status": "done",
+          "started": "2026-12-02T23:11:48Z",
+          "done": "2026-12-02T23:39:46Z"
+        },
+        {
+          "id": "S109",
+          "title": "tools/drops/drop_manager_server.py - Follow canonical item/NPC catalog names in label reads or writes",
+          "status": "done",
+          "started": "2026-12-02T22:48:07Z",
+          "done": "2026-12-02T23:39:46Z"
+        },
+        {
+          "id": "S110",
+          "title": "tools/drops/export_drops_snapshot.py - Read keyed item/NPC names via catalog while preserving snapshot grouping",
+          "status": "done",
+          "started": "2026-12-02T22:48:08Z",
+          "done": "2026-12-03T04:50:27Z"
+        },
+        {
+          "id": "S111",
+          "title": "tools/drops/restore_all_drops.py - Restore keyed item/NPC names while preserving ID and same-name group behavior",
+          "status": "done",
+          "started": "2026-12-02T22:48:08Z",
+          "done": "2026-12-03T04:50:27Z"
+        },
+        {
+          "id": "S112",
+          "title": "tools/exp_curve/app.py - Read keyed NPC names for display and keep NPC ID selection",
+          "status": "done",
+          "started": "2026-12-02T22:48:09Z",
+          "done": "2026-12-02T23:01:56Z"
+        },
+        {
+          "id": "S113",
+          "title": "tools/item_rename_tool/app.py - Write canonical enUS name/key without altering gameplay item ID behavior",
+          "status": "done",
+          "started": "2026-12-02T23:11:48Z",
+          "done": "2026-12-02T23:39:47Z"
+        },
+        {
+          "id": "S114",
+          "title": "tools/npc_editor/app.py - Read/restore canonical name and handle per-ID rename for shared keys",
+          "status": "done",
+          "started": "2026-12-02T22:48:09Z",
+          "done": "2026-12-02T23:01:56Z"
+        },
+        {
+          "id": "S115",
+          "title": "tools/parchment_map/build_kit.py - Resolve NPC sidecar keys through catalog when producing labels",
+          "status": "done",
+          "started": "2026-12-02T22:48:10Z",
+          "done": "2026-12-02T23:01:57Z"
+        },
+        {
+          "id": "S116",
+          "title": "tools/shop_manager/app.py - Read item/NPC catalog labels while keeping shop foreign keys numeric",
+          "status": "done",
+          "started": "2026-12-02T23:11:48Z",
+          "done": "2026-12-02T23:39:47Z"
+        },
+        {
+          "id": "S117",
+          "title": "sources/client/config_sync.cpp - Key the visible config reload warning",
+          "status": "done",
+          "started": "2026-12-03T04:38:52Z",
+          "done": "2026-12-03T04:49:33Z"
+        },
+        {
+          "id": "S118",
+          "title": "sources/client/dialog_box_chat_history.cpp - Key the History dialog title",
+          "status": "done",
+          "started": "2026-12-02T22:36:12Z",
+          "done": "2026-12-02T22:45:47Z"
+        },
+        {
+          "id": "S119",
+          "title": "sources/client/network_messages_apocalypse.cpp - Convert three Apocalypse event captions and preserve timings",
+          "status": "done",
+          "started": "2026-12-03T04:38:52Z",
+          "done": "2026-12-03T04:49:34Z"
+        },
+        {
+          "id": "S120",
+          "title": "sources/client/network_messages_heldenian.cpp - Convert four Heldenian state captions with typed values",
+          "status": "done",
+          "started": "2026-12-03T04:38:53Z",
+          "done": "2026-12-03T04:49:34Z"
+        },
+        {
+          "id": "S121",
+          "title": "sources/client/shop_manager.cpp - Key the empty shop notice",
+          "status": "done",
+          "started": "2026-12-03T04:38:53Z",
+          "done": "2026-12-03T04:49:34Z"
+        },
+        {
+          "id": "S122",
+          "title": "sources/client/teleport_manager.cpp - Trace two system notices and key any reachable wording",
+          "status": "done",
+          "started": "2026-12-03T04:38:53Z",
+          "done": "2026-12-03T04:49:34Z"
+        },
+        {
+          "id": "S123",
+          "title": "sources/server/fishing_manager.cpp - Send a typed fishing preview item ID and preserve state",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S124",
+          "title": "sources/client/fishing_manager.cpp - Resolve the fish preview by item ID and authoritative cached name",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S125",
+          "title": "sources/client/dialog_box_fishing.cpp - Render the fish preview through the item catalog lookup",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S126",
+          "title": "sources/client/client_npc_config.cpp - Validate NPC name-key pages and resolve the legacy capped captions",
+          "status": "done",
+          "started": "2026-12-02T22:48:10Z",
+          "done": "2026-12-02T23:01:57Z"
+        },
+        {
+          "id": "S127",
+          "title": "sources/client/client_npc_config.h - Expose owning NPC display-name lookups and preserve opaque identities",
+          "status": "done",
+          "started": "2026-12-02T22:48:11Z",
+          "done": "2026-12-02T23:01:57Z"
+        },
+        {
+          "id": "S128",
+          "title": "sources/client/player_controller.cpp - Use explicit NPC identity through action-modal setup",
+          "status": "done",
+          "started": "2026-12-02T22:48:11Z",
+          "done": "2026-12-02T23:01:57Z"
+        },
+        {
+          "id": "S129",
+          "title": "sources/client/dialog_box_item_drop_amount.h - Retain typed NPC targets for give prompts",
+          "status": "active",
+          "started": "2026-12-02T22:48:12Z",
+          "done": null
+        },
+        {
+          "id": "S130",
+          "title": "sources/client/dialog_box_debug_menu.cpp - Use authoritative NPC name keys for the debug inspector",
+          "status": "active",
+          "started": "2026-12-02T22:48:12Z",
+          "done": null
+        },
+        {
+          "id": "S131",
+          "title": "sources/client/network_messages_quest.cpp - Resolve NPC targets from the keyed NPC cache",
+          "status": "active",
+          "started": "2026-12-02T22:48:13Z",
+          "done": null
+        },
+        {
+          "id": "S132",
+          "title": "sources/dependencies/shared/item/item.h - Store the authoritative item name key alongside stable identity",
+          "status": "done",
+          "started": "2026-12-02T23:11:49Z",
+          "done": "2026-12-02T23:39:48Z"
+        },
+        {
+          "id": "S133",
+          "title": "sources/client/client_items.cpp - Validate item cache pages and resolve localized labels by item ID",
+          "status": "done",
+          "started": "2026-12-02T23:11:49Z",
+          "done": "2026-12-02T23:39:49Z"
+        },
+        {
+          "id": "S134",
+          "title": "sources/client/client_items.h - Expose the canonical item display lookup",
+          "status": "done",
+          "started": "2026-12-02T23:11:49Z",
+          "done": "2026-12-02T23:39:49Z"
+        },
+        {
+          "id": "S135",
+          "title": "sources/client/network_messages_items.cpp - Preserve numeric item state and remove unused raw labels",
+          "status": "done",
+          "started": "2026-12-02T23:11:49Z",
+          "done": "2026-12-02T23:39:50Z"
+        },
+        {
+          "id": "S136",
+          "title": "sources/client/quest_manager.cpp - Resolve item rewards by cached config ID",
+          "status": "active",
+          "started": "2026-12-02T23:11:50Z",
+          "done": null
+        },
+        {
+          "id": "S137",
+          "title": "sources/database/world/tables.txt - Seed localization before item config foreign keys",
+          "status": "done",
+          "started": "2026-12-02T23:11:50Z",
+          "done": "2026-12-02T23:39:50Z"
+        },
+        {
+          "id": "S138",
+          "title": "sources/database/gamedata/items.data.sql - Store only the unique name and derive the canonical localization key",
+          "status": "done",
+          "started": "2026-12-03T03:07:32Z",
+          "done": "2026-12-03T03:17:08Z"
+        },
+        {
+          "id": "S139",
+          "title": "sources/database/gamedata/npc_configs.data.sql - Store only the unique name and derive the canonical localization key",
+          "status": "done",
+          "started": "2026-12-03T03:07:32Z",
+          "done": "2026-12-03T03:17:08Z"
+        },
+        {
+          "id": "S140",
+          "title": "sources/database/gamedata/magic_configs.data.sql - Store only the unique name and derive the canonical localization key",
+          "status": "done",
+          "started": "2026-12-03T03:07:32Z",
+          "done": "2026-12-03T03:17:08Z"
+        },
+        {
+          "id": "S141",
+          "title": "sources/database/gamedata/skill_configs.data.sql - Store only the unique name and derive the canonical localization key",
+          "status": "done",
+          "started": "2026-12-03T03:07:33Z",
+          "done": "2026-12-03T03:17:08Z"
         }
       ]
     },

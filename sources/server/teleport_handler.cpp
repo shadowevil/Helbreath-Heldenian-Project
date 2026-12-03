@@ -444,7 +444,8 @@ static void teleport_player(CGame& game, int client_h, const char* data, const c
 	game.m_client_list[client_h]->m_status.aresden = (game.m_client_list[client_h]->m_side == 1) ? 1 : 0;
 	game.m_client_list[client_h]->m_status.hunter = game.m_client_list[client_h]->m_is_player_civil ? 1 : 0;
 
-	if (dest.locked && !is_map_refused) game.send_notify_msg(0, client_h, Notify::LockedMap, game.m_client_list[client_h]->m_locked_map_time, 0, 0, game.m_client_list[client_h]->m_locked_map_name);
+	if (dest.locked && !is_map_refused)
+		hb::server::notify_sender::send_map_locked(game, client_h);
 
 	hb::net::PacketWriter writer;
 	char initMapData[hb::shared::limits::MsgBufferSize + 1];

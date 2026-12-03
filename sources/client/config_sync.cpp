@@ -153,6 +153,7 @@ namespace hb::client
 	void begin_config_wait(CGame* game)
 	{
 		NetworkMessageHandlers::clear_pending_notices();
+		server_text::clear();
 		game->m_init_data_ready = false;
 		game->m_configs_ready = false;
 		game->m_config_progress = {};

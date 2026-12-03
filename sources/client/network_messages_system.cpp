@@ -7,6 +7,7 @@
 #include "game_timer.h"
 #include "event_list_manager.h"
 #include "localization.h"
+#include "map_names.h"
 #include "item/item_instance_data.h"
 #include "item_name_formatter.h"
 #include "server_text.h"
@@ -24,11 +25,13 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <optional>
 #include <span>
 #include <cstdio>
 #include <cmath>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include "screen_on_game.h"
 #include "agent_journal.h"
@@ -76,9 +79,23 @@ void HandleTimeChange(CGame* game, char* data, uint32_t msg_size)
 
 namespace notice_wire = hb::net::notice_wire;
 
+struct map_lock_notice
+{
+	std::int64_t seconds = 0;
+	std::string destination;
+	bool has_map_title = false;
+	std::uint32_t received_at = 0;
+	std::uint64_t generation = 0;
+};
+
+constexpr unsigned char map_lock_banner_seconds = 10;
+constexpr std::size_t max_pending_notices = 32;
+
 struct pending_notice_queue
 {
 	std::deque<std::string> packets;
+	std::deque<std::string> broadcasts;
+	std::optional<map_lock_notice> map_lock;
 	std::size_t bytes = 0;
 };
 
@@ -93,7 +110,6 @@ static pending_notice_queue& pending_notices()
 /// <remarks>The first arrivals keep their place if the wait fills either queue limit.</remarks>
 static void queue_notice(std::string_view packet)
 {
-	constexpr std::size_t max_pending_notices = 32;
 	constexpr std::size_t max_pending_notice_bytes = 32 * 1024;
 	auto& notices = pending_notices();
 	if (notices.packets.size() >= max_pending_notices || notices.bytes + packet.size() > max_pending_notice_bytes)
@@ -108,6 +124,8 @@ void clear_pending_notices()
 {
 	auto& notices = pending_notices();
 	notices.packets.clear();
+	notices.broadcasts.clear();
+	notices.map_lock.reset();
 	notices.bytes = 0;
 }
 
@@ -285,6 +303,94 @@ static void display_notice(CGame* game, std::string_view key, std::span<const no
 	event_list_manager::get().add_event(text, 10);
 }
 
+/// <summary>Displays operator text through the normal system chat path.</summary>
+static void display_broadcast(CGame* game, std::string_view body)
+{
+	namespace server_text = hb::client::server_text;
+	constexpr char server_chat_type = 10;
+	const auto text = server_text::format("notice.server.broadcast", {{"text", body}});
+	hb::client::receive_chat_line(game, 0, server_chat_type, server_text::text("chat.server.broadcast_sender"), text);
+}
+
+/// <summary>Delivers a broadcast as soon as a catalog is published, independently of other notices.</summary>
+static void receive_broadcast(CGame* game, std::span<const notice_argument> arguments)
+{
+	if (arguments.size() != 1 || arguments.front().name != "text") return;
+	const auto* body = std::get_if<std::string_view>(&arguments.front().value);
+	if (body == nullptr) return;
+
+	if (hb::client::server_text::has_published_catalog())
+	{
+		display_broadcast(game, *body);
+	}
+	else
+	{
+		auto& broadcasts = pending_notices().broadcasts;
+		if (broadcasts.size() < max_pending_notices)
+			broadcasts.emplace_back(*body);
+	}
+}
+
+/// <summary>Displays the cached map lock text using the original receipt time.</summary>
+static void display_map_lock(CGame* game, const map_lock_notice& notice)
+{
+	const std::string seconds = std::to_string(notice.seconds);
+	const std::string destination = notice.has_map_title
+		? hb::client::map_names::get_display_title(notice.destination) : notice.destination;
+	const std::string text = hb::client::server_text::format("notice.teleport.map_locked",
+		{{"seconds", seconds}, {"destination", destination}});
+	hb::client::set_top_msg(game, text, map_lock_banner_seconds, notice.received_at);
+}
+
+/// <summary>Updates the map lock banner independently of pending chat and gameplay notices.</summary>
+static void receive_map_lock(CGame* game, std::span<const notice_argument> arguments)
+{
+	auto* screen = game->on_game();
+	if (screen == nullptr || arguments.size() != 2) return;
+	const auto seconds_arg = std::ranges::find(arguments, std::string_view{"seconds"}, &notice_argument::name);
+	const auto dest_arg = std::ranges::find(arguments, std::string_view{"destination"}, &notice_argument::name);
+	if (seconds_arg == arguments.end() || dest_arg == arguments.end()) return;
+
+	const auto* seconds = std::get_if<std::int64_t>(&seconds_arg->value);
+	if (seconds == nullptr || !std::in_range<std::int16_t>(*seconds)) return;
+	map_lock_notice notice;
+	notice.seconds = *seconds;
+	constexpr std::string_view map_prefix = "map.";
+	constexpr std::string_view map_suffix = ".name";
+	if (const auto* title = std::get_if<localized_name_key>(&dest_arg->value))
+	{
+		constexpr std::size_t key_overhead = map_prefix.size() + map_suffix.size();
+		if (title->key.size() <= key_overhead || !title->key.starts_with(map_prefix) || !title->key.ends_with(map_suffix)) return;
+		const auto map_id = title->key.substr(map_prefix.size(), title->key.size() - key_overhead);
+		notice.destination = map_id;
+		notice.has_map_title = true;
+	}
+	else if (const auto* fallback = std::get_if<std::string_view>(&dest_arg->value))
+	{
+		notice.destination = *fallback;
+	}
+	else
+	{
+		return;
+	}
+
+	notice.received_at = GameClock::get_time_ms();
+	auto& pending = pending_notices().map_lock;
+	if (hb::client::server_text::has_published_catalog())
+	{
+		pending.reset();
+		display_map_lock(game, notice);
+	}
+	else
+	{
+		hb::client::set_top_msg(game, {}, map_lock_banner_seconds, notice.received_at);
+		notice.generation = screen->m_top_msg_generation;
+		pending = std::move(notice);
+	}
+
+	audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
+}
+
 /// <summary>Validates a notice and returns false if it must wait before display.</summary>
 static bool try_display_notice(CGame* game, std::string_view packet, bool is_next)
 {
@@ -305,6 +411,20 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 	if (!read_notice_arguments(payload.substr(header->key_size), header->argument_count,
 		header->flags == notice_wire::counted, arguments))
 	{
+		return true;
+	}
+
+	if (key == "notice.server.broadcast")
+	{
+		if (header->flags == 0)
+			receive_broadcast(game, std::span(arguments.entries).first(header->argument_count));
+		return true;
+	}
+
+	if (key == "notice.teleport.map_locked")
+	{
+		if (header->flags == 0)
+			receive_map_lock(game, std::span(arguments.entries).first(header->argument_count));
 		return true;
 	}
 
@@ -333,6 +453,25 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 void flush_pending_notices(CGame* game)
 {
 	auto& notices = pending_notices();
+	if (hb::client::server_text::has_published_catalog())
+	{
+		for (const auto& body : notices.broadcasts)
+			display_broadcast(game, body);
+		notices.broadcasts.clear();
+	}
+
+	if (notices.map_lock && hb::client::server_text::has_published_catalog())
+	{
+		const auto* screen = game->on_game();
+		const auto& notice = *notices.map_lock;
+		if (screen != nullptr && screen->m_top_msg_generation == notice.generation
+			&& GameClock::get_time_ms() - notice.received_at <= map_lock_banner_seconds * 1000u)
+		{
+			display_map_lock(game, notice);
+		}
+		notices.map_lock.reset();
+	}
+
 	while (!notices.packets.empty() && try_display_notice(game, notices.packets.front(), true))
 	{
 		notices.bytes -= notices.packets.front().size();

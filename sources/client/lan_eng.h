@@ -276,7 +276,6 @@
 
 #define	NOTIFY_MSG_HANDLER1	"{} joined the party."
 #define	NOTIFY_MSG_HANDLER2	"{} withdrew from the party."
-#define	NOTIFY_MSG_HANDLER3	"You can't move to other position for {} seconds except {}"
 #define	NOTIFY_MSG_HANDLER4	"Use special ability!"
 
 #define	NOTIFY_MSG_HANDLER5	"Decrease enemy's HP by 50%! Lasts {} seconds!"

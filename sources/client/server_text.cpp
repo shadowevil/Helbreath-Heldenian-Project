@@ -13,10 +13,12 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace hb::client::server_text
 {
@@ -30,10 +32,15 @@ namespace hb::client::server_text
 
 	/// <summary>The server texts by key.</summary>
 	/// <tags>localization, server text</tags>
-	static text_map& texts()
+	static std::optional<text_map>& texts()
 	{
-		static text_map by_key;
+		static std::optional<text_map> by_key;
 		return by_key;
+	}
+
+	bool has_published_catalog()
+	{
+		return texts().has_value();
 	}
 
 	/// <summary>The next complete catalog being read from the server or the local cache.</summary>
@@ -53,7 +60,10 @@ namespace hb::client::server_text
 
 	std::string text(std::string_view key)
 	{
-		if (const auto found = texts().find(key); found != texts().end()) return found->second;
+		if (const auto& entries = texts(); entries)
+		{
+			if (const auto found = entries->find(key); found != entries->end()) return found->second;
+		}
 		if (missing_keys().emplace(key).second) hb::logger::warn("server localization key missing: {}", key);
 		return std::string(key);
 	}
@@ -70,7 +80,7 @@ namespace hb::client::server_text
 
 	void clear()
 	{
-		texts().clear();
+		texts().reset();
 		pending_catalog() = {};
 		missing_keys().clear();
 	}
@@ -78,7 +88,7 @@ namespace hb::client::server_text
 	/// <summary>Publishes the replacement catalog and releases the previous one.</summary>
 	static void publish_catalog()
 	{
-		texts().swap(pending_catalog().entries);
+		texts().emplace(std::move(pending_catalog().entries));
 		pending_catalog() = {};
 	}
 

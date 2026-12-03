@@ -25,6 +25,9 @@ namespace hb::client::server_text
 	/// <tags>localization, server text, plural, placeholder</tags>
 	std::string format_count(std::string_view key, std::int64_t count, std::initializer_list<localization::value_pair> values = {});
 
+	/// <summary>Returns whether a complete catalog is available, including during a replacement download.</summary>
+	bool has_published_catalog();
+
 	/// <summary>Drops the active server texts and any partial catalog from the previous login.</summary>
 	/// <tags>localization, server text, login</tags>
 	void clear();

@@ -74,20 +74,6 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size)
-	{
-		int v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLockedMap>(data, msg_size);
-		if (!pkt) return;
-		v1 = pkt->seconds_left;
-		const std::string_view txt = hb::client::read_fixed_text(pkt->map_name);
-
-		std::string msgBuf;
-		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, hb::client::map_names::get_display_title(txt));
-		hb::client::set_top_msg(game, msgBuf.c_str(), 10);
-		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-	}
-
 	void HandleShowMap(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint16_t w1, w2;

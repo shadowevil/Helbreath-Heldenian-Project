@@ -19,6 +19,7 @@
 #include "display_clock.h"
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <array>
@@ -33,7 +34,8 @@ namespace hb::client
 {
 	/// <summary>Shows a message across the top of the screen for a number of seconds, replacing the one there.</summary>
 	/// <tags>top message, notice, hud</tags>
-	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec);
+	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec,
+		std::optional<std::uint32_t> received_at = std::nullopt);
 }
 
 namespace hb::client::action { struct action_handler; }
@@ -162,9 +164,9 @@ public:
     /// <summary>Why the player may not log out now (held, paralysed or poisoned, d-119); empty when he may.</summary>
     /// <tags>logout, status effect</tags>
     std::string_view logout_refusal() const;
-    /// <summary>Stops a running logout countdown and says why; a forced one goes on.</summary>
+    /// <summary>Stops a running voluntary logout countdown and returns whether it stopped.</summary>
     /// <tags>logout, countdown</tags>
-    void cancel_logout(const char* text);
+    bool cancel_logout();
     /// <summary>An effect that refuses a logout has landed.</summary>
     void on_logout_effect();
     struct {
@@ -183,6 +185,7 @@ public:
     uint32_t m_commander_command_requested_time = 0;
     unsigned char m_top_msg_last_sec = 0;
     uint32_t m_top_msg_time = 0;
+    std::uint64_t m_top_msg_generation = 0;
     std::string m_top_msg;
     int m_gate_posit_x = -1;
     int m_gate_posit_y = -1;

@@ -1132,6 +1132,7 @@
 {"key": "ui.exchange.confirm.prompt", "enUS": "Do you really want to exchange?"}
 {"key": "ui.exchange.confirm.waiting", "enUS": "Waiting for response..."}
 {"key": "ui.exchange.title", "enUS": "Exchange Item"}
+{"key": "ui.exchange.button.submit", "enUS": "Exchange"}
 {"key": "ui.fishing.catch_chance", "enUS": "{percent} %"}
 {"key": "ui.fishing.try_now", "enUS": "Try Now!"}
 {"key": "ui.repair_all.empty", "enUS": "There are no items to repair."}

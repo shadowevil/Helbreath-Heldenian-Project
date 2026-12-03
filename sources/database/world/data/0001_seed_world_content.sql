@@ -2825,6 +2825,7 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('affix.secondary_8.tester_lab
 INSERT INTO "localization" ("key", "enUS") VALUES ('affix.secondary_9.effect_label', 'Magic Absorption');
 INSERT INTO "localization" ("key", "enUS") VALUES ('affix.secondary_9.effect_value', '+{value}%');
 INSERT INTO "localization" ("key", "enUS") VALUES ('affix.secondary_9.tester_label', 'MagicAbsorb');
+INSERT INTO "localization" ("key", "enUS") VALUES ('chat.server.broadcast_sender', 'Server');
 INSERT INTO "localization" ("key", "enUS") VALUES ('chat.server.scan_sender', 'HGServer');
 INSERT INTO "localization" ("key", "enUS") VALUES ('item.a_t_knight_summon_scroll.name', 'A.T. Knight Summon Scroll');
 INSERT INTO "localization" ("key", "enUS") VALUES ('item.alchemy_bowl.name', 'Alchemy Bowl');
@@ -3609,11 +3610,13 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.countdown.one'
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.countdown.other', 'You have {count} minutes to get forced recall. Recall is not available in the opposite town.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.imminent', 'You''ll be forced to recall soon.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.resurrection.offer_expired', 'The resurrection offer has expired.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.broadcast', '{text}');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.config_updated', 'Server config updated. Your character has been adjusted.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.rotating', '{text}');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.shop.insufficient_gold', 'Not enough Gold.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.skill.learned', 'Skill({skill}): You have learned a new ability! The ability level is {level}%.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.destination_unavailable', 'That destination is not available.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.map_locked', 'You can''t move to other position for {seconds} seconds except {destination}');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.maximum_level', 'Your level is too high to enter this area. (Max level: {level})');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.minimum_level', 'You must be at least level {level} to enter this area.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.no_entrance', 'No teleport at this location');

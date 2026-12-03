@@ -11,6 +11,7 @@
 #include "packet/packet_request.h"
 #include "packet/packet_response.h"
 #include "log.h"
+#include "notify_sender.h"
 
 #include <algorithm>
 #include <array>
@@ -219,8 +220,7 @@ namespace hb::server
 		// 3.82: a crusade-locked player gets the locked-map notice; the empty list below closes the menu's wait.
 		if (is_map_locked(*client))
 		{
-			m_game.send_notify_msg(0, client_h, net_msg::Notify::LockedMap, client->m_locked_map_time, 0, 0,
-				client->m_locked_map_name);
+			notify_sender::send_map_locked(m_game, client_h);
 		}
 		else
 		{
@@ -279,8 +279,7 @@ namespace hb::server
 		// The cases where request_teleport_handler would not move the player: refused before the gold is taken.
 		if (is_map_locked(*client))
 		{
-			m_game.send_notify_msg(0, client_h, net_msg::Notify::LockedMap, client->m_locked_map_time, 0, 0,
-				client->m_locked_map_name);
+			notify_sender::send_map_locked(m_game, client_h);
 			return;
 		}
 		if (m_game.m_map_list[client->m_map_index]->m_is_recall_impossible && m_game.m_is_apocalypse_mode

@@ -45,8 +45,7 @@ namespace NetworkMessageHandlers {
 
 	// Map
 	void HandleMapStatusNext(CGame* game, char* data, uint32_t msg_size);
-	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size);
-	void HandleShowMap(CGame* game, char* data, uint32_t msg_size);
+void HandleShowMap(CGame* game, char* data, uint32_t msg_size);
 
 	// Events
 	void HandleSpawnEvent(CGame* game, char* data, uint32_t msg_size);
@@ -361,7 +360,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 		// Map
 		case Notify::MapStatusNext: NetworkMessageHandlers::HandleMapStatusNext(m_game, data, msg_size); return true;
-		case Notify::LockedMap: NetworkMessageHandlers::HandleLockedMap(m_game, data, msg_size); return true;
 		case Notify::ShowMap: NetworkMessageHandlers::HandleShowMap(m_game, data, msg_size); return true;
 
 		// Crafting

@@ -13,7 +13,6 @@
 #include "game.h"
 #include "game/action/action_def.h"
 #include "game_timer.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "log.h"
 #include "map_data.h"
@@ -181,7 +180,9 @@ namespace hb::client
 		{
 			// Walking, set_owner did not start the hit reaction: the step plays on
 			const bool while_walking = is_step(game->m_player->m_Controller.get_command());
-			game->on_game()->cancel_logout(DLGBOX_CLICK_SYSMENU2); // any hit, one of no damage too (d-119)
+			// Even a hit that deals no damage cancels the countdown (d-119).
+			if (game->on_game()->cancel_logout())
+				event_list_manager::get().add_event(tr("notice.logout.countdown_stopped"), 10);
 			game->on_game()->m_is_get_pointing_mode = false;
 			game->on_game()->m_point_command_type = -1;
 			hb::client::clear_skill_using_status(game);

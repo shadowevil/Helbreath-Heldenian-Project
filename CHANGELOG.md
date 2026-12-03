@@ -851,3 +851,5 @@ Localized Item Creator controls and gem, mana-save, purity, and completion toolt
 Stored only unique names for item, NPC, magic, and skill localization references. The server and offline tools reconstruct the canonical catalog keys when they read them.
 
 Localized client captions for config reload, Apocalypse, Heldenian, empty shops, and developer teleport diagnostics.
+
+Localized locked-map warnings and operator broadcast chat using the server catalog. Localized the exchange submit button and the logout cancellation message.

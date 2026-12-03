@@ -87,7 +87,7 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 245, hb::client::tr("ui.exchange.awaiting_offer_response.line_1"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.awaiting_offer_response.line_2"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.awaiting_offer_response.line_3"), hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.exchange.button.submit"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 == -1) && (m_slots[4].v1 != -1)) {
 			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.incoming_offer.line_1"), hb::client::dialog_text::role::label);
@@ -96,7 +96,7 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 260, hb::client::tr("ui.exchange.incoming_offer.line_4"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.incoming_offer.line_5"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.incoming_offer.line_6"), hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.exchange.button.submit"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
 			put_aligned_string(sX, sX + size_x, sY + 215, hb::client::tr("ui.exchange.ready_instructions.line_1"), hb::client::dialog_text::role::label);
@@ -106,9 +106,9 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 275, hb::client::tr("ui.exchange.ready_instructions.line_5"), hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 290, hb::client::tr("ui.exchange.ready_instructions.line_6"), hb::client::dialog_text::role::label);
 			if (mouse_in(btn_exchange))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.exchange.button.submit"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 			else
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.button.exchange"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, hb::client::tr("ui.exchange.button.submit"), hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		}
 		if (mouse_in(btn_cancel)
 			&& (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ConfirmExchange) == false))
