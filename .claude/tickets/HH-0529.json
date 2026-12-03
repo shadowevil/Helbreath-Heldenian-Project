@@ -1,7 +1,7 @@
 {
   "id": "HH-0529",
   "summary": "A Merien stone can upgrade and destroy hero armour, 3.82 refuses it",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:53:22Z",
-  "updated": "2026-12-01T02:44:26Z",
+  "updated": "2026-12-03T16:53:01Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "3.82 refuses upgrades of the hero armour set (403 onward) and the 398/399 contribution capes with reason 2 (`g382.cpp` from 60135). Ours still lets a Merien stone upgrade 403-426, and a failed roll can destroy the item (by reading, HH-0512 review, 2026-11-30). Not known: what 2.20 does and whether players hold upgraded hero armour.\n\n**Done when:** matches 3.82 (d-055), or the user rules otherwise; saved levels kept; both platforms, reviewed, seen live.\n\nSource: HH-0512 review, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:53:00Z",
+      "body": "Live on the developer server: Vc1351 saved and reloaded a non-custom Aresden Hero Helm (M), ID 403, at +3, with six Merien stones. Normal Upgrade sent the actual request and received ItemUpgradeFail 0x0BA8. The client displayed Upgrading the item is not possible. Normal logout kept the helm at +3, durability 2500, and all six stones; selected SQLite rows were identical before and after. Evidence: .claude/scratch/live_data/verified/HH-0529-refusal-and-persistence.json."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T16:53:00Z",
+          "done": "2026-12-03T16:53:00Z"
         }
       ]
     }

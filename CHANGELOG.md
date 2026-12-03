@@ -895,3 +895,5 @@ Verified two-way chat, history, and whisper targeting in the running client. Rec
 Reopened the Map dialog ticket after confirming that its coordinate text can extend beyond the visible parchment.
 
 Verified that party rosters refresh after withdrawal, disbanding, re-forming, and changing maps. Recorded the live item config comparison.
+
+Verified that a rejected Hero armor upgrade preserves its saved level, durability, and the Merien stones.
