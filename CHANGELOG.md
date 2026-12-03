@@ -1017,3 +1017,7 @@ Recorded the Heldenian cleanup verification and a successful developer reconnect
 Verified combat status logout refusals and recovery for hold, paralysis, and poison. Checked native operator console editing in the Windows and Linux servers.
 
 Verified that eligible City Hall quest offers can be accepted and that an offer is refused if eligibility changes before acceptance.
+
+Recorded the City Hall quest recheck and the verified limits of the private farming check.
+
+Verified live party member removal, survivor notifications, and equal experience shares after the middle member disconnects.
