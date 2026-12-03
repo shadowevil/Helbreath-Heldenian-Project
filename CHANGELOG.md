@@ -875,3 +875,5 @@ Verified seasonal shop purchase and empty-stock behavior, both Dark Knight Full-
 Verified damaging Fire Wyvern melee attacks in a private developer instance.
 Verified natural town fish spawns, large-range server dice distributions, and bank withdrawals at slot-width boundaries and the configured cap.
 Verified Pick Axe mining and the Blonde Bar recipe with live drop, crafting and saved inventory evidence.
+
+Verified password input protection and game connection recovery in the running client. Reopened the Slates dialog ticket after finding a clickable area mismatch across UI scales.

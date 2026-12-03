@@ -1,7 +1,7 @@
 {
   "id": "HH-0570",
   "summary": "Slates dialog: use the recreated stone tablet art",
-  "status": "verified",
+  "status": "open",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:23:32Z",
-  "updated": "2026-12-01T04:59:59Z",
+  "updated": "2026-12-03T16:19:29Z",
   "links": {
     "commits": [
       "f1fa7f1d"
@@ -20,6 +20,13 @@
     "tickets": []
   },
   "body": "The user recreated the tablet art of the Slates dialog (the one that assembles the four Ancient Tablet pieces) on 2026-11-30: `working/classic_ui/hd/stone_tablet_sheet_small.png`. Put it in the client in place of the old art (d-035).\n\nOld art: game_dialogs sprite 6 (`006.png`), drawn by `dialog_box_slates.cpp`. New sheet 550x405, alpha 0 or 255 only. All measured (opaque boxes; new boxes by connected part, x,y inclusive):\n\n| Part | Old frame | Old size | New box | New size | Scale |\n|---|---|---|---|---|---|\n| Stone frame | 4 | 178x180 | 0,0-256,246 | 257x247 | 1.44 x 1.37 |\n| Whole tablet | 3 | 136x154 | 313,20-502,230 | 190x211 | 1.40 x 1.37 |\n| Upper left piece (868) | 5 | 100x88 | 16,266-155,367 | 140x102 | 1.40 x 1.16 |\n| Lower left piece (869) | 6 | 64x70 | 168,281-259,365 | 92x85 | 1.44 x 1.21 |\n| Upper right piece (870) | 7 | 71x83 | 274,257-371,368 | 98x112 | 1.38 x 1.35 |\n| Lower right piece (871) | 8 | 88x66 | 382,278-539,371 | 158x94 | 1.80 x 1.42 |\n\nThe scales differ per piece, so the old draw offsets times one factor will not fit: the piece positions come from matching each piece to the whole tablet. Not known: where each bag, ground and tooltip picture of items 867-871 is drawn from; the sheet has none.\n\n**Done when:** the dialog shows the new art, the four placed pieces line up with the whole tablet and the recess of the frame, the casting shake, hit test, clip and Casting link fit the new size, at every UI scale; reviewed; both platforms; seen live.\n\nSource: user, 2026-11-30: \"I have also recreated the tablet pieces\".\n\n**Implemented, 2026-11-30:** guard 497e2dc9, client Debug rc 0. Pieces fit the whole tablet at 1:1; pictures in .claude/scratch/editor/hh0570. Review running. Follow-up: frames 3-8 of game_dialogs/006.png are unused.\n\n**Committed, 2026-11-30 (pm):** f1fa7f1d. Review PASS. Windows Debug exit 0, Linux client exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:19:29Z",
+      "body": "Cross-scale verification failed on 2026-12-03. The real deployed tablet art seats all four pieces and the normal casting path was observed. The scratch SFML renderer reproduced a visible Casting label extending below its click rectangle at every required UI scale: 5 pixels at 1x and 18 at 3.6x. The hit test excludes that bottom strip. Actual render evidence is under .claude/scratch/pm/verified_live_batch/ui/slates_output. Keep the live step open until the clickable text fits."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
