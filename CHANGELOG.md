@@ -903,3 +903,5 @@ Verified all item ID mappings against live config data and confirmed special ite
 Verified that +1 and +2 Merien armor retain their maximum durability after relogging. Recorded button centering measurements at all supported UI scales.
 
 Verified long Text dialog scrolling and live NPC quest text alongside chat and Crusade notices.
+
+Verified that newly received items occupy separate visible spots near the bag edge and keep their positions after logout.
