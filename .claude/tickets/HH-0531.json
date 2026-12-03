@@ -1,7 +1,7 @@
 {
   "id": "HH-0531",
   "summary": "Blonde Ore is mined, Blonde Bar only manufactured (507 renamed, ore icon)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:56:46Z",
-  "updated": "2026-12-01T02:44:31Z",
+  "updated": "2026-12-03T16:17:08Z",
   "links": {
     "commits": [
       "ce6528c0"
@@ -23,11 +23,23 @@
     ]
   },
   "body": "**User ruling, 2026-11-30 (d-113):** \"Blonde bar should not be minable - but manufactured. Blonde Ore is minable\". Today 507 is mined but carries the bar's name and icon (display 155, the same as 505); icon 256 (display 157, the ore) is used by no item. 505's only source, the manufacture recipe, cannot make it today (HH-0527).\n\n**Done when:** 507 is \"Blonde Ore\" with display 157 (inventory and ground), still stackable at price 50 and weight 1800; mining gives 507 only and nothing mines or drops 505; the Blonde Bar recipe takes Blonde Ore and makes 505; 0001 regenerated; both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**User, 2026-11-30:** \"If I am not mistaken the 505 was used for purity after manufacture\". Confirmed by reading: the five bars and both coals get a purity when manufactured (skill/2 plus a roll up to skill/2), shown as Purity N% and used as material value; as in 2.20. The fix must keep it on every path. 3.82 also has a Merien stone raise a bar to 100% (route 31); ours has not: the user's call (d-055).\n\n**Review, 2026-11-30:** PASS; 0001 is regenerated in the same commit.\n\n**Committed, 2026-11-30 (pm):** ce6528c0. Review PASS. Windows Debug exit 0 joined, incremental joint Linux server and client exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:14:51Z",
+      "body": "Live manufacture evidence on 2026-12-03. Mined and picked up Blonde Ore 507, combined it with two prepared units of the same ore and one Super Coal, and used the actual Blonde Bar recipe. Normal logout persisted one Blonde Bar 505 at 96 percent purity and neither ingredient remained. The Light Axe used in this first run exposed HH-0636; repeat mining with the approved Pick Axe before closing."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:17:08Z",
+      "body": "Retested the ordinary adjacent-vein path with the approved Pick Axe (item 231) on 2026-12-03. Real input produced Blonde Ore 507 in the Elvine Dungeon. Earlier normal manufacture consumed exactly three 507 and one Super Coal, saving one Blonde Bar 505 at 96 percent purity. Deployed data verifies item 507 is stackable, display 157, price 50 and weight 1800, and item 505 has no drop entries. The separate Light Axe tool restriction is tracked in HH-0636 and was deferred by the owner. Evidence: .claude/scratch/pm/verified_live_batch/HH-0531-pickaxe-ore.json and HH-0531-manufacture-persistence.json."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T16:17:08Z",
+          "done": "2026-12-03T16:17:08Z"
         }
       ]
     }

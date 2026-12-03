@@ -1,0 +1,63 @@
+{
+  "id": "HH-0636",
+  "summary": "Restrict mining to the Pick Axe",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-03T16:13:06Z",
+  "updated": "2026-12-03T16:15:41Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/mining_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0531"
+    ]
+  },
+  "body": "Observed on 2026-12-03 in an isolated copy of the developer server. A test character wielding Light Axe (item 59) used normal input at an Elvine Dungeon vein, mined Blonde Ore (item 507) and picked it up. The owner ruled that only Pick Axe (item 231) may mine. Done when Pick Axe mines through the ordinary adjacent-vein path and Light Axe plus other axes do not mine, with direct gameplay and inventory or drop evidence for both cases.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:15:41Z",
+      "body": "Owner deferred this fix on 2026-12-03 so the live verification sweep can continue. The candidate is saved in scratch and the source is restored. No developer deployment changed."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Restrict normal mining to the Pick Axe",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Guard and enforce authoritative tool identity",
+          "status": "active",
+          "started": "2026-12-03T16:14:03Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build and review the fix",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Use both axes at the same live vein and verify only Pick Axe mines",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
