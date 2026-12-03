@@ -1,7 +1,7 @@
 {
   "id": "HH-0476",
   "summary": "TEST and PROD builds refuse while TESTER_ONLY is defined",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:24:00Z",
-  "updated": "2026-12-03T16:44:01Z",
+  "updated": "2026-12-03T18:00:32Z",
   "links": {
     "commits": [
       "e03d9292"
@@ -48,13 +48,18 @@
       "author": "pm",
       "at": "2026-12-03T16:44:01Z",
       "body": "The production preflight CLI ran against clean tracked gate files from a fresh detached checkout. TEST Release and PROD Release both exited 1 with the exact TESTER_ONLY refusal naming build_flags.h; DEV Release exited 0 against the same files. Evidence: HH-0476-release-preflight.json in verification scratch. These are preflight results. No TEST or PROD executable was produced and the flag-off release build was not run."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:00:32Z",
+      "body": "Ran sources/build.ps1 itself under the build slot in a fresh tracked checkout, with Target All, Config Release, FreshSource and NoDeploy. TEST and PROD each exited 1 before compiler invocation, with the exact TESTER_ONLY diagnostic naming sources/dependencies/shared/build_flags.h. Previously the DEV control passed the same generator gate, and the generated-header compiler harness passed with the flag off. A full flag-off release was not produced."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -80,9 +85,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:00:32Z",
+          "done": "2026-12-03T18:00:32Z"
         }
       ]
     }
