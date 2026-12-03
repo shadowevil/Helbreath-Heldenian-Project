@@ -955,3 +955,5 @@ Verified a bow shot and persisted arrow use at 12 columns, live config reload, C
 Verified unknown item fallback labels and artwork after a live config reload. Overloaded sales obeyed weight limits, but a valid one-way exchange did not open confirmation.
 
 Verified moved server systems through real travel, config reload, Angel purchase, and equipped special ability activation.
+
+Corrected the unknown item drop result. The amount prompt and request were observed live. The persisted stack reduction was unverified.

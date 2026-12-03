@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-12-01T02:44:10Z",
+  "updated": "2026-12-03T18:18:02Z",
   "links": {
     "commits": [
       "3540af4b"
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-30T23:44:26Z",
       "body": "Done in free files (guard a4ea5491, with HH-0513). The client's config tests refused what the server can judge, so they go, as in HH-0461's drops:\n\n- Sell list: an unknown stack asks for the amount. NPC menu: give, exchange, sell and deposit are sent for an unknown item (the repair link still needs a config). Sell or repair confirm: the confirm is sent; before, it waited for ever. Bank: an unknown item is deposited, a stack asks for the amount.\n- By reading; not tried in play. What the server answers for each is unchanged.\n\nWaits:\n- dialog_box_exchange.cpp on_item_drop (HH-0517): `if (cfg && (cfg->is_stackable()) &&` becomes `if ((!cfg || cfg->is_stackable()) &&`.\n- network_messages_items.cpp, bank retrieve (HH-0517): `stackable = cfg_bank && ...` is false for an unknown stack, so a withdrawal that merges into a bag stack logs a warning and leaves the bank row. Use `(!cfg_bank || cfg_bank->is_stackable())`.\n- dialog_box_inventory.cpp on_double_click (HH-0521): `if (cfg == nullptr) return false;` at about line 280 stops a double click from passing an unknown item to the bank or sell list. Test cfg only where it is read (the repair quote).\n- dialog_box_inventory.cpp on_item_drop (HH-0521, guard 6476fef2): `if (cfg == nullptr) return false;` stops the release of an equipped unknown item. Make the early return go, put `cfg &&` in front of the angelic pendant block, and send ReleaseItem. Where the code then writes `m_item_equipment_status[cfg->m_equip_pos] = -1`, an unknown item has no equip position: clear the entry whose value is the slot (`for (auto& s : m_item_equipment_status) if (s == slot) s = -1;`), for known items too. dialog_box_character.cpp on_double_click (HH-0521), from line 513: the same, with the consumable and ammo test behind `cfg &&`. Its hit test (find_equip_item_at_point) has no picture to hit for an unknown item, so the bag is the only way to release it; check once the file is free."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:18:02Z",
+      "body": "Live private catalog removal verified both native sell paths and exchange. Sell List offered the stack quantity and 3 units paid 75 gold. Direct Shop Keeper Sell showed one unit with fallback label and blank art and paid 25. Native Add-to-Exchange displayed all 8 left, refused 3 against the deliberately near-cap peer, then accepted one into both exchange panes with the fallback name and blank art. Normal cancellation reached both clients. Equipping a known Dagger released the unknown worn item with a truthful message. Direct release of the invisible layer had no usable handle and the bank path was not run. Remains unverified. Evidence hh0461-hh0518-* in tester/live-client."
     }
   ],
   "goals": [
