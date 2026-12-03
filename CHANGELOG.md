@@ -989,3 +989,5 @@ Verified real Windows and Linux shutdown signals persist online players and clos
 Verified protocol 20 exchange and offline summon on Windows, plus live Hoe equip and release and the Protection From Arrow aura.
 
 Fixed offline summon so it updates only the resolved character's saved location and reports a failure when SQLite cannot write it. Verified offline and online summon in live play.
+
+Completed the database text migration verification after the offline summon fix passed Windows and Linux compilation and live persistence checks.
