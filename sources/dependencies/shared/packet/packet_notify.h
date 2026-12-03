@@ -38,12 +38,6 @@ namespace net {
 		uint8_t padding[16];
 	};
 
-	struct HB_PACKED PacketNotifyAbaddonKilled {
-		PacketHeader header;
-		char killer_name[hb::shared::limits::CharNameLen];
-		uint8_t padding[10];
-	};
-
 	struct HB_PACKED PacketNotifyHeldenianCount {
 		PacketHeader header;
 		int16_t aresden_tower_left;

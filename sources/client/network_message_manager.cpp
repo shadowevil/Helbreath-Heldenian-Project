@@ -110,18 +110,12 @@ namespace NetworkMessageHandlers {
 	void HandleItemSold(CGame* game, char* data, uint32_t msg_size);
 
 	// Apocalypse
-	void HandleApocGateStart(CGame* game, char* data, uint32_t msg_size);
-	void HandleApocGateEnd(CGame* game, char* data, uint32_t msg_size);
 	void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size);
 	void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size);
-	void HandleAbaddonKilled(CGame* game, char* data, uint32_t msg_size);
 
 	// Heldenian
 	void HandleHeldenianTeleport(CGame* game, char* data, uint32_t msg_size);
-	void HandleHeldenianEnd(CGame* game, char* data, uint32_t msg_size);
-	void HandleHeldenianStart(CGame* game, char* data, uint32_t msg_size);
 	void HandleHeldenianCount(CGame* game, char* data, uint32_t msg_size);
-	void HandleHeldenianRecall(CGame* game, char* data, uint32_t msg_size);
 
 
 	void HandleRewardGold(CGame* game, char* data, uint32_t msg_size);
@@ -189,12 +183,10 @@ namespace NetworkMessageHandlers {
 	void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size);
 	void HandleServerChange(CGame* game, char* data, uint32_t msg_size);
 	void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size);
-	void HandleNoRecall(CGame* game, char* data, uint32_t msg_size);
 	void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size);
 	void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size);
 	void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size);
 	void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size);
-	void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size);
 }
 
 NetworkMessageManager::NetworkMessageManager(CGame* game)
@@ -316,18 +308,12 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::QueryJoinParty: NetworkMessageHandlers::HandleQueryJoinParty(m_game, data, msg_size); return true;
 
 		// Apocalypse
-		case Notify::ApocGateStartMsg: NetworkMessageHandlers::HandleApocGateStart(m_game, data, msg_size); return true;
-		case Notify::ApocGateEndMsg: NetworkMessageHandlers::HandleApocGateEnd(m_game, data, msg_size); return true;
 		case Notify::ApocGateOpen: NetworkMessageHandlers::HandleApocGateOpen(m_game, data, msg_size); return true;
 		case Notify::ApocForceRecallPlayers: NetworkMessageHandlers::HandleApocForceRecall(m_game, data, msg_size); return true;
-		case Notify::AbaddonKilled: NetworkMessageHandlers::HandleAbaddonKilled(m_game, data, msg_size); return true;
 
 		// Heldenian
 		case Notify::HeldenianTeleport: NetworkMessageHandlers::HandleHeldenianTeleport(m_game, data, msg_size); return true;
-		case Notify::HeldenianEnd: NetworkMessageHandlers::HandleHeldenianEnd(m_game, data, msg_size); return true;
-		case Notify::HeldenianStart: NetworkMessageHandlers::HandleHeldenianStart(m_game, data, msg_size); return true;
 		case Notify::HeldenianCount: NetworkMessageHandlers::HandleHeldenianCount(m_game, data, msg_size); return true;
-		case Notify::Unknown0BE8: NetworkMessageHandlers::HandleHeldenianRecall(m_game, data, msg_size); return true;
 
 		// Slates
 		case Notify::SlateCreateSuccess: NetworkMessageHandlers::HandleSlateCreateSuccess(m_game, data, msg_size); return true;
@@ -391,13 +377,11 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::ForceDisconn: NetworkMessageHandlers::HandleForceDisconn(m_game, data, msg_size); return true;
 		case Notify::SettingSuccess: NetworkMessageHandlers::HandleSettingSuccess(m_game, data, msg_size); return true;
 		case Notify::ServerChange: NetworkMessageHandlers::HandleServerChange(m_game, data, msg_size); return true;
-		case Notify::NoRecall: NetworkMessageHandlers::HandleNoRecall(m_game, data, msg_size); return true;
 		case Notify::TeleportRejected: NetworkMessageHandlers::HandleTeleportRejected(m_game, data, msg_size); return true;
 		case Notify::TeleportApproved: teleport_manager::get().on_auth_approved(); return true;
 		case Notify::NotFlagSpot: NetworkMessageHandlers::HandleNotFlagSpot(m_game, data, msg_size); return true;
 		case Notify::NpcTalk: NetworkMessageHandlers::HandleNpcTalk(m_game, data, msg_size); return true;
 		case Notify::TravelerLimitedLevel: NetworkMessageHandlers::HandleTravelerLimitedLevel(m_game, data, msg_size); return true;
-		case Notify::ToBeRecalled: NetworkMessageHandlers::HandleToBeRecalled(m_game, data, msg_size); return true;
 
 #ifdef TESTER_ONLY
 		// TESTER MENU — notification handlers (tester builds only)

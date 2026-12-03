@@ -820,6 +820,11 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (ret >= 0)
+		{
+			constexpr bool requires_init_data_sent = false;
+			send_notice_packet(game, to_h, "notice.stats.change_failed", {}, std::nullopt, requires_init_data_sent);
+		}
 	}
 	break;
 
@@ -861,7 +866,12 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.levelup_points = static_cast<uint16_t>(std::max(game.m_client_list[to_h]->m_levelup_pool, 0));
 		pkt.majestic_points = static_cast<int32_t>(game.m_client_list[to_h]->m_gizon_item_upgrade_left);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		if (msg_type == Notify::LevelUp && ret >= 0 && bound_notice_client(game, to_h) != nullptr)
+		if ((msg_type == Notify::SettingSuccess || msg_type == Notify::StateChangeSuccess) && ret >= 0)
+		{
+			constexpr bool requires_init_data_sent = false;
+			send_notice_packet(game, to_h, "notice.stats.change_succeeded", {}, std::nullopt, requires_init_data_sent);
+		}
+		else if (msg_type == Notify::LevelUp && ret >= 0 && bound_notice_client(game, to_h) != nullptr)
 		{
 			constexpr bool requires_init_data_sent = false;
 			send_notice_packet(game, to_h, "notice.progression.level_up", {{"level", pkt.level}},
@@ -1330,18 +1340,31 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 
 	case Notify::AbaddonKilled:
 	{
-		hb::net::PacketNotifyAbaddonKilled pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		copy_text(pkt.killer_name, wire_text(game.m_client_list[from_h]->m_char_name));
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		constexpr bool requires_init_data_sent = false;
+		const auto killer = wire_text(game.m_client_list[from_h]->m_char_name).substr(0, hb::shared::limits::CharNameLen - 1);
+		ret = send_notice_packet(game, to_h, "notice.apocalypse.abaddon_destroyed", {{"killer", killer}},
+			std::nullopt, requires_init_data_sent);
 		break;
 	}
 
-	case Notify::ApocForceRecallPlayers:
 	case Notify::ApocGateStartMsg:
 	case Notify::ApocGateEndMsg:
+	{
+		constexpr bool requires_init_data_sent = false;
+		const auto key = msg_type == Notify::ApocGateStartMsg
+			? "notice.apocalypse.portal_opened" : "notice.apocalypse.portal_closed";
+		ret = send_notice_packet(game, to_h, key, {}, std::nullopt, requires_init_data_sent);
+	}
+	break;
+
 	case Notify::NoRecall:
+	{
+		constexpr bool requires_init_data_sent = false;
+		ret = send_notice_packet(game, to_h, "notice.recall.restricted", {}, std::nullopt, requires_init_data_sent);
+	}
+	break;
+
+	case Notify::ApocForceRecallPlayers:
 	case Notify::TeleportApproved:
 	{
 		hb::net::PacketNotifyEmpty pkt{};
@@ -1362,9 +1385,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		break;
 	}
 
-	case Notify::Unknown0BE8:
 	case Notify::HeldenianTeleport:
-	case Notify::HeldenianEnd:
 	case Notify::ResurrectPlayer:
 	case Notify::SlateExp:
 	case Notify::SlateMana:
@@ -1457,13 +1478,19 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 	break;
 
 	case Notify::HeldenianStart:
-	{
-		hb::net::PacketNotifyEmpty pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		ret = send_notice_packet(game, to_h, "notice.heldenian.battle_started",
+			{}, std::nullopt, false);
 		break;
-	}
+
+	case Notify::HeldenianEnd:
+		ret = send_notice_packet(game, to_h, "notice.heldenian.ended",
+			{}, std::nullopt, false);
+		break;
+
+	case Notify::Unknown0BE8:
+		ret = send_notice_packet(game, to_h, "notice.heldenian.forced_recall",
+			{}, std::nullopt, false);
+		break;
 
 	case Notify::WhetherChange:
 	{
@@ -1528,10 +1555,8 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 
 	case Notify::ToBeRecalled:
 	{
-		hb::net::PacketNotifyEmpty pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		constexpr bool requires_init_data_sent = false;
+		ret = send_notice_packet(game, to_h, "notice.recall.time_expired", {}, std::nullopt, requires_init_data_sent);
 	}
 	break;
 

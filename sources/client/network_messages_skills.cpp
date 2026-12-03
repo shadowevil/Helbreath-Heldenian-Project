@@ -306,7 +306,6 @@ namespace NetworkMessageHandlers {
 		apply_stat_snapshot(game, *pkt);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ChangeStatsMajestic);
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
-		event_list_manager::get().add_event(hb::client::tr("notice.stats.change_succeeded"), 10);
 	}
 
 	void HandleForceMasteryRefresh(CGame* game, char* data, uint32_t msg_size)
@@ -327,12 +326,10 @@ namespace NetworkMessageHandlers {
 	{
 		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ChangeStatsMajestic);
-		event_list_manager::get().add_event(hb::client::tr("notice.stats.change_failed"), 10);
 	}
 
 	void HandleSettingFailed(CGame* game, char* data, uint32_t msg_size)
 	{
-		event_list_manager::get().add_event(hb::client::tr("notice.stats.change_failed"), 10);
 		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 	}
 

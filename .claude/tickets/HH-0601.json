@@ -1,7 +1,7 @@
 {
   "id": "HH-0601",
   "summary": "Localization: all player-facing text by dotted key, database table and client JSONL (d-139)",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T07:22:46Z",
+  "updated": "2026-12-03T07:57:14Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -47,7 +47,8 @@
       "1dcf0a22",
       "cc8790d0",
       "8294f832",
-      "6dd52cd9"
+      "6dd52cd9",
+      "a4aa25be"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -364,6 +365,36 @@
       "author": "pm",
       "at": "2026-12-03T07:22:46Z",
       "body": "Verified quest details through three real QuestContents logins: named farm with coordinates and remaining count, configured NONE as Anywhere with no coordinates, and Elvine observation. The clean rebuilt developer pair rolled forward on protocol 18. Verified 6,854 world rows across 43 tables, all 44 recipe result IDs and unchanged other gameplay fields, and the clean world-entry smoke. NPC service and collision-specific Give checks remain open."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:33:25Z",
+      "body": "The final localization sink audit verified 17 approved exception fingerprints across 30 occurrences, with no stale or unapproved ledger entries. The remaining literals are diagnostic sample payloads and decorative input marks. Legacy language declarations are empty, and the separate active tooltip and authored notice sites discovered by the manual audit have been converted in the final candidate."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:38:08Z",
+      "body": "Verified final archived client text through the held Strong Plate Mail tooltip (Armor - Chest, Defence +37%, Required Str 35, Durability 1500/5100 with +70%) and the production Heldenian HUD using distinct 3, 7, 11 and 19 counter samples. Archive verified all 325 files. Verified the real Vitality spend and eight gated production notice/presentation cases, including recall rejection/expiry, both Apocalypse portal banners and Abaddon with an opaque killer name. The live Heldenian GM route and Blacksmith aim are still being retried."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:44:26Z",
+      "body": "Verified real Blacksmith item drag, typed repair quote and Cancel without durability or gold changes. Verified successful whole deposit to the renamed Warehouse Keeper using the live cached QA Keeper label, the exact give/bank/erase/notice sequence, and unchanged deposited variant. Opened the live renamed NPC warehouse list and closed it without retrieval or another give request."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:48:47Z",
+      "body": "Verified real GM Heldenian start/end with both ten-second keyed overlays. An owned battlefield witness received the keyed forced-recall frame before the start frame and relocated through the actual teleport. A whole Short Sword+1 transfer preserved the variant and displayed the test player name Howard literally. The final server audit identified the remaining raw fields as gameplay state, cached keys, or opaque values; dormant give-name bytes are empty. Canonical server catalog contains 1,115 measured enUS rows and the localization gate verified typed keys."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:56:12Z",
+      "body": "Verified both real vendor routes on the isolated matched pair: the unaffordable selected manual received the typed insufficient-gold result and keyed explanation, and the Blacksmith then sold one base Dagger via the real Trade menu. The typed purchase receipt and normal logout proved persisted item ID 1, count 1, base variant, and 25 Gold debit. Together with the repair quote, upgrade and depletion, renamed warehouse deposit and whole Howard give receipts, this completes the item identity check."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:57:14Z",
+      "body": "Final independent review, localization gate, full Windows Debug All build and clean world-entry smoke passed. The deployed protocol-18 client and server match the reviewed artifacts and both listeners are live. Verified 325 general archive entries, 1,430 client keys, 1,115 server enUS entries, and canonical runtime parity for 6,864 world rows across 43 tables. Clean executables were checked for the temporary fixture markers."
     }
   ],
   "goals": [
@@ -391,7 +422,7 @@
     {
       "id": "G2",
       "title": "Conversion",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -403,16 +434,16 @@
         {
           "id": "S2",
           "title": "Client text by key",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T19:00:54Z",
-          "done": null
+          "done": "2026-12-03T07:38:08Z"
         },
         {
           "id": "S3",
           "title": "Server sends key and arguments",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T19:18:24Z",
-          "done": null
+          "done": "2026-12-03T07:48:47Z"
         },
         {
           "id": "S4",
@@ -424,9 +455,9 @@
         {
           "id": "S5",
           "title": "Review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:51:41Z",
-          "done": null
+          "done": "2026-12-03T07:57:14Z"
         },
         {
           "id": "S6",
@@ -592,9 +623,9 @@
         {
           "id": "S29",
           "title": "sources/client/dialog_box_npc_action_query.cpp - Key service controls, whole item transfer phrases and replace NPC role names through cache",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:20:23Z",
-          "done": null
+          "done": "2026-12-03T07:44:26Z"
         },
         {
           "id": "S30",
@@ -760,16 +791,16 @@
         {
           "id": "S53",
           "title": "sources/server/notify_sender.cpp - Inventory typed notices and remaining raw name arguments; preserve state packets, sequencing and per-field identities",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:35:07Z",
-          "done": null
+          "done": "2026-12-03T07:48:47Z"
         },
         {
           "id": "S54",
           "title": "sources/server/game.cpp - Keep state dispatch separate from event notices and pass explicit typed identities for remaining text-bearing packets",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:35:08Z",
-          "done": null
+          "done": "2026-12-03T07:48:48Z"
         },
         {
           "id": "S55",
@@ -872,9 +903,9 @@
         {
           "id": "S69",
           "title": "sources/server/item_manager.cpp - Preserve item IDs/variants through vendor, give, upgrade, repair and depletion; key NPC recipient and authoritative upgrade outcomes",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T07:07:59Z",
-          "done": null
+          "done": "2026-12-03T07:56:13Z"
         },
         {
           "id": "S70",
@@ -1061,9 +1092,9 @@
         {
           "id": "S96",
           "title": "sources/database/gamedata/localization.data.sql - Add only server-owned enUS data and event wording; verify every typed key resolves",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:23:40Z",
+          "done": "2026-12-03T07:48:48Z"
         },
         {
           "id": "S97",
@@ -1117,16 +1148,16 @@
         {
           "id": "S104",
           "title": "sources/build_tools/localization_literal_baseline.jsonl - Remove each converted fingerprint and verify the remaining exception ledger",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:33:25Z",
+          "done": "2026-12-03T07:33:25Z"
         },
         {
           "id": "S105",
           "title": "staged/client/data/general/localization/client.jsonl - Integrate remaining client-owned templates and verify the archived catalog",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:23:40Z",
+          "done": "2026-12-03T07:38:08Z"
         },
         {
           "id": "S106",

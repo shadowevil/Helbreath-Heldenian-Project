@@ -205,7 +205,7 @@ namespace Notify
 		WhisperModeOff                          = 0x0B36,
 		TravelerLimitedLevel                    = 0x0B38,
 		Hunger                                  = 0x0B39,
-		ToBeRecalled                            = 0x0B40,
+		ToBeRecalled                            = 0x0B40, // Server dispatch only; sent as keyed NoticeMsg.
 		TimeChange                              = 0x0B41,
 		NoticeMsg                               = 0x0B46,
 		EventFishMode                           = 0x0B47,
@@ -276,11 +276,11 @@ namespace Notify
 		StateChangeFailed                       = 0x0BB6,
 		SlateCreateSuccess                      = 0x0BC1,
 		SlateCreateFail                         = 0x0BC2,
-		NoRecall                                = 0x0BD1,
-		ApocGateStartMsg                        = 0x0BD2,
-		ApocGateEndMsg                          = 0x0BD3,
+		NoRecall                                = 0x0BD1, // Server dispatch only; sent as keyed NoticeMsg.
+		ApocGateStartMsg                        = 0x0BD2, // Server dispatch only; sent as keyed NoticeMsg.
+		ApocGateEndMsg                          = 0x0BD3, // Server dispatch only; sent as keyed NoticeMsg.
 		ApocGateOpen                            = 0x0BD4,
-		AbaddonKilled                           = 0x0BD6,
+		AbaddonKilled                           = 0x0BD6, // Server dispatch only; sent as keyed NoticeMsg.
 		ApocForceRecallPlayers                  = 0x0BD7,
 		SlateInvincible                         = 0x0BD8,
 		SlateMana                               = 0x0BD9,

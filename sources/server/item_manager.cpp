@@ -101,7 +101,8 @@ static bool send_item_slot_result(CGame& game, int client_h, uint16_t type, int 
 
 /// <summary>Removes the given slot and tells the giver where the item went.</summary>
 static void send_full_give_result(CGame& game, int client_h, int item_index, int amount,
-	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release, bool warehouse_keeper = false)
+	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release,
+	std::optional<hb::server::notify_sender::localized_name_key> npc_recipient = std::nullopt)
 {
 	if (!send_item_slot_result(game, client_h, Notify::GiveItemFinEraseItem, item_index, amount)) return;
 
@@ -109,8 +110,9 @@ static void send_full_give_result(CGame& game, int client_h, int item_index, int
 		hb::server::notify_sender::send_notice(game, client_h, "notice.item.equipment_released", {{"item", item}});
 
 	const auto count = static_cast<std::int64_t>(amount);
-	if (warehouse_keeper)
-		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.item.give.warehouse_keeper", count, {{"item", item}});
+	if (npc_recipient)
+		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.item.give.recipient", count,
+			{{"item", item}, {"recipient", *npc_recipient}});
 	else if (recipient.empty())
 		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.item.give.transfer_failed", count, {{"item", item}});
 	else
@@ -1272,7 +1274,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 		release_item_handler(client_h, item_index, true);
 		const bool show_release = m_game->m_client_list[client_h]->m_is_item_equipped[item_index];
-		bool warehouse_keeper = false;
+		std::optional<hb::server::notify_sender::localized_name_key> npc_recipient;
 
 		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
 			m_game->m_client_list[client_h]->m_arrow_index = -1;
@@ -1333,7 +1335,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.deposit_limit");
 					return;
 				}
-				warehouse_keeper = true;
+				npc_recipient = hb::server::notify_sender::localized_name_key{npc.m_name_key};
 			}
 			else if (npc.m_npc_config_id == 56) { // Shop Keeper
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
@@ -1356,7 +1358,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			}
 		}
 
-		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release, warehouse_keeper);
+		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release, npc_recipient);
 
 		if (m_game->m_client_list[client_h] == 0) return;
 

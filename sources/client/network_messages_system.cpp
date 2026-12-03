@@ -97,22 +97,23 @@ struct map_lock_notice
 constexpr unsigned char map_lock_banner_seconds = 10;
 constexpr std::size_t max_pending_notices = 32;
 
-struct combat_reward_caption
+struct localized_notice_caption
 {
 	std::string key;
 	std::vector<std::pair<std::string_view, std::string>> values;
 	std::optional<std::uint32_t> banner_time;
 	std::uint64_t banner_generation = 0;
+	unsigned char banner_seconds = 0;
 };
 
 constexpr unsigned char reward_banner_seconds = 5;
 
 struct pending_notice_queue
 {
-	std::deque<std::variant<std::string, combat_reward_caption>> entries;
+	std::deque<std::variant<std::string, localized_notice_caption>> entries;
 	std::deque<std::string> broadcasts;
 	std::optional<map_lock_notice> map_lock;
-	std::optional<combat_reward_caption> combat_banner;
+	std::optional<localized_notice_caption> top_banner;
 	std::size_t bytes = 0;
 	std::size_t packet_count = 0;
 	std::size_t combat_count = 0;
@@ -141,7 +142,7 @@ static void queue_notice(std::string_view packet)
 }
 
 /// <summary>Displays one accepted caption with its original banner lifetime.</summary>
-static void display_combat_reward_caption(CGame* game, const combat_reward_caption& caption)
+static void display_localized_notice_caption(CGame* game, const localized_notice_caption& caption)
 {
 	std::vector<hb::client::localization::value_pair> values;
 	values.reserve(caption.values.size());
@@ -149,37 +150,58 @@ static void display_combat_reward_caption(CGame* game, const combat_reward_capti
 		values.emplace_back(name, value);
 	const auto text = hb::client::expand_placeholders(hb::client::server_text::text(caption.key), values);
 	if (caption.banner_time)
-		hb::client::set_top_msg(game, text, reward_banner_seconds, caption.banner_time);
+		hb::client::set_top_msg(game, text, caption.banner_seconds, caption.banner_time);
 	else
 		event_list_manager::get().add_event(text, 10);
 }
 
-/// <summary>Presents the newest combat banner independently and keeps combat feed captions in notice order.</summary>
+/// <summary>Shows the newest top caption independently of the feed and retains its original lifetime.</summary>
+static void show_notice_banner(CGame* game, localized_notice_caption caption, unsigned char seconds)
+{
+	const auto* screen = game->on_game();
+	if (screen == nullptr) return;
+
+	caption.banner_time = GameClock::get_time_ms();
+	caption.banner_seconds = seconds;
+	auto& pending = pending_notices().top_banner;
+	if (hb::client::server_text::has_published_catalog())
+	{
+		pending.reset();
+		display_localized_notice_caption(game, caption);
+		return;
+	}
+
+	hb::client::set_top_msg(game, {}, seconds, caption.banner_time);
+	caption.banner_generation = screen->m_top_msg_generation;
+	pending = std::move(caption);
+}
+
+/// <summary>Displays a validated, argument-free server key in the independent top overlay.</summary>
+static void show_localized_notice_banner(CGame* game, std::string_view key, unsigned char seconds)
+{
+	localized_notice_caption caption;
+	caption.key = key;
+	show_notice_banner(game, std::move(caption), seconds);
+}
+
+/// <summary>Presents combat banners independently and keeps combat feed captions in notice order.</summary>
 void emit_combat_reward_caption(CGame* game, std::string_view key,
 	std::initializer_list<hb::client::localization::value_pair> values, bool top_banner)
 {
-	combat_reward_caption caption;
+	localized_notice_caption caption;
 	caption.key = key;
 	for (const auto& [name, value] : values)
 		caption.values.emplace_back(name, value);
 	if (top_banner)
-		caption.banner_time = GameClock::get_time_ms();
-
-	auto& notices = pending_notices();
-	// Ready banners use the independent top overlay even if an earlier feed entry needs another cache.
-	if ((top_banner || notices.entries.empty()) && hb::client::server_text::has_published_catalog())
 	{
-		display_combat_reward_caption(game, caption);
+		show_notice_banner(game, std::move(caption), reward_banner_seconds);
 		return;
 	}
 
-	if (caption.banner_time)
+	auto& notices = pending_notices();
+	if (notices.entries.empty() && hb::client::server_text::has_published_catalog())
 	{
-		const auto* screen = game->on_game();
-		if (screen == nullptr) return;
-		hb::client::set_top_msg(game, {}, reward_banner_seconds, caption.banner_time);
-		caption.banner_generation = screen->m_top_msg_generation;
-		notices.combat_banner = std::move(caption);
+		display_localized_notice_caption(game, caption);
 		return;
 	}
 
@@ -521,6 +543,13 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 		return true;
 	}
 
+	if (key == "notice.apocalypse.portal_opened" || key == "notice.apocalypse.portal_closed")
+	{
+		if (header->flags == 0 && header->argument_count == 0)
+			show_localized_notice_banner(game, key, 10);
+		return true;
+	}
+
 	if (key == "notice.server.broadcast")
 	{
 		if (header->flags == 0)
@@ -587,6 +616,14 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 		return true;
 	}
 
+	if (key == "notice.heldenian.battle_started" || key == "notice.heldenian.ended"
+		|| key == "notice.heldenian.forced_recall")
+	{
+		if (header->flags == 0 && header->argument_count == 0)
+			show_localized_notice_banner(game, key, 10);
+		return true;
+	}
+
 	// Keep the level-up headline ahead of the snapshot's following EXP feedback.
 	const bool level_up = key == "notice.progression.level_up";
 	if (level_up && (header->flags != 0 || header->argument_count != 1 || arguments.entries.front().name != "level"
@@ -640,16 +677,16 @@ void flush_pending_notices(CGame* game)
 		notices.map_lock.reset();
 	}
 
-	if (notices.combat_banner && hb::client::server_text::has_published_catalog())
+	if (notices.top_banner && hb::client::server_text::has_published_catalog())
 	{
 		const auto* screen = game->on_game();
-		const auto& caption = *notices.combat_banner;
+		const auto& caption = *notices.top_banner;
 		if (screen != nullptr && screen->m_top_msg_generation == caption.banner_generation
-			&& GameClock::get_time_ms() - *caption.banner_time <= reward_banner_seconds * 1000u)
+			&& GameClock::get_time_ms() - *caption.banner_time <= caption.banner_seconds * 1000u)
 		{
-			display_combat_reward_caption(game, caption);
+			display_localized_notice_caption(game, caption);
 		}
-		notices.combat_banner.reset();
+		notices.top_banner.reset();
 	}
 
 	while (!notices.entries.empty())
@@ -664,7 +701,7 @@ void flush_pending_notices(CGame* game)
 		else
 		{
 			if (!hb::client::server_text::has_published_catalog()) break;
-			display_combat_reward_caption(game, std::get<combat_reward_caption>(entry));
+			display_localized_notice_caption(game, std::get<localized_notice_caption>(entry));
 			--notices.combat_count;
 		}
 		notices.entries.pop_front();
@@ -690,7 +727,6 @@ void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size)
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 	if (!pkt) return;
 	apply_stat_snapshot(game, *pkt);
-	event_list_manager::get().add_event("Your stat has been changed.", 10);
 }
 
 void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
@@ -759,11 +795,6 @@ void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 	event_list_manager::get().add_event(hb::client::tr("notice.system.play_mode_changed"), 10);
 }
 
-void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
-{
-	event_list_manager::get().add_event(hb::client::tr("notice.system.recall_restricted"), 10);
-}
-
 /// <summary>Handles a refused teleport auth: ends the pending teleport and tells the player why.</summary>
 /// <tags>teleport, rejected, recall, protocol 5</tags>
 /// <remarks>Protocol 5 carries the refusal as its own message, so a NoticeMsg no longer counts as one.</remarks>
@@ -792,11 +823,6 @@ void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
 void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size)
 {
 	event_list_manager::get().add_event(hb::client::tr("notice.level_up.traveler_limit"), 10);
-}
-
-void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)
-{
-	event_list_manager::get().add_event(hb::client::tr("notice.recall.time_expired"), 10);
 }
 
 void connection_establish_handler(CGame* game, char where)

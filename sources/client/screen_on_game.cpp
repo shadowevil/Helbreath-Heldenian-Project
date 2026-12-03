@@ -712,13 +712,17 @@ void Screen_OnGame::on_render()
     if ((m_heldenian_aresden_left_tower != -1) && (m_game->m_cur_location.starts_with("BtField"))) {
         std::string G_cTxt;
         const int text_x = hb::client::ui_edges().left + 10;
-        G_cTxt = std::format("Aresden Flags : {}", m_heldenian_aresden_flags);
+        G_cTxt = hb::client::tr("ui.heldenian.hud.aresden_flags",
+            {{"count", std::to_string(m_heldenian_aresden_flags)}});
         hb::shared::text::draw_text(GameFont::Default, text_x, 140, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
-        G_cTxt = std::format("Elvine Flags : {}", m_heldenian_elvine_flags);
+        G_cTxt = hb::client::tr("ui.heldenian.hud.elvine_flags",
+            {{"count", std::to_string(m_heldenian_elvine_flags)}});
         hb::shared::text::draw_text(GameFont::Default, text_x, 160, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
-        G_cTxt = std::format("Aresden's rest building number : {}", m_heldenian_aresden_left_tower);
+        G_cTxt = hb::client::tr("ui.heldenian.hud.aresden_buildings",
+            {{"count", std::to_string(m_heldenian_aresden_left_tower)}});
         hb::shared::text::draw_text(GameFont::Default, text_x, 180, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
-        G_cTxt = std::format("Elvine's rest building number : {}", m_heldenian_elvine_left_tower);
+        G_cTxt = hb::client::tr("ui.heldenian.hud.elvine_buildings",
+            {{"count", std::to_string(m_heldenian_elvine_left_tower)}});
         hb::shared::text::draw_text(GameFont::Default, text_x, 200, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
     }
 
@@ -726,6 +730,41 @@ void Screen_OnGame::on_render()
 
     FrameTiming::end_profile(ProfileStage::DrawMisc);
 
+}
+
+/// <summary>Returns the localized slot label for the item tooltip.</summary>
+static std::string tooltip_equip_pos_name(EquipPos pos)
+{
+	switch (pos)
+	{
+	case EquipPos::Head:
+		return hb::client::tr("ui.item.tooltip.slot.head");
+	case EquipPos::Body:
+		return hb::client::tr("ui.item.tooltip.slot.body");
+	case EquipPos::Arms:
+		return hb::client::tr("ui.item.tooltip.slot.arms");
+	case EquipPos::Leggings:
+		return hb::client::tr("ui.item.tooltip.slot.leggings");
+	case EquipPos::Boots:
+		return hb::client::tr("ui.item.tooltip.slot.boots");
+	case EquipPos::Neck:
+		return hb::client::tr("ui.item.tooltip.slot.neck");
+	case EquipPos::LeftHand:
+		return hb::client::tr("ui.item.tooltip.slot.left_hand");
+	case EquipPos::RightHand:
+		return hb::client::tr("ui.item.tooltip.slot.right_hand");
+	case EquipPos::TwoHand:
+		return hb::client::tr("ui.item.tooltip.slot.two_hand");
+	case EquipPos::RightFinger:
+	case EquipPos::LeftFinger:
+		return hb::client::tr("ui.item.tooltip.slot.ring");
+	case EquipPos::Back:
+		return hb::client::tr("ui.item.tooltip.slot.back");
+	case EquipPos::FullBody:
+		return hb::client::tr("ui.item.tooltip.slot.full_body");
+	default:
+		return {};
+	}
 }
 
 void Screen_OnGame::render_item_tooltip()
@@ -769,44 +808,44 @@ void Screen_OnGame::render_item_tooltip()
 
     if (cfg->m_armor_class == armor_class::clothing)
     {
-        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
+        std::string slot = tooltip_equip_pos_name(cfg->get_equip_pos());
         if (cfg->get_equip_pos() == EquipPos::Leggings)
-            slot = cfg->m_is_skirt ? "Skirt" : "Pants";
+            slot = cfg->m_is_skirt ? hb::client::tr("ui.item.tooltip.slot.skirt") : hb::client::tr("ui.item.tooltip.slot.pants");
         else if (cfg->get_equip_pos() == EquipPos::Body)
-            slot = (cfg->m_gender_requirement == 2) ? "Bodice" : "Shirt";
-        G_cTxt = std::format("Clothing - {}", slot);
+            slot = (cfg->m_gender_requirement == 2) ? hb::client::tr("ui.item.tooltip.slot.bodice") : hb::client::tr("ui.item.tooltip.slot.shirt");
+        G_cTxt = hb::client::tr("ui.item.tooltip.category.clothing", {{"slot", slot}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
     else if (cfg->m_armor_class == armor_class::armor)
     {
-        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
+        std::string slot = tooltip_equip_pos_name(cfg->get_equip_pos());
         if (cfg->get_equip_pos() == EquipPos::Body)
-            slot = "Chest";
-        G_cTxt = std::format("Armor - {}", slot);
+            slot = hb::client::tr("ui.item.tooltip.slot.chest");
+        G_cTxt = hb::client::tr("ui.item.tooltip.category.armor", {{"slot", slot}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
     else if (cfg->is_weapon())
     {
-        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
-        G_cTxt = std::format("Weapon - {}", slot);
+        std::string slot = tooltip_equip_pos_name(cfg->get_equip_pos());
+        G_cTxt = hb::client::tr("ui.item.tooltip.category.weapon", {{"slot", slot}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
     else if (cfg->get_item_sub_type() == item_sub_type::angelic)
     {
-        tooltip.add_line("Accessory - Angelic Pendant", GameColors::InfoGrayLight);
+        tooltip.add_line(hb::client::tr("ui.item.tooltip.category.angelic_pendant"), GameColors::InfoGrayLight);
     }
     else if (cfg->get_item_sub_type() == item_sub_type::pendant)
     {
-        tooltip.add_line("Accessory - Pendant", GameColors::InfoGrayLight);
+        tooltip.add_line(hb::client::tr("ui.item.tooltip.category.pendant"), GameColors::InfoGrayLight);
     }
     else if (hb::shared::item::magic_gem::is_gem(cfg->m_id_num))
     {
-        tooltip.add_line("Accessory - Gem", GameColors::InfoGrayLight);
+        tooltip.add_line(hb::client::tr("ui.item.tooltip.category.gem"), GameColors::InfoGrayLight);
     }
     else if (cfg->is_accessory())
     {
-        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
-        G_cTxt = std::format("Accessory - {}", slot);
+        std::string slot = tooltip_equip_pos_name(cfg->get_equip_pos());
+        G_cTxt = hb::client::tr("ui.item.tooltip.category.accessory", {{"slot", slot}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
@@ -821,20 +860,17 @@ void Screen_OnGame::render_item_tooltip()
     {
         if (eff.category == effect_category::inline_damage)
         {
-            if (damage_mod_str.empty()) damage_mod_str = " (";
-            else damage_mod_str += ", ";
+            if (!damage_mod_str.empty()) damage_mod_str += hb::client::tr("ui.item.tooltip.inline_effect_separator");
             damage_mod_str += eff.label;
         }
         else if (eff.category == effect_category::inline_defense)
         {
-            if (defense_mod_str.empty()) defense_mod_str = " (";
-            else defense_mod_str += ", ";
+            if (!defense_mod_str.empty()) defense_mod_str += hb::client::tr("ui.item.tooltip.inline_effect_separator");
             defense_mod_str += eff.label;
         }
         else if (eff.category == effect_category::inline_weight)
         {
-            if (weight_mod_str.empty()) weight_mod_str = " (";
-            else weight_mod_str += ", ";
+            if (!weight_mod_str.empty()) weight_mod_str += hb::client::tr("ui.item.tooltip.inline_effect_separator");
             weight_mod_str += eff.label;
         }
         else if (eff.category == effect_category::inline_durability)
@@ -842,14 +878,18 @@ void Screen_OnGame::render_item_tooltip()
             durability_mod_str = eff.value;
         }
     }
-    if (!damage_mod_str.empty()) damage_mod_str += ")";
-    if (!defense_mod_str.empty()) defense_mod_str += ")";
-    if (!weight_mod_str.empty()) weight_mod_str += ")";
+    if (!damage_mod_str.empty())
+        damage_mod_str = hb::client::tr("ui.item.tooltip.inline_effect", {{"effect", damage_mod_str}});
+    if (!defense_mod_str.empty())
+        defense_mod_str = hb::client::tr("ui.item.tooltip.inline_effect", {{"effect", defense_mod_str}});
+    if (!weight_mod_str.empty())
+        weight_mod_str = hb::client::tr("ui.item.tooltip.inline_effect", {{"effect", weight_mod_str}});
 
     if (cfg->get_equip_pos() == EquipPos::RightHand || cfg->get_equip_pos() == EquipPos::TwoHand)
     {
         auto range = parse_dice(cfg->m_item_effect_value1, cfg->m_item_effect_value2, cfg->m_item_effect_value3 + numbers.damage);
-        G_cTxt = std::format("Damage: {}-{}", range.min, range.max);
+        G_cTxt = hb::client::tr("ui.item.tooltip.damage",
+            {{"min", std::to_string(range.min)}, {"max", std::to_string(range.max)}});
         if (!damage_mod_str.empty())
             tooltip.add_dual_line(G_cTxt, GameColors::InfoGrayLight, damage_mod_str, GameColors::UIItemName_Special);
         else
@@ -857,7 +897,8 @@ void Screen_OnGame::render_item_tooltip()
     }
     else if (cfg->is_armor() || cfg->get_equip_pos() == EquipPos::LeftHand)
     {
-        G_cTxt = std::format("Defence: +{}%", cfg->m_item_effect_value1);
+        G_cTxt = hb::client::tr("ui.item.tooltip.defence",
+            {{"amount", std::to_string(cfg->m_item_effect_value1)}});
         if (!defense_mod_str.empty())
             tooltip.add_dual_line(G_cTxt, GameColors::InfoGrayLight, defense_mod_str, GameColors::UIItemName_Special);
         else
@@ -922,11 +963,13 @@ void Screen_OnGame::render_item_tooltip()
         if (cfg->get_equip_pos() == EquipPos::RightHand || cfg->get_equip_pos() == EquipPos::TwoHand)
         {
             int full_speed_str = cfg->m_swing_speed * hb::shared::balance::swing_str_divisor;
-            G_cTxt = std::format("Required Str: {} ({} full speed)", req_str, full_speed_str);
+            G_cTxt = hb::client::tr("ui.item.tooltip.strength_full_speed",
+            {{"strength", std::to_string(req_str)}, {"full_speed", std::to_string(full_speed_str)}});
         }
         else
         {
-            G_cTxt = std::format("Required Str: {}", req_str);
+            G_cTxt = hb::client::tr("ui.item.tooltip.strength",
+            {{"strength", std::to_string(req_str)}});
         }
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
@@ -956,18 +999,17 @@ void Screen_OnGame::render_item_tooltip()
     const int max_durability = hb::client::max_durability(*cfg, item->m_instance, m_game->m_prefix_multiplier);
     if (is_equippable)
     {
+        G_cTxt = hb::client::tr("ui.item.tooltip.durability",
+            {{"current_durability", std::to_string(item->m_instance.cur_durability)},
+             {"max_durability", std::to_string(max_durability)}});
         if (!durability_mod_str.empty())
         {
             // Strong prefix: show boosted durability with green values
-            G_cTxt = std::format("Durability: {}/{}", item->m_instance.cur_durability, max_durability);
-            std::string boost_str = std::format(" ({})", durability_mod_str);
+            std::string boost_str = hb::client::tr("ui.item.tooltip.inline_effect", {{"effect", durability_mod_str}});
             tooltip.add_dual_line(G_cTxt, GameColors::UIItemName_Special, boost_str, GameColors::UIItemName_Special);
         }
         else
         {
-            G_cTxt = hb::client::tr("ui.item.tooltip.durability",
-                {{"current_durability", std::format("{}", item->m_instance.cur_durability)},
-                 {"max_durability", std::format("{}", max_durability)}});
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
         }
     }

@@ -194,27 +194,6 @@ enum class TouchEffectType : int16_t
 // Helper Functions
 //------------------------------------------------------------------------
 
-constexpr const char* equip_pos_name(EquipPos pos)
-{
-    switch (pos)
-    {
-    case EquipPos::Head:        return "Head";
-    case EquipPos::Body:        return "Body";
-    case EquipPos::Arms:        return "Arms";
-    case EquipPos::Leggings:    return "Leggings";
-    case EquipPos::Boots:       return "Boots";
-    case EquipPos::Neck:        return "Neck";
-    case EquipPos::LeftHand:    return "Left Hand";
-    case EquipPos::RightHand:   return "Right Hand";
-    case EquipPos::TwoHand:     return "Two Hand";
-    case EquipPos::RightFinger: return "Ring";
-    case EquipPos::LeftFinger:  return "Ring";
-    case EquipPos::Back:        return "Back";
-    case EquipPos::FullBody:    return "Full Body";
-    default:                    return "";
-    }
-}
-
 constexpr bool is_weapon_slot(EquipPos pos)
 {
     return pos == EquipPos::LeftHand ||

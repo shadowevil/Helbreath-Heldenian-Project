@@ -364,7 +364,6 @@
 {"key": "notice.potion.red.exchange_active", "enUS": "You can't use a potion while exchanging."}
 {"key": "notice.potion.red.item_in_use", "enUS": "You can use after the usage of the other item."}
 {"key": "notice.quest.completed", "enUS": "Congratulations! You completed your quest!"}
-{"key": "notice.recall.time_expired", "enUS": "Time has run out, you are forced to recall"}
 {"key": "notice.screenshot.save_failed", "enUS": "Unable to save anymore screenshots."}
 {"key": "notice.skill.ability_failed", "enUS": "You failed the ability attempt."}
 {"key": "notice.skill.ability_succeeded", "enUS": "You succeeded in using the ability!"}
@@ -740,8 +739,6 @@
 {"key": "floating.skill.increased", "enUS": "{skill} +{change}%"}
 {"key": "notice.skill.decreased", "enUS": "Skill {skill}: decreased by {change}%."}
 {"key": "notice.skill.increased", "enUS": "Skill {skill}: increased by {change}%."}
-{"key": "notice.stats.change_failed", "enUS": "Your stat has not been changed."}
-{"key": "notice.stats.change_succeeded", "enUS": "Your stat has been changed."}
 {"key": "chat.refuse.character_added", "enUS": "Character {character_name} has been listed on the message refusing list."}
 {"key": "chat.refuse.character_removed", "enUS": "Character {character_name} has been released from the message refusing list."}
 {"key": "notice.hotkey.ability.block_physical_attacks.cooldown_minutes.one", "enUS": "Ability that protects from physical attack: Can be used after {count} minute"}
@@ -1391,14 +1388,43 @@
 {"key": "ui.item.tooltip.completion", "enUS": "Completion: "}
 {"key": "notice.config.reload_started", "enUS": "Administration kicked off a config reload, some lag may occur."}
 {"key": "notice.config.updated", "enUS": "Server configuration has been updated."}
-{"key": "notice.apocalypse.portal_opened", "enUS": "The portal to the Apocalypse is opened."}
-{"key": "notice.apocalypse.portal_closed", "enUS": "The portal to the Apocalypse is closed."}
 {"key": "notice.apocalypse.forced_recall", "enUS": "You are recalled by force, because the Apocalypse is started."}
 {"key": "notice.heldenian.teleport_available", "enUS": "Teleport to Heldenian field is available from now. Magic casting is forbidden until real battle."}
-{"key": "notice.heldenian.ended", "enUS": "Heldenian holy war has been closed."}
-{"key": "notice.heldenian.battle_started", "enUS": "Heldenian real battle has been started form now on."}
-{"key": "notice.heldenian.forced_recall", "enUS": "Characters will be recalled by force as Heldenian begins."}
 {"key": "notice.shop.empty", "enUS": "This shop has no items available."}
 {"key": "notice.teleport.debug_destination_list", "enUS": "Teleport ???"}
 {"key": "notice.teleport.debug_charge_result", "enUS": "charged teleport ?"}
 {"key": "floating.combat.enemy_kill", "enUS": "Enemy Kill!"}
+{"key": "ui.heldenian.hud.aresden_flags", "enUS": "Aresden Flags : {count}"}
+{"key": "ui.heldenian.hud.elvine_flags", "enUS": "Elvine Flags : {count}"}
+{"key": "ui.heldenian.hud.aresden_buildings", "enUS": "Aresden's rest building number : {count}"}
+{"key": "ui.heldenian.hud.elvine_buildings", "enUS": "Elvine's rest building number : {count}"}
+{"key": "ui.item.tooltip.slot.head", "enUS": "Head"}
+{"key": "ui.item.tooltip.slot.body", "enUS": "Body"}
+{"key": "ui.item.tooltip.slot.arms", "enUS": "Arms"}
+{"key": "ui.item.tooltip.slot.leggings", "enUS": "Leggings"}
+{"key": "ui.item.tooltip.slot.boots", "enUS": "Boots"}
+{"key": "ui.item.tooltip.slot.neck", "enUS": "Neck"}
+{"key": "ui.item.tooltip.slot.left_hand", "enUS": "Left Hand"}
+{"key": "ui.item.tooltip.slot.right_hand", "enUS": "Right Hand"}
+{"key": "ui.item.tooltip.slot.two_hand", "enUS": "Two Hand"}
+{"key": "ui.item.tooltip.slot.ring", "enUS": "Ring"}
+{"key": "ui.item.tooltip.slot.back", "enUS": "Back"}
+{"key": "ui.item.tooltip.slot.full_body", "enUS": "Full Body"}
+{"key": "ui.item.tooltip.slot.skirt", "enUS": "Skirt"}
+{"key": "ui.item.tooltip.slot.pants", "enUS": "Pants"}
+{"key": "ui.item.tooltip.slot.bodice", "enUS": "Bodice"}
+{"key": "ui.item.tooltip.slot.shirt", "enUS": "Shirt"}
+{"key": "ui.item.tooltip.slot.chest", "enUS": "Chest"}
+{"key": "ui.item.tooltip.category.clothing", "enUS": "Clothing - {slot}"}
+{"key": "ui.item.tooltip.category.armor", "enUS": "Armor - {slot}"}
+{"key": "ui.item.tooltip.category.weapon", "enUS": "Weapon - {slot}"}
+{"key": "ui.item.tooltip.category.accessory", "enUS": "Accessory - {slot}"}
+{"key": "ui.item.tooltip.category.angelic_pendant", "enUS": "Accessory - Angelic Pendant"}
+{"key": "ui.item.tooltip.category.pendant", "enUS": "Accessory - Pendant"}
+{"key": "ui.item.tooltip.category.gem", "enUS": "Accessory - Gem"}
+{"key": "ui.item.tooltip.damage", "enUS": "Damage: {min}-{max}"}
+{"key": "ui.item.tooltip.defence", "enUS": "Defence: +{amount}%"}
+{"key": "ui.item.tooltip.strength_full_speed", "enUS": "Required Str: {strength} ({full_speed} full speed)"}
+{"key": "ui.item.tooltip.strength", "enUS": "Required Str: {strength}"}
+{"key": "ui.item.tooltip.inline_effect_separator", "enUS": ", "}
+{"key": "ui.item.tooltip.inline_effect", "enUS": " ({effect})"}

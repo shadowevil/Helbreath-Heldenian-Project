@@ -3506,6 +3506,9 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.ability.expired_secon
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.ability.ready', 'Special ability has been set!');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.ability.released', 'Special ability has been released.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.ability.use', 'Use special ability!');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.apocalypse.abaddon_destroyed', 'Abaddon is destroyed by {killer}');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.apocalypse.portal_closed', 'The portal to the Apocalypse is closed.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.apocalypse.portal_opened', 'The portal to the Apocalypse is opened.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.bank.deposit_limit', 'You cannot deposit items any more.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.bank.deposited_item.one', 'Item {item}: put in safekeeping.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.bank.deposited_item.other', 'Item {count} {item}: put in safekeeping.');
@@ -3595,6 +3598,9 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.gm.traffic.summary', 
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.gm.traffic.total', '  total      {messages} {bytes}');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.gm.traffic.usage', 'Usage: traffic <charname>');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.gm.traffic.write_rates', '  frames/s {frames}  writes/s {writes}  written bytes/s {bytes}  frames/write {frames_per_write}');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.heldenian.battle_started', 'Heldenian real battle has been started form now on.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.heldenian.ended', 'Heldenian holy war has been closed.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.heldenian.forced_recall', 'Characters will be recalled by force as Heldenian begins.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.bag_full', ' Your bag is full.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.broken', 'Item {item}: was broken.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.cannot_give_now', 'You cannot give that now.');
@@ -3668,6 +3674,8 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.quest.offer_unavailab
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.countdown.one', 'You have {count} minute to get forced recall. Recall is not available in the opposite town.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.countdown.other', 'You have {count} minutes to get forced recall. Recall is not available in the opposite town.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.imminent', 'You''ll be forced to recall soon.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.restricted', 'You can not recall in this map.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.recall.time_expired', 'Time has run out, you are forced to recall');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.resurrection.offer_expired', 'The resurrection offer has expired.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.broadcast', '{text}');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.config_updated', 'Server config updated. Your character has been adjusted.');
@@ -3680,6 +3688,8 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.shutdown.secon
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.server.shutdown.seconds.other', 'Server shutting down in {count} seconds!');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.shop.insufficient_gold', 'Not enough Gold.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.skill.learned', 'Skill({skill}): You have learned a new ability! The ability level is {level}%.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.stats.change_failed', 'Your stat has not been changed.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.stats.change_succeeded', 'Your stat has been changed.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.destination_unavailable', 'That destination is not available.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.map_locked', 'You can''t move to other position for {seconds} seconds except {destination}');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.teleport.maximum_level', 'Your level is too high to enter this area. (Max level: {level})');
