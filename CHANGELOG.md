@@ -919,3 +919,5 @@ Recorded live login-result checks and filed the rejected password change and dis
 Verified aligned text keeps its first glyph at supported scales. Recorded additional live dropdown and magic shop text checks.
 
 Verified force-login confirmation and cancellation, and checked character creation and deletion against the live database.
+
+Verified live event, chat, NPC dialog, level-up and Majestic stat text.

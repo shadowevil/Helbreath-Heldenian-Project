@@ -1,7 +1,7 @@
 {
   "id": "HH-0335",
   "summary": "d-089 W2: Client UI text helpers take std::string_view (put_string, put_aligned_string, add_event_list, set_top_msg)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:45Z",
-  "updated": "2026-12-03T17:10:26Z",
+  "updated": "2026-12-03T17:24:14Z",
   "links": {
     "commits": [
       "b0757f75"
@@ -28,13 +28,18 @@
       "author": "pm",
       "at": "2026-12-03T17:10:26Z",
       "body": "Live event list, ordinary dialog rendering, a real type-2 shout and the HH-0331 two-client whispers are verified in the running build. The editor also named level-up and Majestic dialogs; those have not been run in this batch. Evidence: HH-0335-live-shout.json, hh0335-live-shout.png, and HH-0330-rotating-notices.json in verification scratch."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:24:14Z",
+      "body": "Finished the remaining live dialogs with a documented level-180 test character. The normal Character Info button opened Level Up Setting, and Change opened the Majestic stat dialog showing the real balance of 292 and six labeled stat rows. No changes were submitted. The City Hall NPC action query and quest text were also verified live in HH-0331. Combined with the prior event, dialogue, shout and whisper checks, the named live paths are covered. Captures: hh0335-level-up-live.png and hh0335-majestic-live.png under verification scratch."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T17:24:14Z",
+          "done": "2026-12-03T17:24:14Z"
         }
       ]
     }
