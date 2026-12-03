@@ -50,9 +50,9 @@ void DialogBox_Party::on_draw()
 
 void DialogBox_Party::draw_main_menu(short sX, short sY, short size_x)
 {
-	draw_menu_link(m_game->on_game()->m_party_status == 0, link_create, sX, sY + 85, size_x, DRAW_DIALOGBOX_PARTY1);
-	draw_menu_link(m_game->on_game()->m_party_status != 0, link_leave, sX, sY + 105, size_x, DRAW_DIALOGBOX_PARTY4);
-	draw_menu_link(m_game->on_game()->m_party_status != 0, link_members, sX, sY + 125, size_x, DRAW_DIALOGBOX_PARTY7);
+	draw_menu_link(m_game->on_game()->m_party_status == 0, link_create, sX, sY + 85, size_x, hb::client::tr("ui.party.menu.join"));
+	draw_menu_link(m_game->on_game()->m_party_status != 0, link_leave, sX, sY + 105, size_x, hb::client::tr("ui.party.menu.withdraw"));
+	draw_menu_link(m_game->on_game()->m_party_status != 0, link_members, sX, sY + 125, size_x, hb::client::tr("ui.party.menu.members"));
 
 	switch (m_game->on_game()->m_party_status)
 	{

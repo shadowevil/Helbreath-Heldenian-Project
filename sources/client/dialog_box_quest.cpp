@@ -80,7 +80,8 @@ void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
 	const std::string target_name = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type);
-	txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, target_name);
+	txt = hb::client::tr("ui.quest.hunt.objective",
+		{{"count", std::to_string(m_game->on_game()->m_quest.target_count)}, {"target", target_name}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 
 	draw_place(sX, sY, size_x);
@@ -117,20 +118,24 @@ void DialogBox_Quest::draw_place(short sX, short sY, short size_x)
 	std::string txt;
 
 	if (m_game->on_game()->m_quest.target_name.starts_with("NONE")) {
-		txt = DRAW_DIALOGBOX_QUEST31;
+		txt = hb::client::tr("ui.quest.location.anywhere");
 		put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 	}
 	else {
-		txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_display_title(m_game->on_game()->m_quest.target_name));
+		txt = hb::client::tr("ui.quest.location.map",
+			{{"map", hb::client::map_names::get_display_title(m_game->on_game()->m_quest.target_name)}});
 		put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 
 		if (m_game->on_game()->m_quest.x != 0) {
-			txt = std::format(DRAW_DIALOGBOX_QUEST33, m_game->on_game()->m_quest.x, m_game->on_game()->m_quest.y, m_game->on_game()->m_quest.range);
+			txt = hb::client::tr("ui.quest.location.position",
+				{{"x", std::to_string(m_game->on_game()->m_quest.x)},
+				 {"y", std::to_string(m_game->on_game()->m_quest.y)},
+				 {"range", std::to_string(m_game->on_game()->m_quest.range)}});
 			put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), hb::client::dialog_text::role::label);
 		}
 	}
 
-	txt = std::format(DRAW_DIALOGBOX_QUEST34, m_game->on_game()->m_quest.contribution);
+	txt = hb::client::tr("ui.quest.contribution", {{ "amount", std::to_string(m_game->on_game()->m_quest.contribution) }});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), hb::client::dialog_text::role::label);
 }
 

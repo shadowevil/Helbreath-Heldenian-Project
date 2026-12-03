@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T06:19:58Z",
+  "updated": "2026-12-03T06:27:25Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -43,7 +43,8 @@
       "ba939c71",
       "785f361c",
       "32652f8f",
-      "a447c661"
+      "a447c661",
+      "1dcf0a22"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -315,6 +316,11 @@
       "author": "pm",
       "at": "2026-12-03T06:19:50Z",
       "body": "Verified Level 12 and same-level stat reset live. Packet sequence was 0x0B16 stat snapshot, 0x0B46 typed notice, then 0x0B0A experience. The same-level tester command suppressed the headline. Natural leveling is unverified. Clean Debug developer pair rolled forward on protocol 17 and verified 6,829 canonical world rows in 43 tables. Fishing remained unverified because the shoreline patrol found no eligible pool."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:27:25Z",
+      "body": "Verified real Party join, member list and withdrawal with solo and joined menu captions. City Hall rejected the level-2 citizenship request and displayed the localized result. The active hunt displayed Cat, Aresden Farm and contribution. The warehouse stack prompt showed 3 Gold and Warehouse Keeper, retained the zero-to-three quantity range, and canceled without an outbound give or drop request. The developer client executable and general archive match the live-tested scratch artifacts. Quest coordinate and NONE branches remain open."
     }
   ],
   "goals": [
@@ -452,9 +458,9 @@
         {
           "id": "S16",
           "title": "sources/client/dialog_box_city_hall_menu.cpp - Key City Hall result messages and retain server-selected outcome and item/map values",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:20:23Z",
+          "done": "2026-12-03T06:27:25Z"
         },
         {
           "id": "S17",
@@ -543,8 +549,8 @@
         {
           "id": "S29",
           "title": "sources/client/dialog_box_npc_action_query.cpp - Key service controls, whole item transfer phrases and replace NPC role names through cache",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:20:23Z",
           "done": null
         },
         {
@@ -557,15 +563,15 @@
         {
           "id": "S31",
           "title": "sources/client/dialog_box_party.cpp - Key party controls and route authoritative party outcome through server notice",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T05:39:01Z",
-          "done": null
+          "done": "2026-12-03T06:27:25Z"
         },
         {
           "id": "S32",
           "title": "sources/client/dialog_box_quest.cpp - Key quest wording and provider/target display with typed NPC/map/item identities",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:20:23Z",
           "done": null
         },
         {
@@ -1243,9 +1249,9 @@
         {
           "id": "S129",
           "title": "sources/client/dialog_box_item_drop_amount.h - Retain typed NPC targets for give prompts",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:48:12Z",
-          "done": null
+          "done": "2026-12-03T06:27:25Z"
         },
         {
           "id": "S130",

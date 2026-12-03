@@ -910,7 +910,7 @@ void Screen_OnGame::render_item_tooltip()
 
     if (numbers.level != 0)
     {
-        G_cTxt = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, numbers.level);
+        G_cTxt = hb::client::tr("ui.item.requirements.level", {{"level", std::to_string(numbers.level)}});
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 

@@ -3,12 +3,11 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "global_def.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include <format>
 #include <string>
+#include <variant>
 #include "text_input_manager.h"
 #include "text_field_renderer.h"
 #include "dialog_box_exchange.h"
@@ -39,63 +38,40 @@ void DialogBox_ItemDropAmount::on_update()
 
 void DialogBox_ItemDropAmount::on_draw()
 {
-	short sX = m_x;
-	short sY = m_y;
-	std::string txt;
-
-
-	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
+	const short x = m_x;
+	const short y = m_y;
+	draw_kit_background(kit_frame::gold_box, x, y, 215, 87);   // the Game2 frame 5 box's size
 
 	if (!m_item.holds(player())) return; // on_update closes it
+	if (m_mode != mode::input && m_mode != mode::selected) return;
 
-	switch (m_mode)
+	auto* const item = player().m_item_list[m_item_index].get();
+	if (m_max_amount < 1000)
 	{
-	case mode::input:
-	{
-		auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
-
-		if (m_label.empty())
-			txt = hb::client::tr("ui.item_drop.amount.drop_item", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
-		else
-			txt = hb::client::tr("ui.item_drop.amount.give_item",
-				{{"item_name", std::format("{}", itemInfo.name.c_str())},
-				 {"recipient_name", std::format("{}", m_label)}});
-
-		if (m_max_amount < 1000)
-			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
-
-		put_string(sX + 30, sY + 35, hb::client::tr("ui.item.transfer.quantity_prompt"), hb::client::dialog_text::role::label);
-
-		if (m_game->get_dialog_box_manager().get_top_id() != DialogBoxId::ItemDropExternal)
-			hb::shared::text::draw_text(GameFont::Default, sX + 40, sY + 57, m_game->m_amount_string.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-
-		txt = std::format("__________ (0 ~ {})", player().m_item_list[m_item_index]->m_instance.count);
-		put_string(sX + 38, sY + 62, txt.c_str(), hb::client::dialog_text::role::label);
-		break;
+		const auto item_info = item_name_formatter::get().format(item);
+		const std::string recipient = target_display_name();
+		const std::string prompt = recipient.empty()
+			? hb::client::tr("ui.item_drop.amount.drop_item", {{"item_name", item_info.name}})
+			: hb::client::tr("ui.item_drop.amount.give_item",
+				{{"item_name", item_info.name}, {"recipient_name", recipient}});
+		put_string_up(x + 30, y + 20, prompt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 	}
 
-	case mode::selected:
-	{
-		auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
+	put_string(x + 30, y + 35, hb::client::tr("ui.item.transfer.quantity_prompt"), hb::client::dialog_text::role::label);
+	if (m_mode == mode::selected || m_game->get_dialog_box_manager().get_top_id() != DialogBoxId::ItemDropExternal)
+		hb::shared::text::draw_text(GameFont::Default, x + 40, y + 57, m_game->m_amount_string, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 
-		if (m_label.empty())
-			txt = hb::client::tr("ui.item_drop.amount.drop_item", {{"item_name", std::format("{}", itemInfo2.name.c_str())}});
-		else
-			txt = hb::client::tr("ui.item_drop.amount.give_item",
-				{{"item_name", std::format("{}", itemInfo2.name.c_str())},
-				 {"recipient_name", std::format("{}", m_label)}});
+	const std::string range = hb::client::tr("ui.item_drop.amount.quantity_range",
+		{{"count", std::to_string(item->m_instance.count)}});
+	put_string(x + 38, y + 62, range, hb::client::dialog_text::role::label);
+}
 
-		if (m_max_amount < 1000)
-			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
-
-		put_string(sX + 30, sY + 35, hb::client::tr("ui.item.transfer.quantity_prompt"), hb::client::dialog_text::role::label);
-		hb::shared::text::draw_text(GameFont::Default, sX + 40, sY + 57, m_game->m_amount_string.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-
-		txt = std::format("__________ (0 ~ {})", player().m_item_list[m_item_index]->m_instance.count);
-		put_string(sX + 38, sY + 62, txt.c_str(), hb::client::dialog_text::role::label);
-		break;
-	}
-	}
+std::string DialogBox_ItemDropAmount::target_display_name() const
+{
+	if (!has_target()) return {};
+	if (const auto* npc_config_id = std::get_if<short>(&m_target_name))
+		return hb::client::get_npc_config_name_by_id(m_game, *npc_config_id);
+	return std::get<std::string>(m_target_name);
 }
 
 bool DialogBox_ItemDropAmount::on_click()

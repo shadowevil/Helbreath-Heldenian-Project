@@ -27,7 +27,6 @@ public:
 	mode m_mode{mode::input};
 	short m_item_index{};
 	hb::client::item_slot_ref m_item;
-	std::string m_label;
 	int m_max_amount{};
 
 	int m_drop_x{};
@@ -42,6 +41,8 @@ public:
 	void submit(bool skill_in_use);
 
 private:
+	/// <summary>Returns the local display name for a typed NPC or player recipient.</summary>
+	std::string target_display_name() const;
 	/// <summary>True when the item was put on a person, an NPC or a dialog, not on the ground.</summary>
 	bool has_target() const { return m_drop_x != 0; }
 	/// <summary>True when an open dialog already handles an item.</summary>

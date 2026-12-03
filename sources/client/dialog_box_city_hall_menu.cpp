@@ -154,9 +154,9 @@ void DialogBox_CityHallMenu::DrawMode3_CitizenshipSuccess(short sX, short sY, sh
 
 void DialogBox_CityHallMenu::DrawMode4_CitizenshipFailed(short sX, short sY, short size_x)
 {
-	draw_line(sX, sY + 80, size_x, DRAW_DIALOGBOX_CITYHALL_MENU30, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 100, size_x, DRAW_DIALOGBOX_CITYHALL_MENU31, hb::client::dialog_text::role::label);
-	draw_line(sX, sY + 115, size_x, DRAW_DIALOGBOX_CITYHALL_MENU32, hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 80, size_x, hb::client::tr("ui.cityhall.citizenship_failed"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 100, size_x, hb::client::tr("ui.cityhall.citizenship_failed_restriction.line_1"), hb::client::dialog_text::role::label);
+	draw_line(sX, sY + 115, size_x, hb::client::tr("ui.cityhall.citizenship_failed_restriction.line_2"), hb::client::dialog_text::role::label);
 
 	draw_ok(sX, sY);
 }

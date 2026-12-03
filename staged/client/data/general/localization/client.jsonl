@@ -818,6 +818,7 @@
 {"key": "ui.item.tooltip.usages", "enUS": "Usages: {remaining_uses}/{max_uses}"}
 {"key": "ui.item_drop.amount.drop_item", "enUS": " Dropping {item_name}."}
 {"key": "ui.item_drop.amount.give_item", "enUS": "{item_name}: give to {recipient_name}."}
+{"key": "ui.item_drop.amount.quantity_range", "enUS": "__________ (0 ~ {count})"}
 {"key": "ui.item_upgrade.armor_upgrade_count", "enUS": "The number of upgrade(armor): {count}"}
 {"key": "ui.item_upgrade.points_available", "enUS": "Item upgrade point : {points}"}
 {"key": "ui.item_upgrade.points_needed", "enUS": "Needed upgrade point : {points}"}
@@ -829,6 +830,17 @@
 {"key": "ui.party.invitation.incoming", "enUS": "{player_name} offered you to"}
 {"key": "ui.party.invitation.outgoing", "enUS": "You asked {player_name} to"}
 {"key": "ui.quest.quest_giver", "enUS": "Client: {quest_giver}"}
+{"key": "ui.cityhall.citizenship_failed", "enUS": "Failed on acquiring citizenship!"}
+{"key": "ui.cityhall.citizenship_failed_restriction.line_1", "enUS": "Low Level or Criminal Character"}
+{"key": "ui.cityhall.citizenship_failed_restriction.line_2", "enUS": "can't be a citizen"}
+{"key": "ui.party.menu.join", "enUS": "Join a party."}
+{"key": "ui.party.menu.members", "enUS": "See the list of party members."}
+{"key": "ui.party.menu.withdraw", "enUS": "Withdraw from the party."}
+{"key": "ui.quest.contribution", "enUS": "Contribution: {amount}"}
+{"key": "ui.quest.hunt.objective", "enUS": "Objective: slay {count} {target}"}
+{"key": "ui.quest.location.anywhere", "enUS": "Location : Anywhere"}
+{"key": "ui.quest.location.map", "enUS": "Map : {map}"}
+{"key": "ui.quest.location.position", "enUS": "Position: {x}, {y} Range: {range} block"}
 {"key": "ui.restart.countdown", "enUS": "Restarting game....{seconds}"}
 {"key": "ui.shop.charisma_requirement", "enUS": "Available for above Chr {charisma}"}
 {"key": "ui.shop.confirm.durability", "enUS": "Durability: {current_durability}"}
