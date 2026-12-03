@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:03:25Z",
-  "updated": "2026-12-01T02:42:01Z",
+  "updated": "2026-12-03T18:41:59Z",
   "links": {
     "commits": [
       "9c3e771d"
@@ -24,6 +24,13 @@
     ]
   },
   "body": "From HH-0387 (by reading, 2026-11-30): the server answers every delete and enter-game refusal with PasswordMismatch and reason none, sends nothing at all when a delete fails on the database (two paths), and checks the world name before the password. Proposal in HH-0387's comment: reason values no_such_character = 9 and wrong_world = 10 in the existing PacketLogResult reason byte (no layout change; an unknown value shows no line), no_such_character for unowned characters and server_error for the two silent database failures, all after the password check; wrong_world only if the world check moves after the password check, so the reply is no oracle. Wrong password and unknown account keep reason none.\n\n**Done when:** each refusal carries its reason after the password check, the two silent failures answer, built on both platforms, Opus reviewed (security), seen live.\n\n**Note, 2026-11-30 (HH-0387 review):** a reason the client does not know is stored as none, so it would show 'Your password may not be correct.'; add the client texts for the new reasons before or with the server values. This ticket carries HH-0387's unmet 'each cause shows its own true line'.\n\n**Committed, 2026-11-30 (pm):** 9c3e771d. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client and server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:41:59Z",
+      "body": "Live stale owned-roster Delete and Enter requests both received the real, truthful no-such-character reason after authentication. Screen captures at 800x600 and 1280x800 display the exact text. Two newly created disposable rows were safely cleaned up independently. Wrong-world and database-failure branches still need live checks. The first Enter attempt picked Ua7301 due to the create screen local ordering; only HH-0399-stale-enter-correct.json is evidence for the stale Enter refusal."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

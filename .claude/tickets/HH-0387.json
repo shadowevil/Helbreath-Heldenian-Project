@@ -1,7 +1,7 @@
 {
   "id": "HH-0387",
   "summary": "Delete and enter-game refusals have no truthful text",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:10:36Z",
-  "updated": "2026-12-01T02:41:37Z",
+  "updated": "2026-12-03T18:41:59Z",
   "links": {
     "commits": [
       "39c2c920"
@@ -29,13 +29,18 @@
       "author": "client",
       "at": "2026-11-30T11:03:05Z",
       "body": "**Proposed wire values (editor, 2026-11-30; not made):** `login_fail_reason` gets `no_such_character` = 9 (the account does not own the character) and `wrong_world` = 10. The byte already exists in `PacketLogResult`, and a client without the values shows no reason line for them, so no protocol bump is needed. Server: send `no_such_character` for an unowned character and `server_error` for delete_character's two silent database failures, all after the password check; move the world check after the password check before sending `wrong_world`. Wrong password and unknown account stay alike with reason none, so there is no account oracle. Client: one line per value in `reason_text`; with a reason shown, the password line is left out.\n\n**Also found, by reading:** on a server change (network_messages_system.cpp:120) the enter-game request is resent with Screen_OnGame active, which has no on_net_response. A refusal there is logged as unhandled and the link closed, with no message to the player."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:41:58Z",
+      "body": "Verified the client own scope using ordinary authenticated requests against the deployed server. Two disposable characters were created and each deleted in a second normal character selection. The stale native Delete and stale native Enter each displayed Request refused and That character is not on this account, with text fit at both 800x600 and 1280x800. OK closed the overlay. The server-only wrong-world and database-failure reasons remain tracked by HH-0399. Evidence hh0542-hh0399-stale-delete-refusal.png and hh0542-hh0399-stale-enter-correct-refusal.png."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -61,9 +66,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:41:59Z",
+          "done": "2026-12-03T18:41:59Z"
         }
       ]
     }

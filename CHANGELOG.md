@@ -975,3 +975,5 @@ Verified live snowfall, projectile and spell effects. Measured that full-resourc
 Verified moved client login, input, configuration sync and map handlers through live sessions and ordinary gameplay.
 
 Verified right-edge bag counts, repeated and blank notice lines, unknown item banking, and persistence of recent player movement through a live Windows Ctrl-C shutdown.
+
+Verified live motion rejection and reconciliation, plus moved event, NPC, map, spell, inventory and Crusade client paths.
