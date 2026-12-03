@@ -1,7 +1,7 @@
 {
   "id": "HH-0384",
   "summary": "Dialog text leftovers after HH-0369: scaled-UI margin, dropdown hint, field and Bitmap1 text",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T06:18:28Z",
-  "updated": "2026-12-03T18:28:53Z",
+  "updated": "2026-12-03T18:35:05Z",
   "links": {
     "commits": [
       "93592914"
@@ -38,13 +38,18 @@
       "author": "pm",
       "at": "2026-12-03T18:28:53Z",
       "body": "Live learned Magic List at scaled UI showed complete Protection From Arrow and mana cost 17, and complete Mass Magic Missile and cost 128 with the equipped staff modifier. Screenshot pairs hh0542-hh0384-learned-magic-circle-{3,9}.png. Previously recorded dropdown, Magic Shop and Gail checks remain valid. Large count and repeated/blank notice checks are pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:35:04Z",
+      "body": "Completed the enumerated live text checks. Normal Graphics Apply/Keep and actual inventory showed the full 999,999 at 800x600, 1024x768 and 1152x864 with the final glyph inside the right edge. A real private server shutdown notice delivered the multiline text; hovering its truncated body displayed both identical rows, the internal blank line and final row intact. Earlier evidence covers abbreviated resolution tooltips, Magic Shop and learned Magic rows, and the exact overflowing Command Hall line at 1.333x and 1.5x. The field value had no caller and was removed in the reviewed change. Evidence hh0518-bank-hh0384-count-crops.png and hh0542-hh0384-shutdown-notice-hint.png. HH-0638 remains the independent footer issue."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +75,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:35:04Z",
+          "done": "2026-12-03T18:35:04Z"
         }
       ]
     }

@@ -971,3 +971,5 @@ Verified real Crusade Soldier assignment, Help and clean exit, and learned spell
 Measured live saves with zero unchanged child writes and exactly two writes for a moved potion. Confirmed its position after relog.
 
 Verified live snowfall, projectile and spell effects. Measured that full-resource potion attempts preserved the individual inventory counts.
+
+Verified moved client login, input, configuration sync and map handlers through live sessions and ordinary gameplay.
