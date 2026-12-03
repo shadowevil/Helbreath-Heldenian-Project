@@ -913,3 +913,5 @@ Verified Hero Cape purchases and upgrade refusals. Reopened the ticket because o
 Verified unsigned palette IDs, untinted rendering for missing colors, and live item durability and exchange purity. Filed the duplicate exchange purity row separately.
 
 Verified that the running server loads and alternates rotating notices and the client displays both messages.
+
+Recorded live login-result checks and filed the rejected password change and display footer regressions.

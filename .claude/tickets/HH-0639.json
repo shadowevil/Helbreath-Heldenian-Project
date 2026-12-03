@@ -1,0 +1,24 @@
+{
+  "id": "HH-0639",
+  "summary": "Rejected password change leaves Character List using the wrong password",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-03T17:19:28Z",
+  "updated": "2026-12-03T17:19:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0336"
+    ]
+  },
+  "body": "Log in with a disposable account and enter an incorrect current password in Change Password. The refusal is shown and Cancel returns to the Character List. Selecting an existing character and pressing Start then gives a password refusal. A new login with the unchanged correct password restores world entry. Reproduced on developer server 2026-12-03. Client inspection found the attempted current password assigned to the session credential before the change response.\n\n**Done when:** the server rejects the password change, and canceling the dialog leaves the existing login able to enter or create a character. Check the successful password-change path as well.\n\nSource: HH-0336 live verification. Screenshots hh0336-wrong-current-password-confirmed.png, hh0336-entry-after-password-refusal.png and hh0336-entry-after-relogin.png under verification scratch.\n"
+}

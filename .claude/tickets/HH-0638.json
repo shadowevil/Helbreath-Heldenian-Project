@@ -1,0 +1,24 @@
+{
+  "id": "HH-0638",
+  "summary": "Pending display message overlaps Revert at large UI scales",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-03T17:19:27Z",
+  "updated": "2026-12-03T17:19:27Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0384"
+    ]
+  },
+  "body": "At 1920x1080, UI scale 1.8x, choose a different Resolution in System Menu > Graphics without applying it. The text Display change pending collides with Revert and its final character is obscured. The same happened at 2880x2160, 3.6x, Windows 11 build 26200, developer client 0.2.52-alpha:DEV.44251+13634.\n\n**Done when:** the pending status is fully readable, with sufficient clearance from Revert and Apply at both sizes. Confirm the pending, revert and applied states in game.\n\nSource: HH-0384 live verification, .claude/scratch/tester/hh0384/180-closed-hover-extended.png.\n"
+}
