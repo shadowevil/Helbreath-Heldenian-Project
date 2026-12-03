@@ -1003,3 +1003,5 @@ Fixed one-way trades for overloaded players and required both players to approve
 Completed Windows and Linux build verification and recorded live trade evidence for the one-way exchange fix.
 
 Verified manufacturing consumes the chosen materials in the submitted order and saves the crafted item.
+
+Verified that an online Crusade participant receives the saved reward on the first map change, once only, and recorded the reordered crafting evidence.
