@@ -1,7 +1,7 @@
 {
   "id": "HH-0454",
   "summary": "Stat cap, level-up gain and config ranges are not enforced",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:48Z",
-  "updated": "2026-12-01T02:43:05Z",
+  "updated": "2026-12-03T21:12:58Z",
   "links": {
     "commits": [
       "e03d9292"
@@ -43,13 +43,18 @@
       "author": "server",
       "at": "2026-11-30T18:37:51Z",
       "body": "HH-0476 layer 2 (server editor, uncommitted; guard 24842635): scanned files now ten: build_flags.h, both project files, layout.props, schemata.props, the two CMakeLists, ccontrols/CMakeLists.txt, versioning.cmake, layout.cmake (the header and the missing-file rule as before). The header regex also takes the digraph %: for #; a file holding a NUL byte is refused (it cannot be scanned). TEST and PROD generated headers now include build_flags.h and carry #ifdef TESTER_ONLY / #error before the namespace, so the compiler refuses what a script missed (version.cpp is compiled by the client and the server, both with shared/ on the include path, Windows and CMake); the DEV header is byte for byte the old one (harness compares against the previous template). Harness: 98 cases, 0 failures, including g++ -fsyntax-only on a TEST header with the real flag on (error), flag off (clean) and -DTESTER_ONLY (error). No TEST or PROD build was made; no seed read. Rule added to .claude/docs/versioning/environments.md (gate 6). Windows DEV Debug and Release of a snapshot built.\nHH-0454: the pool at 0 or below refusal in level_up_settings_handler now uses refuse_level_up_settings too (player_progression.cpp, guard 24842635)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:12:58Z",
+      "body": "Protocol 20 private configured gain six. Native Majestic reduction of three returned StateChangeFailed; reducing six returned StateChangeSuccess. Native allocation stopped STR at 200 even after a second click, applied the eligible allocation, and SQLite saved STR200 VIT199 pool0 Majestic48. Two separate real P20 boots refused gain zero, max stat 1001, base above maximum, and excessive creation points, exiting 78 with each named fault. The normal client prevented sending above-cap values. Evidence tester/live-client/hh0454-p20-*.json and live_data/stat_cap_p20/HH-0454-{range,relation}.log."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -75,9 +80,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T21:12:58Z",
+          "done": "2026-12-03T21:12:58Z"
         }
       ]
     }

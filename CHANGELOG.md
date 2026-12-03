@@ -1041,3 +1041,5 @@ Verified the client subsystem smoke, including live music controls, casting hand
 Verified that Majestic strength changes and removal of a two-handed weapon immediately change the server-confirmed swing timing.
 
 Verified exact item identity and counts across ground splits, bank operations, exchange, and Give. A withdrawal joined the offered stack without changing the quantity agreed for trade.
+
+Verified the configured stat gain and live allocation at the cap, plus real startup refusal of invalid point ranges and incompatible stat settings.
