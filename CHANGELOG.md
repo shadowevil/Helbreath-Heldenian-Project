@@ -927,3 +927,5 @@ Verified all four Angelic pendant upgrades, Majestic point costs, the +10 cap, a
 Recorded live NPC arrow captures and reopened the long item text ticket after Repair All omitted affixes.
 
 Verified the Dark Elf and Crossbow Guard Tower arrow heights against real attacks and captured projectile frames.
+
+Verified both Heldenian start and end modes, the active-war refusal, and the saved winner.
