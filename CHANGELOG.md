@@ -1037,3 +1037,5 @@ Verified live combat logout protection after a genuine connection timeout and co
 Verified direct resurrection clears Pretend Corpse after a real death and allows immediate ordinary movement.
 
 Verified the client subsystem smoke, including live music controls, casting hand restrictions, and Illusion appearance through a real equipment change and expiry.
+
+Verified that Majestic strength changes and removal of a two-handed weapon immediately change the server-confirmed swing timing.

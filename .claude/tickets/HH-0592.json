@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T10:31:59Z",
-  "updated": "2026-12-03T18:26:35Z",
+  "updated": "2026-12-03T21:02:48Z",
   "links": {
     "commits": [
       "3776e369"
@@ -23,6 +23,18 @@
     ]
   },
   "body": "After lowering STR or DEX with a majestic stat change the server does not recompute what depends on it: `state_change_handler` calls neither `calc_total_item_effect`, the attack delay nor `validate_equipped_items`, while `level_up_settings_handler` does. So swing speed and hit/defense ratios stay as before, and a worn item whose requirement is no longer met stays for up to 10 s (by reading). Also `release_item_handler` resets the delay for RightHand only, not TwoHand (item_manager.cpp:1372-1378). Gains the player nothing over the state before the change; spending a point or re-equipping recomputes it.\n\n**Done when:** recomputed after the stats change and after taking off a two-handed weapon; tested; reviewed.\n\nSource: HH-0447 review, L2 and L3, 2026-12-01.\n\n**Review, 2026-12-01:** PASS (b29dde16), Lows only. L2 accepted: one refused swing needs about 130 STR lost at once while swinging (derived). Applied after the item file freeze (HH-0511, HH-0550).\n\n**2026-12-01 (pm):** being applied live on 19313928.\n\n**Committed, 2026-11-30 (pm):** 3776e369. Review PASS, applied with equal lines. Windows server Debug exit 0 (agent's snapshot), Linux server exit 0 on this exact text. 183 checks, 0 failed. Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:01:45Z",
+      "body": "Private protocol 20 native Majestic reduced STR from 120 to 60 and returned StateChangeSuccess 0x0BB5 while the same Claymore stayed equipped. Measured median authoritative melee confirmations changed from 625 ms to 912.5 ms. Native two-hand release returned ItemReleased and unarmed median returned to 625 ms. The intervals match derived 624, 912 and 624 ms. Opponent HP stayed at 815, so the server attack cadence is verified while hit and defense ratio changes remain unmeasured. Evidence tester/live-client/hh0592-p20 and live_data/majestic_p20."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:02:48Z",
+      "body": "Read-only save after normal logout additionally confirmed STR60, unspent pool60, Majestic49, and Claymore ID46 still in its inventory slot and unequipped."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
