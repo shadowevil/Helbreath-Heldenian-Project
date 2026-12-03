@@ -1033,3 +1033,5 @@ Verified that a real expired resurrection offer is refused and leaves the charac
 Verified that a silent client still takes real damage after seven seconds under the stock disconnect timeout.
 
 Verified live combat logout protection after a genuine connection timeout and confirmed a native Linux client login on the matched protocol.
+
+Verified direct resurrection clears Pretend Corpse after a real death and allows immediate ordinary movement.
