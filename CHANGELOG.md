@@ -999,3 +999,7 @@ Verified a real server-initiated force recall from Aresden to Elvine, with notic
 Verified large shop sale quote and payout consistency, no dropped Gold, and real stat allocation persistence. Filed the separate partial stack heading issue.
 
 Fixed one-way trades for overloaded players and required both players to approve the current offer. Verified the trade and its safeguards with paired live clients.
+
+Completed Windows and Linux build verification and recorded live trade evidence for the one-way exchange fix.
+
+Verified manufacturing consumes the chosen materials in the submitted order and saves the crafted item.
