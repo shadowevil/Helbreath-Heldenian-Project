@@ -1029,3 +1029,5 @@ Verified active Crusade role dialogs alongside the live civic hall, NPC, quest, 
 Verified that a normal war-mode melee hit reveals an invisible attacker and recorded a separate peace-mode movement control.
 
 Verified that a real expired resurrection offer is refused and leaves the character at the same death location.
+
+Verified that a silent client still takes real damage after seven seconds under the stock disconnect timeout.
