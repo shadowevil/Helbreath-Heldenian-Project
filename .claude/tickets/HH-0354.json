@@ -1,7 +1,7 @@
 {
   "id": "HH-0354",
   "summary": "d-090 server waves S17-S22: move server game.cpp functions to their subsystems",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:12Z",
-  "updated": "2026-12-01T02:40:43Z",
+  "updated": "2026-12-03T19:10:57Z",
   "links": {
     "commits": [
       "bd33bb8c"
@@ -28,13 +28,18 @@
       "author": "server",
       "at": "2026-11-30T06:50:26Z",
       "body": "S17-S22 + register_map moved out of server game.cpp (uncommitted, bak ids 3c08e23e includes, 47c9aebb S15b, d8490b89 S18, 8244c007 S21, e80e23af S19, 019f5308 S17, 71cf62fe S20, b399106d S22). Script proof passed; Windows Debug and Linux Debug server builds verified, sources unchanged during builds. Skipped: LoginClient::~LoginClient, apply/adopt/reload_server_config (needs ruling), writable position tables. One deviation: G_errorQueue block-scope extern in accept_from_async now global in login_server.cpp (GCC binds block-scope extern to the namespace)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:10:56Z",
+      "body": "Verified representative normal paths of S17-S22 on paired deployed builds. Real logins and game initialization, ordinary combat, active-client content/config reload, clean peer disconnect and client timeout through ordinary links were observed. An active protocol 20 private server loaded an Elvine citizen in outdoor Aresden, showed the actual force-recall warning, expired after 7.740 seconds, and sent a second real init to Elvine (158,249) without a player teleport request. Normal logout persisted that exact tile. Evidence live_data/shop_large_p20/HH-0354-force-recall-live.json and earlier live session, config and combat captures."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T19:10:56Z",
+          "done": "2026-12-03T19:10:56Z"
         }
       ]
     }

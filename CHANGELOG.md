@@ -991,3 +991,5 @@ Verified protocol 20 exchange and offline summon on Windows, plus live Hoe equip
 Fixed offline summon so it updates only the resolved character's saved location and reports a failure when SQLite cannot write it. Verified offline and online summon in live play.
 
 Completed the database text migration verification after the offline summon fix passed Windows and Linux compilation and live persistence checks.
+
+Verified visible ownership and removal at the west-edge client pivot and successful live initialization at both map boundaries.
