@@ -1,7 +1,7 @@
 {
   "id": "HH-0599",
   "summary": "Dropping a worn item and equipping another crashes the client",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T14:32:12Z",
-  "updated": "2026-12-01T16:01:41Z",
+  "updated": "2026-12-03T16:44:26Z",
   "links": {
     "commits": [
       "71df9589"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "Dropping a worn item and then equipping another for the same slot probably crashes the client. `HandleItemDurabilityEnd`, `HandleItemReleased` and `HandleDropItemFin_EraseItem` (network_messages_items.cpp:242, 264, 371) clear the slot through the bag item's own `m_equip_pos`, which the client never sets (0), so the real slot keeps naming the item; after the erase the next `equip_item` calls `unequip_slot`, which dereferences the empty bag slot (inventory_manager.cpp:172). The PM read the dereference and two of the three handlers; that the field is never set on the client is the editor's reading. Not seen in play.\n\n**Done when:** the handlers use the config position and clear the slot only if it still names the item, no path dereferences an empty bag slot, tested; reviewed.\n\nSource: HH-0597 editor, 2026-12-01.\n\n**Review, 2026-12-01: the crash is real (derived, by reading; not run).** Bag items never get `m_equip_pos` on the client. Also wrong: HandleItemDepleted (:315) and HandleGiveItemFin (:414), skipped once the worn flag is cleared. Any equippable position, armour and rings included; to hit it: drop a worn item (or let one break or be released and then leave the bag), then equip anything that clears that position. If another item has refilled the slot: a false \"released\" message and that item's flag cleared.\n\n**2026-12-01:** staged and in review (HH-0599 8d162b9e first, HH-0597 round 3 5f172d79 on it). HH-0599: the live text reproduces the crash headless (2530 of 9431 checks fail), the patch passes 15152, 33 of 33 mutants. HH-0597: 5535 checks, 140 of 140 mutants, 0 refused of 22265 swings.\n\n**Review, 2026-12-01:** crash gone; FAIL on one MEDIUM (a released pendant's bonus now sticks, also a swing could be refused). Back with the editor.\n\n**Committed, 2026-11-30 (pm):** 71df9589. Review PASS, applied unchanged. Windows client Debug exit 0 (agent's snapshot, local toolset v145), Linux client exit 0 (files equal). 126561 checks, 0 failed, 48 of 48 mutants caught. Accepted: after off, on and a late release the client shows the pendant unworn; it errs slow. Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:44:26Z",
+      "body": "Live regression verified in Elvine Farm. Equipped Long Sword 17, dragged it from the paper doll, confirmed the drop and observed server notification 0x0B1F and the ground item at the character tile. Equipped Dagger 1 in the same right-hand position, stayed in game and picked the sword up again. Evidence: .claude/scratch/tester/live-client/hh0599-drop-replace.json and hh0599-dagger-replaced.png. This live run covered the reported drop-and-replace path."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +67,9 @@
         {
           "id": "S5",
           "title": "Check live",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T16:01:41Z",
-          "done": null
+          "done": "2026-12-03T16:44:26Z"
         }
       ]
     }
