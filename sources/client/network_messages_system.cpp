@@ -108,12 +108,27 @@ struct localized_notice_caption
 
 constexpr unsigned char reward_banner_seconds = 5;
 
+struct death_notice
+{
+	std::string key;
+	std::string attacker;
+	bool attacker_is_npc;
+};
+
+struct crusade_contribution_caption
+{
+	std::string key;
+	std::int32_t contribution;
+	std::uint64_t dialog_generation;
+};
+
 struct pending_notice_queue
 {
-	std::deque<std::variant<std::string, localized_notice_caption>> entries;
+	std::deque<std::variant<std::string, localized_notice_caption, death_notice>> entries;
 	std::deque<std::string> broadcasts;
 	std::optional<map_lock_notice> map_lock;
 	std::optional<localized_notice_caption> top_banner;
+	std::optional<crusade_contribution_caption> crusade_contribution;
 	std::size_t bytes = 0;
 	std::size_t packet_count = 0;
 	std::size_t combat_count = 0;
@@ -208,6 +223,68 @@ void emit_combat_reward_caption(CGame* game, std::string_view key,
 	if (notices.combat_count >= max_pending_notices) return;
 	notices.entries.emplace_back(std::move(caption));
 	++notices.combat_count;
+}
+
+/// <summary>Displays a death headline before the paired local control instructions.</summary>
+static void display_death_notice(const death_notice& notice)
+{
+	auto& events = event_list_manager::get();
+	if (!notice.key.empty())
+	{
+		const auto attacker = notice.attacker_is_npc ? hb::client::get_npc_display_name(notice.attacker) : notice.attacker;
+		events.add_event(hb::client::server_text::format(notice.key, {{"attacker", attacker}}), 10);
+	}
+	events.add_event(hb::client::tr("notice.combat.death.restart_instruction"), 10);
+	events.add_event(hb::client::tr("notice.combat.death.exit_instruction"), 10);
+}
+
+void emit_death_notice(std::string_view key, std::string_view attacker, bool attacker_is_npc)
+{
+	death_notice notice{std::string(key), std::string(attacker), attacker_is_npc};
+	auto& notices = pending_notices();
+	if (notices.entries.empty() && (key.empty() || hb::client::server_text::has_published_catalog()))
+	{
+		display_death_notice(notice);
+		return;
+	}
+	if (notices.combat_count >= max_pending_notices)
+	{
+		// Keep the controls available even if the feed has reached its pending capacity.
+		display_death_notice({});
+		return;
+	}
+	notices.entries.emplace_back(std::move(notice));
+	++notices.combat_count;
+}
+
+/// <summary>Hydrates the amount row only if its original dialog is still open.</summary>
+static void display_crusade_contribution_caption(CGame* game, const crusade_contribution_caption& caption)
+{
+	const auto* dialog = game->get_dialog_box_manager().get_dialog_as<DialogBox_Text>(DialogBoxId::Text);
+	auto* screen = game->on_game();
+	if (screen == nullptr || dialog == nullptr || !dialog->is_enabled()
+		|| dialog->content_generation() != caption.dialog_generation)
+	{
+		return;
+	}
+	screen->m_msg_text_list[8] = hb::client::server_text::format(caption.key,
+		{{"experience", std::to_string(caption.contribution)}});
+}
+
+void emit_crusade_contribution_caption(CGame* game, std::string_view key, std::int32_t contribution)
+{
+	const auto* dialog = game->get_dialog_box_manager().get_dialog_as<DialogBox_Text>(DialogBoxId::Text);
+	if (dialog == nullptr || !dialog->is_enabled()) return;
+
+	crusade_contribution_caption caption{std::string(key), contribution, dialog->content_generation()};
+	auto& pending = pending_notices().crusade_contribution;
+	if (hb::client::server_text::has_published_catalog())
+	{
+		pending.reset();
+		display_crusade_contribution_caption(game, caption);
+		return;
+	}
+	pending = std::move(caption);
 }
 
 void clear_pending_notices()
@@ -663,6 +740,11 @@ void flush_pending_notices(CGame* game)
 		for (const auto& body : notices.broadcasts)
 			display_broadcast(game, body);
 		notices.broadcasts.clear();
+		if (notices.crusade_contribution)
+		{
+			display_crusade_contribution_caption(game, *notices.crusade_contribution);
+			notices.crusade_contribution.reset();
+		}
 	}
 
 	if (notices.map_lock && hb::client::server_text::has_published_catalog())
@@ -698,10 +780,17 @@ void flush_pending_notices(CGame* game)
 			notices.bytes -= packet->size();
 			--notices.packet_count;
 		}
-		else
+		else if (const auto* caption = std::get_if<localized_notice_caption>(&entry))
 		{
 			if (!hb::client::server_text::has_published_catalog()) break;
-			display_localized_notice_caption(game, std::get<localized_notice_caption>(entry));
+			display_localized_notice_caption(game, *caption);
+			--notices.combat_count;
+		}
+		else
+		{
+			const auto& death = std::get<death_notice>(entry);
+			if (!death.key.empty() && !hb::client::server_text::has_published_catalog()) break;
+			display_death_notice(death);
 			--notices.combat_count;
 		}
 		notices.entries.pop_front();

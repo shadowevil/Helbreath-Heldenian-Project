@@ -122,6 +122,7 @@ bool DialogBox_Text::on_enable(int type, int64_t v1, int v2, std::string_view st
 {
 	// A typed request replaces the contents of an open dialog (crusade start text over the login text); type 0 keeps it
 	if (is_enabled() && type == 0) return true;
+	++m_content_generation;
 	switch (type) {
 	case 0:
 		m_mode = 0;

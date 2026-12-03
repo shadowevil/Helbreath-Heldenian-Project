@@ -136,6 +136,12 @@ namespace NetworkMessageHandlers
 	void emit_combat_reward_caption(CGame* game, std::string_view key,
 		std::initializer_list<std::pair<std::string_view, std::string_view>> values, bool top_banner = false);
 
+	/// <summary>Presents the death headline and its local instructions in notice order.</summary>
+	void emit_death_notice(std::string_view key, std::string_view attacker, bool attacker_is_npc);
+
+	/// <summary>Sets the contribution amount row when the current result's catalog becomes available.</summary>
+	void emit_crusade_contribution_caption(CGame* game, std::string_view key, std::int32_t contribution);
+
 	/// <summary>Clears queued special-ability captions at the start of a new login.</summary>
 	void clear_pending_ability_captions();
 

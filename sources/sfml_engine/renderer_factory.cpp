@@ -9,6 +9,7 @@
 #include "sfml_bitmap_font.h"
 #include "sfml_input.h"
 #include "input.h"
+#include "platform_headers.h"
 
 #ifdef _WIN32
 #include <imm.h>
@@ -257,11 +258,7 @@ void Window::show_error(const char* title, const char* message)
     }
     else
     {
-#ifdef _WIN32
-        MessageBox(nullptr, message, title, MB_ICONEXCLAMATION | MB_OK);
-#else
-        fprintf(stderr, "%s: %s\n", title, message);
-#endif
+        hb::platform::show_error_dialog({}, title, message);
     }
 }
 

@@ -3,10 +3,10 @@
 {"key": "crusade.attack_report.attacker_damaged", "enUS": "Your magic attack damaged the enemy's\nbuildings. If you keep attacking, they\nwill be destroyed."}
 {"key": "crusade.attack_report.attacker_destroyed", "enUS": "You have destroyed enemy buildings. If you\ndestroy all of them, you can win the\nbattle."}
 {"key": "crusade.attack_report.attacker_no_damage", "enUS": "Your magic attack did not damage the\nenemy's buildings. You must infiltrate the\nenemy's country and destroy the Energy\nShield Generators."}
-{"key": "crusade.attack_report.buildings_damaged", "enUS": "Buildings damaged: {0}"}
-{"key": "crusade.attack_report.buildings_destroyed", "enUS": "Buildings destroyed: {0}"}
-{"key": "crusade.attack_report.buildings_left", "enUS": "Buildings left: {0}"}
-{"key": "crusade.attack_report.deaths", "enUS": "Deaths: {0}"}
+{"key": "crusade.attack_report.buildings_damaged", "enUS": "Building damaged: {count}"}
+{"key": "crusade.attack_report.buildings_destroyed", "enUS": "Quantity of building destroyed: {count}"}
+{"key": "crusade.attack_report.buildings_left", "enUS": "Buildings left: {count}"}
+{"key": "crusade.attack_report.deaths", "enUS": "Quantity of death: {count}"}
 {"key": "crusade.attack_report.defender_damaged", "enUS": "Our buildings were damaged by the enemy!\nIf all of them are destroyed, we will lose\nthe war. To stop the enemy's attacks,\ndestroy their Mana Collectors near the\nMana Stone in the middleland."}
 {"key": "crusade.attack_report.defender_destroyed", "enUS": "The enemy's attack has destroyed our\nbuildings! If all of them are destroyed,\nwe will lose the all-out war. To stop the\nattacks, destroy the enemy's Mana\nCollectors near the Mana Stone in the\nmiddleland."}
 {"key": "crusade.attack_report.defender_no_damage", "enUS": "The enemy's magic attack did no damage to\nour buildings. To stop the enemy's\nattacks, destroy their Mana Collectors\nnear the Mana Stone in the middleland."}
@@ -226,16 +226,15 @@
 {"key": "crusade.game_message.near_the_mana_stone", "enUS": "near the Mana Stone."}
 {"key": "ui.loading.label", "enUS": "Loading Data ..."}
 {"key": "ui.loading.error.title", "enUS": "ERROR"}
-{"key": "ui.loading.error.asset_archives", "enUS": "The asset archives cannot be opened: {detail}"}
 {"key": "ui.loading.error.window_allocate", "enUS": "Failed to allocate window!"}
 {"key": "ui.loading.error.window_create", "enUS": "Failed to create window!"}
 {"key": "ui.loading.error.renderer_create", "enUS": "Failed to create renderer!"}
 {"key": "ui.loading.error.renderer_init", "enUS": "Failed to init renderer!"}
 {"key": "ui.loading.error.default_font", "enUS": "Unable to load default font"}
-{"key": "ui.loading.error.worker_start", "enUS": "Unable to start the loading thread: {detail}"}
-{"key": "ui.loading.error.game_art", "enUS": "Unable to load game art: {detail}"}
-{"key": "ui.loading.error.interface", "enUS": "Unable to load the interface kits ({files})"}
-{"key": "ui.loading.error.world_art", "enUS": "Unable to load the world art ({files})"}
+{"key": "ui.loading.error.worker_start", "enUS": "Unable to start the loading thread."}
+{"key": "ui.loading.error.game_art", "enUS": "Unable to load game assets."}
+{"key": "ui.loading.error.interface", "enUS": "Unable to load the interface kits."}
+{"key": "ui.loading.error.world_art", "enUS": "Unable to load the world art."}
 {"key": "ui.bank.withdraw.pending", "enUS": "Taking back items."}
 {"key": "ui.bank.withdraw.wait", "enUS": "Please wait until process is finished."}
 {"key": "ui.bank.instructions.deposit", "enUS": "Either drag an item to restore from bag"}
@@ -265,7 +264,6 @@
 {"key": "chat.refuse.name_too_long", "enUS": "The character's name you want to refuse is too long."}
 {"key": "chat.refuse.self_target", "enUS": "You can't refuse your own messages."}
 {"key": "notice.action.canceled", "enUS": "Canceled"}
-{"key": "notice.combat.death.by_attacker", "enUS": "You were killed by {attacker}'s attack!"}
 {"key": "notice.combat.death.exit_instruction", "enUS": "to start again, or click the Log Out button to exit."}
 {"key": "notice.combat.death.restart_instruction", "enUS": "You have died!  Click the restart button in system menu "}
 {"key": "notice.combat.safe_attack.disabled", "enUS": "Safe attack mode inactivated."}
@@ -395,7 +393,6 @@
 {"key": "notice.teleport.same_town", "enUS": "You may not teleport to the same town."}
 {"key": "notice.teleport.traveler_ineligible", "enUS": "Travellers cannot go to the area."}
 {"key": "notice.teleport.unavailable", "enUS": "Teleport not available"}
-{"key": "notice.teleport.unavailable_placeholder", "enUS": ".........................."}
 {"key": "notice.tutelary_angel.acquisition_failed", "enUS": "Impossible to get a Tutelary Angel."}
 {"key": "notice.tutelary_angel.insufficient_majesty_points", "enUS": "You need additional Majesty Points."}
 {"key": "notice.tutelary_angel.majesty_required", "enUS": "Only Majesty characters can receive Tutelary Angel"}
@@ -1428,3 +1425,32 @@
 {"key": "ui.item.tooltip.strength", "enUS": "Required Str: {strength}"}
 {"key": "ui.item.tooltip.inline_effect_separator", "enUS": ", "}
 {"key": "ui.item.tooltip.inline_effect", "enUS": " ({effect})"}
+{"key": "ui.quit.farewell.thanks", "enUS": "Thank you for playing Helbreath."}
+{"key": "ui.quit.farewell.visit", "enUS": "Please visit our homepage board for"}
+{"key": "ui.quit.farewell.feedback", "enUS": "bug report or question about game."}
+{"key": "ui.quit.farewell.website", "enUS": "www.helbreathusa.com"}
+{"key": "ui.splash.credit.starting_code", "enUS": "{name} - HelbreathServer starting base"}
+{"key": "ui.splash.credit.reasoning_and_code", "enUS": "{name} - Reasoning and Code Contributor"}
+{"key": "ui.splash.credit.code", "enUS": "{name} - Code Contributor"}
+{"key": "ui.splash.credit.secondary_code", "enUS": "{name} - Secondary Code Contributor"}
+{"key": "ui.splash.credit.primary_code", "enUS": "{name} - Primary Code Contributor"}
+{"key": "combat.floating.immune", "enUS": "* Immune *"}
+{"key": "combat.floating.failed", "enUS": "* Failed! *"}
+{"key": "combat.floating.critical", "enUS": "Critical!"}
+{"key": "combat.floating.damage_emphasis", "enUS": "-{damage}Pts!"}
+{"key": "combat.floating.damage", "enUS": "-{damage}Pts"}
+{"key": "ui.crusade.constructor.construction_location.compact", "enUS": "{map_name} near {x},{y}"}
+{"key": "ui.crusade.soldier.teleport_location.compact", "enUS": "{map_name} near {x}, {y}"}
+{"key": "crusade.build.move_near_mark", "enUS": "You can only construct the building near the mark. Move to a close place of the mark. XY({x}, {y})"}
+{"key": "crusade.points.both_gained", "enUS": "Warfare unit recall points +{recall_points}, All out war contribution +{contribution}"}
+{"key": "crusade.points.recall_gained", "enUS": "Warfare unit recall points +{points}"}
+{"key": "crusade.points.contribution_gained", "enUS": "All out war contribution +{points}"}
+{"key": "crusade.points.recall_lost", "enUS": "Warfare unit recall points -{points}"}
+{"key": "crusade.points.contribution_lost", "enUS": "All out war contribution -{points}"}
+{"key": "ui.select_character.card.name", "enUS": "Name"}
+{"key": "ui.select_character.card.level", "enUS": "Lev"}
+{"key": "ui.select_character.card.experience", "enUS": "Exp"}
+{"key": "ui.inventory.button.upgrade", "enUS": "Upgrade"}
+{"key": "ui.inventory.button.manufacture", "enUS": "Manufacture"}
+{"key": "ui.system_menu.general.language", "enUS": "Language"}
+{"key": "ui.system_menu.general.language_hint", "enUS": "Language changes apply the next time you log in."}

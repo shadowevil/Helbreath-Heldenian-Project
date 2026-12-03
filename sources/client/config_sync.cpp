@@ -164,13 +164,14 @@ namespace hb::client
 		cache.finalize_and_save(type);
 	}
 
-	void begin_config_wait(CGame* game)
+	void begin_config_wait(CGame* game, hb::shared::localization_language language)
 	{
 		NetworkMessageHandlers::clear_pending_notices();
 		server_text::clear();
 		game->m_init_data_ready = false;
 		game->m_configs_ready = false;
 		game->m_config_progress = {};
+		game->m_config_progress.localization_language = language;
 		game->m_config_progress.last_wait_check_ms = GameClock::get_time_ms();
 		game->m_config_request_time = game->m_config_progress.last_wait_check_ms;
 	}
@@ -278,6 +279,7 @@ namespace hb::client
 		pkt.request_attribute_types = attribute_types ? 1 : 0;
 		pkt.request_recipes = recipes ? 1 : 0;
 		pkt.request_localization = localization ? 1 : 0;
+		pkt.localization_language = game->m_config_progress.localization_language;
 		hb::client::send_game_packet_raw(game, reinterpret_cast<const char*>(&pkt), sizeof(pkt), false);
 	}
 
@@ -372,7 +374,8 @@ namespace hb::client
 		const bool need_color_palette = replay_or_need(game, ConfigCacheType::ColorPalette, cachePkt->color_palette_cache_valid != 0);
 		const bool need_attribute_types = replay_or_need(game, ConfigCacheType::AttributeTypes, cachePkt->attribute_type_cache_valid != 0);
 		const bool need_recipes = replay_or_need(game, ConfigCacheType::Recipes, cachePkt->recipe_cache_valid != 0);
-		const bool need_localization = replay_or_need(game, ConfigCacheType::Localization, cachePkt->localization_cache_valid != 0);
+		const bool need_localization = cachePkt->localization_cache_valid != 0
+			&& !replay_config_set(game, ConfigCacheType::Localization);
 
 		if (need_items || need_magic || need_skills || need_npcs || need_balance || need_color_palette || need_attribute_types
 			|| need_recipes || need_localization) {

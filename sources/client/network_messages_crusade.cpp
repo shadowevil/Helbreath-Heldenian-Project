@@ -14,7 +14,6 @@
 #include <cstddef>
 #include <cstdio>
 #include <cmath>
-#include <format>
 #include <string>
 #include <cstdlib>
 #include "screen_on_game.h"
@@ -83,8 +82,13 @@ namespace NetworkMessageHandlers {
 	void HandleCrusadeContribution(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusadeContribution>(data, msg_size);
-		if (!pkt) return;
+		if (!pkt || msg_size - sizeof(*pkt) != pkt->caption_key_size) return;
+
+		const std::string_view caption_key(data + sizeof(*pkt), pkt->caption_key_size);
+		if (pkt->contribution > 0 ? !hb::net::notice_wire::valid_key(caption_key) : !caption_key.empty()) return;
 		crusade_contribution_result(game, pkt->contribution);
+		if (pkt->contribution > 0)
+			emit_crusade_contribution_caption(game, caption_key, pkt->contribution);
 	}
 
 	void HandleGrandMagicResult(CGame* game, char* data, uint32_t msg_size)
@@ -144,7 +148,9 @@ namespace NetworkMessageHandlers {
 		if (v3 == 0) {
 			if ((v1 > game->m_player->m_construction_point) && (v2 > game->m_player->m_war_contribution)) {
 				if (!game->m_game_msg_list[13].empty() && !game->m_game_msg_list[21].empty()) {
-					txt = std::format("{} +{}, {} +{}", game->m_game_msg_list[13], (v1 - game->m_player->m_construction_point), game->m_game_msg_list[21], (v2 - game->m_player->m_war_contribution));
+					txt = hb::client::tr("crusade.points.both_gained",
+						{{"recall_points", std::to_string(v1 - game->m_player->m_construction_point)},
+						 {"contribution", std::to_string(v2 - game->m_player->m_war_contribution)}});
 					hb::client::set_top_msg(game, txt.c_str(), 5);
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
@@ -153,7 +159,8 @@ namespace NetworkMessageHandlers {
 			if ((v1 > game->m_player->m_construction_point) && (v2 == game->m_player->m_war_contribution)) {
 				if (game->m_player->m_crusade_duty == 3) {
 					if (!game->m_game_msg_list[13].empty()) {
-						txt = std::format("{} +{}", game->m_game_msg_list[13], v1 - game->m_player->m_construction_point);
+						txt = hb::client::tr("crusade.points.recall_gained",
+							{{"points", std::to_string(v1 - game->m_player->m_construction_point)}});
 						hb::client::set_top_msg(game, txt.c_str(), 5);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
@@ -162,7 +169,8 @@ namespace NetworkMessageHandlers {
 
 			if ((v1 == game->m_player->m_construction_point) && (v2 > game->m_player->m_war_contribution)) {
 				if (!game->m_game_msg_list[21].empty()) {
-					txt = std::format("{} +{}", game->m_game_msg_list[21], v2 - game->m_player->m_war_contribution);
+					txt = hb::client::tr("crusade.points.contribution_gained",
+							{{"points", std::to_string(v2 - game->m_player->m_war_contribution)}});
 					hb::client::set_top_msg(game, txt.c_str(), 5);
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
@@ -171,7 +179,8 @@ namespace NetworkMessageHandlers {
 			if (v1 < game->m_player->m_construction_point) {
 				if (game->m_player->m_crusade_duty == 3) {
 					if (!game->m_game_msg_list[13].empty()) {
-						txt = std::format("{} -{}", game->m_game_msg_list[13], game->m_player->m_construction_point - v1);
+						txt = hb::client::tr("crusade.points.recall_lost",
+							{{"points", std::to_string(game->m_player->m_construction_point - v1)}});
 						hb::client::set_top_msg(game, txt.c_str(), 5);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
@@ -180,7 +189,8 @@ namespace NetworkMessageHandlers {
 
 			if (v2 < game->m_player->m_war_contribution) {
 				if (!game->m_game_msg_list[21].empty()) {
-					txt = std::format("{} -{}", game->m_game_msg_list[21], game->m_player->m_war_contribution - v2);
+					txt = hb::client::tr("crusade.points.contribution_lost",
+							{{"points", std::to_string(game->m_player->m_war_contribution - v2)}});
 					hb::client::set_top_msg(game, txt.c_str(), 5);
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
@@ -246,7 +256,6 @@ namespace NetworkMessageHandlers {
 			game->on_game()->m_msg_text_list[5] = game->m_game_msg_list[26]; // a prize
 			game->on_game()->m_msg_text_list[6] = " ";
 			game->on_game()->m_msg_text_list[7] = game->m_game_msg_list[27]; // Experience point of the battle contribution:
-			game->on_game()->m_msg_text_list[8] = std::format("+{} exp Points!", war_contribution);
 			for (int i = 9; i < 18; i++)
 				game->on_game()->m_msg_text_list[i] = " ";
 
@@ -442,13 +451,17 @@ namespace NetworkMessageHandlers {
 			game->on_game()->m_msg_text_list[text_index++] = game->m_game_msg_list[3];
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[4], ares_crusade_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.buildings_destroyed",
+				{{"count", std::to_string(ares_crusade_points)}});
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[5], elv_crusade_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.buildings_damaged",
+				{{"count", std::to_string(elv_crusade_points)}});
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[6], ares_industry_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.deaths",
+				{{"count", std::to_string(ares_industry_points)}});
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[58], elv_industry_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.buildings_left",
+				{{"count", std::to_string(elv_industry_points)}});
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
 			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("ui.crusade.report.building_durability",
@@ -545,13 +558,17 @@ namespace NetworkMessageHandlers {
 			game->on_game()->m_msg_text_list[text_index++] = game->m_game_msg_list[8];
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[4], ares_crusade_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.buildings_destroyed",
+				{{"count", std::to_string(ares_crusade_points)}});
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[5], elv_crusade_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.buildings_damaged",
+				{{"count", std::to_string(elv_crusade_points)}});
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[6], ares_industry_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.deaths",
+				{{"count", std::to_string(ares_industry_points)}});
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[58], elv_industry_points);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("crusade.attack_report.buildings_left",
+				{{"count", std::to_string(elv_industry_points)}});
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
 			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("ui.crusade.report.building_durability",

@@ -55,6 +55,8 @@ void config_manager::shutdown()
 /// <tags>settings, defaults</tags>
 void config_manager::set_defaults()
 {
+	m_language = hb::shared::localization_language::english;
+
 	m_magic_shortcut = -1;
 	m_recent_shortcut = -1;
 	for (int i = 0; i < MAX_SHORTCUTS; i++)
@@ -123,6 +125,7 @@ int config_manager::clamp(int value, int min, int max)
 /// windowedBorderless), refreshRate replaces fpsLimit, and aspect replaces fullscreenStretch.</remarks>
 bool config_manager::load(const char* filename)
 {
+	m_language = hb::shared::localization_language::english;
 	std::ifstream file(filename);
 	if (!file.is_open())
 	{
@@ -133,6 +136,19 @@ bool config_manager::load(const char* filename)
 	try
 	{
 		json j = json::parse(file);
+
+		const auto language = j.find("language");
+		if (language != j.end() && language->is_number_integer())
+		{
+			for (const auto supported : hb::shared::supported_localization_languages)
+			{
+				if (*language == static_cast<int>(supported))
+				{
+					m_language = supported;
+					break;
+				}
+			}
+		}
 
 		if (j.contains("shortcuts"))
 		{
@@ -337,7 +353,7 @@ bool config_manager::load(const char* filename)
 	}
 
 	m_dirty = true;
-	save();
+	save(filename);
 	return true;
 }
 
@@ -347,6 +363,7 @@ bool config_manager::load(const char* filename)
 bool config_manager::save(const char* filename)
 {
 	json j;
+	j["language"] = static_cast<int>(m_language);
 
 	j["shortcuts"]["magic"] = m_magic_shortcut;
 	j["shortcuts"]["slots"] = json::array();
@@ -671,6 +688,16 @@ void config_manager::set_background_fps_throttle_enabled(bool enabled)
 		m_dirty = true;
 		save();
 	}
+}
+
+void config_manager::set_language(hb::shared::localization_language language)
+{
+	if (m_language == language || !hb::shared::is_supported_localization_language(language))
+		return;
+
+	m_language = language;
+	m_dirty = true;
+	save();
 }
 
 void config_manager::set_reduced_motion_enabled(bool enabled)

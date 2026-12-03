@@ -3,6 +3,7 @@
 #include "packet_common.h"
 #include "packet_headers.h"
 #include "net_constants.h"
+#include "game/localization_language.h"
 
 #include <cstdint>
 
@@ -24,6 +25,7 @@ namespace net {
 		char attribute_type_config_hash[65];
 		char recipe_config_hash[65];
 		char localization_config_hash[65];
+		hb::shared::localization_language localization_language;
 	};
 
 	/// <summary>The server's answer to RequestInitData: per config set, whether the client's cached copy is current (1) or is sent now (0).</summary>
@@ -75,6 +77,7 @@ namespace net {
 		uint8_t request_attribute_types;
 		uint8_t request_recipes;
 		uint8_t request_localization;
+		hb::shared::localization_language localization_language;
 	};
 
 	/// <summary>MsgId::RecipeConfigContents: one page of the manufacture recipes (builditem_configs as the server loaded them), followed by recipe_count PacketRecipeConfigEntry.</summary>
@@ -106,6 +109,7 @@ namespace net {
 		uint16_t entry_count;
 		uint16_t total_entries;
 		uint16_t packet_index;
+		hb::shared::localization_language localization_language;
 	};
 
 	/// <summary>The sizes of one localization entry's key and text, which follow it.</summary>
@@ -117,13 +121,13 @@ namespace net {
 
 	HB_PACK_END
 
-	static_assert(sizeof(PacketRequestInitDataHashes) == 591, "PacketRequestInitDataHashes wire size changed");
+	static_assert(sizeof(PacketRequestInitDataHashes) == 592, "PacketRequestInitDataHashes wire size changed");
 	static_assert(sizeof(PacketResponseConfigCacheStatus) == sizeof(PacketHeader) + 9, "PacketResponseConfigCacheStatus wire size changed");
 	static_assert(sizeof(PacketNotifyConfigReload) == sizeof(PacketHeader) + 9, "PacketNotifyConfigReload wire size changed");
-	static_assert(sizeof(PacketRequestConfigData) == sizeof(PacketHeader) + 9, "PacketRequestConfigData wire size changed");
+	static_assert(sizeof(PacketRequestConfigData) == sizeof(PacketHeader) + 10, "PacketRequestConfigData wire size changed");
 	static_assert(sizeof(PacketRecipeConfigHeader) == sizeof(PacketHeader) + 6, "PacketRecipeConfigHeader wire size changed");
 	static_assert(sizeof(PacketRecipeConfigEntry) == 87, "PacketRecipeConfigEntry wire size changed");
-	static_assert(sizeof(PacketLocalizationConfigHeader) == sizeof(PacketHeader) + 6, "PacketLocalizationConfigHeader wire size changed");
+	static_assert(sizeof(PacketLocalizationConfigHeader) == sizeof(PacketHeader) + 7, "PacketLocalizationConfigHeader wire size changed");
 	static_assert(sizeof(PacketLocalizationEntryHeader) == 4, "PacketLocalizationEntryHeader wire size changed");
 }
 }

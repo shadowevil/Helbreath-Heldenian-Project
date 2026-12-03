@@ -1,5 +1,6 @@
 #include "text_input.h"
 #include <algorithm>
+#include <string_view>
 
 namespace cc {
 
@@ -31,13 +32,18 @@ std::string text_input::display_text() const
 
 // ===== UTF-8 boundary helpers =====
 
+/// <summary>Moves a byte index inside a UTF-8 code point back to that code point's start.</summary>
+static std::size_t code_point_start(std::string_view text, std::size_t pos)
+{
+	while (pos > 0 && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80)
+		--pos;
+	return pos;
+}
+
 int text_input::prev_char_boundary(int pos) const
 {
 	if (pos <= 0) return 0;
-	pos--;
-	while (pos > 0 && (static_cast<unsigned char>(m_text[pos]) & 0xC0) == 0x80)
-		pos--;
-	return pos;
+	return static_cast<int>(code_point_start(m_text, static_cast<std::size_t>(pos - 1)));
 }
 
 int text_input::next_char_boundary(int pos) const
@@ -303,7 +309,9 @@ void text_input::paste(const std::string& pasted)
 		// The paste replaces the selection, so its room counts
 		const int kept = static_cast<int>(m_text.size()) - (selection_end() - selection_start());
 		const int available = (std::max)(0, m_max_length - 1 - kept);
-		accepted.resize((std::min)(accepted.size(), static_cast<std::size_t>(available)));
+		const auto byte_limit = static_cast<std::size_t>(available);
+		if (byte_limit < accepted.size())
+			accepted.resize(code_point_start(accepted, byte_limit));
 	}
 
 	// Nothing to insert leaves the text and the selection alone

@@ -1,5 +1,4 @@
 ﻿#include "game.h"
-#include "client_npc_config.h"
 #include "fixed_text.h"
 #include "floating_text_manager.h"
 #include "inventory_manager.h"
@@ -35,6 +34,17 @@ namespace NetworkMessageHandlers {
 	/// <remarks>The 3.82 line names the killer (d-079); the two generic lines follow it, or show alone when the name is empty.</remarks>
 	void HandleKilled(CGame* game, char* data, uint32_t msg_size)
 	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
+		if (!pkt || msg_size - sizeof(*pkt) != pkt->caption_key_size) return;
+
+		const std::string_view caption_key(data + sizeof(*pkt), pkt->caption_key_size);
+		const bool attacker_is_npc = pkt->npc_name_key_size != 0;
+		if (pkt->npc_name_key_size > sizeof(pkt->npc_name_key)) return;
+		const auto attacker = attacker_is_npc ? std::string_view(pkt->npc_name_key, pkt->npc_name_key_size)
+			: hb::client::read_fixed_text(pkt->player_name);
+		if (attacker_is_npc && (!attacker.starts_with("npc.") || !hb::net::notice_wire::valid_localized_name_key(attacker))) return;
+		if (attacker.empty() ? !caption_key.empty() : !hb::net::notice_wire::valid_key(caption_key)) return;
+
 		game->m_player->m_Controller.action().on_killed();
 		game->m_player->m_Controller.set_command(Type::stop);
 		game->m_player->clear_pending_knockback();
@@ -44,24 +54,7 @@ namespace NetworkMessageHandlers {
 		inventory_manager::get().release_all_replies();
 		inventory_manager::get().drop_waiting_swaps();
 		hb::client::clear_skill_using_status(game);
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
-		if (!pkt) return;
-		std::string attacker_name;
-		if (pkt->npc_name_key_size == 0)
-		{
-			attacker_name = hb::client::read_fixed_text(pkt->player_name);
-		}
-		else if (pkt->npc_name_key_size <= sizeof(pkt->npc_name_key))
-		{
-			const std::string_view key(pkt->npc_name_key, pkt->npc_name_key_size);
-			if (key.starts_with("npc.") && hb::net::notice_wire::valid_localized_name_key(key))
-				attacker_name = hb::client::get_npc_display_name(key);
-		}
-		if (!attacker_name.empty())
-			event_list_manager::get().add_event(
-				hb::client::tr("notice.combat.death.by_attacker", {{"attacker", attacker_name}}), 10);
-		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.restart_instruction"), 10);
-		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.exit_instruction"), 10);
+		emit_death_notice(caption_key, attacker, attacker_is_npc);
 	}
 
 	/// <summary>Reads every bounded caption identity before the gameplay snapshot is applied.</summary>

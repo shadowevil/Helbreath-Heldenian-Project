@@ -86,11 +86,14 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 		return;
 	}
 
-	// The init-data request carries the config cache hashes only (PacketRequestInitDataHashes): the character is the
-	// one RequestInitPlayer bound to this connection (m_is_init_complete above), so nothing is resent to match. An
-	// empty hash is a cache miss and gets that config sent.
+	// RequestInitPlayer already bound the character to this connection. An empty hash requests the full config set.
 	const auto* exReq = game.packet_or_refuse<hb::net::PacketRequestInitDataHashes>(client_h, data, msg_size);
 	if (!exReq) return;
+	if (!hb::server::config_distribution::accept_localization_language(game, client_h, exReq->localization_language))
+	{
+		game.delete_client(client_h, false, false, false);
+		return;
+	}
 
 	// Send configs FIRST so the client has item/magic/skill definitions
 	// before receiving player data that references them.

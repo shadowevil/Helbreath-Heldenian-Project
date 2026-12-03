@@ -17,6 +17,8 @@
 #include <string>
 #include <set>
 #include "game_geometry.h"
+#include "game/localization_language.h"
+#include <optional>
 #include "appearance.h"
 #include "player_status_data.h"
 #include "string_compat.h"
@@ -391,6 +393,7 @@ public:
 
 	uint32_t m_last_version_warning_time = 0;
 	uint32_t m_last_config_request_time = 0;
+	std::optional<hb::shared::localization_language> m_localization_language;
 	uint32_t m_last_damage_taken_time = 0;
 	uint32_t m_last_hurt_time = 0; // by any cause; m_last_damage_taken_time knows swings and spells only
 	uint32_t m_last_item_use_time = 0; // when the last potion or scroll use was accepted (d-076)

@@ -536,14 +536,28 @@ void send_crusade_result(CGame& game, int to_h, int winner_side)
 	game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
+/// <summary>Sends a gameplay snapshot with a bounded optional localization key in the same frame.</summary>
+template <typename Packet>
+static void send_optional_caption_snapshot(const CClient& client, Packet& packet, std::string_view caption_key)
+{
+	if (!caption_key.empty() && !notice_wire::valid_key(caption_key)) return;
+	packet.caption_key_size = static_cast<std::uint8_t>(caption_key.size());
+	hb::net::PacketWriter writer;
+	writer.AppendBytes(&packet, sizeof(packet));
+	writer.AppendBytes(caption_key.data(), caption_key.size());
+	client.m_socket->send_msg(writer.Data(), writer.size());
+}
+
 void send_crusade_contribution(CGame& game, int to_h, int contribution)
 {
-	if (game.m_client_list[to_h] == nullptr) return;
+	const CClient* client = game.m_client_list[to_h];
+	if (client == nullptr) return;
 	hb::net::PacketNotifyCrusadeContribution pkt{};
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = Notify::CrusadeContribution;
-	pkt.contribution = static_cast<int32_t>(contribution);
-	game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	pkt.contribution = static_cast<std::int32_t>(contribution);
+	const std::string_view caption_key = contribution > 0 ? "crusade.contribution_result.experience_amount" : "";
+	send_optional_caption_snapshot(*client, pkt, caption_key);
 }
 
 void send_killed(CGame& game, int client_h, std::string_view player_name, std::string_view npc_name_key)
@@ -563,7 +577,9 @@ void send_killed(CGame& game, int client_h, std::string_view player_name, std::s
 	{
 		copy_text(pkt.player_name, player_name);
 	}
-	client->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	const bool has_attacker = pkt.npc_name_key_size != 0 || pkt.player_name[0] != '\0';
+	const std::string_view caption_key = has_attacker ? "notice.combat.death.by_attacker" : "";
+	send_optional_caption_snapshot(*client, pkt, caption_key);
 }
 
 using namespace hb::shared::action;

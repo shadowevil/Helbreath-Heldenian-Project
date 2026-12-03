@@ -13,7 +13,7 @@
 
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include <format>
+#include <initializer_list>
 #include <string>
 #include "input.h"
 #include "screen_on_game.h"
@@ -62,12 +62,13 @@ void DialogBox_Soldier::draw_overview(short sX, short sY)
 {
 	if (teleport_manager::get().get_loc_x() != -1)
 	{
-		std::string locationBuf;
-		locationBuf = hb::client::tr("ui.crusade.soldier.teleport_location",
-			{{"map_name", hb::client::map_names::get_display_title(teleport_manager::get().get_map_name())},
-			 {"x", std::format("{}", teleport_manager::get().get_loc_x())},
-			 {"y", std::format("{}", teleport_manager::get().get_loc_y())}});
-		put_crusade_status(sX, sY, 40, locationBuf);
+		const auto map_name = hb::client::map_names::get_display_title(teleport_manager::get().get_map_name());
+		const std::string location_x = std::to_string(teleport_manager::get().get_loc_x());
+		const std::string location_y = std::to_string(teleport_manager::get().get_loc_y());
+		const std::initializer_list<hb::client::localization::value_pair> values{
+			{"map_name", map_name}, {"x", location_x}, {"y", location_y}};
+		put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.soldier.teleport_location", values),
+			hb::client::tr("ui.crusade.soldier.teleport_location.compact", values));
 	}
 	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.soldier.teleport.position_unset"));
 

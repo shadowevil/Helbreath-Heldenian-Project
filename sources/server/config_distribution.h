@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/localization_language.h"
+
 #include <vector>
 
 class CGame;
@@ -25,15 +27,14 @@ std::vector<std::vector<char>> build_item_config_packets(const CGame& game);
 /// <tags>config, recipe, manufacture, config cache</tags>
 std::vector<std::vector<char>> build_recipe_config_packets(const CGame& game);
 
-/// <summary>The localization config packets (the localization table) in send order; the localization cache hash is made from the same bytes.</summary>
-/// <tags>config, localization, server text, config cache</tags>
-std::vector<std::vector<char>> build_localization_config_packets(const CGame& game);
+/// <summary>Binds a supported language at init data and checks the same language on later requests.</summary>
+bool accept_localization_language(CGame& game, int client_h, hb::shared::localization_language language);
 
 /// <summary>Sends the recipe config set; false when the client is gone or the send failed (the client is then disconnected).</summary>
 /// <tags>config, recipe, config cache</tags>
 bool send_client_recipe_configs(CGame& game, int client_h);
 
-/// <summary>Sends the localization config set; false when the client is gone or the send failed (the client is then disconnected).</summary>
+/// <summary>Sends the negotiated localization pack. A connection still negotiating will get its pack during init data.</summary>
 /// <tags>config, localization, config cache</tags>
 bool send_client_localization(CGame& game, int client_h);
 

@@ -2,6 +2,7 @@
 #include "sfml_renderer.h"
 #include "sfml_texture.h"
 #include "log.h"
+#include "util/utf8.h"
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Text.hpp>
@@ -21,6 +22,12 @@
 #include <vector>
 
 namespace hb::shared::text {
+
+/// <summary>Decodes the UTF-8 text used by the game into SFML code points.</summary>
+static sf::String utf8_string(std::string_view text)
+{
+    return sf::String::fromUtf8(text.begin(), text.end());
+}
 
 static ITextRenderer* s_pTextRenderer = nullptr;
 
@@ -137,7 +144,7 @@ TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize, 
         return metrics;
 
     const glyph_style style = style_of(m_font, {0, static_cast<int>(resolve_font_size(fontSize)), 0.0f, weight}, 1.0f);
-    const sf::FloatRect bounds = ink_of(make_text(style, std::string(text)), style);
+    const sf::FloatRect bounds = ink_of(make_text(style, utf8_string(text)), style);
 
     metrics.width = static_cast<int>(bounds.size.x);
     metrics.height = static_cast<int>(bounds.size.y);
@@ -167,7 +174,7 @@ int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize, f
 
     // Up to the ink's right edge from the draw position: the first glyph's bearing is drawn too
     const glyph_style style = style_of(m_font, {0, static_cast<int>(logical_size), 0.0f, weight}, scale);
-    const sf::FloatRect ink = ink_of(make_text(style, std::string(text)), style);
+    const sf::FloatRect ink = ink_of(make_text(style, utf8_string(text)), style);
     const int width = static_cast<int>(std::ceil(((std::max)(ink.position.x, 0.0f) + ink.size.x) / scale));
     widths.emplace(text, width);
     m_drawn_width_count++;
@@ -181,19 +188,16 @@ int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth
     if (!m_fontLoaded)
         return 0;
 
-    unsigned int resolvedSize = resolve_font_size(fontSize);
-    const int len = static_cast<int>(text.size());
-    const glyph_style style = style_of(m_font, {0, static_cast<int>(resolvedSize), 0.0f, weight}, 1.0f);
-    sf::Text sfText = make_text(style, "");
+    const auto size = resolve_font_size(fontSize);
+    const glyph_style style = style_of(m_font, {0, static_cast<int>(size), 0.0f, weight}, 1.0f);
+    sf::Text measured = make_text(style, {});
 
-    for (int i = len; i > 0; i--)
+    // Callers slice the UTF-8 input, so return the byte offset of the last complete code point.
+    for (std::size_t count = text.size(); count > 0; count = hb::shared::utf8::prefix_size(text, count - 1))
     {
-        const std::string substr(text.substr(0, static_cast<std::size_t>(i)));
-        sfText.setString(substr);
-        const sf::FloatRect bounds = ink_of(sfText, style);
-
-        if (bounds.size.x <= static_cast<float>(maxWidth))
-            return i;
+        measured.setString(utf8_string(text.substr(0, count)));
+        if (ink_of(measured, style).size.x <= static_cast<float>(maxWidth))
+            return static_cast<int>(count);
     }
 
     return 0;
@@ -224,7 +228,7 @@ void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, std::strin
         return;
 
     const glyph_style style = style_of(m_font, {0, static_cast<int>(resolve_font_size(fontSize)), 0.0f, weight}, drawn_scale());
-    draw_styled(*target, style, std::string(text), static_cast<float>(x), static_cast<float>(y), output_shift(dx, dy),
+    draw_styled(*target, style, utf8_string(text), static_cast<float>(x), static_cast<float>(y), output_shift(dx, dy),
                 sf::Color(color.r, color.g, color.b), hb::shared::render::BlendMode::Alpha);
 }
 
@@ -907,7 +911,7 @@ ink_box SFMLTextRenderer::measure_run(std::string_view text, const text_run& run
     if (!font)
         return {};
     const glyph_style style = style_of(*font, run, 1.0f);
-    const sf::FloatRect bounds = run_ink(style, std::string(text));
+    const sf::FloatRect bounds = run_ink(style, utf8_string(text));
     return {bounds.position.x, bounds.position.y, bounds.position.x + bounds.size.x, bounds.position.y + bounds.size.y};
 }
 
@@ -919,7 +923,7 @@ ink_box SFMLTextRenderer::measure_drawn_run(std::string_view text, const text_ru
         return {};
     const float scale = drawn_scale();
     const glyph_style style = style_of(*font, run, scale);
-    const sf::FloatRect bounds = run_ink(style, std::string(text));
+    const sf::FloatRect bounds = run_ink(style, utf8_string(text));
     return {bounds.position.x / scale, bounds.position.y / scale, (bounds.position.x + bounds.size.x) / scale,
             (bounds.position.y + bounds.size.y) / scale};
 }
@@ -991,7 +995,7 @@ ink_box SFMLTextRenderer::measure_solid_run(std::string_view text, const text_ru
     ink_box box = measure_drawn_run(text, run);
     if (style.smooth)
         return box;   // no hinting, no faint columns to skip
-    const solid_inset inset = solid_inset_of(make_text(style, std::string(text)), style);
+    const solid_inset inset = solid_inset_of(make_text(style, utf8_string(text)), style);
     box.left += static_cast<float>(inset.left) / scale;
     box.right -= static_cast<float>(inset.right) / scale;
     return box;
@@ -1042,7 +1046,7 @@ void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, std::string_vi
 
     // A copy's offset is added after the snap in whole output pixels: snapping x + 1 on its own moved it 1 or 2 output
     // px from the text line by line at a non-integer UI scale (HH-0162)
-    draw_styled(*target, style_of(*font, run, drawn_scale()), std::string(text), x, y,
+    draw_styled(*target, style_of(*font, run, drawn_scale()), utf8_string(text), x, y,
                 output_shift(dx, dy, run.pixel_offsets), sf::Color(color.r, color.g, color.b, color.a), blend);
 }
 
@@ -1068,11 +1072,6 @@ bool rasterize_coverage(sf::Text& sf_text, int pad, sf::Image& image)
     canvas.display();
     image = canvas.getTexture().copyToImage();
     return true;
-}
-
-sf::String utf8_string(std::string_view text)
-{
-    return sf::String::fromUtf8(text.data(), text.data() + text.size());
 }
 
 /// <summary>An image's alpha as a row-major plane of coverage, 0..1.</summary>
@@ -1608,11 +1607,12 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
 
     // Placement uses the logical-size metrics, so aligned text lands exactly where it did at 800x600
     const text_run run{0, static_cast<int>(resolve_font_size(fontSize)), 0.0f, weight};
+    const sf::String decoded = utf8_string(text);
     const glyph_style layout = style_of(m_font, run, 1.0f);
-    sf::FloatRect bounds = ink_of(make_text(layout, std::string(text)), layout);
+    sf::FloatRect bounds = ink_of(make_text(layout, decoded), layout);
     const float scale = drawn_scale();
     const glyph_style style = scale == 1.0f ? layout : style_of(m_font, run, scale);
-    const sf::FloatRect drawn = scale == 1.0f ? bounds : ink_of(make_text(style, std::string(text)), style);
+    const sf::FloatRect drawn = scale == 1.0f ? bounds : ink_of(make_text(style, decoded), style);
     // A weight's drawn width is not its 1:1 one scaled: the semi-bold's copy is a whole output pixel at any scale
     if (weight != font_weight::regular)
         bounds.size.x = drawn.size.x / scale;
@@ -1643,10 +1643,10 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
     {
         draw_x += bounds.position.x - drawn.position.x / scale;
         if (solid_edge && hAlign == Align::Left)
-            draw_x -= static_cast<float>(solid_inset_of(make_text(style, std::string(text)), style).left) / scale;
+            draw_x -= static_cast<float>(solid_inset_of(make_text(style, decoded), style).left) / scale;
     }
 
-    draw_styled(*target, style, std::string(text), draw_x, pixelY, output_shift(dx, dy),
+    draw_styled(*target, style, decoded, draw_x, pixelY, output_shift(dx, dy),
                 sf::Color(color.r, color.g, color.b), hb::shared::render::BlendMode::Alpha);
 }
 

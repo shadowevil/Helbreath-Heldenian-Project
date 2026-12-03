@@ -48,8 +48,12 @@
 #endif // _WIN32
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cwchar>
+#include <limits>
+#include <string>
+#include <string_view>
 #include <vector>
 
 // Platform-neutral native type aliases.
@@ -352,13 +356,38 @@ inline bool get_client_size(handle hwnd, int& width, int& height)
 	return false;
 }
 
-inline void show_error_dialog(handle hwnd, const char* title, const char* message)
+/// <summary>Displays a UTF-8 error message with an optional owner window.</summary>
+inline void show_error_dialog(handle hwnd, std::string_view title, std::string_view message)
 {
 #ifdef _WIN32
-	MessageBoxA(hwnd, message, title, MB_ICONEXCLAMATION | MB_OK);
+	const auto to_wide = [](std::string_view text) -> std::wstring
+	{
+		if (text.empty() || text.size() > static_cast<std::size_t>((std::numeric_limits<int>::max)()))
+		{
+			return {};
+		}
+
+		const int byte_count = static_cast<int>(text.size());
+		const int wide_count = MultiByteToWideChar(CP_UTF8, 0, text.data(), byte_count, nullptr, 0);
+		if (wide_count == 0)
+		{
+			return {};
+		}
+
+		std::wstring wide(static_cast<std::size_t>(wide_count), L'\0');
+		MultiByteToWideChar(CP_UTF8, 0, text.data(), byte_count, wide.data(), wide_count);
+		return wide;
+	};
+
+	const std::wstring wide_title = to_wide(title);
+	const std::wstring wide_message = to_wide(message);
+	MessageBoxW(hwnd, wide_message.c_str(), wide_title.c_str(), MB_ICONEXCLAMATION | MB_OK);
 #else
 	(void)hwnd;
-	std::fprintf(stderr, "%s: %s\n", title, message);
+	std::fwrite(title.data(), 1, title.size(), stderr);
+	std::fputs(": ", stderr);
+	std::fwrite(message.data(), 1, message.size(), stderr);
+	std::fputc('\n', stderr);
 #endif
 }
 

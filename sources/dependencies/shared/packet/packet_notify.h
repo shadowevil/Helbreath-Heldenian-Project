@@ -499,13 +499,14 @@ namespace net {
 	static_assert(sizeof(PacketNotifyPKpenalty) == 40);
 
 	/// <summary>Death notification with an opaque player name or an NPC localization key.</summary>
-	/// <remarks>A nonzero NPC key length selects the key. Empty player and key fields mean no attacker name.</remarks>
+	/// <remarks>A nonzero NPC key length selects the key. Only a named attacker has an appended caption key.</remarks>
 	struct HB_PACKED PacketNotifyKilled
 	{
 		PacketHeader header;
 		char player_name[hb::shared::limits::CharNameLen];
 		std::uint8_t npc_name_key_size;
 		char npc_name_key[notice_wire::max_key_size];
+		std::uint8_t caption_key_size;
 	};
 
 	struct HB_PACKED PacketNotifyForceDisconn {
@@ -813,10 +814,11 @@ namespace net {
 
 	/// <summary>CrusadeContribution: the personal contribution result screen.</summary>
 	/// <tags>crusade, contribution</tags>
-	/// <remarks>0 means the crusade played in has finished, with no reward.</remarks>
+	/// <remarks>Zero means the crusade played in has finished, with no reward. Only a positive contribution has an appended caption key.</remarks>
 	struct HB_PACKED PacketNotifyCrusadeContribution {
 		PacketHeader header;
 		int32_t contribution;
+		std::uint8_t caption_key_size;
 	};
 
 	/// <summary>grand_magic_result: the meteor or grand-magic report; structure_hp holds the first four strike points.</summary>
@@ -895,7 +897,7 @@ namespace net {
 	static_assert(sizeof(PacketNotifyGiveRefused) == 50, "PacketNotifyGiveRefused wire size changed");
 	static_assert(sizeof(PacketNotifyItemSlot) == 8, "PacketNotifyItemSlot wire size changed");
 	static_assert(sizeof(PacketNotifyItemAttributes) == 19, "PacketNotifyItemAttributes wire size changed");
-	static_assert(sizeof(PacketNotifyKilled) == 114, "PacketNotifyKilled wire size changed");
+	static_assert(sizeof(PacketNotifyKilled) == 115, "PacketNotifyKilled wire size changed");
 	static_assert(sizeof(PacketNotifyEventFishMode) == 11, "PacketNotifyEventFishMode wire size changed");
 	static_assert(sizeof(PacketNotifyGizonItemChange) == 21, "PacketNotifyGizonItemChange wire size changed");
 	static_assert(sizeof(PacketNotifyStatSnapshot) == 41, "PacketNotifyStatSnapshot wire size changed");
@@ -906,7 +908,7 @@ namespace net {
 	static_assert(sizeof(PacketNotifyPartyMembers) == 7, "PacketNotifyPartyMembers wire size changed");
 	static_assert(sizeof(PacketNotifyCrusadeState) == 8, "PacketNotifyCrusadeState wire size changed");
 	static_assert(sizeof(PacketNotifyCrusadeResult) == 7, "PacketNotifyCrusadeResult wire size changed");
-	static_assert(sizeof(PacketNotifyCrusadeContribution) == 10, "PacketNotifyCrusadeContribution wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeContribution) == 11, "PacketNotifyCrusadeContribution wire size changed");
 	static_assert(sizeof(PacketNotifyGrandMagicReport) == 34, "PacketNotifyGrandMagicReport wire size changed");
 	static_assert(sizeof(PacketNotifyCrusadeMapPage) == 21, "PacketNotifyCrusadeMapPage wire size changed");
 	static_assert(sizeof(PacketNotifyEnergySphereGoal) == 37, "PacketNotifyEnergySphereGoal wire size changed");

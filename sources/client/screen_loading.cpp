@@ -121,7 +121,7 @@ void Screen_Loading::on_initialize()
 	}
 	catch (const std::system_error& ex)
 	{
-		fail("worker start", hb::client::tr("ui.loading.error.worker_start", {{"detail", ex.what()}}));
+		fail("worker start", hb::client::tr("ui.loading.error.worker_start"), ex.what());
 	}
 }
 
@@ -168,7 +168,7 @@ void Screen_Loading::on_update()
 		// The worker stopped at the job that threw: the first one not completed
 		const std::size_t failed_step = m_worker->completed();
 		fail(failed_step < steps().size() ? steps()[failed_step].name : "worker",
-			hb::client::tr("ui.loading.error.game_art", {{"detail", *error}}));
+			hb::client::tr("ui.loading.error.game_art"), *error);
 		return;
 	}
 
@@ -198,7 +198,7 @@ void Screen_Loading::on_update()
 	}
 	catch (const std::exception& ex)
 	{
-		fail(table[m_step].name, hb::client::tr("ui.loading.error.game_art", {{"detail", ex.what()}}));
+		fail(table[m_step].name, hb::client::tr("ui.loading.error.game_art"), ex.what());
 		return;
 	}
 	m_apply_ms.push_back(hb::client::ms_since(update_start));
@@ -207,9 +207,9 @@ void Screen_Loading::on_update()
 		finish();
 }
 
-void Screen_Loading::fail(std::string_view step, const std::string& message)
+void Screen_Loading::fail(std::string_view step, const std::string& message, std::string_view detail)
 {
-	hb::logger::error("Loading step {} failed: {}", step, message);
+	hb::logger::error("Loading step {} failed: {}", step, detail);
 	m_state = load_state::failed;
 	stop_loading();
 	hb::shared::render::Window::show_error(hb::client::tr("ui.loading.error.title").c_str(), message.c_str());
@@ -299,8 +299,8 @@ bool Screen_Loading::apply_interface(clock::time_point)
 	clock::time_point started = clock::now();
 	if (!m_game->load_ui_kits())
 	{
-		fail("interface", hb::client::tr("ui.loading.error.interface",
-			{{"files", "general/config/panel_kit.json, user_interface.json"}}));
+		fail("interface", hb::client::tr("ui.loading.error.interface"),
+			"general/config/panel_kit.json, user_interface.json");
 		return false;
 	}
 	const double kits_ms = hb::client::ms_since(started);
@@ -331,8 +331,8 @@ bool Screen_Loading::apply_world(clock::time_point)
 	// Ground tiles, rooms and objects from world.hba (tiles.json, rooms.json, objects.json); without them no map draws
 	if (!m_world_parsed)
 	{
-		fail("world", hb::client::tr("ui.loading.error.world_art",
-			{{"files", "general/config/tiles.json, rooms.json, objects.json"}}));
+		fail("world", hb::client::tr("ui.loading.error.world_art"),
+			"general/config/tiles.json, rooms.json, objects.json");
 		return false;
 	}
 	hb::client::world_art::get().install(*m_game, m_world);

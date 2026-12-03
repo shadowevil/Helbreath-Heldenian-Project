@@ -17,8 +17,23 @@
 #include "benchmark.h"
 #include "server_address_flags.h"
 
-// --------------------------------------------------------------
-// Platform-independent core
+namespace hb::client
+{
+
+/// <summary>Shows a startup error even when the main catalog in general.hba is unavailable.</summary>
+static void show_asset_archive_error()
+{
+	constexpr std::string_view bootstrap_jsonl = R"jsonl({"key": "ui.bootstrap.error.title", "enUS": "ERROR"}
+{"key": "ui.bootstrap.error.asset_archives", "enUS": "The client data could not be loaded. Reinstall or repair the game and try again."}
+)jsonl";
+	localization bootstrap;
+	bootstrap.load(bootstrap_jsonl);
+	hb::shared::render::Window::show_error(bootstrap.text("ui.bootstrap.error.title").c_str(),
+		bootstrap.text("ui.bootstrap.error.asset_archives").c_str());
+}
+
+}
+
 /// <summary>Runs the client from startup to shutdown; cmd_line holds every argument after the program name, space-separated (WinMain's lpCmdLine form).</summary>
 int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resource_id, [[maybe_unused]] std::string_view cmd_line)
 {
@@ -46,8 +61,7 @@ int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	catch (const std::exception& error)
 	{
 		hb::logger::error("asset archives not opened: {}", error.what());
-		const auto text = hb::client::tr("ui.loading.error.asset_archives", {{"detail", error.what()}});
-		Window::show_error(hb::client::tr("ui.loading.error.title").c_str(), text.c_str());
+		hb::client::show_asset_archive_error();
 		return 1;
 	}
 

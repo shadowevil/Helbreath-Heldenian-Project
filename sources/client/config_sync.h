@@ -3,6 +3,7 @@
 #pragma once
 
 #include "local_cache_manager.h"
+#include "game/localization_language.h"
 #include "packet/packet_notify.h"
 
 #include <array>
@@ -40,6 +41,7 @@ namespace hb::client
 
 		std::array<set_progress, static_cast<std::size_t>(ConfigCacheType::COUNT)> sets{};
 		uint32_t last_wait_check_ms = 0;
+		hb::shared::localization_language localization_language = hb::shared::localization_language::english;
 
 		set_progress& of(ConfigCacheType type) { return sets[static_cast<std::size_t>(type)]; }
 	};
@@ -121,7 +123,7 @@ namespace hb::client
 
 	/// <summary>Starts the wait for the configs of a login: nothing has arrived yet and the clock runs from now, so a lost cache status reply times out too.</summary>
 	/// <tags>config, login, timeout</tags>
-	void begin_config_wait(CGame* game);
+	void begin_config_wait(CGame* game, hb::shared::localization_language language);
 
 	/// <summary>Reads the balance-config packet into the formula engine, caches it locally, and returns whether it could be read.</summary>
 	/// <tags>balance config, formula engine, cache, protocol</tags>

@@ -214,7 +214,7 @@ void teleport_manager::handle_charged_teleport(char* data, uint32_t msg_size)
 		event_list_manager::get().add_event(hb::client::tr("notice.teleport.insufficient_gold"), 10);
 		break;
 	default:
-		event_list_manager::get().add_event(hb::client::tr("notice.teleport.unavailable_placeholder"), 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.unavailable"), 10);
 	}
 }
 

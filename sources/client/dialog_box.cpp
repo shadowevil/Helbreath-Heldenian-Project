@@ -437,16 +437,14 @@ void IDialogBox::draw_crusade_frame(int title_frame, int x, int y, bool transpar
 	clip_frame(x, y, crusade_size);
 }
 
-void IDialogBox::put_crusade_status(int x, int y, int text_y, std::string_view text)
+void IDialogBox::put_crusade_status(int x, int y, int text_y, std::string_view text, std::string_view compact_text)
 {
 	const GameRectangle content = m_expected_clip;
 	clip_content(x, y, kit_layout::crusade_status);
 	const hb::shared::text::TextStyle style = hb::shared::text::TextStyle::from_color(GameColors::UIBlack);
 	const auto [left, right] = visible_span(x, x + m_size_x);
-	constexpr std::string_view lead_end = ": ";
-	if (const std::size_t lead = text.find(lead_end);
-		lead != std::string_view::npos && text_width(text, style) > right - left)
-		text.remove_prefix(lead + lead_end.size());
+	if (!compact_text.empty() && text_width(text, style) > right - left)
+		text = compact_text;
 	draw_aligned(x, x + m_size_x, y + text_y, text, style);
 	set_framework_clip(content);
 }

@@ -11,9 +11,8 @@
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include "teleport_manager.h"
+#include "util/utf8.h"
 #include <algorithm>
-#include <cstdio>
-#include <format>
 #include <utility>
 
 using namespace hb::shared::net;
@@ -138,7 +137,7 @@ void hb::client::receive_chat_line(CGame* game, int object_id, char msg_type, st
 
 	// The history shows at most this much of the text
 	constexpr std::size_t max_history_length = 99;
-	std::string temp(chat_line.substr(0, max_history_length));
+	const auto history_text = chat_line.substr(0, hb::shared::utf8::prefix_size(chat_line, max_history_length));
 
 	if (!ChatManager::get().is_whisper_enabled())
 	{
@@ -152,50 +151,25 @@ void hb::client::receive_chat_line(CGame* game, int object_id, char msg_type, st
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_record(hb::client::journal_channel::chat_message, "chat_line", [&](hb::client::journal_fields& fields)
 	{
-		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", temp);
+		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", history_text);
 	});
 #endif
-	std::string message = tr("chat.history.line", {{"name", name}, {"text", temp}});
+	const std::string message = tr("chat.history.line", {{"name", name}, {"text", history_text}});
 	game->m_Renderer->begin_text_batch();
-	bool is_done = false;
-	short check_byte = 0;
-	while (is_done == false)
+	constexpr int history_width = 305;
+	std::string_view remaining = message;
+	bool continuation = false;
+	do
 	{
-		int msgLen = static_cast<int>(message.size());
-		const int location = game->m_Renderer->get_text_length(message, 305);
-
-		if (location >= msgLen)
-		{
-			ChatManager::get().add_message(message, msg_type);
-			is_done = true;
-		}
-		else if (location > 0)
-		{
-			// An odd count of double-byte bytes means the cut falls inside a character: take one byte more
-			for (int i = 0; i < location; i++) if (message[i] < 0) check_byte++;
-
-			if ((check_byte % 2) == 0)
-			{
-				temp = message.substr(0, location);
-				ChatManager::get().add_message(temp, msg_type);
-				temp = message.substr(location, max_history_length);
-				message = std::format(" {}", temp);
-			}
-			else
-			{
-				temp = message.substr(0, location + 1);
-				ChatManager::get().add_message(temp, msg_type);
-				temp = message.substr(location + 1, max_history_length);
-				message = std::format(" {}", temp);
-			}
-		}
-		else
-		{
-			// Edge case: even a single char doesn't fit, add anyway to avoid infinite loop
-			ChatManager::get().add_message(message, msg_type);
-			is_done = true;
-		}
+		const std::string line = continuation ? " " + std::string(remaining) : std::string(remaining);
+		const std::size_t indent = continuation ? 1 : 0;
+		const int fitted = game->m_Renderer->get_text_length(line, history_width);
+		const std::size_t count = fitted > static_cast<int>(indent) ? static_cast<std::size_t>(fitted) - indent : remaining.size();
+		ChatManager::get().add_message(std::string_view(line).substr(0, indent + count), msg_type);
+		remaining.remove_prefix(count);
+		continuation = true;
 	}
+	while (!remaining.empty());
 
 	game->m_Renderer->end_text_batch();
 

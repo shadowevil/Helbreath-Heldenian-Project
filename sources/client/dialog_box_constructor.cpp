@@ -14,7 +14,7 @@
 
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include <format>
+#include <initializer_list>
 #include <string>
 #include "input.h"
 #include "screen_on_game.h"
@@ -65,12 +65,13 @@ void DialogBox_Constructor::draw_main(short sX, short sY)
 {
 	if (player().m_construct_loc_x != -1)
 	{
-		std::string locationBuf;
-		locationBuf = hb::client::tr("ui.crusade.constructor.construction_location",
-			{{"map_name", hb::client::map_names::get_display_title(m_game->m_construct_map_name)},
-			 {"x", std::format("{}", player().m_construct_loc_x)},
-			 {"y", std::format("{}", player().m_construct_loc_y)}});
-		put_crusade_status(sX, sY, 40, locationBuf);
+		const auto map_name = hb::client::map_names::get_display_title(m_game->m_construct_map_name);
+		const std::string location_x = std::to_string(player().m_construct_loc_x);
+		const std::string location_y = std::to_string(player().m_construct_loc_y);
+		const std::initializer_list<hb::client::localization::value_pair> values{
+			{"map_name", map_name}, {"x", location_x}, {"y", location_y}};
+		put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.construction_location", values),
+			hb::client::tr("ui.crusade.constructor.construction_location.compact", values));
 	}
 	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.building.unavailable"));
 
@@ -278,15 +279,15 @@ namespace hb::client
 {
 	void cannot_construct(CGame* game, int code)
 	{
-		std::string G_cTxt;
 		switch (code) {
 		case 1: //
 			hb::client::set_top_msg(game, game->m_game_msg_list[18].c_str(), 5);
 			break;
 
 		case 2: //
-			G_cTxt = std::format("{} XY({}, {})", game->m_game_msg_list[19], game->m_player->m_construct_loc_x, game->m_player->m_construct_loc_y);
-			hb::client::set_top_msg(game, G_cTxt.c_str(), 5);
+			hb::client::set_top_msg(game, hb::client::tr("crusade.build.move_near_mark",
+				{{"x", std::to_string(game->m_player->m_construct_loc_x)},
+				 {"y", std::to_string(game->m_player->m_construct_loc_y)}}).c_str(), 5);
 			break;
 
 		case 3: //

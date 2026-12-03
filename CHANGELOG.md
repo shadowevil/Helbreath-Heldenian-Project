@@ -868,3 +868,4 @@ Updated protocol 18 with keyed combat rewards and Crusade sphere messages, and p
 Localized upgrade outcomes, quest details, and nameplates, kept recipe results tied to item IDs, and removed unused legacy English declarations.
 Localized the remaining tooltips, Heldenian HUD, stat and war notices, and restored cached NPC names in warehouse receipts.
 Closed HH-0601 after completing the conversion review and verifying the final developer deployment.
+Closed the final localization audit gaps in combat, Crusade reports, menus, UI art and startup errors, and fixed UTF-8 handling for player text. Added English language selection and protocol 19 negotiation for the server localization cache, with live checks for cache recovery and replay.

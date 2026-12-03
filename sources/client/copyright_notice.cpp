@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 
+// Keep the attribution fixed per the project owner.
 // UTF-8 as explicit byte escapes, so the source compiles the same under MSVC and GCC whatever the source
 // encoding or compiler flags: \xC2\xA9 is U+00A9, the copyright sign
 constexpr std::string_view lines[] = {
@@ -86,6 +87,7 @@ void copyright_notice::draw(hb::shared::render::IRenderer& renderer, bool show_c
 
 void draw_version(CGame* game)
 {
+	// Keep the client version stamp fixed per the project owner.
 	const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
 	const hb::shared::render::screen_extent extent = game->m_Renderer->get_screen_extent();
 	const int x = static_cast<int>(extent.x) + 12;

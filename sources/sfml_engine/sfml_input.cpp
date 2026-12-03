@@ -269,12 +269,13 @@ void SFMLInput::set_window_active(bool active)
 
 std::string SFMLInput::get_clipboard_text() const
 {
-    return sf::Clipboard::getString().toAnsiString();
+    const auto text = sf::Clipboard::getString().toUtf8();
+    return std::string(text.begin(), text.end());
 }
 
 void SFMLInput::set_clipboard_text(const std::string& text)
 {
-    sf::Clipboard::setString(sf::String(text));
+    sf::Clipboard::setString(sf::String::fromUtf8(text.begin(), text.end()));
 }
 
 // ============== Typed Character Buffer ==============

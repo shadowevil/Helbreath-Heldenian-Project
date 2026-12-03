@@ -12,7 +12,10 @@
 #include "db/world_content.h"
 #include "sha256.h"
 #include "log.h"
+#include "refusal_log.h"
+#include "server_log_channels.h"
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -266,8 +269,12 @@ std::vector<std::vector<char>> build_recipe_config_packets(const CGame& game)
 	return packets;
 }
 
-std::vector<std::vector<char>> build_localization_config_packets(const CGame& game)
+/// <summary>Builds the requested localization pack in send and cache hash order.</summary>
+static std::vector<std::vector<char>> build_localization_config_packets(const CGame& game,
+	hb::shared::localization_language language)
 {
+	if (language != hb::shared::localization_language::english) return {};
+
 	constexpr std::size_t header_size = sizeof(hb::net::PacketLocalizationConfigHeader);
 	constexpr std::size_t entry_header_size = sizeof(hb::net::PacketLocalizationEntryHeader);
 	constexpr std::size_t page_capacity = hb::shared::limits::ConfigPageSize - header_size;
@@ -292,6 +299,7 @@ std::vector<std::vector<char>> build_localization_config_packets(const CGame& ga
 		header.header.msg_type = MsgType::Confirm;
 		header.entry_count = count;
 		header.total_entries = static_cast<uint16_t>(sendable.size());
+		header.localization_language = language;
 		header.packet_index = static_cast<uint16_t>(packets.size());
 		std::memcpy(page.data(), &header, header_size);
 		packets.push_back(std::move(page));
@@ -372,9 +380,32 @@ bool send_client_recipe_configs(CGame& game, int client_h)
 	return send_config_packets(game, client_h, build_recipe_config_packets(game), "recipe");
 }
 
+bool accept_localization_language(CGame& game, int client_h, hb::shared::localization_language language)
+{
+	auto& selected = game.m_client_list[client_h]->m_localization_language;
+	const bool supported = hb::shared::is_supported_localization_language(language);
+	if (supported && (!selected || *selected == language))
+	{
+		selected = language;
+		return true;
+	}
+
+	static hb::server::refusal_log_limiter refusal_log;
+	const auto logged = refusal_log.note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+		hb::logger::warn<hb::log_channel::security>("{} further localization request refusal(s) not logged", logged.suppressed);
+	if (logged.log)
+		hb::logger::warn<hb::log_channel::security>("Localization request refused for client {}: {} language ID {}",
+			client_h, supported ? "unnegotiated" : "unsupported", static_cast<unsigned>(language));
+	return false;
+}
+
 bool send_client_localization(CGame& game, int client_h)
 {
-	return send_config_packets(game, client_h, build_localization_config_packets(game), "localization");
+	const auto* client = game.m_client_list[client_h];
+	if (client == nullptr) return false;
+	if (!client->m_localization_language) return true;
+	return send_config_packets(game, client_h, build_localization_config_packets(game, *client->m_localization_language), "localization");
 }
 
 void compute_config_hashes(CGame& game)
@@ -389,7 +420,7 @@ void compute_config_hashes(CGame& game)
 	compute_color_palette_hash(game);
 	compute_attribute_types_hash(game);
 	game.m_config_hash[7] = hash_config_packets(build_recipe_config_packets(game));
-	game.m_config_hash[8] = hash_config_packets(build_localization_config_packets(game));
+	game.m_config_hash[8] = hash_config_packets(build_localization_config_packets(game, hb::shared::localization_language::english));
 
 	hb::logger::log("Config hashes computed:");
 	hb::logger::log("- Items: {}", game.m_config_hash[0]);

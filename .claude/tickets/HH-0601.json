@@ -1,7 +1,7 @@
 {
   "id": "HH-0601",
   "summary": "Localization: all player-facing text by dotted key, database table and client JSONL (d-139)",
-  "status": "done",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T07:57:16Z",
+  "updated": "2026-12-03T12:50:14Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -396,6 +396,56 @@
       "author": "pm",
       "at": "2026-12-03T07:57:14Z",
       "body": "Final independent review, localization gate, full Windows Debug All build and clean world-entry smoke passed. The deployed protocol-18 client and server match the reviewed artifacts and both listeners are live. Verified 325 general archive entries, 1,430 client keys, 1,115 server enUS entries, and canonical runtime parity for 6,864 world rows across 43 tables. Clean executables were checked for the temporary fixture markers."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:13:44Z",
+      "body": "Owner decision (2026-12-03). Keep copyright_notice.cpp hard-coded, including the version line. G4 S6 is resolved by retaining the existing notice. Add a language dropdown with English only and have the client request server language ID 0 through a shared client/server language enum (G5)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:15:16Z",
+      "body": "Copyright and version ruling clarified 2026-12-03. Keep both display strings hard-coded and place a source comment beside each explaining the owner decision."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:17:02Z",
+      "body": "Installer-only work moved to open follow-up HH-0635 at the owner's direction. G4 S24 and S36 are resolved by deferral. The installer files are outside this localization deployment."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:24:58Z",
+      "body": "First scratch full Debug build found a Windows max macro collision in the Unicode popup helper. The prior developer server remains online while the portability fix is applied."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:29:56Z",
+      "body": "Full Debug All build passed after the macro fix. Both executables and all six asset archives deployed into the isolated candidate. Independent reviews are in progress. Existing developer world matches the original seed across 43 tables and 6864 rows (measured), so the two new caption rows can be rolled out without discarding data edits."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:32:24Z",
+      "body": "Independent review found an ordering gap when a cached language pack fails replay and needs replacement, plus a Unicode floating-caption rendering gap and two unchecked inventory labels. Editors are correcting all three before live validation. Full Debug All already passed for the initial candidate."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:37:24Z",
+      "body": "Final rebuild and both independent re-reviews passed. Started gated live checks against the isolated deployment."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:41:57Z",
+      "body": "Private live checks verified the one-option English dropdown, persisted ID 0, 1117 localization rows delivered cold, recovery after corrupting a private payload while retaining its header hash, byte-identical repair, and warm replay. Also saw the real +41 EXP Crusade result, the gated damaged-buildings report, both inventory hover labels, and selected and unselected character card labels."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:47:08Z",
+      "body": "Live Middleland NPC attack reached HP 0 and displayed the cached Ettin headline immediately before both local control lines. Completed scoped deployment of the reviewed protocol-19 artifacts, with the prior developer world preserved."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T12:50:04Z",
+      "body": "Final live verification passed on the reviewed Debug protocol 19 builds. Verified English ID 0, cold delivery/repair/warm replay for 1117 server entries, selected and unselected character cards, both inventory captions, positive Crusade reward and the damaged report, accented chat display, named NPC death and control lines, quit text, and login into the deployed developer server. Verified deployed checksums, both listeners, and 6866 canonical rows across 43 world tables. Static review covers startup failure variants and unexercised branches. Installer stays deferred to HH-0635. Copyright and version stay fixed per the annotated ruling."
     }
   ],
   "goals": [
@@ -1446,6 +1496,377 @@
           "status": "done",
           "started": "2026-12-02T19:03:07Z",
           "done": "2026-12-02T19:08:40Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Final per-file localization audit fixes",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "screen_quit.cpp - Localize farewell and support text",
+          "status": "done",
+          "started": "2026-12-03T12:10:34Z",
+          "done": "2026-12-03T12:50:04Z"
+        },
+        {
+          "id": "S2",
+          "title": "network_messages_crusade.cpp - Localize reward and report formatting",
+          "status": "done",
+          "started": "2026-12-03T12:10:34Z",
+          "done": "2026-12-03T12:50:04Z"
+        },
+        {
+          "id": "S3",
+          "title": "floating_text_manager.cpp - Localize all damage captions",
+          "status": "done",
+          "started": "2026-12-03T12:10:35Z",
+          "done": "2026-12-03T12:50:04Z"
+        },
+        {
+          "id": "S4",
+          "title": "dialog_box_constructor.cpp - Localize strategic map coordinates",
+          "status": "done",
+          "started": "2026-12-03T12:10:35Z",
+          "done": "2026-12-03T12:50:04Z"
+        },
+        {
+          "id": "S5",
+          "title": "screen_splash.cpp - Localize contributor role descriptions",
+          "status": "done",
+          "started": "2026-12-03T12:10:35Z",
+          "done": "2026-12-03T12:50:05Z"
+        },
+        {
+          "id": "S6",
+          "title": "copyright_notice.cpp - Localize attribution and client version label",
+          "status": "done",
+          "started": "2026-12-03T12:10:35Z",
+          "done": "2026-12-03T12:13:29Z"
+        },
+        {
+          "id": "S7",
+          "title": "loading_worker.cpp - Localize the unknown loading failure",
+          "status": "done",
+          "started": "2026-12-03T12:10:35Z",
+          "done": "2026-12-03T12:50:05Z"
+        },
+        {
+          "id": "S8",
+          "title": "character_card.png - Remove baked captions and draw catalog text",
+          "status": "done",
+          "started": "2026-12-03T12:10:36Z",
+          "done": "2026-12-03T12:50:05Z"
+        },
+        {
+          "id": "S9",
+          "title": "character_card_selected.png - Remove baked captions and draw catalog text",
+          "status": "done",
+          "started": "2026-12-03T12:10:36Z",
+          "done": "2026-12-03T12:50:05Z"
+        },
+        {
+          "id": "S10",
+          "title": "upgrade_hover.png - Replace baked hover caption with catalog text",
+          "status": "done",
+          "started": "2026-12-03T12:10:36Z",
+          "done": "2026-12-03T12:50:05Z"
+        },
+        {
+          "id": "S11",
+          "title": "manufacture_hover.png - Replace baked hover caption with catalog text",
+          "status": "done",
+          "started": "2026-12-03T12:10:36Z",
+          "done": "2026-12-03T12:50:06Z"
+        },
+        {
+          "id": "S12",
+          "title": "network_messages_combat.cpp - Use the server cache for the death sentence",
+          "status": "done",
+          "started": "2026-12-03T12:20:11Z",
+          "done": "2026-12-03T12:50:06Z"
+        },
+        {
+          "id": "S13",
+          "title": "small_caps_label.cpp - Preserve UTF-8 characters when rendering small caps",
+          "status": "done",
+          "started": "2026-12-03T12:10:37Z",
+          "done": "2026-12-03T12:50:06Z"
+        },
+        {
+          "id": "S14",
+          "title": "dialog_box.cpp - Shorten Crusade status independently of punctuation",
+          "status": "done",
+          "started": "2026-12-03T12:10:37Z",
+          "done": "2026-12-03T12:50:06Z"
+        },
+        {
+          "id": "S15",
+          "title": "chat_manager.cpp - Preserve UTF-8 boundaries during truncation and wrapping",
+          "status": "done",
+          "started": "2026-12-03T12:10:37Z",
+          "done": "2026-12-03T12:50:06Z"
+        },
+        {
+          "id": "S16",
+          "title": "sfml_text_renderer.cpp - Fit text at valid UTF-8 boundaries",
+          "status": "done",
+          "started": "2026-12-03T12:10:38Z",
+          "done": "2026-12-03T12:50:07Z"
+        },
+        {
+          "id": "S17",
+          "title": "sfml_input.cpp - Preserve UTF-8 through the clipboard",
+          "status": "done",
+          "started": "2026-12-03T12:10:38Z",
+          "done": "2026-12-03T12:50:07Z"
+        },
+        {
+          "id": "S18",
+          "title": "platform_headers.h - Render Unicode in Windows error dialogs",
+          "status": "done",
+          "started": "2026-12-03T12:10:38Z",
+          "done": "2026-12-03T12:50:07Z"
+        },
+        {
+          "id": "S19",
+          "title": "wmain.cpp - Render intelligible errors when the client catalog cannot load",
+          "status": "done",
+          "started": "2026-12-03T12:10:38Z",
+          "done": "2026-12-03T12:50:07Z"
+        },
+        {
+          "id": "S20",
+          "title": "screen_loading.cpp - Localize displayed loading errors",
+          "status": "done",
+          "started": "2026-12-03T12:10:39Z",
+          "done": "2026-12-03T12:50:08Z"
+        },
+        {
+          "id": "S21",
+          "title": "audio_manager.cpp - Keep raw sound diagnostics in the log",
+          "status": "done",
+          "started": "2026-12-03T12:10:39Z",
+          "done": "2026-12-03T12:50:08Z"
+        },
+        {
+          "id": "S22",
+          "title": "effect_sprites.cpp - Keep raw effect diagnostics in the log",
+          "status": "done",
+          "started": "2026-12-03T12:10:39Z",
+          "done": "2026-12-03T12:50:08Z"
+        },
+        {
+          "id": "S23",
+          "title": "teleport_manager.cpp and client.jsonl - Replace the teleport refusal placeholder",
+          "status": "done",
+          "started": "2026-12-03T12:10:39Z",
+          "done": "2026-12-03T12:50:08Z"
+        },
+        {
+          "id": "S24",
+          "title": "helbreath_setup.iss - Use installer language resources for its custom labels",
+          "status": "done",
+          "started": "2026-12-03T12:10:40Z",
+          "done": "2026-12-03T12:17:02Z"
+        },
+        {
+          "id": "S25",
+          "title": "check_localization.py - Close scanner gaps exposed by the audit",
+          "status": "done",
+          "started": "2026-12-03T12:20:11Z",
+          "done": "2026-12-03T12:50:08Z"
+        },
+        {
+          "id": "S26",
+          "title": "Compile and deploy the complete Debug developer pair",
+          "status": "done",
+          "started": "2026-12-03T12:22:41Z",
+          "done": "2026-12-03T12:50:09Z"
+        },
+        {
+          "id": "S27",
+          "title": "Independent review of every audit batch",
+          "status": "done",
+          "started": "2026-12-03T12:29:55Z",
+          "done": "2026-12-03T12:37:23Z"
+        },
+        {
+          "id": "S28",
+          "title": "Run the definition-gated live client and server checks",
+          "status": "done",
+          "started": "2026-12-03T12:37:23Z",
+          "done": "2026-12-03T12:50:09Z"
+        },
+        {
+          "id": "S29",
+          "title": "dialog_box.h - Accept a separate compact Crusade status",
+          "status": "done",
+          "started": "2026-12-03T12:20:11Z",
+          "done": "2026-12-03T12:50:09Z"
+        },
+        {
+          "id": "S30",
+          "title": "dialog_box_soldier.cpp - Supply the compact Crusade status template",
+          "status": "done",
+          "started": "2026-12-03T12:20:11Z",
+          "done": "2026-12-03T12:50:09Z"
+        },
+        {
+          "id": "S31",
+          "title": "screen_select_character.cpp - Draw localized character-card captions",
+          "status": "done",
+          "started": "2026-12-03T12:20:12Z",
+          "done": "2026-12-03T12:50:10Z"
+        },
+        {
+          "id": "S32",
+          "title": "dialog_box_inventory.cpp - Draw localized Upgrade and Manufacture hover text",
+          "status": "done",
+          "started": "2026-12-03T12:20:12Z",
+          "done": "2026-12-03T12:50:10Z"
+        },
+        {
+          "id": "S33",
+          "title": "user_interface/manifest.json - Record regenerated localized UI artwork",
+          "status": "done",
+          "started": "2026-12-03T12:20:12Z",
+          "done": "2026-12-03T12:50:10Z"
+        },
+        {
+          "id": "S34",
+          "title": "text_lib.cpp and utf8.h - Keep shared wrapping on UTF-8 boundaries",
+          "status": "done",
+          "started": "2026-12-03T12:20:13Z",
+          "done": "2026-12-03T12:50:10Z"
+        },
+        {
+          "id": "S35",
+          "title": "renderer_factory.cpp - Route early popups through the platform Unicode path",
+          "status": "done",
+          "started": "2026-12-03T12:17:03Z",
+          "done": "2026-12-03T12:50:11Z"
+        },
+        {
+          "id": "S36",
+          "title": "make_installer.py - Generate installer labels using language resources",
+          "status": "done",
+          "started": "2026-12-03T12:17:03Z",
+          "done": "2026-12-03T12:17:03Z"
+        },
+        {
+          "id": "S37",
+          "title": "notify_sender.cpp and packet_notify.h - Send bounded cached caption keys for death and positive Crusade contribution",
+          "status": "done",
+          "started": "2026-12-03T12:21:50Z",
+          "done": "2026-12-03T12:50:11Z"
+        },
+        {
+          "id": "S38",
+          "title": "localization.data.sql and generated world seed - Add cached reward and death captions",
+          "status": "done",
+          "started": "2026-12-03T12:21:50Z",
+          "done": "2026-12-03T12:50:11Z"
+        },
+        {
+          "id": "S39",
+          "title": "text_input.cpp - Preserve UTF-8 when accepting bounded clipboard input",
+          "status": "done",
+          "started": "2026-12-03T12:21:50Z",
+          "done": "2026-12-03T12:50:11Z"
+        },
+        {
+          "id": "S40",
+          "title": "general/manifest.json - Record the revised client catalog bytes",
+          "status": "done",
+          "started": "2026-12-03T12:21:51Z",
+          "done": "2026-12-03T12:50:12Z"
+        },
+        {
+          "id": "S41",
+          "title": "network_messages_system.cpp and network_message_manager.h - Defer localized combat captions during cache replay recovery",
+          "status": "done",
+          "started": "2026-12-03T12:34:41Z",
+          "done": "2026-12-03T12:50:12Z"
+        },
+        {
+          "id": "S42",
+          "title": "dialog_box_text.cpp and dialog_box_text.h - Fill pending captions only for the original live report",
+          "status": "done",
+          "started": "2026-12-03T12:34:41Z",
+          "done": "2026-12-03T12:50:12Z"
+        },
+        {
+          "id": "S43",
+          "title": "asset_library.cpp - Document the startup catalog used for archive failures",
+          "status": "done",
+          "started": "2026-12-03T12:34:42Z",
+          "done": "2026-12-03T12:50:12Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Language setting and server pack negotiation",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Shared localization language enum - Assign English to wire ID 0 and define supported catalog tags",
+          "status": "done",
+          "started": "2026-12-03T12:15:50Z",
+          "done": "2026-12-03T12:50:13Z"
+        },
+        {
+          "id": "S2",
+          "title": "config_manager.h and config_manager.cpp - Persist the supported language setting and default existing settings to English",
+          "status": "done",
+          "started": "2026-12-03T12:20:13Z",
+          "done": "2026-12-03T12:50:13Z"
+        },
+        {
+          "id": "S3",
+          "title": "Settings UI - Add a localized language dropdown populated from the supported languages",
+          "status": "done",
+          "started": "2026-12-03T12:20:13Z",
+          "done": "2026-12-03T12:50:13Z"
+        },
+        {
+          "id": "S4",
+          "title": "packet_config_cache.h and version.h - Advertise selected language during config requests and bump protocol",
+          "status": "done",
+          "started": "2026-12-03T12:15:50Z",
+          "done": "2026-12-03T12:50:13Z"
+        },
+        {
+          "id": "S5",
+          "title": "network_messages_player.cpp and config_sync.cpp - Request the selected pack and verify cache replay",
+          "status": "done",
+          "started": "2026-12-03T12:15:50Z",
+          "done": "2026-12-03T12:50:13Z"
+        },
+        {
+          "id": "S6",
+          "title": "init_data.cpp and msg_dispatch.cpp - Validate language ID and select the requested cache",
+          "status": "done",
+          "started": "2026-12-03T12:15:50Z",
+          "done": "2026-12-03T12:50:14Z"
+        },
+        {
+          "id": "S7",
+          "title": "config_distribution.cpp and server_text.cpp - Tag language pages and keep cache validation tied to the selected pack",
+          "status": "done",
+          "started": "2026-12-03T12:15:50Z",
+          "done": "2026-12-03T12:50:14Z"
+        },
+        {
+          "id": "S8",
+          "title": "Live - Verify English selection, ID 0 request, database pack delivery and cache reuse after reconnect",
+          "status": "done",
+          "started": "2026-12-03T12:37:24Z",
+          "done": "2026-12-03T12:41:58Z"
         }
       ]
     }

@@ -23,6 +23,9 @@ MAP_INVENTORY = Path("sources/database/mapinfo/maps.data.sql")
 AFFIX_ENUMS = Path("sources/dependencies/shared/item/item_attributes.h")
 TESTER_AFFIXES = Path("sources/client/dialog_box_item_creator.cpp")
 NOTICE_SENDER = Path("sources/server/notify_sender.cpp")
+FLOATING_TEXT = Path("sources/client/floating_text_manager.cpp")
+SPLASH_SCREEN = Path("sources/client/screen_splash.cpp")
+BOOTSTRAP = Path("sources/client/wmain.cpp")
 # Each row records [path, sink, 1-based argument, literal text, count].
 # Remove rows or reduce counts when these existing literals are localized.
 LITERAL_BASELINE = Path("sources/build_tools/localization_literal_baseline.jsonl")
@@ -42,6 +45,7 @@ KEY_TABLES = {
     ),
     Path("sources/client/screen_login.cpp"): ("labels", "help_key"),
     Path("sources/client/screen_main_menu.cpp"): ("items",),
+    Path("sources/client/screen_quit.cpp"): ("message",),
     NOTICE_SENDER: ("npc_talk_keys", "ability_status_keys", "ability_type_keys", "default_body_key", "enemy_reward_keys", "criminal_capture_keys", "pk_penalty_keys"),
 }
 BAKED_BUTTONS = Path("sources/client/panel_kit.cpp")
@@ -74,6 +78,7 @@ NOTICE_LOOKUPS = {"send_notice": ("",), "send_counted_notice": COUNT_SUFFIXES}
 # Positions are zero-based text arguments. Only use unqualified names with a
 # distinct meaning in the client. The other sinks require their qualifier.
 CLIENT_TEXT_SINKS = {
+    "add_damage_text": (1,),
     "add_event_list": (0,),
     "add_hint_line": (0,),
     "clipped_text": (1,),
@@ -122,18 +127,22 @@ def unique_json_fields(pairs):
 
 def client_rows(path, errors):
     with (ROOT / path).open(encoding="utf-8", newline="\n") as catalog:
-        for line_number, line in enumerate(catalog, start=1):
-            line = line.removesuffix("\n").removesuffix("\r")
-            if not line:
-                continue
-            location = f"{path}:{line_number}"
-            try:
-                row = json.loads(line, object_pairs_hook=unique_json_fields)
-                if not isinstance(row, dict):
-                    raise ValueError("expected a JSON object")
-                yield location, row.get("key"), row.get("enUS")
-            except ValueError as error:
-                errors.append(f"{location}: {error}")
+        yield from jsonl_rows(path, catalog, 1, errors)
+
+
+def jsonl_rows(path, lines, first_line, errors):
+    for line_number, line in enumerate(lines, start=first_line):
+        line = line.removesuffix("\n").removesuffix("\r")
+        if not line:
+            continue
+        location = f"{path}:{line_number}"
+        try:
+            row = json.loads(line, object_pairs_hook=unique_json_fields)
+            if not isinstance(row, dict):
+                raise ValueError("expected a JSON object")
+            yield location, row.get("key"), row.get("enUS")
+        except ValueError as error:
+            errors.append(f"{location}: {error}")
 
 
 def server_rows(path, errors):
@@ -543,7 +552,36 @@ def inline_text(tokens, values, start, end):
     return None
 
 
-def source_literals(path, tokens, values):
+def named_text_arguments(path, values):
+    """Find text expressions in the specific caption producers that assign before drawing."""
+    if path == FLOATING_TEXT:
+        function = values.index("add_damage_from_value")
+        opening = values.index("{", function)
+        end = group_end(values, opening, "{", "}")
+        # This routine passes its local txt to add_damage_text in each damage branch.
+        for index in range(opening + 1, end):
+            if values[index:index + 2] == ["txt", "="] and values[index + 2] != "=":
+                yield "add_damage_text", 1, (index + 2, values.index(";", index + 2, end))
+    elif path == SPLASH_SCREEN:
+        for index in range(len(values)):
+            if values[index:index + 4] == ["m_credits", "=", "{", "{"]:
+                rows, _ = group_arguments(values, index + 3)
+                break
+        else:
+            raise ValueError("could not find the splash credit initializer")
+        for start, end in rows:
+            if start == end:
+                continue  # Trailing comma.
+            if values[start] != "{":
+                raise ValueError("expected a braced splash credit row")
+            fields, closing = group_arguments(values, start)
+            if closing != end - 1 or len(fields) != 2:
+                raise ValueError("expected text and link fields in a splash credit row")
+            yield "m_credits", 0, fields[0]
+
+
+def sink_arguments(path, values):
+    yield from named_text_arguments(path, values)
     for index, name in enumerate(values):
         if values[index + 1:index + 2] != ["("]:
             continue
@@ -561,13 +599,38 @@ def source_literals(path, tokens, values):
         elif name == "draw_text_aligned":
             positions = {4: (2,), 5: (2,), 6: (5,), 7: (5,)}.get(len(arguments), ())
         for position in positions:
-            if position >= len(arguments):
-                continue
-            literal = inline_text(tokens, values, *arguments[position])
-            if literal is not None:
-                token, words = literal
-                if words.strip():
-                    yield token, (path.as_posix(), sink, position + 1, words)
+            if position < len(arguments):
+                yield sink, position, arguments[position]
+
+
+def source_literals(path, tokens, values):
+    for sink, position, argument in sink_arguments(path, values):
+        literal = inline_text(tokens, values, *argument)
+        if literal is not None:
+            token, words = literal
+            if words.strip():
+                yield token, (path.as_posix(), sink, position + 1, words)
+
+
+def check_bootstrap(source, tokens, values, errors):
+    """Validate the independent startup catalog and its lookup references."""
+    declaration = values.index("bootstrap_jsonl")
+    token = tokens[declaration + 2]
+    if values[declaration + 1] != "=" or token.lastgroup != "raw" or values[declaration + 3] != ";":
+        raise ValueError("expected a raw JSONL bootstrap_jsonl initializer")
+    first_line = source.count("\n", 0, token.start()) + 1
+
+    def rows(path, errors):
+        return jsonl_rows(path, token["body"].split("\n"), first_line, errors)
+
+    catalog = load_catalog(BOOTSTRAP, rows, errors)
+    for index in range(len(values)):
+        if values[index:index + 4] != ["bootstrap", ".", "text", "("]:
+            continue
+        start = index + 4
+        line = source.count("\n", 0, tokens[index].start()) + 1
+        key = literal_argument(tokens, values, start)
+        check_lookup(f"{BOOTSTRAP}:{line}", BOOTSTRAP, key, ("",), {BOOTSTRAP: catalog}, errors)
 
 
 def source_checks(catalogs, errors):
@@ -583,12 +646,15 @@ def source_checks(catalogs, errors):
             source = filename.read_text(encoding="utf-8", errors="surrogateescape")
             has_lookups = (LOOKUP_NAMES.search(source) or path in KEY_TABLES or path in KEY_ARRAY_ROWS
                            or path in (LOGIN_RESULTS, BAKED_BUTTONS, TESTER_AFFIXES))
-            has_sinks = path.parts[1] in ("client", "server") and SINK_NAMES.search(source)
-            if not has_lookups and not has_sinks:
+            has_sinks = path in (FLOATING_TEXT, SPLASH_SCREEN) or (
+                path.parts[1] in ("client", "server") and SINK_NAMES.search(source))
+            if not has_lookups and not has_sinks and path != BOOTSTRAP:
                 continue
             tokens = [token for token in CPP_TOKEN.finditer(source) if token.lastgroup != "comment"]
             values = [token[0] for token in tokens]
             try:
+                if path == BOOTSTRAP:
+                    check_bootstrap(source, tokens, values, errors)
                 if has_lookups:
                     for lookups in (direct_lookups(path, tokens, values), named_lookups(path, tokens, values)):
                         for catalog, token, key, suffixes in lookups:

@@ -217,7 +217,7 @@ protected:
 	/// <summary>Draws a crusade dialog's status line at (x, y + text_y), centred in the dialog and clipped to the status
 	/// bar. A line wider than the bar is drawn without its leading words (up to ": ").</summary>
 	/// <tags>crusade, status bar, scissor, text overflow</tags>
-	void put_crusade_status(int x, int y, int text_y, std::string_view text);
+	void put_crusade_status(int x, int y, int text_y, std::string_view text, std::string_view compact_text = {});
 	/// <summary>Draws a hint in the default font beside the mouse, offset_y px below it; it may reach past the content
 	/// area.</summary>
 	/// <tags>tooltip, mouse, frame layer</tags>

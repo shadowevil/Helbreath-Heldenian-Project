@@ -64,7 +64,7 @@ void asset_library::open(const std::filesystem::path& data_dir)
 
 	std::map<std::string, std::unique_ptr<hb::hba::archive>, std::less<>> packs;
 	auto general = mount(data_dir / "general.hba");
-	// The catalog can describe errors in the master and remaining archives.
+	// Load the game's catalog before creating the window. Archive errors use the embedded startup catalog.
 	try
 	{
 		const auto catalog = general->materialize(localization_entry);

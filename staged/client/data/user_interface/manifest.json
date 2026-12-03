@@ -1023,16 +1023,16 @@
 			"sha256": "f0aa6d686ca3ee306499ac9263710c8b1f4bbaa3df27707425728ba58fbebadc"
 		},
 		"inventory/manufacture_hover.png": {
-			"size": 1826,
-			"sha256": "cf2d1745d8cd5162894df7047a465eedada6ee3d28daab1a32d283099f0e32e0"
+			"size": 1051,
+			"sha256": "a9d0821a93667c29574dee786344df53204fca24018ca3a83d0e6364df190db8"
 		},
 		"inventory/upgrade_hover.frames.json": {
 			"size": 112,
 			"sha256": "10df233301107dedc2d7f2eb3f61e8b53d9c39652d4ee50678a959d776a3a0b7"
 		},
 		"inventory/upgrade_hover.png": {
-			"size": 1410,
-			"sha256": "6c943146fad6a8887ec3931fdece785073cc25ec8ed6516dd2d819dfe8c6d2a8"
+			"size": 856,
+			"sha256": "9c582667e32c97d6942d5e9dd1307c08c077bfcc11cc69c2a1cd98f3c8e9b1a6"
 		},
 		"magic/circle_01.frames.json": {
 			"size": 112,
@@ -2391,16 +2391,16 @@
 			"sha256": "6cb933fcd1b2d7112279a2e1d5de048a246442c8a5a60b44e56c2e0416ef0300"
 		},
 		"screens/character_card.png": {
-			"size": 200959,
-			"sha256": "b5d47072ce89001738b0686bdd4fc79136f82c2beec34771d0fc1834e6477f92"
+			"size": 159404,
+			"sha256": "63eb72ee02a5342983cf05cfb1a5228b6ba1ac82f7ab96aae2c4086d6c41bf7a"
 		},
 		"screens/character_card_selected.frames.json": {
 			"size": 114,
 			"sha256": "6cb933fcd1b2d7112279a2e1d5de048a246442c8a5a60b44e56c2e0416ef0300"
 		},
 		"screens/character_card_selected.png": {
-			"size": 207328,
-			"sha256": "e2d0df8dc7b9bab81a56c6f3958c2b4347fdb57d67bcae75549ff95e65ec1bbe"
+			"size": 167900,
+			"sha256": "0c29a1737387e4b220d7f955a6fb11cf581aea2e4b3a2175a23d3a683bcaa88f"
 		},
 		"screens/exit_panel.frames.json": {
 			"size": 114,

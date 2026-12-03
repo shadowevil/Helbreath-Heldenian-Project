@@ -4,8 +4,8 @@
 #include "renderer.h"
 #include "text_renderer.h"
 #include "log.h"
+#include "util/utf8.h"
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <utility>
@@ -98,10 +98,14 @@ void small_caps_label::bake(const std::string& text, const style& style, float u
 		const std::size_t end = text.find(' ', pos);
 		std::string word = text.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
 		for (char& c : word)
-			c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-		add_piece(word.substr(0, 1), big_run);
-		if (word.size() > 1)
-			add_piece(word.substr(1), small_run);
+		{
+			if (c >= 'a' && c <= 'z')
+				c = static_cast<char>(c - 'a' + 'A');
+		}
+		const auto initial_size = hb::shared::utf8::first_size(word);
+		add_piece(word.substr(0, initial_size), big_run);
+		if (word.size() > initial_size)
+			add_piece(word.substr(initial_size), small_run);
 		pos += word.size();
 	}
 	m_width = cursor - style.spacing_px;   // no gap after the last letter (its embolden is ink)

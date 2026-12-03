@@ -1,6 +1,7 @@
 #pragma once
 
 #include "display_settings.h"
+#include "game/localization_language.h"
 #include <cstdint>
 
 class CGame;
@@ -27,6 +28,10 @@ public:
 	/// not save (the first later save backs the original up to &lt;file&gt;.bak).</summary>
 	/// <tags>settings, load failure, settings.json</tags>
 	bool is_loaded() const { return !m_load_failed; }
+
+	/// <summary>The saved language choice to send at the next login.</summary>
+	hb::shared::localization_language get_language() const { return m_language; }
+	void set_language(hb::shared::localization_language language);
 
 	/// <summary>The magic shortcut slot: -1 none, 0-99 a spell slot.</summary>
 	/// <tags>shortcut, magic, hotkey</tags>
@@ -146,6 +151,8 @@ private:
 
 	void set_defaults();
 	int clamp(int value, int min, int max);
+
+	hb::shared::localization_language m_language = hb::shared::localization_language::english;
 
 	short m_magic_shortcut;
 	short m_shortcuts[MAX_SHORTCUTS];

@@ -4,6 +4,7 @@
 #include "dialog_box_manager.h"
 #include "event_list_manager.h"
 #include "global_def.h"
+#include "game/localization_language.h"
 #include "localization.h"
 #include "audio_manager.h"
 #include "config_manager.h"
@@ -418,7 +419,21 @@ void DialogBox_SysMenu::add_volume(cc::panel* page, std::string_view text, volum
 
 void DialogBox_SysMenu::build_general(cc::panel* page)
 {
-	// Information only (user, 2026-11-25): room for more later
+	const auto& languages = hb::shared::supported_localization_languages;
+	std::vector<std::string> language_options;
+	for (const auto language : languages)
+		language_options.emplace_back(hb::shared::localization_language_display_name(language));
+
+	auto* language = m_rows.add_dropdown(page, hb::client::tr("ui.system_menu.general.language"), [](int index)
+	{
+		config_manager::get().set_language(hb::shared::supported_localization_languages[index]);
+	});
+	const auto selected = std::find(languages.begin(), languages.end(), config_manager::get().get_language());
+	language->set_options(std::move(language_options), static_cast<int>(selected - languages.begin()));
+	const auto& hint = hb::client::tr("ui.system_menu.general.language_hint");
+	language->set_tooltip(hint.c_str());
+	m_rows.last_label()->set_tooltip(hint.c_str());
+
 	m_rows.add_heading(page, hb::client::tr("ui.system_menu.information.heading"));
 	m_rows.add_info(page, hb::client::tr("ui.system_menu.information.server"), [] { return hb::client::tr("ui.select_character.server_label"); });
 	m_rows.add_info(page, hb::client::tr("ui.system_menu.information.local_time"), [] { return date_time_text(); });

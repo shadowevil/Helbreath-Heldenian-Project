@@ -64,6 +64,11 @@ constexpr float card_name_cy = 282.0f;   // box centres (boxes y 267-297, 304-33
 constexpr float card_level_cy = 317.0f;
 constexpr float card_exp_cy = 349.0f;
 constexpr float card_box_h = 24.0f;
+constexpr float card_caption_x = 17.0f;
+constexpr float card_name_caption_cy = 252.0f;
+constexpr float card_name_caption_w = 73.0f;
+constexpr float card_stat_caption_w = 51.0f;
+constexpr hb::shared::render::Color card_caption_ink{47, 22, 8};
 constexpr float card_feet_x = 112.0f;
 constexpr float card_feet_y = 206.0f;
 
@@ -174,6 +179,26 @@ void Screen_SelectCharacter::on_initialize()
                 return;
             m_game->m_Renderer->draw_texture_region(card, 0.0f, 0.0f, card_w, card_h,
                 slot_x(i, 0.0f), slot_y(0.0f), card_w * m_fit.scale, card_h * m_fit.scale);
+
+            const auto draw_caption = [&](float cy, float art_width, std::string_view text)
+            {
+                const auto px = [](float value) { return static_cast<int>(std::lround(value)); };
+                const int x = px(slot_x(i, card_caption_x));
+                const int width = px(art_width * m_fit.scale);
+                const int height = px(card_box_h * m_fit.scale);
+                constexpr int min_font_px = 7;
+                auto style = hb::shared::text::TextStyle::from_color(card_caption_ink)
+                    .with_weight(hb::shared::text::font_weight::bold);
+                style.fontSize = std::max(min_font_px, px(25.0f * m_fit.scale));
+                while (style.fontSize > min_font_px &&
+                    hb::shared::text::measure_text(GameFont::Default, text, style).width > width)
+                    --style.fontSize;
+                hb::shared::text::draw_text_aligned(GameFont::Default, x, px(slot_y(cy)) - height / 2,
+                    width, height, text, style, hb::shared::text::Align::MiddleLeft);
+            };
+            draw_caption(card_name_caption_cy, card_name_caption_w, hb::client::tr("ui.select_character.card.name"));
+            draw_caption(card_level_cy, card_stat_caption_w, hb::client::tr("ui.select_character.card.level"));
+            draw_caption(card_exp_cy, card_stat_caption_w, hb::client::tr("ui.select_character.card.experience"));
         });
     }
 

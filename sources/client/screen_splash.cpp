@@ -11,6 +11,7 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
+#include "localization.h"
 #include "renderer.h"
 #include "sprite_builder.h"
 #include "log.h"
@@ -34,11 +35,11 @@ void Screen_Splash::on_initialize()
 	m_logo = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/splash_logo.png");
 
     m_credits = {{
-        { "Centuu - HelbreathServer starting base", "https://github.com/centuu/HelbreathServer" },
-        { "Pilgrim - Reasoning and Code Contributor", {} },
-        { "Casal0x - Code Contributor", {} },
-        { "Giaco - Secondary Code Contributor", {} },
-        { "ShadowEvil - Primary Code Contributor", {} }
+        { hb::client::tr("ui.splash.credit.starting_code", {{"name", "Centuu"}}), "https://github.com/centuu/HelbreathServer" },
+        { hb::client::tr("ui.splash.credit.reasoning_and_code", {{"name", "Pilgrim"}}), {} },
+        { hb::client::tr("ui.splash.credit.code", {{"name", "Casal0x"}}), {} },
+        { hb::client::tr("ui.splash.credit.secondary_code", {{"name", "Giaco"}}), {} },
+        { hb::client::tr("ui.splash.credit.primary_code", {{"name", "ShadowEvil"}}), {} }
     }};
 
     constexpr int line_height = 16;

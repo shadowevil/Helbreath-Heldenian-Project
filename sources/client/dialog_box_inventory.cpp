@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <string_view>
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
@@ -187,17 +188,29 @@ void DialogBox_Inventory::on_draw()
 		}
 	}
 
-	if ((mouse_x >= sX + BTN_UPGRADE_X1) && (mouse_x <= sX + BTN_UPGRADE_X2) &&
-	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
+	const auto draw_hover = [&](int left, int right, int frame, std::string_view caption)
 	{
-		draw_new_dialog_box(InterfaceNdInventory, sX + BTN_UPGRADE_X1, sY + BTN_Y1, 1);
-	}
+		if (mouse_x < sX + left || mouse_x > sX + right || mouse_y < sY + BTN_Y1 || mouse_y > sY + BTN_Y2)
+			return;
 
-	if ((mouse_x >= sX + BTN_MANUFACTURE_X1) && (mouse_x <= sX + BTN_MANUFACTURE_X2) &&
-	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
-	{
-		draw_new_dialog_box(InterfaceNdInventory, sX + BTN_MANUFACTURE_X1, sY + BTN_Y1, 2);
-	}
+		const int x = sX + left;
+		const int y = sY + BTN_Y1;
+		draw_new_dialog_box(InterfaceNdInventory, x, y, frame);
+
+		constexpr hb::shared::render::Color caption_ink{125, 27, 17};
+		constexpr int caption_inset = 5;
+		constexpr int min_font_px = 7;
+		const int width = right - left - 2 * caption_inset;
+		auto style = hb::shared::text::TextStyle::from_color(caption_ink)
+			.with_weight(hb::shared::text::font_weight::bold).with_font_size(10);
+		while (style.fontSize > min_font_px &&
+			hb::shared::text::measure_text(GameFont::Default, caption, style).width > width)
+			--style.fontSize;
+		hb::shared::text::draw_text_aligned(GameFont::Default, x + caption_inset, y,
+			width, BTN_Y2 - BTN_Y1 + 2, caption, style, hb::shared::text::Align::Center);
+	};
+	draw_hover(BTN_UPGRADE_X1, BTN_UPGRADE_X2, 1, hb::client::tr("ui.inventory.button.upgrade"));
+	draw_hover(BTN_MANUFACTURE_X1, BTN_MANUFACTURE_X2, 2, hb::client::tr("ui.inventory.button.manufacture"));
 }
 
 bool DialogBox_Inventory::on_click()

@@ -1,4 +1,5 @@
 ﻿#include "config_sync.h"
+#include "config_manager.h"
 #include "game.h"
 #include "fixed_text.h"
 #include "screen_on_game.h"
@@ -158,6 +159,7 @@ namespace NetworkMessageHandlers {
 		{
 			hb::net::PacketRequestInitDataHashes req{};
 			req.header.msg_id = MsgId::RequestInitData;
+			req.localization_language = config_manager::get().get_language();
 			const LocalCacheManager& cache = LocalCacheManager::get();
 			hb::client::write_fixed_text(req.item_config_hash, cache.get_hash(ConfigCacheType::Items));
 			hb::client::write_fixed_text(req.magic_config_hash, cache.get_hash(ConfigCacheType::Magic));
@@ -169,7 +171,7 @@ namespace NetworkMessageHandlers {
 			hb::client::write_fixed_text(req.recipe_config_hash, cache.get_hash(ConfigCacheType::Recipes));
 			hb::client::write_fixed_text(req.localization_config_hash, cache.get_hash(ConfigCacheType::Localization));
 			game->send_game_packet(req);
-			hb::client::begin_config_wait(game);
+			hb::client::begin_config_wait(game, req.localization_language);
 			hb::client::change_game_mode(game, GameMode::WaitingInitData);
 		}
 			break;

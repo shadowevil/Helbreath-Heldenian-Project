@@ -2827,6 +2827,7 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('affix.secondary_9.effect_val
 INSERT INTO "localization" ("key", "enUS") VALUES ('affix.secondary_9.tester_label', 'MagicAbsorb');
 INSERT INTO "localization" ("key", "enUS") VALUES ('chat.server.broadcast_sender', 'Server');
 INSERT INTO "localization" ("key", "enUS") VALUES ('chat.server.scan_sender', 'HGServer');
+INSERT INTO "localization" ("key", "enUS") VALUES ('crusade.contribution_result.experience_amount', '+{experience} exp Points!');
 INSERT INTO "localization" ("key", "enUS") VALUES ('crusade.unit.gods_hand_knight_cavalry', 'God''s Hand Knight Cavalry');
 INSERT INTO "localization" ("key", "enUS") VALUES ('item.a_t_knight_summon_scroll.name', 'A.T. Knight Summon Scroll');
 INSERT INTO "localization" ("key", "enUS") VALUES ('item.alchemy_bowl.name', 'Alchemy Bowl');
@@ -3522,6 +3523,7 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.client.outdated', 'Yo
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.capture_exp_gained', 'Exp has been increased by {amount}points.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.capture_prize_gold', 'You can receive {amount} prize gold.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.criminal_captured', 'Level {level} win in a battle against the Criminal {player_name}({pk_count})!');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.death.by_attacker', 'You were killed by {attacker}''s attack!');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.enemy_kill_count_decreased', 'Enemy-Kill-Count has been decreased by {amount}points.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.enemy_kill_count_increased', 'Enemy-Kill-Count has been increased by {amount}points.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.combat.enemy_killed', 'You killed the enemy {player_name}!');

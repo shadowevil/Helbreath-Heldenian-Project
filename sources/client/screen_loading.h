@@ -79,7 +79,7 @@ private:
 	static std::span<const load_step> steps();
 
 	/// <summary>Logs the failure once, naming the step, shows the message and ends the client; no step runs after it.</summary>
-	void fail(std::string_view step, const std::string& message);
+	void fail(std::string_view step, const std::string& message, std::string_view detail);
 	/// <summary>Logs the load's timing and moves on to the main menu.</summary>
 	void finish();
 

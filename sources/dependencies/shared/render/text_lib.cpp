@@ -5,6 +5,7 @@
 
 #include "text_lib.h"
 #include "bitmap_font_factory.h"
+#include "util/utf8.h"
 #include <cstddef>
 #include <algorithm>
 #include <memory>
@@ -374,7 +375,7 @@ static void WordWrap(int fontId, std::string_view text, int maxWidth, font_weigh
 		}
 
 		int fitCount = get_fitting_char_count(fontId, remaining, maxWidth, weight);
-		if (fitCount <= 0) fitCount = 1;
+		if (fitCount <= 0) fitCount = static_cast<int>(hb::shared::utf8::first_size(remaining));
 
 		int lastSpace = -1;
 		for (int i = fitCount - 1; i >= 0; i--) {
@@ -630,12 +631,11 @@ int get_fitting_char_count(int fontId, std::string_view text, int maxWidth, font
 
 		// Text longer than this is judged by its start
 		constexpr int longest_measured = 511;
-		const int len = static_cast<int>(text.size());
-		for (int i = len; i > 0; i--)
+		for (std::size_t count = text.size(); count > 0; count = hb::shared::utf8::prefix_size(text, count - 1))
 		{
-			const auto measured = static_cast<std::size_t>(std::min(i, longest_measured));
+			const auto measured = hb::shared::utf8::prefix_size(text, std::min<std::size_t>(count, longest_measured));
 			if (measure_text(fontId, text.substr(0, measured)).width <= maxWidth)
-				return i;
+				return static_cast<int>(count);
 		}
 		return 0;
 	}

@@ -120,6 +120,12 @@ namespace hb::client::server_text
 
 		hb::net::PacketLocalizationConfigHeader header{};
 		std::memcpy(&header, data, header_size);
+		if (header.localization_language != game->m_config_progress.localization_language)
+		{
+			hb::logger::warn<hb::log_channel::network>("Localization page refused: language ID {} does not match the session",
+				static_cast<unsigned>(header.localization_language));
+			return reject_page();
+		}
 		const config_page page{header.packet_index, header.entry_count, header.total_entries};
 		if (header.header.msg_id != hb::shared::net::MsgId::LocalizationConfigContents
 			|| header.header.msg_type != hb::shared::net::MsgType::Confirm || page.count > page.total
@@ -158,7 +164,8 @@ namespace hb::client::server_text
 
 		if (!replaying && pending.entries.size() == page.total) publish_catalog();
 		record_config_page(game, type, page, data, msg_size);
-		hb::logger::log<hb::log_channel::network>("Localization loaded ({} entries in packet, {} total)", page.count, page.total);
+		hb::logger::log<hb::log_channel::network>("Localization {} loaded from {} ({} entries in packet, {} total)",
+			hb::shared::localization_locale_code(header.localization_language), replaying ? "cache" : "server", page.count, page.total);
 		return true;
 	}
 }

@@ -6,6 +6,7 @@
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "input.h"
+#include "localization.h"
 #include "renderer.h"
 #include "sprite_builder.h"
 #include "text_renderer.h"
@@ -41,15 +42,15 @@ namespace hb::client::quit_screen_layout
 {
 	struct line_spec
 	{
-		std::string_view text;
+		std::string_view key;
 		float baseline;   // art px below the panel's middle
 	};
 }
 constexpr std::array<hb::client::quit_screen_layout::line_spec, 4> message{{
-	{"Thank you for playing Helbreath.", -54.0f},
-	{"Please visit our homepage board for", -20.0f},
-	{"bug report or question about game.", 14.0f},
-	{"www.helbreathusa.com", 83.0f},
+	{"ui.quit.farewell.thanks", -54.0f},
+	{"ui.quit.farewell.visit", -20.0f},
+	{"ui.quit.farewell.feedback", 14.0f},
+	{"ui.quit.farewell.website", 83.0f},
 }};
 
 void exit_backdrop::load(CGame* game)
@@ -118,9 +119,10 @@ void Screen_Quit::bake_message()
 		tracking_art_px * window_per_art};
 	for (std::size_t i = 0; i < message.size(); i++)
 	{
-		const hb::shared::text::ink_box ink = text->measure_run(message[i].text, run);
+		const std::string& line_text = hb::client::tr(message[i].key);
+		const hb::shared::text::ink_box ink = text->measure_run(line_text, run);
 		message_line& line = m_lines[i];
-		line.text.reset(text->bake_run(message[i].text, run, hb::shared::render::Color::White(), pad_px));
+		line.text.reset(text->bake_run(line_text, run, hb::shared::render::Color::White(), pad_px));
 		// The origin's baseline is run.pixel_size below it; the texture's ink starts pad in
 		line.x = -(ink.right - ink.left) / 2.0f - static_cast<float>(pad_px);
 		line.y = ink.top - static_cast<float>(run.pixel_size) - static_cast<float>(pad_px);
