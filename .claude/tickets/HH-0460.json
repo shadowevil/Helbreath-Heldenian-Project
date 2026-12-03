@@ -1,7 +1,7 @@
 {
   "id": "HH-0460",
   "summary": "Client ignores the durability and value2 it is sent",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:51Z",
-  "updated": "2026-12-01T02:43:09Z",
+  "updated": "2026-12-03T17:07:10Z",
   "links": {
     "commits": [
       "cc88c047"
@@ -28,13 +28,18 @@
       "author": "client",
       "at": "2026-11-30T18:29:28Z",
       "body": "Server, seen while reading, not changed (PM decision): a custom-made item's maximum durability takes the Strong or Ancient prefix again at each load, because restore_loaded_item_durability sets it to special_effect_value1 and adjust_rare_item_value then adds the prefix; a newly crafted one has no prefix in its maximum until its first load. After a Merien upgrade on such an item, value1 already holds the prefix and the next load adds it again. All 97 recipes have attribute 0, so crafting does not produce one today; the tester item creator can."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:07:10Z",
+      "body": "Live HH-0310 bag check showed server-backed non-base durability 300/396 after relogging. In an actual two-client exchange, the receiving client rendered 96 percent purity for a crafted Blonde Bar whose saved special_effect_value2 was 96. Both clients canceled the exchange and logged out. Evidence: HH-0460-live-exchange.json and hh0460-received-blonde-bar.png under verification scratch. The correct purity appears twice and is tracked separately in HH-0637."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T17:07:10Z",
+          "done": "2026-12-03T17:07:10Z"
         }
       ]
     }

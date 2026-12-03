@@ -1,0 +1,24 @@
+{
+  "id": "HH-0637",
+  "summary": "Exchange details repeat the purity row for crafted materials",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-03T17:06:55Z",
+  "updated": "2026-12-03T17:06:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0460"
+    ]
+  },
+  "body": "The receiving client showed two consecutive Purity: 96% rows when hovering a real crafted Blonde Bar (ID 505) offered by another player. Both rows had the correct value. Measured in the running Windows client against an isolated server on 2026-12-03. Evidence: hh0460-received-blonde-bar.png under verification scratch.\n\n**Done when:** one correctly valued purity row remains in the exchange item details, with the other item details intact. Verify on both sides of a live exchange.\n\nSource: HH-0460 live verification.\n"
+}
