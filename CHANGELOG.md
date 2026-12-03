@@ -1049,3 +1049,5 @@ Recorded live retention and reuse after expired arena tickets and applying dye r
 Verified the distinct spell-damage bonuses, improved mana saving, and the removal of the old melee bonus on the two staffs.
 
 Verified that known manuals and a summon scroll refused in the arena remain available after use.
+
+Recorded the live bowl waiting layouts, chat scrolling, historical Audio label comparison, and verified Heldenian flag placement and payout evidence.

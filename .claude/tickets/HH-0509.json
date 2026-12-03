@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:28:53Z",
-  "updated": "2026-12-01T07:31:02Z",
+  "updated": "2026-12-03T21:29:44Z",
   "links": {
     "commits": [
       "23211b8d"
@@ -44,6 +44,11 @@
       "author": "server",
       "at": "2026-12-01T07:17:42Z",
       "body": "HH-0509 with HH-0582 as its own hunk is staged on HEAD eea54581 (gems committed), not applied: .claude/scratch/editor/hh0509/hh0509.diff (sha1 0a4068a1), delta against e4c75cbd hh0509.delta.diff (6ae6c586). HH-0582: dynamic_object_manager.cpp closes the tile only once a slot is found, so a refused object leaves the tile as it was; both originals close it first and leave it closed. Server Debug build 0 errors, 276 checks, 68 of 68 mutants noticed, every order with S5 (patch d4865cce) and HH-0566 gives the same bytes. Unverified: Linux, play."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:29:44Z",
+      "body": "Actual in-war flag placement was exercised on Battle Field, Rampart and Gods Heldenian across the normal native sessions. The flag was accepted, visible and consumed on the tested tiles. The earlier Battle Field placement led to one 6300 EXP reward after the true event end and no second reward. The separate owner-stamped scroll and summon contribution routes were not exercised. Evidence pm/verified_live_batch/HH-0545-payout-live.json and live_data/heldenian_cleanup_p20/HH-0543-live.json."
     }
   ],
   "goals": [
