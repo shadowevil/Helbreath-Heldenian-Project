@@ -977,3 +977,5 @@ Verified moved client login, input, configuration sync and map handlers through 
 Verified right-edge bag counts, repeated and blank notice lines, unknown item banking, and persistence of recent player movement through a live Windows Ctrl-C shutdown.
 
 Verified live motion rejection and reconciliation, plus moved event, NPC, map, spell, inventory and Crusade client paths.
+
+Verified truthful stale character requests, blank name prevention in the client, and correctly persisted base and +1 Daggers from the live Blacksmith.

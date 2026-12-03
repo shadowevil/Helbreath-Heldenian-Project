@@ -1,7 +1,7 @@
 {
   "id": "HH-0564",
   "summary": "Overloaded players can sell and trade items away",
-  "status": "verified",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:05:43Z",
-  "updated": "2026-12-03T18:15:20Z",
+  "updated": "2026-12-03T18:44:51Z",
   "links": {
     "commits": [
       "751a2814"
@@ -60,6 +60,34 @@
         {
           "id": "S4",
           "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Finish one-way exchange end to end",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement UI consent and authoritative empty-offer guard",
+          "status": "active",
+          "started": "2026-12-03T18:44:51Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review and compile client and server",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Run bilateral consent, capacity and persistence checks",
           "status": "pending",
           "started": null,
           "done": null

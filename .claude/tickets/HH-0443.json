@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:21:07Z",
-  "updated": "2026-12-03T18:35:05Z",
+  "updated": "2026-12-03T18:44:52Z",
   "links": {
     "commits": [
       "cb5a7775",
@@ -41,6 +41,11 @@
       "author": "pm",
       "at": "2026-12-03T18:35:05Z",
       "body": "Verified Windows CTRL_C_EVENT with a real player in world. The normal shutdown notice first saved Icebound (267,259), then Vc0135 walked to (268,259) while still logged in. The targeted console Ctrl-C stopped the private server within the check window, and a new read-only connection after exit saw the late movement persisted at (268,259). Evidence HH-0443-ctrlc-live-{before,after}.json. Windows Console Close and Linux signal tests remain outstanding."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:44:52Z",
+      "body": "Windows console close verified separately from Ctrl-C. Real Ua7301 remained online after entering Elvine and walking to (150,131); before the signal the database still held cityhall_2 (57,42). WM_CLOSE was posted to the isolated owned server console, the process exited, and a fresh read-only connection confirmed Elvine (150,131) persisted. Evidence HH-0443-console-close-live-{before,after}.json. Linux signal checks pending matching build."
     }
   ],
   "goals": [
