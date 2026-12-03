@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T05:15:43Z",
+  "updated": "2026-12-03T05:31:13Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -38,7 +38,8 @@
       "5407b32d",
       "16b7fb65",
       "fa70f3bc",
-      "c0dd52e8"
+      "c0dd52e8",
+      "2d5d29cd"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -275,6 +276,11 @@
       "author": "pm",
       "at": "2026-12-03T05:15:41Z",
       "body": "Verified ten logout cases through the running Debug MCP client, including zero damage, forced logout, hold, poison, and window close. The clean Windows pair is deployed on protocol 16. Executable, archive and migration hashes matched the isolated deployment, and all 6788 canonical world rows were verified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T05:31:12Z",
+      "body": "Live verified the Xelima Blade cue and duration (60 seconds measured), subsequent 20-minute expiry message, login News shortcut and opaque F1 news, and the four slate slots 12-15 through normal casting and a server craft-failure response. Both developer screens rendered via temporary gated MCP after catalog load. Windows paired build and independent review passed. Developer protocol 16 pair redeployed and 6801 canonical world rows verified. Ability equip Status 2 and readiness remain active; mixed builds on protocol 16 should use matching artifacts to preserve ability caption behavior."
     }
   ],
   "goals": [
@@ -552,9 +558,9 @@
         {
           "id": "S36",
           "title": "sources/client/dialog_box_slates.cpp - Key Slate text and use a shared item-ID fallback format with the item formatter",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T23:03:11Z",
-          "done": null
+          "done": "2026-12-03T05:31:12Z"
         },
         {
           "id": "S37",
@@ -615,8 +621,8 @@
         {
           "id": "S45",
           "title": "sources/client/network_messages_skills.cpp - Send special-ability effects and cooldown notices as keys and counts while retaining state updates",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T05:16:15Z",
           "done": null
         },
         {
@@ -650,16 +656,16 @@
         {
           "id": "S50",
           "title": "sources/client/screen_test.cpp - Confirm test-screen entry point and localize rendered guidance/labels while preserving code/numeric samples as data",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:16:15Z",
+          "done": "2026-12-03T05:31:12Z"
         },
         {
           "id": "S51",
           "title": "sources/client/screen_test_primitives.cpp - Confirm primitive test entry point and localize guidance/labels while preserving API and numeric examples as data",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:16:15Z",
+          "done": "2026-12-03T05:31:12Z"
         },
         {
           "id": "S52",
@@ -741,22 +747,22 @@
         {
           "id": "S63",
           "title": "sources/server/connection_monitor.cpp - Use keyed activation/cooldown notices without losing status timing",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T05:16:16Z",
           "done": null
         },
         {
           "id": "S64",
           "title": "sources/server/special_event.cpp - Key exceptional ability activation through shared notice path",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:16:16Z",
+          "done": "2026-12-03T05:31:12Z"
         },
         {
           "id": "S65",
           "title": "sources/server/magic_manager.cpp - Key ability event with duration and preserve Scan's config-ID, type-10 route and fixed body limit",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T05:16:16Z",
           "done": null
         },
         {
@@ -881,9 +887,9 @@
         {
           "id": "S83",
           "title": "sources/server/notice_manager.cpp - Keep rotating notice keyed wrapper and authored login news payload; review any static headers/banners",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T04:38:51Z",
-          "done": null
+          "done": "2026-12-03T05:31:13Z"
         },
         {
           "id": "S84",

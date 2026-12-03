@@ -222,6 +222,7 @@
 {"key": "crusade.game_message.elvine_s_grand_magic_generator_was_activated_soon_the_magic", "enUS": "Elvine's Grand magic generator was activated. Soon the magic bombing starts. Evacuate!"}
 {"key": "crusade.game_message.quest_has_started_you_can_see_quest_info_by_pressing", "enUS": "Quest has started. You can see quest info by pressing 'Quest' button in character menu."}
 {"key": "news.unavailable", "enUS": "No news is available."}
+{"key": "ui.news.help_shortcut", "enUS": "Press F1 for news and help."}
 {"key": "crusade.game_message.near_the_mana_stone", "enUS": "near the Mana Stone."}
 {"key": "ui.loading.label", "enUS": "Loading Data ..."}
 {"key": "ui.loading.error.title", "enUS": "ERROR"}
@@ -256,7 +257,6 @@
 {"key": "chat.refuse.name_too_long", "enUS": "The character's name you want to refuse is too long."}
 {"key": "chat.refuse.self_target", "enUS": "You can't refuse your own messages."}
 {"key": "notice.ability.cooldown_finished", "enUS": "You can now use a special ability!"}
-{"key": "notice.ability.expired_fixed_cooldown", "enUS": "Special ability has run out! Will be available in 20 minutes."}
 {"key": "notice.ability.ready", "enUS": "Special ability has been set!"}
 {"key": "notice.ability.released", "enUS": "Special ability has been released."}
 {"key": "notice.ability.use", "enUS": "Use special ability!"}
@@ -1204,7 +1204,40 @@
 {"key": "ui.shop.speed_range", "enUS": ": {speed}({minimum} ~ {maximum})"}
 {"key": "ui.slates.cast_effect", "enUS": "KURURURURURURURURU!!!"}
 {"key": "ui.slates.casting", "enUS": "Casting"}
-{"key": "ui.slates.item_id", "enUS": "Item ID : {id}"}
+{"key": "dev.test.text.ttf.no_shadow", "enUS": "TTF: No Shadow"}
+{"key": "dev.test.text.ttf.three_point_shadow", "enUS": "TTF: 3-Point Shadow ({sample})"}
+{"key": "dev.test.text.ttf.centered", "enUS": "TTF: Centered ({sample})"}
+{"key": "dev.test.text.bitmap.highlight", "enUS": "{font}: Highlight ({sample})"}
+{"key": "dev.test.text.bitmap.raw_sprite_shadow", "enUS": "{font}: Raw Sprite Shadow ({sample})"}
+{"key": "dev.test.text.bitmap.drop_shadow", "enUS": "{font}: Drop Shadow ({sample})"}
+{"key": "dev.test.text.bitmap.transparent", "enUS": "{font}: Transparent ({sample})"}
+{"key": "dev.test.text.numbers", "enUS": "Numbers: {sample}"}
+{"key": "dev.test.text.alignment.scroll_hint", "enUS": "Scroll down for Alignment Showcase..."}
+{"key": "dev.test.text.title", "enUS": "TEXTLIB TEST SCREEN"}
+{"key": "dev.test.text.controls", "enUS": "ESC=Quit | UP/DOWN=Scroll"}
+{"key": "dev.test.text.legacy_column", "enUS": "LEGACY ({sample})"}
+{"key": "dev.test.text.new_column", "enUS": "NEW ({sample})"}
+{"key": "dev.test.text.centered_sample", "enUS": "Centered Text"}
+{"key": "dev.test.text.transparent_sample", "enUS": "Transparent"}
+{"key": "dev.test.text.alignment.title", "enUS": "{method} with {rectangle}"}
+{"key": "dev.test.text.alignment.left", "enUS": "Left"}
+{"key": "dev.test.text.alignment.center", "enUS": "Center"}
+{"key": "dev.test.text.alignment.right", "enUS": "Right"}
+{"key": "dev.test.text.alignment.top", "enUS": "Top"}
+{"key": "dev.test.text.alignment.middle", "enUS": "Middle"}
+{"key": "dev.test.text.alignment.bottom", "enUS": "Bottom"}
+{"key": "dev.test.text.alignment.sample", "enUS": "Text"}
+{"key": "dev.test.text.alignment.usage", "enUS": "Usage: {sample}"}
+{"key": "dev.test.primitives.title", "enUS": "PRIMITIVE RENDERING TEST"}
+{"key": "dev.test.primitives.controls", "enUS": "ESC=Quit"}
+{"key": "dev.test.primitives.alpha_values", "enUS": "Alpha: {values}"}
+{"key": "dev.test.primitives.line_alpha", "enUS": "{method} (Alpha)"}
+{"key": "dev.test.primitives.line_additive", "enUS": "{method} (Additive)"}
+{"key": "dev.test.primitives.diagonal_vertical", "enUS": "Diagonal / Vertical"}
+{"key": "dev.test.primitives.accumulation", "enUS": "Overlapping (accumulation)"}
+{"key": "dev.test.primitives.rgb_overlap", "enUS": "{channels} overlap"}
+{"key": "dev.test.primitives.alpha_overlap", "enUS": "alpha overlap"}
+{"key": "dev.test.primitives.nested", "enUS": "nested"}
 {"key": "ui.command_hall.hire.soldier_label", "enUS": "{unit}{cost} Point"}
 {"key": "ui.item.unknown_name", "enUS": "Item {id}"}
 {"key": "ui.fishing.made_name", "enUS": "{item}+{level}"}

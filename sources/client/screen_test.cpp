@@ -7,6 +7,7 @@
 #include "game.h"
 #include "game_mode_manager.h"
 #include "game_fonts.h"
+#include "localization.h"
 #include "text_lib_ext.h"
 #include "bitmap_font_factory.h"
 #include "input.h"
@@ -60,43 +61,43 @@ void Screen_Test::on_render()
 	int row = 0;
 
 	// ============== TTF Font Tests ==============
-	render_test_row(row++, "TTF: No Shadow",
+	render_test_row(row++, hb::client::tr("dev.test.text.ttf.no_shadow"),
 	              &Screen_Test::Legacy_PutString_NoShadow,
 	              &Screen_Test::New_DrawText_NoShadow);
 
-	render_test_row(row++, "TTF: 3-Point Shadow (put_string bg=1)",
+	render_test_row(row++, hb::client::tr("dev.test.text.ttf.three_point_shadow", {{"sample", "put_string bg=1"}}),
 	              &Screen_Test::Legacy_PutString_WithShadow,
 	              &Screen_Test::New_DrawText_ThreePoint);
 
-	render_test_row(row++, "TTF: 3-Point Shadow (PutString2)",
+	render_test_row(row++, hb::client::tr("dev.test.text.ttf.three_point_shadow", {{"sample", "PutString2"}}),
 	              &Screen_Test::Legacy_PutString2,
 	              &Screen_Test::New_DrawText_ThreePoint2);
 
-	render_test_row(row++, "TTF: Centered (put_aligned_string)",
+	render_test_row(row++, hb::client::tr("dev.test.text.ttf.centered", {{"sample", "put_aligned_string"}}),
 	              &Screen_Test::Legacy_PutAlignedString,
 	              &Screen_Test::New_DrawTextCentered);
 
 	// ============== Pixel Font Tests ==============
 	// Bitmap1 and Bitmap2 are TTF pixel fonts now (Black Chancery, AvQest), always registered by load_bitmap_fonts
-	render_test_row(row++, "Bitmap1: Highlight (SprFont)",
+	render_test_row(row++, hb::client::tr("dev.test.text.bitmap.highlight", {{"font", "Bitmap1"}, {"sample", "SprFont"}}),
 	              &Screen_Test::Legacy_PutString_SprFont,
 	              &Screen_Test::New_DrawText_Bitmap1_Highlight);
 
-	render_test_row(row++, "Bitmap1: Raw Sprite Shadow (SprFont2)",
+	render_test_row(row++, hb::client::tr("dev.test.text.bitmap.raw_sprite_shadow", {{"font", "Bitmap1"}, {"sample", "SprFont2"}}),
 	              &Screen_Test::Legacy_PutString_SprFont2,
 	              &Screen_Test::New_DrawText_Bitmap1_Integrated);
 
-	render_test_row(row++, "Bitmap2: Drop Shadow (SprFont3)",
+	render_test_row(row++, hb::client::tr("dev.test.text.bitmap.drop_shadow", {{"font", "Bitmap2"}, {"sample", "SprFont3"}}),
 	              &Screen_Test::Legacy_PutString_SprFont3,
 	              &Screen_Test::New_DrawText_Bitmap2_DropShadow);
 
-	render_test_row(row++, "Bitmap2: Transparent (SprFont3 trans)",
+	render_test_row(row++, hb::client::tr("dev.test.text.bitmap.transparent", {{"font", "Bitmap2"}, {"sample", "SprFont3 trans"}}),
 	              &Screen_Test::Legacy_PutString_SprFont3_Trans,
 	              &Screen_Test::New_DrawText_Bitmap2_Transparent);
 
 	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Numbers))
 	{
-		render_test_row(row++, "Numbers: SprNum",
+		render_test_row(row++, hb::client::tr("dev.test.text.numbers", {{"sample", "SprNum"}}),
 		              &Screen_Test::Legacy_PutString_SprNum,
 		              &Screen_Test::New_DrawText_Numbers);
 	}
@@ -112,7 +113,7 @@ void Screen_Test::on_render()
 		if (displayRow >= 0 && displayRow <= 10)
 		{
 			int y = HEADER_HEIGHT + displayRow * ROW_HEIGHT;
-			hb::shared::text::draw_text(GameFont::Default, LEFT_COLUMN_X, y, "Scroll down for Alignment Showcase...", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(100, 200, 255)));
+			hb::shared::text::draw_text(GameFont::Default, LEFT_COLUMN_X, y, hb::client::tr("dev.test.text.alignment.scroll_hint"), hb::shared::text::TextStyle::from_color(hb::shared::render::Color(100, 200, 255)));
 		}
 	}
 
@@ -121,12 +122,12 @@ void Screen_Test::on_render()
 
 void Screen_Test::render_header()
 {
-	hb::shared::text::draw_text(GameFont::Default, 220, 5, "TEXTLIB TEST SCREEN", hb::shared::text::TextStyle::from_color(GameColors::UITopMsgYellow));
+	hb::shared::text::draw_text(GameFont::Default, 220, 5, hb::client::tr("dev.test.text.title"), hb::shared::text::TextStyle::from_color(GameColors::UITopMsgYellow));
 
-	hb::shared::text::draw_text(GameFont::Default, 10, 25, "ESC=Quit | UP/DOWN=Scroll", hb::shared::text::TextStyle::from_color(GameColors::InfoGrayLight));
+	hb::shared::text::draw_text(GameFont::Default, 10, 25, hb::client::tr("dev.test.text.controls"), hb::shared::text::TextStyle::from_color(GameColors::InfoGrayLight));
 
-	hb::shared::text::draw_text(GameFont::Default, LEFT_COLUMN_X, 45, "LEGACY (put_string*)", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 150, 150)));
-	hb::shared::text::draw_text(GameFont::Default, RIGHT_COLUMN_X, 45, "NEW (hb::shared::text::draw_text)", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(150, 255, 150)));
+	hb::shared::text::draw_text(GameFont::Default, LEFT_COLUMN_X, 45, hb::client::tr("dev.test.text.legacy_column", {{"sample", "put_string*"}}), hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 150, 150)));
+	hb::shared::text::draw_text(GameFont::Default, RIGHT_COLUMN_X, 45, hb::client::tr("dev.test.text.new_column", {{"sample", "hb::shared::text::draw_text"}}), hb::shared::text::TextStyle::from_color(hb::shared::render::Color(150, 255, 150)));
 
 	int midX = 320;
 	for (int y = HEADER_HEIGHT; y < 480; y += 2)
@@ -172,7 +173,7 @@ void Screen_Test::Legacy_PutString2(int x, int y)
 
 void Screen_Test::Legacy_PutAlignedString(int x, int y)
 {
-	hb::shared::text::draw_text_aligned(GameFont::Default, x, y, x + COLUMN_WIDTH - x, 15, "Centered Text", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 200, 100)), hb::shared::text::Align::TopCenter);
+	hb::shared::text::draw_text_aligned(GameFont::Default, x, y, x + COLUMN_WIDTH - x, 15, hb::client::tr("dev.test.text.centered_sample"), hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 200, 100)), hb::shared::text::Align::TopCenter);
 }
 
 void Screen_Test::Legacy_PutString_SprFont(int x, int y)
@@ -192,7 +193,7 @@ void Screen_Test::Legacy_PutString_SprFont3(int x, int y)
 
 void Screen_Test::Legacy_PutString_SprFont3_Trans(int x, int y)
 {
-	hb::shared::text::draw_text(GameFont::Bitmap2, x, y, "Transparent", hb::shared::text::TextStyle::from_color(GameColors::UIWhite).with_alpha(0.7f));
+	hb::shared::text::draw_text(GameFont::Bitmap2, x, y, hb::client::tr("dev.test.text.transparent_sample"), hb::shared::text::TextStyle::from_color(GameColors::UIWhite).with_alpha(0.7f));
 }
 
 void Screen_Test::Legacy_PutString_SprNum(int x, int y)
@@ -226,7 +227,7 @@ void Screen_Test::New_DrawText_ThreePoint2(int x, int y)
 
 void Screen_Test::New_DrawTextCentered(int x, int y)
 {
-	hb::shared::text::draw_text_aligned(GameFont::Default, x, y, COLUMN_WIDTH, 20, "Centered Text",
+	hb::shared::text::draw_text_aligned(GameFont::Default, x, y, COLUMN_WIDTH, 20, hb::client::tr("dev.test.text.centered_sample"),
 	                         hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 200, 100)), hb::shared::text::Align::HCenter);
 }
 
@@ -250,7 +251,7 @@ void Screen_Test::New_DrawText_Bitmap2_DropShadow(int x, int y)
 
 void Screen_Test::New_DrawText_Bitmap2_Transparent(int x, int y)
 {
-	hb::shared::text::draw_text(GameFont::Bitmap2, x, y, "Transparent",
+	hb::shared::text::draw_text(GameFont::Bitmap2, x, y, hb::client::tr("dev.test.text.transparent_sample"),
 	                  hb::shared::text::TextStyle::transparent(hb::shared::render::Color(255, 255, 255), 0.7f));
 }
 
@@ -270,7 +271,7 @@ void Screen_Test::draw_rect_outline(int x, int y, int width, int height, uint8_t
 
 void Screen_Test::render_alignment_showcase()
 {
-	hb::shared::text::draw_text(GameFont::Default, 180, 70, "draw_text_aligned with hb::shared::geometry::GameRectangle", hb::shared::text::TextStyle::from_color(GameColors::UITopMsgYellow));
+	hb::shared::text::draw_text(GameFont::Default, 180, 70, hb::client::tr("dev.test.text.alignment.title", {{"method", "draw_text_aligned"}, {"rectangle", "hb::shared::geometry::GameRectangle"}}), hb::shared::text::TextStyle::from_color(GameColors::UITopMsgYellow));
 
 	// Grid layout: 3 columns (Left, Center, Right) x 3 rows (Top, Middle, Bottom)
 	constexpr int CELL_WIDTH = 180;
@@ -279,8 +280,8 @@ void Screen_Test::render_alignment_showcase()
 	const int GRID_Y = 100;
 	constexpr int CELL_SPACING = 10;
 
-	constexpr std::string_view hLabels[] = { "Left", "Center", "Right" };
-	constexpr std::string_view vLabels[] = { "Top", "Middle", "Bottom" };
+	const std::string_view hLabels[] = { hb::client::tr("dev.test.text.alignment.left"), hb::client::tr("dev.test.text.alignment.center"), hb::client::tr("dev.test.text.alignment.right") };
+	const std::string_view vLabels[] = { hb::client::tr("dev.test.text.alignment.top"), hb::client::tr("dev.test.text.alignment.middle"), hb::client::tr("dev.test.text.alignment.bottom") };
 
 	for (int col = 0; col < 3; col++)
 	{
@@ -311,13 +312,13 @@ void Screen_Test::render_alignment_showcase()
 			draw_rect_outline(cellX, cellY, CELL_WIDTH, CELL_HEIGHT, 100, 100, 100);
 
 			hb::shared::geometry::GameRectangle rect(cellX, cellY, CELL_WIDTH, CELL_HEIGHT);
-			hb::shared::text::draw_text_aligned(GameFont::Default, rect, "Text",
+			hb::shared::text::draw_text_aligned(GameFont::Default, rect, hb::client::tr("dev.test.text.alignment.sample"),
 			                         hb::shared::text::TextStyle::from_color(GameColors::UIWhite),
 			                         alignments[row][col]);
 		}
 	}
 
 	int exampleY = GRID_Y + 3 * (CELL_HEIGHT + CELL_SPACING) + 20;
-	hb::shared::text::draw_text(GameFont::Default, GRID_X, exampleY, "Usage: hb::shared::geometry::GameRectangle rect(x, y, width, height);", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(150, 200, 150)));
+	hb::shared::text::draw_text(GameFont::Default, GRID_X, exampleY, hb::client::tr("dev.test.text.alignment.usage", {{"sample", "hb::shared::geometry::GameRectangle rect(x, y, width, height);"}}), hb::shared::text::TextStyle::from_color(hb::shared::render::Color(150, 200, 150)));
 	hb::shared::text::draw_text(GameFont::Default, GRID_X, exampleY + 16, "       hb::shared::text::draw_text_aligned(fontId, rect, text, style, hAlign, vAlign);", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(150, 200, 150)));
 }

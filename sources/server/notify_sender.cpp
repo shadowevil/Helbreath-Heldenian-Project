@@ -197,6 +197,63 @@ void send_map_locked(CGame& game, int client_h)
 		std::nullopt, requires_init_data_sent);
 }
 
+/// <summary>Sends the effect and duration selected by an ability activation.</summary>
+static void send_ability_activation_notice(CGame& game, int client_h, std::int16_t ability, std::int16_t seconds)
+{
+	const std::initializer_list<notice_value> duration{{"seconds", seconds}};
+	switch (ability)
+	{
+	case 1:
+		send_notice_packet(game, client_h, "notice.ability.activation.halve_enemy_hp", duration, std::nullopt, false);
+		break;
+	case 2:
+		send_notice_packet(game, client_h, "notice.ability.activation.freeze_enemy", duration, std::nullopt, false);
+		break;
+	case 3:
+		send_notice_packet(game, client_h, "notice.ability.activation.paralyze_enemy", duration, std::nullopt, false);
+		break;
+	case 4:
+		send_notice_packet(game, client_h, "notice.ability.activation.instant_kill", duration, std::nullopt, false);
+		break;
+	case 5:
+		send_notice_packet(game, client_h, "notice.ability.activation.steal_enemy_hp", duration, std::nullopt, false);
+		break;
+	case 50:
+		send_notice_packet(game, client_h, "notice.ability.activation.exhaust_enemy_weapon", duration, std::nullopt, false);
+		break;
+	case 51:
+		send_notice_packet(game, client_h, "notice.ability.activation.block_physical_attacks", duration, std::nullopt, false);
+		break;
+	case 52:
+		send_notice_packet(game, client_h, "notice.ability.activation.untouchable", duration, std::nullopt, false);
+		break;
+	case 55:
+		if (seconds > 90)
+			send_notice_packet(game, client_h, "notice.ability.activation.incantation_minutes",
+				{{"minutes", seconds / 60}}, std::nullopt, false);
+		else
+			send_notice_packet(game, client_h, "notice.ability.activation.incantation_seconds", duration, std::nullopt, false);
+		break;
+	default:
+		// Unknown abilities previously added a blank line after the activation cue.
+		send_notice_packet(game, client_h, "notice.ability.activation.no_details",
+			{{"text", std::string_view{}}}, std::nullopt, false);
+		break;
+	}
+}
+
+/// <summary>Sends the cooldown that follows an expired ability.</summary>
+static void send_ability_expired_notice(CGame& game, int client_h, std::int16_t remaining)
+{
+	const int seconds = remaining == 0 ? SpecialAbilityTimeSec : remaining;
+	if (seconds > 90)
+		send_notice_packet(game, client_h, "notice.ability.expired_minutes",
+			{{"minutes", seconds / 60}}, std::nullopt, false);
+	else
+		send_notice_packet(game, client_h, "notice.ability.expired_seconds",
+			{{"seconds", seconds}}, std::nullopt, false);
+}
+
 void send_initial_force_recall(CGame& game, int client_h, int ticks_left)
 {
 	constexpr int ticks_per_minute = 20;
@@ -431,6 +488,13 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.ability_type = static_cast<int16_t>(v2);
 		pkt.seconds_left = static_cast<int16_t>(v3);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (ret >= 0 && bound_notice_client(game, to_h) != nullptr)
+		{
+			if (pkt.status_type == 1)
+				send_ability_activation_notice(game, to_h, pkt.ability_type, pkt.seconds_left);
+			else if (pkt.status_type == 3)
+				send_ability_expired_notice(game, to_h, pkt.seconds_left);
+		}
 	}
 	break;
 

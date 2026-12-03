@@ -7,6 +7,7 @@
 #include "game.h"
 #include "game_mode_manager.h"
 #include "game_fonts.h"
+#include "localization.h"
 #include "text_lib_ext.h"
 #include "input.h"
 #include "resolution_config.h"
@@ -73,9 +74,9 @@ void Screen_TestPrimitives::render_header()
 	auto& res = hb::shared::render::ResolutionConfig::get();
 	int W = res.logical_width();
 
-	hb::shared::text::draw_text(GameFont::Default, W / 2 - 100, 5, "PRIMITIVE RENDERING TEST",
+	hb::shared::text::draw_text(GameFont::Default, W / 2 - 100, 5, hb::client::tr("dev.test.primitives.title"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 220, 100)));
-	hb::shared::text::draw_text(GameFont::Default, W - 80, 5, "ESC=Quit",
+	hb::shared::text::draw_text(GameFont::Default, W - 80, 5, hb::client::tr("dev.test.primitives.controls"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(160, 160, 160)));
 }
 
@@ -115,7 +116,7 @@ void Screen_TestPrimitives::render_pixel_tests(int y)
 
 	int s3 = W * 2 / 3;
 	int alphaSpacing = W / 10;
-	hb::shared::text::draw_text(GameFont::Default, s3, y + 2, "Alpha: 255  192  128  64",
+	hb::shared::text::draw_text(GameFont::Default, s3, y + 2, hb::client::tr("dev.test.primitives.alpha_values", {{"values", "255  192  128  64"}}),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 	for (int i = 0; i < 4; i++)
 	{
@@ -136,7 +137,7 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 	int rowH = (res.logical_height() - 30) / 7;
 	int contentH = rowH - 16;
 
-	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_line (Alpha)",
+	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, hb::client::tr("dev.test.primitives.line_alpha", {{"method", "draw_line"}}),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
 	int cx = W / 6, cy = y + rowH / 2 + 4;
@@ -155,7 +156,7 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 
 	int lx = W / 3;
 	int lineW = W / 5;
-	hb::shared::text::draw_text(GameFont::Default, lx, y + 2, "Alpha: 255  192  128  64",
+	hb::shared::text::draw_text(GameFont::Default, lx, y + 2, hb::client::tr("dev.test.primitives.alpha_values", {{"values", "255  192  128  64"}}),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 	int lineSpacing = contentH / 4;
 	m_game->m_Renderer->draw_line(lx, y + 16 + lineSpacing * 0, lx + lineW, y + 16 + lineSpacing * 0, hb::shared::render::Color(255, 255, 0, 255), hb::shared::render::BlendMode::Alpha);
@@ -164,7 +165,7 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 	m_game->m_Renderer->draw_line(lx, y + 16 + lineSpacing * 3, lx + lineW, y + 16 + lineSpacing * 3, hb::shared::render::Color(255, 255, 0, 64), hb::shared::render::BlendMode::Alpha);
 
 	int dx = W * 2 / 3;
-	hb::shared::text::draw_text(GameFont::Default, dx, y + 2, "Diagonal / Vertical",
+	hb::shared::text::draw_text(GameFont::Default, dx, y + 2, hb::client::tr("dev.test.primitives.diagonal_vertical"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 	m_game->m_Renderer->draw_line(dx, y + 16, dx + contentH, y + 16 + contentH, hb::shared::render::Color(0, 255, 128), hb::shared::render::BlendMode::Alpha);
 	int midX = dx + contentH + 20;
@@ -181,7 +182,7 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 	int rowH = (res.logical_height() - 30) / 7;
 	int contentH = rowH - 16;
 
-	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_line (Additive)",
+	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, hb::client::tr("dev.test.primitives.line_additive", {{"method", "draw_line"}}),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
 	int cx = W / 6, cy = y + rowH / 2 + 4;
@@ -200,7 +201,7 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 
 	int lx = W / 3;
 	int lineW = W / 5;
-	hb::shared::text::draw_text(GameFont::Default, lx, y + 2, "Overlapping (accumulation)",
+	hb::shared::text::draw_text(GameFont::Default, lx, y + 2, hb::client::tr("dev.test.primitives.accumulation"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 	for (int i = 0; i < 6; i++)
 	{
@@ -215,7 +216,7 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 
 	int rx = W * 2 / 3;
 	int rgbW = W / 5;
-	hb::shared::text::draw_text(GameFont::Default, rx, y + 2, "RGB overlap",
+	hb::shared::text::draw_text(GameFont::Default, rx, y + 2, hb::client::tr("dev.test.primitives.rgb_overlap", {{"channels", "RGB"}}),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 	for (int i = 0; i < 5; i++)
 	{
@@ -264,7 +265,7 @@ void Screen_TestPrimitives::render_rect_filled_tests(int y)
 	int oRectW = W / 8;
 	m_game->m_Renderer->draw_rect_filled(s3, y + 16, oRectW, rectH, hb::shared::render::Color(255, 0, 0));
 	m_game->m_Renderer->draw_rect_filled(s3 + oRectW / 2, y + 16 + rectH / 4, oRectW, rectH, hb::shared::render::Color(0, 0, 255, 128));
-	hb::shared::text::draw_text(GameFont::Default, s3, y + rowH - 14, "alpha overlap",
+	hb::shared::text::draw_text(GameFont::Default, s3, y + rowH - 14, hb::client::tr("dev.test.primitives.alpha_overlap"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 }
 
@@ -301,14 +302,14 @@ void Screen_TestPrimitives::render_rect_outline_tests(int y)
 	m_game->m_Renderer->draw_rect_outline(nx, y + 16, nw, rectH, hb::shared::render::Color(255, 100, 100), 1);
 	m_game->m_Renderer->draw_rect_outline(nx + nw / 6, y + 16 + rectH / 5, nw * 2 / 3, rectH * 3 / 5, hb::shared::render::Color(100, 255, 100), 1);
 	m_game->m_Renderer->draw_rect_outline(nx + nw / 3, y + 16 + rectH * 2 / 5, nw / 3, rectH / 5, hb::shared::render::Color(100, 100, 255), 1);
-	hb::shared::text::draw_text(GameFont::Default, nx, y + rowH - 14, "nested",
+	hb::shared::text::draw_text(GameFont::Default, nx, y + rowH - 14, hb::client::tr("dev.test.primitives.nested"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 
 	int ax = W * 2 / 3 + 10;
 	int aRectW = W / 7;
 	m_game->m_Renderer->draw_rect_outline(ax, y + 16, aRectW, rectH, hb::shared::render::Color(255, 255, 0, 255), 2);
 	m_game->m_Renderer->draw_rect_outline(ax + aRectW / 3, y + 16 + rectH / 6, aRectW, rectH, hb::shared::render::Color(255, 255, 0, 128), 2);
-	hb::shared::text::draw_text(GameFont::Default, ax, y + rowH - 14, "alpha overlap",
+	hb::shared::text::draw_text(GameFont::Default, ax, y + rowH - 14, hb::client::tr("dev.test.primitives.alpha_overlap"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 }
 
@@ -342,7 +343,7 @@ void Screen_TestPrimitives::render_rounded_rect_filled_tests(int y)
 	int oRectW = W / 6;
 	m_game->m_Renderer->draw_rounded_rect_filled(ax, y + 16, oRectW, rectH, 10, hb::shared::render::Color(0, 200, 255));
 	m_game->m_Renderer->draw_rounded_rect_filled(ax + oRectW / 3, y + 16 + rectH / 4, oRectW, rectH, 10, hb::shared::render::Color(255, 100, 0, 128));
-	hb::shared::text::draw_text(GameFont::Default, ax, y + rowH - 14, "alpha overlap",
+	hb::shared::text::draw_text(GameFont::Default, ax, y + rowH - 14, hb::client::tr("dev.test.primitives.alpha_overlap"),
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 }
 

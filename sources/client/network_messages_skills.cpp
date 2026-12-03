@@ -348,23 +348,6 @@ namespace NetworkMessageHandlers {
 		{
 			audio_manager::get().play_game_sound(sound_type::effect, 35, 0);
 			event_list_manager::get().add_event(hb::client::tr("notice.ability.use"), 10);
-			switch (v2) {
-			case 1: G_cTxt = std::format(NOTIFY_MSG_HANDLER5, v3); break;
-			case 2: G_cTxt = std::format(NOTIFY_MSG_HANDLER6, v3); break;
-			case 3: G_cTxt = std::format(NOTIFY_MSG_HANDLER7, v3); break;
-			case 4: G_cTxt = std::format(NOTIFY_MSG_HANDLER8, v3); break;
-			case 5: G_cTxt = std::format(NOTIFY_MSG_HANDLER9, v3); break;
-			case 50:G_cTxt = std::format(NOTIFY_MSG_HANDLER10, v3); break;
-			case 51:G_cTxt = std::format(NOTIFY_MSG_HANDLER11, v3); break;
-			case 52:G_cTxt = std::format(NOTIFY_MSG_HANDLER12, v3); break;
-			case 55: 
-				if (v3 > 90)
-					G_cTxt = std::format("You cast a powerfull incantation, you can't use it again before {} minutes.", v3 / 60);
-				else
-					G_cTxt = std::format("You cast a powerfull incantation, you can't use it again before {} seconds.", v3);
-				break;
-			}
-			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 		}
 		else if (v1 == 2) // Finished using
 		{
@@ -407,19 +390,7 @@ namespace NetworkMessageHandlers {
 		{
 			game->m_player->m_is_special_ability_enabled = false;
 			game->on_game()->m_special_ability_setting_time = game->m_cur_time;
-			if (v3 == 0)
-			{
-				game->m_player->m_special_ability_time_left_sec = 1200;
-				event_list_manager::get().add_event(hb::client::tr("notice.ability.expired_fixed_cooldown"), 10);
-			}
-			else
-			{
-				game->m_player->m_special_ability_time_left_sec = static_cast<int>(v3);
-				if (v3 > 90)
-					G_cTxt = std::format("Special ability has run out! Will be available in {} minutes.", v3 / 60);
-				else G_cTxt = std::format("Special ability has run out! Will be available in {} seconds.", v3);
-				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
-			}
+			game->m_player->m_special_ability_time_left_sec = v3 == 0 ? 1200 : v3;
 		}
 		else if (v1 == 4) // Unequiped the SA item
 		{

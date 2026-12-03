@@ -9,7 +9,6 @@
 #include "sprite_id.h"
 #include "text_lib_ext.h"
 #include "net_messages.h"
-#include <format>
 #include <string>
 #include <cstdlib>
 #include "input.h"
@@ -191,38 +190,33 @@ bool DialogBox_Slates::on_item_drop()
 		short slate_id = player().m_item_list[item_id]->m_id_num;
 		if (slate_id >= 868 && slate_id <= 871)
 		{
-			std::string item_id_text;
 			switch (slate_id) {
 			case 868: // Slate UL
 				if (m_slot_ul == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_ul = item_id;
-					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
-					add_event_list(item_id_text.c_str(), 10);
+					add_event_list(hb::client::tr("ui.item.unknown_name", {{"id", std::to_string(item_id)}}), 10);
 				}
 				break;
 			case 869: // Slate LL
 				if (m_slot_ll == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_ll = item_id;
-					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
-					add_event_list(item_id_text.c_str(), 10);
+					add_event_list(hb::client::tr("ui.item.unknown_name", {{"id", std::to_string(item_id)}}), 10);
 				}
 				break;
 			case 870: // Slate UR
 				if (m_slot_ur == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_ur = item_id;
-					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
-					add_event_list(item_id_text.c_str(), 10);
+					add_event_list(hb::client::tr("ui.item.unknown_name", {{"id", std::to_string(item_id)}}), 10);
 				}
 				break;
 			case 871: // Slate LR
 				if (m_slot_lr == -1) {
 					inventory_manager::get().lock_item(item_id);
 					m_slot_lr = item_id;
-					item_id_text = hb::client::tr("ui.slates.item_id", {{"id", std::format("{}", item_id)}});
-					add_event_list(item_id_text.c_str(), 10);
+					add_event_list(hb::client::tr("ui.item.unknown_name", {{"id", std::to_string(item_id)}}), 10);
 				}
 				break;
 			}

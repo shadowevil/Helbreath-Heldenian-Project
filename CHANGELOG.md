@@ -853,3 +853,5 @@ Stored only unique names for item, NPC, magic, and skill localization references
 Localized client captions for config reload, Apocalypse, Heldenian, empty shops, and developer teleport diagnostics.
 
 Localized locked-map warnings and operator broadcast chat using the server catalog. Localized the exchange submit button and the logout cancellation message.
+
+Localized special ability activation and expiry notices, slate item feedback, the login News shortcut, and both developer test screens.

@@ -428,9 +428,14 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 		return true;
 	}
 
-	if (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
+	// Ability captions follow their typed state cue and can use the published catalog during a reload.
+	const bool ability_notice = key.starts_with("notice.ability.activation.")
+		|| key == "notice.ability.expired_minutes" || key == "notice.ability.expired_seconds";
+	const bool show_ability_now = ability_notice && !arguments.requires_items
+		&& hb::client::server_text::has_published_catalog();
+	if (!show_ability_now && (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
 		|| (arguments.requires_items && !game->m_config_progress.of(ConfigCacheType::Items).complete)
-		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete))
+		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete)))
 	{
 		return false;
 	}
@@ -654,7 +659,7 @@ void noticement_handler(CGame* game, char* data, uint32_t msg_size)
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
 		break;
 	}
-	event_list_manager::get().add_event("Press F1 for news and help.", 10);
+	event_list_manager::get().add_event(hb::client::tr("ui.news.help_shortcut"), 10);
 	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Help, 0, 0, 0);
 }
 

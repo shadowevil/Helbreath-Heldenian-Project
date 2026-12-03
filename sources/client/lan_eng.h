@@ -278,14 +278,6 @@
 #define	NOTIFY_MSG_HANDLER2	"{} withdrew from the party."
 #define	NOTIFY_MSG_HANDLER4	"Use special ability!"
 
-#define	NOTIFY_MSG_HANDLER5	"Decrease enemy's HP by 50%! Lasts {} seconds!"
-#define	NOTIFY_MSG_HANDLER6	"Freeze enemy! Lasts {} seconds!"
-#define	NOTIFY_MSG_HANDLER7	"Paralyze enemy! Lasts {} seconds!"
-#define	NOTIFY_MSG_HANDLER8	"Kill enemy at once! Lasts {} seconds!"
-#define	NOTIFY_MSG_HANDLER9	"Earn same HP as you decrease enemy's HP! During {}Sec!"
-#define	NOTIFY_MSG_HANDLER10	"Exhaust enemy's weapon! Lasts {} seconds!"
-#define	NOTIFY_MSG_HANDLER11	"Protect from physical attack! Lasts {} seconds!"
-#define	NOTIFY_MSG_HANDLER12	"You are untouchable for {} seconds!"
 
 #define	NOTIFY_MSG_HANDLER13	"Special ability has been set!"
 #define	NOTIFY_MSG_HANDLER14	"Ability that decreases enemy's HP by 50%: Can use after {}Min"
@@ -306,7 +298,6 @@
 #define	NOTIFY_MSG_HANDLER28	"Ability that protects from physical attack: Can use after {}Sec"
 #define	NOTIFY_MSG_HANDLER29	"Ability that makes character untouchable: Can use after {}Sec"
 
-#define	NOTIFY_MSG_HANDLER30	"Special ability has run out! Will be available in 20 minutes."
 #define	NOTIFY_MSG_HANDLER31	"Special ability has been released."
 #define	NOTIFY_MSG_HANDLER32	"You can now use a special ability!"
 

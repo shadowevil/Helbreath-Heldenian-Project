@@ -45,7 +45,7 @@ namespace NetworkMessageHandlers {
 
 	// Map
 	void HandleMapStatusNext(CGame* game, char* data, uint32_t msg_size);
-void HandleShowMap(CGame* game, char* data, uint32_t msg_size);
+	void HandleShowMap(CGame* game, char* data, uint32_t msg_size);
 
 	// Events
 	void HandleSpawnEvent(CGame* game, char* data, uint32_t msg_size);
