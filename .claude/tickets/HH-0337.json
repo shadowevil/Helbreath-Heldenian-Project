@@ -1,7 +1,7 @@
 {
   "id": "HH-0337",
   "summary": "d-089 W4: Client remaining raw char and C string sites, file by file",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:46Z",
-  "updated": "2026-12-01T02:40:28Z",
+  "updated": "2026-12-03T17:51:19Z",
   "links": {
     "commits": [
       "765ec959",
@@ -29,13 +29,18 @@
       "author": "client",
       "at": "2026-11-30T11:44:35Z",
       "body": "Client delivery (bak 2e0677e2 and 7090d8ca, 83 files with the new client/fixed_text.h; script `.claude/tools/scripts/client_c_strings.py`, base 40ffb739). Not committed, live checks not run.\n\nDone: every snprintf, strlen/strnlen, strcmp/strncmp, strstr, memset and memcmp in sources/client, sources/sfml_engine and shared/render outside the files below; the char text locals and members there; the HH-0373, HH-0334 and HH-0335 notes. Packet char fields are read and written through hb::client::read_fixed_text / write_fixed_text.\n\n**C string sites left, files owned by other editors**\n- screen_on_game.cpp: 5 calls (memset and snprintf on dropDlg->m_target_name). They keep `char m_target_name[32]` in dialog_box_item_drop_amount.h, which bank, exchange and sell_list clear with std::ranges::fill.\n- overlay_change_password.cpp: 4 snprintf into the request. overlay_query_delete_character.cpp: 4 snprintf.\n- screen_select_character.cpp: 4 (3 strnlen, 1 snprintf). It keeps CEntityRenderState::m_name a std::array<char, 12>.\n- login_session.*: no C call found.\n\n**Raw char text left, not converted in this delivery**\n- The enable_dialog_box / enable / toggle / on_enable chain (`const char* string`, about 60 files): W2 left it unverified; only fishing passes text, and null means none.\n- `const char*` literal tables and file paths (screens, font and sound paths, load_face, LoadFontFromFile, create_texture_from_file, screenshot, set_title, show_message_box, _GetFilename), and small parameters or returns (get_npc_config_name_by_id, TargetObjectInfo::m_name, draw_object_name, menu_tab_kit, sys menu, item creator names, agent_bridge keys, map_data reasons, guild put, noticement).\n- Binary, not text: wire handlers' `char* data`, memcpy of packets and tiles, shop_manager's request buffer, map_data's 256-byte header, m_item_order, equip_poi_status and the draw-order tables. sfml_renderer.cpp adapterName is the Win32 adapter name.\n\n**Faults seen in the old code**\n- chat_msg_handler copied up to 112 bytes into a 100-byte buffer when the cut was late; send_chat_message copied any text into 300 bytes. Both buffers are gone.\n- TesterMapEntry.name and TesterItemSearchEntry.name were read without a bound; they are bounded now."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:51:19Z",
+      "body": "The named live gameplay paths were exercised across the sweep: normal character selection, successful creation and deletion, Force Login and credential result screens, a real NPC shop and item purchases, and item rendering and inventory placement. The current run added 58-byte local chat at 1.0x and 1.8x, received byte for byte, with the final token visible in overhead and history, plus normal HUD and potion tooltip rendering. Evidence: .claude/scratch/tester/hh0334/chat-live.json, HH-0336-live-results.json, HH-0371-password-live.json, HH-0358-empty-shop.json and HH-0377-disposable-placement.json under verification scratch. This live check sampled the named routes, not every caller in the refactor."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -61,9 +66,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T17:51:19Z",
+          "done": "2026-12-03T17:51:19Z"
         }
       ]
     }

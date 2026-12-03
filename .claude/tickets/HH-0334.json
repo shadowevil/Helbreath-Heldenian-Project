@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:45Z",
-  "updated": "2026-12-01T02:40:23Z",
+  "updated": "2026-12-03T17:51:20Z",
   "links": {
     "commits": [
       "9d8239a3"
@@ -23,6 +23,13 @@
     ]
   },
   "body": "W1 of HH-0332 (d-089). draw_text (251 callers) and draw_text_aligned (205) and measure_text move to std::string_view. Mode 1, about 11 files, 3 cycles. Null-literal callers not yet measured: measure them first.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n## W1 implemented (2026-11-29, editor)\n\nCheckpoint 0c5870f5, 17 files, not committed. The renderer, text renderer, bitmap font and text_lib text parameters (draw_text*, measure_text*, fitting count, pixel runs) and put_string / put_aligned_string / put_string_spr_font take std::string_view. The styled runs (measure_run, draw_run, bake_run, bake_glow: the UTF-8 baking path and panel kit) keep const char*: not in this wave.\n\n- Null callers: measured by parsing 811 sites (declarations included) in client and ccontrols: 0 null literals, 0 literal-0 text arguments, and no pointer that can be null (pointer variables traced by hand).\n- Text still ends at its first NUL: text_lib trims every view at its entry points, so std::string callers with an embedded NUL draw as they did through c_str().\n- The only terminator needed below is SFML's: sf::Text gets std::string(text) at 3 sites (same ANSI decode as the const char* constructor).\n- Windows All Debug -NoDeploy: passed, 0 errors, no source file changed during it.\n- Linux: full client and server builds unverified (other Linux builds running); g++ -fsyntax-only with the CMake flags passes on 9 files (the 4 engine files, dialog_box, game_screen, dialog_box_shop, panel_kit, screen_select_character).\n\nLive checks wanted: login, character select, dialogs, chat wrapping (long lines), overhead chat, tooltips, HUD numbers compared with a build before the change.\n\n**Committed, 2026-11-29 (pm):** 9d8239a3. Opus review PASS, low notes only. Windows Debug built by the editor (incremental); full Linux and the live looks (long chat, overhead chat, level-up boxes, HUD, create help, select footer, NPC talk, 1x and fractional scale, against an older build) are pending. Moved to HH-0337: draw_stat_value and the run/bake functions still const char*, a NUL contract comment in text_renderer.h, the (char*) casts.\n\n**Clean build, 2026-11-30 (pm):** HEAD c3034845 exported and built on Linux Debug, server and client: 0 errors, 0 warnings. Windows and Release of a clean HEAD are unproven.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:51:20Z",
+      "body": "The running client rendered login and character selection, long chat in History and overhead, numeric HUD fields and the Health Potion tooltip at 1.0x and 1.8x. Both 58-byte lines were echoed byte for byte and displayed their final token. A compatible pre-change client or same-scene baseline was not available for the old/new screenshot comparison. Evidence: .claude/scratch/tester/hh0334/chat-live.json and nearby captures."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

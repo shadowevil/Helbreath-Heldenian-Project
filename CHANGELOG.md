@@ -931,3 +931,5 @@ Verified the Dark Elf and Crossbow Guard Tower arrow heights against real attack
 Verified both Heldenian start and end modes, the active-war refusal, and the saved winner.
 
 Verified that the Heldenian reward is paid once after the war and recorded a live Battle Field flag cleanup check.
+
+Verified client text handling through login, character creation, shop and inventory paths, and long chat at two UI scales. Recorded the remaining comparison and attack timing gaps.
