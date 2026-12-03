@@ -935,3 +935,5 @@ Verified that the Heldenian reward is paid once after the war and recorded a liv
 Verified client text handling through login, character creation, shop and inventory paths, and long chat at two UI scales. Recorded the remaining comparison and attack timing gaps.
 
 Verified Heldenian counts reach both battlefield clients during live play.
+
+Verified that single-target magic damages enemy players during and after Heldenian.
