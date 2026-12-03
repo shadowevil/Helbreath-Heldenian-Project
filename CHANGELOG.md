@@ -893,3 +893,5 @@ Verified hair color wrapping and confirmed that rejected dye targets leave the d
 Verified two-way chat, history, and whisper targeting in the running client. Recorded the remaining Text dialog checks and the TEST and PROD preflight results.
 
 Reopened the Map dialog ticket after confirming that its coordinate text can extend beyond the visible parchment.
+
+Verified that party rosters refresh after withdrawal, disbanding, re-forming, and changing maps. Recorded the live item config comparison.
