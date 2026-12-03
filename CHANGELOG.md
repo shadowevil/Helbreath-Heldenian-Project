@@ -1045,3 +1045,5 @@ Verified exact item identity and counts across ground splits, bank operations, e
 Verified the configured stat gain and live allocation at the cap, plus real startup refusal of invalid point ranges and incompatible stat settings.
 
 Recorded live retention and reuse after expired arena tickets and applying dye removal to an uncolored item.
+
+Verified the distinct spell-damage bonuses, improved mana saving, and the removal of the old melee bonus on the two staffs.
