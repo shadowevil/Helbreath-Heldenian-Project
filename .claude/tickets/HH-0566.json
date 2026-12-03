@@ -1,7 +1,7 @@
 {
   "id": "HH-0566",
   "summary": "Login: the world can open before every config page arrived",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:49:31Z",
-  "updated": "2026-12-01T18:24:09Z",
+  "updated": "2026-12-03T16:33:08Z",
   "links": {
     "commits": [
       "19313928"
@@ -33,6 +33,16 @@
       "author": "pm",
       "at": "2026-12-01T09:26:09Z",
       "body": "Correction to the comment before this: no review of HH-0566 is on record, so there is no reviewed text to compare with. Both halves get a full review when the mutants and the build end."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:30:00Z",
+      "body": "Live cache checks passed on Windows. Cold login downloaded all nine config types and wrote nine cache files. Warm login entered with zero config requests and zero localization pages. Truncating 1,000 bytes from only the scratch localization cache caused one request and nine localization pages, and the repaired 58,957-byte cache matched the original byte for byte. Evidence: HH-0566-cold.json, HH-0566-warm.json, and HH-0566-corrupt.json in .claude/scratch/pm/verified_live_batch. The queue-stall timeout behavior still needs a controlled live test."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:33:08Z",
+      "body": "Controlled live timeout check passed. A loopback TCP relay forwarded the actual developer-server exchange and withheld its response after the journaled 592-byte RequestInitData. The client showed Connection Lost 10.15 seconds after that request. In a separate run the scratch client was suspended for 11.00 seconds while init bytes were held. It remained on Waiting Init Data after resuming, then entered Elvine after the reply was released. Raw measurements are in HH-0566-init-data-timeout.json and HH-0566-stalled-client.json under the verification scratch directory."
     }
   ],
   "goals": [
@@ -67,7 +77,7 @@
     {
       "id": "G2",
       "title": "Waits count from the last progress",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -86,9 +96,9 @@
         {
           "id": "S3",
           "title": "Build and review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T10:22:25Z",
-          "done": null
+          "done": "2026-12-03T16:33:08Z"
         }
       ]
     }

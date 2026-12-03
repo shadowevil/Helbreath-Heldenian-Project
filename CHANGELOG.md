@@ -879,3 +879,5 @@ Verified Pick Axe mining and the Blonde Bar recipe with live drop, crafting and 
 Verified password input protection and game connection recovery in the running client. Reopened the Slates dialog ticket after finding a clickable area mismatch across UI scales.
 
 Verified that ignoring a sender suppresses their whispers and unignoring that sender restores delivery.
+
+Verified login config downloads, cache reuse and repair, and timeout behavior after a stalled client.
