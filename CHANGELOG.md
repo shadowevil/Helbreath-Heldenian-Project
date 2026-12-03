@@ -1031,3 +1031,5 @@ Verified that a normal war-mode melee hit reveals an invisible attacker and reco
 Verified that a real expired resurrection offer is refused and leaves the character at the same death location.
 
 Verified that a silent client still takes real damage after seven seconds under the stock disconnect timeout.
+
+Verified live combat logout protection after a genuine connection timeout and confirmed a native Linux client login on the matched protocol.
