@@ -1,0 +1,79 @@
+{
+  "id": "HH-0162",
+  "summary": "UI text drop shadow inconsistent at scaled windows: integer position rounding; sub-pixel UI text",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T01:25:50Z",
+  "updated": "2026-11-27T03:04:17Z",
+  "links": {
+    "commits": [
+      "d7918ace"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-11-26: \"Also a lot of the UI text is failing to keep a consistent drop shadow\". d-034 / d-046: dialog text draws over a black +1 px right/down drop shadow. Seen on the user's client at a 1366x768 window (System Menu, Graphics tab): some lines look shadowed, others faint or without one; not yet measured.\n\nThe user's diagnosis, 2026-11-26: \"It's strictly a positional issue - integer rounding - we might want to add in sub pixel rendering for UI\". At a non-integer window scale the text and its +1 px shadow are snapped to whole output pixels separately, so the shadow's apparent offset varies line to line (0, 1 or 2 output px). Direction: sub-pixel positioning for UI text (and its shadow), so the offset scales consistently.\n\n**Done when:** every UI text draw keeps a consistent 1 px shadow at the common window sizes (1366x768, 1920x1080 and the native size), checked pixel for pixel on screenshots; the cause and the fix are written here.\n\nSource: user report 2026-11-26; screenshot build/screenshots/shadow_check.png.\n\n**Committed d7918ace, 2026-11-26:** review passed; measured before/after (1366x768: 4 of 11 lines 2 px -> all 1 px; 1408x881 mixed -> all 1 px; 800x600 unchanged). Whole-pixel offset, not true sub-pixel: 1 px below scale 1.5, 2 px from 1.5 (2 px case not measured). User to choose: keep this sharp fix or go true sub-pixel (slight blur).\n\n**User decision, 2026-11-26:** \"We can keep it until I see another issue.\" The sharp whole-pixel offset stays; closed on the measured before/after (d7918ace). Reopen if a new shadow issue shows up.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T02:00:43Z",
+      "body": "Editor, 2026-11-26. Built, not committed.\n\n**Cause:** panel-kit recipe text drew its copies as separate draws. dialog_text::draw (dialog_text_styles.h:73) drew the shadow at logical x+1, y+1. The recipe's own d.dx / d.dy copies did the same (panel_kit.cpp passes). SFMLTextRenderer::draw_run then snapped each draw to a whole output pixel on its own (sfml_text_renderer.cpp draw_run -> draw_at_output_resolution -> snap_to_output_pixel). The gap was therefore round(s(y+1)) - round(sy): 1 or 2 output px line by line at s = 1.28 (1024x768, 1366x768), and 1 or 2 per axis at s = 1.47 (1408x881). The TTF draw_text path already avoided this through draw_text_offset / output_shift.\n\n**Fix:** ITextRenderer::draw_run takes a copy offset (dx, dy), added after the snap as round(d * s) output px. panel_kit passes routes recipe copies through it, text_recolored takes a shift, and dialog_text::draw passes {1,1}. Native 800x600 is unchanged (offset = d exactly).\n\n**Measured** (System Menu, Graphics tab; per-line shadow offset from glyph edges, lossless captures):\n- 800x600: (1,1) on every line before and after.\n- 1366x768 (s=1.28): before, dy 2 on 4 of 11 lines and 1 on the rest; after, (1,1) on all 11.\n- 1408x881 (s=1.47, the largest window this desktop allows): before, dx 1-2 and dy 1-3 mixed; after, (1,1) on all 11.\n- 1920x1080: not measurable here (the window clamps to 1408x881). Derived: s=1.8, so the offset is a constant 2 px after the fix, versus 1 or 2 before."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T02:05:14Z",
+      "body": "Precision note (editor):\n- The per-line offsets are the mode of an edge histogram from lossless captures. The histogram is noisy: stray counts appear even at 800x600. The before/after split is clear; for 1408x881 it was also confirmed by eye on zoomed crops.\n- The fix is a constant whole-pixel offset, round(1 * s), not sub-pixel positioning: 1 px up to s = 1.49, 2 px from s = 1.5. The 2 px case was not measured here.\n- True sub-pixel placement (offset exactly s) would need smooth glyph sampling, which blurs. That choice is left to the user.\n- Only recipe labels on the System Menu Graphics tab were measured. Recipe emboss offsets go through the same path, derived from the code.\n- No Linux build was run."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Consistent UI text shadow at scaled windows",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Measure before (1024/1366, 1408, 800)",
+          "status": "done",
+          "started": "2026-11-27T01:46:48Z",
+          "done": "2026-11-27T01:46:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Find the rounding cause",
+          "status": "done",
+          "started": "2026-11-27T01:46:48Z",
+          "done": "2026-11-27T01:46:48Z"
+        },
+        {
+          "id": "S3",
+          "title": "Offset-aware draw_run, recipe copies and dialog_text shadow",
+          "status": "done",
+          "started": "2026-11-27T01:46:48Z",
+          "done": "2026-11-27T01:52:01Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-11-27T01:52:01Z",
+          "done": "2026-11-27T01:52:01Z"
+        },
+        {
+          "id": "S5",
+          "title": "Measure after",
+          "status": "done",
+          "started": "2026-11-27T01:52:01Z",
+          "done": "2026-11-27T01:52:01Z"
+        }
+      ]
+    }
+  ]
+}

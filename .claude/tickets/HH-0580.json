@@ -1,0 +1,21 @@
+{
+  "id": "HH-0580",
+  "summary": "A failed craft leaks the created item",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:07:40Z",
+  "updated": "2026-12-01T06:07:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The failed-craft path does not delete the `CItem` it made.\n\n**Done when:** fixed or given its reason, compared with 3.82; tested; reviewed.\n\nSource: review of HH-0567, 2026-12-01, by reading.\n"
+}

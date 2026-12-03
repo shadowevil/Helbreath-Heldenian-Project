@@ -1,9 +1,4 @@
-// game_mode.h: Game mode enumeration
-//
-// Extracted from game_mode_manager.h so that IGameScreen and derived classes
-// can reference GameMode values without depending on the full GameModeManager.
-//
-//////////////////////////////////////////////////////////////////////
+// Lets screens reference GameMode without including game_mode_manager.h.
 
 #pragma once
 
@@ -22,10 +17,8 @@ enum class GameMode : int8_t {
     WaitingInitData = 3,
     MainGame = 4,
     ConnectionLost = 5,
-    Msg = 6,
     CreateNewAccount = 7,
     Login = 8,
-    QueryForceLogin = 9,
     SelectCharacter = 10,
     CreateNewCharacter = 11,
     WaitingResponse = 12,

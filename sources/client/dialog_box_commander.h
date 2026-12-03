@@ -1,7 +1,9 @@
 #pragma once
-#include "dialog_box.h"
+#include "crusade_dialog.h"
+#include "crusade_map.h"
+#include <string_view>
 
-class DialogBox_Commander : public IDialogBox
+class DialogBox_Commander : public crusade_dialog
 {
 public:
 	DialogBox_Commander(CGame* game);
@@ -24,6 +26,32 @@ public:
 	int m_selected_faction{};
 
 private:
+	void draw_main(short sX, short sY);
+	void draw_set_tp(short sX, short sY);
+	void draw_use_tp(short sX, short sY);
+	void draw_summon(short sX, short sY);
+	void draw_summon_icons(short sX, short sY);
+	void draw_summon_hover_aresden(short sX, short sY);
+	void draw_summon_hover_elvine(short sX, short sY);
+	void draw_summon_text(short sX, short sY);
+	void draw_set_construct(short sX, short sY);
+	void draw_map(short sX, short sY);
+	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
+	void draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i);
+	void draw_button_hover(int x, int y, int frame, std::string_view hint);
+	/// <summary>Draws a war unit's hints, and its lit button when the player has its cost in construction points.</summary>
+	/// <tags>crusade, war unit, tooltip</tags>
+	void draw_unit_hover(int x, int y, int frame, int cost, std::string_view name);
+
+	void click_main();
+	void click_set_tp();
+	void click_use_tp();
+	void click_summon();
+	void click_set_construct();
+	/// <summary>Asks the server for the unit when the mouse is in its button and the player has its cost, and closes the dialog.</summary>
+	/// <tags>crusade, war unit, summon request</tags>
+	void click_unit(const ui_rect& area, int cost, int16_t unit_type);
+
 	// Toolbar buttons (mode 0)
 	static constexpr ui_rect btn_set_tp{20, 340, 47, 53};
 	static constexpr ui_rect btn_use_tp{70, 340, 47, 53};

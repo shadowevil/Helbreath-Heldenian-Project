@@ -191,6 +191,8 @@ Scopes:
 - `hb::client::` -- Client-only code
 - `hb::server::` -- Server-only code
 
+**No unnamed namespaces** (d-092): never write `namespace { ... }` in first-party code. A helper goes in the named namespace of the subsystem it serves (`hb::<client|server|shared>::<subsystem>`) and in that subsystem's files (d-090, `structure.md`), declared in its header when more than one file uses it. An `inline namespace <file>_detail` is no substitute (d-095).
+
 ### Files
 
 **`snake_case`** with system prefixes for categorized files:
@@ -210,8 +212,10 @@ combat_system.cpp
 audio_manager.cpp
 ```
 
-Names follow the global naming rule in `~/.claude/CLAUDE.md` (2026-11-23): C++ and Python files and
-their folders are `snake_case`, and Markdown docs are lowercase-hyphenated. Phase R of
+Files and folders are `snake_case` (d-009); Markdown docs are lowercase-hyphenated, per the global
+naming rule in `~/.claude/CLAUDE.md`. Acronyms stay one word (`sfml_engine`, `ccontrols`) and interface
+headers drop the `I` (`renderer.h`) (d-021). `Helbreath.sln`, the `.vcxproj` and `.filters` files and
+`CHANGELOG.md` keep their names, and `staged/` data files are not renamed (d-021). Phase R of
 `.claude/design/plans/sdl-versioning-and-sql-source.md` renamed the files and folders on 2026-11-23.
 Legacy class and identifier names (`CGame`, `IGameScreen`, ...) stay until the code is refactored,
 and every new file and identifier follows the rule.
@@ -225,3 +229,5 @@ game* g_game = nullptr;  // Legacy, to be eliminated
 ```
 
 New code should use dependency injection or singleton access patterns instead.
+
+No global or member acts as a shared scratch buffer or generic message holder (`m_msg`, `m_temp` and the like): build the text where it is used (d-089, `language-use.md` sect. 12).

@@ -19,12 +19,11 @@ server_dir = os.path.join(repo_root, "game", "server")
 deployed_client_exe = os.path.join(client_dir, "Game_x64_win.exe" if os.name == "nt" else "Game_x64_linux")
 debug_client_exe = deployed_client_exe
 # Server-side paths below belong to the server flows (phase 4); they are best guesses here, not verified.
-world_log_path = os.path.join(server_dir, "gamelogs", "server.log")
 login_log_path = os.path.join(server_dir, "gamelogs", "server.log")
 client_log_path = os.path.join(client_dir, "logs", "client.log")
-world_config_path = os.path.join(server_dir, "server_config.json")
-db_snapshot_script = os.path.join(repo_root, "sources", "database", "extract_databases.py")
-backups_dir = os.path.join(repo_root, ".claude", "backups")
+world_config_path = os.path.join(server_dir, "server.json")
+db_snapshot_script = os.path.join(repo_root, ".claude", "tools", "db_snapshot.py")
+backups_dir = os.path.join(repo_root, ".claude", "scratch", "db_snapshots")
 # Gitignored wholesale, so a throwaway password written under it never reaches a commit.
 scratch_root = os.path.join(repo_root, ".claude", "scratch")
 
@@ -102,7 +101,8 @@ def strip_json_comments(text):
 def read_json_file(path):
 	"""A JSON file that may carry a UTF-8 BOM and // or /* */ comments (the server configs do)."""
 	with open(path, "r", encoding="utf-8-sig") as handle:
-		return json.loads(strip_json_comments(handle.read()))
+		text = strip_json_comments(handle.read())
+	return json.loads(text) if text.strip() else {}
 
 
 def merge_json(base, patch):

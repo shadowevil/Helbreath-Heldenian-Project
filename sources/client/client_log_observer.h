@@ -15,7 +15,9 @@ namespace hb::logger
 	// and must not throw. `level` is one of hb::logger::level.
 	using observer_fn = void (*)(void* context, int level, std::string_view message);
 
-	// One slot; a later call replaces the earlier one. Thread-safe against concurrent logging.
+	/// <summary>Installs the one observer slot; a later call replaces the earlier one. Thread-safe against concurrent
+	/// logging.</summary>
+	/// <tags>agent journal, logging</tags>
 	void set_observer(observer_fn fn, void* context);
 }
 

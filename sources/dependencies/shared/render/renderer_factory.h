@@ -2,7 +2,6 @@
 //
 // This header provides a way to create renderer/window instances without
 // coupling the client to a specific implementation.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -12,51 +11,42 @@
 
 namespace hb::shared::render {
 
-// Available renderer backends
 enum class RendererType
 {
     SFML,
 };
 
-// Creates a renderer instance
-// The actual implementation is provided by the linked renderer library
+/// <summary>The actual implementation is provided by the linked renderer library.</summary>
+/// <tags>backend selection, link-time</tags>
 IRenderer* CreateRenderer();
 
-// Destroys a renderer instance created by CreateRenderer
 void DestroyRenderer(IRenderer* renderer);
 
-// Creates a window instance appropriate for the current renderer type
-// Note: Named CreateGameWindow to avoid conflict with Win32 CreateWindow macro
+/// <summary>Note: Named CreateGameWindow to avoid conflict with Win32 CreateWindow macro.</summary>
+/// <tags>window creation, win32 macro conflict</tags>
 IWindow* CreateGameWindow();
 
-// Destroys a window instance
 void DestroyGameWindow(IWindow* window);
 
-// Creates a sprite factory instance for the current renderer
-// The renderer must be initialized first
+/// <summary>Creates a sprite factory instance for the current renderer The renderer must be initialized first.</summary>
+/// <tags>backend selection, sprite loading</tags>
 hb::shared::sprite::ISpriteFactory* CreateSpriteFactory(IRenderer* renderer);
 
-// Destroys a sprite factory instance
 void DestroySpriteFactory(hb::shared::sprite::ISpriteFactory* factory);
 
-// Renderer management class - provides static access to the active renderer
+/// <summary>Renderer management class - provides static access to the active renderer.</summary>
+/// <tags>static access, active backend</tags>
 class Renderer
 {
 public:
-    // Set the renderer type and create the renderer
-    // Returns true on success
     static bool Set(RendererType type);
 
-    // get the current renderer instance
     static IRenderer* get();
 
-    // Destroy the current renderer
     static void Destroy();
 
-    // get the underlying renderer pointer
     static void* GetNative();
 
-    // get the current renderer type
     static RendererType GetType();
 
 private:
@@ -64,7 +54,8 @@ private:
     static RendererType s_type;
 };
 
-// Window management class - provides static access to the main window
+/// <summary>Window management class - provides static access to the main window.</summary>
+/// <tags>static access, main window, startup order</tags>
 class Window
 {
 public:
@@ -72,25 +63,20 @@ public:
     // Configure via get()->set_title/set_size/etc., then call realize().
     static IWindow* create();
 
-    // Create the OS window from staged params + initialize input system
+    /// <summary>Create the OS window from staged params + initialize input system.</summary>
+    /// <tags>startup order, os window, input init</tags>
     static bool realize();
 
-    // get the current window instance
     static IWindow* get();
 
-    // Destroy the current window
     static void destroy();
 
-    // get the window handle (HWND on Windows)
     static hb::shared::types::NativeWindowHandle get_handle();
 
-    // Convenience: Check if window is open and active
     static bool is_active();
 
-    // Request window close
     static void close();
 
-    // Show an error message box (platform-appropriate)
     static void show_error(const char* title, const char* message);
 
 private:

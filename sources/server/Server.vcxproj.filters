@@ -57,10 +57,13 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="account_sqlite_store.h">
+    <ClInclude Include="db\player_store.h">
       <Filter>Database</Filter>
     </ClInclude>
-    <ClInclude Include="database_gate.h">
+    <ClInclude Include="db\text_copy.h">
+      <Filter>Database</Filter>
+    </ClInclude>
+    <ClInclude Include="operator_store.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="action_id_server.h">
@@ -93,6 +96,9 @@
     <ClInclude Include="cmd_show_chat.h">
       <Filter>Console\Commands</Filter>
     </ClInclude>
+    <ClInclude Include="cmd_traffic.h">
+      <Filter>Console\Commands</Filter>
+    </ClInclude>
     <ClInclude Include="common_types.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -103,6 +109,12 @@
       <Filter>Data Types</Filter>
     </ClInclude>
     <ClInclude Include="entity_manager.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="entity_stream.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="client_draw_extent.h">
       <Filter>World</Filter>
     </ClInclude>
     <ClInclude Include="fishing_manager.h">
@@ -139,6 +151,37 @@
       <Filter>Data Types</Filter>
     </ClInclude>
     <ClInclude Include="game.h" />
+    <ClInclude Include="client_common_handler.h" />
+    <ClInclude Include="notify_sender.h" />
+    <ClInclude Include="shop_handler.h" />
+    <ClInclude Include="world_clock.h" />
+    <ClInclude Include="chat_handler.h" />
+    <ClInclude Include="config_reload.h" />
+    <ClInclude Include="game_boot.h" />
+    <ClInclude Include="game_timer.h" />
+    <ClInclude Include="msg_dispatch.h" />
+    <ClInclude Include="teleport_handler.h" />
+    <ClInclude Include="player_persistence.h" />
+    <ClInclude Include="forced_logout.h" />
+    <ClInclude Include="unsaved_file.h" />
+    <ClInclude Include="unsaved_retry.h" />
+    <ClInclude Include="unsaved_sessions.h" />
+    <ClInclude Include="cmd_unsaved.h" />
+    <ClInclude Include="config_distribution.h" />
+    <ClInclude Include="player_progression.h" />
+    <ClInclude Include="player_stats.h" />
+    <ClInclude Include="event_broadcast.h" />
+    <ClInclude Include="random_util.h" />
+    <ClInclude Include="init_data.h" />
+    <ClInclude Include="connection_monitor.h" />
+    <ClInclude Include="force_recall.h" />
+    <ClInclude Include="player_session.h" />
+    <ClInclude Include="notice_manager.h" />
+    <ClInclude Include="special_event.h" />
+    <ClInclude Include="map_data_compose.h" />
+    <ClInclude Include="packet_guard.h" />
+    <ClInclude Include="player_modes.h" />
+    <ClInclude Include="wire_text.h" />
     <ClInclude Include="game_chat_command.h">
       <Filter>Game Chat</Filter>
     </ClInclude>
@@ -160,6 +203,9 @@
     <ClInclude Include="game_cmd_goto.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
+    <ClInclude Include="game_cmd_event.h">
+      <Filter>Game Chat\Commands</Filter>
+    </ClInclude>
     <ClInclude Include="game_cmd_invis.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
@@ -175,10 +221,16 @@
     <ClInclude Include="game_cmd_whisper.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
-    <ClInclude Include="game_config_sqlite_store.h">
+    <ClInclude Include="db\world_loaders.h">
+      <Filter>Database</Filter>
+    </ClInclude>
+    <ClInclude Include="formula_files.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="server_config.h">
+      <Filter>Database</Filter>
+    </ClInclude>
+    <ClInclude Include="config\key_table.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="global_def.h" />
@@ -195,7 +247,7 @@
     <ClInclude Include="map.h">
       <Filter>World</Filter>
     </ClInclude>
-    <ClInclude Include="map_info_sqlite_store.h">
+    <ClInclude Include="db\map_loaders.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="message_index.h">
@@ -203,6 +255,9 @@
     </ClInclude>
     <ClInclude Include="mineral.h">
       <Filter>Data Types</Filter>
+    </ClInclude>
+    <ClInclude Include="login_attempts.h">
+      <Filter>Networking</Filter>
     </ClInclude>
     <ClInclude Include="misc.h">
       <Filter>Core</Filter>
@@ -330,6 +385,9 @@
     <ClInclude Include="..\dependencies\shared\item\item_enums.h">
       <Filter>Shared\Item</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\item\item_numbers.h">
+      <Filter>Shared\Item</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\item\shared_item.h">
       <Filter>Shared\Item</Filter>
     </ClInclude>
@@ -340,6 +398,9 @@
       <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\net\net_messages.h">
+      <Filter>Shared\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\credential_rules.h">
       <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\null_sprite.h">
@@ -417,10 +478,46 @@
     <ClInclude Include="..\dependencies\shared\game\shared_calculations.h">
       <Filter>Shared\Game</Filter>
     </ClInclude>
-    <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
-      <Filter>Shared\Rendering</Filter>
+    <ClInclude Include="..\dependencies\shared\game\action\action_def.h">
+      <Filter>Shared\Game</Filter>
     </ClInclude>
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h">
+    <ClInclude Include="..\dependencies\shared\game\action\action_timing.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\action_result.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_state.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_handlers.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_pipeline.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\broadcast.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\health.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\motion_reply.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\reactions.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\scheduler.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h">
@@ -441,17 +538,32 @@
     <ClInclude Include="server_log_channels.h">
       <Filter>Console</Filter>
     </ClInclude>
+    <ClInclude Include="db\database_set.h" />
+    <ClInclude Include="db\content_reader.h" />
+    <ClInclude Include="db\gamedata_schema.h" />
+    <ClInclude Include="db\logistics_log.h" />
+    <ClInclude Include="db\logistics_schema.h" />
+    <ClInclude Include="db\player_database.h" />
+    <ClInclude Include="db\player_health.h" />
+    <ClInclude Include="db\player_schema.h" />
+    <ClInclude Include="db\saved_rows.h" />
+    <ClInclude Include="db\table_builder.h" />
+    <ClInclude Include="db\war_state.h" />
+    <ClInclude Include="db\world_content.h" />
+    <ClInclude Include="db\world_model.h" />
+    <ClInclude Include="db\world_schema.h" />
     <ClInclude Include="item_manager.h" />
     <ClInclude Include="magic_manager.h" />
     <ClInclude Include="skill_manager.h" />
     <ClInclude Include="war_manager.h" />
+    <ClInclude Include="teleport_list_manager.h" />
     <ClInclude Include="status_effect_manager.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="account_sqlite_store.cpp">
+    <ClCompile Include="db\player_store.cpp">
       <Filter>Database</Filter>
     </ClCompile>
-    <ClCompile Include="database_gate.cpp">
+    <ClCompile Include="operator_store.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="client.cpp">
@@ -478,10 +590,16 @@
     <ClCompile Include="cmd_show_chat.cpp">
       <Filter>Console\Commands</Filter>
     </ClCompile>
+    <ClCompile Include="cmd_traffic.cpp">
+      <Filter>Console\Commands</Filter>
+    </ClCompile>
     <ClCompile Include="common_types.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="entity_manager.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="entity_stream.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="fishing_manager.cpp">
@@ -511,10 +629,64 @@
     <ClCompile Include="combat_manager.cpp">
       <Filter>World</Filter>
     </ClCompile>
+    <ClCompile Include="action\action_state.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_handlers.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_pipeline.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\broadcast.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\health.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\motion_reply.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\reactions.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\scheduler.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
     <ClCompile Include="regen_manager.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="client_common_handler.cpp" />
+    <ClCompile Include="notify_sender.cpp" />
+    <ClCompile Include="shop_handler.cpp" />
+    <ClCompile Include="world_clock.cpp" />
+    <ClCompile Include="chat_handler.cpp" />
+    <ClCompile Include="config_reload.cpp" />
+    <ClCompile Include="game_boot.cpp" />
+    <ClCompile Include="game_timer.cpp" />
+    <ClCompile Include="msg_dispatch.cpp" />
+    <ClCompile Include="teleport_handler.cpp" />
+    <ClCompile Include="player_persistence.cpp" />
+    <ClCompile Include="forced_logout.cpp" />
+    <ClCompile Include="unsaved_file.cpp" />
+    <ClCompile Include="unsaved_retry.cpp" />
+    <ClCompile Include="unsaved_sessions.cpp" />
+    <ClCompile Include="cmd_unsaved.cpp" />
+    <ClCompile Include="config_distribution.cpp" />
+    <ClCompile Include="player_progression.cpp" />
+    <ClCompile Include="player_stats.cpp" />
+    <ClCompile Include="event_broadcast.cpp" />
+    <ClCompile Include="random_util.cpp" />
+    <ClCompile Include="init_data.cpp" />
+    <ClCompile Include="connection_monitor.cpp" />
+    <ClCompile Include="force_recall.cpp" />
+    <ClCompile Include="player_session.cpp" />
+    <ClCompile Include="notice_manager.cpp" />
+    <ClCompile Include="special_event.cpp" />
+    <ClCompile Include="map_data_compose.cpp" />
+    <ClCompile Include="packet_guard.cpp" />
+    <ClCompile Include="player_modes.cpp" />
     <ClCompile Include="game_chat_command.cpp">
       <Filter>Game Chat</Filter>
     </ClCompile>
@@ -536,6 +708,9 @@
     <ClCompile Include="game_cmd_goto.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
+    <ClCompile Include="game_cmd_event.cpp">
+      <Filter>Game Chat\Commands</Filter>
+    </ClCompile>
     <ClCompile Include="game_cmd_invis.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
@@ -551,23 +726,29 @@
     <ClCompile Include="game_cmd_whisper.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
-    <ClCompile Include="game_config_sqlite_store.cpp">
+    <ClCompile Include="db\world_loaders.cpp">
+      <Filter>Database</Filter>
+    </ClCompile>
+    <ClCompile Include="formula_files.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="server_config.cpp">
       <Filter>Database</Filter>
     </ClCompile>
+    <ClCompile Include="config\key_table.cpp">
+      <Filter>Database</Filter>
+    </ClCompile>
     <ClCompile Include="login_server.cpp">
+      <Filter>Networking</Filter>
+    </ClCompile>
+    <ClCompile Include="login_attempts.cpp">
       <Filter>Networking</Filter>
     </ClCompile>
     <ClCompile Include="map.cpp">
       <Filter>World</Filter>
     </ClCompile>
-    <ClCompile Include="map_info_sqlite_store.cpp">
+    <ClCompile Include="db\map_loaders.cpp">
       <Filter>Database</Filter>
-    </ClCompile>
-    <ClCompile Include="network_msg.cpp">
-      <Filter>Networking</Filter>
     </ClCompile>
     <ClCompile Include="npc.cpp">
       <Filter>World</Filter>
@@ -588,6 +769,19 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="wmain.cpp" />
+    <ClCompile Include="db\database_set.cpp" />
+    <ClCompile Include="db\content_reader.cpp" />
+    <ClCompile Include="db\gamedata_schema.cpp" />
+    <ClCompile Include="db\logistics_log.cpp" />
+    <ClCompile Include="db\logistics_schema.cpp" />
+    <ClCompile Include="db\player_database.cpp" />
+    <ClCompile Include="db\player_health.cpp" />
+    <ClCompile Include="db\player_schema.cpp" />
+    <ClCompile Include="db\saved_rows.cpp" />
+    <ClCompile Include="db\war_state.cpp" />
+    <ClCompile Include="db\world_content.cpp" />
+    <ClCompile Include="db\world_model.cpp" />
+    <ClCompile Include="db\world_schema.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp">
       <Filter>Shared\Network</Filter>
     </ClCompile>
@@ -610,6 +804,7 @@
     <ClCompile Include="magic_manager.cpp" />
     <ClCompile Include="skill_manager.cpp" />
     <ClCompile Include="war_manager.cpp" />
+    <ClCompile Include="teleport_list_manager.cpp" />
     <ClCompile Include="status_effect_manager.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -1,0 +1,27 @@
+{
+  "id": "HH-0256",
+  "summary": "Seed bag never plants: NPC config looked up as Crops, DB name is Crop (by-name lookups)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T09:32:29Z",
+  "updated": "2026-11-28T09:47:54Z",
+  "links": {
+    "commits": [
+      "b1ad2d5d",
+      "b610b972"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0254"
+    ]
+  },
+  "body": "A seed bag cannot be planted. Live, 2026-11-28 (HH-0254 crops retry, Sonnet tester, protocol 4 at 4ea0bb13): Mg0135 (farming 100) on elvfarm double-clicked Seed Bag (Watermelon), item 801. The client showed \"Select an item which you want to use.\", the item-target prompt (`INVENTORY8`), not the position prompt (`INVENTORY7`). Clicking farm tile (46,99), a farm tile per the `.amd` flags (44..47, 97..99), only walked there: the journal shows a movement packet and no ReqUseItem.\n\n- Item 801 (measured, `sources/database/gamedata/items.data.sql:445`): item_type 1, item_sub_type 2, item_effect_type 30, values 1 / 20.\n- Server: `plant_seed_bag` needs a farm tile, farming >= 20 and fewer than 200 crops on the map (read by the tester, not traced).\n- Unknown: whether item_type / item_sub_type 2 for seed bags differs from the 2.20 Item.cfg (the source of truth, d-055), or whether the client's use-item flow maps the type to the wrong target mode. Places to start: `process_left_click` and `point_command_handler` in `sources/client/game.cpp`, and `dialog_box_inventory.cpp`.\n\n**Done when:** the cause is found against 2.20, and a seed bag plants a crop on a farm tile live, with the crop shown on two clients (this also closes the crops item in HH-0254).\n\nSource: tester report, 2026-11-28, `.claude/scratch/tester/hh0254_crops/`.\n\n**Research, 2026-11-28 (Sonnet, read-only):** the data and the prompt match 2.20 and are not the fault.\n- 2.20 `contents1.txt`: SeedBag(WaterMelon) is type 11 (`DEF_ITEMTYPE_USE_DEPLETE_DEST`), effect 30, values 1 / 20. Our converter maps it to consumable plus sub_type target, and the server's `ist == target` branch is its equivalent.\n- The 2.20 client also shows INVENTORY8 and enters pointing mode, so the prompt is correct.\n- Our ground click: `game.cpp:5287` calls `point_command_handler`, which sends ReqUseItem with the tile (`game.cpp:4608-4618`).\n- **Leading suspect:** pointing mode is cleared on damage (`game.cpp:5763`, `6250`), and Mg was being hit by Skeletons during the test. That would make the click a plain walk: a test artifact, not a bug. Unverified.\n- **A separate likely bug:** `item_manager.cpp:6354` compares `owner_h == owner_class::Npc` where `owner_type` is meant. It only matters when the target tile is occupied.\n- **Next:** a live retest with no damage, plus a flag item (245-248, the same ground-target path) as a control.\n\n**Cause found, 2026-11-28 (pm):** `item_manager.cpp:6359` looks up the NPC config `\"Crops\"`, but the DB names it `'Crop'` (npc_configs, npc_id 49). The lookup returns -1 and `create_new_npc` fails silently, so there is no crop, no notify and no log line. Live retest (no damage): the client sent ReqUseItem, and the server stayed silent. The flag control round-tripped with \"You can't place flags here!\".\n- **Same class of bug:** `war_manager.cpp:1798` looks up `\"Energy-Sphere\"`, but the DB has `'Energy Sphere'`.\n- **Over-read:** `get_npc_config_id_by_name` compares 20 bytes with `memcmp`, reading past short literals.\n- **Editor dispatched:** fix the lookup, both literals and the `owner_type` compare; make the silent paths log; trace the other by-name callers.\n\n**Committed, 2026-11-28 (pm):** b1ad2d5d.\n- Sonnet review PASS: the compare keeps exact matching with no over-read, the slot releases are single and correct, and the author's map_index concern is not real (the only caller passes the client's map).\n- Windows and Linux server builds pass.\n- Pending: the live plant on elvfarm with the crop shown on two clients.\n\n**Live, 2026-11-28 (Sonnet tester, server b1ad2d5d):** verified.\n- A seed bag planted crop id 14820 (\"Crop\", config 49, type 64) at (45,98). The server log reads `Agriculture: ... plant=Crop at (45,98) total=1`.\n- Mg and Mv both list the same id, type and tile, and the screenshots show the sprite on both.\n- After Mg walked 16 tiles away and back, the crop was listed again.\n- A second bag on the same tile gave \"This is not an area to farm.\"\n- 0 `entity_update_unheld` on both clients.\n- Not tested: growth stages and harvest.\n- Found in the log: the skill and type values printed empty (`char` fields formatted as characters). A one-line cast fix is in review.\n\n**Done, 2026-11-28 (pm):** the log cast is b610b972 (Haiku review PASS; Windows build passes; it reaches the server with the next deploy). Planting is verified live (see above). The by-name lookups found on the way are HH-0257.\n"
+}

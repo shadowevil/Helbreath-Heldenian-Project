@@ -19,6 +19,7 @@ import os
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -35,7 +36,6 @@ from hb_driver import flows  # noqa: E402
 from hb_driver import identity  # noqa: E402
 from hb_driver import mcp_flows  # noqa: E402
 from hb_driver import player_db  # noqa: E402
-from hb_driver import server_logs  # noqa: E402
 from hb_driver import world  # noqa: E402
 
 scratch = os.path.join(common.repo_root, ".claude", "scratch", "hb_driver_selftest")
@@ -316,38 +316,39 @@ class fake_server:
 		self.listener.close()
 
 
-class fake_db:
-	"""The four statement shapes player_db issues, over dicts."""
+def make_player_db(directory):
+	"""A real player.db (characters + accounts) and world.db (maps), the columns player_db reads. Returns a
+	player_db.db_connection on them; the files are rebuilt each call."""
+	player_path = os.path.join(directory, "player.db")
+	world_path = os.path.join(directory, "world.db")
+	for stale in (player_path, world_path):
+		for suffix in ("", "-wal", "-shm"):
+			if os.path.exists(stale + suffix):
+				os.remove(stale + suffix)
+	conn = sqlite3.connect(player_path)
+	conn.execute("PRAGMA journal_mode=WAL")  # the real file's mode; require_unused() refuses anything else
+	conn.execute("CREATE TABLE accounts (account_name TEXT PRIMARY KEY)")
+	conn.execute("CREATE TABLE characters (character_name TEXT PRIMARY KEY COLLATE NOCASE, account_name TEXT, "
+	             "map_name TEXT, map_x INTEGER, map_y INTEGER)")
+	conn.executemany("INSERT INTO accounts VALUES (?)", [("hbdaccount",), ("ShadowEvil",)])
+	conn.executemany("INSERT INTO characters VALUES (?, ?, ?, ?, ?)",
+	                 [("Hbdchar", "hbdaccount", "default", 134, 37), ("Owned", "ShadowEvil", "default", 10, 10),
+	                  ("Nullacct", None, "default", 1, 1)])
+	conn.commit()
+	conn.close()
+	conn = sqlite3.connect(world_path)
+	conn.execute("CREATE TABLE maps (map_name TEXT PRIMARY KEY)")
+	conn.executemany("INSERT INTO maps VALUES (?)", [("default",), ("efarmwarehouse",)])
+	conn.commit()
+	conn.close()
+	return player_db.db_connection(player_path, world_path)
 
-	def __init__(self):
-		self.accounts = {1: "hbdaccount", 2: "ShadowEvil"}
-		self.characters = {"Hbdchar": (100, 1), "Owned": (200, 2)}
-		self.positions = {100: [1, 134, 37, 4], 200: [1, 10, 10, 4]}
-		self.maps = {1: "travelerzone", 77: "efarmwarehouse"}
-		self.updates = 0
 
-	def query(self, sql, schema):
-		match = re.search(r"WHERE c\.name = '(\w+)'", sql)
-		if match:
-			row = self.characters.get(match.group(1))
-			return [[str(row[0]), str(row[1]), self.accounts[row[1]]]] if row else []
-		match = re.search(r"FROM maps WHERE id = (\d+)", sql)
-		if match:
-			number = int(match.group(1))
-			return [[str(number), self.maps[number]]] if number in self.maps else []
-		match = re.search(r"FROM maps WHERE internal_name = '(\w+)'", sql)
-		if match:
-			return [[str(k), v] for k, v in self.maps.items() if v == match.group(1)]
-		match = re.search(r"FROM character_position WHERE character_id = (\d+)", sql)
-		if match:
-			return [[str(v) for v in self.positions[int(match.group(1))]]]
-		match = re.search(r"SET map_id = (\d+), x = (-?\d+), y = (-?\d+), direction = (\d+) WHERE character_id = (\d+)", sql)
-		if match:
-			values = [int(v) for v in match.groups()]
-			self.positions[values[4]] = values[:4]
-			self.updates += 1
-			return []
-		raise AssertionError("unexpected sql: " + sql)
+def set_position(db, name, map_name, x, y):
+	conn = sqlite3.connect(db.path)
+	conn.execute("UPDATE characters SET map_name = ?, map_x = ?, map_y = ? WHERE character_name = ?", (map_name, x, y, name))
+	conn.commit()
+	conn.close()
 
 
 # ------------------------------------------------------------------------------------------ tests
@@ -427,81 +428,92 @@ def test_client_files():
 	             lambda: client_files.client_files_guard([json_path], os.path.join(common.repo_root, "x")).save(), "scratch")
 
 
-def test_logs():
-	print("server_logs")
-	log_path = os.path.join(scratch, "world.log")
-	with open(log_path, "w") as handle:
-		handle.write("[2026-09-30 09:00:00.000] [INFO] old line before the mark\n")
-	watch = server_logs.log_watch(log_path)
-	lines = [
-		"[2026-09-30 09:00:01.000] [DEBUG] save queued: character 9 -> 'travelerzone' (134,37) dir 4 - 3 statement(s)",
-		"[2026-09-30 09:00:01.500] [INFO] world save (periodic): 0.7 ms",
-		"[2026-09-30 09:00:02.000] [DEBUG] persistence: batch 3 statement(s)",
-		"[2026-09-30 09:00:05.000] [DEBUG] save queued: character 9 -> 'efarmwarehouse' (56,36) dir 2 (dead -> revived state) - 3 statement(s)",
-		"[2026-09-30 09:00:05.001] [INFO] client session closed (0 session(s))",
-		"[2026-09-30 09:00:05.030] [DEBUG] persistence: batch 3 statement(s) in 1 unit(s)",
-	]
-	with open(log_path, "a") as handle:
-		handle.write("\n".join(lines) + "\n")
-	proof = server_logs.logout_save(watch.records(), 9)
-	check("a periodic save (no session close) is not a logout proof; the logout save is",
-	      proof and (proof["map"], proof["x"], proof["y"], proof["direction"]) == ("efarmwarehouse", 56, 36, 2), proof)
-	check("another character has no proof", server_logs.logout_save(watch.records(), 10) is None)
-	check("records before the mark are not read", all("old line" not in r["text"] for r in watch.records()))
-	record = server_logs.parse_line(lines[0])
-	check("log time parses to ms", record and record["wall_ms"] % 1000 == 0 and record["level"] == "DEBUG")
-	expect_error("wait_logout_saved times out cleanly", lambda: server_logs.wait_logout_saved(watch, 10, 0.2), "no logout save")
-
-
 def test_position_guard():
-	print("player_db write_position guard")
-	db = fake_db()
+	print("player_db write_position guard (real sqlite files under scratch)")
+	db_dir = os.path.join(scratch, "db")
+	os.makedirs(db_dir, exist_ok=True)
+	db = make_player_db(db_dir)
 	path = os.path.join(scratch, "ident_db.json")
 	ident = identity.identity(path, {"account": "hbdaccount", "password": "x" * 10, "account_created": True,
-	                                 "characters": [{"name": "Hbdchar", "created": True}, {"name": "Owned", "created": True}]})
+	                                 "characters": [{"name": "Hbdchar", "created": True}, {"name": "Owned", "created": True},
+	                                                {"name": "Nullacct", "created": True}]})
 	ident.save()
 	backups = os.path.join(scratch, "backups")
 	saved_backups = common.backups_dir
 	common.backups_dir = backups
 	try:
-		os.makedirs(os.path.join(backups, "20260930-000000-unit", "mysql"), exist_ok=True)
-		with open(os.path.join(backups, "20260930-000000-unit", "mysql", "hb_player.sql"), "w") as handle:
-			handle.write("-- dump")
-		log_path = os.path.join(scratch, "world_db.log")
-		with open(log_path, "w") as handle:
-			handle.write("")
-		watch = server_logs.log_watch(log_path)
-		with open(log_path, "a") as handle:
-			handle.write("[2026-09-30 09:00:05.000] [DEBUG] save queued: character 100 -> 'travelerzone' (134,37) dir 4 - 3 statement(s)\n"
-			             "[2026-09-30 09:00:05.001] [INFO] client session closed (0 session(s))\n"
-			             "[2026-09-30 09:00:05.030] [DEBUG] persistence: batch 3 statement(s)\n")
-		proof = server_logs.wait_logout_saved(watch, 100, 1.0)
-		base = dict(logout_proof=proof, snapshot_set="20260930-000000-unit")
+		os.makedirs(os.path.join(backups, "20260930-000000-unit", "sqlite"), exist_ok=True)
+		with open(os.path.join(backups, "20260930-000000-unit", "sqlite", "player.db"), "w") as handle:
+			handle.write("-- copy")
+		base = dict(snapshot_set="20260930-000000-unit")
 		expect_error("refused: a character another account owns",
 		             lambda: player_db.write_position(db, ident, "Owned", "efarmwarehouse", 56, 36, **base), "belongs to account")
+		expect_error("refused: a character with no account",
+		             lambda: player_db.write_position(db, ident, "Nullacct", "efarmwarehouse", 56, 36, **base), "belongs to account")
 		expect_error("refused: a character not created by this tooling",
 		             lambda: player_db.write_position(db, ident, "Nobody", "efarmwarehouse", 56, 36, **base), "not created")
-		expect_error("refused: no logout proof",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, snapshot_set="20260930-000000-unit"),
-		             "logout_proof")
 		expect_error("refused: no snapshot",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, logout_proof=proof), "snapshot")
-		expect_error("refused: a snapshot set with no hb_player dump",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, logout_proof=proof,
-		                                              snapshot_set="20260930-999999-none"), "no hb_player dump")
-		db.positions[100] = [1, 135, 37, 4]
-		expect_error("refused: the row differs from the logged save",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base), "does not equal")
-		db.positions[100] = [1, 134, 37, 4]
-		check("no UPDATE was issued by any refusal", db.updates == 0)
+		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36), "snapshot")
+		expect_error("refused: a snapshot set with no player.db copy",
+		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36,
+		                                              snapshot_set="20260930-999999-none"), "no player.db copy")
+		expect_error("refused: a map that is not in world.db",
+		             lambda: player_db.write_position(db, ident, "Hbdchar", "nomapzone", 56, 36, **base), "no map")
+		real_read = player_db.read_position
+		stale = real_read(db, "Hbdchar")
+		set_position(db, "Hbdchar", "default", 135, 37)  # the row moves after it was read
+		player_db.read_position = lambda *_: stale
+		try:
+			expect_error("refused: the row is no longer what was read (compare-and-swap)",
+			             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base), "rolled back")
+		finally:
+			player_db.read_position = real_read
+		check("the compare-and-swap left the moved row alone", real_read(db, "Hbdchar")["x"] == 135)
+		set_position(db, "Hbdchar", "default", 134, 37)
+		expect_error("a wrong database path is a refusal, not a traceback", lambda: player_db.db_connection(
+			os.path.join(scratch, "db", "nope.db"), db.world_path).require_unused(), "no database file")
+		for suffix in ("-wal", "-shm"):
+			with open(db.path + suffix, "w") as handle:
+				handle.write("")
+			expect_error("refused: {} beside player.db (a server holds it)".format(suffix),
+			             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base), "in use")
+			os.remove(db.path + suffix)
+		journal = sqlite3.connect(db.path)
+		journal.execute("PRAGMA journal_mode=DELETE")
+		journal.close()
+		expect_error("refused: a rollback-journal file cannot be vouched for",
+		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base), "not a WAL")
+		journal = sqlite3.connect(db.path)
+		journal.execute("PRAGMA journal_mode=WAL")
+		journal.close()
+		expect_error("update rolls back unless exactly one row changed",
+		             lambda: db.update("UPDATE characters SET map_x = 5", expect_rows=1), "rolled back")
+		check("no refusal changed the row", player_db.read_position(db, "Hbdchar")["x"] == 134)
 		result = player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base)
 		check("the guarded write lands and is re-read", result["after"]["map"] == "efarmwarehouse"
-		      and (result["after"]["x"], result["after"]["y"]) == (56, 36) and db.updates == 1, result)
-		with open(log_path, "a") as handle:
-			handle.write("[2026-09-30 09:00:09.000] [INFO] player entered: 'Hbdchar' (object 5) at (56,36) on 'efarmwarehouse' [hp 1/1]\n")
-		db.positions[100] = [1, 134, 37, 4]
-		expect_error("refused: the character entered the world after its logout save",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "travelerzone", 1, 1, **base), "entered the world")
+		      and (result["after"]["x"], result["after"]["y"]) == (56, 36), result)
+		check("the write and its reads leave no -wal/-shm behind", not player_db.sidecars(db.path))
+		set_position(db, "Hbdchar", "default", 134, 37)
+		snap = player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 57, 36,
+		                                snapshot_label="unit-snap")
+		snap_db = player_db.check_snapshot(snap["snapshot_set"], db)
+		conn = sqlite3.connect("file:{}?mode=ro&immutable=1".format(snap_db.replace("\\", "/")), uri=True)
+		saved = conn.execute("SELECT map_x FROM characters WHERE character_name = 'Hbdchar'").fetchone()
+		conn.close()
+		check("snapshot_label takes a set of the written file, holding the pre-write row", saved == (134,), saved)
+		other = os.path.join(scratch, "db_other", "custom.db")
+		os.makedirs(os.path.dirname(other), exist_ok=True)
+		other_db = make_player_db(os.path.dirname(other))
+		os.replace(other_db.path, other)
+		other_db.path = other
+		other_set = player_db.take_snapshot("unit-other", other_db)
+		check("a database not named player.db is snapshotted under its own name",
+		      os.path.isfile(os.path.join(backups, other_set, "sqlite", "custom.db"))
+		      and not os.path.exists(os.path.join(backups, other_set, "sqlite", "player.db")), other_set)
+		outside = subprocess.run([sys.executable, common.db_snapshot_script, "save", "--label", "x", "--file", other,
+		                          "--out", os.path.join(common.repo_root, "build", "snap_unit")], capture_output=True, text=True)
+		check("db_snapshot refuses an --out outside .claude/scratch", outside.returncode != 0 and "--out must be under" in outside.stderr,
+		      outside.stderr)
 	finally:
 		common.backups_dir = saved_backups
 
@@ -698,7 +710,6 @@ def main():
 	try:
 		test_units()
 		test_client_files()
-		test_logs()
 		test_position_guard()
 		test_identity()
 		test_mcp_flow_arguments()

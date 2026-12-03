@@ -2,7 +2,7 @@
 """
 Sprite Generator — Create 24-sprite per-item equipment sprite folders from old-style sprite folders.
 
-Converts old Helbreath sprite folders (one per gender, e.g. staged/client/sprites/players/...) into the unified format:
+Converts old Helbreath sprite folders (one per gender, e.g. separate player sprite input directories) into the unified format:
   Sprites 0-11:  Male body poses (standing_peace through dying)
   Sprites 12-23: Female body poses
 
@@ -381,7 +381,7 @@ class SpriteGeneratorApp:
     def _browse(self, gender):
         path = filedialog.askdirectory(
             title=f'Select {gender} sprite folder',
-            initialdir=str(sprite_folder.STAGED_TREE),
+            initialdir=str(sprite_folder.TOOLS_TREE),
             parent=self.root)
         if path:
             if gender == 'male':

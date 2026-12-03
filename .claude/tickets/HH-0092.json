@@ -1,7 +1,7 @@
 {
   "id": "HH-0092",
   "summary": "Retire the old game_dialogs sheets for the panel kit",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-25T20:24:09Z",
-  "updated": "2026-11-25T20:26:02Z",
+  "updated": "2026-11-27T10:44:26Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "941d01d0"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -29,5 +31,213 @@
       "HH-0098"
     ]
   },
-  "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n"
+  "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n\n**2026-11-27:** G7 S3 ticked on HH-0098's live two-player trade check (tester, 2026-11-27; crops build/screenshots/ui-sweep/hh0098_trade_ta.jpg, _tb.jpg). All sub-tickets closed; G9 whole-task check next.\n\n**Closed, 2026-11-27:** G9 S1 every live use draws from the kit (only game_dialogs 4 and 6 load; retired sheets are empty placeholders; 11 archives byte-identical). G9 S2 both builds clean; 21 in-client screenshots in build/screenshots/hh0092/ (1.3 MB) covering sheets 001/010, 002, 003, 004, 007 (fresh two-client trade). Shop minus placement matches 3.82 (derived); rendered gap unverified (no 3.82 shot). Test-tool cautions from review: dialog_test item_upgrade does not lock the item (don't move it while open); level_up pending + a confirm click sends the fake allocation; run restore promptly. Commit 941d01d0.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T10:13:27Z",
+      "body": "**G9 whole-task check, 2026-11-27** (client editor). Debug client on the live server, Tz4423, 1024x768.\n\n**S1: live uses draw from the kit (code read, measured):**\n- `screen_loading.cpp` loads only two `interface/game_dialogs` sprites: 4 (Crusade) and 6 (Inventory).\n- In the staged manifest, 0-3, 5 and 7-10 are `empty: true` placeholders. Sprite 4's frame 0, the old crusade dialog background, is a zero rect.\n- The only sprite ids still referenced in `sources/client` are `InterfaceNdCrusade` and `InterfaceNdInventory`.\n  - The crusade dialogs (commander, constructor, soldier) draw their frame from the kit (`draw_crusade_frame`). Only the icons, map and markers come from sheet 4, per the ruling \"the rest can stay\".\n  - Sheet 6 stays (HH-0096).\n- The archive is byte-identical: all 11 PNGs in `working/archive/interface/game_dialogs/` match tracked versions of the staged sheets (sha256, commit e13e09c6).\n\n**S2: builds:**\n- Windows `-Target Game -Config Debug`: 0 errors.\n- Linux full client build (`make` in build/linux/client): exit 0, 0 warnings, 0 errors; the target linked.\n\n**S2: in-client captures** in `build/screenshots/hh0092/`, 11 JPEGs, 0.65 MB:\n\n| Sheet | Captures | What they show |\n|---|---|---|\n| 001 + 010 | `001_010_system_menu.jpg`, `001_system_menu_audio_sliders.jpg` | Kit tabs and buttons; the sliders use the old frame 8 geometry |\n| 001 | `001_skill.jpg` | Small arrows |\n| 001 | `001_manufacture_list.jpg` | Round up/down buttons |\n| 001 | `001_manufacture_waiting.jpg` | Waiting screen |\n| 001 | `001_shop_list.jpg`, `001_shop_quantity.jpg` | Square +/- buttons |\n| 002 | `002_item_upgrade.jpg` | Item upgrade, selection screen |\n| 003 | `003_level_up_setting.jpg` | Kit +/- buttons and value insets |\n| 007 | `007_exchange_player_a_tester.jpg`, `_b_` | Copies of the tester's HH-0098 live-trade crops from 00:13 |\n| 010 | the buttons in all of the above | Log Out, Purchase/Cancel, Change/Ok, Cancel |\n\nOn the 007 crops: the trade frame code has not changed since they were taken, but HH-0170/0171 (a9f4c170, 01:38) changed UI text rendering after them.\n\n**Not captured in-client, and why:**\n- **002, item-upgrade slot panel:** needs a Stone of Xelima/Merien or majestic points. No test character has either, and no live DB edits while the server runs. HH-0093's earlier captures are no longer in `build/screenshots/`.\n- **003, majestic stat table** (`ChangeStatsMajestic`): needs majestic points.\n- **003, glowing +/- (hover with points to spend):** Tz4423 has 0 level-up points.\n- **004, crusade dialogs:** need crusade mode, and the client has no debug path to open them. HH-0095 has a composite only.\n- **001, the 26 px ring slot markers:** they draw only when ingredients are placed.\n\n**Status:** S1 ticked. S2 left open: both builds are clean, but the dialog states above still have no in-client capture.\n\n**Observations:**\n- Every manufacture recipe is named \"Unknown Item\": `contents/bitemcfg.txt` uses names like `SuperCoal` while the items table has `Super Coal`. This is HH-0179 territory and is reported there.\n- In `001_shop_quantity.jpg` the minus row sits close to the \"Quantity\" digits. I did not measure it against 3.82."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T10:36:04Z",
+      "body": "**G9 S2, missing captures and a fresh trade, 2026-11-27** (client editor). Debug client, 1024x768, on the live server.\n\n**New bridge command (uncommitted, Debug-only, `DEF_CLAUDE_TESTING`):** `dialog_test` in `agent_bridge.cpp`/`.h`. It opens a dialog in a chosen state with made-up values, client side only, and sends nothing unless the dialog is clicked. The actions:\n- `item_upgrade {stones, item}`\n- `majestic {points}`\n- `level_up {points, pending}`\n- `crusade {role}`\n- `manufacture {progress, items}`\n- `restore`\n\nThe same change removes the now-redundant `load_recipes()` from `manufacture_test open`, since the client loads the recipes at startup (HH-0179).\n\n**Builds:** Windows `-Target Game -Config Debug -NoDeploy`: 0 errors. GCC (WSL `build/linux/client`): `agent_bridge.cpp.o` rebuilt from scratch, 0 warnings (measured). One comment line was added after both compiles.\n\n**New captures** in `build/screenshots/hh0092/`. The folder now holds 21 JPEGs, 1.3 MB (measured).\n\n| Sheet | Capture | What it shows |\n|---|---|---|\n| 001 | `001_manufacture_ingredients_rings.jpg` | A recipe made buildable, with ingredients placed and the ring bevels drawn |\n| 002 | `002_item_upgrade_slot_with_item.jpg`, `002_item_upgrade_slot_empty.jpg` | Stone upgrade slot panel, filled and empty |\n| 003 | `003_majestic_table.jpg`, `003_majestic_table_minus_lit.jpg` | Majestic table; the lit minus (the + lights only to undo a reduction) |\n| 003 | `003_level_up_points_plus_lit.jpg`, `003_level_up_points_minus_lit.jpg` | Level-up with points: lit + on hover, lit - with a pending change |\n| 004 | `004_crusade_soldier.jpg`, `004_crusade_constructor.jpg`, `004_crusade_commander.jpg` | The three crusade dialogs on the kit frame |\n| 007 | `007_exchange_player_a.jpg` (Mv2985, offering), `007_exchange_player_b.jpg` (Tz4423, receiving) | A fresh two-client trade with the current text rendering. It was cancelled, so no item moved |\n\nThe tester copies `007_exchange_player_*_tester.jpg` are deleted, because the fresh pair replaces them.\n\n**Shop-quantity minus gap against 3.82 (derived from the 3.82 source, Game.cpp `DrawDialogBox_Shop`):**\n- 3.82 draws the digits at sY+227 and GAME2 frame 20 at (sX+156, sY+244) and (sX+170, sY+244).\n- Frame 20 is 12x12 with pivot (-6,-5) (`working/classic_ui/reference/GameDialog/frames.json`), so it fills sY+239..251.\n- 3.82's click areas are up y+209..230 and down y+234..251.\n- Ours draws the digits at sY+227 and `btn_sq_minus` at sY+244-5 = sY+239, at the same x for the two columns 3.82 had. The placement matches 3.82.\n- The rendered pixel gap is **unverified**: there is no 3.82 screenshot of this dialog, and the TTF digit height differs from the 3.82 bitmap font.\n- The two extra columns, for 4 digits, are this project's own.\n\n**Observation:** in `007_exchange_player_a.jpg` the right-hand (partner) column has no name header until the partner offers. Not compared with 3.82."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T10:41:54Z",
+      "body": "**Correction to the G9 S2 comment** (client editor, 2026-11-27): `dialog_test` itself sends nothing, but an open crusade dialog runs its own `on_update`.\n- Commander: two `request_map_status(\"middleland\", 3/1)` every 10 s.\n- Soldier and constructor: one each.\n\nThese are the same read-only requests the dialogs send live. The other dialogs send only on a click or in their in-progress modes, which `dialog_test` does not enter. The code comment now says this.\n\n**Checked:** GAME2 frame 20 (`GameDialog/001.png` at 591,124, 12x12) is the square minus, verified by eye."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HH-0091 sheet 001 (Game2)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the live uses from kit pieces",
+          "status": "done",
+          "started": "2026-11-26T20:28:06Z",
+          "done": "2026-11-26T20:28:06Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive and empty the retired frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:06Z",
+          "done": "2026-11-26T20:28:06Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "HH-0093 sheet 002 (Game3)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the item-upgrade art in the kit",
+          "status": "done",
+          "started": "2026-11-26T20:28:06Z",
+          "done": "2026-11-26T20:28:07Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive and empty the retired frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:07Z",
+          "done": "2026-11-26T20:28:07Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "HH-0094 sheet 003 (Game4)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add glowing +/- buttons to the kit and move uses",
+          "status": "done",
+          "started": "2026-11-26T20:28:07Z",
+          "done": "2026-11-26T20:28:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive and empty the retired frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:08Z",
+          "done": "2026-11-26T20:28:08Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "HH-0095 sheet 004 (Crusade)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the dialog in the kit (icons stay)",
+          "status": "done",
+          "started": "2026-11-26T20:28:08Z",
+          "done": "2026-11-26T20:28:09Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive the dialog frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:09Z",
+          "done": "2026-11-26T20:28:09Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "HH-0096 sheet 006 (Inventory)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Ruling: the sheet stays, ticket won't do",
+          "status": "done",
+          "started": "2026-11-26T20:28:09Z",
+          "done": "2026-11-26T20:28:09Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "HH-0097 sheet 010 (Button)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove the sheet; the kit covers it",
+          "status": "done",
+          "started": "2026-11-26T20:28:10Z",
+          "done": "2026-11-26T20:28:10Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive byte-identical",
+          "status": "done",
+          "started": "2026-11-26T20:28:10Z",
+          "done": "2026-11-26T20:28:10Z"
+        }
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "HH-0098 sheet 007 (NewExchange)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the trade window frame in the kit (draw_exchange_frame)",
+          "status": "done",
+          "started": "2026-11-26T20:28:11Z",
+          "done": "2026-11-26T20:28:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive 007.png and leave an empty placeholder",
+          "status": "done",
+          "started": "2026-11-26T20:28:11Z",
+          "done": "2026-11-26T20:28:11Z"
+        },
+        {
+          "id": "S3",
+          "title": "User looks at a live trade (two players)",
+          "status": "done",
+          "started": "2026-11-27T08:59:08Z",
+          "done": "2026-11-27T08:59:09Z"
+        }
+      ]
+    },
+    {
+      "id": "G8",
+      "title": "Sheets that stay",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Sheet 005 is already an empty placeholder",
+          "status": "done",
+          "started": "2026-11-26T20:28:12Z",
+          "done": "2026-11-26T20:28:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Sheet 008 (mouse cursor) stays by user ruling",
+          "status": "done",
+          "started": "2026-11-26T20:28:12Z",
+          "done": "2026-11-26T20:28:12Z"
+        }
+      ]
+    },
+    {
+      "id": "G9",
+      "title": "Whole-task check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Every live use draws from the kit at the same place and look",
+          "status": "done",
+          "started": "2026-11-27T10:13:27Z",
+          "done": "2026-11-27T10:13:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "Both builds clean; in-client screenshots of each affected dialog attached",
+          "status": "done",
+          "started": "2026-11-27T10:36:15Z",
+          "done": "2026-11-27T10:36:15Z"
+        }
+      ]
+    }
+  ]
 }

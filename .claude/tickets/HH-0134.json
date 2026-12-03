@@ -1,0 +1,194 @@
+{
+  "id": "HH-0134",
+  "summary": "P3: protocol: move sequence numbers, typed reject reasons, typed event payloads",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:34Z",
+  "updated": "2026-11-28T04:25:52Z",
+  "links": {
+    "commits": [
+      "f4c2f2e7",
+      "942d3e7c"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n\n**C6 live check, 2026-11-27 (pm, tester on the deployed Debug pair):** about 150 walk steps all MoveConfirm (17-38 ms, ~316 ms/step), no snaps; melee attack confirmed (seq 154); Magic Missile cast confirmed (seq 10, on an empty tile; an NPC-target cast not done). motion_test bridge: step into a wall -> reject blocked_terrain; into a Slime (allow_occupied) -> reject blocked_entity; 6-step walk burst -> 1 confirm, then too_fast, then bad_origin x4 for the stale requests, one snap back to the server's tile. wait_ms 0 in each, which is by design for these: the burst was caught by the 3.82 client-clock check, not the budget (action_pipeline.cpp budget_wait_ms comment). Evidence: .claude/scratch/tester/deploy_1127/.\n\n**C7 committed, 2026-11-27 (pm):** f4c2f2e7. Opus review PASS WITH FIXES (no must-fix); both should-fixes applied (retry count also resets on a stop and on a new command; wait_ms clamped to 100-2000 ms) and nits; motion_test gains resume:true for T4. Client Debug build 0 errors. Live T3/T4/T9 pending the deploy.\n\n**C7 live, 2026-11-27 (pm), on f4c2f2e7:** T3 verified - wall step: reject blocked_terrain, reconcile glide then=stop, offset fell to 0 over 183 ms in 11 frames, max camera delta 2 px; occupied step (allow_occupied): blocked_entity, glide from 32 px to 0 over 199 ms, then=repath; real race (hb_parallel, 5 rounds): 4 rejects, all glided, 0 snaps, each re-pathed within ~100 ms around the other player. T4 verified - 8-step burst: 1 confirm, too_fast then=wait wait_ms=100, 6 stale bad_origin ignored with no second reconcile, no disconnect; with resume the walk carried on ~101 ms later from the server tile (the resumed walk used Run, a bridge detail). T9 - 72 steps, 0 rejects, median 317 ms per step; the Quick Actions 'off' half is untestable because is_quick_actions_enabled() is hard-coded true. Caveat: the allow_occupied test itself makes a 32 px camera step one frame before the reject (the test places the predicted step into the occupied tile); a normal click never does. Evidence: .claude/scratch/tester/deploy_1127/ (r4_*.png, journal excerpts in the tester report).\n\n**Correction, 2026-11-27 (pm):** G3 S2 was marked done by mistake: the cast motion carries magic_type (C6), but the magic release still goes through CommandCommon with overloaded fields; PacketCommandCastMagic (C8) is not built yet, so G3 S2 is active again. G3 S1 (typed events) moves to HH-0207 as ruled; C9's dead-struct cleanup moves into HH-0207 E5.\n\n**C8 committed, 2026-11-27 (pm):** 942d3e7c. PacketCommandCastMagic (19 bytes: CommandCommon base + target_x, target_y, magic_type 0-99, target_object_id), read with packet_or_refuse; the WithTime magic path removed both sides. Opus review PASS: same values reach player_magic_handler for a legitimate cast; range/config/target checks in player_magic_gate; bridge code Debug-only. protocol_version stays 3: protocol 3 never left this machine (255 commits ahead of origin) and no TEST/PROD build was made since C6 (Coordinator: only Debug builds this session). Scratch client copies must be refreshed before agent tests (a pre-C8 copy would misread casts). Live cast pending the deploy.\n\n**C8 live, 2026-11-27 (pm):** the 19-byte cast is accepted (MP 674 -> 659 -> 641 for spells 1 and 2); a bridge cast with target_id auto-aimed and killed a Rabbit; a UI cast (F7, spell, click NPC) landed once and killed a Slime. Open: later UI casts did not land (tester suspects the combat-mode toggle in begin_cast; unconfirmed) - investigated separately. Remaining HH-0134 work: G3 S1 (typed events) moves to HH-0207 as ruled.\n\n**Closed, 2026-11-27 (pm):** done.\n- Sequence ids, typed rejects, reconcile (f4c2f2e7) and the cast packet (942d3e7c) are done and checked live.\n- Typed event payloads moved to HH-0207, as ruled: E5 (3e8cc2c2) replaced EventMotion/EventLog with typed entries. E6/E7 are tracked there.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T16:29:26Z",
+      "body": "**Progress, 2026-11-27 (server editor): C1 and C2 edited, awaiting build/review/commit.** Wire unchanged.\n- C1 (checkpoint 70177904): `motion_reject` (with `to_string`) and `damage_flag` in shared `game/action/action_result.h`.\n- C2 (checkpoint 2e27acd6): new `server/action/motion_reply.{h,cpp}` (`reject` = old MotionReject 1040, `move_reject` = old MoveReject 1010 + NullAction broadcast; one socket-error path; each reject logged at debug with its reason). `send_object_motion_reject_msg` deleted. `client_motion_move_handler` no longer sends MoveReject: it returns `move_blocked` with a reason (Hold Object -> held, then an occupied tile -> blocked_entity, else blocked_terrain); the pipeline sends it. Timing refusals -> too_fast, knockback refusals -> knockback_invalid, handler result 2 -> bad_origin (not through `refuse()`, so no security-log quota). Build lists: vcxproj, filters, CMakeLists.\nNo goal step is done yet: the reasons reach the wire in C6."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T16:43:08Z",
+      "body": "**Progress, 2026-11-27 (server editor): C3 edited, awaiting build/review/commit.** Checkpoints e14afe49 (pipeline cpp, motion_reply h/cpp, game.cpp/h, item_manager, magic_manager) and db6ce8bc (action_pipeline.h comment). Confirms now leave from the pipeline (`motion_reply::confirm`, same 1020/1030 codes, sent right after the handler accepts, before the reaction events and broadcast); stop, attack, get_item and magic handlers no longer send them; attack handler lost `response`. Every request that reaches the pipeline now gets one reply: an unknown action or a handler that could not run it (return 0, client still connected) draws MotionReject (`invalid`). Killed / loading players stay unanswered. No goal step done yet (reasons reach the wire in C6)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-11-27T16:48:07Z",
+      "body": "**C3 committed, 2026-11-27 (pm):** Opus review PASS. Accepted: an invalid reject sets m_is_move_blocked, so the next 3.82 client-clock move check is skipped (same as the existing desync reject; the server budget still applies and failed steps are charged). Wire layouts unchanged; deploy and smoke test pending (the NPC timing test client is on the live server)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T16:53:36Z",
+      "body": "**Progress, 2026-11-27 (client editor): C4 edited, awaiting build/review/commit.** Checkpoint 8f89e691 (action_controller h/cpp, game.cpp/h). Wire unchanged.\n- `action_controller`: the bare count becomes a ring of `in_flight_request {action, from, to, sent_at}` (max_in_flight = 6, no seq until C6). `note_sent(request)` is the only counting point; `begin()` and `begin_turn_while_locked()` no longer count. `on_confirm` retires the oldest; `on_reject`, `clear_in_flight` (teleport) and `reset` clear it.\n- `CGame::send_motion(action, dir, dx, dy, type, target_id)`: the one CommandMotion send path (all 8 sites). It builds the packet from the player's tile, predicts the to-tile from the shared table's `moves` flag, and records the ring entry.\n- Small behaviour differences: a quick turn sent with 6 unanswered now evicts the oldest entry, so the count caps at 6 where it used to reach 7+. A send while dead is now counted (the old `begin()` skipped it; `reset()` clears it on restart)."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:04:51Z",
+      "body": "**Smoke test, 2026-11-27 (tester): PARTIAL, C1-C3 not contradicted, bumps and fights untested.** Two muted scratch clients on the live server (Mv2985 on elvine, Bd5686 on default).\n- Walk: 40+ tiles on elvine (170,145 -> 190,145 -> 190,125 and back), walk_to arrived each time, never stuck. Pass.\n- Wall/water bump: the client refuses blocked tiles itself (step into the Elvine pool did not leave the client, no motion packet), so the server reject path is unreachable from an unmodified client except by a race. Not exercised.\n- Turn in place 8 times (blocked-direction steps): player stayed at (180,130), never stuck, still moved afterwards. Weak evidence only.\n- Attacks, dash-attack, item pickup, full inventory, spell: NOT done. Elvine has only friendly guards (a click opens the talk dialog); level-1 characters have no spells and there is no monster in reach. Needs a hunting map and a stronger character.\n- server.log: 0 lines matching reject or invalid. The reject lines are logger::debug, so this proves nothing unless the server runs with debug logging on.\n- Odd: server log says \"Client Bd5686 runs Build 46659+38163, server is Build 42756+18680 (notice only)\": the server was not rebuilt from the same tree as the client, or the deploy is older.\nNeeds from the Coordinator: admin level for Mv2985 (see HH-0201 note) plus a monster map or spawn for the attack steps."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T17:05:07Z",
+      "body": "**Progress, 2026-11-27 (client editor): C4 S1 fixed and C5 edited, awaiting build/review/commit.** Wire unchanged.\n- **C4 S1 (checkpoint 8f89e691):** the ring has `in_flight_capacity = max_in_flight + 2` slots; gates and `settle()` stay on `max_in_flight`. A quick turn at 6 in flight gives 7 entries, as in HEAD; only a send past 8 evicts the oldest. This corrects my earlier comment (\"caps at 6\"). Correction too: a send while dead cannot happen in practice. The quick turn needs the acting state, and the other paths return on hp 0.\n- **C5 (checkpoint 30049422, layered over 8f89e691 for game.cpp/h):**\n  - Journal events on `state.player` (Debug only):\n    - `motion_sent`: action, dir, from, to, in_flight after.\n    - `motion_reply`: kind, msg_type, in_flight_before, matched, ignored, and the server x, y when the reply carries one. It is recorded before the dead-player returns.\n    - `reconcile`: mode `snap`, predicted -> server tile, `tiles`.\n  - `CGame::send_step(action, dir)` is the walk's predicted-step sequence, moved out of `process_motion_commands` with the order unchanged. The Move/Run/DamageMove site and the bridge share it.\n  - Bridge command `motion_test` (Debug only) takes `step {dir, run}`, `burst {dir, n<=8, run}`, `forge_origin {dir, dx, dy}` (send only) and `status`. It refuses unless the player is alive, standing and not teleporting, and refuses a step outside the loaded map window. Leave 10 s between bursts.\n  - It has no MCP tool yet. It is reachable as a raw bridge line `{\"id\":1,\"cmd\":\"motion_test\",\"args\":{...}}`."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T17:15:36Z",
+      "body": "**Progress, 2026-11-27 (client editor): C5 review fixes in checkpoint 30049422.** `motion_test`:\n- `step` and `burst` refuse a path with an entity on it (`get_owner`, owner type != 0) unless `allow_occupied: true`. With it, the entity's cell is overwritten locally until the server resends it (documented in the command comment).\n- `burst` allows one call per 10 s; an early one is refused with the remaining `cooldown_ms` in the error text (an error reply carries no result).\n- `forge_origin` rejects `run`.\n\nJournal: `motion_reply.ignored` also covers a MoveReject dropped for naming another object. Braces added on the one-line if in `read_reply_tile`."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:16:38Z",
+      "body": "**Smoke test, 2026-11-27 (tester, round 2 with admin): PASS on what could be driven; spell and full-inventory pickup not done.** Muted scratch clients Mv2985 (level 19 via Tester menu, all skills maxed) and Bd5686; server log has debug lines (confirmed).\n- Walk 40+ tiles on elvine, 100+ rows on bisle: never stuck, no reject lines.\n- Entity bump (pass): hb_parallel, A at (132,45) and B at (134,45) both stepped into (133,45) with 0.15 ms dispatch skew. B arrived; A stayed at (132,45) and the server logged `[11:11:38.776] [DEBUG] Motion rejected (blocked_entity): player=Mv2985 at 132,45`. A then moved normally afterwards (a further step into the now-standing B was refused by the client itself, no packet).\n- Wall/water bump: the client never sends a step into water or a wall, so blocked_terrain was not provoked.\n- Turn in place 8 times, 10+ attacks on Slimes (bare hands, Slimes died), dash-attack (ctrl-click on a Slime 2 tiles straight down; the player moved (130,41) -> (130,43)), drop and pick up a Short Sword (ground item on the tile, click on own tile picked it up): all proceeded as before, player never stuck.\n- server.log: exactly 1 \"Motion rejected\" line (the blocked_entity above), 0 lines containing \"(invalid)\".\n- Not done: targeted spell (no spell available to the character), full-inventory pickup.\n- Odd: two players spawned on the same tile (134,37) on default and neither listed the other until one moved; the Slimes spawned by /spawn were listed by hb_entities on both clients but I could not see them in screenshots (unchecked). Chat commands other than /gm on were not needed: the Tester menu (click \"Tester\" above the HUD) does set level, skills, create item and teleport."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:25:40Z",
+      "body": "**Progress, 2026-11-27 (shared + server editor): C6 shared and server passes edited; client pass next, then one build of both.** Shared checkpoint 61cab9fc: `PacketCommandMotionBase` {header, seq, x, y, dir, time_ms}; `PacketCommandMotion` (replaces `PacketCommandMotionSimple`), `PacketCommandMotionAttack` {base, target_x, target_y, attack_type, target_id}, new `PacketCommandMotionMagic` {base, magic_type}; `PacketResponseMotionMoveConfirm` gains seq; new `PacketResponseMotionConfirm` {header, seq}; `PacketResponseMotionReject` {header, seq, x, y, dir, reason, wait_ms}; `PacketResponseMotionMoveReject` and `PacketResponseMotionHeader` deleted; `protocol_version` 3. `Confirm::MoveReject` / `MotionAttackConfirm` codes stay until C9 but are never sent. Server checkpoint 3d0eb6bd: parse by action, seq echoed in every reply, blocked step = MotionReject (reason) + NullAction, Attack confirmed with MotionConfirm, too_fast carries wait_ms (debt past the burst allowance, capped at max_action_cost_ms). Steps G1 S2 and G2 S1 are done on the server side; tick after both sides build."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T17:30:44Z",
+      "body": "**Progress, 2026-11-27 (client editor): C6 client pass edited, awaiting the build of both sides.** Checkpoint a6d50681 (action_controller h/cpp, game.cpp/h, packet_send_helpers.h).\n- **Builders:** `make_motion` / `make_motion_attack` take seq (target_x/y, attack_type, target_id); new `make_motion_magic` (magic_type); shared `make_motion_base`.\n- **Seq:** the controller owns it. `note_sent` assigns the next seq (wrapping; kept across `reset()`) and records it in the ring. `send_motion(action, dir, motion_payload)` records first, then sends.\n- **Matching:** `retire(seq)` retires that entry and every older one. A seq not in the ring is stale.\n  - A stale MotionReject is ignored (no snap).\n  - A stale MotionConfirm retires nothing.\n  - A stale MoveConfirm still applies hp/sp and the map-window shift: the server did take that step. It never moves the player's tile.\n- **Handler:**\n  - MotionAttackConfirm and the MoveReject branch are gone.\n  - MotionReject reads seq/x/y/dir/reason/wait_ms and snaps as before, now also taking the server's dir.\n  - blocked_entity / blocked_terrain / held keep the old MoveReject touches: frame 7, prev-move-blocked and the bump sound.\n  - wait_ms is journalled only (used in C7).\n- **Journal:**\n  - `motion_sent` gains seq.\n  - `motion_reply` has seq and stale. A MotionReject adds x, y, dir, reason and wait_ms; a MoveConfirm adds view_x, view_y and dir."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:32:10Z",
+      "body": "**Live test of C4-C5, 2026-11-27 (tester): PASS on T2, T3 (as C4-C5 behave today), T4 and the C4 regression.** Debug client deployed after C4-C5, muted scratch clients A (Bd5686) and B (Mv2985) on `bisle`, server in game/server (read-only). Journal channel `state.player`. Scripts in `.claude/scratch/test/deploy3/` (`t2.py`, `mt.py`, `turns.py`, `atk.py`, `tp.py`).\n\n**T2 walk: pass.** `walk_to` 20 tiles (162,214 -> 142,214): 20 `motion_sent` and 20 `motion_reply` `move_confirm`, strictly alternating, every one `matched:true, ignored:false`, `in_flight` 1 at each send, a continuous tile chain, 0 rejects; `motion_test status` afterwards `in_flight: 0, state: 0`. An earlier 18-tile walk gave the same. Observation: the confirm's own `x,y` (e.g. 149,205 while the player is at 161,214) are not the player tile; they step by one per confirm, so look like window-relative or another origin. They do not affect matching today; worth knowing when C6 adds seq.\n\n**T3 rejected move: pass; the snap is the expected C4-C5 behaviour (glide is C7).**\n- `motion_test step dir=5` into a blocked terrain tile at (136,229): `motion_sent`, `motion_reply kind=move_reject matched:true msg_type 1010`, `reconcile mode=snap tiles=1` back to (136,229); `in_flight` 0. server.log: `Motion rejected (blocked_terrain): player=Bd5686 at 136,229`.\n- B stood at (137,229) (via /goto); `motion_test step dir=3 allow_occupied=true` from A: the same `move_reject` + `reconcile snap tiles=1`; server.log: `Motion rejected (blocked_entity): player=Bd5686 at 136,229`. Without `allow_occupied` the step is refused by the command, as designed.\n\n**T4: pass.**\n- First `burst dir=7 n=8` went into a blocked tile: the server rejected the first step as `blocked_terrain` and the other 7 as `bad_origin` (server.log shows `blocked_terrain` + `bad_origin` lines; no disconnect). That is the burst running into terrain, not the timing test.\n- Redone from (142,214) down the open column x=142, `burst dir=5 n=8`: all 8 sent in one frame (`in_flight` 1..8); the server confirmed the first, then rejected the rest with msg_type 1040 (a generic reject; presumed the timing reject, since the journal does not name a reason): one `reject matched:true` with `reconcile snap tiles=7` back to (142,215), then 6 stale rejects `matched:false` each with `reconcile snap tiles=0`. Player still in world and still connected afterwards (get_state OK; server.log has no disconnect line). No `too_fast` line appears in server.log for this burst (the debug line covers the 1010 path only); the journal cannot name a reason yet (no reason field before C6).\n- `forge_origin dir=5 dx=1`: `reject matched:true msg_type 1040`, `reconcile snap tiles=0`, tile unchanged (142,215).\n\n**C4 regression: pass.** After every step below `motion_test status` read `in_flight 0, state 0` and the player could act next.\n- 8 quick right-click turns (Quick Actions) plus one more command in the same loop: 9 `motion_sent` (8 x action 0 stop, 1 x action 5), 9 `confirm`, 0 rejects; then a 6-tile walk arrived.\n- Attacks on a /spawn'd Rabbit: 9 attacks (action 3) with 9 `attack_confirm`, 4 run steps with 4 `move_confirm` (it ran), 0 rejects; then a 5-tile walk arrived.\n- Teleport (Tester menu -> Beginner Zone): `bisle` -> `default` (134,37), `in_flight` 0 at once, then a 5-tile walk out and back both arrived, 10 move confirms, 0 rejects.\n- Total server.log \"Motion rejected\" lines this session: only the ones provoked above; 0 lines containing \"(invalid)\". Client log: 0 ERROR or WARN lines.\n\nNot tested: T3 realism check (A and B into the same tile together 10 times), frame_trace offset during a reconcile (no glide before C7)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T19:16:59Z",
+      "body": "**Progress, 2026-11-27 (client editor): C7 edited, awaiting build/review/commit.** Checkpoint f704d3b2 (action_controller h/cpp, entity_motion h/cpp, game.cpp, map_data.cpp, Client.vcxproj, .filters). New files: `action/reconcile.{h,cpp}`. Wire unchanged.\n\n**Matching a reply**\n- A stale reject (its seq is not in the ring) is ignored, as in C6.\n- A matched reject reads the drawn position first: the predicted tile plus its slide at the map frame time, measured from the server tile.\n\n**Position**\n- **none:** the predicted tile is already the server's. Its own slide is kept.\n- **glide:** at most 1.5 tiles (Chebyshev). The player is placed on the server tile, then `EntityMotion::glide_from(offset, 200 ms)` slides it there.\n- **snap:** anything further away.\n- The reject path's `m_Camera.snap_to` is removed. The camera follows the slide every frame.\n\n**Follow-up**\n\n| Reason | Then |\n|---|---|\n| blocked_entity | re-path (bump) |\n| blocked_terrain, held | stop (bump) |\n| bad_origin | re-path |\n| too_fast | wait `max(wait_ms, 100)` |\n| knockback_invalid, invalid, unspecified | stop |\n\n- Re-path and wait keep the command and destination.\n- After 3 of them in a row the walk stops. Any matched confirm resets the count.\n- A bump sets the blocked-move memory to the rejected request's to-tile.\n\n**Deviation: `map_data.cpp`**\n- In `start_tile_slide`, a step chained from a glide (direction 0) keeps both offset axes.\n- Without this, a re-path step sent mid-glide in another direction would drop the glide's offset on the axis it does not use: a visible jump.\n\n**Journal:** `reconcile` now records mode, reason, offset_x/y, tiles, then, wait_ms and retries.\n\nG2 S2 is in progress until the live T3 run."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T19:28:57Z",
+      "body": "**Progress, 2026-11-27 (client editor): C7 review fixes applied, awaiting a rebuild.** Checkpoints f704d3b2 and 98b4e79c (agent_bridge.cpp, reconcile h/cpp).\n\n**Retry count**\n- It now also resets when a reject ends in a stop, when the user gives a new move or attack command (the intent path), and on a Quick Actions left-click re-target.\n\n**too_fast wait**\n- Clamped to `turn_floor_ms..max_wait_ms` (2000).\n\n**Nits**\n- The namespace alias is now `action`.\n- Allman braces in `play_bump_sound`.\n- The `none` comment now reads: the predicted tile equals the server tile.\n- The glide still starts at `m_frame_time`, as every set_owner slide does: the display clock is private to Screen_OnGame.\n\n**Bridge**\n- `motion_test` `burst` and `step` take `resume: true`. It leaves the command at Move or Run and the destination at the last step's tile, so a wait or re-path walks on afterwards."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Sequence ids",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add sequence ids to move requests and replies",
+          "status": "done",
+          "started": "2026-11-27T19:38:19Z",
+          "done": "2026-11-27T19:38:19Z"
+        },
+        {
+          "id": "S2",
+          "title": "Server echoes them",
+          "status": "done",
+          "started": "2026-11-27T19:38:19Z",
+          "done": "2026-11-27T19:38:19Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Reject reasons and reconcile",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Typed reject reasons",
+          "status": "done",
+          "started": "2026-11-27T19:38:19Z",
+          "done": "2026-11-27T19:38:19Z"
+        },
+        {
+          "id": "S2",
+          "title": "Client reconcile: glide, wait or re-path",
+          "status": "done",
+          "started": "2026-11-27T19:13:13Z",
+          "done": "2026-11-27T19:38:19Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Typed payloads",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Typed event payloads instead of overloaded v1..v3",
+          "status": "done",
+          "started": "2026-11-28T04:25:51Z",
+          "done": "2026-11-28T04:25:51Z"
+        },
+        {
+          "id": "S2",
+          "title": "Magic target in its own field",
+          "status": "done",
+          "started": "2026-11-27T19:38:19Z",
+          "done": "2026-11-27T20:04:41Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Protocol bump and check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Bump protocol_version and rebuild both sides",
+          "status": "done",
+          "started": "2026-11-27T19:38:20Z",
+          "done": "2026-11-27T19:38:20Z"
+        },
+        {
+          "id": "S2",
+          "title": "A rejected move glides back",
+          "status": "done",
+          "started": "2026-11-27T19:38:20Z",
+          "done": "2026-11-27T19:38:20Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Hand-off",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "typed event payloads moved to HH-0207 (E5 done, E6/E7 open)",
+          "status": "done",
+          "started": "2026-11-28T04:25:52Z",
+          "done": "2026-11-28T04:25:52Z"
+        }
+      ]
+    }
+  ]
+}

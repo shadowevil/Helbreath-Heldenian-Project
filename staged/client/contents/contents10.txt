@@ -345,52 +345,6 @@ windows. The type of skill would be
 different depending of the ability.
 
   
-[Users connected verify]
-"/fi Character's name" 
-Insert the name and you will be able
-to see if the player is online or not.
-If the player is connected to another
-server will appear that 'The player
-is not connected'.
- 
-
-[Character's profile setting/view]
-"/setpf Profile content"
-Inserts the character profile.
-And if you want to see another 
-character's profile type 
-"/pf character's name"
-   
-  
-Advanced commands
-     
-[Recall monster stop command]
-"/hold" Cancels all actions of the
-recalled mosters and makes them
-stop on their place.
- 
-[Recall monster free command]
-"/free" Attacks in a free mode
-and the recalled monster follows
-to the master.
-
-  
-[Recall monster special target attack]
-"/tgt ID" this command orders to the
-recalled monster to attack a specific
-player. But you can't designate a
-friendly or a neutral player.
-
-   
-[Good evaluation to other player]
-"/rep+ ID" gives a good
-evaluation to other player
- 
-   
-[Bad evaluation to other player]
-"/rep- ID" gives a bad
-evaluation to other player
- 
 [Shourtcut key]
 F2, F3 key is used for the shortcut
 key. After the equipment of weapons

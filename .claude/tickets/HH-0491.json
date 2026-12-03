@@ -1,0 +1,80 @@
+{
+  "id": "HH-0491",
+  "summary": "One shared attack reach: client and server use the same value per attack type",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:32:32Z",
+  "updated": "2026-12-01T02:43:23Z",
+  "links": {
+    "commits": [
+      "93e334ba"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ],
+    "relates_to": [
+      "HH-0463"
+    ]
+  },
+  "body": "User, 2026-11-30 (d-102): \"As long as we can make sure they stay in sync and the extra tile is an addition on the server side only\".\n\nToday both sides hard-code their own numbers: the client 3 (super and storm blade) and 5 (storm blade critical) in sources/client/action/intent_resolver.cpp:51-53, the server 4 for types 5 and 22, 5 for 30, 3 for 23, 2 for 24, 26, 27 in combat_manager.cpp in_swing_reach. Nothing keeps them equal.\n\nShape: one reach value per attack type in shared code, which the client uses as it is; the server takes the same value and adds one named server-only tile for the storm blade's normal swing (type 5). Every other type that differs today (22: server 4, client 3) is compared with 2.20 and 3.82 first and reported, not changed silently. Compiled shared data fits here: prediction reads it (d-100, action timings stay compiled).\n\n**Done when:** no reach number is written twice, changing the shared value moves both sides, the extra tile exists only in server code, a test or static_assert shows it, behaviour otherwise unchanged, built on both platforms, reviewed, seen live.\n\n**Ruled, 2026-11-30 (d-102):** \"Remove the extra tile\". The server uses the shared value as it is, type 5 included (3 on both sides); this replaces the server-only tile above.\n\n**Committed, 2026-11-30 (pm):** 93e334ba, with HH-0463, HH-0491 and HH-0446 as one set. Reviews PASS. Linux server and client exit 0 on a snapshot of 5ba102b9 (server log: clock skew); Windows Debug and Release exit 0 on the shared tree (80 unexplained warnings once in Debug). Clean build, the two headers' project lines and the live list pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T15:15:22Z",
+      "body": "Correction: type 22 (the fencing critical) does not differ. At HEAD it is 4 on the server (combat_manager.cpp, in_swing_reach) and 4 on the client (intent_resolver.cpp, fencing with can_super_attack), and 4 in the 3.82 client (Game.cpp:33189). The only type that differs is 5, the storm blade's normal swing: client 3, server 4."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T15:30:59Z",
+      "body": "d-102 as amended on 2026-11-30 (\"Remove the extra tile\") supersedes the server-only tile and the static_assert in this ticket's Done when: both sides call attack_reach(type) unchanged, for every type, so there is no difference left to assert."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:20Z",
+          "done": "2026-12-01T02:43:21Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:21Z",
+          "done": "2026-12-01T02:43:22Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:22Z",
+          "done": "2026-12-01T02:43:23Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "HH-0277",
+  "summary": "W1 notify correctness: GizonItemUpgradeLeft layout, send_notify_msg default, angel refusals",
+  "status": "done",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:39Z",
+  "updated": "2026-11-29T08:03:50Z",
+  "links": {
+    "commits": [
+      "540a2b72",
+      "5915a4ee"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "Fix the GizonItemUpgradeLeft layout. Add a logging `default:` to `send_notify_msg`. Angel refusals get an answer. S2C findings 1, 2 and 9.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 540a2b72. Opus review PASS. The byte layouts match the client handlers; the default log is bounded by a bitset and no current id hits it; the angel spend is now atomic. Comment nit fixed by the PM. Windows and Linux server builds pass. Noted: game.cpp:8786 now shows 'Item upgrade is possible.' on earning a majestic point (intended). The angel handler has no alive check (pre-existing), queued for the combat editor's next game.cpp cycle. Live test pending.\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** angel refusals answered: with 0 points the client got \"need additional Majesty Points\"; with a full bag it got CannotCarryMoreItem. The dead-player case is UNVERIFIED. Left: the angel request while dead.\n\n**Live round 2, 2026-11-29 (tester):** angel request while dead PASS: no pendant, and no points spent (100 + 100 = 200 after restart). Closing.\n"
+}

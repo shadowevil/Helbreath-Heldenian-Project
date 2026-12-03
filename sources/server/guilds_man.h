@@ -1,2 +1,2 @@
 #pragma once
-// GuildsMan removed - guild system stripped
+// The guild manager waits for the guild rebuild (d-071).

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A cinematic guide to the Heldenian server and the rival cities of Helbreath.">
+  <title>Helbreath | Ash &amp; Iron</title>
+  <link rel="icon" href="assets/mark.webp">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="server-config.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body class="player-site ash-and-iron game-edition" data-site>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-header></header>
+  <main id="main">
+    <section class="ash-hero" aria-labelledby="hero-title">
+      <div class="shell ash-hero-inner">
+        <img class="hero-wordmark" src="assets/wordmark.webp" alt="Helbreath — The Heldenian Project" width="1001" height="206">
+        <h1 id="hero-title">Answer the<br><em>call to war.</em></h1>
+        <p>Choose Aresden or Elvine. Rally your guild. Meet your rivals on the Heldenian battlefield.</p>
+        <div class="actions"><a class="button primary" href="#play">Download the game</a><a class="button secondary" href="#gameplay">Explore the campaign</a></div>
+      </div>
+    </section>
+    <div class="shell">
+      <section class="section" id="gameplay" aria-labelledby="ash-gameplay-heading">
+        <header class="section-title"><h2 id="ash-gameplay-heading">Pick your fight.</h2></header>
+        <div class="campaign-grid">
+          <a class="scene-card campaign-war" href="#events">
+            <img src="assets/rampart-terrain.webp" width="1200" height="800" alt="" loading="lazy">
+            <div><p class="eyebrow">Faction PvP</p><h3>Siege the Rampart</h3><p>Take the field in Heldenian and fight for your city.</p></div>
+          </a>
+          <a class="scene-card campaign-boss" href="#events">
+            <img src="assets/apocalypse-art.webp" width="1440" height="960" alt="" loading="lazy">
+            <div><p class="eyebrow">Boss hunts</p><h3>Face Abaddon</h3><p>Gather a party for the Apocalypse.</p></div>
+          </a>
+          <a class="scene-card campaign-world" href="#world">
+            <img src="assets/middleland-terrain.webp" width="1200" height="800" alt="" loading="lazy">
+            <div><p class="eyebrow">Open world</p><h3>Cross Middleland</h3><p>Venture beyond your city's walls.</p></div>
+          </a>
+        </div>
+      </section>
+      <section class="section ash-events" id="events" data-section="events"></section>
+      <section class="section" id="world" data-section="world"></section>
+      <section class="section" id="news" data-section="news"></section>
+      <section class="section" id="play" data-section="play"></section>
+      <section class="section" id="guide" data-section="guide"></section>
+    </div>
+  </main>
+  <footer class="site-footer" data-footer></footer>
+  <noscript><p class="no-script">Enable JavaScript to use the map explorer and view server details.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,63 @@
+{
+  "id": "HH-0426",
+  "summary": "Heldenian gates set another NPC's build count and direction",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:40:16Z",
+  "updated": "2026-12-01T02:42:27Z",
+  "links": {
+    "commits": [
+      "0fe166d0"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0414"
+    ]
+  },
+  "body": "From the HH-0414 review (verified by reading): create_new_npc returns 1 or 0, not a slot (entity_manager.cpp:3859-3865), so ret at war_manager.cpp:1317-1319 is always 1 and every Heldenian gate sets NPC slot 1's m_build_count and m_dir, never its own. Older than HH-0414.\n\n**Done when:** the created gate's own slot is set as in 2.20/3.82, other callers that take the result as a slot are swept, built on both platforms, reviewed, seen live in a Heldenian.\n\nCoded, checkpoint 8701a44e. The gate is found with get_owner at its tile, as the towers do and as 3.82 does (2.20 has no Heldenian). The gate loop stops at the first row with x < 1, as 3.82 does: the seed has no map_heldenian_gate_doors rows (measured), so the old loop made up to 200 gates at random places, and with the slot fixed each would have been given direction 0. With today's seed no gate is made, so the live check needs gate rows first. The other callers of create_new_npc were swept: none uses the result as a slot. The comment in do_meteor_strike_damage_handler now says GM mode.\n\n**Committed, 2026-11-30 (pm):** 0fe166d0. Opus review PASS. Linux Debug on an isolated snapshot and Windows Debug on a mixed live tree by the editor; clean build and live checks pending. pm accepted that empty gate rows spawn nothing; the early stop would lose gates after a gap in the rows, so it becomes `continue` with HH-0429's layer.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:26Z",
+          "done": "2026-12-01T02:42:26Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:26Z",
+          "done": "2026-12-01T02:42:27Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:27Z",
+          "done": "2026-12-01T02:42:27Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

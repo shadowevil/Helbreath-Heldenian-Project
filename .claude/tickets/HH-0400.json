@@ -1,0 +1,64 @@
+{
+  "id": "HH-0400",
+  "summary": "A refusal during a server change shows nothing",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T11:03:26Z",
+  "updated": "2026-12-01T02:42:03Z",
+  "links": {
+    "commits": [
+      "ec7417c6"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0387"
+    ]
+  },
+  "body": "From HH-0387 (by reading, 2026-11-30): a login refusal that arrives during a server change (network_messages_system.cpp:120) reaches Screen_OnGame, which has no on_net_response, so the player sees no message.\n\n**Done when:** the refusal is shown and the player can go back, built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak 41982e71):** Screen_OnGame::on_net_response (screen_on_game_network.cpp) claims PasswordMismatch: clears m_is_server_changing and shows the request_refused overlay, whose OK goes to the main menu. Also overlay_log_res_msg.cpp passes the two refusal texts as string_view. Before, the player kept the WaitingResponse overlay with both links closed and m_is_server_changing set. Windows and Linux client Debug: exit 0, no source changed during either (measured). Live: unverified.\n\n**Found, by reading, not fixed:** no server code sends Notify::ServerChange (only its send_notify_msg case exists), so this path cannot run today and needs an injected message to be seen live. EnterGameRes::Confirm is not claimed by Screen_OnGame either, so an accepted server change would also stay on the waiting overlay. Escape on the Connecting and WaitingResponse overlays closes both links and leaves the player in the world; WaitingResponse also leaves m_is_server_changing set.\n\n**Committed, 2026-11-30 (pm):** ec7417c6. Opus review PASS by reading, as a guard on a path the server cannot start today (HH-0402), so 'seen live' is not possible without an injected message. Open, low: the claim does not test m_is_server_changing, and this exit skips Log Out's write_settings; both follow HH-0402's ruling. Windows and Linux client Debug built by the editor with another editor's uncommitted files in the tree.\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:02Z",
+          "done": "2026-12-01T02:42:02Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:02Z",
+          "done": "2026-12-01T02:42:03Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:03Z",
+          "done": "2026-12-01T02:42:03Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

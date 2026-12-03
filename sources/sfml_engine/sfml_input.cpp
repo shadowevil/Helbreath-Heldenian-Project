@@ -1,15 +1,11 @@
-// sfml_input.cpp: SFML implementation of IInput
-//
-// Part of SFMLEngine static library
 // Note: SFMLWindow handles coordinate transformation, so mouse coordinates
 // arrive already in logical game coordinates.
-//////////////////////////////////////////////////////////////////////
 
 #include "sfml_input.h"
+#include <algorithm>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Window/Clipboard.hpp>
 #include <SFML/System/String.hpp>
-#include <cstring>
 
 // Global input instance pointer (owned by RendererFactory)
 static SFMLInput* s_pInput = nullptr;
@@ -47,12 +43,12 @@ SFMLInput::SFMLInput()
     , m_mouse_y(0)
     , m_wheel_delta(0)
 {
-    std::memset(m_mouseDown, 0, sizeof(m_mouseDown));
-    std::memset(m_mousePressed, 0, sizeof(m_mousePressed));
-    std::memset(m_mouseReleased, 0, sizeof(m_mouseReleased));
-    std::memset(m_keyDown, 0, sizeof(m_keyDown));
-    std::memset(m_keyPressed, 0, sizeof(m_keyPressed));
-    std::memset(m_keyReleased, 0, sizeof(m_keyReleased));
+    std::ranges::fill(m_mouseDown, false);
+    std::ranges::fill(m_mousePressed, false);
+    std::ranges::fill(m_mouseReleased, false);
+    std::ranges::fill(m_keyDown, false);
+    std::ranges::fill(m_keyPressed, false);
+    std::ranges::fill(m_keyReleased, false);
 }
 
 SFMLInput::~SFMLInput() = default;
@@ -70,13 +66,12 @@ void SFMLInput::SetRenderWindow(sf::RenderWindow* window)
 
 void SFMLInput::begin_frame()
 {
-    // Reset per-frame edge states (pressed/released)
     // Note: m_wheel_delta is NOT reset here — it accumulates across skip frames
     // and is cleared by ResetMouseWheelDelta() after a rendered frame consumes it
-    std::memset(m_mousePressed, 0, sizeof(m_mousePressed));
-    std::memset(m_mouseReleased, 0, sizeof(m_mouseReleased));
-    std::memset(m_keyPressed, 0, sizeof(m_keyPressed));
-    std::memset(m_keyReleased, 0, sizeof(m_keyReleased));
+    std::ranges::fill(m_mousePressed, false);
+    std::ranges::fill(m_mouseReleased, false);
+    std::ranges::fill(m_keyPressed, false);
+    std::ranges::fill(m_keyReleased, false);
 }
 
 void SFMLInput::reset_mouse_wheel_delta()
@@ -204,7 +199,6 @@ int SFMLInput::get_mouse_y() const
 
 void SFMLInput::on_mouse_move(int x, int y)
 {
-    // SFMLWindow already transforms to logical coordinates
     m_mouse_x = x;
     m_mouse_y = y;
 }
@@ -275,12 +269,13 @@ void SFMLInput::set_window_active(bool active)
 
 std::string SFMLInput::get_clipboard_text() const
 {
-    return sf::Clipboard::getString().toAnsiString();
+    const auto text = sf::Clipboard::getString().toUtf8();
+    return std::string(text.begin(), text.end());
 }
 
 void SFMLInput::set_clipboard_text(const std::string& text)
 {
-    sf::Clipboard::setString(sf::String(text));
+    sf::Clipboard::setString(sf::String::fromUtf8(text.begin(), text.end()));
 }
 
 // ============== Typed Character Buffer ==============
@@ -297,10 +292,10 @@ std::vector<uint32_t> SFMLInput::take_typed_chars()
 
 void SFMLInput::ClearAllKeys()
 {
-    std::memset(m_keyDown, 0, sizeof(m_keyDown));
-    std::memset(m_keyPressed, 0, sizeof(m_keyPressed));
-    std::memset(m_keyReleased, 0, sizeof(m_keyReleased));
-    std::memset(m_mouseDown, 0, sizeof(m_mouseDown));
-    std::memset(m_mousePressed, 0, sizeof(m_mousePressed));
-    std::memset(m_mouseReleased, 0, sizeof(m_mouseReleased));
+    std::ranges::fill(m_keyDown, false);
+    std::ranges::fill(m_keyPressed, false);
+    std::ranges::fill(m_keyReleased, false);
+    std::ranges::fill(m_mouseDown, false);
+    std::ranges::fill(m_mousePressed, false);
+    std::ranges::fill(m_mouseReleased, false);
 }

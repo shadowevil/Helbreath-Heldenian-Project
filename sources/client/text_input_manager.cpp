@@ -44,10 +44,8 @@ void text_input_manager::start_input(int x, int y, unsigned char max_len, std::s
 		// Rendering handled in render() via draw_text_field
 	});
 
-	// Copy caller's buffer into textbox
 	tb->text() = buffer;
 
-	// Set focus and rebuild focus order
 	m_controls.set_focus_order({TEXTBOX_ID});
 	m_controls.set_focus(TEXTBOX_ID);
 
@@ -88,7 +86,6 @@ void text_input_manager::update(uint32_t time_ms)
 	hb::client::fill_input_state(input);
 	m_controls.update(input, time_ms);
 
-	// Sync textbox text back to caller's buffer each frame
 	if (m_active_textbox && m_buffer)
 		*m_buffer = m_active_textbox->text();
 }

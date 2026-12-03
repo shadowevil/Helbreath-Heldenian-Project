@@ -1,0 +1,70 @@
+{
+  "id": "HH-0595",
+  "summary": "The Hoe's related skill -1 is used as an array index",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T12:53:53Z",
+  "updated": "2026-12-01T18:35:44Z",
+  "links": {
+    "commits": [
+      "3776e369"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0594"
+    ]
+  },
+  "body": "The Hoe (item 232) has related skill -1. The item effects read `m_skill_mastery[-1]` for it and store -1 as the weapon skill, and a dash reads the same index (the index by reading, not run). An out-of-bounds read of the client, reached by equipping an ordinary item; whether anything writes through it is not checked. Also, from the world seed: Falchion (28, 29, 30) has weapon class 8 (bow) with Long Sword as its skill; Kloness Axe (850), Templar Sword (37) and Kloness Esterk (851) have skill 8 as well. Not compared with 3.82.\n\n**Done when:** no skill index is used unless it is inside the array, for every item and every reader and writer; the rows compared with 2.20 and 3.82; tested; reviewed.\n\nSource: HH-0594 report, 2026-12-01.\n\n**Review, 2026-12-01:** PASS (d2b63b3e). Run and order logs to be rerecorded with their exit codes; applied after the item freeze.\n\n**2026-12-01 (pm):** being applied live on 19313928.\n\n**Committed, 2026-11-30 (pm):** 3776e369. Review PASS, applied with equal lines. Windows server Debug exit 0 (agent's snapshot), Linux server exit 0 on this exact text. 1155 checks, 0 failed; 20 of 20 mutants of the two functions whose text had changed. Until HH-0594, taking the Hoe off leaves no skill recorded and one bare-handed dash is not refused. Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Safe index",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and compare",
+          "status": "done",
+          "started": "2026-12-01T12:53:54Z",
+          "done": "2026-12-01T15:48:37Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-01T15:48:37Z",
+          "done": "2026-12-01T15:50:47Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "active",
+          "started": "2026-12-01T15:50:47Z",
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

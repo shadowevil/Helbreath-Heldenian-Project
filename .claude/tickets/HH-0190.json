@@ -1,0 +1,26 @@
+{
+  "id": "HH-0190",
+  "summary": "Login-server queued messages keyed by slot only (same shape as HH-0180)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:31:37Z",
+  "updated": "2026-11-27T12:46:18Z",
+  "links": {
+    "commits": [
+      "0a36a06a"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0180"
+    ]
+  },
+  "body": "Source::LogServer entries in the server's message queue are keyed by the _lclients slot only (pushed in on_client_login_read, sources/server/game.cpp:10837 as of 2026-11-27), the same shape HH-0180 fixed for Source::Client. A login client deleted and a new login connection accepted into the same slot between the push and the drain would have the old message handled for the new connection. Both the push and the drain run on the main thread, so the window is one main-loop pass; whether the wmain.cpp loop order allows it is unverified.\n\n**Done when:** LogServer queue entries carry a per-login-client id (the connection_id argument HH-0180 added) and the drain drops a mismatch, or a trace of the main loop shows the interleaving cannot happen, recorded here.\n\nSource: HH-0180 Opus review, 2026-11-27.\n\nFindings 2026-11-27 (server editor). Trace: the race is real. Main loop wmain.cpp:~300-318 runs game_process() (which calls msg_process, game.cpp:5033, and inside the NPC loop entity_manager.cpp:1112 PollAllSockets -> DrainErrorQueue, DrainAcceptQueues, PollLoginClients), then DrainAcceptQueues, DrainErrorQueue, PollLoginClients. PollLoginClients -> on_client_login_read pushes (game.cpp:10837); the drain is the next msg_process. Between them a login client can be deleted (delete_login_client from a Poll error/close, game.cpp:10842) and accept_login_from_async (game.cpp:~617) can fill the same _lclients slot. The stale message was then handled for the new connection and the case's trailing delete_login_client(client_h) deleted the new client. Fix: LoginClient::connection_id (game.h), assigned from m_last_connection_id on both accept paths (non-zero, never reused, shared counter with CClient), carried in put_msg_queue's connection_id; msg_process drops a Source::LogServer entry whose slot is empty or whose id differs, before the handler and the delete. Builds: Windows Debug Server 0 errors 0 warnings; WSL GCC Debug 0 warnings 0 errors. Scratch server 2513/9921 (copied DBs): login, character select, enter game as Bd5686 verified; forced race not reproduced (unverified). Checkpoint 7e260fc5.\n\n**Closed, 2026-11-27:** Opus review PASS (trace confirmed: PollLoginClients runs every loop pass, msg_process once per tick, and the freed slot is the likely pick; both LoginClient sites set the id; skipping the trailing delete leaks nothing). Behaviour change noted in CHANGELOG. Windows and GCC builds clean; a scratch login entered the world. Commit 0a36a06a.\n"
+}

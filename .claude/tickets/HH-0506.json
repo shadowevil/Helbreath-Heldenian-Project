@@ -1,0 +1,81 @@
+{
+  "id": "HH-0506",
+  "summary": "Teleport request's early returns can leave the client waiting",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:43:02Z",
+  "updated": "2026-12-01T02:43:56Z",
+  "links": {
+    "commits": [
+      "0d79d97f",
+      "3540af4b"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0502"
+    ]
+  },
+  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half; the client half lands with the client set. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Client half. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T17:47:27Z",
+      "body": "Notes from the HH-0502 review (by reading, 2.20 Game.cpp compared, 2026-11-30). No code changed for these.\n\n**Finding 5, costs already spent: as 2.20.** The fixed-location ticket is used up first (2.20 30842-30844, 30875-30877; ours item_manager.cpp:2086-2087, 2116-2117), and the quest status is cleared first (41988-41989; ours quest_manager.cpp:339-340). 2.20 lost nothing by it, because an unloaded map there meant another server, not a refusal. To keep the cost on a refusal, both callers must check that the map is loaded before they charge. Difference seen: 2.20 sends '3' for the two tickets, ours sends '2' with the same names (the 2.20 handler refuses '1' and '3' in the enemy town).\n\n**Finding 6, the jail lock: as 2.20.** 2.20 sets the locked map and its 3 minutes before the call (28034-28037; ours loot_manager.cpp). With the jail not loaded, the player's recalls and most tiles are refused until the timer ends. Fix: do not set the lock when the jail is not loaded.\n\n**Finding 7, delete_client_relocate (player_session.cpp) saves map names without checking them.** 2.20 did the same (2640 on), where an unloaded name belonged to another server. Here load_player_data_from_db refuses the character. Proposed fix, one place: after delete_client_leave_fight_map, when the map name is not loaded, log an error and write the name of the map the player is on (m_map_list[m_map_index]), with x and y -1. Better still, the loader (player_persistence.cpp:116-126) falls back to the home map instead of refusing, since the saved name may stop being loaded after the save; that also rescues characters already locked out. Both files are with other work.\n\n**Finding 4, a refused recall ends the client's own auth.** Settled for the recalls repeated on a tick: they send no TeleportRejected (the caller's ToBeRecalled is the notice; the two crusade recalls in force_recall.cpp and the end of the apocalypse send none). Not settled for one-time server teleports (scroll, spell, ticket, quest, jail, end of heldenian): the server handles an auth in one go and cannot tell that one is on its way, so a refusal sent in that window ends the client's awaiting_auth. The client can ask again after leaving the tile. A reason or message of its own for the auth answer would settle it; that is a protocol change.\n\n**Still open from the ticket:** the early returns for the client's own request (NoRecall, killed). Since HH-0502, a revival no longer takes the NoRecall return."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T23:46:55Z",
+      "body": "HH-0403 / HH-0506 / HH-0492 (server editor, uncommitted; guards 0665e5b5 teleport_handler.cpp, c6a7dcbc teleport_handler.h, quest_manager.cpp, loot_manager.cpp). Compared with 2.20 (hg220/Game.cpp) and 3.82: in both, an unknown map meant another server (a server change), never a refusal; here one server holds every map (d-096), so a missing map is a data fault.\nHH-0403: after HH-0502 (committed 3f98c85e) a teleport to a map that is not loaded is already refused before anything about the player changes: the player stays on the map they are on, saved as usual, and a client request is answered with TeleportRejected(unavailable) (\"Teleport not available\") plus the current map. The old m_is_on_server_change freeze is gone: nothing sets that flag any more (the field and the dead tests in item_manager.cpp and game.cpp remain; removing them touches held files: client.h, item_manager.cpp, game.cpp). Every caller was traced (connection_monitor 11, force_recall 2, init_data, item_manager 3, loot_manager 2, magic_manager, msg_dispatch, quest_manager, teleport_list_manager, war_manager).\nHH-0506: every refusal of the client's own RequestTeleport (data not a letter, no map name, origin request) now ends its wait with the map the player is on: a death, a waiting process and an apocalypse recall ban that began between the auth and the request (before, each returned and left the client on its black screen until init data, which the client never times out on). A dead player is answered in place: init data of the corpse's map, with no tile clear, no placement, no near-client events (clearing would also clear its dead owner entry). Unverified live: the corpse answer; the client's handling of init data with hp 0 while in awaiting_data. Calls from the server (letters, forced recalls) still return silently; they are not waited on. Callers' costs (compared with 2.20, which spent them too because an unloaded map was another server): the fixed-location ticket is used before the call (item_manager.cpp:2085, 2116; held, dirty) and connection_monitor.cpp:185-191 clears m_is_war_location before a refusable recall (existing): both reported, not changed. Fixed: the quest teleport (quest_manager.cpp) checks that the map is loaded before it clears the quest, and refuses with the notice \"That destination is not available.\"; the jail lock (loot_manager.cpp, both towns) is not set when the jail is not loaded. New public teleport_handler::is_map_loaded for such callers. delete_client_relocate (player_session.cpp, held) still saves an unchecked map name: reported on the ticket by the HH-0502 review.\nHH-0492: the loaded-map lookup compares whole names (find_loaded_map no longer cuts a longer name to 10 characters; a name that only starts like a loaded map finds nothing) and the auth handler uses it instead of its own 10-byte memcmp. The wire field is char[11] read through wire_text, so a name is bounded by its field. Not done: server_command.cpp's find_destination_map (held: it is in the held list); the sweep of other memcmp name compares of the server stays open for the later pass.\nBuilt: Windows Debug of a snapshot (HEAD plus the four files): 0 errors, 1 usual warning. Not run live."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-01T00:06:28Z",
+      "body": "Fix round for the review (guards 3ba4327e, 6d7a90a9, 38f33d16). Windows Debug server snapshot (HEAD + my files + a27b's war_manager.cpp/.h, init_data.cpp) built: 0 errors (verified).\n- F1: one approval owes one answer. take_teleport_approval returns approved/stale/none; a stale one (late, or the player moved since) is answered by teleport_handler::decline_teleport_request with the map the player stands on (origin declined, always the stay flow); none stays dropped and logged. Client half: teleport_manager::on_map_loaded now ends a teleport in fading_out; the one-line caller change in network_messages_map.cpp is staged (file under guard 6901c50a): .claude/scratch/editor/hh0403/staged/network_messages_map.patch.txt.\n- S1/S2: teleport_handler::can_teleport_to (death, waiting process, apocalypse recall ban, map not loaded) is asked before the quest is cleared (case 10) and before the bisle / fightzone ticket is spent.\n- L2: the war-location / force-recall / own-town timers restart only when the player moved (start_location_timers).\n- F2: entity_manager create_entity uses the whole-name map::get_map_index (no strcpy, no 10-byte compare). server_command.cpp find_destination_map staged for after layer A: .claude/scratch/editor/hh0403/staged/server_command.patch.txt. Not touched: player_persistence.cpp:128 (another session's uncommitted work); the rest of the name memcmps are prefix classifiers of map families (cityhall, bisle, wrhus, icebound...), left on purpose.\n- HH-0490 line: summon_points = hb::server::war::heldenian_start_points(...)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:54Z",
+          "done": "2026-12-01T02:43:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:55Z",
+          "done": "2026-12-01T02:43:55Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:56Z",
+          "done": "2026-12-01T02:43:56Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

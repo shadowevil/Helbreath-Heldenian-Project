@@ -1,13 +1,18 @@
 #include "dialog_box_skill.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "packet_send_helpers.h"
 
 #include "input.h"
 #include "misc.h"
 #include "lan_eng.h"
+#include "localization.h"
+#include <algorithm>
 #include <format>
 #include <string>
 #include "screen_on_game.h"
+#include "server_text.h"
 #include "audio_manager.h"
 
 using namespace hb::shared::net;
@@ -25,12 +30,11 @@ void DialogBox_Skill::on_draw()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	if (!m_game->ensure_skill_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Skills)) return;
 	short sX, sY;
 	int i, total_lines, pointer_loc;
 	std::string temp2;
 
-	char temp[255];
 	double d1, d2, d3;
 
 	sX = m_x;
@@ -40,42 +44,25 @@ void DialogBox_Skill::on_draw()
 	// original sprite frame and title bar
 	draw_tall_frame(tall_frame::stone, sX, sY, 1, tall_panel::scrollbar);
 
+	static constexpr hb::shared::render::Color row_normal{34, 30, 120};
+	static constexpr hb::shared::render::Color row_hover{255, 255, 255};
+	static constexpr hb::shared::render::Color row_unusable{5, 5, 5};
+
 	switch (m_mode) {
 	case 0:
 		for (i = 0; i < 17; i++)
 			if (((i + m_scroll_position) < hb::shared::limits::MaxSkillType) && (m_game->m_skill_cfg_list[i + m_scroll_position] != 0))
 			{
-				std::snprintf(temp, sizeof(temp), "%s", m_game->m_skill_cfg_list[i + m_scroll_position]->m_name.c_str());
-				CMisc::replace_string(temp, '-', ' ');
+				std::string temp = hb::client::server_text::text(m_game->m_skill_cfg_list[i + m_scroll_position]->m_name_key);
+				std::ranges::replace(temp, '-', ' ');
 				temp2 = std::format("{:3}%", m_game->m_skill_cfg_list[i + m_scroll_position]->m_level);
-				if ((mouse_x >= sX + 25) && (mouse_x <= sX + 166) && (mouse_y >= sY + 45 + i * 15) && (mouse_y <= sY + 59 + i * 15))
-				{
-					if ((m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable == true)
-						&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0))
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIWhite);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIWhite);
-					}
-					else
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIBlack);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIBlack);
-					}
-				}
-				else
-				{
-					if ((m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable == true)
-						&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0))
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIMagicBlue);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIMagicBlue);
-					}
-					else
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIBlack);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIBlack);
-					}
-				}
+				// The 3.82 row colours (Game.cpp DrawDialogBox_Skill): white under the cursor, dark blue at rest, near-black when unusable
+				const bool hovered = (mouse_x >= sX + 25) && (mouse_x <= sX + 166) && (mouse_y >= sY + 45 + i * 15) && (mouse_y <= sY + 59 + i * 15);
+				const bool usable = m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable
+					&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0);
+				const auto& row_color = !usable ? row_unusable : (hovered ? row_hover : row_normal);
+				put_string(sX + 30, sY + 45 + i * 15, temp, row_color);
+				put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), row_color);
 
 				// The kit's white-mask arrows, tinted as the sprite frames were
 				static constexpr hb::shared::render::Color arrow_dark{1, 1, 1};
@@ -141,12 +128,12 @@ bool DialogBox_Skill::on_click()
 					{
 						if (m_game->on_game()->m_skill_using_status == true)
 						{
-							add_event_list(DLGBOX_CLICK_SKILL1, 10); // "You are already using other skill."
+							add_event_list(hb::client::tr("ui.skills.skill_active"), 10); // "You are already using other skill."
 							return true;
 						}
 						if ((player().m_Controller.is_command_available() == false) || (player().m_hp <= 0))
 						{
-							add_event_list(DLGBOX_CLICK_SKILL2, 10); // "You can't use a skill while you are moving."
+							add_event_list(hb::client::tr("ui.skills.movement_prevents_use"), 10); // "You can't use a skill while you are moving."
 							return true;
 						}
 						if (m_game->on_game()->m_is_get_pointing_mode == true)
@@ -157,8 +144,8 @@ bool DialogBox_Skill::on_click()
 						case 0:
 						case 2:
 							{
-								auto pkt = hb::net::make_common_command(CommonType::ReqUseSkill, player().m_player_x, player().m_player_y);
-								pkt.v1 = (i + m_scroll_position);
+								auto pkt = hb::net::make_common_request<hb::net::PacketRequestSkillIndex>(CommonType::ReqUseSkill);
+								pkt.skill_index = static_cast<uint8_t>(i + m_scroll_position);
 								send_game_packet(pkt);
 							}
 							m_game->on_game()->m_skill_using_status = true;
@@ -167,8 +154,8 @@ bool DialogBox_Skill::on_click()
 							return true;
 						case 1:
 							{
-								auto pkt = hb::net::make_common_command(CommonType::ReqUseSkill, player().m_player_x, player().m_player_y);
-								pkt.v1 = (i + m_scroll_position);
+								auto pkt = hb::net::make_common_request<hb::net::PacketRequestSkillIndex>(CommonType::ReqUseSkill);
+								pkt.skill_index = static_cast<uint8_t>(i + m_scroll_position);
 								send_game_packet(pkt);
 							}
 							m_game->on_game()->m_skill_using_status = true;
@@ -182,8 +169,8 @@ bool DialogBox_Skill::on_click()
 					if (m_is_down_skill_pending == false)
 					{
 						{
-							auto pkt = hb::net::make_common_command(CommonType::ReqSetDownSkillIndex, player().m_player_x, player().m_player_y);
-							pkt.v1 = i + m_scroll_position;
+							auto pkt = hb::net::make_common_request<hb::net::PacketRequestSkillIndex>(CommonType::ReqSetDownSkillIndex);
+							pkt.skill_index = static_cast<uint8_t>(i + m_scroll_position);
 							send_game_packet(pkt);
 						}
 						audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

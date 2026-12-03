@@ -1,5 +1,5 @@
 """PostToolUse entry point for Write|Edit|MultiEdit: rule D1, a linked doc over 10 KB (see
-rules/write/d1_doc_size.py and RULES.md).
+rules/write/d1_doc_size.py and hook-rules/d1-doc-size.md).
 
 Never blocks (PostToolUse cannot deny) and fails open: any error exits 0 silently.
 Modes:

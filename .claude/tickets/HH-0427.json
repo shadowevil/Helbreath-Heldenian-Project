@@ -1,0 +1,64 @@
+{
+  "id": "HH-0427",
+  "summary": "Party ids run to 4999 over a 2000-slot table, and add_member can leak member counts",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:40:16Z",
+  "updated": "2026-12-01T02:42:29Z",
+  "links": {
+    "commits": [
+      "0fe166d0",
+      "824d40bd"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0414"
+    ]
+  },
+  "body": "From the HH-0414 review: m_party_info has 2000 slots against ids to 4999 (verified). Ids take the lowest free slot, so about 2000 counted parties are needed; add_member (party_manager.cpp:104) can decrement the new party instead of the old and leak counts, and whether 2000 can be reached from the wire is unverified. A refused create or join also leaves its m_member list entry (party_manager.cpp:787, 805 run first), and party_operation_result_dismiss has no test at entry.\n\n**Done when:** the id range equals the table, the count leak is fixed or shown not to happen, a refusal leaves no entry, built on both platforms, reviewed.\n\nCoded, checkpoint 02d66cf6. MaxParty is 2000, with a static_assert against MaxClients (2.20 instead gives the game server's table 5000 slots); the member entry list keeps 5000. Ids take the lowest free number, so none below 2000 changes. add_member lowers the old party's count and never deletes the party being joined (2.20's gate server has the same fault). create_new_party_id gives its count back when the entry list is full. A refused create or join removes its entry. party_operation_result_dismiss tests client_h and party_id.\n\nFound, not fixed: request_delete_party_handler sets Processing after party_operation, whose reply is now synchronous (2.20's came later from the gate server), so dismiss returns early and a member leaving a party of three or more keeps m_party_id and its m_party_info place; get_party_info writes 11 bytes a member into data[1024] while MaxPartyMember is 100 (2.20: 8).\n\n**Committed, 2026-11-30 (pm):** 0fe166d0. Opus review PASS. Linux Debug on an isolated snapshot and Windows Debug on a mixed live tree by the editor; clean build and live checks pending. Left (review finding 1, medium): player_persistence.cpp:183 loads m_party_id unchecked and a disconnect before init_data.cpp:167 indexes m_party_info with it; done with HH-0429.\n\n**Verified, 2026-11-30 (pm):** the member count leak is closed by HH-0429 (824d40bd, review PASS); live check with three players pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:28Z",
+          "done": "2026-12-01T02:42:28Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:28Z",
+          "done": "2026-12-01T02:42:28Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:29Z",
+          "done": "2026-12-01T02:42:29Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

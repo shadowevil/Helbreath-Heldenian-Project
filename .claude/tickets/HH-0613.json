@@ -1,0 +1,28 @@
+{
+  "id": "HH-0613",
+  "summary": "Crusade attack report and Elvine bombing warning show the wrong lines",
+  "status": "blocked",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T21:12:32Z",
+  "updated": "2026-12-01T21:19:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0601",
+      "HH-0609"
+    ],
+    "blocked_by": [
+      "HH-0601"
+    ]
+  },
+  "body": "The client reads crusade messages by line number, and gamemsglist.txt has one line fewer than the numbers expect from line 74 on: 3.0's rewording of the \"didn't give any damage\" message has five lines, the code and 2.20 have six. Read from code and file, not seen live.\n\n| message | code reads | the file has it at |\n|---|---|---|\n| defender, no damage | 69-74 (network_messages_crusade.cpp:515) | 69-73; line 74 starts the next message |\n| defender, destroyed | 75-82 | 74-81: first line missing, next message's first line shown |\n| defender, damaged | 83-90 | 82-89: first line missing, the Elvine bombing warning shown last |\n| Elvine bombing warning | 91 (:462) | 90; line 91 is \"Quest has started...\" |\n\nSo when Elvine's grand magic generator fires, players see the quest line and no evacuation warning. HH-0311 removed three stray spaces and fixed the lines before 70.\n\n**Done when:** each report shows its own lines. The localization entries (HH-0609, HH-0601) are cut by meaning and have them right; if that is not close, one more line in the file (a space keeps the count) fixes it.\n\nSource: comparison with the originals, 2026-12-01.\n\n**User, 2026-12-01:** \"Wait for localization\". Waits on HH-0601, whose client work replaces this code.\n"
+}

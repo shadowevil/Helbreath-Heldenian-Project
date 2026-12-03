@@ -1,0 +1,70 @@
+{
+  "id": "HH-0397",
+  "summary": "Server tile walks without a range test: no-attack areas, war NPC and flag positions, map index",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T09:51:17Z",
+  "updated": "2026-12-01T02:41:57Z",
+  "links": {
+    "commits": [
+      "9e15cc53"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0394"
+    ]
+  },
+  "body": "By reading, from the HH-0394 review (as of 2026-11-30): tile access without a range test at map.cpp:682 (setup_no_attack_area; no seed rectangle leaves its map), war_manager.cpp:1583 (NPC position) and war_manager.cpp:1666 (flag +-2). calc_player_num (map.cpp:841) tests map_index > MaxMaps where it needs >=. Not seen live.\n\n**Done when:** each site tests its range, the index test is >=, other server tile walks are swept, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** with HH-0356 server set 1. Opus review PASS by reading. Sweep (reviewer, every m_tile use): all tested, clamped or after an accepted move; war_manager.cpp:1652 forms a pointer it never reads. The NPC and flag sites are not reachable live today. Index faults of the same class are filed apart.\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T10:43:49Z",
+      "body": "Sweep of every server m_tile access (HH-0397, 9e15cc53). Fixed: map.cpp setup_no_attack_area (cells outside the map skipped), calc_player_num (map_index >= MaxMaps), war_manager.cpp NPC position (range test as for the player branch) and the flag +-2 loop (cells outside skipped). Already guarded: map.cpp accessors at 199-702 (each tests its range or the 20 and 14/12 border), war_manager.cpp 1563 and 2007-2062 (edge test 25 first), map_data_compose.cpp both loops (HH-0394), entity_stream.cpp:530 (clamped), action_pipeline.cpp:490 (inside ret_ok from get_moveable). Left alone: war_manager.cpp:1650 computes a pointer from a registered flag position and never dereferences it."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:56Z",
+          "done": "2026-12-01T02:41:56Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:56Z",
+          "done": "2026-12-01T02:41:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:57Z",
+          "done": "2026-12-01T02:41:57Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

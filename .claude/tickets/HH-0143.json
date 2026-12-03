@@ -1,0 +1,27 @@
+{
+  "id": "HH-0143",
+  "summary": "DB phase 0: vendor Schemata with SQLite, one SQLite copy, port SDL's db facade",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:42Z",
+  "updated": "2026-11-26T20:23:23Z",
+  "links": {
+    "commits": [
+      "4e0f4aaa"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "Vendor Schemata (local C:\\Users\\ShadowEvil\\source\\entityframeworkcpp, read-only source) into the project, built with SQLite on, MySQL off, static runtime to match our /MT, against our sqlite3.c 3.51.1; one SQLite copy per binary (retire sqlite3_x64.lib); Linux source build in CMake. Port SDL's `src/shared/db` facade with a four-file SQLite open.\n\n**Done when:** the server links Schemata on Windows and Linux and opens four empty databases through the facade.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**First half done, 2026-11-26:** Schemata v0.1.0-rc.28 (commit 2eea23ee) vendored as unedited source at sources/dependencies/server/schemata/ (f4e47e56; refresh.md records origin and options). Built standalone with CMake into build/schemata/: SQLite on, MySQL/MariaDB off, static runtime, our sqlite3.c 3.51.1; Debug 17 s / Release 52 s, 0 warnings. Smoke test passed in 5 variants incl. the Server's exact Release flags (ensure, insert/find/count/select, FK refusal, re-ensure applies 0, verify no drift).\nMeasured: cross-schema keys and target schemas are refused on SQLite; one Schemata connection per file (four connections), references between files checked in app code; raw ATTACH only for read-only tooling.\nOpen: (1) Schemata has no licence and its README says all rights reserved while private; this repo is PUBLIC on GitHub - pushing would publish it. User's call before any push. (2) Who builds the archives for the game build (proposed: a CMake step in build.ps1). Second half (wire into Server.vcxproj / Linux CMake, port SDL's db facade) waits for the map-jitter editor's builds to finish.\n\n**2026-11-26:** user: \"Schemata should be a external library\" (d-045). Vendored source removed in fe74881f; pin and build note in sources/dependencies/server/schemata-external.md. The vendored tree remains in local history at f4e47e56 (not pushed); removing it from history needs a history rewrite, which only the user may do or authorize.\n\n**2026-11-26:** user: \"We should pull in the current state of schemata as a vendor instead of referencing it on my disk\". Vendored the checkout's HEAD (main 2eea23ee = v0.1.0-rc.28, 91 files, 2.5 MB) unedited into sources/dependencies/external/schemata/ with refresh.md; d-045 updated.\n\n**Done (first part), 2026-11-26:** Schemata repackaged per the user (\"only vendor the necessities such as a precompiled lib and the necessary header files\"): sources/dependencies/external/schemata/ = include/ (34 headers, mysql/mariadb dropped), lib/x64/{debug,release} (sch_core, sch_sqlite + PDBs), lib/linux/x64 (GCC 13.3), schemata.props, refresh.md; 147 MB, every file < 50 MB (Debug cores 44.6 / 46.6 MB after /O1, -Og -gz). Links against our own SQLite. Smoke tests pass on Windows Debug/Release (Server flags, props import) and Linux Debug/Release. Committed 80522877. Note: lib/ is matched by .gitignore (**/x64/, *.pdb); a refresh must git add -f. Next: wire into Server.vcxproj (import the props, keep sqlite3_x64.lib) and Linux CMake, port SDL's db facade.\n\n**Second half live, 2026-11-26:** deployed Debug server: log shows gamedata, player, world and logistics open from db/*.db (SQLite 3.51.1), WAL files created, existing account databases unaffected (4 ready). Clean-shutdown close not exercised (server stopped by PID). Sonnet review pending.\n\n**Done, 2026-11-26:** commit 4e0f4aaa. Sonnet review pass with fixes, applied: open failure now logs and continues (nothing reads the databases yet; becomes fatal when the first store moves), set closed before logger shutdown on the init-failure path, <utility>, Linux sqlite3.c built with HAVE_USLEEP=1. Builds: Windows Debug + Release, Linux Debug (measured). Live: four databases open from game/server/db. Clean-shutdown close not exercised.\n"
+}

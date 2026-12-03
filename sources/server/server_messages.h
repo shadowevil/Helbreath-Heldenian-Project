@@ -46,10 +46,8 @@ namespace ServerMsgId
 		// Guild notifications (inter-server)
 		GuildNotify                             = 0x0DF30760,
 
-		// Server teleport messages
-		RequestCityHallTeleport                 = 0x0EA03202,
-		request_heldenian_teleport                = 0x0EA03206,
-		RequestHeldenianWinner                  = 0x3D001240,
+		// The teleport ids (0x0EA032xx) are in MsgId (net_messages.h), HH-0286.
+		RequestHeldenianWinner                 = 0x3D001240,
 
 		// Game server status messages
 		GameServerAlive                         = 0x12A01002,

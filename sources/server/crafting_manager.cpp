@@ -1,18 +1,18 @@
-// crafting_manager.cpp: Manages potion brewing and crafting recipe processing.
-// Extracted from CGame (Phase B2).
-
 #include "crafting_manager.h"
 #include "game.h"
 #include "skill_manager.h"
 #include "item_manager.h"
+#include "player_persistence.h"
 #include "portion.h"
 #include "item.h"
+#include "item/magic_gem.h"
 #include "packet/shared_packets.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "time_utils.h"
-
-extern char G_cTxt[512];
+#include <cstdlib>
+#include "random_util.h"
+#include "entity_stream.h"
 
 using hb::log_channel;
 
@@ -50,9 +50,10 @@ void CraftingManager::cleanup_arrays()
 	}
 }
 
-void CraftingManager::req_create_portion_handler(int client_h, char* data)
+void CraftingManager::req_create_portion_handler(int client_h, char* data, std::size_t msg_size)
 {
-	char cI[6], portion_name[hb::shared::limits::ItemNameLen];
+	char cI[6];
+	int result_item_id = -1;
 	int    ret, j, erase_req, skill_limit, skill_level, result, difficulty;
 	short item_index[6], temp;
 	short  item_number[6], item_array[12];
@@ -68,8 +69,7 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 		item_number[i] = 0;
 	}
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCommonItems>(
-		data, sizeof(hb::net::PacketCommandCommonItems));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestItemSlots>(client_h, data, msg_size);
 	if (!pkt) return;
 	for(int i = 0; i < 6; i++) {
 		cI[i] = static_cast<char>(pkt->item_ids[i]);
@@ -106,7 +106,6 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 			if (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_instance.count < static_cast<uint64_t>(item_number[i])) return;
 		}
 
-	// . Bubble Sort
 	flag = true;
 	while (flag) {
 		flag = false;
@@ -134,8 +133,6 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 		j += 2;
 	}
 
-	std::memset(portion_name, 0, sizeof(portion_name));
-
 	for(int i = 0; i < MaxPortionTypes; i++)
 		if (m_portion_config_list[i] != 0) {
 			flag = false;
@@ -143,36 +140,42 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 				if (m_portion_config_list[i]->m_array[j] != item_array[j]) flag = true;
 
 			if (flag == false) {
-				std::memset(portion_name, 0, sizeof(portion_name));
-				memcpy(portion_name, m_portion_config_list[i]->m_name, hb::shared::limits::ItemNameLen - 1);
+				result_item_id = m_portion_config_list[i]->m_result_item_id;
 				skill_limit = m_portion_config_list[i]->m_skill_limit;
 				difficulty = m_portion_config_list[i]->m_difficulty;
 			}
 		}
 
-	if (strlen(portion_name) == 0) {
+	if (result_item_id == -1) {
+		m_game->send_notify_msg(0, client_h, Notify::NoMatchingPortion, 0, 0, 0, 0);
+		return;
+	}
+
+	if (!m_game->m_item_manager->item_config_exists(result_item_id))
+	{
+		hb::logger::warn("Potion recipe result item ID {} is invalid, brew refused for '{}'", result_item_id, m_game->m_client_list[client_h]->m_char_name);
 		m_game->send_notify_msg(0, client_h, Notify::NoMatchingPortion, 0, 0, 0, 0);
 		return;
 	}
 
 	skill_level = m_game->m_client_list[client_h]->m_skill_mastery[12];
 	if (skill_limit > skill_level) {
-		m_game->send_notify_msg(0, client_h, Notify::LowPortionSkill, 0, 0, 0, portion_name);
+		m_game->send_notify_msg(0, client_h, Notify::LowPortionSkill, 0, 0, 0, nullptr);
 		return;
 	}
 
 	skill_level -= difficulty;
 	if (skill_level <= 0) skill_level = 1;
 
-	result = m_game->dice(1, 100);
+	result = hb::server::random_util::dice(1, 100);
 	if (result > skill_level) {
-		m_game->send_notify_msg(0, client_h, Notify::PortionFail, 0, 0, 0, portion_name);
+		m_game->send_notify_msg(0, client_h, Notify::PortionFail, 0, 0, 0, nullptr);
 		return;
 	}
 
 	m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 12, 1);
 
-	if (strlen(portion_name) != 0) {
+	if (result_item_id != -1) {
 		item = 0;
 		item = new CItem;
 		if (item == 0) return;
@@ -185,12 +188,13 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 				else m_game->m_item_manager->item_deplete_handler(client_h, item_index[i], false);
 			}
 
-		m_game->send_notify_msg(0, client_h, Notify::PortionSuccess, 0, 0, 0, portion_name);
-		m_game->m_client_list[client_h]->m_exp_stock += m_game->dice(1, (difficulty / 3));
+		m_game->send_notify_msg(0, client_h, Notify::PortionSuccess, 0, 0, 0, nullptr);
+		m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(1, (difficulty / 3));
 
-		if ((m_game->m_item_manager->init_item_attr(item, portion_name))) {
+		if ((m_game->m_item_manager->init_item_attr(item, result_item_id))) {
 			if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req)) {
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				switch (ret) {
 				case sock::Event::QueueFull:
 				case sock::Event::SocketError:
@@ -200,14 +204,12 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 					break;
 				}
 
-				//if ((item->m_sell_price * item->m_instance.count) > 1000)
-				//	SendMsgToLS(ServerMsgId::RequestSavePlayerData, client_h);
 			}
 			else {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 					m_game->m_client_list[client_h]->m_y, item);
 
-				m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
@@ -229,10 +231,10 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 	}
 }
 
-///		Snoopy: Added Crafting to the same file than potions
-void CraftingManager::req_create_crafting_handler(int client_h, char* data)
+void CraftingManager::req_create_crafting_handler(int client_h, char* data, std::size_t msg_size)
 {
-	char cI[6], crafting_name[hb::shared::limits::ItemNameLen];
+	char cI[6];
+	int result_item_id = -1;
 	int    ret, j, erase_req, risk_level, difficulty, needed_contrib = 0;
 	short temp;
 	short  item_index[6], item_purity[6], item_number[6], item_array[12];
@@ -249,8 +251,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 		item_number[i] = 0;
 		item_purity[i] = -1;
 	}
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCommonBuild>(
-		data, sizeof(hb::net::PacketCommandCommonBuild));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestItemSlots>(client_h, data, msg_size);
 	if (!pkt) return;
 	for(int i = 0; i < 6; i++) {
 		cI[i] = static_cast<char>(pkt->item_ids[i]);
@@ -304,12 +305,11 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 			{
 				item_purity[i] = -1;
 			}
-			/*std::snprintf(G_cTxt, sizeof(G_cTxt), "Crafting: %d x %s (%d)"
-				, item_number[i]
-				, m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_name
-				, m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_id_num);
-			PutLogList(G_cTxt);*/
-
+			if (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_instance.stone_level() != 0)
+			{
+				m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // an upgraded item is no material
+				return;
+			}
 			if ((m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::equipment)
 				&& (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_equip_pos() == EquipPos::Neck))
 			{
@@ -317,7 +317,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 			}
 		}
 
-	// Bubble Sort
 	flag = true;
 	while (flag)
 	{
@@ -350,8 +349,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 		j += 2;
 	}
 
-	// Search Crafting you wanna build
-	std::memset(crafting_name, 0, sizeof(crafting_name));
 	for(int i = 0; i < MaxPortionTypes; i++)
 		if (m_crafting_config_list[i] != 0)
 		{
@@ -362,30 +359,31 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 			}
 			if (flag == false) // good Crafting receipe
 			{
-				std::memset(crafting_name, 0, sizeof(crafting_name));
-				memcpy(crafting_name, m_crafting_config_list[i]->m_name, hb::shared::limits::ItemNameLen - 1);
+				result_item_id = m_crafting_config_list[i]->m_result_item_id;
 				risk_level = m_crafting_config_list[i]->m_skill_limit;			// % to loose item if crafting fails
 				difficulty = m_crafting_config_list[i]->m_difficulty;
 			}
 		}
 
-	// Check if recipe is OK
-	if (strlen(crafting_name) == 0)
+	if (result_item_id == -1)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // "There is not enough material"
 		return;
 	}
-	// Check for Contribution
+	if (!m_game->m_item_manager->item_config_exists(result_item_id))
+	{
+		hb::logger::warn("Crafting recipe result item ID {} is invalid, craft refused for '{}'", result_item_id, m_game->m_client_list[client_h]->m_char_name);
+		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0);
+		return;
+	}
 	if (m_game->m_client_list[client_h]->m_contribution < needed_contrib)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 2, 0, 0, 0); // "There is not enough Contribution Point"
 		return;
 	}
-	// Check possible Failure
-	if (m_game->dice(1, 100) > static_cast<uint32_t>(difficulty))
+	if (hb::server::random_util::dice(1, 100) > static_cast<uint32_t>(difficulty))
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 3, 0, 0, 0); // "Crafting failed"
-		// Remove parts...
 		item = 0;
 		item = new CItem;
 		if (item == 0) return;
@@ -397,11 +395,10 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 					m_game->m_item_manager->item_deplete_handler(client_h, item_index[i], false);
 				}
 				else
-					// Risk to deplete any other items (not stackable ones) // DEF_ITEMTYPE_CONSUME
 					if ((m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::equipment)
 						|| (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::material))
 					{
-						if (m_game->dice(1, 100) < static_cast<uint32_t>(risk_level))
+						if (hb::server::random_util::dice(1, 100) < static_cast<uint32_t>(risk_level))
 						{
 							m_game->m_item_manager->item_deplete_handler(client_h, item_index[i], false);
 						}
@@ -410,7 +407,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 		return;
 	}
 
-	// Purity
 	int purity, tot = 0, count = 0;
 	for(int i = 0; i < 6; i++)
 	{
@@ -425,15 +421,13 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 	}
 	if (count == 0)
 	{
-		purity = 20 + m_game->dice(1, 80);			// Wares have random purity (20%..100%)
+		purity = 20 + hb::server::random_util::dice(1, 80);			// Wares have random purity (20%..100%)
 		need_log = false;
 	}
 	else
 	{
-		purity = tot / count;
-		tot = (purity * 4) / 5;
-		count = purity - tot;
-		purity = tot + m_game->dice(1, count);	// Jewel completion depends off Wares purity
+		const magic_gem::completion_range range = magic_gem::crafted_completion(tot, count);
+		purity = range.lowest - 1 + hb::server::random_util::dice(1, range.highest - range.lowest + 1);	// Jewel completion depends off Wares purity
 		need_log = true;
 	}
 	if (needed_contrib != 0)
@@ -443,7 +437,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 	}
 	m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 18, 1);
 
-	if (strlen(crafting_name) != 0)
+	if (result_item_id != -1)
 	{
 		item = 0;
 		item = new CItem;
@@ -466,24 +460,28 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 		if (needed_contrib != 0)
 		{
 			m_game->m_client_list[client_h]->m_contribution -= needed_contrib;
-			// No known msg to send info to client, so client will compute shown Contrib himself.
 		}
 
 		m_game->send_notify_msg(0, client_h, Notify::CraftingSuccess, 0, 0, 0, 0);
 
-		m_game->m_client_list[client_h]->m_exp_stock += m_game->dice(2, 100);
+		m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(2, 100);
 
-		if ((m_game->m_item_manager->init_item_attr(item, crafting_name)))
+		if ((m_game->m_item_manager->init_item_attr(item, result_item_id)))
 		{	// // Snoopy: Added Purity to Oils/Elixirs
 			if (purity != 0)
 			{
 				item->m_instance.special_effect_value2 = purity;
 				item->m_instance.custom_made = 1;
+				// Not an oil or an elixir: those read special_effect_value1 as their effect
+				if (item->get_item_type() == hb::shared::item::item_type::equipment)
+				{
+					hb::server::player_persistence::set_custom_made_durability(*item);
+					item->m_instance.cur_durability = item->m_durability;
+				}
 			}
 			item->set_touch_effect_type(TouchEffectType::ID);
-			item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
-			item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
-			// item->m_instance.touch_effect_value3 = GameClock::GetTimeMS();
+			item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));
+			item->m_instance.touch_effect_value2 = static_cast<short>(hb::server::random_util::dice(1, 100000));
 			hb::time::local_time SysTime{};
 			char temp[256];
 			SysTime = hb::time::local_time::now();
@@ -491,7 +489,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 			std::snprintf(temp, sizeof(temp), "%d%2d", (short)SysTime.month, (short)SysTime.day);
 			item->m_instance.touch_effect_value3 = atoi(temp);
 
-			// SNOOPY log anything above WAREs
 			if (need_log)
 			{
 				hb::logger::log<log_channel::events>("Player '{}' crafting '{}' purity={}", m_game->m_client_list[client_h]->m_char_name, item->m_name, item->m_instance.special_effect_value2);
@@ -499,6 +496,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 			if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req))
 			{
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				switch (ret) {
 				case sock::Event::QueueFull:
 				case sock::Event::SocketError:
@@ -507,14 +505,12 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 					m_game->delete_client(client_h, true, true);
 					break;
 				}
-				//if ((item->m_sell_price * item->m_instance.count) > 1000)
-				//	SendMsgToLS(ServerMsgId::RequestSavePlayerData, client_h);
 			}
 			else
 			{
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 					m_game->m_client_list[client_h]->m_y, item);
-				m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);

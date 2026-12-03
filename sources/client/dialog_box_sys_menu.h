@@ -2,9 +2,12 @@
 #include "dialog_box.h"
 #include "control_collection.h"
 #include "display_settings.h"
+#include "menu_tab_kit.h"
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,7 +33,7 @@ public:
 	void on_draw() override;
 	bool on_click() override;
 	PressResult on_press() override;
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 	// Leaving the game or a map reset is not a Keep: an applied, unconfirmed display change goes back
 	void discard_unconfirmed_display() { revert_display(); }
@@ -50,15 +53,6 @@ private:
 		};
 	};
 
-	// One page of the settings pane: its rows scroll in whole rows; a row partly outside the pane is hidden
-	struct pane_page
-	{
-		cc::panel* panel = nullptr;
-		int content_bottom = 0;   // dialog-relative bottom of the last row
-		int scroll = 0;           // px, a multiple of the row height
-	};
-	static int max_scroll_of(const pane_page& p);   // px, whole rows; 0 when the page fits
-
 	// A volume row: its on/off box and slider, read from and written to the audio manager
 	struct volume_row
 	{
@@ -69,7 +63,6 @@ private:
 		std::function<void()> save;
 	};
 
-	// ---- Building (once; values are synced every frame, so nothing is rebuilt from a callback)
 	void build_controls();
 	void build_general(cc::panel* page);
 	void build_graphics(cc::panel* page);
@@ -77,26 +70,26 @@ private:
 	void build_gameplay(cc::panel* page);
 	void build_popup();
 
-	// Row builders on a page at m_row_y (dialog-relative cap middle); each advances m_row_y
-	void add_heading(cc::panel* page, const char* text);
-	cc::label* add_label(cc::panel* page, const char* text);
-	cc::check_box* add_check(cc::panel* page, const char* text, std::function<void(bool)> on_change);
-	cc::dropdown* add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change);
-	void add_info(cc::panel* page, const char* text, std::function<std::string()> value);
-	void add_volume(cc::panel* page, const char* text, volume_row row);
+	// The rows and tab column are the shared menu_tab_kit's (HH-0208); the volume and anti-aliasing rows are this menu's
+	void add_volume(cc::panel* page, std::string_view text, volume_row row);
+	/// <summary>An anti-aliasing strength row: a dropdown of the steps writing one field, applied at once, its hint a tooltip on the row.</summary>
+	/// <tags>system menu, anti-aliasing, dropdown</tags>
+	/// <remarks>HH-0206.</remarks>
+	cc::dropdown* add_aa_row(cc::panel* page, std::string_view text, const char* hint,
+		int hb::shared::render::anti_aliasing::* field);
+	/// <summary>Draws the hovered row's tooltip beside the mouse (lines split at '\n').</summary>
+	/// <tags>system menu, tooltip, hint</tags>
+	void draw_hint(std::string_view hint) const;
 
-	// ---- Per frame
 	void update_controls();
 	void sync_controls();         // values, enabled and visible states from the settings
-	void layout_page();           // the active page's scroll: rows in or out of the pane
-	void handle_wheel(int notches);
 	void handle_drags();
-	bool any_list_open() const;
-	// The mouse for the controls: away unless this dialog is the one under it (or a press began here). Mouse
-	// and wheel only: the keys belong to the game (chat, hotkeys) while the menu is open
+	bool any_list_open() const { return m_rows.any_list_open(); }
+	/// <summary>The mouse for the controls: away unless this dialog is the one under it (or a press began here). Mouse and wheel only.</summary>
+	/// <tags>system menu, input, mouse</tags>
+	/// <remarks>The keys belong to the game (chat, hotkeys) while the menu is open.</remarks>
 	cc::input_state controls_input();
 
-	// ---- Display staging (HH-0118)
 	void rebuild_display_options();   // the mode, resolution and refresh lists the window offers
 	bool is_display_pending() const;  // a staged row differs from what is in effect
 	void apply_pending();             // Apply: the staged rows over the current settings
@@ -119,21 +112,19 @@ private:
 	std::vector<hb::shared::render::resolution_option> m_resolutions;
 	std::vector<hb::shared::render::refresh_option> m_refresh_rates;
 
-	// ---- Controls
 	cc::control_collection m_controls;
 	cc::panel* m_frame = nullptr;     // at the dialog's position
 	cc::panel* m_main = nullptr;      // everything but the popup (disabled while it asks)
 	cc::panel* m_popup = nullptr;
-	cc::panel* m_pane_area = nullptr; // the settings pane, for the wheel
-	cc::panel* m_tab_area = nullptr;  // the tab column, for the wheel
-	cc::button* m_tabs[tab::count] = {};
+	hb::client::menu_rows m_rows;                       // the pages' row builders
+	std::unique_ptr<hb::client::menu_tab_kit> m_tabs;   // the tab column and pages
 	cc::button* m_logout = nullptr;
 	cc::button* m_restart = nullptr;
-	cc::button* m_scrollbar = nullptr;
 	cc::button* m_apply = nullptr;
 	cc::button* m_revert = nullptr;
-	pane_page m_pages[tab::count];
-	std::vector<std::pair<cc::label*, cc::control*>> m_label_links;   // a row's label greys with its control
+#ifdef DEF_CLAUDE_TESTING
+	cc::button* m_debug = nullptr;   // opens the debug menu (testing builds only, HH-0622)
+#endif
 	std::vector<volume_row> m_volumes;
 
 	cc::dropdown* m_window_mode = nullptr;
@@ -143,12 +134,9 @@ private:
 	cc::dropdown* m_aspect = nullptr;
 	cc::check_box* m_window_border = nullptr;
 	cc::dropdown* m_detail = nullptr;
-	// Check boxes mirroring a setting: the getter re-reads it every frame
-	std::vector<std::pair<cc::check_box*, std::function<bool()>>> m_checks;
+	cc::dropdown* m_world_aa = nullptr;   // anti-aliasing strengths, one row per render::aa_strength_steps choice
+	cc::dropdown* m_ui_aa = nullptr;
 
-	int m_active_tab = tab::general;
-	int m_row_y = 0;
-	int m_next_id = 100;
 	float m_alpha = 1.0f;
 	cc::input_state m_input;   // this frame's controls input
 	int m_wheel_total = 0;   // the wheel as a level, for the collection

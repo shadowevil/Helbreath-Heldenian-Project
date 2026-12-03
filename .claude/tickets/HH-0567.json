@@ -1,0 +1,74 @@
+{
+  "id": "HH-0567",
+  "summary": "Crafting recipes 22-25 name four items the game does not have",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    11,
+    12
+  ],
+  "author": "pm",
+  "created": "2026-12-01T03:31:23Z",
+  "updated": "2026-12-01T07:07:26Z",
+  "links": {
+    "commits": [
+      "ad68f4ea"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The server logs at boot that crafting recipes 22-25 name MagicDiamond, MagicRuby, MagicEmerald and MagicSapphire, which match no item: 3.82 items 1081-1084 (item2_382.cfg:811-814) that our table never had. Each recipe also lists the same Ware twice, which the server merges, so it could not match anyway. A craft is refused with a warning; nothing is lost. By reading, 2026-11-30.\n\nFor the user (d-055, a new 3.82 feature): leave for the crafting overhaul (d-086), remove the four rows, or add the four items.\n\n**Done when:** the user ruled and the boot log is clean.\n\nSource: HH-0533 work, server log 2026-11-30.\n\n**User ruling d-129, 2026-11-30:** \"Add the 4 gems\". 3.82: equip position 11, effect type 14 sub-types 14/13/15/30, durability 300, prices 8000/5000/5000/5000 (item2_382.cfg:811-814); effects already in item_manager.cpp:3271-3290; recipes need 1 Crystal Ware, 2 of the own ware, 1 Stone of Merien, skill 30.\n\n**User ruling d-129 (tooltip), 2026-11-30:** \"But what they do needs to be on the item itself not a guess work\". Each gem tooltip states its effect in plain words with the real numbers of that gem.\n\n**Correction, 2026-11-30:** recipes 22-25 do match two wares: the server merges by bag slot and wares do not stack, so two wares are two entries. Only the missing items broke them. The first paragraph was wrong on that.\n\n**Review, 2026-12-01:** PASS with two Mediums. M1: no test log and the client is not compiled; both before the commit. M2 (user): physical absorption per body part is capped at 80 here, as in 2.20; the 3.82 bundle caps it at 60. Every tooltip number matches the server. Full durability at creation is ours; 3.82 starts at 300. Crafting now refuses an upgraded ingredient, as 3.82: goes in the changelog. 3.82 also caps the HP recovery bonus at 100 in total (one gem gives at most 20).\n\n**Committed, 2026-11-30 (pm):** ad68f4ea. Review PASS (77c7286b, applied unchanged). Windows Debug exit 0, Linux server and client exit 0 (files equal); 5777 checks, 0 failed, 13 of 13 mutants caught (logs kept). world.db is rebuilt at the next deploy. Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-01T04:19:46Z",
+      "body": "Queued: the item agent starts it after HH-0564 and HH-0568."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Add the four gems",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Data, recipes and matcher as in 3.82, reviewed",
+          "status": "done",
+          "started": "2026-12-01T04:24:28Z",
+          "done": "2026-12-01T06:30:04Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T06:30:05Z",
+          "done": "2026-12-01T07:07:25Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T07:07:25Z",
+          "done": "2026-12-01T07:07:26Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "active",
+          "started": "2026-12-01T07:07:26Z",
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Tooltip states each gem's effect with its real numbers",
+          "status": "done",
+          "started": "2026-12-01T04:24:28Z",
+          "done": "2026-12-01T06:04:04Z"
+        }
+      ]
+    }
+  ]
+}

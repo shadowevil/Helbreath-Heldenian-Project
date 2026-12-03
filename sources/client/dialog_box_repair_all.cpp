@@ -1,10 +1,14 @@
 #include "dialog_box_repair_all.h"
 #include "game.h"
+#include "localization.h"
+#include "client_items.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "packet_send_helpers.h"
 
 #include "inventory_manager.h"
+#include "item_name_formatter.h"
 #include "input.h"
-#include <format>
 #include <string>
 
 using namespace hb::shared::net;
@@ -18,7 +22,7 @@ DialogBox_RepairAll::DialogBox_RepairAll(CGame* game)
 void DialogBox_RepairAll::on_draw()
 {
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;
@@ -34,10 +38,9 @@ void DialogBox_RepairAll::on_draw()
 			int idx = m_game->m_repair_all[i + m_scroll_offset].index;
 			auto* item = player().m_item_list[idx].get();
 			if (!item) continue;
-			CItem* cfg = m_game->get_item_config(item->m_id_num);
-			txt = std::format("{} - Cost: {}", cfg ? cfg->m_name : "Unknown", m_game->m_repair_all[i + m_scroll_offset].price);
+			txt = hb::client::tr("ui.repair_all.item_cost", {{"cost", std::to_string(m_game->m_repair_all[i + m_scroll_offset].price)}});
 
-			put_string(sX + 30, sY + 45 + i * 15, txt.c_str(), GameColors::UIBlack);
+			put_string_keep_tail(sX + 30, sY + 45 + i * 15, item_name_formatter::get().format(item->m_id_num, item->m_instance.made_plus()).name, txt, hb::client::dialog_text::role::value);
 		}
 	}
 
@@ -47,7 +50,6 @@ void DialogBox_RepairAll::on_draw()
 		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_offset) / static_cast<float>(total_lines - 15));
 	}
 
-	// Mouse wheel scrolling
 	if (total_lines > 15)
 	{
 		if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::RepairAll && z != 0)
@@ -65,28 +67,23 @@ void DialogBox_RepairAll::on_draw()
 
 	if (m_game->totalItemRepair > 0)
 	{
-		// Repair button
 		if (mouse_in(btn_repair))
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 43);
 		else
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 42);
 
-		// Cancel button
 		if (mouse_in(btn_cancel))
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
 		else
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
 
-		// Total cost
-		txt = std::format("Total cost : {}", m_game->totalPrice);
-		put_string(sX + 30, sY + 270, txt.c_str(), GameColors::UIBlack);
+		txt = hb::client::tr("ui.repair_all.total_cost", {{"cost", std::to_string(m_game->totalPrice)}});
+		put_string(sX + 30, sY + 270, txt.c_str(), hb::client::dialog_text::role::value);
 	}
 	else
 	{
-		// No items to repair
-		put_aligned_string(sX, sX + size_x, sY + 140, "There are no items to repair.", GameColors::UIBlack);
+		put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.repair_all.empty"), hb::client::dialog_text::role::value);
 
-		// Cancel button only
 		if (mouse_in(btn_cancel))
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
 		else
@@ -98,16 +95,14 @@ bool DialogBox_RepairAll::on_click()
 {
 	if (m_game->totalItemRepair > 0)
 	{
-		// Repair button
 		if (mouse_in(btn_repair))
 		{
-			send_game_packet(hb::net::make_common_command(CommonType::ReqRepairAllConfirm, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ReqRepairAllConfirm));
 			disable_this_dialog();
 			return true;
 		}
 	}
 
-	// Cancel button
 	if (mouse_in(btn_cancel))
 	{
 		disable_this_dialog();
@@ -117,7 +112,7 @@ bool DialogBox_RepairAll::on_click()
 	return false;
 }
 
-bool DialogBox_RepairAll::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_RepairAll::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	m_mode = type;
 	m_locked_by_us.fill(false);

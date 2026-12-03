@@ -1,6 +1,4 @@
 // spell_aoe.h: Spell area-of-effect tile calculator for targeting overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -23,8 +21,9 @@ struct spell_aoe_params
 
 namespace SpellAoE
 {
-	// Calculates all affected tiles for a spell cast from (casterX,casterY)
-	// targeting (targetX,targetY). Returns number of tiles written to outTiles.
+	/// <summary>Calculates every tile a spell cast from (casterX, casterY) at (targetX, targetY) affects.</summary>
+	/// <tags>spell area, targeting overlay</tags>
+	/// <returns>The number of tiles written to outTiles.</returns>
 	int calculate_tiles(const spell_aoe_params& params,
 		int casterX, int casterY,
 		int targetX, int targetY,

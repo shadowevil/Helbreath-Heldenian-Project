@@ -1,8 +1,8 @@
 #pragma once
 
-#ifdef _WIN32
-	#include <windows.h>
-#else
+#include "platform_headers.h"
+
+#ifndef _WIN32
 	#include <termios.h>
 #endif
 
@@ -33,15 +33,15 @@ public:
 
 private:
 	void clear_input_line();
+	/// <summary>Redraws the prompt line: a green "> " prompt, the input text in bright white, then the cursor at its column.</summary>
+	/// <tags>prompt</tags>
 	void draw_input_line();
 
-	// Input buffer
 	char m_input[256];
 	int m_input_len;
 	int m_cursor_pos;
 	bool m_init;
 
-	// Command history
 	static constexpr int max_history = 64;
 	std::string m_history[max_history];
 	int m_history_count = 0;
@@ -54,6 +54,24 @@ private:
 	void history_up();
 	void history_down();
 	void set_input(const std::string& text);
+
+	/// <summary>Takes the typed line: copies it to out_cmd, files it in the history and clears the input; false (input cleared) when it is empty.</summary>
+	/// <tags>input, history</tags>
+	bool submit_input(char* out_cmd, int maxLen);
+	/// <summary>Backspace: removes the character before the cursor.</summary>
+	/// <tags>input</tags>
+	void erase_before_cursor();
+	/// <summary>Delete: removes the character under the cursor.</summary>
+	/// <tags>input</tags>
+	void erase_at_cursor();
+	/// <summary>Inserts a printable character at the cursor.</summary>
+	/// <tags>input</tags>
+	void insert_char(char ch);
+#ifndef _WIN32
+	/// <summary>Reads the rest of an ANSI escape sequence (arrows, home, end, delete) and applies it.</summary>
+	/// <tags>input, escape</tags>
+	void handle_escape_sequence();
+#endif
 
 #ifdef _WIN32
 	HANDLE m_out;

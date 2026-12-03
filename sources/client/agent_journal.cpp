@@ -4,9 +4,11 @@
 
 #include "client_log_observer.h"
 #include "log_level.h"
+#include "packet/packet_headers.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <utility>
@@ -203,7 +205,6 @@ namespace hb::client
 
 	void agent_journal::on_log_line(void* context, int entry_level, std::string_view message)
 	{
-		// warning and error only (debug stays in client.log), split by severity across the diagnostic channels
 		journal_channel channel = journal_channel::client_warnings;
 		if (entry_level == hb::logger::level::error)
 		{
@@ -281,7 +282,6 @@ namespace hb::client
 			}
 			if (m_size == capacity)
 			{
-				// drop-oldest on overflow
 				note_evicted(m_ring[m_head]);
 				m_head = (m_head + 1) % capacity;
 				--m_size;
@@ -451,6 +451,22 @@ namespace hb::client
 	{
 		const std::lock_guard<std::mutex> guard(m_mutex);
 		return m_ring.size();
+	}
+
+	/// <summary>Records a net.packet journal event: the message id, type and size only, never a byte of the payload.</summary>
+	/// <tags>journal, network, packet, testing</tags>
+	/// <remarks>A login packet carries credentials. Observes only.</remarks>
+	void journal_note_packet(std::string_view type, std::string_view link, const void* data, std::size_t size)
+	{
+		hb::client::journal_record(hb::client::journal_channel::net_packet, type, [&](hb::client::journal_fields& fields)
+		{
+			if (size >= sizeof(hb::net::PacketHeader))
+			{
+				const auto* header = static_cast<const hb::net::PacketHeader*>(data);
+				fields.add("msg_id", header->msg_id).add("msg_type", header->msg_type);
+			}
+			fields.add("size", size).add("link", link);
+		});
 	}
 
 } // namespace hb::client

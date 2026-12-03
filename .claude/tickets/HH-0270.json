@@ -1,0 +1,26 @@
+{
+  "id": "HH-0270",
+  "summary": "W1 combat authority: dash attack type, melee reach, attack types, precast tie, paralysis",
+  "status": "done",
+  "severity": "critical",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:37Z",
+  "updated": "2026-11-29T08:03:49Z",
+  "links": {
+    "commits": [
+      "53740e7b"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "The dash forces its attack type. Add a melee reach table, including the large-mob 2-tile rule. Reject unknown attack types, and check the weapon for types 20-27. A spell release needs an accepted precast of the same spell. Paralysis blocks swings. Findings C1, C2, H1, H2 and H7 in `.claude/design/plans/protocol-authority-audit/`client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**H7 note, 2026-11-28 (pm):** no change is needed.\n- The dash is already blocked under HoldObject, because the move fails (`game.cpp` about 1338) and the dash swing runs only after a successful move.\n- Plain swings while paralysed are allowed in 2.20 (`gs_Game.cpp:1218` blocks only moves) and in the 3.82 client.\n- They stay allowed under the 2.20 baseline (d-055).\n\n**Committed, 2026-11-28 (pm):** 53740e7b. Opus review PASS WITH FIXES, all 6 applied: GetItem keeps the precast, the timing comments are corrected, StormBringer reach 4 is for type 5 only, too-early releases are an info log, the old TwoHand-missing behaviour is restored, and a brace fixed. Windows and Linux server builds pass. H7: no change, under the 2.20 baseline. Live test pending (W1 battery).\n\n**Live battery, 2026-11-28 (tester, honest client):** the server refused no honest action, and logged no refusals or warnings in c14.\n- Melee: PASS. A dagger killed an adjacent ant.\n- Bow: PASS at 1-2 tiles. Arrows dropped 495 -> 492 and the target died. Range 3-6 not exercised.\n- Super attack: PASS. One-hit kill; the count dropped 8 -> 7.\n- Spell, precast tie: cast accepted. The server answered every release with its effect packet, and 8 MP was spent each time. Damage was not observed, because the mobs moved.\n- Dash: UNVERIFIED. No stationary target was at exactly 2 tiles.\n- Forged-packet paths: UNVERIFIED (needs a crafted client).\nLeft: a dash run against a stationary mob.\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** a spell release with no precast was refused (\"no_precast\", mana unchanged); attack type 99 was downgraded to a plain swing. Melee reach at 6 tiles is UNVERIFIED (the control did no damage either), and so is dash. Left: reach and dash against a stationary monster.\n\n**Live round 2, 2026-11-29 (tester):** dash PASS: a Ctrl-click at 2 tiles, while running, sent an attack-move that hit (damage update, durability notify). Reach PASS: a forged attack at 1 tile damaged the target, and at 6 tiles it was confirmed with no damage. Every W1 combat item is now covered. Closing.\n"
+}

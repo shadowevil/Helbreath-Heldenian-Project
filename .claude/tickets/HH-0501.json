@@ -1,0 +1,63 @@
+{
+  "id": "HH-0501",
+  "summary": "Deleting an online character lets its save take over another account's character",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:10:15Z",
+  "updated": "2026-12-01T02:43:47Z",
+  "links": {
+    "commits": [
+      "0ffa83dc"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0453"
+    ]
+  },
+  "body": "M1 of the HH-0439 layer 2 review (by reading, 2026-11-30, not reproduced): delete_character (login_server.cpp:681-725) does not check whether the character is in the game. After A deletes the online X, B can create X; A's next save is an upsert on character_name that sets account_name = excluded.account_name (db/player_store.cpp, save_character_snapshot), so B's row becomes A's with A's content. HH-0453 covers the delete; this adds the store: the upsert needs WHERE characters.account_name = excluded.account_name, and zero changes is a failed save.\n\n**Done when:** an online character cannot be deleted (HH-0453) and a save cannot change a row's account, built on both platforms, reviewed, tried live.\n\n**Committed, 2026-11-30 (pm):** 0ffa83dc. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:46Z",
+          "done": "2026-12-01T02:43:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:46Z",
+          "done": "2026-12-01T02:43:47Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:47Z",
+          "done": "2026-12-01T02:43:47Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

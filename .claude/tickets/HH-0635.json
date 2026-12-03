@@ -1,0 +1,27 @@
+{
+  "id": "HH-0635",
+  "summary": "Localize custom installer captions",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-03T12:16:50Z",
+  "updated": "2026-12-03T12:16:50Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "tools/installer_creator/helbreath_setup.iss",
+      "tools/installer_creator/make_installer.py"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0601"
+    ]
+  },
+  "body": "The HH-0601 audit found hard-coded custom captions for the desktop shortcut and post-install launch action in helbreath_setup.iss and make_installer.py. The owner deferred this installer-only work on 2026-12-03. Done when the generated installer uses Inno Setup language messages for those captions and the installer compiles and shows the expected English text.\n"
+}

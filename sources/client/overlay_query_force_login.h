@@ -1,9 +1,7 @@
-// overlay_query_force_login.h: "Character on Use" confirmation overlay
+// overlay_query_force_login.h: "Character in Use" confirmation overlay
 //
-// Asks if player wants to force disconnect an existing session.
-// Yes/No buttons with ESC to cancel.
-//
-//////////////////////////////////////////////////////////////////////
+// Shown when the login server answers EnterGameRes::AccountInUse. Asks if the player wants to break the
+// session already in the game; yes resends the enter-game request with force_login set, no or ESC cancels.
 
 #pragma once
 

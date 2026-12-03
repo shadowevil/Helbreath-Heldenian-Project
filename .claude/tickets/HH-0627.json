@@ -1,0 +1,54 @@
+{
+  "id": "HH-0627",
+  "summary": "Lightning: match Helbreath-SDL's bolt shape and form (path wander, zig-zag, forks)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T17:50:11Z",
+  "updated": "2026-12-02T18:45:31Z",
+  "links": {
+    "commits": [
+      "235d229b"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0618"
+    ]
+  },
+  "body": "The user compared our lightning with Helbreath-SDL's in two recordings (2026-12-02): \"Alright I noticed a drift in the quality of lightning compared to SDL's\". Frames: .claude/scratch/pm/lightning_cmp/ (a_* = SDL, b_* = ours; pair.png side by side). Measured on those frames (rough, row medians above brightness thresholds): SDL core about 52 px and glow about 107 px wide at its zoom; ours core about 3 px, glow about 37 px. SDL's channel wanders far more widely, its glow is a strong violet bloom, and it throws thin forks; ours is two thin near-parallel white strands with little glow.\n\nLikely causes (unverified): SDL's widths are per-spell values from its spell data (spell_player.cpp ~320-326: wander, roughness, core_width, glow_width per beam) and scale with its camera view; ours uses fixed 2/11 px (1/5 px for type-2 strands) in screen pixels at every world scale, a fixed wander, and no forks (spell_player.cpp ~1003-1043).\n\n**Done when:** our lightning spells use SDL's per-spell beam values (wander, roughness, widths, colours) and its forks, scaled with our world scale like SDL's camera view, still through the UI batch; a capture at the same world scale matches SDL's frames in width, glow and wander by eye and by the same row measurement; both platforms build; one client launch (d-144).\n\nSource: user recordings 2026-12-02, PM frame extraction.\n\n**Rescoped, 2026-12-02 (user):** \"SDL also has bloom and other effects which can emphasize the width - the thing that I want is the shape and form that the lightning bolt takes\". Match the channel's path (splits, wander, roughness, zig-zag) and the forks, scaled with our world scale; widths, glow and colours stay ours. Done when: path shape and forks match SDL's frames by eye and by lateral excursion and fork placement.\n\n**Bloom, 2026-12-02 (user):** shape approved (\"No\" more large-scale bend needed); \"we should add a fake bloom effect along the path\". Add a fake bloom along the channel and forks (soft, wide, low-alpha additive pass(es) under the glow), still through the UI batch, before commit.\n\n**Committed, 2026-12-02:** 235d229b, after the review passed on the second pass (the bloom is now only on the main channel, every caller names its kind, and the dead parameters are removed). The user approved the lightning_bolt look. Still open: a live look at the plain lightning spell (143) with the bloom, once the build is deployed.\n\n**Live check, 2026-12-02:** the user tested the lightning during the HH-0628 measurements, on a Release build at head 235d229b, and reported \"Looked good\". Done.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-12-02T18:05:37Z",
+      "body": "editor: ported Helbreath-SDL per-spell bolt shape into weather_manager (lightning: splits 6, wander 40, roughness 0.68, forks 3; lightning_bolt: 5 / 22 / 0.62 / 2) plus SDL's forks; the two braided type-2 strands are dropped from both spells so one main channel remains. Widths and colours unchanged (user scope). Debug build ok, one client launch checked by eye; Linux build pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T18:14:30Z",
+      "body": "User approved the bloom look on the lightning_bolt frame (2026-12-02): \"MUCH better - good job\". The plain lightning spell with bloom has not been seen yet. Review is running."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Match SDL bolt shape",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Port per-spell shape and forks",
+          "status": "done",
+          "started": "2026-12-02T18:45:30Z",
+          "done": "2026-12-02T18:45:30Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "id": "HH-0153",
+  "summary": "DamageMove requests are free and unchecked (movement budget bypass), plus failed-move and 0-stamina run holes",
+  "status": "done",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T18:22:39Z",
+  "updated": "2026-11-27T09:56:37Z",
+  "links": {
+    "commits": [
+      "469f7d1f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0132"
+    ]
+  },
+  "body": "The server accepts a DamageMove (knockback step) request at any time: it never checks that a knockback is pending, never checks its timing, and charges no stamina. The new action budget (HH-0132) gives it cost 0, so a speed hack can send DamageMove instead of Move/Run and bypass movement limits entirely. Older hole, present at 3.82; found by the HH-0132 P1a review (2026-11-26).\n\n- Request handled by the move handler with move_type 0: `sources/server/game.cpp:1419` (as of 2026-11-26), cost 0 in `honest_minimum_ms` (`sources/server/action/action_pipeline.cpp`).\n- Knockback notifications: `combat_manager.cpp:1142`, `:3112`, `skill_manager.cpp:387` (`Notify::DamageMove`).\n\nRelated older holes from the same review: a failed move (into a wall, bad direction) is never charged and can be spammed (each sends a reject and a NullAction broadcast); a failed move resets the 7-swing batch baseline (`game.cpp:1584`); a Run with 0 stamina still moves. Client comments at `client/game.cpp:6249` and `:6306` still name the removed `check_client_attack_frequency`.\n\n**Done when:** a DamageMove is only accepted while a knockback the server sent is pending (flag set at the notify sites, used up by the request), failed moves are charged or rate-limited, Run needs stamina, and a live test shows knockback still works.\n\nSource: HH-0132 P1a Opus review, 2026-11-26.\n\n**Landed, 2026-11-26:** commit 469f7d1f. Opus review PASS after one fix round. Live: walked and ran until stamina hit 0 (runs continued as walks), bumped a wall for 2.5 s: no MotionReject, no disconnect. Not tested live: an actual knockback (no monster near the test spot), illusion movement. Open nit: knockback refusals share the per-player log quota with timing refusals (evidence only, not enforcement). Client comments naming check_client_attack_frequency (client/game.cpp:6249, :6306) left for the client P2 work.\n\n**Closed, 2026-11-27:** G2 S2: two real knockbacks on the live server (Mountain Giants, middleland), hits 43 and 53: knockback notice in, the client's DamageMove out in the same ms, the server's move confirm back 33 and 35 ms later; no MotionReject in the 47 s and 28 s after (client packet journal, measured). Client slide 12 frames over 198 ms, progress even 0.026 -> 0.943 (frame trace). Accepted knockbacks are not logged by design. S3 needed no edit (36afe370 had removed the comments). Code commit 469f7d1f.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T09:01:41Z",
+      "body": "**G2 S3, 2026-11-27** (client editor, verified): nothing left to change. The two client comments \"must match server's check_client_attack_frequency formula\" (client/game.cpp, Attack and AttackMove) went out with the code they described in 36afe370 (HH-0133 client P2): the swing-end block became `m_Controller.action().begin(...)`. No client file names check_client_attack_frequency now (grep of sources/client: 0 matches); only the server's action_pipeline.cpp cites it as the 3.82 origin of swing_clock_too_fast.\n\n**G2 S2, 2026-11-27** (client editor, not yet tested): a knockback needs one hit of 40 or more (combat_manager.cpp attack_flinch_player: 40, or 60 in a fight zone; 50/80 on the other path at :1102), and a living target. No elvfarm monster hits that hard (Slime 1-4, Orc 3-9, Giant Scorpion 5-15). The weakest monsters that can are dungeon ones (Troll 8-40, Cyclops 8-48, Ice Golem 8-48, Giant Crayfish 7-49, before armour). A PvP test with my own accounts fails: Mv2985 is level 1 and dies to a 40-point hit, and q7724/st3843 share Tz4423's account. Options for the PM: travel Tz4423 to a dungeon with Cyclops or Trolls; or a tougher victim of my own (a DB edit of Mv2985, server/database wing)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T09:55:41Z",
+      "body": "**G2 S2 live knockback, 2026-11-27** (client editor), Tz4423 (level 80, 400 HP, vit 60, Bodice and Knee Trousers) on the live server, Debug client on bridge 8897.\n\n- **Where (measured).** Middleland Mountain Giants (8-56), reached by gates only: elvfarm west gate to elvine, then elvine's south gate to middleland.\n- **2ndmiddle failed by arithmetic.** The Trolls there almost never qualify (derived from combat_manager.cpp).\n  - Melee knockback needs `iAP_SM >= 40` after `dice(1, vit/10) - 1` and armour absorb.\n  - For this character, P(qualifying hit) is about 0.5% for a Troll (8-40), 16% for a Cyclops (8-48) and 30% for a Mountain Giant (8-56).\n  - Three runs and about 60 Troll hits there produced no `Notify 0x0B74` (measured), and no Cyclops was in view.\n- **Two knockbacks, the same packet chain each time (client journal, measured):**\n  - 03:52:05, a 43 hit: tile (282,96) to (283,97), SE.\n  - 03:54:35, a 53 hit: tile (280,103) to (280,102), N.\n  - The chain, at client times t=1836350 and t=1986470:\n    - `Notify` Hp (0x0B07) and `Notify` DamageMove (0x0B74) in.\n    - `CommandMotion` type 7 (DamageMove) out, in the same millisecond.\n    - `ResponseMotion` MoveConfirm (1001) back after 33 ms and 35 ms: the server accepted the claim.\n  - No `ResponseMotion` MotionReject (1040) followed in the 47 s and 28 s of journal after each.\n- **Client slide, the second knockback (frame trace, measured):**\n  - 12 frames over 198 ms.\n  - Progress 0.026 to 0.943, linear.\n  - Offset 31.2 to 1.8 px.\n  - The camera follows 32 px.\n  - On the first knockback the trace has a 690 ms frame gap. It is most likely my bridge polling (large journal drains) stalling the main thread (derived).\n- **Server log: no line to quote.** An accepted DamageMove writes nothing. Refusals (`no_knockback_pending`, `knockback_wrong_dir`) go to the `security` audit channel in `logistics.db`, which has no security rows at all, so that empty result supports but does not prove acceptance. The proof is the MoveConfirm reply.\n- **Unexplained, not knockback evidence.** The first Troll death's trace shows two one-tile \"moving\" segments near and after death, with a fixed camera. They came with no 0x0B74 in and no type 7 out.\n- Tz4423 died four times on the way (allowed by the brief)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Gate DamageMove",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Accept DamageMove only while a server-sent knockback is pending",
+          "status": "done",
+          "started": "2026-11-26T20:28:51Z",
+          "done": "2026-11-26T20:28:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Charge or rate-limit failed moves; Run needs stamina",
+          "status": "done",
+          "started": "2026-11-26T20:28:52Z",
+          "done": "2026-11-26T20:28:52Z"
+        },
+        {
+          "id": "S3",
+          "title": "Opus review PASS after one fix round; commit 469f7d1f",
+          "status": "done",
+          "started": "2026-11-26T20:28:52Z",
+          "done": "2026-11-26T20:28:52Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Live checks",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Walk and run to 0 stamina, bump a wall 2.5 s: no reject, no disconnect",
+          "status": "done",
+          "started": "2026-11-26T20:28:53Z",
+          "done": "2026-11-26T20:28:53Z"
+        },
+        {
+          "id": "S2",
+          "title": "Test a real knockback live (no monster near the test spot)",
+          "status": "done",
+          "started": "2026-11-27T09:55:40Z",
+          "done": "2026-11-27T09:55:40Z"
+        },
+        {
+          "id": "S3",
+          "title": "Update client comments naming check_client_attack_frequency (client P2 work)",
+          "status": "done",
+          "started": "2026-11-27T09:01:41Z",
+          "done": "2026-11-27T09:01:41Z"
+        }
+      ]
+    }
+  ]
+}

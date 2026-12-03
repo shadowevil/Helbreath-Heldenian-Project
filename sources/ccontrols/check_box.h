@@ -8,8 +8,8 @@ namespace cc {
 
 using check_change_callback = std::function<void(int control_id, bool checked)>;
 
-// A two-state box: a click, Enter or Space toggles it and reports the new state.
-// Clicks, focus, the click sound and tooltips work as for cc::button; on_click is not used.
+/// <summary>A two-state box: a click, Enter or Space toggles it and reports the new state.</summary>
+/// <remarks>Clicks, focus, the click sound and tooltips work as for cc::button; on_click is not used.</remarks>
 class check_box : public button
 {
 public:

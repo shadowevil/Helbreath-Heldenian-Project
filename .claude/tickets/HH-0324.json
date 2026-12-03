@@ -1,0 +1,24 @@
+{
+  "id": "HH-0324",
+  "summary": "decisions/gameplay-scope.md over 10 KB: split the sidecar",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    4,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:44:29Z",
+  "updated": "2026-11-30T00:46:02Z",
+  "links": {
+    "commits": [
+      "93be9edd"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "decisions/gameplay-scope.md is 11,063 bytes (measured 2026-11-29) after d-085 and d-086, over the 10 KB linked-doc limit (d-026).\n\n**Done when:** the sidecar is split into topic sidecars under 10 KB each, decisions.md index lines updated, every reference to the old path repaired.\n\nSource: PM, 2026-11-29.\n\n**Done, 2026-11-29:** d-068, d-070, d-071, d-072, d-085 moved to decisions/war-and-crusade.md (2,906 bytes); gameplay-scope.md now 8,117 bytes; index lines updated; no other doc referenced the moved entries (grep).\n"
+}

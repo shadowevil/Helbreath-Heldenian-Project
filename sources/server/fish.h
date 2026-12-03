@@ -1,5 +1,3 @@
-// fish.h: interface for the CFish class.
-
 #pragma once
 
 

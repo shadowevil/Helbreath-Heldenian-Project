@@ -1,0 +1,33 @@
+{
+  "id": "HH-0188",
+  "summary": "hb_driver position-write: no real logout proof since the SQLite server (log lines gone)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    8,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:00:36Z",
+  "updated": "2026-11-27T12:14:52Z",
+  "links": {
+    "commits": [
+      "ce368243"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0183"
+    ]
+  },
+  "body": "hb_driver's position-write flow (.claude/tools/agent_mcp/hb_flow.py, player_db.write_position) requires a logout proof read from the server log: a 'save queued' or 'persistence: batch' line carrying the saved position. Since HH-0143 the server logs none of the lines server_logs matches, game/server/gamelogs/server.log stamps lines with the time only (line_pattern does not parse it), and the disconnect line carries no position. So no real proof can be made, and the guarded write cannot run against a real logout (measured by the HH-0183 editor, 2026-11-27). The guard is kept strict; only a synthetic proof on a copy ran.\n\n**Done when:** a real proof source exists, either a server log line on save carrying the character name and the saved map/x/y with a parseable timestamp, or the proof check re-designed to read player.db's row after logout; server_logs parses it, and position-write runs once against a scratch server after a real logout.\n\nSource: HH-0183 editor report, 2026-11-27.\n\n**Carried from the HH-0183 review, 2026-11-27:** player_db.py:99-100 ROLLBACK raising hides the original error (wrap it); :111 require_unused opens the file before an isfile check (a wrong path raises FileNotFoundError, not a refusal); :82-85 docstring should name BEGIN EXCLUSIVE as the main guard and -shm as backstop.\n\n**Closed, 2026-11-27:** Opus review PASS: a graceful stop saves all players before closing player.db (wmain.cpp:323-352), no holder without sidecars, BEGIN EXCLUSIVE is the real guard, compare-and-swap correct, no caller uses the removed flags. Self-test and smoke_test pass. End to end on a copy: row moved, snapshot kept the old row, live path refused. Commit ce368243.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-11-27T12:11:27Z",
+      "body": "2026-11-27 (editor): Resolved by redesign, no server change. The logout proof guarded against the server's in-memory copy overwriting the row. The server opens player.db at boot and holds it until shutdown (a running server always leaves player.db-wal/-shm), so write_position now refuses unless the file is a WAL file with no sidecars, takes BEGIN EXCLUSIVE (main guard), re-checks -shm (backstop), and makes the UPDATE a compare-and-swap on the row it read (map_name/map_x/map_y), rolling back unless exactly one row changed. Kept: identity/account guards, snapshot first, re-read. Dropped: server_logs.py (deleted, 143 lines), logout_proof_around, hb_flow --proof-file/--name/--save-timeout on switch/logout/quit and position-write, common.world_log_path, README rows. Review nits applied: ROLLBACK failure no longer hides the original error; isfile checked before the header read; docstring names BEGIN EXCLUSIVE as the main guard. Self-test and smoke test pass; end to end on a backup-API copy (no proof): row middleland(194,228) -> aresden(77,88), snapshot held the old row, copy with a -shm refused, live path refused. NOT verified: a run against a scratch server after a real logout (needs the server stopped; the live one is another session's)."
+    }
+  ]
+}

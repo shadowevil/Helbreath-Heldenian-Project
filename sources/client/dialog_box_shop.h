@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string_view>
 
 class DialogBox_Shop : public IDialogBox
 {
@@ -11,7 +12,7 @@ public:
     bool on_click() override;
     PressResult on_press() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 
 	// m_mode: 0 = item list, >0 = item detail (m_mode - 1 = item index)
@@ -36,14 +37,14 @@ private:
 
 	static constexpr ui_rect btn_buy{30, 292, 75, 21};
 	static constexpr ui_rect btn_cancel{154, 292, 75, 21};
-	static constexpr ui_rect btn_qty_up_1000{117, 209, 18, 22};
-	static constexpr ui_rect btn_qty_down_1000{117, 234, 18, 18};
-	static constexpr ui_rect btn_qty_up_100{131, 209, 18, 22};
-	static constexpr ui_rect btn_qty_down_100{131, 234, 18, 18};
-	static constexpr ui_rect btn_qty_up_10{145, 209, 18, 22};
-	static constexpr ui_rect btn_qty_down_10{145, 234, 18, 18};
-	static constexpr ui_rect btn_qty_up_1{159, 209, 18, 22};
-	static constexpr ui_rect btn_qty_down_1{159, 234, 18, 18};
+	static constexpr ui_rect btn_qty_up_1000{121, 209, 18, 22};
+	static constexpr ui_rect btn_qty_down_1000{121, 234, 18, 18};
+	static constexpr ui_rect btn_qty_up_100{135, 209, 18, 22};
+	static constexpr ui_rect btn_qty_down_100{135, 234, 18, 18};
+	static constexpr ui_rect btn_qty_up_10{149, 209, 18, 22};
+	static constexpr ui_rect btn_qty_down_10{149, 234, 18, 18};
+	static constexpr ui_rect btn_qty_up_1{163, 209, 18, 22};
+	static constexpr ui_rect btn_qty_down_1{163, 234, 18, 18};
 	static constexpr ui_rect area_scroll{240, 20, 21, 311};
 
 	int get_max_quantity() const;

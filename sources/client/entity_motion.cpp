@@ -1,19 +1,14 @@
 // entity_motion.cpp: Smooth entity movement interpolation implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "entity_motion.h"
 #include "action_id.h"
-#include <cmath>
-#include <algorithm>
+#include "game/action/action_def.h"
+#include "game/action/action_timing.h"
 
 
 using namespace hb::shared::action;
 using namespace hb::shared::direction;
 
-//=============================================================================
-// start_move - Begin movement interpolation in a direction
-//=============================================================================
 void EntityMotion::start_move(direction dir, uint32_t currentTime, uint32_t duration)
 {
     m_direction = dir;
@@ -22,56 +17,50 @@ void EntityMotion::start_move(direction dir, uint32_t currentTime, uint32_t dura
     m_progress = 0.0f;
     m_is_moving = true;
 
-    // get starting offset based on direction
-    // Entity is moving TO this tile FROM the neighboring tile
     int16_t startX, startY;
     get_direction_start_offset(dir, startX, startY);
     m_start_offset_x = static_cast<float>(startX);
     m_start_offset_y = static_cast<float>(startY);
 
-    // Initial position is at the start offset
     m_current_offset_x = m_start_offset_x;
     m_current_offset_y = m_start_offset_y;
 }
 
-//=============================================================================
-// start_move_with_offset - Begin movement with custom initial offset
-// Used for seamless tile transitions during continuous movement
-// The starting offset can be outside normal [-32, 0] range to ensure visual continuity
-//=============================================================================
-void EntityMotion::start_move_with_offset(direction dir, uint32_t currentTime, uint32_t duration, float offsetX, float offsetY)
+void EntityMotion::start_move_with_offset(direction dir, uint32_t currentTime, uint32_t end_time, float offsetX, float offsetY)
 {
     m_direction = dir;
     m_start_time = currentTime;
+    m_duration = end_time - currentTime;
     m_is_moving = true;
 
-    // Use custom start offsets (allows values like -33.6 for seamless transitions)
     m_start_offset_x = offsetX;
     m_start_offset_y = offsetY;
 
-    // Adjust duration proportionally to the extra distance
-    // If covering 33.6 pixels instead of 32, take proportionally longer
-    float normalDist = 32.0f;
-    float actualDistX = std::abs(offsetX);
-    float actualDistY = std::abs(offsetY);
-    float actualDist = std::max(actualDistX, actualDistY);
-    if (actualDist > 0.0f && actualDist != normalDist) {
-        float scale = actualDist / normalDist;
-        m_duration = static_cast<uint32_t>(duration * scale);
-    } else {
-        m_duration = duration;
-    }
-
     m_progress = 0.0f;
 
-    // Initial position at the custom offset
     m_current_offset_x = offsetX;
     m_current_offset_y = offsetY;
 }
 
-//=============================================================================
-// queue_move - Queue a follow-up movement for seamless chaining
-//=============================================================================
+void EntityMotion::glide_from(float off_x, float off_y, uint32_t now, uint32_t duration)
+{
+    if (duration == 0)
+    {
+        bump();
+        return;
+    }
+    m_direction = direction{};
+    m_start_time = now;
+    m_duration = duration;
+    m_progress = 0.0f;
+    m_is_moving = true;
+    m_start_offset_x = off_x;
+    m_start_offset_y = off_y;
+    m_current_offset_x = off_x;
+    m_current_offset_y = off_y;
+    m_has_pending = false;
+}
+
 void EntityMotion::queue_move(direction dir, uint32_t duration)
 {
     m_has_pending = true;
@@ -79,40 +68,33 @@ void EntityMotion::queue_move(direction dir, uint32_t duration)
     m_pending_duration = duration;
 }
 
-//=============================================================================
-// update - update interpolation each frame
-//=============================================================================
-void EntityMotion::update(uint32_t currentTime)
+void EntityMotion::update(uint32_t currentTime, float fraction)
 {
     if (!m_is_moving) return;
     if (m_duration == 0) {
-        // Prevent division by zero
         stop();
         return;
     }
 
-    // Calculate elapsed time
-    uint32_t elapsed = currentTime - m_start_time;
+    // A step started this update can be a millisecond ahead of the render's time
+    // (m_cur_time is read before the frame counter): that is 0 elapsed, not a wrapped one that ends the slide
+    if (static_cast<int32_t>(currentTime - m_start_time) < 0) return;
+    const uint32_t elapsed = currentTime - m_start_time;
 
-    // Calculate m_progress (0.0 to 1.0)
-    m_progress = static_cast<float>(elapsed) / static_cast<float>(m_duration);
+    m_progress = (static_cast<float>(elapsed) + fraction) / static_cast<float>(m_duration);
 
-    // Check for completion
     if (m_progress >= 1.0f) {
         if (m_has_pending) {
-            // Chain into next movement seamlessly
-            // Overshoot time carries into next movement
-            uint32_t overshoot = elapsed - m_duration;
+            // The next move starts where this one ends, so the overshoot carries into it
+            // (exact even when the fraction rounds the progress up to 1 a millisecond early)
             direction pendDir = m_pending_direction;
             uint32_t pendDur = m_pending_duration;
             m_has_pending = false;
-            start_move(pendDir, currentTime - overshoot, pendDur);
-            // Recursively update with remaining time
-            update(currentTime);
+            start_move(pendDir, m_start_time + m_duration, pendDur);
+            update(currentTime, fraction);
             return;
         }
         else {
-            // No pending: snap to tile center
             m_progress = 1.0f;
             m_is_moving = false;
             m_current_offset_x = 0.0f;
@@ -121,29 +103,18 @@ void EntityMotion::update(uint32_t currentTime)
         }
     }
 
-    // Linear interpolation from start offset to (0, 0)
-    // Formula: current = start * (1 - m_progress)
-    // Keep as float for smooth sub-pixel interpolation
     float invProgress = 1.0f - m_progress;
     m_current_offset_x = m_start_offset_x * invProgress;
     m_current_offset_y = m_start_offset_y * invProgress;
 }
 
-//=============================================================================
-// stop - stop movement at current position
-//=============================================================================
 void EntityMotion::stop()
 {
     m_is_moving = false;
-    // Keep current offset - don't snap
 }
 
-//=============================================================================
-// bump - Hard snap back to tile center (collision)
-//=============================================================================
 void EntityMotion::bump()
 {
-    // Classic bump behavior - immediate snap to tile center
     m_is_moving = false;
     m_progress = 0.0f;
     m_current_offset_x = 0.0f;
@@ -153,9 +124,6 @@ void EntityMotion::bump()
     m_has_pending = false;
 }
 
-//=============================================================================
-// reset - reset to default state
-//=============================================================================
 void EntityMotion::reset()
 {
     m_is_moving = false;
@@ -172,23 +140,6 @@ void EntityMotion::reset()
     m_pending_duration = 0;
 }
 
-//=============================================================================
-// get_direction_start_offset - get pixel offset for movement start position
-//
-// When an entity moves in direction D, they came FROM the opposite tile.
-// This returns the pixel offset from the current tile's center where
-// the entity should START their interpolation.
-//
-// Direction mapping:
-//   1 = North     (entity came from South)    -> offset (0, +32)
-//   2 = NorthEast (entity came from SouthWest)-> offset (-32, +32)
-//   3 = East      (entity came from West)     -> offset (-32, 0)
-//   4 = SouthEast (entity came from NorthWest)-> offset (-32, -32)
-//   5 = South     (entity came from North)    -> offset (0, -32)
-//   6 = SouthWest (entity came from NorthEast)-> offset (+32, -32)
-//   7 = West      (entity came from East)     -> offset (+32, 0)
-//   8 = NorthWest (entity came from SouthEast)-> offset (+32, +32)
-//=============================================================================
 void EntityMotion::get_direction_start_offset(direction dir, int16_t& outX, int16_t& outY)
 {
     constexpr int16_t T = MovementTiming::TILE_SIZE;
@@ -233,40 +184,12 @@ void EntityMotion::get_direction_start_offset(direction dir, int16_t& outX, int1
     }
 }
 
-//=============================================================================
-// get_duration_for_action - get movement duration for an action type
-//=============================================================================
-uint32_t EntityMotion::get_duration_for_action(int action, bool hasHaste, bool frozen)
+uint32_t EntityMotion::get_duration_for_action(int action, bool frozen)
 {
-    uint32_t baseDuration;
-
-    switch (action) {
-        case Type::Move:
-            baseDuration = MovementTiming::WALK_DURATION_MS;
-            break;
-        case Type::Run:
-            baseDuration = MovementTiming::RUN_DURATION_MS;
-            break;
-        case Type::DamageMove:
-            baseDuration = MovementTiming::DAMAGE_MOVE_DURATION_MS;
-            break;
-        case Type::AttackMove:
-            baseDuration = MovementTiming::ATTACK_MOVE_DURATION_MS;
-            break;
-        default:
-            baseDuration = MovementTiming::WALK_DURATION_MS;
-            break;
+    if (!crosses_tile(action))
+    {
+        action = Type::Move;
     }
 
-    // Apply status modifiers
-    if (hasHaste) {
-        // Haste speeds up movement by ~30%
-        baseDuration = static_cast<uint32_t>(baseDuration * 0.7f);
-    }
-    if (frozen) {
-        // Frozen slows movement by ~25%
-        baseDuration = static_cast<uint32_t>(baseDuration * 1.25f);
-    }
-
-    return baseDuration;
+    return hb::shared::action::slide_duration_ms(action, frozen);
 }

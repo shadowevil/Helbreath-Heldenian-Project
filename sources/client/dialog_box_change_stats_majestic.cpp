@@ -1,8 +1,9 @@
 #include "dialog_box_change_stats_majestic.h"
 #include "game.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "net_messages.h"
+#include <string_view>
 #include <format>
 #include <string>
 #include "input.h"
@@ -12,7 +13,6 @@
 
 using namespace hb::shared::net;
 static constexpr int POINTS_PER_MAJESTIC = 3;
-// m_game->m_base_stat_value is read from m_game->m_base_stat_value at runtime
 
 DialogBox_ChangeStatsMajestic::DialogBox_ChangeStatsMajestic(CGame* game)
 	: IDialogBox(DialogBoxId::ChangeStatsMajestic, game)
@@ -29,26 +29,25 @@ static int GetPendingMajesticCost(CGame* game)
 }
 
 void DialogBox_ChangeStatsMajestic::draw_stat_row(short sX, short sY, int y_offset,
-	const char* label, int current_stat, int16_t pending_change,
+	std::string_view label, int current_stat, int16_t pending_change,
 	short mouse_x, short mouse_y, int arrow_y_offset, bool can_undo, bool can_reduce)
 {
 	std::string txt;
 
-	put_string(sX + 24, sY + y_offset, (char*)label, GameColors::UIBlack);
+	put_string(sX + 24, sY + y_offset, label,
+		hb::client::dialog_text::style(hb::client::dialog_text::role::value).with_weight(hb::shared::text::font_weight::semi_bold));
 
 	txt = std::format("{}", current_stat);
-	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), GameColors::UILabel);
+	draw_stat_value(sX, sY, stat_box::current, y_offset, txt, hb::client::dialog_text::role::label);
 
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
-	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
-		new_stat != current_stat ? GameColors::UIRed : GameColors::UILabel);
+	draw_stat_value(sX, sY, stat_box::next, y_offset, txt,
+		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
-	// UP arrow highlight (undo reduction)
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_undo)
 		m_game->get_panel_kit().piece("btn_sq_plus", sX + 195, sY + arrow_y_offset);
 
-	// DOWN arrow highlight (reduce stat)
 	if ((mouse_x >= sX + 210) && (mouse_x <= sX + 220) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_reduce)
 		m_game->get_panel_kit().piece("btn_sq_minus", sX + 210, sY + arrow_y_offset);
 }
@@ -65,55 +64,52 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 	draw_tall_frame(tall_frame::stone, sX, sY, 2);   // "Level up Setting"
 	draw_stat_table(sX, sY);
 
-	put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_LEVELUP_SETTING14);
-	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING15);
+	put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.majestic.stat_exchange.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 65, hb::client::tr("ui.majestic.stat_exchange.line_2"));
 
-	// Majestic Points Remaining (total - pending cost)
 	int pending_cost = GetPendingMajesticCost(m_game);
 	int remaining = m_game->on_game()->m_gizon_item_upgrade_left - pending_cost;
 
-	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING16, GameColors::UIBlack);
+	put_string(sX + 20, sY + 85, hb::client::tr("ui.majestic.points_remaining"), hb::client::dialog_text::role::value);
 	txt = std::format("{}", remaining);
-	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(), remaining > 0 ? GameColors::UIGreen : GameColors::UIBlack);
+	draw_stat_value(sX, sY, stat_box::points, 102, txt, remaining > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	bool can_afford = (remaining > 0);
 
-	draw_stat_row(sX, sY, 125, DRAW_DIALOGBOX_LEVELUP_SETTING4,
+	draw_stat_row(sX, sY, 125, hb::client::tr("ui.create_character.strength"),
 		player().m_str, player().m_lu_str, mouse_x, mouse_y, 127,
 		(player().m_lu_str < 0),
 		can_afford && (player().m_str + player().m_lu_str - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 144, DRAW_DIALOGBOX_LEVELUP_SETTING5,
+	draw_stat_row(sX, sY, 144, hb::client::tr("ui.create_character.vitality"),
 		player().m_vit, player().m_lu_vit, mouse_x, mouse_y, 146,
 		(player().m_lu_vit < 0),
 		can_afford && (player().m_vit + player().m_lu_vit - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 163, DRAW_DIALOGBOX_LEVELUP_SETTING6,
+	draw_stat_row(sX, sY, 163, hb::client::tr("ui.create_character.dexterity"),
 		player().m_dex, player().m_lu_dex, mouse_x, mouse_y, 165,
 		(player().m_lu_dex < 0),
 		can_afford && (player().m_dex + player().m_lu_dex - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 182, DRAW_DIALOGBOX_LEVELUP_SETTING7,
+	draw_stat_row(sX, sY, 182, hb::client::tr("ui.create_character.intelligence"),
 		player().m_int, player().m_lu_int, mouse_x, mouse_y, 184,
 		(player().m_lu_int < 0),
 		can_afford && (player().m_int + player().m_lu_int - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 201, DRAW_DIALOGBOX_LEVELUP_SETTING8,
+	draw_stat_row(sX, sY, 201, hb::client::tr("ui.create_character.magic"),
 		player().m_mag, player().m_lu_mag, mouse_x, mouse_y, 203,
 		(player().m_lu_mag < 0),
 		can_afford && (player().m_mag + player().m_lu_mag - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	draw_stat_row(sX, sY, 220, DRAW_DIALOGBOX_LEVELUP_SETTING9,
+	draw_stat_row(sX, sY, 220, hb::client::tr("ui.create_character.charisma"),
 		player().m_charisma, player().m_lu_char, mouse_x, mouse_y, 222,
 		(player().m_lu_char < 0),
 		can_afford && (player().m_charisma + player().m_lu_char - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	// Cancel button (left)
 	if (mouse_in(btn_cancel))
 		draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 17);
 	else draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 16);
 
-	// Confirm button (right) — show as active only when there are pending changes
 	if (pending_cost > 0)
 	{
 		if (mouse_in(btn_confirm))
@@ -172,7 +168,6 @@ bool DialogBox_ChangeStatsMajestic::on_click()
 		}
 	}
 
-	// Confirm button (right) — send all pending reductions to server
 	// Don't close the dialog here; the success/failure handler will close it after applying changes
 	if (mouse_in(btn_confirm))
 	{
@@ -194,7 +189,6 @@ bool DialogBox_ChangeStatsMajestic::on_click()
 		}
 	}
 
-	// Cancel button (left) — discard changes and close
 	if (mouse_in(btn_cancel))
 	{
 		player().m_lu_str = player().m_lu_vit = player().m_lu_dex = 0;
@@ -206,7 +200,7 @@ bool DialogBox_ChangeStatsMajestic::on_click()
 	return false;
 }
 
-bool DialogBox_ChangeStatsMajestic::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_ChangeStatsMajestic::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	auto* luDlg = get_dialog_box(DialogBoxId::LevelUpSetting);

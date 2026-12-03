@@ -36,6 +36,8 @@
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
+  <!-- Schemata (prebuilt static archives, d-045): include dir, lib dir and sch_sqlite/sch_core per configuration. SQLite stays sqlite3_x64.lib below. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\dependencies\external\schemata\schemata.props" />
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
@@ -63,7 +65,7 @@
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
-      <PreprocessorDefinitions>WIN32;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;NDEBUG;_WINDOWS;TESTER_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -111,7 +113,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>WIN32;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_DEBUG;_WINDOWS;TESTER_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderOutputFile>
@@ -180,8 +182,9 @@
     </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="account_sqlite_store.h" />
-    <ClInclude Include="database_gate.h" />
+    <ClInclude Include="db\player_store.h" />
+    <ClInclude Include="db\text_copy.h" />
+    <ClInclude Include="operator_store.h" />
     <ClInclude Include="action_id_server.h" />
     <ClInclude Include="build_item.h" />
     <ClInclude Include="client.h" />
@@ -189,6 +192,8 @@
     <ClInclude Include="delay_event.h" />
     <ClInclude Include="dynamic_object.h" />
     <ClInclude Include="entity_manager.h" />
+    <ClInclude Include="entity_stream.h" />
+    <ClInclude Include="client_draw_extent.h" />
     <ClInclude Include="fishing_manager.h" />
     <ClInclude Include="mining_manager.h" />
     <ClInclude Include="crafting_manager.h" />
@@ -202,14 +207,47 @@
     <ClInclude Include="magic_manager.h" />
     <ClInclude Include="skill_manager.h" />
     <ClInclude Include="war_manager.h" />
+    <ClInclude Include="teleport_list_manager.h" />
     <ClInclude Include="status_effect_manager.h" />
     <ClInclude Include="regen_manager.h" />
     <ClInclude Include="fish.h" />
     <ClInclude Include="game.h" />
-    <ClInclude Include="game_config_sqlite_store.h" />
+    <ClInclude Include="client_common_handler.h" />
+    <ClInclude Include="notify_sender.h" />
+    <ClInclude Include="shop_handler.h" />
+    <ClInclude Include="world_clock.h" />
+    <ClInclude Include="chat_handler.h" />
+    <ClInclude Include="config_reload.h" />
+    <ClInclude Include="game_boot.h" />
+    <ClInclude Include="game_timer.h" />
+    <ClInclude Include="msg_dispatch.h" />
+    <ClInclude Include="teleport_handler.h" />
+    <ClInclude Include="player_persistence.h" />
+    <ClInclude Include="forced_logout.h" />
+    <ClInclude Include="unsaved_file.h" />
+    <ClInclude Include="unsaved_retry.h" />
+    <ClInclude Include="unsaved_sessions.h" />
+    <ClInclude Include="cmd_unsaved.h" />
+    <ClInclude Include="config_distribution.h" />
+    <ClInclude Include="player_progression.h" />
+    <ClInclude Include="player_stats.h" />
+    <ClInclude Include="event_broadcast.h" />
+    <ClInclude Include="random_util.h" />
+    <ClInclude Include="init_data.h" />
+    <ClInclude Include="connection_monitor.h" />
+    <ClInclude Include="force_recall.h" />
+    <ClInclude Include="player_session.h" />
+    <ClInclude Include="notice_manager.h" />
+    <ClInclude Include="special_event.h" />
+    <ClInclude Include="map_data_compose.h" />
+    <ClInclude Include="packet_guard.h" />
+    <ClInclude Include="player_modes.h" />
+    <ClInclude Include="wire_text.h" />
+    <ClInclude Include="db\world_loaders.h" />
+    <ClInclude Include="formula_files.h" />
     <ClInclude Include="server_config.h" />
     <ClInclude Include="global_def.h" />
-    <ClInclude Include="map_info_sqlite_store.h" />
+    <ClInclude Include="db\map_loaders.h" />
 
     <ClInclude Include="item.h" />
     <ClInclude Include="login_server.h" />
@@ -217,6 +255,7 @@
     <ClInclude Include="map.h" />
     <ClInclude Include="message_index.h" />
     <ClInclude Include="mineral.h" />
+    <ClInclude Include="login_attempts.h" />
     <ClInclude Include="misc.h" />
     <ClInclude Include="network_msg.h" />
     <ClInclude Include="npc.h" />
@@ -250,10 +289,12 @@
     <ClInclude Include="game_cmd_come.h" />
     <ClInclude Include="game_cmd_invis.h" />
     <ClInclude Include="game_cmd_save_all.h" />
+    <ClInclude Include="game_cmd_event.h" />
     <ClInclude Include="cmd_set_admin.h" />
     <ClInclude Include="cmd_set_cmd_level.h" />
     <ClInclude Include="cmd_save_all.h" />
     <ClInclude Include="cmd_shutdown.h" />
+    <ClInclude Include="cmd_traffic.h" />
     <ClInclude Include="password_hash.h" />
     <ClInclude Include="string_compat.h" />
     <ClInclude Include="time_utils.h" />
@@ -283,10 +324,12 @@
     <ClInclude Include="..\dependencies\shared\item\item.h" />
     <ClInclude Include="..\dependencies\shared\item\item_attributes.h" />
     <ClInclude Include="..\dependencies\shared\item\item_enums.h" />
+    <ClInclude Include="..\dependencies\shared\item\item_numbers.h" />
     <ClInclude Include="..\dependencies\shared\item\shared_item.h" />
     <ClInclude Include="..\dependencies\shared\game\magic_types.h" />
     <ClInclude Include="..\dependencies\shared\net\net_constants.h" />
     <ClInclude Include="..\dependencies\shared\net\net_messages.h" />
+    <ClInclude Include="..\dependencies\shared\game\credential_rules.h" />
     <ClInclude Include="..\dependencies\shared\render\null_sprite.h" />
     <ClInclude Include="..\dependencies\shared\packet\packet_calc_socket.h" />
     <ClInclude Include="..\dependencies\shared\packet\packet_common.h" />
@@ -312,21 +355,49 @@
     <ClInclude Include="..\dependencies\shared\render\renderer_factory.h" />
     <ClInclude Include="..\dependencies\shared\render\resolution_config.h" />
     <ClInclude Include="..\dependencies\shared\game\shared_calculations.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_def.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_timing.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_result.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
+    <ClInclude Include="action\action_state.h" />
+    <ClInclude Include="action\action_handlers.h" />
+    <ClInclude Include="action\action_pipeline.h" />
+    <ClInclude Include="action\broadcast.h" />
+    <ClInclude Include="action\health.h" />
+    <ClInclude Include="action\motion_reply.h" />
+    <ClInclude Include="action\reactions.h" />
+    <ClInclude Include="action\scheduler.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h" />
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h" />
     <ClInclude Include="..\dependencies\shared\render\text_lib.h" />
     <ClInclude Include="..\dependencies\shared\log\log.h" />
     <ClInclude Include="..\dependencies\shared\log\log_level.h" />
     <ClInclude Include="..\dependencies\shared\log\log_backend.h" />
     <ClInclude Include="server_log_channels.h" />
+    <ClInclude Include="db\database_set.h" />
+    <ClInclude Include="db\content_reader.h" />
+    <ClInclude Include="db\gamedata_schema.h" />
+    <ClInclude Include="db\logistics_log.h" />
+    <ClInclude Include="db\logistics_schema.h" />
+    <ClInclude Include="db\player_database.h" />
+    <ClInclude Include="db\player_health.h" />
+    <ClInclude Include="db\player_schema.h" />
+    <ClInclude Include="db\saved_rows.h" />
+    <ClInclude Include="db\table_builder.h" />
+    <ClInclude Include="db\war_state.h" />
+    <ClInclude Include="db\world_content.h" />
+    <ClInclude Include="db\world_model.h" />
+    <ClInclude Include="db\world_schema.h" />
+    <ClInclude Include="config\key_table.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="account_sqlite_store.cpp" />
-    <ClCompile Include="database_gate.cpp" />
+    <ClCompile Include="db\player_store.cpp" />
+    <ClCompile Include="operator_store.cpp" />
     <ClCompile Include="client.cpp" />
     <ClCompile Include="common_types.cpp" />
     <ClCompile Include="entity_manager.cpp" />
+    <ClCompile Include="entity_stream.cpp" />
     <ClCompile Include="fishing_manager.cpp" />
     <ClCompile Include="mining_manager.cpp" />
     <ClCompile Include="crafting_manager.cpp" />
@@ -336,24 +407,78 @@
     <ClCompile Include="dynamic_object_manager.cpp" />
     <ClCompile Include="loot_manager.cpp" />
     <ClCompile Include="combat_manager.cpp" />
+    <ClCompile Include="action\action_state.cpp" />
+    <ClCompile Include="action\action_handlers.cpp" />
+    <ClCompile Include="action\action_pipeline.cpp" />
+    <ClCompile Include="action\broadcast.cpp" />
+    <ClCompile Include="action\health.cpp" />
+    <ClCompile Include="action\motion_reply.cpp" />
+    <ClCompile Include="action\reactions.cpp" />
+    <ClCompile Include="action\scheduler.cpp" />
     <ClCompile Include="item_manager.cpp" />
     <ClCompile Include="magic_manager.cpp" />
     <ClCompile Include="skill_manager.cpp" />
     <ClCompile Include="war_manager.cpp" />
+    <ClCompile Include="teleport_list_manager.cpp" />
     <ClCompile Include="status_effect_manager.cpp" />
     <ClCompile Include="regen_manager.cpp" />
     <ClCompile Include="game.cpp" />
-    <ClCompile Include="game_config_sqlite_store.cpp" />
+    <ClCompile Include="client_common_handler.cpp" />
+    <ClCompile Include="notify_sender.cpp" />
+    <ClCompile Include="shop_handler.cpp" />
+    <ClCompile Include="world_clock.cpp" />
+    <ClCompile Include="chat_handler.cpp" />
+    <ClCompile Include="config_reload.cpp" />
+    <ClCompile Include="game_boot.cpp" />
+    <ClCompile Include="game_timer.cpp" />
+    <ClCompile Include="msg_dispatch.cpp" />
+    <ClCompile Include="teleport_handler.cpp" />
+    <ClCompile Include="player_persistence.cpp" />
+    <ClCompile Include="forced_logout.cpp" />
+    <ClCompile Include="unsaved_file.cpp" />
+    <ClCompile Include="unsaved_retry.cpp" />
+    <ClCompile Include="unsaved_sessions.cpp" />
+    <ClCompile Include="cmd_unsaved.cpp" />
+    <ClCompile Include="config_distribution.cpp" />
+    <ClCompile Include="player_progression.cpp" />
+    <ClCompile Include="player_stats.cpp" />
+    <ClCompile Include="event_broadcast.cpp" />
+    <ClCompile Include="random_util.cpp" />
+    <ClCompile Include="init_data.cpp" />
+    <ClCompile Include="connection_monitor.cpp" />
+    <ClCompile Include="force_recall.cpp" />
+    <ClCompile Include="player_session.cpp" />
+    <ClCompile Include="notice_manager.cpp" />
+    <ClCompile Include="special_event.cpp" />
+    <ClCompile Include="map_data_compose.cpp" />
+    <ClCompile Include="packet_guard.cpp" />
+    <ClCompile Include="player_modes.cpp" />
+    <ClCompile Include="db\world_loaders.cpp" />
+    <ClCompile Include="formula_files.cpp" />
     <ClCompile Include="server_config.cpp" />
-    <ClCompile Include="map_info_sqlite_store.cpp" />
+    <ClCompile Include="db\map_loaders.cpp" />
     <ClCompile Include="login_server.cpp" />
+    <ClCompile Include="login_attempts.cpp" />
     <ClCompile Include="map.cpp" />
-    <ClCompile Include="network_msg.cpp" />
     <ClCompile Include="npc.cpp" />
     <ClCompile Include="party_manager.cpp" />
     <ClCompile Include="quest.cpp" />
     <ClCompile Include="tile.cpp" />
     <ClCompile Include="wmain.cpp" />
+    <ClCompile Include="db\database_set.cpp" />
+    <ClCompile Include="db\content_reader.cpp" />
+    <ClCompile Include="db\gamedata_schema.cpp" />
+    <ClCompile Include="db\logistics_log.cpp" />
+    <ClCompile Include="db\logistics_schema.cpp" />
+    <ClCompile Include="db\player_database.cpp" />
+    <ClCompile Include="db\player_health.cpp" />
+    <ClCompile Include="db\player_schema.cpp" />
+    <ClCompile Include="db\saved_rows.cpp" />
+    <ClCompile Include="db\war_state.cpp" />
+    <ClCompile Include="db\world_content.cpp" />
+    <ClCompile Include="db\world_model.cpp" />
+    <ClCompile Include="db\world_schema.cpp" />
+    <ClCompile Include="config\key_table.cpp" />
     <ClCompile Include="server_console.cpp" />
     <ClCompile Include="server_command.cpp" />
     <ClCompile Include="cmd_help.cpp" />
@@ -374,10 +499,12 @@
     <ClCompile Include="game_cmd_come.cpp" />
     <ClCompile Include="game_cmd_invis.cpp" />
     <ClCompile Include="game_cmd_save_all.cpp" />
+    <ClCompile Include="game_cmd_event.cpp" />
     <ClCompile Include="cmd_set_admin.cpp" />
     <ClCompile Include="cmd_set_cmd_level.cpp" />
     <ClCompile Include="cmd_save_all.cpp" />
     <ClCompile Include="cmd_shutdown.cpp" />
+    <ClCompile Include="cmd_traffic.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp" />
     <ClCompile Include="..\dependencies\shared\net\io_service_pool.cpp" />
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />
@@ -400,12 +527,6 @@
        when the value changes so an unchanged source state does not recompile. -->
   <Target Name="GenerateBuildId" BeforeTargets="ClCompile">
     <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_build_id.py&quot; --environment $(HbEnvironment) --configuration $(Configuration) --output &quot;$(HbGeneratedDir)build_id_generated.h&quot;$(HbFreshSourceSwitch)$(HbCleanVerifiedSwitch)" />
-  </Target>
-  <!-- Schema headers: gamedata/mapinfo fingerprints (byte-identical to build_databases.py's header) and the
-       account baseline + migrations, from sources/database. Header only: no DB is built or touched here.
-       Rewritten only when the content changes, so an unchanged source does not recompile. -->
-  <Target Name="GenerateServerSchema" BeforeTargets="ClCompile">
-    <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_server_schema.py&quot; --environment $(HbEnvironment) --schema-out &quot;$(HbGeneratedDir)schema_sql_generated.h&quot; --account-out &quot;$(HbGeneratedDir)account_schema_generated.h&quot;" />
   </Target>
   <!-- Release seed: one file shared with the client. Writes a seed only when none exists, so a lone build
        reuses the current one; only build_release.ps1 rolls a new seed. Debug never reads it. -->

@@ -1,11 +1,7 @@
-﻿// tile.h: interface for the CTile class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include "entity_motion.h"
-#include "animation_state.h"
+#include "animation/animator.h"
 #include <string>
 #include "appearance.h"
 #include "player_status_data.h"
@@ -124,8 +120,8 @@ public:
 	hb::shared::entity::PlayerAppearance m_appearance;
 	hb::shared::entity::PlayerAppearance m_dead_appearance;
 
-	// Animation state (replaces m_cOwnerAction, m_cOwnerFrame, m_dir, m_dwOwnerTime)
-	animation_state m_animation;
+	// The occupant's animation (HH-0140): action, facing, frame
+	hb::client::animation::animator m_animation;
 
 	// Smooth movement interpolation
 	EntityMotion m_motion;

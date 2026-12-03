@@ -1,0 +1,26 @@
+{
+  "id": "HH-0236",
+  "summary": "Unchecked direction bytes reach m_dir (Magic, GetItem, teleport and gate loaders)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T22:46:13Z",
+  "updated": "2026-11-27T23:05:40Z",
+  "links": {
+    "commits": [
+      "bf23fab7"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0207"
+    ]
+  },
+  "body": "The server stores some direction values without checking 1-8 (E5 editor, 2026-11-27, verified by reading): the Magic and GetItem requests copy the client's direction byte into m_dir (magic_manager.cpp:171, item_manager.cpp:436, as of 2026-11-27); teleport destinations (map_loaders.cpp:146) and Heldenian gate doors (map_loaders.cpp:652) come from the database unchecked. Move, attack and stop requests are checked. Since HH-0207 E5 an out-of-range dir makes the entity entry be dropped and logged (throttled), so the viewer misses that update.\n\n**Done when:** the direction is validated where the request is parsed (game.cpp ~1191) and in the two loaders, reviewed, both sides build.\n\nSource: HH-0207 E5 fix round, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** bf23fab7. Magic requests: the move handler's (dir <= 0 || dir > 8) check, before any side effect, same reject path. GetItem was already checked (item_manager.cpp:436) - the ticket's claim was stale. Teleport and gate-door loaders: warn at load and default to south (a skip would silently disable a portal); all 843 teleport seed rows are already 1-8 (measured). Sonnet review PASS (every client- and DB-fed m_dir write is now range-checked). Server build 0 errors. Not exercised live (no bad values exist to send).\n\n**Done, 2026-11-27 (pm):** closed on the review; the bad-value paths have no live input to exercise.\n"
+}

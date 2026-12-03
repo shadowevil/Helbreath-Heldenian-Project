@@ -11,17 +11,21 @@
 #include "game_cmd_come.h"
 #include "game_cmd_invis.h"
 #include "game_cmd_save_all.h"
+#include "game_cmd_event.h"
+#include "cmd_traffic.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "client.h"
 #include "admin_level.h"
-#include "game_config_sqlite_store.h"
+#include "operator_store.h"
 #include <cstring>
 #include <cstdio>
 #include "log.h"
+#include "server_log_channels.h"
 #include "string_compat.h"
 #include "time_utils.h"
+#include "server_command.h"
 
-using namespace hb::shared::net;
 GameChatCommandManager& GameChatCommandManager::get()
 {
 	static GameChatCommandManager instance;
@@ -68,20 +72,22 @@ bool GameChatCommandManager::process_command(int client_h, const char* message, 
 				while (*args == ' ' || *args == '\t')
 					args++;
 
-				// Permission check: DB is sole authority, default to Administrator if not configured
-				int required_level = m_game->get_command_required_level(cmd->get_name());
+				int required_level = hb::server::admin::get_command_required_level(*m_game, cmd->get_name());
 
-				// Level 0 = no restriction (player commands like /to, /block)
+				// While the server disconnects everybody nobody moves or heals by a command opened to players (d-119)
+				if (m_game->m_on_exit_process && required_level < hb::shared::admin::GameMaster
+					&& cmd->get_default_level() >= hb::shared::admin::GameMaster)
+					return false;
+
 				if (required_level > 0)
 				{
 					int player_level = m_game->m_client_list[client_h]->m_admin_level;
 					if (player_level < required_level)
 						return false;
 
-					// Admin commands require GM mode to be active (except /gm itself)
 					if (cmd->requires_gm_mode() && !m_game->m_client_list[client_h]->m_is_gm_mode)
 					{
-						m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You must enable GM mode first (/gm on).");
+						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.gm.mode_required");
 						return true;
 					}
 				}
@@ -100,19 +106,8 @@ void GameChatCommandManager::log_command(int client_h, const char* command)
 	if (m_game == nullptr || m_game->m_client_list[client_h] == nullptr)
 		return;
 
-	FILE* file = fopen("gamelogs/commands.log", "a");
-	if (file == nullptr)
-		return;
-
-	hb::time::local_time st{};
-	st = hb::time::local_time::now();
-
-	fprintf(file, "[%02d:%02d:%02d] %s: %s\n",
-		st.hour, st.minute, st.second,
-		m_game->m_client_list[client_h]->m_char_name,
-		command);
-
-	fclose(file);
+	// the commands audit channel, logistics.db audit_events (HH-0148)
+	hb::logger::log<hb::log_channel::commands>("{}: {}", m_game->m_client_list[client_h]->m_char_name, command);
 }
 
 void GameChatCommandManager::register_built_in_commands()
@@ -129,6 +124,11 @@ void GameChatCommandManager::register_built_in_commands()
 	register_command(std::make_unique<GameCmdCome>());
 	register_command(std::make_unique<GameCmdInvis>());
 	register_command(std::make_unique<GameCmdSaveAll>());
+	register_command(std::make_unique<GameCmdEvent>());
+#ifdef DEF_CLAUDE_TESTING
+	// Debug only: the "traffic" permission row this seeds stays in the player DB but is inert in Release (no command there).
+	register_command(std::make_unique<GameCmdTraffic>());
+#endif
 }
 
 void GameChatCommandManager::seed_command_permissions()
@@ -153,12 +153,6 @@ void GameChatCommandManager::seed_command_permissions()
 
 	if (changed)
 	{
-		sqlite3* configDb = nullptr;
-		std::string dbPath;
-		if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-		{
-			SaveCommandPermissions(configDb, m_game);
-			CloseGameConfigDatabase(configDb);
-		}
+		save_command_permissions(hb::server::db::open_player_database(), m_game);
 	}
 }

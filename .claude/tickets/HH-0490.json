@@ -1,0 +1,33 @@
+{
+  "id": "HH-0490",
+  "summary": "Heldenian start points: 10000 + CHR x 100 under the one 30000 cap",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:31:29Z",
+  "updated": "2026-12-01T01:57:33Z",
+  "links": {
+    "commits": [
+      "0d79d97f"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ],
+    "relates_to": [
+      "HH-0477"
+    ],
+    "blocked_by": [
+      "HH-0547",
+      "HH-0548"
+    ]
+  },
+  "body": "Ruled 2026-11-30 (d-102). war_manager.cpp:1228 gives CHR x 300 clamped to 12000; 3.82 gives 10000 + CHR x 100 (g382.cpp:1975, 22071, 64226). The one cap is gameplay.max_summon_points (30000); the 12000 constant and any text that repeats it go.\n\n**Done when:** every place that grants or clamps these points uses the formula and the one cap, texts agree, built on both platforms, reviewed, seen live in a Heldenian.\n\n**Edited 2026-11-30 (guard 06e1e393).** `hb::server::war::heldenian_start_points` (war_manager) is the one formula and the one cap; the Heldenian start and the login grant (init_data.cpp) use it. The start also stamps the client's Heldenian GUID, as 3.82 does: without it the next map change granted the points again. 2.20 has no Heldenian. 3.82's own cap constant (DEF_MAXHELDENIANSUMMONPOINT) is in a header not in scratch, so its value is unverified; d-102's 30000 stands.\n\n**Still open here:**\n- `teleport_handler.cpp` (held by another editor, checkpoint 0665e5b5) still has CHR x 300 at 485-486: replace both lines with `const int summon_points = hb::server::war::heldenian_start_points(game, game.m_client_list[client_h]->m_charisma);` and drop the `short summon_points;` declaration. This edit was compiled in the snapshot.\n- `client/dialog_box_command_hall_menu.cpp:92` prints \"Maximum summon points : 12000.\" The cap is a server setting the client does not know: either drop the line or print 30000.\n- Crusade gains clamp to construction-point caps (`MaxConstructionPoint` constant in entity_manager.cpp, the setting elsewhere); those are not start points and were left.\n\n**Review, 2026-11-30:** HH-0441 PASS. HH-0490: formula, cap and map change correct, but a relog grants the points again because m_heldenian_guid is not saved (as in 3.82). It needs a heldenian_guid column (goes with the sql_release step of d-100, the user decides the bump) and a GUID unique across restarts. Open until that and the two other places are in. Also: nothing calls global_start_heldenian_mode, so neither can be seen live until a start command or schedule exists (pm).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. First half; HH-0547 and HH-0548 remain. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n"
+}

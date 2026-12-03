@@ -1,44 +1,23 @@
 #pragma once
 
-/****************************************************************
-*		 This client was writen by Diuuude & Snoopy81.			*
-*					Based on Cleroth work.						*
-*																*
-*			V3.51 compatibility by Cleroth						*
-*			V3.51 dialogs by Diuuude							*
-*			Effects, mobs, Apocalypse, Heldenian				*
-*			& finalizing by Snoopy81							*
-*			V3.82 Crafting & Angels by Snoopy81					*
-*****************************************************************/
-
-/****************************************************************
-*	Find here all compilation options							*
-*	I removed useless ones and tryed to add some explanations	*
-*	( Snoopy81 06/2005 )										*
-*****************************************************************/
-
-/*** Put here global data for your server ***/
 #include "version.h"
+#include <string_view>
 
-constexpr const char* NAME_WORLDNAME1 = "WS1";
+constexpr std::string_view NAME_WORLDNAME1 = "WS1";
 
 #ifndef _DEBUG
-	#define DEF_TEST_SERVER // Comment this out to use local IP instead of public test server
+	// #define DEF_TEST_SERVER // Uncomment to point Release builds at the public test server instead of the local one
 #endif
 
 #ifdef DEF_TEST_SERVER
-constexpr const char* DEF_SERVER_IP = "199.187.160.239";
+constexpr std::string_view DEF_SERVER_IP = "199.187.160.239";
 #else
-constexpr const char* DEF_SERVER_IP = "127.0.0.1";
+constexpr std::string_view DEF_SERVER_IP = "127.0.0.1";
 #endif
 constexpr const int DEF_SERVER_PORT = 2500;
 constexpr const int DEF_GSERVER_PORT = 9907;
 
-// Resolution-dependent values are now provided by hb::shared::render::ResolutionConfig singleton
-// Include resolution_config.h and use hb::shared::render::ResolutionConfig::get().MethodName()
-//
-// For backward compatibility, these inline functions provide the same interface
-// as the old macros but now return dynamic values based on settings.json
+// Resolution-dependent values come from ResolutionConfig; these wrappers keep the old macro names.
 
 // Define guard to prevent render_constants.h from redefining these functions
 #define GLOBALDEF_H_RESOLUTION_FUNCTIONS
@@ -66,7 +45,6 @@ inline int LEVELUP_TEXT_X()     { return hb::shared::render::ResolutionConfig::g
 inline int LEVELUP_TEXT_Y()     { return hb::shared::render::ResolutionConfig::get().level_up_text_y(); }
 
 
-/*** Some more compilation options ***/
 #define DEF_COMMA_GOLD			// Allows to show comma nbe as original HB (ie: 1,200,000)
 
 #define DEF_WINDOWED_MODE		// Shows HB in a windowed mode (for debug purpose only, sprite will bug....)

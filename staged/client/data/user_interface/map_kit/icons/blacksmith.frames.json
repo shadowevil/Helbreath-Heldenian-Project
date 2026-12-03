@@ -1,0 +1,8 @@
+{
+	"format": 1,
+	"fields": ["x", "y", "w", "h", "pivot_x", "pivot_y"],
+	"logical_size": [74, 68],
+	"frames": [
+		[0, 0, 106, 97, 0, 0]
+	]
+}

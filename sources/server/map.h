@@ -1,17 +1,18 @@
-// map.h: interface for the CMap class.
-
 #pragma once
 
 
 #include "common_types.h"
 #include "net_constants.h"
 #include "occupy_flag.h"
+#include <string_view>
 #include "tile.h"
 #include "strategic_point.h"
 #include "game_geometry.h"
 
 
 #include "owner_class.h"
+
+class CGame;
 
 namespace hb::server::map
 {
@@ -60,11 +61,12 @@ class CMap
 {
 public:
 	
-	bool check_fly_space_available(short sX, char sY, direction dir, short owner);
 	bool get_is_farm(short tX, short tY);
 	void restore_strike_points();
 	bool remove_crusade_structure_info(short sX, short sY);
 	bool add_crusade_structure_info(char type, short sX, short sY, char side);
+	/// <summary>Returns the tile attribute bits selected by bit_mask, or -1 within 20 tiles of the map edge.</summary>
+	/// <tags>tile, attribute, map edge</tags>
 	int get_attribute(int dX, int dY, int bit_mask);
 	void setup_no_attack_area();
 	void clear_temp_sector_info();
@@ -74,6 +76,8 @@ public:
 	void set_temp_move_allowed_flag(int dX, int dY, bool flag);
 	int analyze(char type, int *pX, int *pY, int * v1, int *v2, int * v3);
 	bool get_is_water(short dX, short dY);
+	/// <summary>Reads the dead owner of a tile; owner and owner_class are 0 for a tile off the map.</summary>
+	/// <tags>tile, dead owner, corpse</tags>
 	void get_dead_owner(short * owner, char * owner_class, short sX, short sY);
 	bool get_is_move_allowed_tile(short dX, short dY);
 	void set_naming_value_empty(int value);
@@ -82,13 +86,15 @@ public:
 	void set_dynamic_object(uint16_t id, short type, short sX, short sY, uint32_t register_time);
 	bool get_is_teleport(short dX, short dY);
 	bool search_teleport_dest(int sX, int sY, char * map_name, int * dx, int * dy, direction * dir);
-	bool init(char * name);
+	bool init(std::string_view name);
 	bool is_valid_loc(short sX, short sY);
 	CItem* get_item(short sX, short sY, CItem** remain = nullptr);
 	bool set_item(short sX, short sY, CItem * item);
 	void clear_dead_owner(short sX, short sY);
 	void clear_owner(int debug_code, short owner_h, char owner_type, short sX, short sY);
 	bool get_moveable(short dX, short dY, short * d_otype = 0, short * top_item = 0);
+	/// <summary>Reads the live owner of a tile; owner and owner_class are 0 for an empty tile, a tile off the map, or a client handle past MaxClients.</summary>
+	/// <tags>tile, owner</tags>
 	void get_owner(short * owner, char * owner_class, short sX, short sY);
 	void set_owner(short owner, char owner_class, short sX, short sY);
 	void set_dead_owner(short owner, char owner_class, short sX, short sY);
@@ -103,11 +109,9 @@ public:
 	class CGame * m_game;
 	char  m_name[11];
 	char  m_location_name[11];
-	char  m_display_name[31];
 	short m_size_x, m_size_y, m_tile_data_size;
 	class CTeleportLoc * m_teleport_loc[hb::server::map::MaxTeleportLoc];
 	
-	//short m_sInitialPointX, m_sInitialPointY;
 	hb::shared::geometry::GamePoint m_initial_point[hb::server::map::MaxInitialPoint];
 
 	bool  m_naming_value_using_status[1000]; // 0~999
@@ -258,9 +262,38 @@ public:
 private:
 	bool decode_map_data_file_contents();
 public:
-	// Snow BOOLean for certain maps to snow instead of rain
 	bool m_is_snow_enabled;
 	bool m_is_recall_impossible;
 	bool m_is_apocalypse_map;
 	bool m_is_heldenian_map;
 };
+
+namespace hb::server::map
+{
+
+bool get_empty_position(CGame& game, short * pX, short * pY, char map_index);
+
+int get_player_number_on_spot(CGame& game, short dX, short dY, char map_index, char range);
+
+int calc_player_num(CGame& game, char map_index, short dX, short dY, char radius);
+
+int get_map_index(CGame& game, std::string_view map_name);
+
+void get_map_initial_point(CGame& game, int map_index, short * pX, short * pY, char * player_location = 0);
+
+void update_map_sector_info(CGame& game);
+
+void aging_map_sector_info(CGame& game);
+
+int  get_map_location_side(char * map_name);
+
+bool is_enemy_zone(CGame& game, int i);
+
+} // namespace hb::server::map
+
+namespace hb::server::map
+{
+
+bool register_map(CGame& game, std::string_view name);
+
+} // namespace hb::server::map

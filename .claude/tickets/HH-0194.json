@@ -1,0 +1,34 @@
+{
+  "id": "HH-0194",
+  "summary": "Login Poll() runs and restarts the shared asio pool context on the main thread",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    10,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:59:39Z",
+  "updated": "2026-11-27T13:21:46Z",
+  "links": {
+    "commits": [
+      "e13321c3"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0191",
+      "HH-0192"
+    ]
+  },
+  "body": "ASIOSocket::Poll (sources/dependencies/shared/net/asio_socket.cpp:59-60, as of 2026-11-27) calls m_ioContext.poll() and then restart() on the socket's io_context. Login sockets are built on G_pIOPool->get_context() (game.cpp:498, :621), the shared pool context whose threads run() it (io_service_pool.cpp:30). So every login poll can run game sockets' async handlers on the main thread, and restart() is called on a context other threads are running, which is outside asio's contract (a work guard keeps run() alive).\n\nNot reproduced; how many pool threads run, and whether main-thread handler runs have caused faults, is unverified.\n\n**Done when:** login polling no longer runs or restarts the shared pool context (for example, a non-blocking read path that does not touch the io_context, or a dedicated context for login sockets), and a scratch session (logins plus play) runs clean on Windows and Linux.\n\nSource: HH-0191 Opus review, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (peek returns 0 only after FIN, would_block for a live peer, blocking sockets skipped; errors go through the existing close path; nothing relied on Poll pumping the context; the game client never half-closes a login link). Windows and Linux scratch servers: 50 silent connect/close cycles left nothing stuck; peeks consumed nothing; real login and play fine. Commit e13321c3.\n",
+  "comments": [
+    {
+      "author": "shared",
+      "at": "2026-11-27T13:19:12Z",
+      "body": "**2026-11-27 (shared-editor): fix ready for review, same diff and checkpoint as HH-0192 (fe5849f1), not committed.**\n\nFix: `Poll()` no longer calls `m_ioContext.poll()` / `restart()` (were `asio_socket.cpp:59-60`). Why nothing needed them (code, measured): the pool keeps a work guard and runs the context on 4 threads (`io_service_pool.cpp:13`, `:30`; `wmain.cpp:257` `IOServicePool(4)`), so async completions never depended on `Poll()`. The only `connect()` user is `_lsock` (`game.cpp:1085-1086`), which is never polled; its connect handler already runs on the pool threads. Login sockets have no async operations. Nothing outside `sources/` uses `ASIOSocket` (grep; only tickets, a doc and old refactor-script output).\n\nTests: the HH-0192 runs cover it: Windows and Linux scratch sessions (logins, login cycles during play, world, walk, disconnect save) ran clean; Windows and GCC builds of server and client pass.\n\nLatent, not changed: the connect-completion branch in `Poll()` reads plain bools (`m_connectResultReady`, `m_connectPending`) and `m_connectError` that the connect handler writes on a pool thread (`asio_socket.cpp:199-202`); a data race if anyone ever polls a connecting socket (none does today). `asio_socket.h:186` still says polling \"still works for client\"; the client does not use it."
+    }
+  ]
+}

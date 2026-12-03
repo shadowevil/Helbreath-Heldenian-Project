@@ -1,10 +1,13 @@
 // panel_kit.cpp: Dialog panels and text buttons composed at runtime from the staged panel kit
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "panel_kit.h"
+#include "asset_library.h"
+#include "button_frames.h"
+#include "game.h"
+#include "kit_art.h"
+#include "kit_atlas.h"
+#include "localization.h"
 #include "renderer.h"
-#include "texture.h"
 #include "text_renderer.h"
 #include "text_lib.h"
 #include "button.h"
@@ -14,9 +17,12 @@
 #include "log.h"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cmath>
+#include <compare>
+#include <cstddef>
 #include <cstdlib>
-#include <fstream>
 #include <functional>
 #include <map>
 #include <optional>
@@ -31,96 +37,101 @@ using hb::shared::render::Color;
 
 namespace hb::client
 {
-	namespace
+	/// <summary>Floor division matching Python's // for negative numerators too.</summary>
+	/// <remarks>The kit's reference composer, compose.py, uses these semantics.</remarks>
+	static int floor_div(int a, int b)
 	{
-		// Python's // and ceil division, for negative numerators too
-		int floor_div(int a, int b)
-		{
-			int q = a / b;
-			if ((a % b != 0) && ((a < 0) != (b < 0)))
-				q--;
-			return q;
-		}
+		int q = a / b;
+		if ((a % b != 0) && ((a < 0) != (b < 0)))
+			q--;
+		return q;
+	}
 
-		int ceil_div(int a, int b)
+	/// <summary>Reads an [r, g, b] colour, each channel 0..255; a value outside the range is a bad kit and throws rather than wrapping.</summary>
+	static Color color_of(const json& value)
+	{
+		uint8_t c[3] = {};
+		for (std::size_t i = 0; i < 3; i++)
 		{
-			return -floor_div(-a, b);
+			const int v = value.at(i).get<int>();
+			if (v < 0 || v > 255)
+				throw std::runtime_error("colour channel out of range: " + std::to_string(v));
+			c[i] = static_cast<uint8_t>(v);
 		}
+		return Color(c[0], c[1], c[2]);
+	}
 
-		int positive_mod(int a, int b)
-		{
-			return ((a % b) + b) % b;
-		}
+	static Color scaled(const Color& c, float k)
+	{
+		return Color(static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k));
+	}
 
-		// [r, g, b], each 0..255 (a value outside it is a bad kit, not a colour to wrap)
-		Color color_of(const json& value)
-		{
-			uint8_t c[3] = {};
-			for (std::size_t i = 0; i < 3; i++)
-			{
-				const int v = value.at(i).get<int>();
-				if (v < 0 || v > 255)
-					throw std::runtime_error("colour channel out of range: " + std::to_string(v));
-				c[i] = static_cast<uint8_t>(v);
-			}
-			return Color(c[0], c[1], c[2]);
-		}
+	/// <summary>Reads a recipe's "weight"; one the client does not know is a bad kit and throws.</summary>
+	static hb::shared::text::font_weight::type weight_of(std::string_view name)
+	{
+		namespace font_weight = hb::shared::text::font_weight;
+		if (name == "regular")
+			return font_weight::regular;
+		if (name == "semi_bold")
+			return font_weight::semi_bold;
+		if (name == "bold")
+			return font_weight::bold;
+		throw std::runtime_error("unknown text weight: " + std::string(name));
+	}
 
-		Color scaled(const Color& c, float k)
-		{
-			return Color(static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k));
-		}
+	constexpr kit_point dialog_sizes[] = {{297, 376}, {364, 162}, {331, 303}};
 
-		// fn(word) for each space-separated word, as views into text (no allocation)
-		template <typename F>
-		void for_each_word(std::string_view text, F&& fn)
-		{
-			std::size_t i = 0;
-			while (i < text.size())
-			{
-				while (i < text.size() && text[i] == ' ')
-					i++;
-				std::size_t j = i;
-				while (j < text.size() && text[j] != ' ')
-					j++;
-				if (j > i)
-					fn(text.substr(i, j - i));
-				i = j;
-			}
-		}
-
-		constexpr kit_point dialog_sizes[] = {{270, 376}, {364, 162}, {331, 303}};
-
-		// A button's rect at position: the style's size, or from the text where the style leaves it 0
-		kit_rect button_rect(const panel_kit& kit, const button_style& s, std::string_view text, kit_point position)
-		{
-			const int w = s.w > 0 ? s.w : kit.text_width(s.recipe, text) + 2 * s.auto_pad;
-			return {position.x, position.y, w, s.h > 0 ? s.h : 20};
-		}
+	/// <summary>Returns a button's rect at position: the style's size, or from the text where the style leaves it 0.</summary>
+	static kit_rect button_rect(const panel_kit& kit, const button_style& s, std::string_view text, kit_point position)
+	{
+		const int w = s.w > 0 ? s.w : kit.text_width(s.recipe, text) + 2 * s.auto_pad;
+		return {position.x, position.y, w, s.h > 0 ? s.h : 20};
 	}
 
 	struct panel_kit::kit_data
 	{
 		struct piece
 		{
-			float x = 0.0f, y = 0.0f;
-			int w = 0, h = 0;
+			kit_art::source art;   // atlas pixels
+			int w = 0, h = 0;      // game pixels
+			bool flat = false;     // one colour: drawn as a fill
+
+			/// <summary>Art larger than its game pixels (the small buttons, the rings, the skill arrows).</summary>
+			bool is_hd() const { return art.width > w; }
 		};
 
 		struct text_draw
 		{
 			int dx = 0, dy = 0;
 			Color color;
-			float fill_scale = -1.0f;   // >= 0: the caller's fill times this
+			bool is_fill = false;       // the caller's fill, not color
 			float alpha = 1.0f;
 			bool additive = false;
-			bool bold = false;
 		};
 
-		// Ink box [left, right) x [top, bottom) of a run relative to its origin
+		/// <summary>Ink box [left, right) x [top, bottom) of a run relative to its origin.</summary>
 		struct ink_rect
 		{
 			int left = 0, top = 0, right = 0, bottom = 0;
+		};
+
+		/// <summary>The room a text must fit: in UI units, which decide its weight and size, and in window pixels.</summary>
+		struct fit_room
+		{
+			int units = 0;   // 0: any width, the recipe's own run
+			int pixels = 0;
+			auto operator<=>(const fit_room&) const = default;
+		};
+
+		/// <summary>A text as it is drawn: whole, or shortened to its room, with the run that makes it fit and its ink (UI units).</summary>
+		struct fitted_text
+		{
+			std::string text;
+			hb::shared::text::text_run run;
+			float left = 0.0f;
+			float right = 0.0f;
+			float solid_left = 0.0f;   // its solid sides, for a column's edge
+			float solid_right = 0.0f;
 		};
 
 		struct text_recipe
@@ -131,14 +142,28 @@ namespace hb::client
 			int face = -1;
 			int px = 0;
 			float tracking = 0.0f;
-			float bold_dx = 0.0f;
-			bool bold = false;          // any draw bold: inks include bold_dx
-			bool per_word = false;
-			int word_gap = 0;
-			int cap_mid = 0;            // centre of the cap height ("H") below the run origin
+			hb::shared::text::font_weight::type weight = hb::shared::text::font_weight::regular;
+			int cap_mid = 0;            // the row of the cap height's ("H") centre below the run origin
+			float cap_middle = 0.0f;    // that centre itself, at 1:1
 			Color fill{255, 255, 255};
 			Color fill_hover{255, 255, 255};
 			std::vector<text_draw> draws;
+
+			bool strong = false;          // "antialias": "strong"
+			bool smooth = false;          // "antialias": "smooth"
+			bool pixel_offsets = false;   // "offsets": "screen_px"
+
+			hb::shared::text::text_run run() const
+			{
+				hb::shared::text::text_run r{face, px, tracking, weight};
+				r.strong = strong;
+				r.smooth = smooth;
+				r.pixel_offsets = pixel_offsets;
+				return r;
+			}
+
+			// Button labels, and the texts of a weight, as they are drawn at the scale in force: by text, then room
+			mutable std::map<std::string, std::map<fit_room, fitted_text>, std::less<>> fits;
 		};
 
 		struct border_style
@@ -164,8 +189,13 @@ namespace hb::client
 			Color emboss_color;
 		};
 
-		std::unique_ptr<hb::shared::render::ITexture> sheet;          // nearest: every piece
-		std::unique_ptr<hb::shared::render::ITexture> sheet_smooth;   // smooth: scaled flourishes
+		// The sheet: nearest on whole window pixels at every scale (d-105). Mutable: drawing fills its bakes
+		mutable kit_art art;
+		// The scale and the units to a window pixel the recipes' fits are for
+		mutable float fit_scale = 0.0f;
+		mutable float fit_unit = 0.0f;
+		mutable bool fit_settled = true;   // false while the scale is changing
+		mutable std::chrono::steady_clock::time_point fit_changed;
 		std::map<std::string, piece, std::less<>> pieces;
 		std::map<std::string, std::string, std::less<>> backgrounds;
 		std::map<std::string, border_style, std::less<>> borders;
@@ -237,18 +267,26 @@ namespace hb::client
 		hb::shared::render::IRenderer* renderer = nullptr;      // not owned
 		hb::shared::text::ITextRenderer* text = nullptr;        // not owned
 
-		// Part of a piece (sx, sy, sw, sh in piece pixels) into a destination rect
-		void region(const piece& p, int sx, int sy, int sw, int sh, int x, int y, int w, int h, float alpha) const
+		static art_rect rect_of(int x, int y, int w, int h)
 		{
-			renderer->draw_texture_region(sheet.get(), p.x + static_cast<float>(sx), p.y + static_cast<float>(sy),
-				static_cast<float>(sw), static_cast<float>(sh),
-				static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h), alpha);
+			return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h)};
 		}
 
-		void draw(const piece* p, int x, int y, float alpha) const
+		/// <summary>Draws part of a piece (sx, sy, sw, sh in its art pixels) into a destination rect.</summary>
+		void region(const piece& p, int sx, int sy, int sw, int sh, int x, int y, int w, int h, float alpha) const
 		{
-			if (p)
-				region(*p, 0, 0, p->w, p->h, x, y, p->w, p->h, alpha);
+			art.draw({p.art.x + sx, p.art.y + sy, sw, sh}, rect_of(x, y, w, h), {alpha, {}});
+		}
+
+		/// <summary>Draws a whole piece at its game size; an HD one always the same number of pixels, so a state never jumps.</summary>
+		void draw(const piece* p, int x, int y, float alpha, const hb::shared::render::draw_tint& tint = {}) const
+		{
+			if (!p)
+				return;
+			if (p->is_hd())
+				art.draw_sized(p->art, rect_of(x, y, p->w, p->h), {alpha, tint});
+			else
+				art.draw(p->art, rect_of(x, y, p->w, p->h), {alpha, tint});
 		}
 
 		void draw(std::string_view name, int x, int y, float alpha) const
@@ -260,10 +298,18 @@ namespace hb::client
 		{
 			const piece* p = find(name);
 			if (p && w > 0 && h > 0)
-				region(*p, 0, 0, p->w, p->h, x, y, w, h, alpha);
+				stretch(*p, x, y, w, h, {alpha, {}});
 		}
 
-		// Repeat the piece over the rect, the tile grid starting at the origin, clipped to the rect
+		void stretch(const piece& p, int x, int y, int w, int h, const art_look& look) const
+		{
+			if (p.flat)
+				art.fill(p.art, rect_of(x, y, w, h), look);
+			else
+				art.draw(p.art, rect_of(x, y, w, h), look);
+		}
+
+		/// <summary>Repeats the piece over the rect, the tile grid starting at the origin, clipped to the rect.</summary>
 		void tile(std::string_view name, int x, int y, int w, int h, int origin_x, int origin_y, float alpha) const
 		{
 			tile(find(name), x, y, w, h, origin_x, origin_y, alpha);
@@ -273,19 +319,7 @@ namespace hb::client
 		{
 			if (!p || w <= 0 || h <= 0 || p->w <= 0 || p->h <= 0)
 				return;
-			const int ox = positive_mod(x - origin_x, p->w);
-			const int oy = positive_mod(y - origin_y, p->h);
-			for (int ty = y - oy; ty < y + h; ty += p->h)
-			{
-				const int y0 = (std::max)(ty, y);
-				const int y1 = (std::min)(ty + p->h, y + h);
-				for (int tx = x - ox; tx < x + w; tx += p->w)
-				{
-					const int x0 = (std::max)(tx, x);
-					const int x1 = (std::min)(tx + p->w, x + w);
-					region(*p, x0 - tx, y0 - ty, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0, alpha);
-				}
-			}
+			art.tile(p->art, p->w, p->h, rect_of(x, y, w, h), static_cast<float>(origin_x), static_cast<float>(origin_y), {alpha, {}});
 		}
 
 		void nine_slice(std::string_view name, int x, int y, int w, int h, int m, float alpha) const
@@ -312,8 +346,8 @@ namespace hb::client
 			return it == backgrounds.end() ? std::string_view() : std::string_view(it->second);
 		}
 
-		// The field tiles from origin: the panel's (1, 1) to line up with its cloth (kit_dialog passes it),
-		// else the inset's own (x + 1, y + 1)
+		/// <summary>Draws an inset: the field tiled from origin, an optional darkening, then the bevel.</summary>
+		/// <remarks>The origin is the panel's (1, 1) so the field lines up with its cloth (kit_dialog passes it), else the inset's own (x + 1, y + 1).</remarks>
 		void inset(const kit_rect& r, std::string_view field, float darken, float alpha, std::optional<kit_point> origin = {}) const
 		{
 			const kit_point o = origin.value_or(kit_point{r.x + 1, r.y + 1});
@@ -324,7 +358,7 @@ namespace hb::client
 			nine_slice(inset_bevel, r.x, r.y, r.w, r.h, inset_margin, alpha);
 		}
 
-		// Flourish size at a scale (the mask resized and rounded, as the reference does)
+		/// <summary>Returns a flourish's size at a scale (the mask resized and rounded, as the reference composer does).</summary>
 		kit_point flourish_size(std::string_view name, float scale) const
 		{
 			auto it = flourishes.find(name);
@@ -335,6 +369,7 @@ namespace hb::client
 			return {static_cast<int>(std::lround(p->w * sc)), static_cast<int>(std::lround(p->h * sc))};
 		}
 
+		/// <summary>Draws a flourish in the JSON's look (tint, blend, opacity, emboss) unless the caller's style overrides it; an override has no emboss.</summary>
 		void flourish(std::string_view name, int cx, int cy, bool mirror, float scale, float alpha,
 			const flourish_style* style) const
 		{
@@ -345,17 +380,13 @@ namespace hb::client
 			const bool additive = style ? style->additive : spec.additive;
 			const piece* p = spec.mask;
 			const kit_point size = flourish_size(name, scale);
-			const float sx = mirror ? p->x + static_cast<float>(p->w) : p->x;
-			const float sw = mirror ? -static_cast<float>(p->w) : static_cast<float>(p->w);
 			const int x = cx - size.x / 2;
 			const int y = cy - size.y / 2;
 			auto put = [&](int dx, int dy, const Color& tint, bool additive, float opacity)
 			{
-				renderer->draw_texture_region(sheet_smooth.get(), sx, p->y, sw, static_cast<float>(p->h),
-					static_cast<float>(x + dx), static_cast<float>(y + dy), static_cast<float>(size.x), static_cast<float>(size.y),
-					opacity * alpha, {tint, additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha});
+				art.draw(p->art, rect_of(x + dx, y + dy, size.x, size.y),
+					{opacity * alpha, {tint, additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha}}, mirror);
 			};
-			// The JSON's look unless the caller overrides it (tint, blend and opacity; an override has no emboss)
 			if (!style && spec.emboss && !additive)
 				put(1, 1, spec.emboss_color, false, 1.0f);
 			if (style)
@@ -368,42 +399,35 @@ namespace hb::client
 
 		using ink_entry = std::pair<const std::string, ink_rect>;
 
-		// The run's ink box in recipe r, faux bold included when the recipe is bold, measured once per text;
-		// the entry's key is the text, kept alive for draw_run
+		/// <summary>Returns the run's ink box in recipe r (its weight included) at 1:1, measured once per text.</summary>
+		/// <remarks>The entry's key is the text, kept alive for draw_run.</remarks>
 		const ink_entry& ink(const text_recipe& r, std::string_view s) const
 		{
 			auto it = r.inks.find(s);
 			if (it != r.inks.end())
 				return *it;
 			std::string key(s);
-			const hb::shared::text::ink_box box = text->measure_run(key.c_str(), {r.face, r.px, r.tracking});
-			const float bold = r.bold ? r.bold_dx : 0.0f;
+			const hb::shared::text::ink_box box = text->measure_run(key, r.run());
 			const ink_rect rect{static_cast<int>(std::floor(box.left)), static_cast<int>(std::floor(box.top)),
-				static_cast<int>(std::ceil(box.right + bold)), static_cast<int>(std::ceil(box.bottom))};
+				static_cast<int>(std::ceil(box.right)), static_cast<int>(std::ceil(box.bottom))};
 			return *r.inks.emplace(std::move(key), rect).first;
 		}
 
-		// recolor: every draw in fill, its own colour or "fill x k" ignored (panel_kit::text_recolored)
-		void passes(const text_recipe& r, const std::string& s, int ox, int oy, const Color& fill, float alpha,
-			bool recolor = false) const
+		/// <summary>Draws each of a recipe's text draws, at dx, dy plus shift as an offset from the origin.</summary>
+		/// <remarks>recolor draws every pass in fill, ignoring its own colour (panel_kit::text_recolored).
+		/// shift (a caller's copy, such as a drop shadow) goes to draw_run as an offset, so it stays whole output
+		/// pixels from the text at any UI scale (HH-0162).</remarks>
+		/// <tags>text recipe, drop shadow, ui scale</tags>
+		void passes(const text_recipe& r, const hb::shared::text::text_run& run, const std::string& s, float ox, float oy,
+			const Color& fill, float alpha, bool recolor, kit_point shift) const
 		{
-			const hb::shared::text::text_run run{r.face, r.px, r.tracking};
 			for (const text_draw& d : r.draws)
 			{
-				Color c = recolor ? fill : (d.fill_scale >= 0.0f ? scaled(fill, d.fill_scale) : d.color);
-				float a = std::clamp(d.alpha * alpha, 0.0f, 1.0f);
-				// text_fx emboldens one mask (the union of both copies) and draws it once at a; two copies
-				// at a would stack to 1 - (1 - a)^2 where they overlap (2a when additive). Each copy at
-				// 1 - sqrt(1 - a) (a / 2) stacks back to a there, which is nearly all of the glyph.
-				if (d.bold)
-					a = d.additive ? a * 0.5f : 1.0f - std::sqrt(1.0f - a);
+				Color c = recolor || d.is_fill ? fill : d.color;
+				const float a = std::clamp(d.alpha * alpha, 0.0f, 1.0f);
 				c.a = static_cast<uint8_t>(a * 255.0f);
 				const auto blend = d.additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha;
-				const float x = static_cast<float>(ox + d.dx);
-				const float y = static_cast<float>(oy + d.dy);
-				text->draw_run(x, y, s.c_str(), run, c, blend);
-				if (d.bold)
-					text->draw_run(x + r.bold_dx, y, s.c_str(), run, c, blend);
+				text->draw_run(ox, oy, d.dx + shift.x, d.dy + shift.y, s, run, c, blend);
 			}
 		}
 
@@ -411,55 +435,193 @@ namespace hb::client
 		{
 			if (!text)
 				return 0;
-			if (!r.per_word)
-			{
-				const ink_rect& i = ink(r, s).second;
-				return i.right - i.left;
-			}
-			int total = 0;
-			int words = 0;
-			for_each_word(s, [&](std::string_view w)
-			{
-				const ink_rect& i = ink(r, w).second;
-				total += i.right - i.left;
-				words++;
-			});
-			return total + r.word_gap * (words > 0 ? words - 1 : 0);
+			const ink_rect& i = ink(r, s).second;
+			return i.right - i.left;
 		}
 
-		// The run origin's y for ink box i: the cap height ("H") centred on y, or the ink box itself for middle
+		/// <summary>Returns the run origin's y for ink box i: the cap height ("H") centred on y, or the ink box itself for the middle anchor.</summary>
 		static int origin_y(const text_recipe& r, const ink_rect& i, int y, text_anchor::type anchor)
 		{
-			if (anchor != text_anchor::middle || r.per_word)
+			if (anchor != text_anchor::middle)
 				return y - r.cap_mid;
 			return y - floor_div(i.top + i.bottom, 2);
 		}
 
+		/// <summary>Returns the run origin's y, on a window pixel, that draws the capitals' centre at middle (UI units) at the size drawn.</summary>
+		/// <tags>cap height, vertical centring, ui scale</tags>
+		/// <remarks>The half pixel an odd difference leaves goes above the capitals, as the 1:1 placement has it.</remarks>
+		float drawn_origin_y(const hb::shared::text::text_run& run, float middle) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			const float top = (middle - text->drawn_cap_middle(run) - grid.y) / grid.unit_y;
+			constexpr float tie = 1.0f / 64.0f;   // a half is never just under by rounding
+			return grid.y + std::floor(top + 0.5f + tie) * grid.unit_y;
+		}
+
+		// A label that fits at no size this share of its own or larger is cut, marked with "..."
+		static constexpr float smallest_label = 0.7f;
+		// Smooth glyphs are made once the scale has held this long
+		static constexpr std::chrono::milliseconds settle_time{150};
+
+		/// <summary>Returns the run a button label is drawn with at every scale: the recipe's weight (a bold one then semi-bold), then
+		/// a size smaller, down to smallest_label; the first that fits room (UI units) at 1:1, or the last.</summary>
+		hb::shared::text::text_run decide(const text_recipe& r, const std::string& s, int room) const
+		{
+			namespace font_weight = hb::shared::text::font_weight;
+			hb::shared::text::text_run run = r.run();
+			run.match_caps = true;
+			std::vector<font_weight::type> weights{r.weight};
+			if (r.weight == font_weight::bold)
+				weights.push_back(font_weight::semi_bold);
+			const int smallest = static_cast<int>(std::ceil(static_cast<float>(r.px) * smallest_label));
+			for (; run.pixel_size >= smallest; run.pixel_size--)
+			{
+				for (const font_weight::type weight : weights)
+				{
+					run.weight = weight;
+					const hb::shared::text::ink_box box = text->measure_run(s, run);
+					if (box.right - box.left <= static_cast<float>(room))
+						return run;
+				}
+			}
+			run.pixel_size = smallest;
+			return run;
+		}
+
+		/// <summary>Returns the text as it fits its room, decided once per text, room and scale.</summary>
+		/// <tags>text fit, font weight, button label, ui scale</tags>
+		/// <remarks>Its weight and size come from 1:1 (decide), so a label is the same at every scale. The drawn size is a window pixel
+		/// smaller, as often as needed, where hinting makes it wider than the room's pixels there. While the window is resized a smooth
+		/// text is drawn hinted: its glyphs take tens of ms to rasterise at a new scale.</remarks>
+		const fitted_text& fit(const text_recipe& r, std::string_view s, fit_room room) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			constexpr std::size_t max_texts = 1024;
+			const bool changed = grid.scale != fit_scale || grid.unit_x != fit_unit;
+			const bool settles = !changed && !fit_settled && std::chrono::steady_clock::now() - fit_changed >= settle_time;
+			if (changed || settles)
+			{
+				for (const auto& [name, recipe] : recipes)
+					recipe.fits.clear();
+				fit_settled = settles || fit_scale == 0.0f;
+				if (changed)
+					fit_changed = std::chrono::steady_clock::now();
+				fit_scale = grid.scale;
+				fit_unit = grid.unit_x;
+			}
+			auto it = r.fits.find(s);
+			if (it == r.fits.end())
+			{
+				if (r.fits.size() >= max_texts)
+					r.fits.clear();
+				it = r.fits.try_emplace(std::string(s)).first;
+			}
+			const auto [found, is_new] = it->second.try_emplace(room);
+			fitted_text& f = found->second;
+			if (!is_new)
+				return f;
+
+			const auto fits = [&](std::string_view shown, const hb::shared::text::text_run& run)
+			{
+				const hb::shared::text::ink_box box = text->measure_drawn_run(shown, run);
+				const hb::shared::text::ink_box solid = text->measure_solid_run(shown, run);
+				f = {std::string(shown), run, box.left, box.right, solid.left, solid.right};
+				return room.units <= 0 || static_cast<int>(std::lround((box.right - box.left) / grid.unit_x)) <= room.pixels;
+			};
+			hb::shared::text::text_run run = room.units > 0 ? decide(r, it->first, room.units) : r.run();
+			run.smooth = run.smooth && fit_settled;
+			const int size = text->drawn_size(run);
+			const int smallest = static_cast<int>(std::ceil(static_cast<float>(size) * smallest_label));
+			if (fits(s, run))
+				return f;
+			while (size - run.shrink > smallest)
+			{
+				run.shrink++;
+				if (fits(s, run))
+					return f;
+			}
+			// Nothing fits: the last size, cut to the room (d-082)
+			for (std::size_t n = s.size(); n > 0 && !fits(std::string(s.substr(0, n - 1)) + "...", run); n--)
+				;
+			return f;
+		}
+
+		/// <summary>Where a button's label goes, in window pixels, and the room between its caps.</summary>
+		struct label_room
+		{
+			int units = 0;         // the room in UI units
+			kit_art::span across;  // between the caps
+			float centre = 0.0f;   // window pixels; the button's middle
+		};
+
+		/// <summary>The middle, in UI units, of the window pixels a row of the UI is drawn on.</summary>
+		/// <tags>row centre, window pixels</tags>
+		float row_middle(int y, int h) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			const kit_art::span rows = art.pixels_y(static_cast<float>(y), static_cast<float>(h));
+			return grid.y + static_cast<float>(rows.from + rows.to) / 2.0f * grid.unit_y;
+		}
+
+		struct fitted_origin
+		{
+			float x = 0.0f;
+			float y = 0.0f;
+		};
+
+		/// <summary>The run origin, on a window pixel, that places a fitted text by its drawn size.</summary>
+		fitted_origin origin_of(const fitted_text& f, int x, float cap_y, text_anchor::type anchor, const label_room* button = nullptr) const
+		{
+			const hb::shared::render::pixel_grid grid = renderer->ui_pixel_grid();
+			const float left = f.left / grid.unit_x, right = f.right / grid.unit_x;
+			float px = (static_cast<float>(x) - grid.x) / grid.unit_x;
+			if (button)
+				px = button->centre;
+			px -= anchor == text_anchor::lcap ? f.solid_left / grid.unit_x : anchor == text_anchor::rcap ? f.solid_right / grid.unit_x
+				: (left + right) / 2.0f;
+			// A smooth text stands on a fraction of a pixel, every other one on a whole one
+			if (!f.run.smooth)
+				px = std::floor(px + 0.5f);
+			if (button)
+				px = (std::max)((std::min)(px, static_cast<float>(button->across.to) - right), static_cast<float>(button->across.from) - left);
+			return {grid.x + px * grid.unit_x, drawn_origin_y(f.run, cap_y)};
+		}
+
+		/// <summary>The middle of the capitals, in UI units, of text at y by anchor (draw_text without a row).</summary>
+		float cap_centre(const text_recipe& r, const ink_rect& i, int y, text_anchor::type anchor) const
+		{
+			return static_cast<float>(origin_y(r, i, y, anchor)) + r.cap_middle;
+		}
+
+		/// <summary>Draws a button label, a text of a weight or one at a column's edge, placed by its drawn size.</summary>
+		void draw_fitted(const text_recipe& r, const fitted_text& f, int x, float cap_y, text_anchor::type anchor, const Color& fill,
+			float alpha, bool recolor, kit_point shift, const label_room* button = nullptr) const
+		{
+			const fitted_origin at = origin_of(f, x, cap_y, anchor, button);
+			passes(r, f.run, f.text, at.x, at.y, fill, alpha, recolor, shift);
+		}
+
+		/// <summary>Draws text in recipe r at (x, y) by anchor.</summary>
+		/// <remarks>The capitals are centred where the 1:1 text at y has them, or, with row_h, in the middle of the row of that
+		/// height, whose own middle y is (at 1:1 they keep that y).</remarks>
 		void draw_text(const text_recipe& r, std::string_view s, int x, int y, text_anchor::type anchor,
-			const Color& fill, float alpha, bool recolor = false) const
+			const Color& fill, float alpha, bool recolor = false, kit_point shift = {}, int row_h = 0,
+			const label_room* button = nullptr) const
 		{
 			if (!text || s.empty())
 				return;
-
-			if (!r.per_word)
+			const auto& [whole, i] = ink(r, s);
+			const bool in_row = row_h > 0 && renderer->ui_pixel_grid().scale != 1.0f;
+			const float middle = in_row ? row_middle(y - row_h / 2, row_h) : cap_centre(r, i, y, anchor);
+			const bool column = anchor == text_anchor::lcap || anchor == text_anchor::rcap;
+			if (button || column || r.strong || r.weight != hb::shared::text::font_weight::regular)
 			{
-				const auto& [run, i] = ink(r, s);
-				const int ox = anchor == text_anchor::lcap ? x - i.left
-					: anchor == text_anchor::rcap ? x - i.right : x - floor_div(i.left + i.right, 2);
-				passes(r, run, ox, origin_y(r, i, y, anchor), fill, alpha, recolor);
+				const fit_room room = button ? fit_room{(std::max)(button->units, 1), (std::max)(button->across.size(), 1)} : fit_room{};
+				draw_fitted(r, fit(r, s, room), x, middle, anchor, fill, alpha, recolor, shift, button);
 				return;
 			}
-
-			// Per word: ink boxes laid out left to right with word_gap between them, the run anchored
-			const int oy = y - r.cap_mid;
-			const int total = width(r, s);
-			int cx = anchor == text_anchor::lcap ? x : anchor == text_anchor::rcap ? x - total : x - ceil_div(total, 2);
-			for_each_word(s, [&](std::string_view w)
-			{
-				const auto& [word, i] = ink(r, w);
-				passes(r, word, cx - i.left, oy, fill, alpha, recolor);
-				cx += i.right - i.left + r.word_gap;
-			});
+			const int ox = x - floor_div(i.left + i.right, 2);
+			passes(r, r.run(), whole, static_cast<float>(ox), drawn_origin_y(r.run(), middle), fill, alpha, recolor, shift);
 		}
 	};
 
@@ -471,35 +633,54 @@ namespace hb::client
 		m_data.reset();
 	}
 
-	bool panel_kit::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir)
+	bool panel_kit::load(hb::shared::render::IRenderer& renderer)
 	{
 		unload();
-		const std::string dir = sprite_dir + "/panelkit";
-		const std::string json_path = dir + "/panel_kit.json";
-		std::ifstream file(json_path);
-		if (!file.is_open())
-		{
-			hb::logger::warn("panel_kit: {} not found", json_path);
-			return false;
-		}
-
+		constexpr std::string_view config_path = "general/config/panel_kit.json";
 		auto data = std::make_unique<kit_data>();
 		try
 		{
-			const json doc = json::parse(file);
-			std::string sheet_name;
-			for (const auto& [name, f] : doc.at("frames").items())
-			{
-				sheet_name = f.at("image").get<std::string>();
-				data->pieces[name] = {f.at("x").get<float>(), f.at("y").get<float>(), f.at("w").get<int>(), f.at("h").get<int>()};
-			}
-			if (sheet_name.empty())
+			const json doc = json::parse(hb::client::asset_library::get().read_text(config_path));
+			// Every frame names its picture; a frame without a rect is the whole picture, one without a size is drawn at
+			// the picture's logical size
+			hb::client::kit_atlas atlas;
+			const json& frames = doc.at("frames");
+			if (frames.empty())
 				throw std::runtime_error("no frames");
+			for (const auto& [name, f] : frames.items())
+				atlas.add(f.at("image").get<std::string>());
+			atlas.pack();
+			for (const auto& [name, f] : frames.items())
+			{
+				const std::string image = f.at("image").get<std::string>();
+				const hb::shared::geometry::GameRectangle whole = atlas.where(image);
+				const std::optional<hb::client::sheet_info> sheet = hb::client::asset_library::get().sheet(image);
+				kit_data::piece p;
+				p.art = f.contains("x") ? kit_art::source{whole.x + f.at("x").get<int>(), whole.y + f.at("y").get<int>(),
+					f.at("w").get<int>(), f.at("h").get<int>()} : whole;
+				p.w = f.contains("size") ? f.at("size").at(0).get<int>() : (sheet ? sheet->logical_width : 0);
+				p.h = f.contains("size") ? f.at("size").at(1).get<int>() : (sheet ? sheet->logical_height : 0);
+				if (p.w <= 0 || p.h <= 0)
+					throw std::runtime_error("frame " + name + " has an empty size");
+				if ((p.art.width > p.w) != (p.art.height > p.h))
+					throw std::runtime_error("frame " + name + " has art larger than its size on one axis only");
+				if (p.art.x < whole.x || p.art.y < whole.y || p.art.Right() > whole.Right() || p.art.Bottom() > whole.Bottom())
+					throw std::runtime_error("frame " + name + " lies outside its picture " + image);
+				data->pieces[name] = p;
+			}
+
+			data->art.load(renderer, std::move(atlas.pixels()));
+			for (auto& [name, p] : data->pieces)
+			{
+				data->art.check(p.art, name);
+				p.flat = data->art.is_flat(p.art);
+			}
 
 			for (const auto& [name, b] : doc.at("backgrounds").items())
 			{
 				const std::string tile = b.at("tile").get<std::string>();
-				data->need(tile);
+				const kit_data::piece& t = data->need(tile);
+				data->art.bake_ahead(t.art, t.w, t.h);
 				data->backgrounds[name] = tile;
 			}
 
@@ -584,44 +765,43 @@ namespace hb::client
 				if (font.size() < 4 || font.substr(font.size() - 4) != ".ttf" || font.find_first_of("/\\") != std::string::npos)
 					continue;
 				kit_data::text_recipe rec;
-				// "smooth": linear glyph sampling (else nearest); "subpixel": keep a fractional bold_dx
-				rec.face = text->load_face(("fonts/" + font).c_str(), r.value("smooth", true));
+				// "smooth": linear glyph sampling (else nearest)
+				rec.face = text->load_face(("general/fonts/" + font).c_str(), r.value("smooth", true));
 				if (rec.face < 0)
-					throw std::runtime_error("cannot load fonts/" + font);
+					throw std::runtime_error("cannot load general/fonts/" + font);
 				rec.px = r.at("px").get<int>();
 				rec.tracking = r.value("tracking", 0.0f);
-				rec.bold_dx = r.value("bold_dx", 0.0f);
-				if (!r.value("subpixel", true))
-					rec.bold_dx = std::round(rec.bold_dx);
-				rec.per_word = r.value("per_word", false);
-				rec.word_gap = r.value("word_gap", 0);
-				const hb::shared::text::ink_box cap = text->measure_run("H", {rec.face, rec.px, rec.tracking});
+				rec.weight = weight_of(r.value("weight", std::string("regular")));
+				// A look several recipes share: the draws, the edges and the offsets
+				const json& look = r.contains("effect") ? doc.at("text_effects").at(r.at("effect").get<std::string>()) : r;
+				const std::string antialias = look.value("antialias", std::string("normal"));
+				rec.strong = antialias == "strong";
+				rec.smooth = antialias == "smooth";
+				rec.pixel_offsets = look.value("offsets", std::string("ui")) == "screen_px";
+				const hb::shared::text::ink_box cap = text->measure_run("H", rec.run());
 				rec.cap_mid = floor_div(static_cast<int>(std::floor(cap.top)) + static_cast<int>(std::ceil(cap.bottom)), 2);
-				if (r.contains("fill"))
-					rec.fill = color_of(r.at("fill"));
+				rec.cap_middle = (cap.top + cap.bottom) / 2.0f;
+				if (const json& own = r.contains("fill") ? r : look; own.contains("fill"))
+					rec.fill = color_of(own.at("fill"));
 				rec.fill_hover = r.contains("fill_hover") ? color_of(r.at("fill_hover")) : rec.fill;
-				const bool all_bold = r.value("bold_passes", std::string()) == "all";
-				for (const json& d : r.at("draws"))
+				for (const json& d : look.at("draws"))
 				{
 					kit_data::text_draw draw;
 					draw.dx = d.value("dx", 0);
 					draw.dy = d.value("dy", 0);
 					draw.alpha = d.value("alpha", 1.0f);
 					draw.additive = d.value("blend", std::string("normal")) == "additive";
-					draw.bold = rec.bold_dx > 0.0f && (all_bold || d.value("bold", false));
 					const json& col = d.at("color");
 					if (col.is_string())
 					{
-						// "fill" or "fill x <k>"
-						const std::string spec = col.get<std::string>();
-						const std::size_t x = spec.find(" x ");
-						draw.fill_scale = (x == std::string::npos) ? 1.0f : std::stof(spec.substr(x + 3));
+						if (col.get<std::string>() != "fill")
+							throw std::runtime_error("text draw colour is neither fill nor a colour");
+						draw.is_fill = true;
 					}
 					else
 					{
 						draw.color = color_of(col);
 					}
-					rec.bold = rec.bold || draw.bold;
 					rec.draws.push_back(draw);
 				}
 				if (name == "field_label")
@@ -629,7 +809,6 @@ namespace hb::client
 				data->recipes[name] = std::move(rec);
 			}
 
-			// Predefined button layouts from the "buttons" block
 			const json& b = doc.at("buttons");
 			const std::string tl = b.at("frame").at("tl").get<std::string>();
 			if (tl.size() < 3 || tl.substr(tl.size() - 3) != "_tl")
@@ -641,8 +820,8 @@ namespace hb::client
 			base.cap_left = b.at("caps").at("left").get<std::string>();
 			base.cap_right = b.at("caps").at("right").get<std::string>();
 			base.cap_inset = b.at("caps").at("inset").get<int>();
-			for (const char* edge : {"_tl", "_t", "_tr", "_l", "_r", "_bl", "_b", "_br"})
-				data->need(base.frame + edge);
+			for (const std::string_view edge : {"_tl", "_t", "_tr", "_l", "_r", "_bl", "_b", "_br"})
+				data->need(base.frame + std::string(edge));
 			for (const std::string* n : {&base.face_normal, &base.face_hover, &base.cap_left, &base.cap_right})
 				data->need(*n);
 			data->small = base;
@@ -653,18 +832,20 @@ namespace hb::client
 			data->small.h = b.at("sizes").at("small").at(1).get<int>();
 			data->wide.w = b.at("sizes").at("wide").at(0).get<int>();
 			data->wide.h = b.at("sizes").at("wide").at(1).get<int>();
+			if (data->small.w != regular_button.x || data->small.h != regular_button.y || data->wide.w != large_button.x || data->wide.h != large_button.y)
+				throw std::runtime_error("button sizes are not the client's (panel_kit.json is from another build)");
 			if (!data->recipe(data->small.recipe) || !data->recipe(data->wide.recipe))
 				throw std::runtime_error("button label recipe missing");
-
-			const std::string sheet_path = dir + "/" + sheet_name;
-			data->sheet.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::nearest));
-			data->sheet_smooth.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::smooth));
-			if (!data->sheet || !data->sheet_smooth || data->sheet->get_width() == 0)
-				throw std::runtime_error("cannot load " + sheet_path);
+			// The dialogs draw these by name
+			for (const std::string_view name : {"title_red", "heading", "category_title", "section_title", "field_label", "row_value"})
+			{
+				if (!data->recipe(name))
+					throw std::runtime_error("text recipe missing: " + std::string(name));
+			}
 		}
 		catch (const std::exception& e)
 		{
-			hb::logger::warn("panel_kit: invalid kit in {} ({})", dir, e.what());
+			hb::logger::error("panel_kit: invalid kit in {} ({})", config_path, e.what());
 			return false;
 		}
 
@@ -799,12 +980,7 @@ namespace hb::client
 		const kit_data::piece* p = m_data ? m_data->find(name) : nullptr;
 		if (!p)
 			return false;
-		if (tint)
-			m_data->renderer->draw_texture_region(m_data->sheet.get(), p->x, p->y, static_cast<float>(p->w), static_cast<float>(p->h),
-				static_cast<float>(x), static_cast<float>(y), static_cast<float>(p->w), static_cast<float>(p->h), alpha,
-				hb::shared::render::draw_tint{*tint});
-		else
-			m_data->draw(p, x, y, alpha);
+		m_data->draw(p, x, y, alpha, tint ? hb::shared::render::draw_tint{*tint} : hb::shared::render::draw_tint{});
 		return true;
 	}
 
@@ -857,7 +1033,18 @@ namespace hb::client
 			k.draw(cr, x + w - style.cap_inset - cr->w, y + (h - cr->h) / 2, alpha);
 
 		if (const kit_data::text_recipe* recipe = k.recipe(style.recipe))
-			k.draw_text(*recipe, text, x + w / 2, y + h / 2, text_anchor::cap, hover ? recipe->fill_hover : recipe->fill, alpha);
+		{
+			constexpr int frame_corner = 4;
+			const kit_data::piece* cl = k.find(style.cap_left);
+			const kit_data::piece* cr = k.find(style.cap_right);
+			const int left = cl ? style.cap_inset + cl->w : frame_corner;
+			const int right = cr ? style.cap_inset + cr->w : frame_corner;
+			const kit_art::span sides = k.art.pixels_x(static_cast<float>(x), static_cast<float>(w));
+			const kit_data::label_room room{w - left - right, k.art.pixels_x(static_cast<float>(x + left), static_cast<float>(w - left - right)),
+				static_cast<float>(sides.from + sides.to) / 2.0f};
+			k.draw_text(*recipe, text, x + w / 2, y + h / 2, text_anchor::cap, hover ? recipe->fill_hover : recipe->fill, alpha,
+				false, {}, h, &room);
+		}
 	}
 
 	// ------------------------------------------------------------------ form controls
@@ -867,14 +1054,11 @@ namespace hb::client
 		const kit_data::piece* p = m_data ? m_data->find("px_white") : nullptr;
 		if (!p || r.w <= 0 || r.h <= 0)
 			return;
-		m_data->renderer->draw_texture_region(m_data->sheet.get(), p->x, p->y, static_cast<float>(p->w), static_cast<float>(p->h),
-			static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.w), static_cast<float>(r.h), alpha,
-			hb::shared::render::draw_tint{color});
+		m_data->stretch(*p, r.x, r.y, r.w, r.h, {alpha, {color}});
 	}
 
 	void panel_kit::diamond(int cx, int cy, int radius, const Color& fill_color, const Color& outline, float alpha) const
 	{
-		// One row per y: half-width radius - |dy|, the outline first and the fill one smaller over it
 		for (int dy = -radius; dy <= radius; dy++)
 		{
 			const int half = radius - std::abs(dy);
@@ -884,20 +1068,38 @@ namespace hb::client
 		}
 	}
 
+	/// <summary>Returns the name of a dropdown's square arrow piece.</summary>
+	/// <tags>dropdown, kit piece</tags>
+	static std::string_view dropdown_arrow(bool enabled, bool open)
+	{
+		return !enabled ? "btn_sq_left_dark" : (open ? "btn_sq_down" : "btn_sq_left");
+	}
+
 	void panel_kit::dropdown_field(const kit_rect& r, const std::string& value, bool enabled, bool open,
 		const form_style& style, float alpha) const
 	{
 		if (!m_data)
 			return;
 		inset(r, style.field, enabled ? style.field_darken : style.field_darken_disabled, alpha);
-		const std::string_view arrow = !enabled ? "btn_sq_left_dark" : (open ? "btn_sq_down" : "btn_sq_left");
-		const kit_data::piece* p = m_data->find(arrow);
+		const Color& color = !enabled ? style.text_disabled : (open ? style.text_open : style.text);
+		const kit_rect value_rect = dropdown_value_rect(r, enabled, open, style);
+		// The arrow stands right of the value's rect, so it goes before the text and joins the inset's UI batch
+		if (const kit_data::piece* p = m_data->find(dropdown_arrow(enabled, open)))
+			m_data->draw(p, value_rect.x + value_rect.w + 1, r.y + (r.h - p->h) / 2, alpha);
+		clipped_text(value_rect, value, color, alpha);
+	}
+
+	kit_rect panel_kit::dropdown_value_rect(const kit_rect& r, bool enabled, bool open, const form_style& style) const
+	{
+		const kit_data::piece* p = m_data ? m_data->find(dropdown_arrow(enabled, open)) : nullptr;
 		const int arrow_x = p ? r.x + r.w - p->w - 2 : r.x + r.w;
 		// The value stops short of the arrow ("2560 x 1440 (16:9) - Desktop" is wider than the field)
-		const Color& color = !enabled ? style.text_disabled : (open ? style.text_open : style.text);
-		clipped_text({r.x + style.text_x, r.y, arrow_x - 1 - r.x - style.text_x, r.h}, value, color, alpha);
-		if (p)
-			m_data->draw(p, arrow_x, r.y + (r.h - p->h) / 2, alpha);
+		return {r.x + style.text_x, r.y, arrow_x - 1 - r.x - style.text_x, r.h};
+	}
+
+	bool panel_kit::fits_clipped(int w, std::string_view text)
+	{
+		return hb::shared::text::measure_drawn_width(hb::shared::text::FONT_ID_DEFAULT, text) <= w;
 	}
 
 	void panel_kit::clipped_text(const kit_rect& r, const std::string& text, const Color& color, float alpha) const
@@ -913,8 +1115,18 @@ namespace hb::client
 		if (right > left && bottom > top)
 		{
 			renderer.set_clip_area(left, top, right - left, bottom - top);
-			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, text.c_str(),
-				hb::shared::text::TextStyle(color, alpha), hb::shared::text::Align::MiddleLeft);
+			// A text past its rect is marked with "..." (d-082)
+			constexpr std::string_view cut_mark = "...";
+			std::string shown = text;
+			if (!fits_clipped(r.w, text))
+			{
+				const int mark_w = hb::shared::text::measure_drawn_width(hb::shared::text::FONT_ID_DEFAULT, cut_mark);
+				while (!shown.empty() && !fits_clipped(r.w - mark_w - 1, shown))
+					shown.pop_back();
+				shown += cut_mark;
+			}
+			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, shown,
+				hb::shared::text::TextStyle(color, alpha).with_solid_edge(), hb::shared::text::Align::MiddleLeft);
 			renderer.set_clip_area(prev.Left(), prev.Top(), prev.Right() - prev.Left(), prev.Bottom() - prev.Top());
 		}
 	}
@@ -924,10 +1136,6 @@ namespace hb::client
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
-		// The halo of a Gaussian-blurred black box (sigma = shadow_blur) d px outside an edge, composited
-		// shadow_passes times, drawn one ring per distance on the left, right and bottom only (the reference
-		// crops the blur at the list's top edge). Each pixel lies on one ring, the corner ones at their larger
-		// distance, so the list's own area is never shaded.
 		if (style.shadow > 0.0f && style.shadow_blur > 0)
 		{
 			const double sigma = static_cast<double>(style.shadow_blur);
@@ -994,6 +1202,30 @@ namespace hb::client
 		});
 	}
 
+	std::string cut_dropdown_text(const cc::control& root, const panel_kit& kit, const form_style& style)
+	{
+		const cc::dropdown* shown = nullptr;
+		root.walk([&shown](const cc::control& c)
+		{
+			const auto* d = dynamic_cast<const cc::dropdown*>(&c);
+			if (d && d->is_effectively_visible() && (d->is_open() || (!shown && d->is_hovered())))
+				shown = d;
+		});
+		if (!shown)
+			return {};
+		if (!shown->is_open())
+		{
+			const cc::rect sb = shown->screen_bounds();
+			const int room = kit.dropdown_value_rect({sb.x, sb.y, sb.w, sb.h}, shown->is_effectively_enabled(), false, style).w;
+			return panel_kit::fits_clipped(room, shown->selected_text()) ? std::string{} : shown->selected_text();
+		}
+		const int hot = shown->hot_row();
+		if (hot < 0 || hot >= shown->option_count())
+			return {};
+		const std::string& option = shown->options()[static_cast<std::size_t>(hot)];
+		return panel_kit::fits_clipped(shown->row_bounds(hot).w - style.row_text_x, option) ? std::string{} : option;
+	}
+
 	void skin_check_box(cc::check_box& control, const panel_kit& kit, const form_style& style)
 	{
 		control.set_render_handler([&kit, style](const cc::control& c)
@@ -1005,21 +1237,21 @@ namespace hb::client
 	}
 
 	void panel_kit::text(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-		const Color& fill, float alpha) const
+		const Color& fill, float alpha, int row_h) const
 	{
 		if (!m_data)
 			return;
 		if (const kit_data::text_recipe* r = m_data->recipe(recipe))
-			m_data->draw_text(*r, text, x, y, anchor, fill, alpha);
+			m_data->draw_text(*r, text, x, y, anchor, fill, alpha, false, {}, row_h);
 	}
 
 	void panel_kit::text_recolored(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-		const Color& color, float alpha) const
+		const Color& color, float alpha, kit_point shift, int row_h) const
 	{
 		if (!m_data)
 			return;
 		if (const kit_data::text_recipe* r = m_data->recipe(recipe))
-			m_data->draw_text(*r, text, x, y, anchor, color, alpha, true);
+			m_data->draw_text(*r, text, x, y, anchor, color, alpha, true, shift, row_h);
 	}
 
 	Color panel_kit::recipe_fill(std::string_view recipe, bool hover) const
@@ -1054,20 +1286,27 @@ namespace hb::client
 		const kit_data::text_recipe* r = m_data ? m_data->recipe(recipe) : nullptr;
 		if (!r)
 			return {};
-		return {r->face, r->px, r->tracking};
+		return r->run();
 	}
 
-	kit_rect panel_kit::text_ink(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor) const
+	int panel_kit::drawn_width(std::string_view recipe, std::string_view text) const
 	{
 		const kit_data::text_recipe* r = m_data ? m_data->recipe(recipe) : nullptr;
-		if (!r || !m_data->text || r->per_word || text.empty())
+		if (!r || !m_data->text || text.empty())
+			return 0;
+		const kit_data::fitted_text& f = m_data->fit(*r, text, {});
+		return static_cast<int>(std::ceil(f.right - f.left));
+	}
+
+	hb::shared::text::ink_box panel_kit::drawn_ink(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor) const
+	{
+		const kit_data::text_recipe* r = m_data ? m_data->recipe(recipe) : nullptr;
+		if (!r || !m_data->text || text.empty())
 			return {};
-		// The origin draw_text uses for a single run
-		const kit_data::ink_rect& i = m_data->ink(*r, text).second;
-		const int ox = anchor == text_anchor::lcap ? x - i.left
-			: anchor == text_anchor::rcap ? x - i.right : x - floor_div(i.left + i.right, 2);
-		const int oy = kit_data::origin_y(*r, i, y, anchor);
-		return {ox + i.left, oy + i.top, i.right - i.left, i.bottom - i.top};
+		const kit_data::fitted_text& f = m_data->fit(*r, text, {});
+		const kit_data::fitted_origin at = m_data->origin_of(f, x, m_data->cap_centre(*r, m_data->ink(*r, text).second, y, anchor), anchor);
+		const hb::shared::text::ink_box box = m_data->text->measure_drawn_run(f.text, f.run);
+		return {at.x + box.left, at.y + box.top, at.x + box.right, at.y + box.bottom};
 	}
 
 	// ------------------------------------------------------------------ kit_button
@@ -1148,8 +1387,9 @@ namespace hb::client
 	{
 		const int cx = m_origin.x + m_size.x / 2;
 		const int cy = m_origin.y + y;
-		m_kit.text("title_red", text, cx, cy, text_anchor::middle, fill, m_alpha);
+		// The flourishes stand clear of the text, so they go first and join the kit art drawn before (one UI batch)
 		side_flourishes("title_red", text, cx, cy, flourish, gap, style);
+		m_kit.text("title_red", text, cx, cy, text_anchor::middle, fill, m_alpha);
 	}
 
 	void kit_dialog::side_flourishes(std::string_view recipe, std::string_view text, int cx, int cy,
@@ -1157,9 +1397,7 @@ namespace hb::client
 	{
 		if (flourish.empty())
 			return;
-		// One each side, gap px from the ink, the right one mirrored, centred on the cap height of the
-		// text as drawn (middle anchor), so descenders do not pull them down
-		const int reach = m_kit.text_width(recipe, text) / 2 + gap + m_kit.flourish_size(flourish).x / 2;
+		const int reach = m_kit.drawn_width(recipe, text) / 2 + gap + m_kit.flourish_size(flourish).x / 2;
 		const int fy = m_kit.cap_middle(recipe, text, cy, text_anchor::middle);
 		m_kit.flourish(flourish, cx - reach, fy, false, 0.0f, m_alpha, style);
 		m_kit.flourish(flourish, cx + reach, fy, true, 0.0f, m_alpha, style);
@@ -1170,21 +1408,15 @@ namespace hb::client
 	{
 		const int cx = m_origin.x + m_size.x / 2;
 		const int cy = m_origin.y + y;
-		m_kit.text("heading", text, cx, cy, text_anchor::middle, {}, m_alpha);
 		side_flourishes("heading", text, cx, cy, flourish, gap, style);
+		m_kit.text("heading", text, cx, cy, text_anchor::middle, m_kit.recipe_fill("heading"), m_alpha);
 	}
 
-	void kit_dialog::field(std::string_view label, const kit_rect& box, std::string_view value, const Color& value_color) const
+	void kit_dialog::field(std::string_view label, const kit_rect& box) const
 	{
 		const kit_rect b = offset(box);
 		m_kit.inset(b, "stone_field", 0.0f, m_alpha, tile_origin());
-		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, m_alpha);
-		if (!value.empty())
-		{
-			const std::string v(value);
-			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, b.x, b.y, b.w, b.h, v.c_str(),
-				hb::shared::text::TextStyle(value_color, m_alpha), hb::shared::text::Align::Center);
-		}
+		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, m_alpha, b.h);
 	}
 
 	void kit_dialog::inset(const kit_rect& r, std::string_view field, float darken) const
@@ -1266,5 +1498,95 @@ namespace hb::client
 	{
 		const kit_rect r = b.rect(m_kit);
 		b.draw_at(m_kit, {m_origin.x + r.x, m_origin.y + r.y}, hover, m_alpha);
+	}
+}
+
+namespace hb::client::baked_text
+{
+	// The text buttons of the old Button sheet, by frame: their localization key and whether the frame is the hover state.
+	// Size comes from button_frame::rect_of (regular_button, large_button).
+	struct baked_button
+	{
+		std::string_view label_key;   // empty = not a text button (cards, plates, boxes)
+		bool hover = false;
+	};
+
+	constexpr int baked_frame_count = 78;
+
+	constexpr std::array<baked_button, baked_frame_count> baked_buttons = []
+	{
+		struct entry
+		{
+			int frame;
+			baked_button button;
+		};
+		constexpr entry list[] = {
+			{0, {"ui.button.ok", false}}, {1, {"ui.button.ok", true}}, {2, {"ui.button.no", false}}, {3, {"ui.button.no", true}},
+			{4, {"ui.button.quest", false}}, {5, {"ui.button.quest", true}}, {6, {"ui.button.continue", false}}, {7, {"ui.button.continue", true}},
+			{8, {"ui.button.log_out", false}}, {9, {"ui.button.log_out", true}}, {10, {"ui.button.level_set", false}}, {11, {"ui.button.level_set", true}},
+			{12, {"ui.button.i_agree", false}}, {13, {"ui.button.i_agree", true}}, {14, {"ui.button.disagree", false}}, {15, {"ui.button.disagree", true}},
+			{16, {"ui.button.cancel", false}}, {17, {"ui.button.cancel", true}}, {18, {"ui.button.yes", false}}, {19, {"ui.button.yes", true}},
+			{20, {"ui.button.change", false}}, {21, {"ui.button.change", true}}, {22, {"ui.button.connect", false}}, {23, {"ui.button.connect", true}},
+			{24, {"ui.button.create", false}}, {25, {"ui.button.create", true}}, {26, {"ui.button.clear", false}}, {27, {"ui.button.clear", true}},
+			{28, {"ui.button.reset", false}}, {29, {"ui.button.reset", true}}, {30, {"ui.button.purchase", false}}, {31, {"ui.button.purchase", true}},
+			{32, {"ui.button.accept", false}}, {33, {"ui.button.accept", true}}, {34, {"ui.button.reject", false}}, {35, {"ui.button.reject", true}},
+			{36, {"ui.button.restart", false}}, {37, {"ui.button.restart", true}}, {38, {"ui.button.sell", false}}, {39, {"ui.button.sell", true}},
+			{40, {"ui.button.decline", false}}, {41, {"ui.button.decline", true}}, {42, {"ui.button.repair", false}}, {43, {"ui.button.repair", true}},
+			{44, {"ui.button.party", false}}, {45, {"ui.button.party", true}}, {46, {"ui.button.upgrade", false}}, {47, {"ui.button.upgrade", true}},
+			{48, {"ui.button.alchemy", false}}, {49, {"ui.button.alchemy", true}},
+			{51, {"ui.button.start", false}}, {52, {"ui.button.create_new_character", false}}, {53, {"ui.button.delete_character", false}},
+			{54, {"ui.button.change_password", false}}, {55, {"ui.button.log_out", false}},
+			{56, {"ui.button.start", true}}, {57, {"ui.button.create_new_character", true}}, {58, {"ui.button.delete_character", true}},
+			{59, {"ui.button.change_password", true}}, {60, {"ui.button.log_out", true}},
+			{63, {"ui.button.master", false}}, {64, {"ui.button.master", true}}, {65, {"ui.button.magician", false}}, {66, {"ui.button.magician", true}},
+			{67, {"ui.button.warrior", false}}, {68, {"ui.button.warrior", true}},
+			{70, {"ui.button.general", false}}, {71, {"ui.button.general", true}}, {72, {"ui.button.graphics", false}}, {73, {"ui.button.graphics", true}},
+			{74, {"ui.button.audio", false}}, {75, {"ui.button.system", false}}, {76, {"ui.button.audio", true}}, {77, {"ui.button.system", true}},
+		};
+		std::array<baked_button, baked_frame_count> table{};
+		for (const entry& e : list)
+			table[e.frame] = e.button;
+		return table;
+	}();
+
+	static const baked_button* baked_button_of(int frame)
+	{
+		if (frame < 0 || frame >= baked_frame_count || baked_buttons[frame].label_key.empty())
+			return nullptr;
+		return &baked_buttons[frame];
+	}
+}
+
+namespace hb::client
+{
+	void draw_text_button(CGame* game, int sX, int sY, int frame, bool is_trans)
+	{
+		const hb::client::button_frame::rect r = hb::client::button_frame::rect_of(frame);
+		draw_text_button_in(game, frame, {sX + r.pivotX, sY + r.pivotY, r.width, r.height}, is_trans);
+	}
+
+	void draw_text_button_in(CGame* game, int frame, const hb::client::kit_rect& r, bool is_trans)
+	{
+		const baked_text::baked_button* baked = baked_text::baked_button_of(frame);
+		if (!baked)
+			return;
+		const hb::client::panel_kit& kit = game->get_panel_kit();
+		const auto layout = hb::client::button_frame::rect_of(frame).width == hb::client::large_button.x ? hb::client::button_layout::wide
+			: hb::client::button_layout::small;
+		// Dialog transparency draws each kit layer at 0.25, so overlaps compound (accepted, HH-0062 review)
+		kit.button(kit.style_of(layout), tr(baked->label_key), r, baked->hover, hb::client::dialog_alpha(is_trans));
+	}
+
+	void draw_new_dialog_box(CGame* game, char type, int sX, int sY, int frame, bool is_no_color_key, bool is_trans)
+	{
+		const std::size_t sprite_index = static_cast<unsigned char>(type);
+		if (game->m_sprite[sprite_index] == 0) return;
+		if (is_no_color_key == false)
+		{
+			if (is_trans == true)
+				game->m_sprite[sprite_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
+			else game->m_sprite[sprite_index]->draw(sX, sY, frame);
+		}
+		else game->m_sprite[sprite_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::no_color_key());
 	}
 }

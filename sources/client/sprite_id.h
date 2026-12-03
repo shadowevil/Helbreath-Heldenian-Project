@@ -4,9 +4,8 @@ namespace hb::client::sprite_id
 {
 
 // Interface sprite IDs
-constexpr int InterfaceSprFonts             = 22;
-constexpr int InterfaceFont1                = 30;
-constexpr int InterfaceFont2                = 31;
+constexpr int InterfaceMagicNumerals        = 22;   // interface/magic_numerals: the magic dialogs' circle strip and numerals
+constexpr int InterfaceSlateTablet          = 23;   // interface/slate_tablet: the Slates dialog's frame, whole tablet and four pieces
 
 constexpr int InterfaceNdInventory          = 67;
 constexpr int InterfaceNdCrusade            = 72;
@@ -27,12 +26,9 @@ constexpr int HairW                         = 11600;
 // Angels
 constexpr int TutelaryAngelsPivotPoint      = 10800;
 
-// Holiday tile variants (stored at offset from normal tile index)
-constexpr int HolidayTileOffset             = 10000;
-
 } // namespace hb::client::sprite_id
 
-// Equipment sprite index calculation for the per-item sprite folders (sprites/items/<folder>).
+// Equipment sprite index calculation for the per-item model sprites.
 // Each equippable item gets 12 sprites per gender (one per body pose).
 // Male sprites occupy [0, female_base), female sprites occupy [female_base, ...).
 namespace equip_sprite {

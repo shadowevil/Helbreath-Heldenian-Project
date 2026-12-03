@@ -20,21 +20,22 @@ Docs: `.claude/docs/` (standard: `~/.claude/docs/documentation_standards.md`). *
 
 (All under `.claude/docs/`.)
 
-**Helbreath source of truth** (user, 2026-11-23): the Original-Helbreath GitHub organization (<https://github.com/orgs/Original-Helbreath/repositories>) is the source of truth for all of Helbreath. Consult it before guessing at original game behaviour, protocol, data or formulas.
+**Helbreath source of truth** (user, 2026-11-23): the Original-Helbreath GitHub organization (<https://github.com/orgs/Original-Helbreath/repositories>) is the source of truth for all of Helbreath. Consult it before guessing at original game behaviour, protocol, data or formulas. **The official 2.20 sources are the baseline** (d-055, user 2026-11-27): where the community 3.82 bundle updates a 2.20 mechanism, use 3.82; where it adds a whole new feature, the user evaluates it before it is implemented.
 
 ## Build and deploy
 
 Commands and layout: `.claude/docs/build.md`. Windows: `powershell -ExecutionPolicy Bypass -File sources\build.ps1 -Target All -Config Debug` (`-NoDeploy` = compile check). Linux: `sources/build_{server,client}_linux.sh`.
+- **One build at a time, on at most 50% of the CPU** (user, 2026-11-30, d-128: "we need to limit builds to 50% of the CPU"; "OR run builds in succession not parallel"): start every build or compile as `python .claude/tools/build_slot.py <command...>`.
 - **Build** writes `bin/<project>/<Config>/`; every other artifact goes to repo-root `build/`. `sources/` holds sources only.
-- **Deploy** assembles `game/client/` and `game/server/` from `bin/`, `staged/` and DBs generated from `sources/database/`; `--dry-run` first after changing it.
+- **Deploy** assembles `game/client/` and `game/server/` from `bin/`, `staged/` and the world seed migrations in `sources/database/world/data/` (deploy never builds or copies a `.db`); `--dry-run` first after changing it.
 - **`staged/` is the tracked source of truth for static files; edit them there, never in `game/`.** `game/`, `bin/` and `build/` are gitignored output.
-- **Never wipe runtime state in `game/`:** account DBs (password hashes), logs, and generated configs (client `settings.json`, server `server_config.json`, `gameconfigs/`). Deploy must not overwrite them.
+- **Never wipe runtime state in `game/`:** account DBs (password hashes), logs, and generated configs (client `settings.json`, server `server.local.json` and its `.imported` marker, the legacy `server_config.json`, `gameconfigs/`). Deploy must not overwrite them.
 
 ## Workflow
 
 - **Git follows the global rules** (user, 2026-11-23): local commits and working-tree git (`git mv`, `git rm`, `git add`) are allowed; commit on `Development` as needed, never push to `origin` until the user says so (d-022); PRs only when asked; never pull, `reset --hard`, force, or rewrite history. Use `git diff` after refactoring to confirm no logic was lost. The Build ID generator runs read-only git (`git rev-parse`, `git status`) during a build.
 - **Workflow tools** live in `.claude/tools/` (`bak.py`, `grep.py`), one-off scripts in `.claude/tools/scripts/`. Product tooling stays with its code: `tools/`, `sources/build_tools/`, `sources/database/`.
-- **Tickets track all work** (`HH-`, user, 2026-11-23; d-025): file as you work; small tickets, larger work as a task with blocking sub-tasks; `in_progress` only while an agent works that ticket. Practice: `.claude/docs/ticket-workflow.md`. CLI `python .claude/tools/tickets/tickets.py` (`author.py` to file), viewer on 18550 kept open in the in-app browser, skill `tickets`.
+- **Tickets track all work** (`HH-`, user, 2026-11-23; d-025): file as you work; small tickets, larger work as a task with blocking sub-tasks; `in_progress` only while an agent works that ticket. **The Coordinator must keep status, goals and steps updated at each dispatch, report, review, commit and live check** (d-130). Practice: `.claude/docs/ticket-workflow.md`. CLI `python .claude/tools/tickets/tickets.py` (`author.py` to file), viewer on 18550 kept open in the in-app browser, skill `tickets`.
 - **Default to Mode 1** (1-9 files): `bak.py guard <files>` (only files under `sources/`), edit with Read/Edit, `/simplify`, build, a separate read-only review agent (`ADVISOR: FORBIDDEN`) with the diff and the goal, then `bak.py commit <id>` (or `revert`). One logical change per cycle. Details: `.claude/docs/workflow.md`.
 - **Mode 2** (script, 10+ files) only when justified ("This touches N files with pattern X, script appropriate because Y"). Required before applying: `--dry-run`, then `--verify`, then apply. Details: `.claude/docs/workflow.md`, `.claude/docs/bulk-scripts-dry-run.md`.
 - After every `bak.py commit`, update `CHANGELOG.md`. A Discord post is a player-facing changelog on request.
@@ -47,10 +48,10 @@ Client and server build and run on Windows and Linux. **All new code (client, se
 - **No Windows API calls** (`DeleteFile`, `wsprintf`, `GetCursorPos`, `POINT`, etc.): use the C++ standard library.
 - **No MSVC-specific types/keywords** (`__int64` -> `int64_t`, `__fastcall`, `_TRUNCATE`).
 - **No `#ifdef _WIN32` guarding standard headers** (`<filesystem>` is included unconditionally).
-- **Use `string_compat.h`** (`strtok_s` -> `strtok_r`, `_stricmp` -> `strcasecmp`).
+- **`string_compat.h` is legacy only** (d-089): new code uses `std::string` operations, not its wrappers.
 - **Headers include what they use** (GCC is stricter: `<cstddef>` for `size_t`).
 - **Case-sensitive filenames:** `#include` matches the file on disk; `staged/shared/mapdata/` must be lowercase.
-- **Prefer `std::string`/`std::string_view`** over raw `char*`/`char[]`.
+- **Text is `std::string`/`std::string_view`, never raw `char*`/`char[]`; no C string functions (`std::snprintf` included); no `memset`/`ZeroMemory`; no shared message buffers like `m_msg`** (d-089; wire structs excepted).
 
 ## Versioning
 
@@ -60,7 +61,7 @@ SDL's standard; index and sidecars `.claude/docs/versioning.md` (read before any
 - **The Build ID is generated, never edited or committed** (`sources/build_tools/gen_build_id.py`); nor are the generated headers (`*_generated.h`, `version_info.rc`). The old INI system and build counters are retired.
 - **Environments never leak:** DEV is the default. TEST and PROD need `-Config Release`, a clean tree and `-FreshSource`; the generator refuses otherwise. Do not work around a refusal.
 - **Release builds:** build the pair with `sources\build_release.ps1`, the only path that rolls the release seed. A Release server admits only a client with the same Build ID and a valid build proof; Debug admits all. Never print, log or commit the seed.
-- **Databases:** `sources/database/` is the source of truth. Extract an edited deployed `.db` back (`extract_databases.py`) before the next `build_databases.py`, which refuses to overwrite unextracted edits. Stop the server before building databases. Never put player data in it.
+- **Databases:** `sources/database/` is the source of truth for world content (`.data.sql` sidecars and `world/tables.txt`, which generate `world/data/0001_seed_world_content.sql`; table structure is the Schemata model in code). After editing a sidecar or the deployed `world.db`, run `build_databases.py`: it writes `world.db`'s edits back and regenerates 0001, and refuses when both sides were edited or `world.db` predates the current 0001. Stop the server before building databases. Never put player data in it.
 - Your builds are for compile verification only; they increment nothing.
 
 ## UI Controls (CControls)
@@ -73,9 +74,10 @@ SDL's standard; index and sidecars `.claude/docs/versioning.md` (read before any
 - **Tabs**, **Allman** braces. **No prefixes** (`weather_manager`, not `CWeatherManager`; `renderer`, not `IRenderer`).
 - **Members** `m_snake_case`; struct data members omit `m_`. **Constants** `constexpr snake_case`, no new `#define` constants.
 - **Enums:** namespace-wrapped unscoped (`attack_type::normal`); `enum class` only when implicit conversion is undesirable.
-- **Namespaces** `hb::<shared|client|server>::snake_case`. **Headers** `#pragma once`, no `using namespace`. **Null** is `nullptr` only.
+- **Namespaces** `hb::<shared|client|server>::snake_case`; no unnamed namespaces (d-092). **Headers** `#pragma once`, no `using namespace`. **Null** is `nullptr` only.
+- **Code lives with its subsystem** (d-090): never add a general function to CGame or `game.cpp`; give it its subsystem's header.
 - **Ownership:** `std::unique_ptr` only; raw pointers non-owning; prefer `&`. **Errors:** exceptions for critical failures, `bool` for recoverable, no `goto`.
-- **Wire protocol structs** are the exception: Hungarian without `m_`, to match the binary format.
+- **Wire protocol structs** (d-081): PascalCase struct names (`PacketNotifyKilled`), `snake_case` fields without `m_`, packed between `HB_PACK_BEGIN`/`HB_PACK_END` with a `static_assert` on the size.
 - **File and folder names follow the global naming rule** (`~/.claude/CLAUDE.md`): C++ and Python files and folders `snake_case`, Markdown docs lowercase-hyphenated.
 
 ## Logging
@@ -89,3 +91,4 @@ Follow the coordinator/wing model (`.claude/docs/agents.md`). **The Coordinator 
 ## Testing
 
 No automated tests. Manual: deploy, run the server from `game/server/` and the client from `game/client/`; rebuild both for network changes.
+- **Only the Coordinator runs servers, one at a time; agents run clients** (user, 2026-11-27, d-051: "You control and manage servers. Agents run the clients"). No agent starts a server, scratch or WSL included; an agent that needs a redeploy, a restart or a stopped server asks the Coordinator.

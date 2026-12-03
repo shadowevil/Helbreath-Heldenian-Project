@@ -1,0 +1,41 @@
+{
+  "id": "HH-0466",
+  "summary": "Spell-invisible players are sent to every client",
+  "status": "blocked",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:23:54Z",
+  "updated": "2026-11-30T20:45:17Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A5 (d-067, HH-0248 Q1 answered: not sent). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Design approved by the PM, 2026-11-30:** sent only to the player and to Friendly viewers, as the client draws today; non-Friendly party members and GMs do not see him; admin invisibility decided first; map data writes no empty entry for a hidden player; aim by a hidden object id is ignored. No wire change.\n\n**HELD, 2026-11-30:** the design missed the running dust. User, 2026-11-30: \"0516 - invisible players are sent because the original game still showed the running dust while invisible to everyone. So unless you have a work around so that doesn't happen, we're kind of stuck. Walking players don't give the dust, so those aren't necessarily needed to be sent - but it just makes sense to stream those too.\" The set (a3a07d33, 81b398f9, ac68b4b6) is not committed until a workaround (a position-only dust effect, no id) is designed and the user agrees.\n\n**Design, 2026-11-30 (by reading), waiting for the user:** a hidden runner's footprints and C10 (and dash, walk sound, hit spark and cry, chat bubble, precast shout, non-revealing swings) come from the streamed body; HH-0466 loses them all. B: not streamed, a position-only event in the protocol 7 step (11 bytes: tile, kind, direction; kinds run, dash, hit, optional walk), no id, name or gear; chat bubble, shout and silent steering around an unseen player stay lost. S: stream as today (as both originals; a modified client sees everything). A body without identity while running costs more and shows more. 3.82 lets party members, Beholder necklace holders and GMs see invisible players (d-055: the user's call). The admin-invisible part is split off.\n\n**User, 2026-11-30 (d-112):** \"Position-only dust\". Design B: not streamed, plus a position-only step event (run, dash, walk, hit) in the protocol 7 step. The saved set is committed only together with it.\n\n**2026-11-30:** nothing of it is live; the set is saved in .claude/scratch/editor/hh0466/saved. Waits for protocol 7 and for the user on the hit and dash sound bytes (plan hh-0466-hidden-motion.md).\n\n**User, 2026-11-30 (d-112):** \"Yes, keep the sounds\": the voice and detail bytes stay. Waits only for protocol 7.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T19:32:58Z",
+      "body": "Design, approved by the Coordinator 2026-11-30. 2.20 and 3.82 hide on the client only; not sending is d-067 / d-100.\n\n- **Who still sees him:** himself and Friendly players (`combat::are_friendly`: both PK counts 0, same non-zero side), as the client draws today. Party members who are not Friendly and admins do not. Admin invisibility decides alone when it is on. The \"detect\" spell stays an area clear.\n- **Where:** `entity_stream::hidden_from`, which publish, reconcile and map data already ask. `set_invisibility_flag` publishes a state, so cast and reveal send the leave and the appear with no new call.\n- **Map data:** a tile that held only a hidden player wrote an entry with flags 0 (its x, y). No entry now; this covers admin invisibility too.\n- **Named by id:** swing, spell aim and give/exchange ignore a hidden target's id.\n- **Relation changes** reconcile both ways (`reconcile_relations`): PK count up or down, civil right. A play mode change moves neither side nor PK count, so it has no call.\n- **Unchanged:** the block on an unseen player's tile (the reject names nobody), chat, drops, spell effects at tiles, NPC targeting. No wire, client or protocol change.\n- **Death while invisible, read in the client:** the appear as a corpse and then Dying, in one pass. The ordinary death sends a knower the same two steps (its status flags publish a dead state before Dying), and `set_owner` finds the corpse and plays Dying from it. No server change; to be seen live.\n- **Out:** invisible NPCs, their own ticket.\n\nGuards: a3a07d33, and 81b398f9 (`magic_manager.cpp`, a layer over 5496ca70)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T19:37:31Z",
+      "body": "Review PASS (2026-11-30), one change made: a give or exchange aimed at a hidden player is refused as before but writes no security line and spends no refusal of the giver's limiter (an honest race). Layer over a3a07d33, `packet_guard.cpp` only.\n\nCoordinator rulings: chat lines keep their id and name (the id is refused everywhere it is named back); blocked steps, NPC attacks and spell effects stay as they are."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T20:36:42Z",
+      "body": "Held 2026-11-30: an enemy must still see an invisible runner's dust (user). The user decides between a position-only event in the protocol 7 step (B) and streaming as today (S). The set was taken out of the live tree: all nine files of a3a07d33 and the `magic_manager.cpp` line of 81b398f9 are back at HEAD (its two HH-0444 lines stay). Saved as `.claude/scratch/editor/hh0466/saved/hh0466.patch` with whole copies of the ten files. The admin-invisibility part that stands alone is HH-0523."
+    }
+  ]
+}

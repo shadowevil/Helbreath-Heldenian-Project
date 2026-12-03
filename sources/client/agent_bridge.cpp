@@ -4,6 +4,16 @@
 #ifdef DEF_CLAUDE_TESTING
 
 #include "game.h"
+#include "net_link.h"
+#include "net_messages.h"
+#include "network_message_manager.h"
+#include "fixed_text.h"
+#include "asset_library.h"
+#include "action/action_controller.h"
+#include "entity_updates.h"
+#include "magic_casting_system.h"
+#include "client_items.h"
+#include "client_npc_config.h"
 #include "game_mode_manager.h"
 #include "screen_on_game.h"
 #include "player.h"
@@ -17,169 +27,181 @@
 #include "dialog_box_manager.h"
 #include "audio_manager.h"
 #include "teleport_manager.h"
+#include "weather_manager.h"
 #include "cursor_target.h"
 #include "action_id.h"
+#include "game/action/action_def.h"
 #include "owner_type.h"
 #include "map_data.h"
+#include "frame_trace.h"
+#include "animation/animation_data.h"
+#include "animation/tuning.h"
+#include "build_item_manager.h"
+#include "dialog_box_item_upgrade.h"
+#include "dialog_box_manufacture.h"
+#include "packet/shared_packets.h"
+#include "packet/packet_entity.h"
+#include "packet/packet_notify.h"
+#include "packet_send_helpers.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <optional>
 #include <format>
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <span>
 #include <vector>
 
 namespace hb::client
 {
-	namespace
+	constexpr std::size_t max_line_bytes = 64 * 1024;        // a request line longer than this drops the client
+	constexpr std::size_t max_read_per_poll = 256 * 1024;    // bounds the work one update spends reading
+	constexpr std::size_t max_outbound_bytes = 4 * 1024 * 1024; // a client that stops reading is dropped
+	constexpr std::size_t max_deferred = 16;
+	constexpr std::size_t max_screenshot_name = 96;
+	constexpr std::uintmax_t screenshot_folder_cap = 20ull * 1024 * 1024; // d-028: SDL's 20 MB default
+	constexpr auto screenshot_deadline = std::chrono::seconds(10); // no presented frame by then = an error
+	constexpr char temp_prefix = '~'; // outside the name whitelist, so it never meets a real name
+	constexpr int max_json_depth = 32;  // deeper values are refused: copy and dump of json recurse
+
+	// UTF-8 for logs and replies; path::string() throws on Windows for names outside the code page
+	static std::string path_utf8(const std::filesystem::path& path)
 	{
-		constexpr std::size_t max_line_bytes = 64 * 1024;        // a request line longer than this drops the client
-		constexpr std::size_t max_read_per_poll = 256 * 1024;    // bounds the work one update spends reading
-		constexpr std::size_t max_outbound_bytes = 4 * 1024 * 1024; // a client that stops reading is dropped
-		constexpr std::size_t max_deferred = 16;
-		constexpr std::size_t max_screenshot_name = 96;
-		constexpr std::uintmax_t screenshot_folder_cap = 20ull * 1024 * 1024; // d-028: SDL's 20 MB default
-		constexpr auto screenshot_deadline = std::chrono::seconds(10); // no presented frame by then = an error
-		constexpr char temp_prefix = '~'; // outside the name whitelist, so it never meets a real name
-		constexpr int max_json_depth = 32;  // deeper values are refused: copy and dump of json recurse
+		const std::u8string text = path.u8string();
+		return std::string(reinterpret_cast<const char*>(text.data()), text.size());
+	}
 
-		// UTF-8 for logs and replies; path::string() throws on Windows for names outside the code page
-		std::string path_utf8(const std::filesystem::path& path)
-		{
-			const std::u8string text = path.u8string();
-			return std::string(reinterpret_cast<const char*>(text.data()), text.size());
-		}
+	static bool is_temp_name(const std::filesystem::path& path)
+	{
+		const auto& name = path.filename().native(); // wide on Windows, narrow elsewhere; no conversion
+		return !name.empty() && name.front() == temp_prefix;
+	}
 
-		bool is_temp_name(const std::filesystem::path& path)
+	// The repo root is the first ancestor holding both sources/ and staged/, searched from the executable's
+	// folder (game/client in a dev tree), then from the working directory; else <cwd>/build/screenshots
+	static std::filesystem::path resolve_screenshot_dir()
+	{
+		std::error_code ec;
+		const std::filesystem::path cwd = std::filesystem::current_path(ec);
+		const std::string exe = hb::updater::get_exe_path();
+		const std::array<std::filesystem::path, 2> starts = {
+			exe.empty() ? std::filesystem::path{} : std::filesystem::path(exe).parent_path(), cwd};
+		for (const std::filesystem::path& start : starts)
 		{
-			const auto& name = path.filename().native(); // wide on Windows, narrow elsewhere; no conversion
-			return !name.empty() && name.front() == temp_prefix;
-		}
-
-		// The repo root is the first ancestor holding both sources/ and staged/, searched from the executable's
-		// folder (game/client in a dev tree), then from the working directory; else <cwd>/build/screenshots
-		std::filesystem::path resolve_screenshot_dir()
-		{
-			std::error_code ec;
-			const std::filesystem::path cwd = std::filesystem::current_path(ec);
-			const std::string exe = hb::updater::get_exe_path();
-			const std::array<std::filesystem::path, 2> starts = {
-				exe.empty() ? std::filesystem::path{} : std::filesystem::path(exe).parent_path(), cwd};
-			for (const std::filesystem::path& start : starts)
+			for (std::filesystem::path dir = start; !dir.empty(); dir = dir.parent_path())
 			{
-				for (std::filesystem::path dir = start; !dir.empty(); dir = dir.parent_path())
+				if (std::filesystem::is_directory(dir / "sources", ec) && std::filesystem::is_directory(dir / "staged", ec))
 				{
-					if (std::filesystem::is_directory(dir / "sources", ec) && std::filesystem::is_directory(dir / "staged", ec))
-					{
-						return dir / "build" / "screenshots";
-					}
-					if (dir == dir.parent_path())
-					{
-						break;
-					}
+					return dir / "build" / "screenshots";
+				}
+				if (dir == dir.parent_path())
+				{
+					break;
 				}
 			}
-			return cwd / "build" / "screenshots";
 		}
+		return cwd / "build" / "screenshots";
+	}
 
-		constexpr bool is_ascii_alnum(char c)
-		{
-			return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-		}
+	static constexpr bool is_ascii_alnum(char c)
+	{
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+	}
 
-		bool is_reserved_device_name(std::string_view stem)
+	static bool is_reserved_device_name(std::string_view stem)
+	{
+		// Windows refuses these as file names whatever the extension
+		constexpr std::array<std::string_view, 4> plain = {"con", "prn", "aux", "nul"};
+		std::string lower(stem);
+		std::transform(lower.begin(), lower.end(), lower.begin(),
+			[](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; });
+		if (std::find(plain.begin(), plain.end(), lower) != plain.end())
 		{
-			// Windows refuses these as file names whatever the extension
-			constexpr std::array<std::string_view, 4> plain = {"con", "prn", "aux", "nul"};
-			std::string lower(stem);
-			std::transform(lower.begin(), lower.end(), lower.begin(),
-				[](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; });
-			if (std::find(plain.begin(), plain.end(), lower) != plain.end())
-			{
-				return true;
-			}
-			return lower.size() == 4 && (lower.starts_with("com") || lower.starts_with("lpt")) && lower[3] >= '1' && lower[3] <= '9';
-		}
-
-		// A bare file name: [A-Za-z0-9._-] only, ends in .png, no leading dot, no "..", no device name
-		bool valid_screenshot_name(std::string_view name)
-		{
-			constexpr std::string_view extension = ".png";
-			if (name.size() <= extension.size() || name.size() > max_screenshot_name || name.front() == '.'
-				|| !name.ends_with(extension) || name.find("..") != std::string_view::npos)
-			{
-				return false;
-			}
-			const bool allowed = std::all_of(name.begin(), name.end(), [](char c)
-			{
-				return is_ascii_alnum(c) || c == '.' || c == '_' || c == '-';
-			});
-			return allowed && !is_reserved_device_name(name.substr(0, name.find('.')));
-		}
-
-		// Width and height from the PNG signature and IHDR chunk; false if the file is not a PNG
-		bool read_png_size(const std::filesystem::path& path, std::uint32_t& width, std::uint32_t& height)
-		{
-			std::array<unsigned char, 24> header{};
-			std::ifstream file(path, std::ios::binary);
-			if (!file.read(reinterpret_cast<char*>(header.data()), header.size()))
-			{
-				return false;
-			}
-			constexpr std::array<unsigned char, 8> signature = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-			if (!std::equal(signature.begin(), signature.end(), header.begin())
-				|| header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R')
-			{
-				return false;
-			}
-			const auto be32 = [&header](std::size_t at)
-			{
-				return (std::uint32_t{header[at]} << 24) | (std::uint32_t{header[at + 1]} << 16)
-					| (std::uint32_t{header[at + 2]} << 8) | std::uint32_t{header[at + 3]};
-			};
-			width = be32(16);
-			height = be32(20);
 			return true;
 		}
+		return lower.size() == 4 && (lower.starts_with("com") || lower.starts_with("lpt")) && lower[3] >= '1' && lower[3] <= '9';
+	}
 
-		agent_bridge::json screen_id_or_null(const IGameScreen* screen)
+	// A bare file name: [A-Za-z0-9._-] only, ends in .png, no leading dot, no "..", no device name
+	static bool valid_screenshot_name(std::string_view name)
+	{
+		constexpr std::string_view extension = ".png";
+		if (name.size() <= extension.size() || name.size() > max_screenshot_name || name.front() == '.'
+			|| !name.ends_with(extension) || name.find("..") != std::string_view::npos)
 		{
-			if (screen == nullptr || screen->get_type_id() == nullptr)
-			{
-				return nullptr;
-			}
-			return screen->get_type_id();
+			return false;
 		}
+		const bool allowed = std::all_of(name.begin(), name.end(), [](char c)
+		{
+			return is_ascii_alnum(c) || c == '.' || c == '_' || c == '-';
+		});
+		return allowed && !is_reserved_device_name(name.substr(0, name.find('.')));
+	}
 
-		// What takes input now: an overlay hides the base screen's controls (update_screens_impl suppresses it)
-		IGameScreen* input_surface()
+	// Width and height from the PNG signature and IHDR chunk; false if the file is not a PNG
+	static bool read_png_size(const std::filesystem::path& path, std::uint32_t& width, std::uint32_t& height)
+	{
+		std::array<unsigned char, 24> header{};
+		std::ifstream file(path, std::ios::binary);
+		if (!file.read(reinterpret_cast<char*>(header.data()), header.size()))
 		{
-			IGameScreen* overlay = GameModeManager::get_active_overlay();
-			return overlay != nullptr ? overlay : GameModeManager::get_active_screen();
+			return false;
 		}
+		constexpr std::array<unsigned char, 8> signature = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+		if (!std::equal(signature.begin(), signature.end(), header.begin())
+			|| header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R')
+		{
+			return false;
+		}
+		const auto be32 = [&header](std::size_t at)
+		{
+			return (std::uint32_t{header[at]} << 24) | (std::uint32_t{header[at + 1]} << 16)
+				| (std::uint32_t{header[at + 2]} << 8) | std::uint32_t{header[at + 3]};
+		};
+		width = be32(16);
+		height = be32(20);
+		return true;
+	}
 
-		std::string screen_owner(const IGameScreen* screen)
+	static agent_bridge::json screen_id_or_null(const IGameScreen* screen)
+	{
+		if (screen == nullptr || screen->get_type_id() == nullptr)
 		{
-			return std::string("screen:") + (screen != nullptr && screen->get_type_id() != nullptr ? screen->get_type_id() : "none");
+			return nullptr;
 		}
+		return screen->get_type_id();
+	}
 
-		// the world screen is up with a player and a loaded map
-		bool in_world(CGame& game)
-		{
-			return game.on_game() != nullptr && game.m_player != nullptr && game.m_map_data != nullptr;
-		}
+	// What takes input now: an overlay hides the base screen's controls (update_screens_impl suppresses it)
+	static IGameScreen* input_surface()
+	{
+		IGameScreen* overlay = GameModeManager::get_active_overlay();
+		return overlay != nullptr ? overlay : GameModeManager::get_active_screen();
+	}
 
-		// characters, not bytes: count the UTF-8 lead bytes
-		std::size_t utf8_length(const std::string& text)
-		{
-			return static_cast<std::size_t>(std::count_if(text.begin(), text.end(),
-				[](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
-		}
+	static std::string screen_owner(const IGameScreen* screen)
+	{
+		return std::string("screen:") + (screen != nullptr && screen->get_type_id() != nullptr ? screen->get_type_id() : "none");
+	}
+
+	// the world screen is up with a player and a loaded map
+	static bool in_world(CGame& game)
+	{
+		return game.on_game() != nullptr && game.m_player != nullptr && game.m_map_data != nullptr;
+	}
+
+	// characters, not bytes: count the UTF-8 lead bytes
+	static std::size_t utf8_length(const std::string& text)
+	{
+		return static_cast<std::size_t>(std::count_if(text.begin(), text.end(),
+			[](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
 	}
 
 	// The one dispatch table; ping's commands[] is built from it, so the list never drifts from the code
@@ -208,6 +230,15 @@ namespace hb::client
 		{"walk_to", &agent_bridge::run_walk_to, "x y timeout_ms wait"},
 		{"close_window", &agent_bridge::run_close_window, "name dialog_id"},
 		{"set_audio", &agent_bridge::run_set_audio, "master music effects"},
+		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max object_id"},
+		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
+		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
+		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
+		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
+		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame x y radius"},
+		{"effect_test", &agent_bridge::run_effect_test, "type sx sy dx dy frame"},
+		{"weather_test", &agent_bridge::run_weather_test, "type"},
+		{"send_packet", &agent_bridge::run_send_packet, "sub_type payload x y dir v1 v2 v3 v4 text msg_id msg_type hex"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -222,7 +253,6 @@ namespace hb::client
 		m_acceptor.close(ec);
 	}
 
-	// The entry points from the frame loop: anything that still throws disables the bridge, never the game
 	bool agent_bridge::start(std::uint16_t port)
 	{
 		try
@@ -744,7 +774,7 @@ namespace hb::client
 			// the object under the pointer (CursorTarget's focus), as the cursor and the HUD see it
 			if (CursorTarget::has_focused_object())
 			{
-				result["target"] = {{"name", std::string(CursorTarget::get_focused_name())},
+				result["target"] = {{"name", CursorTarget::get_focused_name()},
 					{"x", CursorTarget::get_focused_map_x()}, {"y", CursorTarget::get_focused_map_y()}};
 			}
 			else
@@ -911,222 +941,219 @@ namespace hb::client
 	// input (HH-0038)
 	//-------------------------------------------------------------------------
 
-	namespace
-	{
-		constexpr std::size_t max_jobs = 16;
-		constexpr std::size_t max_text_bytes = 256;
-		// CControls reads at most this many typed characters per update, so a text step carries no more
-		constexpr std::size_t chars_per_step = static_cast<std::size_t>(cc::input_state::max_typed_chars);
-		constexpr int max_coordinate = 16384;
-		constexpr int default_job_timeout_ms = 10000;
-		constexpr int default_wait_timeout_ms = 5000;
-		constexpr int max_timeout_ms = 60000;
-		constexpr std::size_t max_waits = 8;
-		constexpr std::size_t max_wait_conditions = 16;
-		constexpr int max_wheel_notches = 20;
-		constexpr int wheel_delta_per_notch = 120; // as SFMLWindow converts a wheel step
-		constexpr std::uint32_t text_char_message = 0x0102; // the WM_CHAR-style id SFMLWindow passes to on_text_input
+	constexpr std::size_t max_jobs = 16;
+	constexpr std::size_t max_text_bytes = 256;
+	// CControls reads at most this many typed characters per update, so a text step carries no more
+	constexpr std::size_t chars_per_step = static_cast<std::size_t>(cc::input_state::max_typed_chars);
+	constexpr int max_coordinate = 16384;
+	constexpr int default_job_timeout_ms = 10000;
+	constexpr int default_wait_timeout_ms = 5000;
+	constexpr int max_timeout_ms = 60000;
+	constexpr std::size_t max_waits = 8;
+	constexpr std::size_t max_wait_conditions = 16;
+	constexpr int max_wheel_notches = 20;
+	constexpr int wheel_delta_per_notch = 120; // as SFMLWindow converts a wheel step
+	constexpr std::uint32_t text_char_message = 0x0102; // the WM_CHAR-style id SFMLWindow passes to on_text_input
 
+	namespace bridge_keys
+	{
 		struct key_name
 		{
 			std::string_view name;
 			KeyCode code;
 		};
-
-		// SDL's names (lowercase); single letters, digits and f1-f12 are derived in key_from_name
-		constexpr std::array named_keys = {
-			key_name{"up", KeyCode::Up}, key_name{"down", KeyCode::Down}, key_name{"left", KeyCode::Left},
-			key_name{"right", KeyCode::Right}, key_name{"enter", KeyCode::Enter}, key_name{"escape", KeyCode::Escape},
-			key_name{"backspace", KeyCode::Backspace}, key_name{"delete", KeyCode::Delete},
-			key_name{"home", KeyCode::Home}, key_name{"end", KeyCode::End}, key_name{"tab", KeyCode::Tab},
-			key_name{"space", KeyCode::Space}, key_name{"insert", KeyCode::Insert},
-			key_name{"page_up", KeyCode::PageUp}, key_name{"page_down", KeyCode::PageDown},
-			key_name{"plus", KeyCode::Equal}, key_name{"minus", KeyCode::Hyphen}, key_name{"grave", KeyCode::Grave},
-			key_name{"shift", KeyCode::LShift}, key_name{"ctrl", KeyCode::LControl}, key_name{"alt", KeyCode::LAlt},
-		};
-
-		std::optional<KeyCode> key_from_name(std::string_view name)
-		{
-			if (name.size() == 1)
-			{
-				const char c = name.front();
-				if (c >= 'a' && c <= 'z')
-				{
-					return static_cast<KeyCode>(c - 'a' + 'A');
-				}
-				if (c >= '0' && c <= '9')
-				{
-					return static_cast<KeyCode>(c);
-				}
-			}
-			if (name.size() >= 2 && name.size() <= 3 && name.front() == 'f')
-			{
-				int number = 0;
-				const auto [end, ec] = std::from_chars(name.data() + 1, name.data() + name.size(), number);
-				if (ec == std::errc{} && end == name.data() + name.size() && number >= 1 && number <= 12)
-				{
-					return static_cast<KeyCode>(static_cast<int>(KeyCode::F1) + number - 1);
-				}
-			}
-			for (const key_name& known : named_keys)
-			{
-				if (known.name == name)
-				{
-					return known.code;
-				}
-			}
-			return std::nullopt;
-		}
-
-		// UTF-8 to code points; false on malformed or overlong input, a surrogate, or a control character
-		bool decode_text(std::string_view text, std::vector<std::uint32_t>& out)
-		{
-			for (std::size_t i = 0; i < text.size();)
-			{
-				const auto lead = static_cast<unsigned char>(text[i]);
-				std::uint32_t cp = 0;
-				std::size_t length = 0;
-				std::uint32_t minimum = 0;
-				if (lead < 0x80)
-				{
-					cp = lead;
-					length = 1;
-				}
-				else if ((lead & 0xE0) == 0xC0)
-				{
-					cp = lead & 0x1Fu;
-					length = 2;
-					minimum = 0x80;
-				}
-				else if ((lead & 0xF0) == 0xE0)
-				{
-					cp = lead & 0x0Fu;
-					length = 3;
-					minimum = 0x800;
-				}
-				else if ((lead & 0xF8) == 0xF0)
-				{
-					cp = lead & 0x07u;
-					length = 4;
-					minimum = 0x10000;
-				}
-				else
-				{
-					return false;
-				}
-				if (i + length > text.size())
-				{
-					return false;
-				}
-				for (std::size_t j = 1; j < length; ++j)
-				{
-					const auto next = static_cast<unsigned char>(text[i + j]);
-					if ((next & 0xC0) != 0x80)
-					{
-						return false;
-					}
-					cp = (cp << 6) | (next & 0x3Fu);
-				}
-				if (cp < minimum || cp < 32 || cp == 127 || (cp >= 0x80 && cp < 0xA0) || (cp >= 0xD800 && cp <= 0xDFFF)
-					|| cp > 0x10FFFF)
-				{
-					return false;
-				}
-				out.push_back(cp);
-				i += length;
-			}
-			return true;
-		}
-
-		bool read_bool(const agent_bridge::json& args, const char* key, bool& out, std::string& error)
-		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			if (!found->is_boolean())
-			{
-				error = std::format("'{}' must be a boolean", key);
-				return false;
-			}
-			out = found->get<bool>();
-			return true;
-		}
-
-		bool read_int(const agent_bridge::json& args, const char* key, bool required, int low, int high, int& out,
-			std::string& error)
-		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				if (required)
-				{
-					error = std::format("'{}' is required", key);
-				}
-				return !required;
-			}
-			// an unsigned value above INT64_MAX would wrap negative through get<int64_t>, so it is checked as unsigned
-			const bool in_range = found->is_number_unsigned()
-				? high >= 0 && found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
-					&& (low <= 0 || found->get<std::uint64_t>() >= static_cast<std::uint64_t>(low))
-				: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
-			if (!in_range)
-			{
-				error = std::format("'{}' must be an integer in {}..{}", key, low, high);
-				return false;
-			}
-			out = found->get<int>();
-			return true;
-		}
-
-		bool read_button(const agent_bridge::json& args, int& button, std::string& error)
-		{
-			button = hb::shared::input::MouseButton::Left;
-			const auto found = args.find("button");
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			const std::string name = found->is_string() ? found->get<std::string>() : std::string{};
-			if (name == "left")
-			{
-				return true;
-			}
-			if (name == "right")
-			{
-				button = hb::shared::input::MouseButton::Right;
-				return true;
-			}
-			if (name == "middle")
-			{
-				button = hb::shared::input::MouseButton::Middle;
-				return true;
-			}
-			error = "'button' must be left, right or middle";
-			return false;
-		}
 	}
 
-	namespace
+	// SDL's names (lowercase); single letters, digits and f1-f12 are derived in key_from_name
+	constexpr std::array named_keys = {
+		bridge_keys::key_name{"up", KeyCode::Up}, bridge_keys::key_name{"down", KeyCode::Down}, bridge_keys::key_name{"left", KeyCode::Left},
+		bridge_keys::key_name{"right", KeyCode::Right}, bridge_keys::key_name{"enter", KeyCode::Enter}, bridge_keys::key_name{"escape", KeyCode::Escape},
+		bridge_keys::key_name{"backspace", KeyCode::Backspace}, bridge_keys::key_name{"delete", KeyCode::Delete},
+		bridge_keys::key_name{"home", KeyCode::Home}, bridge_keys::key_name{"end", KeyCode::End}, bridge_keys::key_name{"tab", KeyCode::Tab},
+		bridge_keys::key_name{"space", KeyCode::Space}, bridge_keys::key_name{"insert", KeyCode::Insert},
+		bridge_keys::key_name{"page_up", KeyCode::PageUp}, bridge_keys::key_name{"page_down", KeyCode::PageDown},
+		bridge_keys::key_name{"plus", KeyCode::Equal}, bridge_keys::key_name{"minus", KeyCode::Hyphen}, bridge_keys::key_name{"grave", KeyCode::Grave},
+		bridge_keys::key_name{"shift", KeyCode::LShift}, bridge_keys::key_name{"ctrl", KeyCode::LControl}, bridge_keys::key_name{"alt", KeyCode::LAlt},
+	};
+
+	static std::optional<KeyCode> key_from_name(std::string_view name)
 	{
-		// x and y, and whether they are window pixels ("space": "window") rather than UI units (the default)
-		bool read_point(const agent_bridge::json& args, int& x, int& y, bool& window_space, std::string& error)
+		if (name.size() == 1)
 		{
-			if (!read_int(args, "x", true, -max_coordinate, max_coordinate, x, error)
-				|| !read_int(args, "y", true, -max_coordinate, max_coordinate, y, error))
+			const char c = name.front();
+			if (c >= 'a' && c <= 'z')
+			{
+				return static_cast<KeyCode>(c - 'a' + 'A');
+			}
+			if (c >= '0' && c <= '9')
+			{
+				return static_cast<KeyCode>(c);
+			}
+		}
+		if (name.size() >= 2 && name.size() <= 3 && name.front() == 'f')
+		{
+			int number = 0;
+			const auto [end, ec] = std::from_chars(name.data() + 1, name.data() + name.size(), number);
+			if (ec == std::errc{} && end == name.data() + name.size() && number >= 1 && number <= 12)
+			{
+				return static_cast<KeyCode>(static_cast<int>(KeyCode::F1) + number - 1);
+			}
+		}
+		for (const bridge_keys::key_name& known : named_keys)
+		{
+			if (known.name == name)
+			{
+				return known.code;
+			}
+		}
+		return std::nullopt;
+	}
+
+	// UTF-8 to code points; false on malformed or overlong input, a surrogate, or a control character
+	static bool decode_text(std::string_view text, std::vector<std::uint32_t>& out)
+	{
+		for (std::size_t i = 0; i < text.size();)
+		{
+			const auto lead = static_cast<unsigned char>(text[i]);
+			std::uint32_t cp = 0;
+			std::size_t length = 0;
+			std::uint32_t minimum = 0;
+			if (lead < 0x80)
+			{
+				cp = lead;
+				length = 1;
+			}
+			else if ((lead & 0xE0) == 0xC0)
+			{
+				cp = lead & 0x1Fu;
+				length = 2;
+				minimum = 0x80;
+			}
+			else if ((lead & 0xF0) == 0xE0)
+			{
+				cp = lead & 0x0Fu;
+				length = 3;
+				minimum = 0x800;
+			}
+			else if ((lead & 0xF8) == 0xF0)
+			{
+				cp = lead & 0x07u;
+				length = 4;
+				minimum = 0x10000;
+			}
+			else
 			{
 				return false;
 			}
-			const auto space = args.find("space");
-			window_space = space != args.end() && *space == "window";
-			if (window_space || space == args.end() || space->is_null() || *space == "ui" || *space == "logical")
+			if (i + length > text.size())
 			{
-				return true;
+				return false;
 			}
-			error = "'space' must be ui or window";
+			for (std::size_t j = 1; j < length; ++j)
+			{
+				const auto next = static_cast<unsigned char>(text[i + j]);
+				if ((next & 0xC0) != 0x80)
+				{
+					return false;
+				}
+				cp = (cp << 6) | (next & 0x3Fu);
+			}
+			if (cp < minimum || cp < 32 || cp == 127 || (cp >= 0x80 && cp < 0xA0) || (cp >= 0xD800 && cp <= 0xDFFF)
+				|| cp > 0x10FFFF)
+			{
+				return false;
+			}
+			out.push_back(cp);
+			i += length;
+		}
+		return true;
+	}
+
+	static bool read_bool(const agent_bridge::json& args, std::string_view key, bool& out, std::string& error)
+	{
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
+			return true;
+		}
+		if (!found->is_boolean())
+		{
+			error = std::format("'{}' must be a boolean", key);
 			return false;
 		}
+		out = found->get<bool>();
+		return true;
+	}
+
+	static bool read_int(const agent_bridge::json& args, std::string_view key, bool required, int low, int high, int& out,
+		std::string& error)
+	{
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
+			if (required)
+			{
+				error = std::format("'{}' is required", key);
+			}
+			return !required;
+		}
+		// an unsigned value above INT64_MAX would wrap negative through get<int64_t>, so it is checked as unsigned
+		const bool in_range = found->is_number_unsigned()
+			? high >= 0 && found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
+				&& (low <= 0 || found->get<std::uint64_t>() >= static_cast<std::uint64_t>(low))
+			: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
+		if (!in_range)
+		{
+			error = std::format("'{}' must be an integer in {}..{}", key, low, high);
+			return false;
+		}
+		out = found->get<int>();
+		return true;
+	}
+
+	static bool read_button(const agent_bridge::json& args, int& button, std::string& error)
+	{
+		button = hb::shared::input::MouseButton::Left;
+		const auto found = args.find("button");
+		if (found == args.end() || found->is_null())
+		{
+			return true;
+		}
+		const std::string name = found->is_string() ? found->get<std::string>() : std::string{};
+		if (name == "left")
+		{
+			return true;
+		}
+		if (name == "right")
+		{
+			button = hb::shared::input::MouseButton::Right;
+			return true;
+		}
+		if (name == "middle")
+		{
+			button = hb::shared::input::MouseButton::Middle;
+			return true;
+		}
+		error = "'button' must be left, right or middle";
+		return false;
+	}
+
+	// x and y, and whether they are window pixels ("space": "window") rather than UI units (the default)
+	static bool read_point(const agent_bridge::json& args, int& x, int& y, bool& window_space, std::string& error)
+	{
+		if (!read_int(args, "x", true, -max_coordinate, max_coordinate, x, error)
+			|| !read_int(args, "y", true, -max_coordinate, max_coordinate, y, error))
+		{
+			return false;
+		}
+		const auto space = args.find("space");
+		window_space = space != args.end() && *space == "window";
+		if (window_space || space == args.end() || space->is_null() || *space == "ui" || *space == "logical")
+		{
+			return true;
+		}
+		error = "'space' must be ui or window";
+		return false;
 	}
 
 	bool agent_bridge::resolve_xy(const json& args, CGame&, int& x, int& y, std::string& error) const
@@ -1449,8 +1476,10 @@ namespace hb::client
 		return queue_click(id, args, x, y, json::object(), error);
 	}
 
-	// The click shared by click and widget_click: args carry button, count, shift, ctrl and timeout_ms; extra keys
-	// are merged into the reply. false = queued, the reply comes when the job finishes.
+	/// <summary>Queues the click shared by click and widget_click: args carry button, count, shift, ctrl and
+	/// timeout_ms; extra keys are merged into the reply. Returns false when queued; the reply then comes when the
+	/// job finishes.</summary>
+	/// <tags>click, input queue</tags>
 	bool agent_bridge::queue_click(const json& id, const json& args, int x, int y, const json& extra, std::string& error,
 		const std::string& widget)
 	{
@@ -1524,7 +1553,9 @@ namespace hb::client
 		return queue_click(id, args, x, y, json{{"widget", wanted}, {"enabled", enabled}}, error, wanted);
 	}
 
-	// Every widget that takes input now: the overlay's or screen's controls, and (no overlay) the dialogs
+	/// <summary>Lists every widget that takes input now: the overlay's or screen's controls, and the dialogs when
+	/// no overlay is up.</summary>
+	/// <tags>widget, overlay</tags>
 	std::vector<agent_bridge::widget_row> agent_bridge::input_rows(CGame& active_game) const
 	{
 		std::vector<widget_row> rows = control_rows(input_surface());
@@ -1536,7 +1567,8 @@ namespace hb::client
 		return rows;
 	}
 
-	// The clamped centre of a named, visible widget; false with `error` set when there is none
+	/// <summary>Returns the clamped centre of a named, visible widget; false with `error` set when there is none.</summary>
+	/// <tags>widget</tags>
 	bool agent_bridge::widget_centre(CGame& active_game, const std::string& name, int& x, int& y, bool& enabled,
 		std::string& error) const
 	{
@@ -1610,7 +1642,7 @@ namespace hb::client
 			{
 				if (entry.id == control.id())
 				{
-					add_row(entry.name, entry.part_x, entry.part_w);
+					add_row(std::string(entry.name), entry.part_x, entry.part_w);
 					named = true;
 				}
 			}
@@ -1642,16 +1674,6 @@ namespace hb::client
 			row.y = dialog->m_y;
 			row.w = dialog->m_size_x;
 			row.h = dialog->m_size_y;
-			if (dialog->get_id() == DialogBoxId::HudPanel && active_game.m_Renderer != nullptr)
-			{
-				// the HUD is laid out and hit-tested in world-rect units: map both corners into UI units
-				const auto top_left = active_game.m_Renderer->world_to_ui({row.x, row.y});
-				const auto bottom_right = active_game.m_Renderer->world_to_ui({row.x + row.w, row.y + row.h});
-				row.x = top_left.x;
-				row.y = top_left.y;
-				row.w = bottom_right.x - top_left.x;
-				row.h = bottom_right.y - top_left.y;
-			}
 			row.focused = static_cast<int>(dialog->get_id()) == top;
 			row.is_dialog = true;
 			row.dialog_id = static_cast<int>(dialog->get_id());
@@ -2049,8 +2071,9 @@ namespace hb::client
 		return true;
 	}
 
-	// The events since the wait's trail start, as a drain reply: OBSERVE, not consume, so a wait never swallows
-	// the dropped counter a caller's own journal_drain must see
+	/// <summary>Appends the events since the wait's trail start, as a drain reply. The drain only observes, so a wait
+	/// never swallows the dropped counter a caller's own journal_drain must see.</summary>
+	/// <tags>wait_for, journal</tags>
 	void agent_bridge::append_wait_trail(const deferred_reply& wait, json& result) const
 	{
 		std::vector<journal_event> drained;
@@ -2155,59 +2178,56 @@ namespace hb::client
 	// the journal commands
 	//-------------------------------------------------------------------------
 
-	namespace
+	constexpr std::size_t min_coalesced_run = 3; // identical consecutive events in one reply collapse to a counted row
+
+	static bool read_string_list(const agent_bridge::json& args, std::string_view key, std::vector<std::string>& out,
+		std::string& error)
 	{
-		constexpr std::size_t min_coalesced_run = 3; // identical consecutive events in one reply collapse to a counted row
-
-		bool read_string_list(const agent_bridge::json& args, const char* key, std::vector<std::string>& out,
-			std::string& error)
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
 		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			if (!found->is_array() || !std::all_of(found->begin(), found->end(), [](const agent_bridge::json& e) { return e.is_string(); }))
-			{
-				error = std::format("'{}' must be an array of strings", key);
-				return false;
-			}
-			for (const agent_bridge::json& entry : *found)
-			{
-				out.push_back(entry.get<std::string>());
-			}
 			return true;
 		}
-
-		// a non-negative number, or absent
-		bool read_optional_u64(const agent_bridge::json& args, const char* key, std::optional<std::uint64_t>& out,
-			std::string& error)
+		if (!found->is_array() || !std::all_of(found->begin(), found->end(), [](const agent_bridge::json& e) { return e.is_string(); }))
 		{
-			out.reset();
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			if (!found->is_number_integer() || found->get<std::int64_t>() < 0)
-			{
-				error = std::format("'{}' must be a non-negative integer", key);
-				return false;
-			}
-			out = found->get<std::uint64_t>();
+			error = std::format("'{}' must be an array of strings", key);
+			return false;
+		}
+		for (const agent_bridge::json& entry : *found)
+		{
+			out.push_back(entry.get<std::string>());
+		}
+		return true;
+	}
+
+	// a non-negative number, or absent
+	static bool read_optional_u64(const agent_bridge::json& args, std::string_view key, std::optional<std::uint64_t>& out,
+		std::string& error)
+	{
+		out.reset();
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
 			return true;
 		}
-
-		bool read_event_max(const agent_bridge::json& args, std::size_t fallback, std::size_t& out, std::string& error)
+		if (!found->is_number_integer() || found->get<std::int64_t>() < 0)
 		{
-			int requested = static_cast<int>(fallback);
-			if (!read_int(args, "max", false, 1, static_cast<int>(journal_max_capacity), requested, error))
-			{
-				return false;
-			}
-			out = static_cast<std::size_t>(requested);
-			return true;
+			error = std::format("'{}' must be a non-negative integer", key);
+			return false;
 		}
+		out = found->get<std::uint64_t>();
+		return true;
+	}
+
+	static bool read_event_max(const agent_bridge::json& args, std::size_t fallback, std::size_t& out, std::string& error)
+	{
+		int requested = static_cast<int>(fallback);
+		if (!read_int(args, "max", false, 1, static_cast<int>(journal_max_capacity), requested, error))
+		{
+			return false;
+		}
+		out = static_cast<std::size_t>(requested);
+		return true;
 	}
 
 	bool agent_bridge::read_data_filter(const json& args, journal_data_filter& out, std::string& error)
@@ -2269,7 +2289,9 @@ namespace hb::client
 			{"data", parsed.is_object() ? std::move(parsed) : json::object()}};
 	}
 
-	// Runs are consecutive IN THIS REPLY (after the filter); a reader counts with `count`
+	/// <summary>Builds the reply rows for journal events, collapsing runs of identical events. Runs are consecutive
+	/// in this reply (after the filter); a reader counts with `count`.</summary>
+	/// <tags>journal, coalesced runs</tags>
 	agent_bridge::json agent_bridge::journal_events_json(const std::vector<journal_event>& events)
 	{
 		json rows = json::array();
@@ -2329,7 +2351,7 @@ namespace hb::client
 		const agent_journal::query_result query = agent_journal::get().query(window, max_events, selector, newest_first);
 		std::reverse(newest_first.begin(), newest_first.end()); // rows are oldest first, collapsed as a drain's are
 		json echoed = json::object();
-		const auto echo = [&echoed](const char* key, const std::optional<std::uint64_t>& bound)
+		const auto echo = [&echoed](std::string_view key, const std::optional<std::uint64_t>& bound)
 		{
 			if (bound)
 			{
@@ -2429,62 +2451,62 @@ namespace hb::client
 	// world commands (HH-0042): entities, tile_to_screen, walk_to, close_window, set_audio
 	//-------------------------------------------------------------------------
 
-	namespace
+	constexpr int world_tile_size = 32;  // world units per tile (the draw loop's TILE_SIZE)
+	// The cursor picks tile floor((camera + pointer + 15) / 32) (CGame's m_mcx rule, screen_on_game.cpp), so a
+	// tile's centre is its draw origin, tile * 32 - camera
+	constexpr int world_pick_bias = 15;
+	constexpr int default_walk_timeout_ms = 15000;
+	constexpr int walk_stall_ms = 2500;  // no tile change for this long while not at the goal = blocked
+	constexpr int default_entity_max = 100;
+	constexpr int max_dialog_id = 256; // above every registered dialog id
+
+	// the HUD pieces that stay up: closing one has no way back short of a restart
+	static bool is_permanent_dialog(DialogBoxId::Type id)
 	{
-		constexpr int world_tile_size = 32;  // world units per tile (the draw loop's TILE_SIZE)
-		// The cursor picks tile floor((camera + pointer + 15) / 32) (CGame's m_mcx rule, screen_on_game.cpp), so a
-		// tile's centre is its draw origin, tile * 32 - camera
-		constexpr int world_pick_bias = 15;
-		constexpr int default_walk_timeout_ms = 15000;
-		constexpr int walk_stall_ms = 2500;  // no tile change for this long while not at the goal = blocked
-		constexpr int default_entity_max = 100;
-		constexpr int max_dialog_id = 256; // above every registered dialog id
+		return id == DialogBoxId::HudPanel || id == DialogBoxId::StatusOverlay;
+	}
 
-		// the HUD pieces that stay up: closing one has no way back short of a restart
-		bool is_permanent_dialog(DialogBoxId::Type id)
+	static int floor_div(int value, int divisor)
+	{
+		int quotient = value / divisor;
+		if ((value % divisor != 0) && ((value < 0) != (divisor < 0)))
 		{
-			return id == DialogBoxId::HudPanel || id == DialogBoxId::StatusOverlay;
+			--quotient;
 		}
+		return quotient;
+	}
 
-		int floor_div(int value, int divisor)
-		{
-			int quotient = value / divisor;
-			if ((value % divisor != 0) && ((value < 0) != (divisor < 0)))
-			{
-				--quotient;
-			}
-			return quotient;
-		}
+	static int chebyshev(int ax, int ay, int bx, int by)
+	{
+		return std::max(std::abs(ax - bx), std::abs(ay - by));
+	}
 
-		int chebyshev(int ax, int ay, int bx, int by)
+	// the friendly characters a player talks to or is guarded by; every other creature is a "creature"
+	static bool is_friendly_npc(short type)
+	{
+		namespace owner = hb::shared::owner;
+		switch (type)
 		{
-			return std::max(std::abs(ax - bx), std::abs(ay - by));
-		}
-
-		// the friendly characters a player talks to or is guarded by; every other creature is a "creature"
-		bool is_friendly_npc(short type)
-		{
-			namespace owner = hb::shared::owner;
-			switch (type)
-			{
-			case owner::ShopKeeper: case owner::Gandalf: case owner::Howard: case owner::Guard: case owner::Tom:
-			case owner::William: case owner::Kennedy: case owner::McGaffin: case owner::Perry: case owner::Devlin:
-				return true;
-			default:
-				return false;
-			}
+		case owner::ShopKeeper: case owner::Gandalf: case owner::Howard: case owner::Guard: case owner::Tom:
+		case owner::William: case owner::Kennedy: case owner::McGaffin: case owner::Perry: case owner::Devlin:
+			return true;
+		default:
+			return false;
 		}
 	}
 
-	// A tile's centre as UI units and window pixels, through the camera and the world rect
+	/// <summary>Returns a tile's centre as UI units and window pixels, through the camera and the world rect.</summary>
+	/// <tags>tile, camera</tags>
 	bool agent_bridge::tile_point(CGame& active_game, int tile_x, int tile_y, json& point, bool& on_screen) const
 	{
 		if (active_game.m_Renderer == nullptr)
 		{
 			return false;
 		}
-		const int world_x = tile_x * world_tile_size - active_game.m_Camera.get_x();
-		const int world_y = tile_y * world_tile_size - active_game.m_Camera.get_y();
+		// Where the tile shows: the composite draws the world the camera's sub-pixel remainder left/up (rounded, as
+		// picking reads it back)
+		const int world_x = tile_x * world_tile_size - active_game.m_Camera.get_x() - active_game.m_Camera.pick_offset_x();
+		const int world_y = tile_y * world_tile_size - active_game.m_Camera.get_y() - active_game.m_Camera.pick_offset_y();
 		const hb::shared::geometry::GamePoint ui = active_game.m_Renderer->world_to_ui({world_x, world_y});
 		int window_x = ui.x;
 		int window_y = ui.y;
@@ -2498,7 +2520,8 @@ namespace hb::client
 		return true;
 	}
 
-	// The map tile under a UI point (the rule the cursor picks by); false outside the loaded map
+	/// <summary>Returns the map tile under a UI point, by the rule the cursor picks with; false outside the loaded map.</summary>
+	/// <tags>tile picking</tags>
 	bool agent_bridge::tile_at_ui(CGame& active_game, int ui_x, int ui_y, int& tile_x, int& tile_y) const
 	{
 		if (active_game.m_Renderer == nullptr || active_game.m_map_data == nullptr)
@@ -2506,20 +2529,24 @@ namespace hb::client
 			return false;
 		}
 		const hb::shared::geometry::GamePoint world = active_game.m_Renderer->ui_to_world({ui_x, ui_y});
-		tile_x = floor_div(active_game.m_Camera.get_x() + world.x + world_pick_bias, world_tile_size);
-		tile_y = floor_div(active_game.m_Camera.get_y() + world.y + world_pick_bias, world_tile_size);
+		tile_x = floor_div(active_game.m_Camera.get_x() + active_game.m_Camera.pick_offset_x() + world.x + world_pick_bias, world_tile_size);
+		tile_y = floor_div(active_game.m_Camera.get_y() + active_game.m_Camera.pick_offset_y() + world.y + world_pick_bias, world_tile_size);
 		return true;
 	}
 
-	// The entities and the ground item on one loaded map cell, as rows ordered by (distance, id)
+	/// <summary>Lists the entities and the ground item on one loaded map cell, as rows ordered by (distance, id).</summary>
+	/// <tags>map cell, entity</tags>
 	void agent_bridge::cell_rows(CGame& active_game, int cell_x, int cell_y, std::vector<std::pair<std::pair<int, int>, json>>& out) const
 	{
 		namespace owner = hb::shared::owner;
 		const CTile& cell = active_game.m_map_data->m_data[cell_x][cell_y];
 		const int tile_x = active_game.m_map_data->m_pivot_x + cell_x;
 		const int tile_y = active_game.m_map_data->m_pivot_y + cell_y;
-		const bool has_object = cell.m_object_id != 0 && cell.m_object_id != active_game.m_player->m_player_object_id;
-		const bool has_dead = cell.m_dead_object_id != 0;
+		// A cell a departed owner left keeps its object id with owner type 0 (map_data's leave path); it is not drawn,
+		// so it is not listed either (as the debug menu).
+		const bool has_object = cell.m_object_id != 0 && cell.m_owner_type != 0
+			&& cell.m_object_id != active_game.m_player->m_player_object_id;
+		const bool has_dead = cell.m_dead_object_id != 0 && cell.m_dead_owner_type != 0;
 		const bool has_item = cell.m_item_id > 0 && cell.m_item_id < static_cast<short>(active_game.m_item_config_list.size());
 		if (!has_object && !has_dead && !has_item)
 		{
@@ -2534,7 +2561,7 @@ namespace hb::client
 			std::string name = listed_name;
 			if (owner::is_npc(type))
 			{
-				name = active_game.get_npc_config_name_by_id(config_id);
+				name = hb::client::get_npc_config_name_by_id(&active_game, config_id);
 			}
 			json row = {{"object_id", object_id},
 				{"kind", owner::is_player(type) ? "player" : (is_friendly_npc(type) ? "npc" : "creature")},
@@ -2558,9 +2585,9 @@ namespace hb::client
 		}
 		if (has_item)
 		{
-			const auto& config = active_game.m_item_config_list[cell.m_item_id];
+			const CItem* config = hb::client::get_item_config(&active_game, cell.m_item_id);
 			out.emplace_back(std::pair{distance, 100000 + cell.m_item_id},
-				json{{"kind", "item"}, {"name", config != nullptr ? std::string(config->m_name) : std::string{}},
+				json{{"kind", "item"}, {"name", config != nullptr ? hb::client::get_item_base_name(*config) : std::string{}},
 					{"item_id", cell.m_item_id}, {"tile", {tile_x, tile_y}}, {"distance", distance},
 					{"on_screen", on_screen}, {"point", point}});
 		}
@@ -2709,7 +2736,7 @@ namespace hb::client
 			player.m_Controller.set_destination(static_cast<short>(goal_x), static_cast<short>(goal_y));
 			player.m_Controller.calculate_player_turn(player.m_player_x, player.m_player_y, active_game.m_map_data.get());
 		}
-		else if (command == hb::shared::action::Type::Move || command == hb::shared::action::Type::Run)
+		else if (hb::shared::action::is_step(command))
 		{
 			player.m_Controller.set_destination(static_cast<short>(goal_x), static_cast<short>(goal_y));
 		}
@@ -2743,7 +2770,7 @@ namespace hb::client
 		return false; // settle_walk answers when the player arrives, is blocked or the time is up
 	}
 
-	void agent_bridge::finish_walk(std::string_view status, const char* reason)
+	void agent_bridge::finish_walk(std::string_view status, std::string_view reason)
 	{
 		if (!m_walk)
 		{
@@ -2754,9 +2781,9 @@ namespace hb::client
 		json result = {{"status", std::string(status)}, {"goal", {job.goal_x, job.goal_y}}, {"from", {job.from_x, job.from_y}},
 			{"at", {job.last_x, job.last_y}}, {"map", job.map},
 			{"elapsed_ms", std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - job.started).count()}};
-		if (reason != nullptr)
+		if (!reason.empty())
 		{
-			result["reason"] = reason;
+			result["reason"] = std::string(reason);
 		}
 		queue_reply(job.id, result, {});
 	}
@@ -2806,8 +2833,7 @@ namespace hb::client
 			stop_walking();
 			finish_walk("blocked", "no step led nearer for 2.5 s");
 		}
-		else if ((command != hb::shared::action::Type::Move && command != hb::shared::action::Type::Run
-				&& command != hb::shared::action::Type::stop)
+		else if ((!hb::shared::action::is_step(command) && command != hb::shared::action::Type::stop)
 			|| controller.get_destination_x() != job.goal_x || controller.get_destination_y() != job.goal_y)
 		{
 			// someone else (the player, a click) took the controller or moved the destination
@@ -2928,6 +2954,1287 @@ namespace hb::client
 		result["music"] = audio.get_music_volume();
 		result["effects"] = audio.get_sound_volume();
 		result["persisted"] = false;
+		return true;
+	}
+
+	constexpr std::size_t send_packet_reply_bytes = 256; // the reply echoes at most this many bytes of what went out
+
+	// An integer argument that may use the whole range of a wire field; absent or null leaves 'out' (zero) alone
+	static bool read_wide(const agent_bridge::json& args, std::string_view key, std::int64_t low, std::int64_t high,
+		std::int64_t& out, std::string& error)
+	{
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
+			return true;
+		}
+		const bool in_range = found->is_number_unsigned()
+			? found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
+			: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
+		if (!in_range)
+		{
+			error = std::format("'{}' must be an integer in {}..{}", key, low, high);
+			return false;
+		}
+		out = found->is_number_unsigned() ? static_cast<std::int64_t>(found->get<std::uint64_t>()) : found->get<std::int64_t>();
+		return true;
+	}
+
+	// Hex digits with optional whitespace between bytes; false on an odd digit count or a stray character
+	static bool decode_hex(std::string_view text, std::vector<char>& bytes)
+	{
+		int high = -1;
+		for (const char c : text)
+		{
+			if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+			{
+				continue;
+			}
+			int digit = 0;
+			if (c >= '0' && c <= '9') digit = c - '0';
+			else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+			else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+			else return false;
+			if (high < 0)
+			{
+				high = digit;
+			}
+			else
+			{
+				bytes.push_back(static_cast<char>((high << 4) | digit));
+				high = -1;
+			}
+		}
+		return high < 0;
+	}
+
+	static std::string encode_hex(const char* data, std::size_t size)
+	{
+		std::string text;
+		text.reserve(size * 2);
+		for (std::size_t i = 0; i < size; ++i)
+		{
+			text += std::format("{:02x}", static_cast<unsigned char>(data[i]));
+		}
+		return text;
+	}
+
+	/// <summary>Exploit testing: one hand-built game packet through the live link (net_link::send, so
+	/// framing, encryption and the link's own size cap apply). Two forms.</summary>
+	/// <tags>send_packet, exploit testing</tags>
+	/// <remarks>Common: a CommandCommon packet from sub_type (the header's msg_type) and an optional hex payload, the bytes
+	/// of that sub-type's protocol 5 struct after the header; no payload is the header-only form. Raw: msg_id, msg_type
+	/// and hex, the payload after the 6-byte header (u32 msg_id + u16 msg_type, little-endian), which the bridge
+	/// prepends.</remarks>
+	bool agent_bridge::run_send_packet(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		const bool raw = args.contains("hex") || args.contains("msg_id") || args.contains("msg_type");
+		const bool common = args.contains("sub_type");
+		if (raw == common)
+		{
+			error = "give either sub_type (a CommandCommon packet) or msg_id, msg_type and hex (a raw packet), not both or neither";
+			return true;
+		}
+
+		std::vector<char> bytes;
+		if (common)
+		{
+			for (const std::string_view legacy : { "x", "y", "dir", "v1", "v2", "v3", "v4", "text" })
+			{
+				if (args.contains(legacy))
+				{
+					error = std::format("'{}' is gone: protocol 5 has one layout per sub_type, so give the bytes after the header as 'payload' (hex)", legacy);
+					return true;
+				}
+			}
+			std::int64_t sub_type = 0;
+			if (!read_wide(args, "sub_type", 0, 65535, sub_type, error))
+			{
+				return true;
+			}
+			const auto envelope = hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(static_cast<std::uint16_t>(sub_type));
+			const char* first = reinterpret_cast<const char*>(&envelope);
+			bytes.assign(first, first + sizeof(envelope));
+			const auto payload = args.find("payload");
+			if (payload != args.end() && !payload->is_null())
+			{
+				if (!payload->is_string() || !decode_hex(payload->get<std::string>(), bytes))
+				{
+					error = "'payload' must be a string of an even number of hex digits (whitespace allowed)";
+					return true;
+				}
+			}
+		}
+		else
+		{
+			std::int64_t msg_id = 0, msg_type = 0;
+			if (!read_wide(args, "msg_id", 0, std::numeric_limits<std::uint32_t>::max(), msg_id, error)
+				|| !read_wide(args, "msg_type", 0, 65535, msg_type, error))
+			{
+				return true;
+			}
+			if (!args.contains("msg_id") || !args.contains("msg_type") || !args.contains("hex") || !args["hex"].is_string())
+			{
+				error = "a raw packet needs 'msg_id', 'msg_type' and 'hex' (a string)";
+				return true;
+			}
+			hb::net::PacketHeader header{};
+			header.msg_id = static_cast<std::uint32_t>(msg_id);
+			header.msg_type = static_cast<std::uint16_t>(msg_type);
+			const char* first = reinterpret_cast<const char*>(&header);
+			bytes.assign(first, first + sizeof(header));
+			if (!decode_hex(args["hex"].get<std::string>(), bytes))
+			{
+				error = "'hex' must be an even number of hex digits (whitespace allowed)";
+				return true;
+			}
+		}
+
+		if (bytes.size() > static_cast<std::size_t>(hb::shared::limits::MsgBufferSize))
+		{
+			error = std::format("the packet is {} bytes; the client's cap is {}", bytes.size(), hb::shared::limits::MsgBufferSize);
+			return true;
+		}
+
+		if (!hb::client::send_game_packet_raw(&active_game, bytes.data(), static_cast<std::uint32_t>(bytes.size())))
+		{
+			error = "the packet was not sent: no open game link, or the link refused it";
+			return true;
+		}
+		const std::size_t shown = std::min(bytes.size(), send_packet_reply_bytes);
+		result["form"] = common ? "common" : "raw";
+		result["size"] = bytes.size();
+		result["bytes"] = encode_hex(bytes.data(), shown);
+		result["truncated"] = shown < bytes.size();
+		return true;
+	}
+
+	// three decimals keep a read's rows short on the wire
+	static double round_ms(double value)
+	{
+		return std::round(value * 1000.0) / 1000.0;
+	}
+
+	// Bytes as MB, to the same three places
+	static double to_mb(std::uint64_t bytes)
+	{
+		return round_ms(static_cast<double>(bytes) / (1024.0 * 1024.0));
+	}
+
+	static agent_bridge::json frame_trace_summary(const std::vector<frame_sample>& samples)
+	{
+		agent_bridge::json summary = {{"frames", samples.size()}};
+		if (samples.empty())
+		{
+			return summary;
+		}
+		std::vector<double> present;
+		present.reserve(samples.size());
+		double work_total = 0.0, work_max = 0.0, call_total = 0.0, call_max = 0.0, draw_total = 0.0, draw_max = 0.0;
+		double texture_total = 0.0, texture_max = 0.0, background_total = 0.0, background_max = 0.0;
+		std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0, background_draws = 0;
+		int unlock[4] = {};
+		int world = 0, moving = 0, still_while_moving = 0, still_while_moving_fractional = 0;
+		int tracked = 0, tracked_moving = 0;
+		for (const frame_sample& sample : samples)
+		{
+			tracked += sample.tracked_found;
+			tracked_moving += sample.tracked_found && sample.tracked_moving;
+			present.push_back(sample.present_ms);
+			work_total += sample.work_ms;
+			work_max = std::max(work_max, sample.work_ms);
+			call_total += sample.present_call_ms;
+			call_max = std::max(call_max, sample.present_call_ms);
+			updates += sample.updates;
+			texture_loads += sample.texture_loads;
+			texture_total += sample.texture_ms;
+			texture_max = std::max(texture_max, sample.texture_ms);
+			gpu_max = std::max(gpu_max, sample.resident_gpu_bytes);
+			cpu_max = std::max(cpu_max, sample.resident_cpu_bytes);
+			for (int bit = 0; bit < 4; ++bit)
+			{
+				unlock[bit] += (sample.unlock >> bit) & 1;
+			}
+			if (sample.in_world)
+			{
+				++world;
+				draw_total += sample.draw_objects_ms;
+				draw_max = std::max(draw_max, sample.draw_objects_ms);
+				background_total += sample.background_ms;
+				background_max = std::max(background_max, sample.background_ms);
+				background_draws += sample.background_draws;
+				if (sample.moving)
+				{
+					++moving;
+					still_while_moving += sample.camera_dx == 0 && sample.camera_dy == 0;
+					still_while_moving_fractional += sample.camera_fdx == 0.0f && sample.camera_fdy == 0.0f;
+				}
+			}
+		}
+		std::vector<double> sorted = present;
+		std::sort(sorted.begin(), sorted.end());
+		const auto percentile = [&sorted](double p)
+		{
+			return round_ms(sorted[std::min(sorted.size() - 1, static_cast<std::size_t>(p * static_cast<double>(sorted.size())))]);
+		};
+		const double median = sorted[sorted.size() / 2];
+		const double count = static_cast<double>(samples.size());
+		// a hitch: a present gap half again the median (a dropped or late frame)
+		const auto hitches = std::count_if(present.begin(), present.end(), [median](double ms) { return ms > median * 1.5; });
+
+		summary["present_ms"] = {{"min", round_ms(sorted.front())}, {"p50", round_ms(median)}, {"p95", percentile(0.95)},
+			{"p99", percentile(0.99)}, {"max", round_ms(sorted.back())},
+			{"avg", round_ms(std::accumulate(present.begin(), present.end(), 0.0) / count)}};
+		summary["hitches"] = hitches;
+		summary["work_ms"] = {{"avg", round_ms(work_total / count)}, {"max", round_ms(work_max)}};
+		summary["present_call_ms"] = {{"avg", round_ms(call_total / count)}, {"max", round_ms(call_max)}};
+		summary["updates_per_frame"] = round_ms(static_cast<double>(updates) / count);
+		summary["unlock"] = {{"movement", unlock[0]}, {"rotation", unlock[1]}, {"animation_end", unlock[2]},
+			{"attack_cooldown", unlock[3]}};
+		summary["texture"] = {{"loads", texture_loads}, {"ms", round_ms(texture_total)}, {"frame_max_ms", round_ms(texture_max)},
+			{"resident_gpu_max_mb", to_mb(gpu_max)}, {"resident_gpu_now_mb", to_mb(samples.back().resident_gpu_bytes)},
+			{"resident_cpu_max_mb", to_mb(cpu_max)}, {"resident_cpu_now_mb", to_mb(samples.back().resident_cpu_bytes)}};
+		summary["world_frames"] = world;
+		summary["moving_frames"] = moving;
+		summary["still_while_moving"] = still_while_moving;  // whole-pixel camera
+		summary["still_while_moving_fractional"] = still_while_moving_fractional;  // with the sub-pixel remainder
+		summary["tracked_frames"] = tracked;  // frames the tracked entity was on a loaded cell
+		summary["tracked_moving_frames"] = tracked_moving;
+		if (world > 0)
+		{
+			summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
+			summary["background_ms"] = {{"avg", round_ms(background_total / world)}, {"max", round_ms(background_max)}};
+			summary["background_draws_per_frame"] = round_ms(static_cast<double>(background_draws) / world);
+		}
+		return summary;
+	}
+
+	/// <summary>Runs frame_trace (HH-0141): arm {capacity} starts an empty ring; read {max} returns the most
+	/// recent rows and a summary of all held; clear stops and drops the ring.</summary>
+	/// <tags>frame trace</tags>
+	bool agent_bridge::run_frame_trace(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		frame_trace& trace = frame_trace::get();
+		const auto action = args.find("action");
+		if (action == args.end() || !action->is_string())
+		{
+			error = "'action' must be \"arm\", \"read\" or \"clear\"";
+			return true;
+		}
+		const std::string& name = action->get_ref<const std::string&>();
+		if (name == "arm")
+		{
+			int capacity = static_cast<int>(frame_trace::default_capacity);
+			int object_id = 0;
+			if (!read_int(args, "capacity", false, 1, static_cast<int>(frame_trace::max_capacity), capacity, error)
+				|| !read_int(args, "object_id", false, 0, UINT16_MAX, object_id, error))
+			{
+				return true;
+			}
+			const hb::shared::render::IRenderer* renderer = active_game.m_Renderer;
+			trace.arm(static_cast<std::size_t>(capacity), renderer ? renderer->get_texture_load_count() : 0,
+				renderer ? renderer->get_texture_load_ms() : 0.0, renderer ? renderer->get_pacing_spin_ms() : 0.0,
+				static_cast<std::uint16_t>(object_id));
+		}
+		else if (name == "read")
+		{
+			int max = static_cast<int>(frame_trace::default_capacity);
+			if (!read_int(args, "max", false, 0, static_cast<int>(frame_trace::max_capacity), max, error))
+			{
+				return true;
+			}
+			const std::vector<frame_sample> held = trace.samples();
+			result["summary"] = frame_trace_summary(held);
+			if (const auto* window = active_game.get_window())
+			{
+				const hb::shared::render::display_settings& display = window->get_display_settings();
+				result["display"] = {{"vsync", display.vsync}, {"refresh_cap", display.refresh_rate},
+					{"monitor_hz", round_ms(window->get_refresh_rate())}};
+			}
+			result["columns"] = {"frame", "at_ms", "present_ms", "work_ms", "present_call_ms", "updates", "unlock",
+				"in_world", "time_sample", "camera_x", "camera_y", "camera_dx", "camera_dy", "camera_fx", "camera_fy",
+				"camera_fdx", "camera_fdy", "moving", "progress", "offset_x", "offset_y", "draw_objects_ms", "texture_loads",
+				"texture_ms", "resident_gpu_mb", "resident_cpu_mb", "tracked_found", "tracked_tile_x", "tracked_tile_y",
+				"tracked_moving", "tracked_progress", "tracked_offset_x", "tracked_offset_y", "tracked_action",
+				"tracked_anim_frame", "background_ms", "background_draws", "pacing_spin_ms"};
+			result["tracked_id"] = trace.tracked_id();
+			json rows = json::array();
+			const std::size_t first = held.size() - std::min(held.size(), static_cast<std::size_t>(max));
+			for (std::size_t i = first; i < held.size(); ++i)
+			{
+				const frame_sample& s = held[i];
+				rows.push_back({s.frame, round_ms(s.at_ms), round_ms(s.present_ms), round_ms(s.work_ms), round_ms(s.present_call_ms),
+					s.updates, s.unlock, s.in_world, s.time_sample, s.camera_x, s.camera_y, s.camera_dx, s.camera_dy,
+					round_ms(s.camera_fx), round_ms(s.camera_fy), round_ms(s.camera_fdx), round_ms(s.camera_fdy), s.moving,
+					round_ms(s.progress), round_ms(s.offset_x), round_ms(s.offset_y), round_ms(s.draw_objects_ms),
+					s.texture_loads, round_ms(s.texture_ms), to_mb(s.resident_gpu_bytes), to_mb(s.resident_cpu_bytes),
+					s.tracked_found, s.tracked_tile_x, s.tracked_tile_y, s.tracked_moving, round_ms(s.tracked_progress),
+					round_ms(s.tracked_offset_x), round_ms(s.tracked_offset_y), s.tracked_action, s.tracked_anim_frame,
+					round_ms(s.background_ms), s.background_draws, round_ms(s.pacing_spin_ms)});
+			}
+			result["rows"] = std::move(rows);
+		}
+		else if (name == "clear")
+		{
+			trace.clear();
+		}
+		else
+		{
+			error = "'action' must be \"arm\", \"read\" or \"clear\"";
+			return true;
+		}
+		result["armed"] = trace.armed();
+		result["capacity"] = trace.capacity();
+		result["held"] = trace.held();
+		result["recorded"] = trace.recorded();
+		return true;
+	}
+
+	/// <summary>Runs anim_tune (HH-0140 G4 S5), the animation tuning view. hold {object_id, anim, dir, speed_pct,
+	/// loop} plays one entity's clip on the view's clock; set {speed_pct, paused, loop, frame}
+	/// changes it (frame scrubs, paused); release gives the entity back; reload {path} reloads the
+	/// clip library (default general/config/animations.json, an archive entry path); status reports. Every reply carries the
+	/// view's state.</summary>
+	/// <tags>animation tuning, anim_tune</tags>
+	bool agent_bridge::run_anim_tune(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		namespace anim = hb::client::animation;
+		anim::tuning& view = anim::tuning::get();
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		int speed_pct = static_cast<int>(std::lround(view.speed() * 100.0));
+		bool loop = view.loop();
+		if (!read_int(args, "speed_pct", false, 1, 1000, speed_pct, error) || !read_bool(args, "loop", loop, error))
+		{
+			return true;
+		}
+		if (name == "hold")
+		{
+			int object_id = 0;
+			int anim_action = 0;
+			int dir = 5;
+			if (!read_int(args, "object_id", true, 1, UINT16_MAX, object_id, error)
+				|| !read_int(args, "anim", true, 0, hb::client::config::TotalAction - 1, anim_action, error)
+				|| !read_int(args, "dir", false, 1, 8, dir, error))
+			{
+				return true;
+			}
+			if (!in_world(active_game))
+			{
+				error = "not in the world";
+				return true;
+			}
+			// d-040: the local player's controller keeps its own timeline
+			if (object_id == active_game.m_player->m_player_object_id)
+			{
+				error = "the local player cannot be held";
+				return true;
+			}
+			view.hold(static_cast<uint16_t>(object_id), anim_action, static_cast<hb::shared::direction::direction>(dir),
+				speed_pct / 100.0, loop);
+		}
+		else if (name == "set")
+		{
+			bool paused = view.paused();
+			int frame = -1;
+			if (!read_bool(args, "paused", paused, error) || !read_int(args, "frame", false, 0, INT8_MAX, frame, error))
+			{
+				return true;
+			}
+			view.set_speed(speed_pct / 100.0);
+			view.set_loop(loop);
+			view.set_paused(paused);
+			if (frame >= 0)
+			{
+				view.seek(frame);
+			}
+		}
+		else if (name == "release")
+		{
+			view.release();
+		}
+		else if (name == "reload")
+		{
+			const auto path = args.find("path");
+			if (path != args.end() && !path->is_null() && !path->is_string())
+			{
+				error = "'path' must be a string";
+				return true;
+			}
+			const std::string file = path != args.end() && path->is_string() ? path->get<std::string>()
+				: std::string("general/config/animations.json");
+			bool loaded = false;
+			try
+			{
+				loaded = anim::library::get().load(hb::client::asset_library::get().read_text(file));
+			}
+			catch (const std::exception& e)
+			{
+				hb::logger::error("animations reload: {}", e.what());
+			}
+			result["loaded"] = loaded;
+			view.restart();
+		}
+		else if (name != "status")
+		{
+			error = "'action' must be \"hold\", \"set\", \"release\", \"reload\" or \"status\"";
+			return true;
+		}
+		result["object_id"] = view.object_id();
+		result["anim"] = view.action();
+		result["dir"] = static_cast<int>(view.dir());
+		result["speed_pct"] = static_cast<int>(std::lround(view.speed() * 100.0));
+		result["paused"] = view.paused();
+		result["loop"] = view.loop();
+		result["driven"] = view.driven();
+		result["frame"] = view.frame();
+		result["frame_ms"] = view.frame_ms();
+		result["view_ms"] = round_ms(view.view_ms());
+		return true;
+	}
+
+	/// <summary>Runs manufacture_test (HH-0073), which drives the manufacture dialog into states a live session rarely
+	/// reaches. open {progress, skill} (re)opens the recipe list; skill lists it as if Manufacturing
+	/// were that high (client side only); progress at or above 0 then picks that display slot, as a click
+	/// would; success {item_id, item_count} and fail feed a made-up build-item result through the
+	/// real crafting handler; clear {index} empties one recipe display slot, as a rebuild would;
+	/// status reports. Every reply carries the dialog's state.</summary>
+	/// <tags>manufacture, recipe</tags>
+	bool agent_bridge::run_manufacture_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		Screen_OnGame* on_game = active_game.on_game();
+		if (on_game == nullptr || !in_world(active_game))
+		{
+			error = "manufacture_test needs the world (not logged in)";
+			return true;
+		}
+		DialogBoxManager& dialogs = on_game->get_dialog_box_manager();
+		auto& recipes = build_item_manager::get().get_display_list();
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		if (name == "open")
+		{
+			int progress = -1;
+			auto& skill = active_game.m_player->m_skill_mastery[13];
+			int list_skill = skill;
+			if (!read_int(args, "progress", false, -1, static_cast<int>(recipes.size()) - 1, progress, error)
+				|| !read_int(args, "skill", false, 0, 100, list_skill, error))
+			{
+				return true;
+			}
+			// skill lists the recipes as if Manufacturing were that high; only this client-side rebuild sees it
+			const uint8_t held_skill = skill;
+			skill = static_cast<uint8_t>(list_skill);
+			dialogs.disable_dialog_box(DialogBoxId::Manufacture);
+			dialogs.enable_dialog_box(DialogBoxId::Manufacture, DialogBoxId::Magic, 0, 0);
+			skill = held_skill;
+			if (progress >= 0)
+			{
+				auto* manufacture = dialogs.get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture);
+				manufacture->m_mode = DialogBox_Manufacture::mode::manufacture_waiting;
+				manufacture->m_progress = progress;
+			}
+		}
+		else if (name == "success")
+		{
+			int item_id = 1;
+			int item_count = 0;
+			if (!read_int(args, "item_id", false, INT16_MIN, INT16_MAX, item_id, error)
+				|| !read_int(args, "item_count", false, INT16_MIN, INT16_MAX, item_count, error))
+			{
+				return true;
+			}
+			hb::net::PacketNotifyBuildItemResult packet{};
+			packet.item_id = static_cast<int16_t>(item_id);
+			packet.item_count = static_cast<int16_t>(item_count);
+			on_game->get_crafting_manager().handle_build_item_success(reinterpret_cast<char*>(&packet), sizeof(packet));
+		}
+		else if (name == "fail")
+		{
+			on_game->get_crafting_manager().handle_build_item_fail(nullptr, 0);
+		}
+		else if (name == "clear")
+		{
+			int index = 0;
+			if (!read_int(args, "index", true, 0, static_cast<int>(recipes.size()) - 1, index, error))
+			{
+				return true;
+			}
+			recipes[index].reset();
+		}
+		else if (name != "status")
+		{
+			error = "'action' must be \"open\", \"success\", \"fail\", \"clear\" or \"status\"";
+			return true;
+		}
+		const auto* manufacture = dialogs.get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture);
+		result["enabled"] = dialogs.is_enabled(DialogBoxId::Manufacture);
+		result["mode"] = static_cast<int>(manufacture->m_mode);
+		result["progress"] = manufacture->m_progress;
+		result["slot_1"] = manufacture->m_slot_1;
+		result["recipes"] = static_cast<int>(std::count_if(recipes.begin(), recipes.end(),
+			[](const auto& recipe) { return recipe != nullptr; }));
+		return true;
+	}
+
+	namespace bridge_dialog_test
+	{
+		// The player values dialog_test overrides, held until restore puts them back
+		struct dialog_test_held
+		{
+			bool held = false;
+			int lu_point = 0;
+			int16_t lu_str = 0;
+			int gizon = 0;
+		};
+	}
+	static bridge_dialog_test::dialog_test_held g_dialog_test_held;
+
+	static bool has_item(const CGame& game, int index)
+	{
+		return index >= 0 && index < hb::shared::limits::MaxItems && game.m_player->m_item_list[index] != nullptr;
+	}
+
+	/// <summary>Runs the defending-town report through the normal incoming notification handler.</summary>
+	static void show_crusade_report_test(CGame& game, std::string_view action, nlohmann::json& result)
+	{
+		const CPlayer& player = *game.m_player;
+		const std::string_view map_name = player.m_aresden ? "aresden" : "elvine";
+		hb::net::PacketNotifyGrandMagicReport packet{};
+		packet.header.msg_id = hb::shared::net::MsgId::Notify;
+		packet.header.msg_type = hb::shared::net::Notify::grand_magic_result;
+		write_fixed_text(packet.map_name, map_name);
+		if (action == "crusade_report_destroyed")
+			packet.crashed_structures = 1;
+		if (action != "crusade_report_no_damage")
+			packet.structure_damage = 25;
+		packet.active_structures = 2;
+
+		auto& dialogs = game.on_game()->get_dialog_box_manager();
+		dialogs.disable_dialog_box(DialogBoxId::Text);
+		NetworkMessageManager incoming(&game);
+		incoming.process_message(packet.header.msg_id, reinterpret_cast<char*>(&packet), sizeof(packet));
+		result["map"] = map_name;
+		result["dialog_open"] = dialogs.is_enabled(DialogBoxId::Text);
+		result["lines"] = game.on_game()->m_msg_text_list;
+	}
+
+	/// <summary>Runs the Elvine warning through the normal incoming notification handler.</summary>
+	static void show_elvine_bombing_warning_test(CGame& game, nlohmann::json& result)
+	{
+		constexpr std::int16_t elvine_bombing_phase = 3;
+		hb::net::PacketNotifyMeteorStrikeComing packet{};
+		packet.header.msg_id = hb::shared::net::MsgId::Notify;
+		packet.header.msg_type = hb::shared::net::Notify::meteor_strike_coming;
+		packet.phase = elvine_bombing_phase;
+
+		NetworkMessageManager incoming(&game);
+		incoming.process_message(packet.header.msg_id, reinterpret_cast<char*>(&packet), sizeof(packet));
+		result["text"] = game.on_game()->m_top_msg;
+	}
+
+	/// <summary>Runs dialog_test (HH-0092): opens a dialog in a state a test character cannot reach, with made-up client-side values.
+	/// It sends nothing itself and changes nothing on the server. Close it with close_window, then restore.</summary>
+	/// <tags>dialog_test, crusade, manufacture</tags>
+	/// <remarks>An open dialog runs its own update: the crusade dialogs request middleland's map status every 10 s, as they do live, and a click sends what a click sends.
+	/// Sub-commands:
+	/// item_upgrade {stones, item}: the stone upgrade with its slot panel; item (an inventory index) fills the slot.
+	/// majestic {points}: the majestic stat table with that many points.
+	/// level_up {points, pending}: level-up with points to spend (hover a + to light it); pending adds strength.
+	/// crusade {role}: the soldier (1), constructor (2) or commander (3) dialog.
+	/// manufacture {progress, items}: a recipe as buildable, with items (inventory indices) in its slots.
+	/// crusade_report_no_damage, crusade_report_destroyed, crusade_report_damaged: show the signed-in
+	/// citizen's defending-town report. elvine_bombing_warning: show the Elvine top-screen warning.
+	/// restore: puts back the level-up points, pending strength and majestic points it changed.</remarks>
+	bool agent_bridge::run_dialog_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		Screen_OnGame* on_game = active_game.on_game();
+		if (on_game == nullptr || !in_world(active_game))
+		{
+			error = "dialog_test needs the world (not logged in)";
+			return true;
+		}
+		DialogBoxManager& dialogs = on_game->get_dialog_box_manager();
+		CPlayer& player = *active_game.m_player;
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		if (name == "crusade_report_no_damage" || name == "crusade_report_destroyed" || name == "crusade_report_damaged")
+		{
+			if (!player.m_citizen)
+				error = "a Crusade defender report needs an Aresden or Elvine citizen";
+			else
+				show_crusade_report_test(active_game, name, result);
+			return true;
+		}
+		if (name == "elvine_bombing_warning")
+		{
+			show_elvine_bombing_warning_test(active_game, result);
+			return true;
+		}
+		const auto hold = [&]
+		{
+			if (!g_dialog_test_held.held)
+			{
+				g_dialog_test_held = {true, player.m_lu_point, player.m_lu_str, on_game->m_gizon_item_upgrade_left};
+			}
+		};
+		const auto reopen = [&](DialogBoxId::Type id, int type)
+		{
+			dialogs.disable_dialog_box(id);
+			dialogs.enable_dialog_box(id, type, 0, 0);
+		};
+
+		if (name == "item_upgrade")
+		{
+			int stones = 3;
+			int item = -1;
+			if (!read_int(args, "stones", false, 0, 99, stones, error) || !read_int(args, "item", false, -1, hb::shared::limits::MaxItems - 1, item, error))
+			{
+				return true;
+			}
+			if (item >= 0 && !has_item(active_game, item))
+			{
+				error = "'item' is an empty inventory slot";
+				return true;
+			}
+			reopen(DialogBoxId::ItemUpgrade, static_cast<int>(DialogBox_ItemUpgrade::mode::select_upgrade_type));
+			auto* upgrade = dialogs.get_dialog_as<DialogBox_ItemUpgrade>(DialogBoxId::ItemUpgrade);
+			upgrade->m_mode = DialogBox_ItemUpgrade::mode::stone_upgrade;
+			upgrade->m_stone_xelima_count = stones;
+			upgrade->m_stone_merien_count = stones;
+			upgrade->m_selected_item_index = item;
+		}
+		else if (name == "majestic")
+		{
+			int points = 50;
+			if (!read_int(args, "points", false, 1, 9999, points, error))
+			{
+				return true;
+			}
+			hold();
+			on_game->m_gizon_item_upgrade_left = points;
+			reopen(DialogBoxId::ChangeStatsMajestic, 0);
+		}
+		else if (name == "level_up")
+		{
+			int points = 10;
+			int pending = 0;
+			if (!read_int(args, "points", false, 1, 9999, points, error) || !read_int(args, "pending", false, 0, 99, pending, error))
+			{
+				return true;
+			}
+			hold();
+			player.m_lu_point = points;
+			player.m_lu_str = static_cast<int16_t>(pending);
+			reopen(DialogBoxId::LevelUpSetting, 0);
+		}
+		else if (name == "crusade")
+		{
+			int role = 1;
+			if (!read_int(args, "role", false, 1, 3, role, error))
+			{
+				return true;
+			}
+			constexpr DialogBoxId::Type roles[] = {DialogBoxId::CrusadeSoldier, DialogBoxId::CrusadeConstructor, DialogBoxId::CrusadeCommander};
+			reopen(roles[role - 1], 0);
+		}
+		else if (name == "manufacture")
+		{
+			auto& recipes = build_item_manager::get().get_display_list();
+			int progress = 0;
+			if (!read_int(args, "progress", false, 0, static_cast<int>(recipes.size()) - 1, progress, error))
+			{
+				return true;
+			}
+			std::array<int, 6> slots;
+			slots.fill(-1);
+			const auto items = args.find("items");
+			if (items != args.end())
+			{
+				if (!items->is_array() || items->size() > slots.size())
+				{
+					error = "'items' must be an array of up to 6 inventory indices";
+					return true;
+				}
+				for (std::size_t i = 0; i < items->size(); ++i)
+				{
+					const json& index = (*items)[i];
+					if (!index.is_number_integer() || !has_item(active_game, index.get<int>()))
+					{
+						error = std::format("'items'[{}] is not an inventory index holding an item", i);
+						return true;
+					}
+					slots[i] = index.get<int>();
+				}
+			}
+			// Opening rebuilds the recipe list, so the slot is checked after it
+			reopen(DialogBoxId::Manufacture, DialogBoxId::Magic);
+			if (!recipes[progress])
+			{
+				error = std::format("no recipe is listed at {}", progress);
+				return true;
+			}
+			recipes[progress]->m_build_enabled = true;
+			auto* manufacture = dialogs.get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture);
+			manufacture->m_mode = DialogBox_Manufacture::mode::manufacture_waiting;
+			manufacture->m_progress = progress;
+			manufacture->m_slot_1 = slots[0];
+			manufacture->m_slot_2 = slots[1];
+			manufacture->m_slot_3 = slots[2];
+			manufacture->m_slot_4 = slots[3];
+			manufacture->m_slot_5 = slots[4];
+			manufacture->m_slot_6 = slots[5];
+		}
+		else if (name == "restore")
+		{
+			if (g_dialog_test_held.held)
+			{
+				player.m_lu_point = g_dialog_test_held.lu_point;
+				player.m_lu_str = g_dialog_test_held.lu_str;
+				on_game->m_gizon_item_upgrade_left = g_dialog_test_held.gizon;
+				g_dialog_test_held = {};
+			}
+		}
+		else
+		{
+			error = "'action' must be item_upgrade, majestic, level_up, crusade, manufacture, restore, "
+				"crusade_report_no_damage, crusade_report_destroyed, crusade_report_damaged or elvine_bombing_warning";
+			return true;
+		}
+		result["lu_point"] = player.m_lu_point;
+		result["lu_str"] = player.m_lu_str;
+		result["majestic_points"] = on_game->m_gizon_item_upgrade_left;
+		result["holding"] = g_dialog_test_held.held;
+		return true;
+	}
+
+	// The most steps one motion_test burst sends: the ring's capacity. Each timing refusal adds 1000 to a level
+	// the server drains 1 per ms and disconnects above 10000, so leave 10 s between bursts.
+	constexpr int motion_test_max_burst = hb::client::action::in_flight_capacity;
+	// The time a burst waits after the last one, so the refusals never add up to a disconnect.
+	constexpr std::chrono::milliseconds motion_test_burst_cooldown{10000};
+	// How far forge_origin may shift the claimed origin, per axis.
+	constexpr int motion_test_max_forge = 3;
+
+	static std::optional<std::chrono::steady_clock::time_point> g_motion_test_last_burst;
+
+	/// <summary>True when the tile is in the loaded map window, where set_owner can place the player.</summary>
+	static bool in_map_window(const CMapData& map, int x, int y)
+	{
+		return x >= map.m_pivot_x && x < map.m_pivot_x + hb::client::config::MapDataSizeX
+			&& y >= map.m_pivot_y && y < map.m_pivot_y + hb::client::config::MapDataSizeY;
+	}
+
+	/// <summary>True when any entity stands on the path of `steps` tiles from (x, y) toward dir.</summary>
+	static bool path_occupied(CMapData& map, int x, int y, int dir, int steps)
+	{
+		std::string name;
+		short owner_type = 0;
+		hb::shared::entity::PlayerStatus owner_status{};
+		uint16_t object_id = 0;
+		for (int step = 1; step <= steps; ++step)
+		{
+			const int tile_x = x + hb::shared::direction::OffsetX[dir] * step;
+			const int tile_y = y + hb::shared::direction::OffsetY[dir] * step;
+			owner_type = 0;
+			if (map.get_owner(static_cast<short>(tile_x), static_cast<short>(tile_y), name, &owner_type, &owner_status, &object_id)
+				&& owner_type != 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// <summary>Runs motion_test (HH-0134): motion requests a click cannot make, to observe the server's replies and the client's
+	/// reconcile in the journal (state.player: motion_sent, motion_reply, reconcile). Every reply carries the player's tile,
+	/// the requests in flight and the controller state.</summary>
+	/// <tags>motion_test, reconcile, too fast</tags>
+	/// <remarks>Sub-commands:
+	/// step {dir, run, allow_occupied}: one predicted step toward dir (1-8), skipping the client's tile gate, as the walk sends it.
+	/// burst {dir, n, run, allow_occupied, resume}: n predicted steps (1..in_flight_capacity) back to back, ignoring
+	/// the lock: the later ones are over the server's budget. One burst per 10 s; an early one is refused, the
+	/// error naming the cooldown_ms left. resume: true leaves the walk commanded to the last step's tile (Move or
+	/// Run), so a too_fast wait or a re-path resumes it (step takes resume too).
+	/// forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction.
+	/// cast {magic, x, y, target_id}: a spell release (PacketRequestCastMagic) for spell magic (0-99) aimed at tile
+	/// (x, y) (default the player's tile) with target_id (default 0) as the object under the cursor; the server
+	/// snaps the aim to that object when it stands within auto-aim range of (x, y). Sent only: no cast motion goes
+	/// first, so the server's own gates (mastery, mana, the 1 s cast rate) still decide.
+	/// attack_burst {x, y, n, move, attack_type, target_id}: n Attack requests (move: true sends AttackMove) at tile
+	/// (x, y), 1..in_flight_capacity, back to back with no lock between them, to check the server's swing burst
+	/// limit (HH-0235). The facing is the direction toward (x, y); target_id defaults to the entity standing on
+	/// that tile (0 if none), attack_type to 0. Sent only: no swing is animated and no step predicted, so the
+	/// later requests are the server's to accept or refuse. Shares the 10 s burst cooldown.
+	/// status: the reply fields only.
+	/// short: true (step and cast) sends the request one byte short of its struct instead, sent only
+	/// (no prediction, no in-flight entry, no reply): the server refuses it as forged and adds a violation, 1000 to a
+	/// level that drains 1 per ms and disconnects above 10000, so about 10 inside a few seconds disconnect.
+	/// step and burst refuse a path with an entity on it unless allow_occupied is true (the entity-bump test). The
+	/// predicted step then puts the player in that entity's map cell, so the entity vanishes locally until the server
+	/// next sends it. Every action but status needs the player alive, standing (command stop) and not teleporting.</remarks>
+	bool agent_bridge::run_motion_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		if (!in_world(active_game))
+		{
+			error = "motion_test needs the world (not logged in)";
+			return true;
+		}
+		CPlayer& player = *active_game.m_player;
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		const auto write_status = [&]
+		{
+			result["x"] = player.m_player_x;
+			result["y"] = player.m_player_y;
+			result["in_flight"] = player.m_Controller.get_command_count();
+			result["state"] = static_cast<int>(player.m_Controller.action().state());
+		};
+		if (name != "status")
+		{
+			if (name != "step" && name != "burst" && name != "forge_origin" && name != "cast"
+				&& name != "attack_burst")
+			{
+				error = "'action' must be \"step\", \"burst\", \"forge_origin\", \"cast\", \"attack_burst\" or \"status\"";
+				return true;
+			}
+			if (player.m_hp <= 0 || teleport_manager::get().is_requested() || teleport_manager::get().is_active()
+				|| player.m_Controller.get_command() != hb::shared::action::Type::stop)
+			{
+				error = "motion_test needs the player alive, standing and not teleporting";
+				return true;
+			}
+			bool send_short = false;
+			if (!read_bool(args, "short", send_short, error))
+			{
+				return true;
+			}
+			if (send_short && name != "step" && name != "cast")
+			{
+				error = "'short' applies to step and cast";
+				return true;
+			}
+			if (name == "cast")
+			{
+				int magic = 0;
+				int target_x = player.m_player_x;
+				int target_y = player.m_player_y;
+				int target_id = 0;
+				if (!read_int(args, "magic", true, 0, hb::shared::limits::MaxMagicType - 1, magic, error)
+					|| !read_int(args, "x", false, 0, std::numeric_limits<int16_t>::max(), target_x, error)
+					|| !read_int(args, "y", false, 0, std::numeric_limits<int16_t>::max(), target_y, error)
+					|| !read_int(args, "target_id", false, 0, std::numeric_limits<uint16_t>::max(), target_id, error))
+				{
+					return true;
+				}
+				if (send_short)
+				{
+					const auto pkt = hb::net::make_cast_magic(
+						static_cast<int16_t>(target_x), static_cast<int16_t>(target_y), static_cast<int16_t>(magic),
+						static_cast<uint16_t>(target_id));
+					hb::client::send_game_packet_impl(&active_game, pkt, sizeof(pkt) - 1, false);
+				}
+				else
+				{
+					hb::client::send_cast_magic(&active_game, static_cast<int16_t>(target_x), static_cast<int16_t>(target_y),
+						static_cast<int16_t>(magic), static_cast<uint16_t>(target_id));
+				}
+				result["sent_bytes"] = static_cast<int>(sizeof(hb::net::PacketRequestCastMagic)) - (send_short ? 1 : 0);
+				write_status();
+				return true;
+			}
+			if (name == "attack_burst")
+			{
+				int target_x = 0;
+				int target_y = 0;
+				int count = 1;
+				int attack_type = 0;
+				int target_id = 0;
+				bool attack_move = false;
+				if (!read_int(args, "x", true, 0, std::numeric_limits<int16_t>::max(), target_x, error)
+					|| !read_int(args, "y", true, 0, std::numeric_limits<int16_t>::max(), target_y, error)
+					|| !read_int(args, "n", true, 1, motion_test_max_burst, count, error)
+					|| !read_int(args, "attack_type", false, 0, std::numeric_limits<int16_t>::max(), attack_type, error)
+					|| !read_bool(args, "move", attack_move, error))
+				{
+					return true;
+				}
+				const auto attack_dir = CMisc::get_next_move_dir(player.m_player_x, player.m_player_y,
+					static_cast<short>(target_x), static_cast<short>(target_y));
+				if (attack_dir == 0)
+				{
+					error = "attack_burst needs a target tile other than the player's own";
+					return true;
+				}
+				const auto now = std::chrono::steady_clock::now();
+				if (g_motion_test_last_burst && now - *g_motion_test_last_burst < motion_test_burst_cooldown)
+				{
+					const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+						motion_test_burst_cooldown - (now - *g_motion_test_last_burst));
+					error = std::format("one burst per {} ms: cooldown_ms {}", motion_test_burst_cooldown.count(), left.count());
+					return true;
+				}
+				// the object on the tile, as a click would send it, unless the caller names one
+				if (args.find("target_id") != args.end())
+				{
+					if (!read_int(args, "target_id", true, 0, std::numeric_limits<uint16_t>::max(), target_id, error))
+					{
+						return true;
+					}
+				}
+				else if (in_map_window(*active_game.m_map_data, target_x, target_y))
+				{
+					std::string owner_name;
+					short owner_type = 0;
+					hb::shared::entity::PlayerStatus owner_status{};
+					uint16_t owner_id = 0;
+					if (active_game.m_map_data->get_owner(static_cast<short>(target_x), static_cast<short>(target_y), owner_name,
+						&owner_type, &owner_status, &owner_id) && owner_type != 0)
+					{
+						target_id = owner_id;
+					}
+				}
+				g_motion_test_last_burst = now;
+				player.m_player_dir = attack_dir;
+				const uint16_t swing = attack_move ? hb::shared::action::Type::AttackMove : hb::shared::action::Type::Attack;
+				for (int sent = 0; sent < count; ++sent)
+				{
+					hb::client::action::send_motion(&active_game, swing, attack_dir, hb::client::action::motion_payload{
+						.target_x = static_cast<int16_t>(target_x),
+						.target_y = static_cast<int16_t>(target_y),
+						.attack_type = static_cast<int16_t>(attack_type),
+						.target_id = static_cast<uint16_t>(target_id)});
+				}
+				result["target_id"] = target_id;
+				result["dir"] = static_cast<int>(attack_dir);
+				write_status();
+				return true;
+			}
+			int dir = 0;
+			bool run = false;
+			if (!read_int(args, "dir", true, 1, 8, dir, error) || !read_bool(args, "run", run, error))
+			{
+				return true;
+			}
+			const auto move_dir = static_cast<hb::shared::direction::direction>(dir);
+			if (name == "forge_origin")
+			{
+				if (run)
+				{
+					error = "forge_origin sends a Move: 'run' does not apply";
+					return true;
+				}
+				int dx = 1;
+				int dy = 0;
+				if (!read_int(args, "dx", false, -motion_test_max_forge, motion_test_max_forge, dx, error)
+					|| !read_int(args, "dy", false, -motion_test_max_forge, motion_test_max_forge, dy, error))
+				{
+					return true;
+				}
+				if (dx == 0 && dy == 0)
+				{
+					error = "forge_origin needs a nonzero 'dx' or 'dy'";
+					return true;
+				}
+				// send_motion reads the origin from the player's tile: claim the forged one for this send only
+				player.m_player_x = static_cast<short>(player.m_player_x + dx);
+				player.m_player_y = static_cast<short>(player.m_player_y + dy);
+				hb::client::action::send_motion(&active_game, hb::shared::action::Type::Move, move_dir);
+				player.m_player_x = static_cast<short>(player.m_player_x - dx);
+				player.m_player_y = static_cast<short>(player.m_player_y - dy);
+			}
+			else if (send_short)
+			{
+				// a step one byte short of PacketCommandMotion: refused before the server reads it, so no seq is taken
+				const auto pkt = hb::net::make_motion(run ? hb::shared::action::Type::Run : hb::shared::action::Type::Move,
+					0, player.m_player_x, player.m_player_y, static_cast<uint8_t>(move_dir));
+				hb::client::send_game_packet_impl(&active_game, pkt, sizeof(pkt) - 1);
+				result["sent_bytes"] = static_cast<int>(sizeof(pkt)) - 1;
+			}
+			else
+			{
+				int steps = 1;
+				bool allow_occupied = false;
+				bool resume = false;
+				if ((name == "burst" && !read_int(args, "n", true, 1, motion_test_max_burst, steps, error))
+					|| !read_bool(args, "allow_occupied", allow_occupied, error)
+					|| !read_bool(args, "resume", resume, error))
+				{
+					return true;
+				}
+				const auto now = std::chrono::steady_clock::now();
+				if (name == "burst" && g_motion_test_last_burst && now - *g_motion_test_last_burst < motion_test_burst_cooldown)
+				{
+					const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+						motion_test_burst_cooldown - (now - *g_motion_test_last_burst));
+					error = std::format("one burst per {} ms: cooldown_ms {}", motion_test_burst_cooldown.count(), left.count());
+					return true;
+				}
+				const int end_x = player.m_player_x + hb::shared::direction::OffsetX[dir] * steps;
+				const int end_y = player.m_player_y + hb::shared::direction::OffsetY[dir] * steps;
+				if (!in_map_window(*active_game.m_map_data, end_x, end_y))
+				{
+					error = std::format("the last step's tile ({}, {}) is outside the loaded map window", end_x, end_y);
+					return true;
+				}
+				if (!allow_occupied && path_occupied(*active_game.m_map_data, player.m_player_x, player.m_player_y, dir, steps))
+				{
+					error = "an entity stands on the path (allow_occupied: true sends it anyway)";
+					return true;
+				}
+				if (name == "burst")
+				{
+					g_motion_test_last_burst = now;
+				}
+				const uint16_t step_action = run ? hb::shared::action::Type::Run : hb::shared::action::Type::Move;
+				for (int step = 0; step < steps; ++step)
+				{
+					hb::client::action::send_step(&active_game, step_action, move_dir);
+				}
+				if (resume)
+				{
+					// Walk on to the last step's tile: a re-path or wait reconcile keeps this command and goes on
+					// from the server tile once the lock ends
+					player.m_Controller.set_command(static_cast<char>(step_action));
+					player.m_Controller.set_destination(static_cast<short>(end_x), static_cast<short>(end_y));
+				}
+			}
+		}
+		write_status();
+		return true;
+	}
+
+	/// <summary>Runs entity_test (HH-0207 T6 and T7, HH-0237): hooks on the EntityUpdates path. The journal (net.packet,
+	/// net.warnings) shows what each did: entity_updates, entity_updates_refused, entity_update_unheld, entity_test_*.
+	/// Every reply carries forget_armed, hold_armed and the number of held frames.</summary>
+	/// <tags>entity_test, entity updates, exploit testing</tags>
+	/// <remarks>Sub-commands:
+	/// forget {object_id}: the next entry WITH a body for that id (appear or state) is applied as a body-less stop on
+	/// its tile, so the client sees an update for an id it does not hold: it must drop it (entity_update_unheld) and
+	/// send nothing (HH-0248). The id then stays unheld until it leaves and enters the view again.
+	/// Arm it before the entity comes into view; an id the client already holds just stops.
+	/// feed {frame, object_id}: handles a hand-built frame through the real handler, to see it refused and the session
+	/// survive (T7). frame: valid (one leave entry for object_id, default 29999, accepted), truncated (the valid
+	/// frame one byte short), trailing (the valid frame plus one byte), bad_op (an op past the last). The reply
+	/// carries the decoder's verdict as `decoder`.
+	/// hold {object_id, ms}: the next EntityUpdates frame with a body entry (for object_id when not 0) is held back, its
+	/// other entries too, then handled as if it had just arrived: after ms (1..60000), or on release when ms is
+	/// omitted. Hold, walk the entity out of the map window, release (HH-0237).
+	/// release: handles every held frame now.
+	/// clear: disarms forget and hold and discards held frames.
+	/// tile {x, y}: one map cell's raw owner fields (HH-0247): object_id, owner_type, name, and the dead owner's, with
+	/// the window origin. A cell a departed owner left keeps its id with owner_type 0.
+	/// cell_dump {x, y, radius 0..8}: every cell in the square that holds an owner id or a dead owner, as `cells`.
+	/// status: the reply fields only.</remarks>
+	bool agent_bridge::run_entity_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		auto& hooks = active_game.m_entity_test;
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		const auto write_status = [&]
+		{
+			result["forget_armed"] = hooks.forget_armed;
+			result["hold_armed"] = hooks.hold_armed;
+			result["held_frames"] = hooks.held.size();
+		};
+
+		if (name == "forget" || name == "hold")
+		{
+			int object_id = 0;
+			if (!read_int(args, "object_id", name == "forget", 0, 65535, object_id, error))
+			{
+				return true;
+			}
+			if (name == "forget")
+			{
+				if (object_id == 0)
+				{
+					error = "'object_id' must be 1..65535";
+					return true;
+				}
+				hooks.forget_armed = true;
+				hooks.forget_id = static_cast<uint16_t>(object_id);
+			}
+			else
+			{
+				int ms = 0;
+				const bool timed = args.contains("ms") && !args["ms"].is_null();
+				if (!read_int(args, "ms", false, 1, 60000, ms, error))
+				{
+					return true;
+				}
+				if (hooks.held.size() >= CGame::entity_test_max_held)
+				{
+					hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_test_hold_refused", [&](hb::client::journal_fields& fields)
+					{
+						fields.add("held_frames", hooks.held.size()).add("max", CGame::entity_test_max_held);
+					});
+					error = std::format("{} frames are already held: release or clear first", CGame::entity_test_max_held);
+					return true;
+				}
+				hooks.hold_armed = true;
+				hooks.hold_id = static_cast<uint16_t>(object_id);
+				hooks.hold_until_release = !timed;
+				hooks.hold_ms = ms;
+			}
+		}
+		else if (name == "release")
+		{
+			hb::client::entity_test_release_all(&active_game);
+		}
+		else if (name == "clear")
+		{
+			hooks.forget_armed = false;
+			hooks.hold_armed = false;
+			hooks.held.clear();
+		}
+		else if (name == "feed")
+		{
+			const auto frame_arg = args.find("frame");
+			const std::string kind = frame_arg != args.end() && frame_arg->is_string() ? frame_arg->get<std::string>() : std::string();
+			int object_id = hb::shared::object_id::NpcMax - 1;
+			if (!read_int(args, "object_id", false, 1, 65535, object_id, error))
+			{
+				return true;
+			}
+			if (kind != "valid" && kind != "truncated" && kind != "trailing" && kind != "bad_op")
+			{
+				error = "'frame' must be valid, truncated, trailing or bad_op";
+				return true;
+			}
+			hb::net::PacketHeader header{};
+			header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+			header.msg_type = 1;
+			hb::net::EntityEntryHead head{};
+			head.op = (kind == "bad_op") ? static_cast<std::uint8_t>(hb::net::entity_op::count) : static_cast<std::uint8_t>(hb::net::entity_op::leave);
+			head.meta = static_cast<std::uint8_t>(hb::shared::entity_kind::creature << hb::net::entity_meta::kind_shift);
+			head.object_id = static_cast<std::uint16_t>(object_id);
+			std::vector<char> bytes(sizeof(header) + sizeof(head));
+			std::memcpy(bytes.data(), &header, sizeof(header));
+			std::memcpy(bytes.data() + sizeof(header), &head, sizeof(head));
+			if (kind == "truncated")
+			{
+				bytes.pop_back();
+			}
+			else if (kind == "trailing")
+			{
+				bytes.push_back(0);
+			}
+			std::vector<hb::net::entity_entry> entries;
+			result["decoder"] = hb::net::entity_updates_refusal_name(hb::net::decode_entity_updates(bytes.data(), bytes.size(), entries));
+			result["bytes"] = bytes.size();
+			hb::client::entity_updates_handler(&active_game, bytes.data(), static_cast<uint32_t>(bytes.size()));
+		}
+		else if (name == "tile" || name == "cell_dump")
+		{
+			int tile_x = 0;
+			int tile_y = 0;
+			int radius = 0;
+			if (!read_int(args, "x", true, 0, 65535, tile_x, error) || !read_int(args, "y", true, 0, 65535, tile_y, error)
+				|| (name == "cell_dump" && !read_int(args, "radius", false, 0, 8, radius, error)))
+			{
+				return true;
+			}
+			const CMapData& map = *active_game.m_map_data;
+			result["pivot"] = {map.m_pivot_x, map.m_pivot_y};
+			const auto cell_json = [&](int x, int y)
+			{
+				const CTile& cell = map.m_data[x - map.m_pivot_x][y - map.m_pivot_y];
+				return json{{"tile", {x, y}}, {"object_id", cell.m_object_id}, {"owner_type", cell.m_owner_type}, {"name", cell.m_owner_name},
+					{"dead_object_id", cell.m_dead_object_id}, {"dead_owner_type", cell.m_dead_owner_type}};
+			};
+			const auto in_window = [&](int x, int y)
+			{
+				return x >= map.m_pivot_x && y >= map.m_pivot_y && x < map.m_pivot_x + hb::client::config::MapDataSizeX
+					&& y < map.m_pivot_y + hb::client::config::MapDataSizeY;
+			};
+			if (name == "tile")
+			{
+				if (!in_window(tile_x, tile_y))
+				{
+					error = "tile is outside the map window";
+					return true;
+				}
+				result["cell"] = cell_json(tile_x, tile_y);
+			}
+			else
+			{
+				json cells = json::array();
+				for (int y = tile_y - radius; y <= tile_y + radius; y++)
+				{
+					for (int x = tile_x - radius; x <= tile_x + radius; x++)
+					{
+						if (!in_window(x, y))
+						{
+							continue;
+						}
+						const CTile& cell = map.m_data[x - map.m_pivot_x][y - map.m_pivot_y];
+						if (cell.m_object_id != 0 || cell.m_owner_type != 0 || cell.m_dead_object_id != 0)
+						{
+							cells.push_back(cell_json(x, y));
+						}
+					}
+				}
+				result["cells"] = std::move(cells);
+			}
+		}
+		else if (name != "status")
+		{
+			error = "action must be forget, feed, hold, release, clear, tile, cell_dump or status";
+			return true;
+		}
+		write_status();
+		return true;
+	}
+
+	/// <summary>Spawns one client effect by type between two tiles (defaulting to the player's tile and one five
+	/// tiles east), so short-lived effects such as lightning can be captured without a server cast.</summary>
+	bool agent_bridge::run_effect_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		if (!active_game.m_player || !active_game.m_effect_manager)
+		{
+			error = "not in game";
+			return true;
+		}
+		const int player_x = active_game.m_player->m_player_x;
+		const int player_y = active_game.m_player->m_player_y;
+		int type = 0;
+		int sx = player_x;
+		int sy = player_y;
+		int dx = player_x + 5;
+		int dy = player_y;
+		int frame = 0;
+		if (!read_int(args, "type", true, 1, 32767, type, error)
+			|| !read_int(args, "sx", false, 0, 1023, sx, error)
+			|| !read_int(args, "sy", false, 0, 1023, sy, error)
+			|| !read_int(args, "dx", false, 0, 1023, dx, error)
+			|| !read_int(args, "dy", false, 0, 1023, dy, error)
+			|| !read_int(args, "frame", false, -100, 100, frame, error))
+		{
+			return true;
+		}
+		active_game.m_effect_manager->add_effect(static_cast<EffectType>(type), sx, sy, dx, dy, static_cast<char>(frame));
+		result["type"] = type;
+		result["from"] = {sx, sy};
+		result["to"] = {dx, dy};
+		return true;
+	}
+
+	/// <summary>Starts client weather of a type (1-3 rain, 4-6 snow) or stops it (0), as the server's weather notice
+	/// would, so weather draws can be measured without waiting for the server to change it.</summary>
+	bool agent_bridge::run_weather_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		if (!active_game.m_player)
+		{
+			error = "not in game";
+			return true;
+		}
+		int type = 0;
+		if (!read_int(args, "type", true, 0, 6, type, error))
+			return true;
+		weather_manager::get().set_weather(type != 0, static_cast<char>(type));
+		result["type"] = type;
+		result["active"] = weather_manager::get().is_active();
 		return true;
 	}
 }

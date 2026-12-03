@@ -1,0 +1,61 @@
+{
+  "id": "HH-0589",
+  "summary": "A townsperson called for help by a fleeing creature would stand still for good",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T08:40:44Z",
+  "updated": "2026-12-02T15:28:52Z",
+  "links": {
+    "commits": [
+      "fdd852ff",
+      "930e9787"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "After HH-0581, the attack behaviour returns for action limit 6 (entity_manager.cpp, rows 53-55 Mcgaffin, Perry, Devlin) before the code that goes back to Move after 20 turns. npc_request_assistance can put them in Attack when a fleeing side 0 NPC (Rabbit, Cat, Unicorn, neutral Guard) is within 8 tiles; they then stand still until respawn. By reading; 3.82 has the same hole; map_npcs places none of the three callers checked so far. Found by review and by the editor of HH-0581, 2026-12-01.\n\n**Done when:** the townsperson returns to walking (Move set before the return, or the assistance call skips limit 6); tested; reviewed.\n\nSource: HH-0581 delta review, 2026-12-01.\n\n**Review, 2026-12-01:** PASS (d59bd651), notes only. Being applied.\n\n**2026-12-01:** applied under guard 93f0fd1f, live equals the tested stage, Windows Debug server exit 0; Linux build and commit follow.\n\n**Committed, 2026-11-30 (pm):** fdd852ff. Review PASS, applied unchanged. Windows Debug server exit 0 (local toolset v145), Linux server exit 0 (files equal). 1345 checks, 0 failed, 21 of 21 mutants caught. Live check pending.\n\n**Closed, 2026-12-02 (verified sweep):** review had passed and the work is committed (fdd852ff, 930e9787); verified was left as the final status by mistake.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "done",
+          "started": "2026-12-01T09:12:23Z",
+          "done": "2026-12-01T09:24:50Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-01T09:24:50Z",
+          "done": "2026-12-01T09:25:26Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T09:25:26Z",
+          "done": "2026-12-01T09:34:53Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T09:34:53Z",
+          "done": "2026-12-01T09:34:53Z"
+        }
+      ]
+    }
+  ]
+}

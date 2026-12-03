@@ -1,7 +1,7 @@
 {
   "id": "HH-0098",
   "summary": "game_dialogs 007 (NewExchange): recreate the trade window in the kit",
-  "status": "user_review",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T20:25:31Z",
-  "updated": "2026-11-26T07:19:54Z",
+  "updated": "2026-11-27T06:14:16Z",
   "links": {
     "commits": [
       "541fb5f5",
@@ -26,5 +26,98 @@
       "HH-0114"
     ]
   },
-  "body": "The user, 2026-11-25: \"007 - we can recreate that\".\n\nSheet 007 (InterfaceNdNewExchange, 526x360, one frame) is the trade window background. It is drawn only by dialog_box_exchange.cpp:40 (draw_new_dialog_box(InterfaceNdNewExchange, sX, sY, 0), as of 2026-11-25). Recreate it with the panel kit at the same size and position, keeping every slot, label and button where it is now. Then remove InterfaceNdNewExchange, make sprite 7 an empty placeholder and archive 007.png.\n\n**Done when:** the trade window draws from the kit with every item slot, label and button in the same place, 007.png is archived byte-identical to working/archive/interface/game_dialogs/ with an empty manifest placeholder, both builds are clean, and in-client screenshots of the trade window are attached.\n\n**Scheduling, 2026-11-25:** user: \"Start 0098 after the entire system menu and graphics dialog is done.\" Blocked by HH-0114.\n\n**Started, 2026-11-26:** HH-0114 is done; editor dispatched.\n\n**Work, 2026-11-26:** Trade window frame rebuilt from the panel kit at 523x356 (draw_exchange_frame in dialog_box_exchange.cpp: kit frame, \"Exchange Item\" title with divider_wave, two 236x179 kit insets at x 16 and 269, header rule, three column vrules each; item slots, labels and buttons untouched). InterfaceNdNewExchange and its load removed; game_dialogs sprite 7 is an empty manifest placeholder; 007.png archived byte-identical to working/archive/interface/game_dialogs/007_2026-11-26.png (sha256 e20d9281c0789be72b053ffdaf2e4e124f574e65cd8f18a76a1b5aedc57546b1 before and after) and git rm'd. Client builds (0 errors, none of the 80 warnings in touched files), deployed; gen_sprite_index.py --check passes. Static reference-composer preview only (old frame above, kit frame below): .claude/scratch/editor/hh0098/preview.png. In-client screenshots of a live trade still needed.\n\n**Review and commit, 2026-11-26:** review passed (no blocking findings; long comment re-wrapped). Committed 541fb5f5. Archive sha256 e20d9281... matches. Left for the user: an in-client look at a live trade (needs two players) - check the column rules sit clear of the item slots (reviewer: rules 2-4 px left of slot midpoints, copied from the old art).\n\n**Nested insets, 2026-11-26:** user: each side an inset, inside it one inset spanning the four columns over four column insets. Done in 5d65352d (standard shade, columns centred on the slots, names centred in the top inset; review passed). User on the preview: \"Looks good!\". Left: an in-client look at a live trade (two players).\n"
+  "body": "The user, 2026-11-25: \"007 - we can recreate that\".\n\nSheet 007 (InterfaceNdNewExchange, 526x360, one frame) is the trade window background. It is drawn only by dialog_box_exchange.cpp:40 (draw_new_dialog_box(InterfaceNdNewExchange, sX, sY, 0), as of 2026-11-25). Recreate it with the panel kit at the same size and position, keeping every slot, label and button where it is now. Then remove InterfaceNdNewExchange, make sprite 7 an empty placeholder and archive 007.png.\n\n**Done when:** the trade window draws from the kit with every item slot, label and button in the same place, 007.png is archived byte-identical to working/archive/interface/game_dialogs/ with an empty manifest placeholder, both builds are clean, and in-client screenshots of the trade window are attached.\n\n**Scheduling, 2026-11-25:** user: \"Start 0098 after the entire system menu and graphics dialog is done.\" Blocked by HH-0114.\n\n**Started, 2026-11-26:** HH-0114 is done; editor dispatched.\n\n**Work, 2026-11-26:** Trade window frame rebuilt from the panel kit at 523x356 (draw_exchange_frame in dialog_box_exchange.cpp: kit frame, \"Exchange Item\" title with divider_wave, two 236x179 kit insets at x 16 and 269, header rule, three column vrules each; item slots, labels and buttons untouched). InterfaceNdNewExchange and its load removed; game_dialogs sprite 7 is an empty manifest placeholder; 007.png archived byte-identical to working/archive/interface/game_dialogs/007_2026-11-26.png (sha256 e20d9281c0789be72b053ffdaf2e4e124f574e65cd8f18a76a1b5aedc57546b1 before and after) and git rm'd. Client builds (0 errors, none of the 80 warnings in touched files), deployed; gen_sprite_index.py --check passes. Static reference-composer preview only (old frame above, kit frame below): .claude/scratch/editor/hh0098/preview.png. In-client screenshots of a live trade still needed.\n\n**Review and commit, 2026-11-26:** review passed (no blocking findings; long comment re-wrapped). Committed 541fb5f5. Archive sha256 e20d9281... matches. Left for the user: an in-client look at a live trade (needs two players) - check the column rules sit clear of the item slots (reviewer: rules 2-4 px left of slot midpoints, copied from the old art).\n\n**Nested insets, 2026-11-26:** user: each side an inset, inside it one inset spanning the four columns over four column insets. Done in 5d65352d (standard shade, columns centred on the slots, names centred in the top inset; review passed). User on the preview: \"Looks good!\". Left: an in-client look at a live trade (two players).\n\n**Verified live, 2026-11-27 (tester):** a real trade between two accounts (hhtest7301 Ua7301, hhtest7302 Ub7302), two clients at 1280x720: dragged a Health Potion onto the other player, Exchange, then looked at the window on both clients. Each side is an inset holding one header inset over four column insets; the names are centred in their header insets (tb view: Ub7302 and Ua7301 each centred over their side); the three column rules sit at x=102/171/241 in the crop against columns starting at x=33, and the offered item (x 64-71, centre 67.5) is centred in column 1 (33..102, centre 67.5), 35 px from the nearest rule, so the rules are clear of the item slot. Cancelled afterwards. Crops: build/screenshots/ui-sweep/hh0098_trade_ta.jpg and hh0098_trade_tb.jpg.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Rebuild the trade window frame from the kit",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Draw the frame in draw_exchange_frame: kit frame, title with divider, insets, rules",
+          "status": "done",
+          "started": "2026-11-26T20:28:13Z",
+          "done": "2026-11-26T20:28:13Z"
+        },
+        {
+          "id": "S2",
+          "title": "Keep every item slot, label and button where it is",
+          "status": "done",
+          "started": "2026-11-26T20:28:13Z",
+          "done": "2026-11-26T20:28:13Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review passed; commit 541fb5f5",
+          "status": "done",
+          "started": "2026-11-26T20:28:13Z",
+          "done": "2026-11-26T20:28:13Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Remove the old sheet",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove InterfaceNdNewExchange and its load; sprite 7 an empty placeholder",
+          "status": "done",
+          "started": "2026-11-26T20:28:14Z",
+          "done": "2026-11-26T20:28:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive 007.png byte-identical (sha256 matches) and git rm it",
+          "status": "done",
+          "started": "2026-11-26T20:28:14Z",
+          "done": "2026-11-26T20:28:14Z"
+        },
+        {
+          "id": "S3",
+          "title": "Client build clean; gen_sprite_index --check passes",
+          "status": "done",
+          "started": "2026-11-26T20:28:15Z",
+          "done": "2026-11-26T20:28:15Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Nested insets per user",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Side insets, a header inset over four column insets, standard shade (5d65352d, review passed)",
+          "status": "done",
+          "started": "2026-11-26T20:28:15Z",
+          "done": "2026-11-26T20:28:15Z"
+        },
+        {
+          "id": "S2",
+          "title": "User approves the preview",
+          "status": "done",
+          "started": "2026-11-26T20:28:15Z",
+          "done": "2026-11-26T20:28:16Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "In-client check",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User looks at a live trade (two players): column rules clear of the item slots",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

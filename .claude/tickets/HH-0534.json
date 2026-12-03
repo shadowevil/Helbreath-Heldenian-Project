@@ -1,0 +1,78 @@
+{
+  "id": "HH-0534",
+  "summary": "Two fishing catches name items that do not exist",
+  "status": "blocked",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T21:05:09Z",
+  "updated": "2026-12-01T04:19:44Z",
+  "links": {
+    "commits": [
+      "0d79d97f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0527"
+    ],
+    "blocked_by": [
+      "HH-0550"
+    ]
+  },
+  "body": "Two names in the fishing table match no item, so the catch gives nothing: \"SuperPowerGreenPotion\" (rolls 10-11 of 150) and \"Dagger+2\" (roll 20 of 150), `fishing_manager.cpp` (as of 2026-11-30, by reading). 2.20 gives 391 for the first (here \"Super Green Potion\") and 5 for the second, which has no row here; 3.82 makes both by name.\n\n**Done when:** the first gives 391 by id; the second gives the item the user or 3.82 names, or the roll is settled otherwise; reviewed; seen live.\n\nSource: HH-0527 report, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. First half; the rest is HH-0550. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T23:43:45Z",
+      "body": "Editor, 2026-11-30: the fishing table now names items by id (guard 9baa38de, uncommitted). Every name that worked maps to the same item it matched before (checked against the sidecar, one row each); rolls 10-11 give 391 \"Super Green Potion\".\n\n**User question, roll 20 (Dagger +2):** left giving nothing, as before. 2.20's code makes item 5 here, but in the local 2.20 config row 5 is commented out; 3.82 makes \"Dagger+2\" by name, on rolls 21-24. Choices: add row 5, give \"Dagger +1\" (id 4), or drop the roll."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T04:19:44Z",
+      "body": "First catch committed (0d79d97f). The second (Dagger +2) waits on HH-0550, which waits on the user."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:44:35Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0493",
+  "summary": "Party experience is paid to the first slots, not to the members it was divided among",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T15:01:45Z",
+  "updated": "2026-11-30T17:24:25Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0429"
+    ]
+  },
+  "body": "From the HH-0429 review (by reading, 2026-11-30). player_progression.cpp get_exp counts the living members on the killer's map, divides by that count, and then pays slots 0 to count - 1 of m_party_info, whoever they are. In [A, B, C] with A on another map, B and C are counted, A and B are paid: A gets experience from a map he is not on, and C, who may be the killer, gets nothing.\n\nCompared:\n- 2.20 (Game.cpp:51681-51757): counts living members on any map, pays every living member among all total_members slots, and gives the killer a further tenth when bIsAttackerOwn. Party bonus 10 to 30% by size (2 to 20% under DEF_V219). Shares only when the party has more than one member and the experience is 10 or more.\n- 3.82 (Game.cpp, GetExp): counts and pays members alive, not feigning death, with the same party id, on the killer's map, over all total_members slots. Bonus 10 to 20% by size. Pays nobody passive for over 3 minutes.\n\nAlso in the same code: our bonus is total_party_members / MaxPartyMembers in integers, so it is 0 below a full party; unit_value *= 3 for a slate holder is kept for every later member in the loop; a member's slot is not checked for the same party id, as 3.82 does.\n\nThe map rule and the bonus differ between 2.20 and 3.82: the user's ruling is needed there.\n\n**Done when:** everyone counted is paid and nobody else, the three faults above are fixed, the bonus and map rule ruled on, built on both platforms, reviewed, seen live with a party of three on two maps.\n\n**Note, 2026-11-30 (HH-0489):** with the cap at 8 the integer total / 8 becomes 1 for a full party of 8 on one map, so the pool doubles; compare with the 2.20 formula at 8 before deciding.\n\n**Review note, 2026-11-30 (HH-0489):** player_progression.cpp:454 (already in HEAD, by reading): the payout loop walks the first total_party_members slots instead of the members counted as alive and on the map, so a dead or absent member in an early slot shifts the shares.\n"
+}

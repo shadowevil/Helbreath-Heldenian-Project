@@ -1,0 +1,61 @@
+{
+  "id": "HH-0514",
+  "summary": "A crash between two players' saves can duplicate a traded item",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:23:44Z",
+  "updated": "2026-12-01T04:57:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0505"
+    ]
+  },
+  "body": "From the HH-0505 design (by reading, 2026-11-30): a crash between two players' saves, with no failed save at all, can duplicate or lose items: a trade is not saved for both sides at once, so one side's rows can be newer than the other's.\n\n**Done when:** the two sides of a trade are written in one transaction (or the reason it is not needed is recorded), compared with 2.20, built on both platforms, reviewed, tried with a killed server.\n\n**Plan ready, 2026-11-30:** .claude/design/plans/hh-0514-linked-saves.md (with HH-0528), layer C after HH-0505 A and B. For the user: (1) close drops and pickups too? (2) block only when a linked player would otherwise commit without the failing one? (3) block file not writable: hold the linked saves back? (4) save both at once when a trade completes? Recommended: yes, yes, hold back, not now (pm).\n\n**User, 2026-11-30 (d-120):** the recommendations, and both players are saved when a trade completes, with a threshold of 3 trades per 10 s (pm).\n\n**User, 2026-11-30 (d-120):** past 3 trades in 10 s the trade is refused with a message such as \"You have traded too fast\".\n\n**For C2/C3 (review of HH-0505 C1), 2026-11-30:** save units must be whole linked components: never cut at 50 and never saved singly by the fallback. C1 alone leaves this ticket as open as before.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:44:06Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

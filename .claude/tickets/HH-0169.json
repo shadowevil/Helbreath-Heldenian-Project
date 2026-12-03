@@ -1,0 +1,56 @@
+{
+  "id": "HH-0169",
+  "summary": "Client login address and port are hard-coded (no override for scratch servers)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T05:26:35Z",
+  "updated": "2026-11-27T07:22:18Z",
+  "links": {
+    "commits": [
+      "152a97d9"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0165"
+    ]
+  },
+  "body": "The client always logs in to 127.0.0.1:2500: the address and port are fixed in code (sources/client/global_def.h:32-34, as of 2026-11-26), with no settings key or command-line override (server editor, read). A scratch server cannot take port 2500 while the local server runs, so agents cannot test server changes end to end without stopping the local server (HH-0165 was blocked on this).\n\n**Done when:** the client takes a login host/port from a command-line flag (for example `--login-port=N`) or settings.json, the default stays 127.0.0.1:2500, and a client started with the flag logs in to a scratch server on another port (measured).\n\nSource: HH-0165 server editor report, 2026-11-26.\n\n**Committed, 2026-11-27:** 152a97d9 (review PASS). Live: hhtest1690 created on a scratch server (2511/9917), logged in and entered the game (build/screenshots/hh0169_scratch_ingame_h169.png, netstat on 9917); bad values fall back; no flags reach the live 2500. Note: the client ignores PacketLoginResponse::game_server_port, so --game-port is required.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Command-line overrides for login host/port and game port",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "parse flags",
+          "status": "done",
+          "started": "2026-11-27T07:20:50Z",
+          "done": "2026-11-27T07:20:50Z"
+        },
+        {
+          "id": "S2",
+          "title": "build",
+          "status": "done",
+          "started": "2026-11-27T07:20:50Z",
+          "done": "2026-11-27T07:20:50Z"
+        },
+        {
+          "id": "S3",
+          "title": "live check on scratch server",
+          "status": "done",
+          "started": "2026-11-27T07:20:50Z",
+          "done": "2026-11-27T07:20:50Z"
+        }
+      ]
+    }
+  ]
+}

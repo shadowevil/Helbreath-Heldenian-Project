@@ -1,179 +1,61 @@
-﻿#include "game.h"
+﻿#include "config_sync.h"
+#include "config_manager.h"
+#include "game.h"
+#include "fixed_text.h"
 #include "screen_on_game.h"
+#include "game_mode_manager.h"
+#include "event_list_manager.h"
 #include "chat_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
+#include "dialog_box_city_hall_menu.h"
+#include "dialog_box_ids.h"
+#include "local_cache_manager.h"
+#include "overlay_log_res_msg.h"
+#include "net_messages.h"
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <string_view>
 #include <cmath>
-#include <format>
-#include <string>
+
+using namespace hb::shared::net;
 
 namespace NetworkMessageHandlers {
-	void HandleCharisma(CGame* game, char* data)
-	{
-		int  prev_char;
-		std::string txt;
-
-		prev_char = game->m_player->m_charisma;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCharisma>(
-			data, sizeof(hb::net::PacketNotifyCharisma));
-		if (!pkt) return;
-		game->m_player->m_charisma = static_cast<int>(pkt->charisma);
-
-		if (game->m_player->m_charisma > prev_char)
-		{
-			txt = std::format(NOTIFYMSG_CHARISMA_UP, game->m_player->m_charisma - prev_char);
-			game->add_event_list(txt.c_str(), 10);
-			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
-		}
-		else
-		{
-			txt = std::format(NOTIFYMSG_CHARISMA_DOWN, prev_char - game->m_player->m_charisma);
-			game->add_event_list(txt.c_str(), 10);
-		}
-	}
-
-	void HandleHunger(CGame* game, char* data)
+	void HandleHunger(CGame* game, char* data, uint32_t msg_size)
 	{
 		char h_lv;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHunger>(
-			data, sizeof(hb::net::PacketNotifyHunger));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHunger>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_hunger_status = pkt->hunger;
 
 		h_lv = game->m_player->m_hunger_status;
-		if ((h_lv <= 40) && (h_lv > 30)) game->add_event_list(NOTIFYMSG_HUNGER1, 10);
-		if ((h_lv <= 25) && (h_lv > 20)) game->add_event_list(NOTIFYMSG_HUNGER2, 10);
-		if ((h_lv <= 20) && (h_lv > 15)) game->add_event_list(NOTIFYMSG_HUNGER3, 10);
-		if ((h_lv <= 15) && (h_lv > 10)) game->add_event_list(NOTIFYMSG_HUNGER4, 10);
-		if ((h_lv <= 10) && (h_lv >= 0)) game->add_event_list(NOTIFYMSG_HUNGER5, 10);
+		if ((h_lv <= 40) && (h_lv > 30)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.onset"), 10);
+		if ((h_lv <= 25) && (h_lv > 20)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.hungry"), 10);
+		if ((h_lv <= 20) && (h_lv > 15)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.very_hungry"), 10);
+		if ((h_lv <= 15) && (h_lv > 10)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.starving"), 10);
+		if ((h_lv <= 10) && (h_lv >= 0)) event_list_manager::get().add_event(hb::client::tr("notice.hunger.critical"), 10);
 	}
 
-	void HandlePlayerProfile(CGame* game, char* data)
+	/// <summary>Records the server-confirmed whisper target for client history.</summary>
+	void HandleWhisperMode(char* data, uint32_t msg_size)
 	{
-		std::string temp;
-		int i;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerProfile>(
-			data, sizeof(hb::net::PacketNotifyPlayerProfile));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhisperMode>(data, msg_size);
 		if (!pkt) return;
-		temp = pkt->text;
-		for (i = 0; i < static_cast<int>(temp.size()); i++)
-			if (temp[i] == '_') temp[i] = ' ';
-		game->add_event_list(temp.c_str(), 10);
+		ChatManager::get().add_whisper_target(hb::client::read_fixed_text(pkt->name));
 	}
 
-	void HandlePlayerStatus(CGame* game, bool on_game, char* data)
+	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size)
 	{
-		char name[12]{}, map_name[12]{};
-		std::string txt;
-		uint16_t dx = 1, dy = 1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerStatus>(
-			data, sizeof(hb::net::PacketNotifyPlayerStatus));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(data, msg_size);
 		if (!pkt) return;
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		memcpy(map_name, pkt->map_name, sizeof(pkt->map_name));
-		dx = pkt->x;
-		dy = pkt->y;
-		if (on_game == true) {
-			if (map_name[0] == 0)
-				txt = std::format(NOTIFYMSG_PLAYER_STATUS1, name);
-			else txt = std::format(NOTIFYMSG_PLAYER_STATUS2, name, map_name, dx, dy);
-		}
-		else txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
-		game->add_event_list(txt.c_str(), 10);
-	}
 
-	void HandleWhisperMode(CGame* game, bool active, char* data)
-	{
-		char name[12]{};
-		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhisperMode>(
-			data, sizeof(hb::net::PacketNotifyWhisperMode));
-		if (!pkt) return;
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		if (active == true)
-		{
-			txt = std::format(NOTIFYMSG_WHISPERMODE1, name);
-			ChatManager::get().add_whisper_target(name);
-		}
-		else txt = NOTIFYMSG_WHISPERMODE2;
-
-		game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandlePlayerShutUp(CGame* game, char* data)
-	{
-		char name[12]{};
-		std::string txt;
-		uint16_t time;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerShutUp>(
-			data, sizeof(hb::net::PacketNotifyPlayerShutUp));
-		if (!pkt) return;
-		time = pkt->time;
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		if (game->m_player->m_player_name == std::string_view(name, strnlen(name, hb::shared::limits::CharNameLen)))
-			txt = std::format(NOTIFYMSG_PLAYER_SHUTUP1, time);
-		else txt = std::format(NOTIFYMSG_PLAYER_SHUTUP2, name, time);
-
-		game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandleRatingPlayer(CGame* game, char* data)
-	{
-		char name[12]{};
-		std::string txt;
-		uint16_t value;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRatingPlayer>(
-			data, sizeof(hb::net::PacketNotifyRatingPlayer));
-		if (!pkt) return;
-		value = pkt->result;
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		if (game->m_player->m_player_name == std::string_view(name, strnlen(name, hb::shared::limits::CharNameLen)))
-		{
-			if (value == 1)
-			{
-				txt = NOTIFYMSG_RATING_PLAYER1;
-				audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-			}
-		}
-		else
-		{
-			if (value == 1)
-				txt = std::format(NOTIFYMSG_RATING_PLAYER2, name);
-			else txt = std::format(NOTIFYMSG_RATING_PLAYER3, name);
-		}
-		if (!txt.empty()) game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandleCannotRating(CGame* game, char* data)
-	{
-		std::string txt;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRating>(
-			data, sizeof(hb::net::PacketNotifyCannotRating));
-		if (!pkt) return;
-		const auto time = pkt->time_left;
-
-		if (time == 0) txt = NOTIFYMSG_CANNOT_RATING1;
-		else txt = std::format(NOTIFYMSG_CANNOT_RATING2, time * 3);
-		game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandlePlayerCharacterContents(CGame* game, char* data)
-	{
 		game->m_player->m_angelic_str = 0;
 		game->m_player->m_angelic_dex = 0;
 		game->m_player->m_angelic_int = 0;
 		game->m_player->m_angelic_mag = 0;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(
-			data, sizeof(hb::net::PacketResponsePlayerCharacterContents));
-		if (!pkt) return;
 
 		game->m_player->m_hp = pkt->hp;
 		game->m_player->m_mp = pkt->mp;
@@ -194,7 +76,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_pk_count = pkt->pk_count;
 		game->m_player->m_reward_gold = pkt->reward_gold;
 
-		game->m_location.assign(pkt->location, strnlen(pkt->location, sizeof(pkt->location)));
+		game->m_location = hb::client::read_fixed_text(pkt->location);
 		if (game->m_location.starts_with("aresden"))
 		{
 			game->m_player->m_aresden = true;
@@ -232,10 +114,9 @@ namespace NetworkMessageHandlers {
 		game->m_max_bank_items = pkt->max_bank_items;
 	}
 
-	void HandleServerConfigUpdate(CGame* game, char* data)
+	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketServerConfigUpdate>(
-			data, sizeof(hb::net::PacketServerConfigUpdate));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketServerConfigUpdate>(data, msg_size);
 		if (!pkt) return;
 
 		game->m_max_stats = pkt->max_stats;
@@ -248,7 +129,7 @@ namespace NetworkMessageHandlers {
 		// During login (no player yet), only store config values
 		if (!game->m_player) return;
 
-		game->set_top_msg((char*)"Server configuration has been updated.", 5);
+		hb::client::set_top_msg(game, hb::client::tr("notice.config.updated"), 5);
 
 		// Clamp any pending level-up allocations that would exceed the new max
 		auto& p = *game->m_player;
@@ -266,6 +147,89 @@ namespace NetworkMessageHandlers {
 				pending -= reduce;
 				p.m_lu_point += reduce;
 			}
+		}
+	}
+
+	void init_player_response_handler(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+		if (!header) return;
+		switch (header->msg_type) {
+		case MsgType::Confirm:
+		{
+			hb::net::PacketRequestInitDataHashes req{};
+			req.header.msg_id = MsgId::RequestInitData;
+			req.localization_language = config_manager::get().get_language();
+			const LocalCacheManager& cache = LocalCacheManager::get();
+			hb::client::write_fixed_text(req.item_config_hash, cache.get_hash(ConfigCacheType::Items));
+			hb::client::write_fixed_text(req.magic_config_hash, cache.get_hash(ConfigCacheType::Magic));
+			hb::client::write_fixed_text(req.skill_config_hash, cache.get_hash(ConfigCacheType::Skills));
+			hb::client::write_fixed_text(req.npc_config_hash, cache.get_hash(ConfigCacheType::Npcs));
+			hb::client::write_fixed_text(req.balance_config_hash, cache.get_hash(ConfigCacheType::BalanceConfig));
+			hb::client::write_fixed_text(req.color_palette_config_hash, cache.get_hash(ConfigCacheType::ColorPalette));
+			hb::client::write_fixed_text(req.attribute_type_config_hash, cache.get_hash(ConfigCacheType::AttributeTypes));
+			hb::client::write_fixed_text(req.recipe_config_hash, cache.get_hash(ConfigCacheType::Recipes));
+			hb::client::write_fixed_text(req.localization_config_hash, cache.get_hash(ConfigCacheType::Localization));
+			game->send_game_packet(req);
+			hb::client::begin_config_wait(game, req.localization_language);
+			hb::client::change_game_mode(game, GameMode::WaitingInitData);
+		}
+			break;
+
+		case MsgType::Reject:
+			show_log_result(game, hb::client::login_return::select_character, hb::client::login_message::world_server_full);
+			break;
+		}
+	}
+
+	void civil_right_admission_handler(CGame* game, char* data, uint32_t msg_size)
+	{
+		uint16_t result;
+		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+		if (!header) return;
+		result = header->msg_type;
+
+		switch (result) {
+		case 0:
+			game->get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_failed;
+			break;
+
+		case 1:
+			game->get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_success;
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, msg_size);
+			if (!pkt) return;
+			game->m_location = hb::client::read_fixed_text(pkt->location).substr(0, 10);
+			if (game->m_location.starts_with("aresden"))
+			{
+				game->m_player->m_aresden = true;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = false;
+			}
+			else if (game->m_location.starts_with("arehunter"))
+			{
+				game->m_player->m_aresden = true;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = true;
+			}
+			else if (game->m_location.starts_with("elvine"))
+			{
+				game->m_player->m_aresden = false;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = false;
+			}
+			else if (game->m_location.starts_with("elvhunter"))
+			{
+				game->m_player->m_aresden = false;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = true;
+			}
+			else
+			{
+				game->m_player->m_aresden = true;
+				game->m_player->m_citizen = false;
+				game->m_player->m_hunter = true;
+			}
+			break;
 		}
 	}
 }

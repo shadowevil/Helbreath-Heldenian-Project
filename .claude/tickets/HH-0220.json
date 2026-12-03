@@ -1,0 +1,33 @@
+{
+  "id": "HH-0220",
+  "summary": "Heldenian teleport response never sets msg_id",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:49:10Z",
+  "updated": "2026-11-27T19:00:36Z",
+  "links": {
+    "commits": [
+      "895347b3"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0211"
+    ]
+  },
+  "body": "The server's Heldenian teleport response never sets its msg_id, so the client cannot route it reliably.\n\n**Done when:** the response carries the right msg_id and the client handles it, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Done, 2026-11-27 (pm):** 895347b3. Sonnet review PASS; server Debug build 0 errors. The 37-byte reply (count 1) matches the client's handle_teleport_list length check exactly; count 0 clears the list. Not exercised live (needs a Heldenian).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:55:30Z",
+      "body": "HeldenianTeleport response: header msg_id set to 0x0EA03207 (client ResponseHeldenianTpList), count now 1 (0 when no destination) because 3.82 wrote 4 and the client length check refuses it. Checkpoint d8b49034 (war_manager.cpp also in 001c8037). Not built; unverified live."
+    }
+  ]
+}

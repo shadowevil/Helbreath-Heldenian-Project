@@ -16,6 +16,12 @@
     <Filter Include="Entities">
       <UniqueIdentifier>{8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Entities\Action">
+      <UniqueIdentifier>{3f6a1c2e-9d4b-4e7a-8c15-0b2d6e9f1a47}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Entities\Animation">
+      <UniqueIdentifier>{7c2e5a91-4b3d-4f86-a0e2-5d9b1c6f3e28}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Input">
       <UniqueIdentifier>{d4e5f6a7-b8c9-0123-defa-345678901234}</UniqueIdentifier>
     </Filter>
@@ -78,8 +84,11 @@
     <ClInclude Include="action_id_client.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="animation_state.h">
-      <Filter>Entities</Filter>
+    <ClInclude Include="asset_library.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
+    <ClInclude Include="localization.h">
+      <Filter>Managers</Filter>
     </ClInclude>
     <ClInclude Include="audio_manager.h">
       <Filter>Managers</Filter>
@@ -123,9 +132,6 @@
     <ClInclude Include="event_list_manager.h">
       <Filter>Managers</Filter>
     </ClInclude>
-    <ClInclude Include="chat_msg.h">
-      <Filter>Chat</Filter>
-    </ClInclude>
     <ClInclude Include="chat_manager.h">
       <Filter>Chat</Filter>
     </ClInclude>
@@ -153,6 +159,9 @@
     <ClInclude Include="copyright_notice.h">
       <Filter>Managers</Filter>
     </ClInclude>
+    <ClInclude Include="front_end_backdrop.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="button_frames.h">
       <Filter>Managers</Filter>
     </ClInclude>
@@ -165,8 +174,17 @@
     <ClInclude Include="hud_kit.h">
       <Filter>Managers</Filter>
     </ClInclude>
-    <ClInclude Include="client_messages.h">
-      <Filter>Network</Filter>
+    <ClInclude Include="kit_art.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
+    <ClInclude Include="kit_atlas.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
+    <ClInclude Include="color_palette.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
+    <ClInclude Include="item_durability.h">
+      <Filter>Managers</Filter>
     </ClInclude>
     <ClInclude Include="common_types.h">
       <Filter>Core</Filter>
@@ -205,6 +223,15 @@
       <Filter>DialogBox</Filter>
     </ClInclude>
     <ClInclude Include="dialog_box_city_hall_menu.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="item_slot_ref.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="crusade_dialog.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="crusade_map.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
     <ClInclude Include="dialog_box_commander.h">
@@ -315,7 +342,16 @@
     <ClInclude Include="dialog_box_sys_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="dialog_box_debug_menu.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="menu_tab_kit.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="dialog_box_text.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="dialog_text_content.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
     <ClInclude Include="dialog_box_warning_msg.h">
@@ -324,7 +360,13 @@
     <ClInclude Include="effect.h">
       <Filter>Effects</Filter>
     </ClInclude>
+    <ClInclude Include="effect_body_height.h">
+      <Filter>Effects</Filter>
+    </ClInclude>
     <ClInclude Include="effect_manager.h">
+      <Filter>Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="effect_sprites.h">
       <Filter>Effects</Filter>
     </ClInclude>
     <ClInclude Include="entity_motion.h">
@@ -370,6 +412,9 @@
     <ClInclude Include="game_timer.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="server_clock.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\application.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
@@ -381,6 +426,9 @@
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClInclude Include="world_overlay_queue.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="ui_edges.h">
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClInclude Include="text_field_renderer.h">
@@ -404,8 +452,14 @@
     <ClInclude Include="map_data.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="map_names.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="misc.h">
       <Filter>Entities</Filter>
+    </ClInclude>
+    <ClInclude Include="net_link.h">
+      <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="network_message_manager.h">
       <Filter>Network</Filter>
@@ -422,10 +476,10 @@
     <ClInclude Include="overlay_connection_lost.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
-    <ClInclude Include="overlay_log_res_msg.h">
+    <ClInclude Include="login_result.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
-    <ClInclude Include="overlay_msg.h">
+    <ClInclude Include="overlay_log_res_msg.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
     <ClInclude Include="overlay_query_delete_character.h">
@@ -449,7 +503,28 @@
     <ClInclude Include="player_controller.h">
       <Filter>Entities</Filter>
     </ClInclude>
+    <ClInclude Include="action\intent_resolver.h">
+      <Filter>Entities\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_controller.h">
+      <Filter>Entities\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_handlers.h">
+      <Filter>Entities\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="action\reconcile.h">
+      <Filter>Entities\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="animation\animation_data.h">
+      <Filter>Entities\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="animation\animator.h">
+      <Filter>Entities\Animation</Filter>
+    </ClInclude>
     <ClInclude Include="player_renderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="aura_renderer.h">
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClInclude Include="render_helpers.h">
@@ -462,6 +537,12 @@
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="screen_loading.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="loading_worker.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="load_timing.h">
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="screen_login.h">
@@ -480,6 +561,9 @@
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="screen_splash.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="screen_compositor.h">
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="screen_test.h">
@@ -539,6 +623,9 @@
     <ClInclude Include="agent_bridge.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="server_address_flags.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\vendor\picosha2.h">
       <Filter>Shared</Filter>
     </ClInclude>
@@ -562,9 +649,6 @@
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\input.h">
       <Filter>Shared\Interfaces</Filter>
-    </ClInclude>
-    <ClInclude Include="..\dependencies\shared\net\io_service_pool.h">
-      <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\renderer.h">
       <Filter>Shared\Interfaces</Filter>
@@ -596,6 +680,9 @@
     <ClInclude Include="..\dependencies\shared\item\item_enums.h">
       <Filter>Shared\Item</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\item\item_numbers.h">
+      <Filter>Shared\Item</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\item\shared_item.h">
       <Filter>Shared\Item</Filter>
     </ClInclude>
@@ -606,6 +693,9 @@
       <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\net\net_messages.h">
+      <Filter>Shared\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\credential_rules.h">
       <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\null_sprite.h">
@@ -683,13 +773,16 @@
     <ClInclude Include="..\dependencies\shared\game\shared_calculations.h">
       <Filter>Shared\Game</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\action_def.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\action_timing.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\game\formula_engine.h">
       <Filter>Shared\Game</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
-      <Filter>Shared\Rendering</Filter>
-    </ClInclude>
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h">
@@ -725,10 +818,78 @@
     <ClInclude Include="..\dependencies\shared\platform_headers.h">
       <Filter>Shared</Filter>
     </ClInclude>
+    <ClInclude Include="screenshot.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="fixed_text.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="window_state.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="number_format.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="client_items.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="entity_updates.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="client_magic.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="client_npc_config.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="login_session.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="config_sync.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="server_text.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="client_skills.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="menu_character_draw.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_residency.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_builder.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_load_interface.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_load_entities.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_load_items.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="world_art.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="object_shadows.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="shadow_mask.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="animation_state.cpp">
-      <Filter>Entities</Filter>
+    <ClCompile Include="asset_library.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="localization.cpp">
+      <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="audio_manager.cpp">
       <Filter>Managers</Filter>
@@ -790,10 +951,19 @@
     <ClCompile Include="copyright_notice.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
+    <ClCompile Include="front_end_backdrop.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
     <ClCompile Include="small_caps_label.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="hud_kit.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="kit_art.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="kit_atlas.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="common_types.cpp">
@@ -827,6 +997,9 @@
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_city_hall_menu.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="crusade_dialog.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_commander.cpp">
@@ -937,7 +1110,16 @@
     <ClCompile Include="dialog_box_sys_menu.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
+    <ClCompile Include="dialog_box_debug_menu.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="menu_tab_kit.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
     <ClCompile Include="dialog_box_text.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="dialog_text_content.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_warning_msg.cpp">
@@ -953,6 +1135,9 @@
       <Filter>Effects</Filter>
     </ClCompile>
     <ClCompile Include="effect_lights.cpp">
+      <Filter>Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="effect_sprites.cpp">
       <Filter>Effects</Filter>
     </ClCompile>
     <ClCompile Include="effect_update.cpp">
@@ -974,6 +1159,9 @@
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="server_clock.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="agent_bridge.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -997,6 +1185,12 @@
     </ClCompile>
     <ClCompile Include="map_data.cpp">
       <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="map_names.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="net_link.cpp">
+      <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="network_message_manager.cpp">
       <Filter>Network</Filter>
@@ -1094,9 +1288,6 @@
     <ClCompile Include="overlay_log_res_msg.cpp">
       <Filter>Screens\Overlays</Filter>
     </ClCompile>
-    <ClCompile Include="overlay_msg.cpp">
-      <Filter>Screens\Overlays</Filter>
-    </ClCompile>
     <ClCompile Include="overlay_query_delete_character.cpp">
       <Filter>Screens\Overlays</Filter>
     </ClCompile>
@@ -1118,7 +1309,31 @@
     <ClCompile Include="player_controller.cpp">
       <Filter>Entities</Filter>
     </ClCompile>
+    <ClCompile Include="action\intent_resolver.cpp">
+      <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_controller.cpp">
+      <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_handlers.cpp">
+      <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="action\reconcile.cpp">
+      <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="animation\animation_data.cpp">
+      <Filter>Entities\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="animation\legacy_frame_table.cpp">
+      <Filter>Entities\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="animation\animator.cpp">
+      <Filter>Entities\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="player_renderer.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="aura_renderer.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="render_helpers.cpp">
@@ -1131,6 +1346,9 @@
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="screen_loading.cpp">
+      <Filter>Screens</Filter>
+    </ClCompile>
+    <ClCompile Include="loading_worker.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="screen_login.cpp">
@@ -1154,6 +1372,9 @@
     <ClCompile Include="screen_splash.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
+    <ClCompile Include="screen_compositor.cpp">
+      <Filter>Screens</Filter>
+    </ClCompile>
     <ClCompile Include="screen_test.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
@@ -1171,9 +1392,6 @@
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp">
-      <Filter>Shared\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="..\dependencies\shared\net\io_service_pool.cpp">
       <Filter>Shared\Network</Filter>
     </ClCompile>
     <ClCompile Include="..\dependencies\shared\render\event.cpp">
@@ -1205,6 +1423,66 @@
     </ClCompile>
     <ClCompile Include="text_field_renderer.cpp">
       <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="screenshot.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="window_state.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="number_format.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_items.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="entity_updates.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_magic.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_npc_config.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="login_session.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="config_sync.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="server_text.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_skills.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="menu_character_draw.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_residency.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_builder.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_load_interface.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_load_entities.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_load_items.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="world_art.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="object_shadows.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="shadow_mask.cpp">
+      <Filter>Core</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

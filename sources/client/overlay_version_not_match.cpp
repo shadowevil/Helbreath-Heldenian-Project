@@ -1,16 +1,14 @@
 // overlay_version_not_match.cpp: Version mismatch error overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_version_not_match.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "renderer_factory.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "audio_manager.h"
 #include "version.h"
-#include <format>
 #include <string>
 
 Overlay_VersionNotMatch::Overlay_VersionNotMatch(CGame* game)
@@ -20,11 +18,7 @@ Overlay_VersionNotMatch::Overlay_VersionNotMatch(CGame* game)
 
 void Overlay_VersionNotMatch::on_initialize()
 {
-    // Close game socket
-    if (m_game->m_g_sock != nullptr)
-    {
-        m_game->m_g_sock.reset();
-    }
+    m_game->game_link().close();
 
 	m_backdrop.load(m_game);
 
@@ -43,7 +37,7 @@ void Overlay_VersionNotMatch::on_initialize()
     btn_ok->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
         int frame = c.is_highlighted() ? 1 : 0;
-        m_game->draw_text_button(sb.x, sb.y, frame);
+        hb::client::draw_text_button(m_game, sb.x, sb.y, frame);
     });
 
     m_controls.set_focus_order({BTN_OK});
@@ -58,7 +52,7 @@ void Overlay_VersionNotMatch::on_uninitialize()
 
 void Overlay_VersionNotMatch::close_app()
 {
-    m_game->change_game_mode(GameMode::Null);
+    hb::client::change_game_mode(m_game, GameMode::Null);
     hb::shared::render::Window::close();
 }
 
@@ -66,7 +60,6 @@ void Overlay_VersionNotMatch::on_update()
 {
     update_controls(m_controls);
 
-    // ESC also closes app
     if (m_controls.escape_pressed())
     {
         close_app();
@@ -80,12 +73,11 @@ void Overlay_VersionNotMatch::on_render()
 
     int dlgX, dlgY;
     draw_centered_notice_frame(dlgX, dlgY);
-    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 35, UPDATE_SCREEN_ON_VERSION_NO_MATCH1);
-    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 55, UPDATE_SCREEN_ON_VERSION_NO_MATCH2);
-    const std::string client_line = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
-    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 75, client_line.c_str());
+    put_aligned_lines(dlgX + 6, dlgX + 312, dlgY + 35, hb::client::tr("overlay.version_not_match.body"), 20);
+    const std::string client_line = hb::client::tr("overlay.version_not_match.client",
+        {{"version", hb::shared::version::version_string(hb::shared::version::component::client)}});
+    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 75, client_line);
 
-    // OK button
     m_controls.render();
 
     draw_version();

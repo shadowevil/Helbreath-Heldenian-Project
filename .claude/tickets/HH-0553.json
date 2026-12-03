@@ -1,0 +1,63 @@
+{
+  "id": "HH-0553",
+  "summary": "Front-end screens are cropped top and bottom on ultra-wide windows",
+  "status": "done",
+  "severity": "high",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T00:46:21Z",
+  "updated": "2026-12-01T04:20:00Z",
+  "links": {
+    "commits": [
+      "3540af4b"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0522"
+    ]
+  },
+  "body": "On ultra-wide with the stretched world the Create Character class buttons are off-screen and cannot be clicked: `cover_fit` crops top and bottom, at 2560x1080 the buttons stand at y 614 of 600 UI units (derived, HH-0522 review, 2026-11-30). Older than HH-0522; the row stays on screen up to about 2.19:1. Letterboxed fullscreen is not affected. `screen_create_new_character.cpp:311, 336-348`.\n\n**Done when:** all five buttons are on screen and clickable at 21:9 and 32:9 stretched; reviewed; seen live.\n\nSource: HH-0522 review, 2026-11-30.\n\n**User, 2026-11-30 (screenshot, Select Character at 2560x1080 windowed):** \"Now we're not scaling\". The card tops and the bottom panel are cut off. Cause (by reading): every front-end screen uses `cover_fit`, which fills the width and crops top and bottom when the window is wider than the art; in use since the wide art (834ca90f), so not from HH-0521. Scope widened to all nine uses: main menu, login, create account, select character, create character, loading, splash, quit. Fix: wider than the art, fit the height so nothing is cropped, the sides filled with the mirrored edge of the art fading to black (pm).\n\n**User, 2026-11-30 (d-125):** \"Yes but we should only scale to fit the height while centering to the width\".\n\n**User, 2026-11-30 (d-125, final):** \"we scale to fit the height and leave it cut off on the left/right for ultrawides\". No side fill, no layer split.\n\n**Implemented (editor, 2026-11-30):** cover_fit now fits the height, centred (the last user ruling); wider windows end in black beside the art, narrower ones are unchanged. Checkpoint 98c425e0 over HH-0522. Not run in the client by the editor; awaiting review.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n**Live check, 2026-11-30:** tester saw the ultra-wide fit at 2560x1080, 3440x1440 and 1280x720. Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:45:12Z",
+          "done": "2026-12-01T02:45:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:45:13Z",
+          "done": "2026-12-01T02:45:13Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:45:14Z",
+          "done": "2026-12-01T02:45:14Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "done",
+          "started": "2026-12-01T04:20:00Z",
+          "done": "2026-12-01T04:20:00Z"
+        }
+      ]
+    }
+  ]
+}

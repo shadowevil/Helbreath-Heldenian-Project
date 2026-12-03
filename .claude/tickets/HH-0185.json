@@ -1,0 +1,33 @@
+{
+  "id": "HH-0185",
+  "summary": "Character save uses INSERT OR REPLACE: cascade-deletes child rows every save",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    2
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:39:45Z",
+  "updated": "2026-11-27T12:25:58Z",
+  "links": {
+    "commits": [
+      "93a20670"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0175"
+    ]
+  },
+  "body": "save_character_snapshot (sources/server/db/player_store.cpp, as of 2026-11-27) upserts characters with INSERT OR REPLACE. REPLACE deletes the row first, and all 7 child tables reference characters(character_name) ON DELETE CASCADE (player_schema.cpp:50) with foreign_keys on (schemata SqliteOptions default), so every save cascade-deletes every child row.\n\nHarmless today (measured by the HH-0175 review on an in-memory copy): the same transaction rewrites all 7 child tables. A future table referencing characters that this function does not rewrite would be wiped on every save. REPLACE also rewrites character_name casing (cosmetic; lookups are NOCASE).\n\n**Done when:** the upsert is INSERT ... ON CONFLICT(character_name) DO UPDATE SET ... (created_at left out of SET), and a scratch save shows child rows are not deleted and re-inserted (or a comment documents why REPLACE is kept).\n\nSource: HH-0175 Opus review, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (62 SET columns = 64 inserted minus the key and created_at, all excluded.<col>; 64/64/64 binds; NOCASE conflict target verified; SQLite 3.51.1). Scratch server: a CASCADE probe table kept its row through a save; created_at kept; a deleted-then-saved row got created_at; a disconnect save wrote the position. Commit 93a20670.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T12:24:09Z",
+      "body": "2026-11-27 (editor): save_character_snapshot now upserts characters with INSERT ... ON CONFLICT(character_name) DO UPDATE SET (62 columns = the 64 inserted minus character_name and created_at; created_at only on insert), the HH-0175 COALESCE subselect is gone. 64 columns, 64 placeholders, 64 binds counted by script. Guard checkpoint 35944d71. Builds: Windows Debug Server -NoDeploy succeeded; GCC compiled db/player_store.o clean. Scratch server (ports 2513/9921, copies of the DBs): a probe table with ON DELETE CASCADE to characters, which the function never rewrites, kept its row (same rowid) across a disconnect save, while the 7 child tables got new rowids (the function's own delete+insert) and created_at '2001-02-03 04:05:06' survived; position 194,228 -> 204,223 saved. With the row deleted while online, the save inserted a new row with created_at = save time. Control on the real schema in memory: old REPLACE wipes the probe row, the upsert keeps it. Normal login and walk ran; the save was triggered by client disconnect (log out was cancelled by monsters hitting the character; the log_out flow is not ported). Behaviour change: the stored character_name casing is no longer rewritten by a save. Not done: pre-change server binary run on the same scratch (control was in-memory SQL only)."
+    }
+  ]
+}

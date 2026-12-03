@@ -1,0 +1,53 @@
+{
+  "id": "HH-0619",
+  "summary": "Front-end screens capped at 60 fps always",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T13:27:42Z",
+  "updated": "2026-12-02T14:39:43Z",
+  "links": {
+    "commits": [
+      "0576db18"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-12-02: \"Also main screens need to be fps limited to 60fps always\". The front-end screens (splash, loading, main menu, login, create account, character select, character create, quit and the front-end overlays) run uncapped today when Refresh Rate is Unlimited (e.g. 200+ fps on the main menu); only the background throttle (Power Saving, 5 fps when unfocused) exists (`Window::set_background_fps_limit`, game.cpp:255, dialog_box_sys_menu.cpp:460).\n\n**Done when:** every front-end screen is capped at 60 fps whatever the Refresh Rate setting (a lower setting or VSync still applies), the in-game screen keeps the user's setting, and switching between them changes the cap at once; measured on the main menu and in game.\n\nSource: user request, 2026-12-02.\n\n**Done, 2026-12-02:** Window::set_fps_ceiling, combined in SFMLWindow::current_frame_cap with the Refresh Rate setting and the background limit; GameModeManager::apply_screen_change sets 60 for every mode but MainGame. Measured (Refresh Rate Unlimited, VSync off): main menu 60, character select 60, in game 174. Both builds pass; review PASS. Accepted: overlays raised in the world (ConnectionLost) keep the world's setting until the next screen change; the cap switches after a fade-out. Not measured: VSync on a monitor above 60 Hz, the Power Saving limit.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Front-end 60 fps cap",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Window fps ceiling",
+          "status": "done",
+          "started": "2026-12-02T13:46:02Z",
+          "done": "2026-12-02T13:46:02Z"
+        },
+        {
+          "id": "S2",
+          "title": "Set per game mode",
+          "status": "done",
+          "started": "2026-12-02T13:46:02Z",
+          "done": "2026-12-02T13:46:02Z"
+        },
+        {
+          "id": "S3",
+          "title": "Measure and review",
+          "status": "done",
+          "started": "2026-12-02T13:46:03Z",
+          "done": "2026-12-02T13:46:03Z"
+        }
+      ]
+    }
+  ]
+}

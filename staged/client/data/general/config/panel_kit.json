@@ -1,0 +1,789 @@
+{
+	"frames": {
+		"corner_stone_tl": {
+			"image": "user_interface/panel_kit/corners/stone.png",
+			"x": 0,
+			"y": 0,
+			"w": 40,
+			"h": 40,
+			"size": [40, 40]
+		},
+		"corner_stone_tr": {
+			"image": "user_interface/panel_kit/corners/stone.png",
+			"x": 42,
+			"y": 0,
+			"w": 40,
+			"h": 40,
+			"size": [40, 40]
+		},
+		"corner_stone_bl": {
+			"image": "user_interface/panel_kit/corners/stone.png",
+			"x": 84,
+			"y": 0,
+			"w": 40,
+			"h": 40,
+			"size": [40, 40]
+		},
+		"corner_stone_br": {
+			"image": "user_interface/panel_kit/corners/stone.png",
+			"x": 126,
+			"y": 0,
+			"w": 40,
+			"h": 40,
+			"size": [40, 40]
+		},
+		"corner_rivet_tl": {
+			"image": "user_interface/panel_kit/corners/rivet.png",
+			"x": 0,
+			"y": 0,
+			"w": 40,
+			"h": 37,
+			"size": [40, 37]
+		},
+		"corner_rivet_tr": {
+			"image": "user_interface/panel_kit/corners/rivet.png",
+			"x": 42,
+			"y": 0,
+			"w": 40,
+			"h": 37,
+			"size": [40, 37]
+		},
+		"corner_rivet_bl": {
+			"image": "user_interface/panel_kit/corners/rivet.png",
+			"x": 84,
+			"y": 0,
+			"w": 40,
+			"h": 37,
+			"size": [40, 37]
+		},
+		"corner_rivet_br": {
+			"image": "user_interface/panel_kit/corners/rivet.png",
+			"x": 126,
+			"y": 0,
+			"w": 40,
+			"h": 37,
+			"size": [40, 37]
+		},
+		"corner_gold_tl": {
+			"image": "user_interface/panel_kit/corners/gold.png",
+			"x": 0,
+			"y": 0,
+			"w": 46,
+			"h": 36,
+			"size": [46, 36]
+		},
+		"corner_gold_tr": {
+			"image": "user_interface/panel_kit/corners/gold.png",
+			"x": 48,
+			"y": 0,
+			"w": 38,
+			"h": 37,
+			"size": [38, 37]
+		},
+		"corner_gold_bl": {
+			"image": "user_interface/panel_kit/corners/gold.png",
+			"x": 88,
+			"y": 0,
+			"w": 46,
+			"h": 36,
+			"size": [46, 36]
+		},
+		"corner_gold_br": {
+			"image": "user_interface/panel_kit/corners/gold.png",
+			"x": 136,
+			"y": 0,
+			"w": 38,
+			"h": 37,
+			"size": [38, 37]
+		},
+		"bevel_box": {"image": "user_interface/panel_kit/bevels/bevel_box.png"},
+		"ring_bevel": {"image": "user_interface/panel_kit/bevels/ring_bevel.png"},
+		"divider_wave": {"image": "user_interface/panel_kit/flourishes/divider_wave.png"},
+		"divider_knot": {"image": "user_interface/panel_kit/flourishes/divider_knot.png"},
+		"divider_eye": {"image": "user_interface/panel_kit/flourishes/divider_eye.png"},
+		"wood_light_top": {
+			"image": "user_interface/panel_kit/borders/wood_light_full.png",
+			"x": 0,
+			"y": 0,
+			"w": 21,
+			"h": 9,
+			"size": [21, 9]
+		},
+		"wood_light_bottom": {
+			"image": "user_interface/panel_kit/borders/wood_light_full.png",
+			"x": 23,
+			"y": 0,
+			"w": 21,
+			"h": 9,
+			"size": [21, 9]
+		},
+		"wood_light_left": {
+			"image": "user_interface/panel_kit/borders/wood_light_full.png",
+			"x": 46,
+			"y": 0,
+			"w": 9,
+			"h": 21,
+			"size": [9, 21]
+		},
+		"wood_light_right": {
+			"image": "user_interface/panel_kit/borders/wood_light_full.png",
+			"x": 57,
+			"y": 0,
+			"w": 9,
+			"h": 21,
+			"size": [9, 21]
+		},
+		"wood_dark_top": {
+			"image": "user_interface/panel_kit/borders/wood_dark_full.png",
+			"x": 0,
+			"y": 0,
+			"w": 21,
+			"h": 11,
+			"size": [21, 11]
+		},
+		"wood_dark_bottom": {
+			"image": "user_interface/panel_kit/borders/wood_dark_full.png",
+			"x": 23,
+			"y": 0,
+			"w": 21,
+			"h": 11,
+			"size": [21, 11]
+		},
+		"wood_dark_left": {
+			"image": "user_interface/panel_kit/borders/wood_dark_full.png",
+			"x": 46,
+			"y": 0,
+			"w": 8,
+			"h": 21,
+			"size": [8, 21]
+		},
+		"wood_dark_right": {
+			"image": "user_interface/panel_kit/borders/wood_dark_full.png",
+			"x": 56,
+			"y": 0,
+			"w": 8,
+			"h": 21,
+			"size": [8, 21]
+		},
+		"bg_stone": {"image": "user_interface/panel_kit/backgrounds/stone.png"},
+		"bg_leather": {"image": "user_interface/panel_kit/backgrounds/leather.png"},
+		"btn_box_a": {
+			"image": "user_interface/buttons/small/box_a.png",
+			"x": 0,
+			"y": 0,
+			"w": 30,
+			"h": 30,
+			"size": [15, 15]
+		},
+		"btn_box_b": {
+			"image": "user_interface/buttons/small/box_b.png",
+			"x": 0,
+			"y": 0,
+			"w": 30,
+			"h": 30,
+			"size": [15, 15]
+		},
+		"btn_round_plus": {
+			"image": "user_interface/buttons/small/round_plus.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_minus": {
+			"image": "user_interface/buttons/small/round_minus.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_plus_lit": {
+			"image": "user_interface/buttons/small/round_plus_lit.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_minus_lit": {
+			"image": "user_interface/buttons/small/round_minus_lit.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_up": {
+			"image": "user_interface/buttons/small/sq_up.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_down": {
+			"image": "user_interface/buttons/small/sq_down.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_up_dark": {
+			"image": "user_interface/buttons/small/sq_up_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_down_dark": {
+			"image": "user_interface/buttons/small/sq_down_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_plus": {
+			"image": "user_interface/buttons/small/sq_plus.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_minus": {
+			"image": "user_interface/buttons/small/sq_minus.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_plus_dark": {
+			"image": "user_interface/buttons/small/sq_plus_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_minus_dark": {
+			"image": "user_interface/buttons/small/sq_minus_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_up": {
+			"image": "user_interface/buttons/small/round_up.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_down": {
+			"image": "user_interface/buttons/small/round_down.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_up_dark": {
+			"image": "user_interface/buttons/small/round_up_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_round_down_dark": {
+			"image": "user_interface/buttons/small/round_down_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"arrow_up_small": {
+			"image": "user_interface/buttons/small/arrow_up_small.png",
+			"x": 0,
+			"y": 0,
+			"w": 16,
+			"h": 16,
+			"size": [8, 8]
+		},
+		"arrow_down_small": {
+			"image": "user_interface/buttons/small/arrow_down_small.png",
+			"x": 0,
+			"y": 0,
+			"w": 16,
+			"h": 16,
+			"size": [8, 8]
+		},
+		"ring": {
+			"image": "user_interface/buttons/small/ring.png",
+			"x": 0,
+			"y": 0,
+			"w": 52,
+			"h": 52,
+			"size": [26, 26]
+		},
+		"btn_frame_tl": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 0,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"size": [4, 4]
+		},
+		"btn_frame_t": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 6,
+			"y": 0,
+			"w": 6,
+			"h": 3,
+			"size": [6, 3]
+		},
+		"btn_frame_tr": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 14,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"size": [4, 4]
+		},
+		"btn_frame_l": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 20,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"size": [4, 4]
+		},
+		"btn_frame_r": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 26,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"size": [4, 4]
+		},
+		"btn_frame_bl": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 32,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"size": [4, 4]
+		},
+		"btn_frame_b": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 38,
+			"y": 0,
+			"w": 6,
+			"h": 3,
+			"size": [6, 3]
+		},
+		"btn_frame_br": {
+			"image": "user_interface/buttons/text/frame.png",
+			"x": 46,
+			"y": 0,
+			"w": 4,
+			"h": 4,
+			"size": [4, 4]
+		},
+		"btn_face_normal": {"image": "user_interface/buttons/text/face_normal.png"},
+		"btn_face_hover": {"image": "user_interface/buttons/text/face_hover.png"},
+		"btn_cap_left": {
+			"image": "user_interface/buttons/text/caps.png",
+			"x": 0,
+			"y": 0,
+			"w": 5,
+			"h": 7,
+			"size": [5, 7]
+		},
+		"btn_cap_right": {
+			"image": "user_interface/buttons/text/caps.png",
+			"x": 7,
+			"y": 0,
+			"w": 5,
+			"h": 7,
+			"size": [5, 7]
+		},
+		"bevel_box_g3": {"image": "user_interface/panel_kit/bevels/bevel_box_g3.png"},
+		"bevel_box_g3_raised": {"image": "user_interface/panel_kit/bevels/bevel_box_g3_raised.png"},
+		"rule_dark": {
+			"image": "user_interface/panel_kit/bevels/rules.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 1,
+			"size": [24, 1]
+		},
+		"rule_light": {
+			"image": "user_interface/panel_kit/bevels/rules.png",
+			"x": 26,
+			"y": 0,
+			"w": 24,
+			"h": 1,
+			"size": [24, 1]
+		},
+		"vrule_dark": {
+			"image": "user_interface/panel_kit/bevels/rules.png",
+			"x": 52,
+			"y": 0,
+			"w": 1,
+			"h": 24,
+			"size": [1, 24]
+		},
+		"vrule_light": {
+			"image": "user_interface/panel_kit/bevels/rules.png",
+			"x": 55,
+			"y": 0,
+			"w": 1,
+			"h": 24,
+			"size": [1, 24]
+		},
+		"ring_bevel_26": {"image": "user_interface/panel_kit/bevels/ring_bevel_26.png"},
+		"wood_light_top_t6": {
+			"image": "user_interface/panel_kit/borders/wood_light.png",
+			"x": 0,
+			"y": 0,
+			"w": 42,
+			"h": 6,
+			"size": [42, 6]
+		},
+		"wood_light_bottom_t6": {
+			"image": "user_interface/panel_kit/borders/wood_light.png",
+			"x": 44,
+			"y": 0,
+			"w": 42,
+			"h": 6,
+			"size": [42, 6]
+		},
+		"wood_light_left_t6": {
+			"image": "user_interface/panel_kit/borders/wood_light.png",
+			"x": 88,
+			"y": 0,
+			"w": 6,
+			"h": 42,
+			"size": [6, 42]
+		},
+		"wood_light_right_t6": {
+			"image": "user_interface/panel_kit/borders/wood_light.png",
+			"x": 96,
+			"y": 0,
+			"w": 6,
+			"h": 42,
+			"size": [6, 42]
+		},
+		"wood_dark_top_t6": {
+			"image": "user_interface/panel_kit/borders/wood_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 42,
+			"h": 6,
+			"size": [42, 6]
+		},
+		"wood_dark_bottom_t6": {
+			"image": "user_interface/panel_kit/borders/wood_dark.png",
+			"x": 44,
+			"y": 0,
+			"w": 42,
+			"h": 6,
+			"size": [42, 6]
+		},
+		"wood_dark_left_t6": {
+			"image": "user_interface/panel_kit/borders/wood_dark.png",
+			"x": 88,
+			"y": 0,
+			"w": 6,
+			"h": 42,
+			"size": [6, 42]
+		},
+		"wood_dark_right_t6": {
+			"image": "user_interface/panel_kit/borders/wood_dark.png",
+			"x": 96,
+			"y": 0,
+			"w": 6,
+			"h": 42,
+			"size": [6, 42]
+		},
+		"bg_stone_cloth": {"image": "user_interface/panel_kit/backgrounds/stone_cloth.png"},
+		"bg_stone_field": {"image": "user_interface/panel_kit/backgrounds/stone_field.png"},
+		"bg_stone_doll": {"image": "user_interface/panel_kit/backgrounds/stone_doll.png"},
+		"divider_wave_white": {"image": "user_interface/panel_kit/flourishes/divider_wave_white.png"},
+		"divider_knot_white": {"image": "user_interface/panel_kit/flourishes/divider_knot_white.png"},
+		"divider_eye_white": {"image": "user_interface/panel_kit/flourishes/divider_eye_white.png"},
+		"magic_circle": {"image": "user_interface/panel_kit/decor/magic_circle.png"},
+		"btn_sq_left": {
+			"image": "user_interface/buttons/small/sq_left.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_right": {
+			"image": "user_interface/buttons/small/sq_right.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_left_dark": {
+			"image": "user_interface/buttons/small/sq_left_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"btn_sq_right_dark": {
+			"image": "user_interface/buttons/small/sq_right_dark.png",
+			"x": 0,
+			"y": 0,
+			"w": 24,
+			"h": 24,
+			"size": [12, 12]
+		},
+		"px_black": {"image": "user_interface/panel_kit/util/px_black.png"},
+		"px_white": {"image": "user_interface/panel_kit/util/px_white.png"}
+	},
+	"backgrounds": {
+		"stone": {"tile": "bg_stone"},
+		"stone_cloth": {"tile": "bg_stone_cloth"},
+		"stone_field": {"tile": "bg_stone_field"},
+		"stone_doll": {"tile": "bg_stone_doll"},
+		"leather": {"tile": "bg_leather"}
+	},
+	"border_styles": {
+		"wood_light": {
+			"top": "wood_light_top_t6",
+			"bottom": "wood_light_bottom_t6",
+			"left": "wood_light_left_t6",
+			"right": "wood_light_right_t6",
+			"thickness": 6,
+			"inner_shadow": {
+				"piece": "px_black",
+				"rows": 3,
+				"alpha_top_left": [0.45, 0.3, 0.15],
+				"alpha_bottom_right": [0.35, 0.2, 0.05]
+			}
+		},
+		"wood_dark": {
+			"top": "wood_dark_top_t6",
+			"bottom": "wood_dark_bottom_t6",
+			"left": "wood_dark_left_t6",
+			"right": "wood_dark_right_t6",
+			"thickness": 6,
+			"inner_shadow": {
+				"piece": "px_black",
+				"rows": 3,
+				"alpha_top_left": [0.45, 0.3, 0.15],
+				"alpha_bottom_right": [0.35, 0.2, 0.05]
+			}
+		}
+	},
+	"corner_styles": {
+		"stone": {"tl": "corner_stone_tl", "tr": "corner_stone_tr", "bl": "corner_stone_bl", "br": "corner_stone_br"},
+		"rivet": {"tl": "corner_rivet_tl", "tr": "corner_rivet_tr", "bl": "corner_rivet_bl", "br": "corner_rivet_br"},
+		"gold": {"tl": "corner_gold_tl", "tr": "corner_gold_tr", "bl": "corner_gold_bl", "br": "corner_gold_br"}
+	},
+	"nine_slice": {"bevel_box_g3": 3, "bevel_box_g3_raised": 3},
+	"inner": {
+		"inset": {"field": "stone_field", "bevel": "bevel_box_g3", "margin": 3},
+		"raised": {"bevel": "bevel_box_g3_raised", "margin": 3},
+		"rule": {"dark": "rule_dark", "light": "rule_light", "height": 2},
+		"vrule": {"dark": "vrule_dark", "light": "vrule_light", "width": 2},
+		"slot_ring": {
+			"piece": "ring_bevel_26",
+			"size": 26,
+			"anchor": "center",
+			"lift": {
+				"rgb_gain": [1.16, 1.12, 1.02],
+				"disc_inset": 2
+			}
+		},
+		"scrollbar": {"track_w": 6, "groove": "inset", "groove_darken": 0.8, "thumb": "btn_box_a"}
+	},
+	"flourishes": {
+		"divider_knot": {
+			"scale": 0.396,
+			"tint": [40, 29, 16],
+			"blend": "normal",
+			"opacity": 1.0,
+			"emboss": null
+		},
+		"divider_wave": {
+			"scale": 0.276,
+			"tint": [40, 29, 16],
+			"blend": "normal",
+			"opacity": 1.0,
+			"emboss": null,
+			"scale_sys_menu": 0.336
+		},
+		"divider_eye": {
+			"scale": 0.481,
+			"tint": [40, 29, 16],
+			"blend": "normal",
+			"opacity": 1.0,
+			"emboss": null
+		},
+		"style_rule": "tint / blend / opacity / emboss above are the defaults (black, like the originals); a dialog may override them per title or heading at runtime",
+		"title_rule": "one each side of the title, gap px from the title ink, right one mirrored; vertical centre on the title's cap height (cap top to baseline)"
+	},
+	"buttons": {
+		"frame": {
+			"tl": "btn_frame_tl",
+			"t": "btn_frame_t",
+			"tr": "btn_frame_tr",
+			"l": "btn_frame_l",
+			"r": "btn_frame_r",
+			"bl": "btn_frame_bl",
+			"b": "btn_frame_b",
+			"br": "btn_frame_br"
+		},
+		"face_rule": "face tiles into (x+1, y+1, w-2, h-2) with origin at the button's (x+1, y+1), never stretched",
+		"states": {
+			"normal": {"face": "btn_face_normal", "label": "fill"},
+			"hover": {"face": "btn_face_hover", "label": "fill_hover"}
+		},
+		"caps": {"left": "btn_cap_left", "right": "btn_cap_right", "inset": 2},
+		"label_styles": {"small": "small_button_label", "wide": "wide_button_label"},
+		"sizes": {
+			"small": [74, 20],
+			"wide": [207, 28]
+		}
+	},
+	"text_effects": {
+		"title": {
+			"antialias": "strong",
+			"offsets": "screen_px",
+			"fill": [239, 214, 165],
+			"draws": [
+				{
+					"dx": 1,
+					"dy": 1,
+					"color": [33, 24, 24],
+					"alpha": 0.75,
+					"blend": "normal"
+				},
+				{
+					"dx": -1,
+					"dy": -1,
+					"color": [255, 255, 255],
+					"alpha": 0.3,
+					"blend": "additive"
+				},
+				{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}
+			]
+		}
+	},
+	"text_recipes": {
+		"title_red": {
+			"font": "liberation_serif_regular.ttf",
+			"px": 16,
+			"tracking": 0.8,
+			"anchor": "centre",
+			"effect": "title",
+			"fills": {
+				"character_info": [140, 8, 8],
+				"system_menu": [148, 24, 16],
+				"history": [144, 16, 12]
+			}
+		},
+		"heading": {"font": "wine_tahoma.ttf", "px": 13, "weight": "regular", "effect": "title"},
+		"category_title": {"font": "wine_tahoma.ttf", "px": 12, "weight": "semi_bold", "effect": "title"},
+		"field_label": {
+			"font": "wine_tahoma.ttf",
+			"px": 12,
+			"weight": "semi_bold",
+			"align": "right",
+			"gap_to_value_box": 4,
+			"draws": [
+				{
+					"dx": 0,
+					"dy": 0,
+					"color": [28, 22, 16],
+					"alpha": 1.0,
+					"blend": "normal"
+				}
+			],
+			"draw_count": 2
+		},
+		"section_title": {
+			"font": "wine_tahoma.ttf",
+			"px": 12,
+			"weight": "bold",
+			"draws": [
+				{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}
+			],
+			"draw_count": 1
+		},
+		"row_value": {
+			"font": "wine_tahoma.ttf",
+			"px": 12,
+			"weight": "regular",
+			"draws": [
+				{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}
+			],
+			"draw_count": 1
+		},
+		"value": {
+			"font": "default",
+			"px": 0,
+			"draws": [
+				{
+					"dx": 0,
+					"dy": 0,
+					"color": [25, 25, 25],
+					"alpha": 1.0,
+					"blend": "normal"
+				}
+			]
+		},
+		"small_button_label": {
+			"font": "wine_tahoma.ttf",
+			"px": 11,
+			"tracking": 0,
+			"weight": "regular",
+			"antialias": "smooth",
+			"anchor": "cap",
+			"draws": [
+				{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}
+			],
+			"fill": [239, 222, 206],
+			"fill_hover": [247, 247, 0],
+			"draw_count": 1
+		},
+		"wide_button_label": {
+			"font": "liberation_serif_regular.ttf",
+			"px": 18,
+			"tracking": 0.5,
+			"weight": "bold",
+			"anchor": "cap",
+			"draws": [
+				{
+					"dx": 1,
+					"dy": 1,
+					"color": [24, 16, 8],
+					"alpha": 0.8,
+					"blend": "normal"
+				},
+				{"dx": 0, "dy": 0, "color": "fill", "alpha": 1.0, "blend": "normal"}
+			],
+			"fill": [250, 240, 218],
+			"fill_hover": [247, 247, 4],
+			"draw_count": 2
+		}
+	}
+}

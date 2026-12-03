@@ -1,9 +1,6 @@
 // screen_splash.h: Splash Screen Interface
-//
 // Displays a splash screen before loading. Transitions to loading
 // screen after 10 seconds. Shows contributors one at a time with fade effects.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -56,7 +53,7 @@ private:
 
     cc::control_collection m_controls;
     std::array<Credit, NUM_CONTRIBUTORS> m_credits;
-	std::unique_ptr<hb::shared::render::ITexture> m_logo;   // interface/front_end/splash_logo.png
+	std::unique_ptr<hb::shared::render::ITexture> m_logo;   // user_interface/screens/splash_logo.png
 
     float get_contributor_alpha(uint32_t elapsedMs, int contributorIndex) const;
 };

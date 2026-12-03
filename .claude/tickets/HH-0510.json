@@ -1,0 +1,63 @@
+{
+  "id": "HH-0510",
+  "summary": "A dye that colours nothing is used up",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T18:51:32Z",
+  "updated": "2026-12-01T02:44:00Z",
+  "links": {
+    "commits": [
+      "8b136329"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0495"
+    ]
+  },
+  "body": "From the review of the item layers (by reading, 2026-11-30): in deplete_dest_type_item_use_effect (item_manager.cpp, cases Dye, ArmorDye, WeaponDye) an out-of-range or empty target slot breaks out of the switch and returns true, so the caller consumes the dye.\n\n**User ruling (d-106), 2026-11-30:** \"A dye not actually used on an item should be kept. Invalid is not a consumption\".\n\n**Done when:** a dye pointed at the ground, an empty slot or an item it cannot colour stays in the bag and the client is not left waiting, built on both platforms, reviewed, tried live.\n\n**Review, 2026-11-30: PASS.** Waits for the Linux server build.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:59Z",
+          "done": "2026-12-01T02:43:59Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:59Z",
+          "done": "2026-12-01T02:43:59Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:00Z",
+          "done": "2026-12-01T02:44:00Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -24,10 +24,11 @@ namespace hb::client
 		std::uint16_t port = agent_bridge_default_port;
 	};
 
-	// Reads --agent-bridge-port=N and --no-agent-bridge from a whitespace-separated command line and
-	// ignores every other token; one pair of surrounding quotes is stripped first (lpCmdLine keeps them).
-	// A malformed or out-of-range port warns and keeps the default; call it after hb::logger::initialize
-	// so the warning is written.
+	/// <summary>Reads --agent-bridge-port=N and --no-agent-bridge from a whitespace-separated command line
+	/// and ignores every other token; one pair of surrounding quotes is stripped first (lpCmdLine
+	/// keeps them). A malformed or out-of-range port warns and keeps the default; call it after
+	/// hb::logger::initialize so the warning is written.</summary>
+	/// <tags>agent bridge, command line, port</tags>
 	inline agent_bridge_config parse_agent_bridge_flags(std::string_view cmd_line)
 	{
 		constexpr std::string_view whitespace = " \t\r\n";

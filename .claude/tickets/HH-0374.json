@@ -1,0 +1,70 @@
+{
+  "id": "HH-0374",
+  "summary": "Dark Knight Full-Helm: worn frame lies outside the character dialog",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:04:45Z",
+  "updated": "2026-12-01T02:41:16Z",
+  "links": {
+    "commits": [
+      "bf4df003"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0328"
+    ]
+  },
+  "body": "Both sexes: by the manifest and slot offsets the worn frame is at x -56..-5, left of the dialog. HH-0328's clip hides it completely; before, it drew off the dialog. Compare the frame and the slot offset with 3.82 first (measure, HH match rule).\n\n**Done when:** the helm draws on the doll as in 3.82, seen live.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n\n**Research, 2026-11-29 (researcher, from the 2.20 GitHub sources and the local 3.82 bundle):** data fault. Items 707 and 725 have display_id 21, which our metadata maps to the hauberk; 3.82 (Item3.cfg:71,92) gives them the Full-Helm's own sprite, ours display_id 0. Set display_id 0 on both, colour 6 kept. Also item 706 is named Dark Knight Full-Helm (M) but is the hauberk (equip_pos 3; 3.82 DarkKnightHauberk; its W twin 724 is named right). Look at the other rows with display_id 21 before editing.\n\n**Committed, 2026-11-30 (pm):** bf4df003. Sonnet review PASS; the PM ran build_databases.py and 0001 changed by the same three rows. To be seen live: both helms in the character dialog and in the bag.\n",
+  "comments": [
+    {
+      "author": "database",
+      "at": "2026-11-30T05:57:10Z",
+      "body": "Editor, 2026-11-29: items.data.sql edited (bak 890b2e97). 707 and 725 display_id 21 -> 0 (colour 6 kept); 706 renamed \"Dark Knight Hauberk (M)\". Checked against rows, ItemSpriteMetadata.json (id 0 full_helm helm, id 21 hauberk) and 3.82 Item3.cfg:70,71,91,92. Only 707 and 725 are head rows with display_id 21. No name-based lookup of 706 found (server uses item ids). build_databases.py not run: PM to run it, then check live."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:14Z",
+          "done": "2026-12-01T02:41:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:15Z",
+          "done": "2026-12-01T02:41:15Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:15Z",
+          "done": "2026-12-01T02:41:16Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

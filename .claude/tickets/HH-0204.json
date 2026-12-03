@@ -1,0 +1,38 @@
+{
+  "id": "HH-0204",
+  "summary": "Move the animation tuning view off the System Menu into a debug menu",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T16:26:45Z",
+  "updated": "2026-11-27T17:32:43Z",
+  "links": {
+    "commits": [
+      "a9793e76"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0140"
+    ]
+  },
+  "body": "User, 2026-11-27, about the Debug animation tuning view (HH-0140 G4 S2), which shows as an \"Animation\" page on the System Menu: \"Then it should be in a debug menu not just plainly on the system menu\".\n\n**Done when:** the tuning view is reached from a debug menu (an existing one if the client has it, else a new Debug-only menu), it no longer appears as a System Menu page, it still exists only in Debug builds, the anim_tune bridge command still works, client builds, reviewed, screenshot.\n\nSource: user, 2026-11-27.\n\n**Done, 2026-11-27 (pm):** committed a9793e76 after review PASS; deployed. Live: F12 System Menu shows only General/Graphics/Audio/Gameplay; Ctrl+Shift+D opens the Debug Menu with the tuning rows (Skeleton held, frame 7 at 90 ms); anim_tune status/release work over the bridge.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T16:29:34Z",
+      "body": "client editor: checkpoint bd484273. New Debug-only DialogBox_DebugMenu (dialog_box_debug_menu.h/.cpp, DialogBoxId::DebugMenu=55, under DEF_CLAUDE_TESTING), opened with Ctrl+Shift+D (Ctrl+D is taken by detail level; F-keys are player-facing). The animation tuning rows moved there from the System Menu, whose Animation tab and code are removed. The anim_tune bridge is untouched (it drives anim::tuning). Not built yet."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:32:10Z",
+      "body": "**Live test, 2026-11-27 (tester): PASS.** Muted scratch client (Debug, deployed build), 1920x1080, in game as hhtest5686.\n\n- **F12 System Menu: pass.** Tabs are General, Graphics, Audio, Gameplay (plus the Log Out button); no Animation page. Screenshot `.claude/scratch/test/deploy3/shots/hh0204_f12_system_menu.png`.\n- **Ctrl+Shift+D: pass.** Opens the Debug Menu (top dialog id 55, widget `debug_menu`) with the Animation Tuning rows (Entity, Action, Facing, Speed, Loop, Paused, Frame, Step Frame, Clips Reload/Release, Last Reload); pressing it again closes it. Empty: `hh0204_debug_menu_empty.png`. With an NPC picked (a /spawn'd Skeleton, held through `anim_tune hold`): the Entity row reads \"Skeleton #14374\", Action Move, Facing East, Frame \"7 (90 ms a frame)\", `hh0204_debug_menu_npc.png`. The NPC was picked over the bridge, not by clicking it in the world (the dialog covers it).\n- **`anim_tune status` over the bridge: pass.** Returns the view state before and after a hold (`driven` false -> true, frame 7, frame_ms 90, view_ms 1500); `release` works.\n- Not tested: picking the entity from the Entity dropdown by mouse."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "HH-0285",
+  "summary": "Agent bridge: send a crafted packet, for live exploit tests (Debug only)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-29T03:07:07Z",
+  "updated": "2026-11-29T17:59:30Z",
+  "links": {
+    "commits": [
+      "06aab9ec"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "The W1 server-authority tickets (HH-0270 to HH-0277, HH-0279) can only be tested live along the honest path. Their exploit paths are covered by the Opus reviews alone, because the agent bridge cannot send a packet the honest client would not send.\n\nAdd a bridge command that sends a crafted game packet through the client's real, already-encrypted connection. Examples: a CommandCommon with a chosen sub-type, v1-v4, x/y/dir and text; a motion with a chosen action type; raw bytes.\n\nIt must exist only where the bridge exists: Debug builds, behind the bridge's own guards (d-027), never in a Release client. Add the matching MCP tool to `.claude/tools/agent_mcp/agent_mcp.py`.\n\n**Done when:**\n- the command is in both the bridge and the MCP tool;\n- a Release build compiles it out (checked);\n- it is reviewed;\n- a tester used it to run the W1 forged-packet checks, recorded on each W1 ticket.\n\nSource: the W1 live battery, 2026-11-28.\n\n**Committed, 2026-11-28 (pm):** 06aab9ec. Sonnet review PASS. The code is guarded by DEF_CLAUDE_TESTING (_DEBUG only). Debug builds verified on Windows and Linux; Release compile-out verified by reading the code only. Left: tester use for the W1 forged checks.\n\n**Done, 2026-11-29:** the forged-packet battery used `send_packet` through the bridge, and the refusals landed in logistics.db audit_events, with the results on HH-0271 to HH-0277. It works live. Under protocol 5 (HH-0288), package C1b keeps its raw and common forms working, and the HH-0288 live test re-runs the battery.\n"
+}

@@ -1,5 +1,7 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
+#include <string_view>
 
 class DialogBox_ItemUpgrade : public IDialogBox
 {
@@ -11,7 +13,7 @@ public:
     bool on_click() override;
     bool on_item_drop() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 
 	enum class mode : uint8_t
@@ -28,6 +30,9 @@ public:
 		no_points = 10,
 		need_stone = 12,
 	};
+	/// <summary>Records a validated server caption key for the current upgrade.</summary>
+	void set_outcome_caption(mode caption_mode, std::string_view key);
+
 	mode m_mode{mode::gizon_upgrade};
 	int m_selected_item_index{-1};
 	int m_stone_xelima_count{};
@@ -35,7 +40,11 @@ public:
 	uint32_t m_upgrade_start_time{};
 
 private:
-    // draw helpers for each mode
+	mode m_caption_mode{mode::gizon_upgrade};
+	std::string m_caption_key;
+	std::string outcome_caption() const;
+	void draw_outcome_caption(int s_x, int text_y);
+
     void DrawMode1_GizonUpgrade(int sX, int sY);
     void DrawMode2_InProgress(int sX, int sY);
     void DrawMode3_Success(int sX, int sY);
@@ -47,7 +56,6 @@ private:
     void DrawMode9_CannotUpgrade(int sX, int sY);
     void DrawMode10_NoPoints(int sX, int sY);
 
-    // Shared drawing helper
     void draw_item_preview(int sX, int sY, int item_index);
     int calculate_upgrade_cost(int item_index);
 

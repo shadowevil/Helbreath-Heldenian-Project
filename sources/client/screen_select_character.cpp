@@ -1,19 +1,25 @@
 // screen_select_character.cpp: Select Character Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_select_character.h"
 #include "screen_on_game.h"
+#include "fixed_text.h"
+#include "front_end_backdrop.h"
 #include "game.h"
+#include "number_format.h"
+#include "copyright_notice.h"
+#include "panel_kit.h"
+#include "menu_character_draw.h"
 #include "weather_manager.h"
 #include "game_mode_manager.h"
 #include "input_state_helper.h"
 #include "input.h"
 #include "global_def.h"
 #include "login_version.h"
+#include "network_message_manager.h"
+#include "overlay_log_res_msg.h"
+#include "overlay_query_force_login.h"
 #include "asio_socket.h"
-#include "misc.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "button.h"
@@ -22,28 +28,26 @@
 #include "char_info.h"
 #include "audio_manager.h"
 #include "sprite_factory.h"
+#include "sprite_builder.h"
+#include "effect_sprites.h"
 #include "log.h"
+#include <algorithm>
+#include <array>
 #include <cmath>
-#include <format>
+#include <cstddef>
+#include <span>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
 
-namespace
-{
-
-// interface/front_end/character_select.png (HH-0108), measured alpha bounds: the 1920x1080 backdrop sits 2 px
-// into the sheet; the cards are 229x402, normal above selected, in the strip to its right
+// The 1920x1080 backdrop composed from screens.json "character_select" (HH-0108, HH-0612); the cards are 229x402,
+// user_interface/screens/character_card.png and character_card_selected.png
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
-constexpr float backdrop_src_x = 2.0f;
-constexpr float backdrop_src_y = 2.0f;
 constexpr float card_w = 229.0f;
 constexpr float card_h = 402.0f;
-constexpr float card_src_x = 1932.0f;
-constexpr float card_normal_src_y = 2.0f;
-constexpr float card_selected_src_y = 414.0f;
 
 // The four cards in a row with 20 art px gaps, centred on the roped frame (x 960), just under the title plank
 // (its bottom at art y 86; the rope's top at 45)
@@ -60,6 +64,11 @@ constexpr float card_name_cy = 282.0f;   // box centres (boxes y 267-297, 304-33
 constexpr float card_level_cy = 317.0f;
 constexpr float card_exp_cy = 349.0f;
 constexpr float card_box_h = 24.0f;
+constexpr float card_caption_x = 17.0f;
+constexpr float card_name_caption_cy = 252.0f;
+constexpr float card_name_caption_w = 73.0f;
+constexpr float card_stat_caption_w = 51.0f;
+constexpr hb::shared::render::Color card_caption_ink{47, 22, 8};
 constexpr float card_feet_x = 112.0f;
 constexpr float card_feet_y = 206.0f;
 
@@ -80,39 +89,41 @@ constexpr float inset_kx = (inset_right - inset_left) / (619.0f - 173.0f);
 constexpr float inset_ky = (inset_bottom - inset_top) / (505.0f - 338.0f);
 constexpr float plank_margin = 7.0f;
 
-// Menu buttons: the original 176x24 faces at the inset's scale, the column against the inset's right edge and
-// spread over the boxes' height; each hit rect is the original's margin around its face, scaled the same
-constexpr int button_face_w = static_cast<int>(176.0f * inset_kx + 0.5f);
-constexpr int button_face_h = static_cast<int>(24.0f * inset_ky + 0.5f);
+// Menu buttons: the kit's large ones (the original 176x24 faces at the inset's scale), the column against the
+// inset's right edge and spread over the boxes' height; each hit rect is the original's margin around its face, scaled the same
+constexpr int button_face_w = hb::client::large_button.x;
+constexpr int button_face_h = hb::client::large_button.y;
+static_assert(button_face_w == static_cast<int>(176.0f * inset_kx + 0.5f) && button_face_h == static_cast<int>(24.0f * inset_ky + 0.5f));
 constexpr float button_x = inset_right - plank_margin - button_face_w;
-constexpr cc::rect scaled_hit(int x, int y, int w, int h)
+static constexpr cc::rect scaled_hit(int x, int y, int w, int h)
 {
 	return {static_cast<int>(x * inset_kx - 0.5f), static_cast<int>(y * inset_ky - 0.5f),
 		static_cast<int>(w * inset_kx + 0.5f), static_cast<int>(h * inset_ky + 0.5f)};
 }
 
-struct ui_box
+namespace hb::client::select_character_layout
 {
-	float left, top, right, bottom;
-};
+	struct ui_box
+	{
+		float left, top, right, bottom;
+	};
+}
 constexpr float box_left = inset_left + plank_margin;
 constexpr float box_right = button_x - plank_margin;
 constexpr float box_top = inset_top + plank_margin;
 constexpr float box_bottom = inset_bottom - plank_margin;
 constexpr float help_bottom = box_top + (box_bottom - box_top - plank_margin) * 99.0f / (99.0f + 53.0f);
-constexpr ui_box help_box{box_left, box_top, box_right, help_bottom};
-constexpr ui_box account_box{box_left, help_bottom + plank_margin, box_right, box_bottom};
+constexpr hb::client::select_character_layout::ui_box help_box{box_left, box_top, box_right, help_bottom};
+constexpr hb::client::select_character_layout::ui_box account_box{box_left, help_bottom + plank_margin, box_right, box_bottom};
 constexpr float footer_strip_h = 20.0f * inset_ky;   // the original strip, y 512-531
 constexpr float footer_strip_mid = (930.0f + 994.0f) / 2.0f / classic_scale;
-constexpr ui_box footer_box{box_left, footer_strip_mid - footer_strip_h / 2.0f, box_right, footer_strip_mid + footer_strip_h / 2.0f};
+constexpr hb::client::select_character_layout::ui_box footer_box{box_left, footer_strip_mid - footer_strip_h / 2.0f, box_right, footer_strip_mid + footer_strip_h / 2.0f};
 constexpr float button_pitch = (box_bottom - box_top - button_face_h) / 4.0f;
 
 // Plank text at the inset's scale: the default face is 12 (SFML size); a TextStyle size goes through the
 // renderer's GDI adjustment (size - 2), hence the + 2. Lines are the original 15 px apart, scaled.
 constexpr int plank_font_size = static_cast<int>(12.0f * inset_ky + 0.5f) + 2;
 constexpr float plank_line_h = 15.0f * inset_ky;
-
-}
 
 Screen_SelectCharacter::Screen_SelectCharacter(CGame* game)
     : IGameScreen(game)
@@ -127,16 +138,14 @@ void Screen_SelectCharacter::on_initialize()
     m_game->m_arrow_pressed = 0;
     m_dwSelCharCTime = GameClock::get_time_ms();
 
-    // === CControls setup ===
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(false);
     m_controls.set_focus_nav_horizontal(true);
     m_controls.set_enter_advances_focus(false);
 
-    const std::string art_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/character_select.png";
-    m_art.reset(m_game->m_Renderer->create_texture_from_file(art_path.c_str()));
-    if (!m_art)
-        hb::logger::error("Character select art not loaded: {}", art_path);
+    m_screen.load(*m_game->m_Renderer, "character_select");
+    m_card = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/character_card.png");
+    m_card_selected = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/character_card_selected.png");
 
     // 4 character slot buttons (in focus order); every control is placed by update_layout
     for (int i = 0; i < 4; ++i)
@@ -165,11 +174,31 @@ void Screen_SelectCharacter::on_initialize()
         });
 
         btn->set_render_handler([this, i](const cc::control& c) {
-            if (!m_art)
+            hb::shared::render::ITexture* card = c.is_focused() ? m_card_selected.get() : m_card.get();
+            if (!card)
                 return;
-            const float src_y = c.is_focused() ? card_selected_src_y : card_normal_src_y;
-            m_game->m_Renderer->draw_texture_region(m_art.get(), card_src_x, src_y, card_w, card_h,
+            m_game->m_Renderer->draw_texture_region(card, 0.0f, 0.0f, card_w, card_h,
                 slot_x(i, 0.0f), slot_y(0.0f), card_w * m_fit.scale, card_h * m_fit.scale);
+
+            const auto draw_caption = [&](float cy, float art_width, std::string_view text)
+            {
+                const auto px = [](float value) { return static_cast<int>(std::lround(value)); };
+                const int x = px(slot_x(i, card_caption_x));
+                const int width = px(art_width * m_fit.scale);
+                const int height = px(card_box_h * m_fit.scale);
+                constexpr int min_font_px = 7;
+                auto style = hb::shared::text::TextStyle::from_color(card_caption_ink)
+                    .with_weight(hb::shared::text::font_weight::bold);
+                style.fontSize = std::max(min_font_px, px(25.0f * m_fit.scale));
+                while (style.fontSize > min_font_px &&
+                    hb::shared::text::measure_text(GameFont::Default, text, style).width > width)
+                    --style.fontSize;
+                hb::shared::text::draw_text_aligned(GameFont::Default, x, px(slot_y(cy)) - height / 2,
+                    width, height, text, style, hb::shared::text::Align::MiddleLeft);
+            };
+            draw_caption(card_name_caption_cy, card_name_caption_w, hb::client::tr("ui.select_character.card.name"));
+            draw_caption(card_level_cy, card_stat_caption_w, hb::client::tr("ui.select_character.card.level"));
+            draw_caption(card_exp_cy, card_stat_caption_w, hb::client::tr("ui.select_character.card.experience"));
         });
     }
 
@@ -181,7 +210,7 @@ void Screen_SelectCharacter::on_initialize()
     auto* btn_new = m_controls.add<cc::button>(BTN_NEW, cc::rect{0, 0, 1, 1});
     btn_new->set_on_click([this](int) {
         if (m_game->m_total_char < 4)
-            m_game->change_game_mode(GameMode::CreateNewCharacter);
+            hb::client::change_game_mode(m_game, GameMode::CreateNewCharacter);
     });
     btn_new->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
@@ -190,27 +219,25 @@ void Screen_SelectCharacter::on_initialize()
         int slot_index = m_controls.focused_id() - SLOT_1;
         if (slot_index >= 0 && slot_index < 4 && m_game->m_char_list[slot_index] != nullptr)
         {
-            m_game->change_game_mode(GameMode::QueryDeleteCharacter);
+            hb::client::change_game_mode(m_game, GameMode::QueryDeleteCharacter);
             m_game->m_enter_game_type = slot_index + 1;
         }
     });
     btn_delete->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
     auto* btn_change_pw = m_controls.add<cc::button>(BTN_CHANGE_PW, cc::rect{0, 0, 1, 1});
-    btn_change_pw->set_on_click([this](int) { m_game->change_game_mode(GameMode::ChangePassword); });
+    btn_change_pw->set_on_click([this](int) { hb::client::change_game_mode(m_game, GameMode::ChangePassword); });
     btn_change_pw->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
     auto* btn_exit = m_controls.add<cc::button>(BTN_EXIT, cc::rect{0, 0, 1, 1});
-    btn_exit->set_on_click([this](int) { m_game->change_game_mode(GameMode::MainMenu); });
+    btn_exit->set_on_click([this](int) { hb::client::change_game_mode(m_game, GameMode::MainMenu); });
     btn_exit->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
     update_layout();
 
-    // Focus order: only the 4 slot buttons
     m_controls.set_focus_order({SLOT_1, SLOT_2, SLOT_3, SLOT_4});
     m_controls.set_focus(SLOT_1);
 
-    // Sync game focus
     m_game->m_cur_focus = 1;
 
     // Discard any pending input from previous screen/overlay
@@ -222,7 +249,9 @@ void Screen_SelectCharacter::on_initialize()
 
 void Screen_SelectCharacter::on_uninitialize()
 {
-	m_art.reset();
+	m_screen.release();
+	m_card.reset();
+	m_card_selected.reset();
 }
 
 float Screen_SelectCharacter::slot_x(int slot, float card_px) const
@@ -237,7 +266,7 @@ float Screen_SelectCharacter::slot_y(float card_px) const
 
 void Screen_SelectCharacter::update_layout()
 {
-	m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+	m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 
 	// Each slot's control covers its card, edges rounded so the hit area matches the drawn card
 	for (int i = 0; i < 4; ++i)
@@ -281,7 +310,7 @@ float Screen_SelectCharacter::classic_y(float ui) const
 }
 
 void Screen_SelectCharacter::draw_box_lines(float box_x0, float box_y0, float box_x1, float box_y1,
-	std::span<const char* const> lines) const
+	std::span<const std::string_view> lines) const
 {
 	// The block of lines centred in the box both ways, each line centred across it
 	const int left = static_cast<int>(std::lround(classic_x(box_x0)));
@@ -301,7 +330,7 @@ void Screen_SelectCharacter::draw_box_lines(float box_x0, float box_y0, float bo
 
 void Screen_SelectCharacter::draw_menu_button(std::size_t index, int frame)
 {
-	m_game->draw_text_button_in(frame, {m_button_face[index].x, m_button_face[index].y, button_face_w, button_face_h});
+	hb::client::draw_text_button_in(m_game, frame, {m_button_face[index].x, m_button_face[index].y, button_face_w, button_face_h});
 }
 
 void Screen_SelectCharacter::on_update()
@@ -311,7 +340,6 @@ void Screen_SelectCharacter::on_update()
     uint32_t time = GameClock::get_time_ms();
     m_game->m_cur_time = time;
 
-    // Fill input state and update controls
     cc::input_state input;
     hb::client::fill_input_state(input);
 
@@ -334,14 +362,12 @@ void Screen_SelectCharacter::on_update()
 
     m_controls.update(input, time);
 
-    // Reset click tracking when focus changes via keyboard
     if (m_controls.focused_id() != m_last_clicked_slot)
         m_last_clicked_slot = -1;
 
-    // ESC → main menu
     if (m_controls.escape_pressed())
     {
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
         return;
     }
 
@@ -350,7 +376,6 @@ void Screen_SelectCharacter::on_update()
     if (focused >= SLOT_1 && focused <= SLOT_4)
         m_game->m_cur_focus = focused;
 
-    // Animation loop
     if ((time - m_dwSelCharCTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -377,7 +402,7 @@ void Screen_SelectCharacter::activate_slot(int slot_id)
     if (m_game->m_char_list[index] != nullptr)
         enter_game();
     else
-        m_game->change_game_mode(GameMode::CreateNewCharacter);
+        hb::client::change_game_mode(m_game, GameMode::CreateNewCharacter);
 }
 
 bool Screen_SelectCharacter::enter_game()
@@ -389,41 +414,30 @@ bool Screen_SelectCharacter::enter_game()
 
     m_game->m_selected_char_name = m_game->m_char_list[slot_index]->m_name.c_str();
     m_game->m_selected_char_level = static_cast<int>(m_game->m_char_list[slot_index]->m_level);
-    if (!CMisc::check_valid_string(m_game->m_selected_char_name.c_str())) return false;
+    if (m_game->m_selected_char_name.empty()) return false;
 
     m_game->m_enter_game_type = EnterGameMsg::New;
     m_game->m_map_name = m_game->m_char_list[slot_index]->m_map_name;
 
-    // Build enter game packet for deferred send after connection establishes
-    hb::net::EnterGameRequestFull req{};
-    req.header.msg_id = MsgId::request_enter_game;
-    req.header.msg_type = static_cast<uint16_t>(m_game->m_enter_game_type);
-    std::snprintf(req.character_name, sizeof(req.character_name), "%s", m_game->m_selected_char_name.c_str());
-    std::snprintf(req.map_name, sizeof(req.map_name), "%s", m_game->m_map_name.c_str());
-    std::snprintf(req.account_name, sizeof(req.account_name), "%s", m_game->m_account_name.c_str());
-    std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
-    req.level = m_game->m_selected_char_level;
-    std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
-    hb::client::fill_login_version(req, m_game->m_build_window_offset);
-    m_game->set_pending_login_packet(req);
+    NetworkMessageHandlers::queue_enter_game_request(m_game, false);
 
-    m_game->m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(m_game->m_io_pool->get_context(), game_limits::socket_block_limit);
-    m_game->m_l_sock->connect(m_game->m_log_server_addr.c_str(), m_game->m_log_server_port);
-    m_game->m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
-    m_game->change_game_mode(GameMode::Connecting);
-    std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33");
+    m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
     return true;
 }
 
-bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data)
+bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::CharacterDeleted:
     {
-        const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(
-            data, sizeof(hb::net::PacketLogCharacterListHeader));
+        const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(data, msg_size);
         if (!list) return true;
-        m_game->m_total_char = std::min(static_cast<int>(list->total_chars), 4);
+        // The listed entries follow the header: a list too short for them is ignored (HH-0211).
+        const int total_chars = std::clamp(static_cast<int>(list->total_chars), 0, 4);
+        if (msg_size < sizeof(hb::net::PacketLogCharacterListHeader)
+            + static_cast<std::size_t>(total_chars) * sizeof(hb::net::PacketLogCharacterEntry)) return true;
+        m_game->m_total_char = total_chars;
         for (int i = 0; i < 4; i++)
             if (m_game->m_char_list[i] != 0)
                 m_game->m_char_list[i].reset();
@@ -433,79 +447,41 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data)
         for (int i = 0; i < m_game->m_total_char; i++) {
             const auto& entry = entries[i];
             m_game->m_char_list[i] = std::make_unique<CCharInfo>();
-            m_game->m_char_list[i]->m_name.assign(entry.name, strnlen(entry.name, sizeof(entry.name)));
+            m_game->m_char_list[i]->m_name = hb::client::read_fixed_text(entry.name);
             m_game->m_char_list[i]->m_appearance = entry.appearance;
             m_game->m_char_list[i]->m_sex = entry.sex;
             m_game->m_char_list[i]->m_skin_color = entry.skin;
             m_game->m_char_list[i]->m_level = entry.level;
             m_game->m_char_list[i]->m_exp = entry.exp;
-            m_game->m_char_list[i]->m_map_name.assign(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
+            m_game->m_char_list[i]->m_map_name = hb::client::read_fixed_text(entry.map_name);
         }
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3A");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::select_character, hb::client::login_message::character_deleted);
         return true;
     }
 
-    case EnterGameRes::Playing:
-        m_game->change_game_mode(GameMode::QueryForceLogin);
-        return true;
-
     case EnterGameRes::Confirm:
     {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogEnterGameConfirm>(
-            data, sizeof(hb::net::PacketLogEnterGameConfirm));
+        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogEnterGameConfirm>(data, msg_size);
         if (!pkt) return true;
-        m_game->m_game_server_name.assign(pkt->game_server_name, strnlen(pkt->game_server_name, sizeof(pkt->game_server_name)));
+        m_game->m_game_server_name = hb::client::read_fixed_text(pkt->game_server_name);
         GameModeManager::set_screen<Screen_OnGame>();
         return true;
     }
 
-    case EnterGameRes::Reject:
-    {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, sizeof(hb::net::PacketLogResponseCode));
-        if (!pkt) return true;
-        std::memset(m_game->m_msg, 0, sizeof(m_game->m_msg));
-        switch (pkt->code) {
-        case 1: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3E"); break;
-        case 2: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3F"); break;
-        case 3: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33"); break;
-        case 4: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3D"); break;
-        case 5: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3G"); break;
-        case 6: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3Z"); break;
-        case 7: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3J"); break;
-        }
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-    }
-
-    case EnterGameRes::ForceDisconn:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3X");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::NotExistingCharacter:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "Not existing character!");
-        m_game->change_game_mode(GameMode::Msg);
+    case EnterGameRes::AccountInUse:
+        GameModeManager::set_overlay<Overlay_QueryForceLogin>();
         return true;
 
     case LogResMsg::PasswordChangeSuccess:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6B");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::password_changed);
         return true;
 
     case LogResMsg::PasswordChangeFail:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6C");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::change_password, hb::client::login_message::password_change_failed, data, msg_size);
         return true;
 
     case LogResMsg::PasswordMismatch:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "11");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::ForceChangePassword:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6M");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::request_refused, data, msg_size);
         return true;
     }
     return false;
@@ -514,26 +490,19 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data)
 void Screen_SelectCharacter::on_render()
 {
     // Background (m_fit is from this frame's on_update, or on_initialize on the first frame)
-    if (m_art)
-    {
-        m_game->m_Renderer->draw_texture_region(m_art.get(), backdrop_src_x, backdrop_src_y, art_width, art_height,
-            m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-    }
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_screen.picture(), m_fit);
+    m_screen.draw_titles(*m_game->m_Renderer, m_fit);
 
-    // Slot cards (via render handlers)
     m_controls.render();
 
-    // Character previews
     render_character_previews();
 
-    // Menu button base sprites
     draw_menu_button(0, 51);
     draw_menu_button(1, 52);
     draw_menu_button(2, 53);
     draw_menu_button(3, 54);
     draw_menu_button(4, 55);
 
-    // Menu button hover highlights
     auto* btn_enter = m_controls.find_as<cc::button>(BTN_ENTER);
     auto* btn_new = m_controls.find_as<cc::button>(BTN_NEW);
     auto* btn_delete = m_controls.find_as<cc::button>(BTN_DELETE);
@@ -551,17 +520,14 @@ void Screen_SelectCharacter::on_render()
     else if (btn_exit && btn_exit->is_hovered())
         draw_menu_button(4, 60);
 
-    // Tooltip text
     render_tooltip_text();
 
-    // Account info
     render_account_info();
 
-    // Footer text
-    static constexpr const char* footer[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER36};
-    draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
+	const std::array<std::string_view, 1> footer{hb::client::tr("ui.select_character.server_label")};
+	draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
 
-    m_game->draw_version();
+    hb::client::draw_version(m_game);
     draw_copyright();
 
     // Debug: draw control bounds in fuchsia
@@ -581,7 +547,7 @@ void Screen_SelectCharacter::render_character_previews()
     const auto px = [](float v) { return static_cast<int>(std::lround(v)); };
     const int text_w = px(card_text_w * m_fit.scale);
     const int text_h = px(card_box_h * m_fit.scale);
-    const auto card_text = [&](int slot, float x, float cy, const char* text) {
+    const auto card_text = [&](int slot, float x, float cy, std::string_view text) {
         hb::shared::text::draw_text_aligned(GameFont::Default, px(slot_x(slot, x)), px(slot_y(cy) - text_h / 2.0f),
             text_w, text_h, text, hb::shared::text::TextStyle::from_color(GameColors::UISelectPurple),
             hb::shared::text::Align::MiddleLeft);
@@ -599,23 +565,22 @@ void Screen_SelectCharacter::render_character_previews()
             m_game->m_entity_state.m_dir = m_game->m_menu_dir;
             m_game->m_entity_state.m_appearance = m_game->m_char_list[i]->m_appearance;
 
-            m_game->m_entity_state.m_name.fill('\0');
-            std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", m_game->m_char_list[i]->m_name.c_str());
+            m_game->m_entity_state.set_name(m_game->m_char_list[i]->m_name);
 
             m_game->m_entity_state.m_action = Type::Move;
             m_game->m_entity_state.m_frame = m_game->m_menu_frame;
 
             if (m_game->m_char_list[i]->m_sex != 0)
             {
-                if (CMisc::check_valid_string(m_game->m_char_list[i]->m_name.data()) == true)
+                if (!m_game->m_char_list[i]->m_name.empty())
                 {
                     const int feet_x = px(slot_x(i, card_feet_x));
                     const int feet_y = px(slot_y(card_feet_y));
-                    m_game->m_effect_sprites[0]->draw(feet_x, feet_y, 1, hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
-                    m_game->draw_object_on_move_for_menu(0, 0, feet_x, feet_y, false, time);
-                    card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name.c_str());
-                    card_text(i, card_value_x, card_level_cy, std::format("{}", m_game->m_char_list[i]->m_level).c_str());
-                    card_text(i, card_value_x, card_exp_cy, m_game->format_comma_number(m_game->m_char_list[i]->m_exp).c_str());
+                    m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(feet_x, feet_y, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
+                    hb::client::draw_object_on_move_for_menu(m_game, 0, 0, feet_x, feet_y, false, time);
+                    card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name);
+					card_text(i, card_value_x, card_level_cy, std::to_string(m_game->m_char_list[i]->m_level));
+                    card_text(i, card_value_x, card_exp_cy, hb::client::format_comma_number(m_game->m_char_list[i]->m_exp));
                 }
             }
         }
@@ -624,59 +589,45 @@ void Screen_SelectCharacter::render_character_previews()
 
 void Screen_SelectCharacter::render_tooltip_text()
 {
-    auto* btn_enter = m_controls.find_as<cc::button>(BTN_ENTER);
-    auto* btn_new = m_controls.find_as<cc::button>(BTN_NEW);
-    auto* btn_delete = m_controls.find_as<cc::button>(BTN_DELETE);
-    auto* btn_change_pw = m_controls.find_as<cc::button>(BTN_CHANGE_PW);
-    auto* btn_exit = m_controls.find_as<cc::button>(BTN_EXIT);
+	auto* btn_enter = m_controls.find_as<cc::button>(BTN_ENTER);
+	auto* btn_new = m_controls.find_as<cc::button>(BTN_NEW);
+	auto* btn_delete = m_controls.find_as<cc::button>(BTN_DELETE);
+	auto* btn_change_pw = m_controls.find_as<cc::button>(BTN_CHANGE_PW);
+	auto* btn_exit = m_controls.find_as<cc::button>(BTN_EXIT);
 
-    static constexpr const char* enter_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER1, UPDATE_SCREEN_ON_SELECT_CHARACTER2,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER3, UPDATE_SCREEN_ON_SELECT_CHARACTER4};
-    static constexpr const char* new_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER5};
-    static constexpr const char* delete_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER6, UPDATE_SCREEN_ON_SELECT_CHARACTER7};
-    static constexpr const char* change_pw_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER12};
-    static constexpr const char* exit_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER13};
-    static constexpr const char* no_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER14, UPDATE_SCREEN_ON_SELECT_CHARACTER15,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER16, UPDATE_SCREEN_ON_SELECT_CHARACTER17, UPDATE_SCREEN_ON_SELECT_CHARACTER18};
-    static constexpr const char* some_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER19, UPDATE_SCREEN_ON_SELECT_CHARACTER20,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER21, UPDATE_SCREEN_ON_SELECT_CHARACTER22, UPDATE_SCREEN_ON_SELECT_CHARACTER23,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER24};
-    static constexpr const char* full_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER25, UPDATE_SCREEN_ON_SELECT_CHARACTER26,
-        UPDATE_SCREEN_ON_SELECT_CHARACTER27, UPDATE_SCREEN_ON_SELECT_CHARACTER28};
+	std::string_view help_text;
+	if (btn_enter && btn_enter->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.enter");
+	else if (btn_new && btn_new->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.new_character");
+	else if (btn_delete && btn_delete->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.delete_character");
+	else if (btn_change_pw && btn_change_pw->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.change_password");
+	else if (btn_exit && btn_exit->is_hovered())
+		help_text = hb::client::tr("ui.select_character.help.exit");
+	else
+	{
+		int total_char = 0;
+		for (int i = 0; i < 4; i++)
+		{
+			if (m_game->m_char_list[i] != nullptr)
+				total_char++;
+		}
+		if (total_char == 0)
+			help_text = hb::client::tr("ui.select_character.help.no_characters");
+		else if (total_char < 4)
+			help_text = hb::client::tr("ui.select_character.help.some_characters");
+		else
+			help_text = hb::client::tr("ui.select_character.help.full");
+	}
 
-    std::span<const char* const> lines;
-    if (btn_enter && btn_enter->is_hovered())
-        lines = enter_help;
-    else if (btn_new && btn_new->is_hovered())
-        lines = new_help;
-    else if (btn_delete && btn_delete->is_hovered())
-        lines = delete_help;
-    else if (btn_change_pw && btn_change_pw->is_hovered())
-        lines = change_pw_help;
-    else if (btn_exit && btn_exit->is_hovered())
-        lines = exit_help;
-    else
-    {
-        // Default tooltip based on total character count
-        int total_char = 0;
-        for (int i = 0; i < 4; i++)
-        {
-            if (m_game->m_char_list[i] != nullptr)
-                total_char++;
-        }
-        lines = total_char == 0 ? std::span<const char* const>(no_chars_help)
-            : total_char < 4 ? std::span<const char* const>(some_chars_help) : std::span<const char* const>(full_help);
-    }
-    draw_box_lines(help_box.left, help_box.top, help_box.right, help_box.bottom, lines);
+	const auto lines = hb::client::split_lines(help_text);
+	draw_box_lines(help_box.left, help_box.top, help_box.right, help_box.bottom, lines);
 }
 
 void Screen_SelectCharacter::render_account_info()
 {
-    int temp_mon, temp_day, temp_hour, temp_min;
-    std::string infoBuf;
-    temp_mon = temp_day = temp_hour = temp_min = 0;
-
-    // Last login tracking
     int year = 0, month = 0, day = 0, hour = 0, minute = 0;
     int64_t temp1 = 0, temp2 = 0;
 
@@ -697,57 +648,12 @@ void Screen_SelectCharacter::render_account_info()
         }
     }
 
-    if (m_game->m_accnt_year != 0)
-    {
-        temp_min = (m_game->m_time_left_sec_account / 60);
-        infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER37, m_game->m_accnt_year, m_game->m_accnt_month, m_game->m_accnt_day);
-    }
-    else
-    {
-        if (m_game->m_time_left_sec_account > 0)
-        {
-            temp_day = (m_game->m_time_left_sec_account / (60 * 60 * 24));
-            temp_hour = (m_game->m_time_left_sec_account / (60 * 60)) % 24;
-            temp_min = (m_game->m_time_left_sec_account / 60) % 60;
-            infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER38, temp_day, temp_hour, temp_min);
-        }
-        else infoBuf = UPDATE_SCREEN_ON_SELECT_CHARACTER39;
-    }
-    // Up to three lines (account time, IP time, last login), the blank ones left out so the rest centre
-    std::array<std::string, 3> texts;
-    std::array<const char*, 3> lines{};
-    std::size_t count = 0;
-    const auto add_line = [&](std::string text) {
-        if (text.find_first_not_of(' ') == std::string::npos)
-            return;
-        texts[count] = std::move(text);
-        lines[count] = texts[count].c_str();
-        ++count;
-    };
-    add_line(infoBuf);
-
-    if (m_game->m_ip_year != 0)
-    {
-        temp_hour = (m_game->m_time_left_sec_ip / (60 * 60));
-        temp_min = (m_game->m_time_left_sec_ip / 60) % 60;
-        infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER40, temp_hour, temp_min);
-    }
-    else
-    {
-        if (m_game->m_time_left_sec_ip > 0)
-        {
-            temp_day = (m_game->m_time_left_sec_ip / (60 * 60 * 24));
-            temp_hour = (m_game->m_time_left_sec_ip / (60 * 60)) % 24;
-            temp_min = (m_game->m_time_left_sec_ip / 60) % 60;
-            infoBuf = std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER41, temp_day, temp_hour, temp_min);
-        }
-        else infoBuf = UPDATE_SCREEN_ON_SELECT_CHARACTER42;
-    }
-    add_line(infoBuf);
-
-    if (year != 0)
-        add_line(std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER43, year, month, day, hour, minute));
-
-    draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom,
-        std::span<const char* const>(lines.data(), count));
+    // The server has no account or IP billing, so the original's lines about them are not shown
+    if (year == 0)
+        return;
+	const std::string last_logout = hb::client::tr("ui.select_character.last_logout",
+		{{"year", std::to_string(year)}, {"month", std::to_string(month)}, {"day", std::to_string(day)},
+		{"hour", std::to_string(hour)}, {"minute", std::to_string(minute)}});
+	const std::array<std::string_view, 1> lines{last_logout};
+	draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom, lines);
 }

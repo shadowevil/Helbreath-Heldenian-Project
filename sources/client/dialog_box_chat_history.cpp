@@ -2,6 +2,7 @@
 #include "chat_manager.h"
 #include "config_manager.h"
 #include "game.h"
+#include "localization.h"
 #include "input.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -11,10 +12,7 @@
 
 #define DEF_CHAT_VISIBLE_LINES 8
 
-namespace
-{
-	constexpr int scroll_range = game_limits::max_chat_scroll_msgs - DEF_CHAT_VISIBLE_LINES;
-}
+constexpr int scroll_range = game_limits::max_chat_scroll_msgs - DEF_CHAT_VISIBLE_LINES;
 
 DialogBox_ChatHistory::DialogBox_ChatHistory(CGame* game)
 	: IDialogBox(DialogBoxId::ChatHistory, game)
@@ -35,11 +33,13 @@ void DialogBox_ChatHistory::on_draw()
 	// Layout from the approved rebuild, dialog coordinates
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::dialog_size::chat_history,
 		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
-	kit.title("History", 19, {144, 16, 12}, "divider_wave", 14);   // y 19: the sprite title's height (measured, HH-0065)
-	kit.inset({13, 28, 327, 121});
+	kit.title(hb::client::tr("ui.chat_history.title"), 19, {144, 16, 12}, "divider_wave", 14);   // y 19: the sprite title's height (measured, HH-0065)
+	constexpr hb::client::kit_rect panel{13, 28, 327, 121};
+	kit.inset(panel);
 
 	handle_scroll_input(kit);
 	draw_scroll_bar(kit);
+	clip_content(sX, sY, panel);   // after the scrollbar, which is beside the panel
 	draw_chat_messages(sX, sY);
 }
 
@@ -48,7 +48,6 @@ void DialogBox_ChatHistory::handle_scroll_input(const hb::client::kit_dialog& ki
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	// Mouse wheel scrolling
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ChatHistory)
 	{
 		short wheel_delta = hb::shared::input::get_mouse_wheel_delta();
@@ -58,7 +57,6 @@ void DialogBox_ChatHistory::handle_scroll_input(const hb::client::kit_dialog& ki
 		}
 	}
 
-	// Scroll bar dragging
 	if ((lb != 0) && (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ChatHistory))
 	{
 		// Kit groove: the thumb's centre follows the cursor (the inverse of its draw placement); the
@@ -101,21 +99,21 @@ void DialogBox_ChatHistory::draw_chat_messages(short sX, short sY)
 	{
 		int index = i + view;
 		if (index < 0 || index >= game_limits::max_chat_scroll_msgs) continue;
-		CMsg* chat_msg = ChatManager::get().get_message(index);
+		const hb::client::chat_line* chat_msg = ChatManager::get().get_message(index);
 		if (chat_msg != nullptr)
 		{
 			int y_pos = sY + 127 - i * 13;
-			char* pMsg = chat_msg->m_pMsg;
+			const std::string& text = chat_msg->text;
 
-			switch (chat_msg->m_time)
+			switch (chat_msg->type)
 			{
-			case 0:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite)); break; // Normal
-			case 1:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIGuildGreen)); break; // Green
-			case 2:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat)); break; // Red
-			case 3:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat)); break; // Blue
-			case 4:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat)); break; // Yellow
-			case 10: hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat)); break; // Light green
-			case 20: hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat)); break; // Gray
+			case 0:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite)); break; // Normal
+			case 1:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIGuildGreen)); break; // Green
+			case 2:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat)); break; // Red
+			case 3:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat)); break; // Blue
+			case 4:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat)); break; // Yellow
+			case 10: put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat)); break; // Light green
+			case 20: put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat)); break; // Gray
 			}
 		}
 	}
@@ -123,7 +121,6 @@ void DialogBox_ChatHistory::draw_chat_messages(short sX, short sY)
 
 bool DialogBox_ChatHistory::on_click()
 {
-	// Chat history dialog has no click actions - scrolling is handled in on_draw
 	return false;
 }
 

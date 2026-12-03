@@ -1,5 +1,3 @@
-// misc.h: interface for the CMisc namespace.
-
 #pragma once
 
 #include "common_types.h"
@@ -112,7 +110,6 @@ namespace CMisc
 		*error_acc = error;
 	}
 
-	// Forwards to shared implementation in game_geometry.h
 	static inline void GetPoint2(int x0, int y0, int x1, int y1, int* pX, int* pY, int* error_acc, int count)
 	{
 		hb::shared::geometry::GetPoint2(x0, y0, x1, y1, pX, pY, error_acc, count);
@@ -121,35 +118,6 @@ namespace CMisc
 	static inline void GetDirPoint(direction dir, int * pX, int * pY)
 	{
 		hb::shared::direction::ApplyOffset(dir, *pX, *pY);
-	}
-
-	static inline bool check_valid_name(char *str)
-	{
-		size_t len = strlen(str);
-		for(int i = 0; i < len; i++)
-		{
-			if ( (str[i] == ',')  || (str[i] == '=')  || (str[i] == ' ') ||
-				 (str[i] == '\n') || (str[i] == '\t') || /*(str[i] == '.') ||*/
-				 (str[i] == '\\') || (str[i] == '/')  || (str[i] == ':') ||
-				 (str[i] == '*')  || (str[i] == '?')  || (str[i] == '<') ||
-				 (str[i] == '>')  || (str[i] == '|')  || (str[i] == '"') ) return false;
-
-			if ((i <= len-2) && ((unsigned char)str[i] >= 128)) {
-				if (((unsigned char)str[i] == 164) && ((unsigned char)str[i+1] >= 161) &&
-					((unsigned char)str[i+1] <= 211)) {
-
-				}
-				else
-				if (((unsigned char)str[i] >= 176) && ((unsigned char)str[i] <= 200) &&
-					((unsigned char)str[i+1] >= 161) && ((unsigned char)str[i+1] <= 254)) {
-
-				}
-				else return false;
-				i++;
-			}
-		}
-
-		return true;
 	}
 
 	static inline void Temp()
@@ -184,12 +152,6 @@ namespace CMisc
 		std::memset(temp, 0, sizeof(temp));
 		for(int i = 1; i <= 68; i++) fwrite(temp, 1, 824*10, dest_file);
 
-		//148
-		/*
-		std::memset(temp, 0, sizeof(temp));
-		for(int i = 1; i <= 150; i++) fwrite(temp, 1, 824*10, dest_file);
-		*/
-
 		for(int i = 1; i <= 524; i++) {
 			std::memset(temp, 0, sizeof(temp));
 			fread((temp + 1500), 1, 5240, src_file);
@@ -207,11 +169,6 @@ namespace CMisc
 
 		std::memset(temp, 0, sizeof(temp));
 		for(int i = 1; i <= 2; i++) fwrite(temp, 1, 824*10, dest_file);
-
-		/*
-		std::memset(temp, 0, sizeof(temp));
-		for(int i = 1; i <= 150; i++) fwrite(temp, 1, 824*10, dest_file);
-		*/
 
 		fclose(src_file);
 		fclose(dest_file);

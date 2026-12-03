@@ -111,11 +111,13 @@ namespace hb::shared::owner {
 	inline bool is_male(short t) { return t >= MaleFirst && t <= MaleLast; }
 	inline bool is_female(short t) { return t >= FemaleFirst && t <= FemaleLast; }
 
-	// Energy Sphere and Abaddon are always rendered invisible (alpha).
+	/// <summary>Energy Sphere and Abaddon are always rendered invisible (alpha).</summary>
+	/// <tags>energy sphere, abaddon, alpha rendering</tags>
 	inline bool is_always_invisible(short t) { return t == EnergySphere || t == Abaddon; }
 
-	// Returns true for entity types that can receive items from players.
-	// Players (give/exchange), ShopKeeper/Tom (sell/repair), Howard (bank deposit), Kennedy (guild tickets).
+	/// <summary>Returns true for entity types that can receive items from players.</summary>
+	/// <tags>npc, give item, hand-in</tags>
+	/// <remarks>Players (give/exchange), ShopKeeper/Tom (sell/repair), Howard (bank deposit), Kennedy (guild tickets).</remarks>
 	inline bool can_receive_items(short t)
 	{
 		return is_player(t) || t == ShopKeeper || t == Tom || t == Howard || t == Kennedy;

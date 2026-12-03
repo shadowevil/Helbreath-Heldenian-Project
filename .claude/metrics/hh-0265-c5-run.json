@@ -1,0 +1,257 @@
+{
+  "ticket": "HH-0265",
+  "cycle": "C5 (client draw dispatch incl. focus highlight, motion-event reactions, polymorph rule on a client handler table)",
+  "date": "2026-11-28",
+  "actions": {
+    "walk": {
+      "n": 18,
+      "median": 560.0,
+      "min": 539,
+      "max": 561,
+      "sends": 20,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 20,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        539,
+        560,
+        560,
+        560,
+        561,
+        559,
+        561,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560
+      ]
+    },
+    "run": {
+      "n": 18,
+      "median": 310.0,
+      "min": 300,
+      "max": 320,
+      "sends": 20,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 20,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        300,
+        310,
+        310,
+        320,
+        310,
+        312,
+        310,
+        310,
+        310,
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320
+      ]
+    },
+    "attack": {
+      "n": 12,
+      "median": 630.0,
+      "min": 630,
+      "max": 840,
+      "sends": 15,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 15,
+        "movement": 1,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        630,
+        632,
+        630,
+        630,
+        633,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        840
+      ]
+    },
+    "magic": {
+      "n": 9,
+      "median": 1500,
+      "min": 1500,
+      "max": 1510,
+      "sends": 10,
+      "unlock_bits_sum": {
+        "animation_end": 10,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 9
+      },
+      "intervals_ms": [
+        1503,
+        1500,
+        1500,
+        1501,
+        1500,
+        1500,
+        1500,
+        1510,
+        1500
+      ]
+    },
+    "pickup": {
+      "n": 12,
+      "median": 390.0,
+      "min": 390,
+      "max": 390,
+      "sends": 13,
+      "unlock_bits_sum": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390
+      ]
+    }
+  },
+  "comparison": {
+    "walk": {
+      "baseline_median": 560,
+      "c4_median": 560,
+      "c5_median": 560.0,
+      "delta_vs_c4_ms": 0.0,
+      "c5_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 20,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "run": {
+      "baseline_median": 310,
+      "c4_median": 310,
+      "c5_median": 310.0,
+      "delta_vs_c4_ms": 0.0,
+      "c5_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 20,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "attack": {
+      "baseline_median": 720,
+      "c4_median": 630.0,
+      "c5_median": 630.0,
+      "delta_vs_c4_ms": 0.0,
+      "c5_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 15,
+        "movement": 1,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 1,
+        "rotation": 0
+      }
+    },
+    "magic": {
+      "baseline_median": 1510.5,
+      "c4_median": 1501.0,
+      "c5_median": 1500,
+      "delta_vs_c4_ms": -1.0,
+      "c5_unlock": {
+        "animation_end": 10,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 9
+      },
+      "c4_unlock": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      }
+    },
+    "pickup": {
+      "baseline_median": 390.0,
+      "c4_median": 390.0,
+      "c5_median": 390.0,
+      "delta_vs_c4_ms": 0.0,
+      "c5_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      }
+    }
+  },
+  "visual": {
+    "walk": "verified (sampled): A own view and B view of A drew in every sampled frame, no missing or frozen sprite seen; crops coarse (screenshot ~570 ms/frame)",
+    "npc_draw": "verified (sampled): Slime NPCs draw and animate (journal shows action 3 updates) on resurr2",
+    "hover_idle_player": "verified: B hovered in A's view and A hovered in B's view show the name tag (Elvine Combatant, Traveller); hover coordinates must be window space",
+    "hover_npc": "verified: hovering a Slime in A's view shows 'Slime (Enemy)' tag",
+    "getitem_no_highlight": "verified (sampled): B hovering A while A held pickup showed no name tag in 4 consecutive frames; tag returned within 500 ms once A was idle (target registered in state)",
+    "attack_run_cast_pickup_pose_dash_damage_knockback_dying_corpse": "unverified at frame level: screenshot latency ~500 ms cannot resolve single frames; no missing or frozen sprites seen in the sampled frames",
+    "hover_during_walk_attack_cast_damage": "unverified (not captured)",
+    "dead_body_hover": "unverified (not captured)",
+    "reaction_text": "unverified (cast name, damage numbers, swing messages not captured this round)",
+    "polymorph": "unverified: no GM command, Tester menu entry or bridge command found that polymorphs a player to type above 6"
+  },
+  "security_lines_after_9898": 0,
+  "server_log_lines_at_end": 9917
+}

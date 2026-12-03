@@ -1,0 +1,23 @@
+{
+  "id": "HH-0308",
+  "summary": "Crafted Crystal Ware durability went from 1 to 0 across a relog",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T22:39:55Z",
+  "updated": "2026-11-30T00:05:28Z",
+  "links": {
+    "commits": [
+      "0f8921af"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Fx5127's crafted Crystal Ware had durability 1 and showed 0 after a relog, with no use in between. Cause unknown (save/load of durability for crafted items, or the crafted item's max durability).\n\n**Done when:** a crafted item keeps its durability across a relog, checked live.\n\nSource: live round 27, 2026-11-29.\n\n**Research, 2026-11-29:** Crystal Ware (1106) has config durability 1, special_effect_value1 0. The character item loaders (server game.cpp ~4044 pack, ~4082 bank) set m_durability = special_effect_value1 for every custom-made item, then clamp cur_durability to it: 0. 3.82 recomputes max = base + base * purity / 100 on load (game382.cpp:6681-6689) and stores it in special_effect_value1. Fix: use the 3.82 formula in both loaders. Likely affects every crafted/custom item whose value1 is 0.\n\n**Committed, 2026-11-29:** 0f8921af (with HH-0306). Review PASS. Builds verified. Live check pending.\n\n**Live round 29, 2026-11-29: PASS.** The old Crystal Ware's saved max went 0 -> 1 after relog; a new one kept durability 1 across relog (player.db). Stacking merged a new one into the old stack and lost its own durability/purity: HH-0317.\n"
+}

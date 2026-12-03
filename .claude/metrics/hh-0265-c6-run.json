@@ -1,0 +1,466 @@
+{
+  "ticket": "HH-0265",
+  "cycle": "C6 (client per-action input execution moved from one switch into five functions on the handler table)",
+  "date": "2026-11-28",
+  "build_id": "0.2.52-alpha:DEV.14876+42234",
+  "characters": "Mv2985 (A, GM, level 19, skills maxed; unarmed for walk/run/attack/pickup, LongSword for the armed rows), Mg0135 (B, level 180, Heal)",
+  "actions": {
+    "walk": {
+      "n": 63,
+      "median": 560,
+      "min": 533,
+      "max": 600,
+      "sends": 70,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 70,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        546,
+        568,
+        580,
+        582,
+        540,
+        552,
+        569,
+        561,
+        598,
+        600,
+        544,
+        553,
+        578,
+        579,
+        545,
+        555,
+        573,
+        570,
+        571,
+        563,
+        554,
+        566,
+        562,
+        571,
+        564,
+        536,
+        600,
+        533,
+        569,
+        591,
+        572,
+        535,
+        576,
+        584,
+        566,
+        539,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560
+      ],
+      "steady_trips_only": {
+        "n": 27,
+        "median": 560,
+        "min": 540,
+        "max": 560
+      }
+    },
+    "run": {
+      "n": 36,
+      "median": 310.0,
+      "min": 300,
+      "max": 414,
+      "sends": 40,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 40,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        300,
+        414,
+        312,
+        333,
+        321,
+        309,
+        320,
+        311,
+        309,
+        300,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        310,
+        300,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        310,
+        300,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        310
+      ]
+    },
+    "attack": {
+      "n": 13,
+      "median": 630,
+      "min": 629,
+      "max": 844,
+      "sends": 20,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 5,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        632,
+        629,
+        844,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630
+      ],
+      "weapon": "none (unarmed)"
+    },
+    "attack_with_longsword": {
+      "n": 14,
+      "median": 1260.0,
+      "min": 1260,
+      "max": 1470,
+      "sends": 16,
+      "unlock_bits_sum": {
+        "animation_end": 1,
+        "attack_cooldown": 16,
+        "movement": 1,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        1470,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1260,
+        1262,
+        1260
+      ],
+      "weapon": "LongSword (item 17)"
+    },
+    "magic": {
+      "n": 15,
+      "median": 1500,
+      "min": 1496,
+      "max": 1504,
+      "sends": 16,
+      "unlock_bits_sum": {
+        "animation_end": 16,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 16
+      },
+      "intervals_ms": [
+        1496,
+        1500,
+        1500,
+        1501,
+        1504,
+        1500,
+        1500,
+        1500,
+        1501,
+        1500,
+        1500,
+        1500,
+        1500,
+        1500,
+        1500
+      ]
+    },
+    "pickup": {
+      "n": 12,
+      "median": 390.0,
+      "min": 390,
+      "max": 390,
+      "sends": 13,
+      "unlock_bits_sum": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390
+      ]
+    }
+  },
+  "comparison": {
+    "walk": {
+      "expected_ms": 560,
+      "c4_median": 560,
+      "c6_median": 560,
+      "delta_vs_expected_ms": 0,
+      "within_one_frame_16ms": true,
+      "c6_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 70,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "run": {
+      "expected_ms": 310,
+      "c4_median": 310,
+      "c6_median": 310.0,
+      "delta_vs_expected_ms": 0.0,
+      "within_one_frame_16ms": true,
+      "c6_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 40,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "attack": {
+      "expected_ms": 630,
+      "c4_median": 630.0,
+      "c6_median": 630,
+      "delta_vs_expected_ms": 0,
+      "within_one_frame_16ms": true,
+      "c6_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 5,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 1,
+        "rotation": 0
+      }
+    },
+    "magic": {
+      "expected_ms": 1500,
+      "c4_median": 1501.0,
+      "c6_median": 1500,
+      "delta_vs_expected_ms": 0,
+      "within_one_frame_16ms": true,
+      "c6_unlock": {
+        "animation_end": 16,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 16
+      },
+      "c4_unlock": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      }
+    },
+    "pickup": {
+      "expected_ms": 390,
+      "c4_median": 390.0,
+      "c6_median": 390.0,
+      "delta_vs_expected_ms": 0.0,
+      "within_one_frame_16ms": true,
+      "c6_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "c4_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      }
+    }
+  },
+  "rejects": {
+    "forge_origin": {
+      "result": "bad_origin",
+      "replies": [
+        [
+          337132,
+          "motion_sent",
+          null,
+          null,
+          null,
+          1
+        ],
+        [
+          337162,
+          "motion_reply",
+          "reject",
+          "bad_origin",
+          0,
+          null
+        ],
+        [
+          337162,
+          "reconcile",
+          null,
+          "bad_origin",
+          0,
+          null
+        ]
+      ]
+    },
+    "burst_n8": {
+      "result": "2 move_confirm then 6 too_fast with wait_ms 10",
+      "dir": 7,
+      "from": [
+        141,
+        40
+      ],
+      "replies": [
+        [
+          "move_confirm",
+          null,
+          null,
+          0
+        ],
+        [
+          "move_confirm",
+          null,
+          null,
+          0
+        ],
+        [
+          "reject",
+          "too_fast",
+          10,
+          1
+        ],
+        [
+          "reject",
+          "too_fast",
+          10,
+          1
+        ],
+        [
+          "reject",
+          "too_fast",
+          10,
+          1
+        ],
+        [
+          "reject",
+          "too_fast",
+          10,
+          1
+        ],
+        [
+          "reject",
+          "too_fast",
+          10,
+          1
+        ],
+        [
+          "reject",
+          "too_fast",
+          10,
+          1
+        ]
+      ],
+      "note": "dir 3 from (141,40) was blocked_terrain on this map; dir 7 ran clear"
+    }
+  },
+  "attack_delay_note": "unarmed 630 ms; with the LongSword 1260 ms (shared attack delay of the weapon); both measured, pre-C6 weapon value not measured",
+  "logout_cancel": {
+    "method": "Ctrl+X opens the system menu; Log Out starts the 11 s countdown and the button then reads Continue; after the action the button reads Log Out again (countdown cancelled)",
+    "walk": "verified (sends [1])",
+    "run": "verified (sends [2,2,2])",
+    "pickup": "verified (sends [5])",
+    "attack": "verified (sends [3] only; target was adjacent before arming)",
+    "cast_B": "verified (sends [4])"
+  },
+  "dash_attack_move": {
+    "unarmed": "3 AttackMove (action 8) sends, each a one-tile step, all confirmed, gap to next action 1030-1152 ms; B saw A's tile change by one each time",
+    "longsword": "4 AttackMove sends, all confirmed, gap to next action 1920-2480 ms; B's view tracked A tile by tile"
+  },
+  "knockback": "B hit by Direboars: 6 DamageMove (action 7) steps over two runs, each move_confirm; A saw every new tile of B within 0.07 s",
+  "dying": "B died live twice among Direboars; A and B views captured (run2_c6_dying_*.png, dying_a.png, dying_b.png): fatal damage number with ! then body lying; dead on A side 1.1 s after B own hp 0",
+  "illusion_movement": "unverified: no GM command, Tester entry or spell B can cast applies illusion movement",
+  "paralysis": "unverified: no way to paralyze a player found",
+  "polymorph": "unverified (skipped)",
+  "security_lines_since_693026": 0
+}

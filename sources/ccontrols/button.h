@@ -23,14 +23,14 @@ public:
 	bool is_confirm_pending() const;
 
 	bool was_clicked() const;
-	// Drops a pending click and press; used when the button is no longer live (hidden or disabled)
+	/// <summary>Drops a pending click and press; used when the button is no longer live (hidden or disabled).</summary>
 	void cancel_click();
 
 	void update(const input_state& input, const input_state& prev_input) override;
 
 protected:
 	friend class control_collection;
-	// A click, Enter or Space on the focused button; a derived control adds its own action
+	/// <summary>A click, Enter or Space on the focused button; a derived control adds its own action.</summary>
 	virtual void fire_click();
 
 private:

@@ -1,0 +1,61 @@
+{
+  "id": "HH-0577",
+  "summary": "A summon that matches no threshold leaks a naming value of the map",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T05:45:39Z",
+  "updated": "2026-12-02T15:28:50Z",
+  "links": {
+    "commits": [
+      "ce87161d",
+      "62d8f595"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`player_magic_summon` keeps its naming value when no summon threshold matches, so one of the 1000 values of the map is leaked each time (by reading, HH-0465 S5, 2026-11-30). After enough casts the map can summon nothing.\n\n**Done when:** the value is released on every path that makes no creature; the same test for the other users of naming values; reviewed.\n\nSource: HH-0465 S5 report, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** ce87161d. Delta review PASS, applied unchanged (live equals the tested stage, 15 of 15). Windows Debug server exit 0 (local toolset v145), Linux server exit 0 (files equal). 582 checks, 0 failed, 3 of 3 mutants caught. Live check pending.\n\n**Closed, 2026-12-02 (verified sweep):** review had passed and the work is committed (ce87161d, 62d8f595); verified was left as the final status by mistake.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Release the naming value",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "done",
+          "started": "2026-12-01T05:48:25Z",
+          "done": "2026-12-01T08:13:50Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-01T08:13:50Z",
+          "done": "2026-12-01T08:14:31Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T08:14:32Z",
+          "done": "2026-12-01T08:48:13Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T08:48:13Z",
+          "done": "2026-12-01T08:48:13Z"
+        }
+      ]
+    }
+  ]
+}

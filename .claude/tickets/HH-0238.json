@@ -1,0 +1,26 @@
+{
+  "id": "HH-0238",
+  "summary": "check_resisting_magic_success reads uninitialised locals on empty tiles",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T23:23:23Z",
+  "updated": "2026-11-28T04:16:53Z",
+  "links": {
+    "commits": [
+      "37d18285"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0232"
+    ]
+  },
+  "body": "check_resisting_magic_success reads uninitialised locals when called for an empty tile (Opus review of HH-0232, 2026-11-27, verified by reading; combat/magic resist code, located by the reviewer). Every NPC area spell calls it per tile, so this is undefined behaviour on every area cast; in practice the result is discarded when no owner is on the tile, but the read itself is UB and can differ between compilers.\n\n**Done when:** the function initialises its locals or returns early for an empty tile, reviewed, both sides build.\n\nSource: HH-0232 review, 2026-11-27.\n\n**Fix, 2026-11-27 (editor):** combat_manager.cpp check_resisting_magic_success: the owner-class switch had no default, so an empty tile left target_dir, target_magic_resist_ratio and protect uninitialised. Added `default: return false;` (nothing on the tile can resist; occupied tiles unchanged). Checkpoint 6b673c7c. Windows Debug server build passes; Linux build run once at the end. Not live tested.\n\n**Committed, 2026-11-27 (pm):** 37d18285. Sonnet review PASS: every caller treats false as not resisted and class 0 hits no case downstream, so behaviour is unchanged and the UB read is gone (verified by reading). Windows and Linux server builds pass. The same defect in check_resisting_ice_success is filed separately. Done.\n"
+}

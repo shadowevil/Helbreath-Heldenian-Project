@@ -1,0 +1,31 @@
+{
+  "id": "HH-0388",
+  "summary": "Dead code after HH-0366 and HH-0370: apocalypse mode, ServerChange, uncalled handlers",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:10:36Z",
+  "updated": "2026-11-30T10:33:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0366"
+    ]
+  },
+  "body": "From the HH-0366/0370 editor and review (by grep, 2026-11-30): nothing can start the apocalypse mode, so local_start_apocalypse, global/local_end_apocalypse, the branches that need it on and the four Apoc notifies are dead (connection_monitor.cpp:237's off branch is live); m_is_apocalypse_mode_legacy, the parsed but unread events.apocalypse and the mob-gen and boss map fields; staged/server/server.json:100 describes the windows as if they act. Notify::ServerChange has no sender, so the client handler is dead; TestLogPayload (shared) is unused; party_operation case 5 has no sender. Five handlers have no caller: fightzone_reserve, get_fightzone_ticket, request_guild_teleport, request_set_guild_construct_loc, request_set_guild_teleport_loc (the guild ones wait for d-071).\n\n**Done when:** each is removed or shown to be needed; built on both platforms, reviewed.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T10:33:43Z",
+      "body": "get_is_string_is_number (server, was CGame, moved then deleted in HH-0356): no caller in client, server, shared or tools (grep). Its string_util files are gone."
+    }
+  ]
+}

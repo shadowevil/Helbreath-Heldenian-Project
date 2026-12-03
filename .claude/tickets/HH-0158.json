@@ -1,0 +1,141 @@
+{
+  "id": "HH-0158",
+  "summary": "Tools and docs still read server_config.json after the JSON config move",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    2,
+    8,
+    4
+  ],
+  "author": "pm",
+  "created": "2026-11-26T21:44:24Z",
+  "updated": "2026-11-26T21:58:21Z",
+  "links": {
+    "commits": [
+      "a16dcafa"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0145"
+    ]
+  },
+  "body": "Since HH-0145 (b1f0571e) the server reads `server.json` (tracked template) merged with `server.local.json` (untracked override) and no longer reads `server_config.json`. These still read or name the old file (as of 2026-11-26): `tools/drops/drop_manager_server.py`, `tools/drops/export_drops_snapshot.py`, `tools/drops/restore_all_drops.py`, `tools/exp_curve/app.py` (CONFIG_PATH), `.claude/tools/agent_mcp/hb_driver/common.py:25`, `.claude/tools/scripts/setup_gamedata.py`, `.claude/docs/build.md`, `.claude/docs/versioning/implementation.md`. The CLAUDE.md runtime-state line was updated by the PM. Decision records (d-006) and design plans stay as written history.\n\n**Done when:** each tool reads the merged pair (local over template) or the key it needs, the docs name the new files, and each changed tool is run once against `game/server` to show it still works.\n\nSource: HH-0145 follow-up, 2026-11-26.\n\nEditor findings 2026-11-26: reads moved to server.json + server.local.json merge (drop_manager get_config, export_drops_snapshot read, exp_curve, hb_driver world_config_path); docs build.md and versioning/implementation.md updated. NOT changed, need OK: writers drop_manager_server.update_settings, restore_all_drops.py and the script export_drops_snapshot.py generates (all write the old Binaries/Server/server_config.json); setup_gamedata.py (one-shot legacy migration writing server_config.json). All drops/exp_curve/setup tools also use the stale Binaries/Server DB path. hb_driver player_db reads a 'database' block (MySQL host/user) that no longer exists in server.json, so it falls back to HB_DB_USER/HB_DB_PASSWORD env.\n\nReview fixes applied 2026-11-26. 3500/400 (gold/secondary drop rate) were the old settings-table scale from the first Drop Manager (98431c4f); b15d6522 and d641f13c moved the rates to float multipliers (1.0 = normal) and the restore defaults were left stale, so they are now 1.0 and rates are checked 0..100 before writing. Known follow-up (review item 6, skipped): read_server_config / set_local_values helpers are duplicated across drops tools, exp_curve and the generated restore script.\n\n**Done, 2026-11-26:** two Sonnet reviews passed. Known lows left: export_drops_snapshot.py range check raises a traceback on a non-numeric live rate (the server rejects that value anyway); update_settings accepts JSON true/false as 1.0/0.0; the reader/writer helpers are duplicated across the drops and exp_curve tools.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Follow the server.json move",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "drops tools: read merged pair",
+          "status": "done",
+          "started": "2026-11-26T21:46:51Z",
+          "done": "2026-11-26T21:46:51Z"
+        },
+        {
+          "id": "S2",
+          "title": "exp_curve/app.py",
+          "status": "done",
+          "started": "2026-11-26T21:46:52Z",
+          "done": "2026-11-26T21:46:52Z"
+        },
+        {
+          "id": "S3",
+          "title": "hb_driver/common.py",
+          "status": "done",
+          "started": "2026-11-26T21:46:52Z",
+          "done": "2026-11-26T21:46:52Z"
+        },
+        {
+          "id": "S4",
+          "title": "setup_gamedata.py (report)",
+          "status": "done",
+          "started": "2026-11-26T21:49:43Z",
+          "done": "2026-11-26T21:49:43Z"
+        },
+        {
+          "id": "S5",
+          "title": "docs build.md + implementation.md",
+          "status": "done",
+          "started": "2026-11-26T21:46:52Z",
+          "done": "2026-11-26T21:46:52Z"
+        },
+        {
+          "id": "S6",
+          "title": "verify each tool",
+          "status": "done",
+          "started": "2026-11-26T21:46:52Z",
+          "done": "2026-11-26T21:46:52Z"
+        },
+        {
+          "id": "S7",
+          "title": "writers write server.local.json only (drop_manager, restore_all_drops, export generator)",
+          "status": "done",
+          "started": "2026-11-26T21:50:32Z",
+          "done": "2026-11-26T21:50:32Z"
+        },
+        {
+          "id": "S8",
+          "title": "drops tools: Binaries/Server -> game/server",
+          "status": "done",
+          "started": "2026-11-26T21:50:32Z",
+          "done": "2026-11-26T21:50:32Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Review fixes",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "range check + 3500/400 origin",
+          "status": "done",
+          "started": "2026-11-26T21:57:09Z",
+          "done": "2026-11-26T21:57:09Z"
+        },
+        {
+          "id": "S2",
+          "title": "empty/comment-only local reads as {}",
+          "status": "done",
+          "started": "2026-11-26T21:57:09Z",
+          "done": "2026-11-26T21:57:09Z"
+        },
+        {
+          "id": "S3",
+          "title": "tmp cleanup on failure",
+          "status": "done",
+          "started": "2026-11-26T21:57:10Z",
+          "done": "2026-11-26T21:57:10Z"
+        },
+        {
+          "id": "S4",
+          "title": "block comments in stripper",
+          "status": "done",
+          "started": "2026-11-26T21:57:10Z",
+          "done": "2026-11-26T21:57:10Z"
+        },
+        {
+          "id": "S5",
+          "title": "set_local_values docstring",
+          "status": "done",
+          "started": "2026-11-26T21:57:10Z",
+          "done": "2026-11-26T21:57:10Z"
+        },
+        {
+          "id": "S6",
+          "title": "README, BINARIES rename, player_db comment",
+          "status": "done",
+          "started": "2026-11-26T21:57:10Z",
+          "done": "2026-11-26T21:57:10Z"
+        }
+      ]
+    }
+  ]
+}

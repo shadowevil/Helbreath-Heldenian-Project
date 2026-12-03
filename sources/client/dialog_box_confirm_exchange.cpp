@@ -1,6 +1,7 @@
 #include "dialog_box_confirm_exchange.h"
 #include "dialog_box_exchange.h"
 #include "game.h"
+#include "localization.h"
 #include "packet_send_helpers.h"
 
 #include "input.h"
@@ -24,16 +25,13 @@ void DialogBox_ConfirmExchange::on_draw()
 	switch (m_mode)
 	{
 	case mode::question:
-		put_string(sX + 35, sY + 30, "Do you really want to exchange?", GameColors::UIMagicBlue);
-		put_string(sX + 36, sY + 30, "Do you really want to exchange?", GameColors::UIMagicBlue);
+		put_string(sX + 35, sY + 30, hb::client::tr("ui.exchange.confirm.prompt"), hb::client::dialog_text::role::body);
 
-		// Yes button
 		if (mouse_in(btn_yes))
 			draw_text_button(sX + 30, sY + 55, 19);
 		else
 			draw_text_button(sX + 30, sY + 55, 18);
 
-		// No button
 		if (mouse_in(btn_no))
 			draw_text_button(sX + 170, sY + 55, 3);
 		else
@@ -41,8 +39,7 @@ void DialogBox_ConfirmExchange::on_draw()
 		break;
 
 	case mode::waiting:
-		put_string(sX + 45, sY + 36, "Waiting for response...", GameColors::UIMagicBlue);
-		put_string(sX + 46, sY + 36, "Waiting for response...", GameColors::UIMagicBlue);
+		put_string(sX + 45, sY + 36, hb::client::tr("ui.exchange.confirm.waiting"), hb::client::dialog_text::role::body);
 		break;
 	}
 }
@@ -55,19 +52,12 @@ bool DialogBox_ConfirmExchange::on_click()
 	switch (m_mode)
 	{
 	case mode::question:
-		// Yes button
 		if (mouse_in(btn_yes))
 		{
 			if ((get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1 != -1) && (get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[4].v1 != -1))
 			{
 				{
-					auto pkt = hb::net::make_common_command(CommonType::confirm_exchange_item, player().m_player_x, player().m_player_y);
-					pkt.v1 = get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1;
-					pkt.v2 = // ItemID
-					get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v3;
-					pkt.v3 = // Amount
-					0;
-					send_game_packet(pkt);
+					send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::confirm_exchange_item));
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 				get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_mode = DialogBox_Exchange::mode::confirmed;
@@ -76,13 +66,12 @@ bool DialogBox_ConfirmExchange::on_click()
 			return true;
 		}
 
-		// No button
 		if (mouse_in(btn_no))
 		{
 			disable_this_dialog();
 			disable_dialog_box(DialogBoxId::Exchange);
 			disable_dialog_box(DialogBoxId::Map);
-			send_game_packet(hb::net::make_common_command(CommonType::cancel_exchange_item, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::cancel_exchange_item));
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
 		}

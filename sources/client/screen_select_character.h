@@ -1,23 +1,21 @@
 // screen_select_character.h: Select Character Screen Class
-//
 // Handles character selection, navigation to creation/password screens.
-//
-// The art is the HD sheet (HH-0108): interface/front_end/character_select.png, a 1920x1080 backdrop cover-fit
-// like the other front-end screens, plus the normal and selected slot cards beside it.
-//
-//////////////////////////////////////////////////////////////////////
+// The art (HH-0108): a 1920x1080 backdrop composed from screens.json "character_select" (HH-0612), fitted to the
+// window's height like the other front-end screens', plus the normal and selected slot card pictures.
 
 #pragma once
 
 #include "game_screen.h"
 #include "control_collection.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "texture.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 class Screen_SelectCharacter : public IGameScreen
 {
@@ -33,7 +31,7 @@ public:
     void on_uninitialize() override;
     void on_update() override;
     void on_render() override;
-    bool on_net_response(uint16_t response_type, char* data) override;
+    bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) override;
 
     bool enter_game();
 
@@ -65,13 +63,12 @@ private:
     float classic_x(float ui) const;
     float classic_y(float ui) const;
     // Plank text lines centred both ways in a box given in UI coords
-    void draw_box_lines(float box_x0, float box_y0, float box_x1, float box_y1, std::span<const char* const> lines) const;
+    void draw_box_lines(float box_x0, float box_y0, float box_x1, float box_y1, std::span<const std::string_view> lines) const;
     void draw_menu_button(std::size_t index, int frame);   // frame 51-60 into that button's face
     void render_character_previews();
     void render_tooltip_text();
     void render_account_info();
 
-    // CControls
     cc::control_collection m_controls;
     int m_last_clicked_slot = -1;
     uint32_t m_last_click_time = 0;
@@ -82,17 +79,17 @@ private:
     // Double-click window for slot activation
     static constexpr uint32_t DOUBLE_CLICK_MS = 400;
 
-    // Animation timer
     uint32_t m_dwSelCharCTime;
 
-    // HD art and this frame's cover fit
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/character_select.png
+    // HD art and this frame's height fit
+    hb::client::composed_screen m_screen;                            // screens.json "character_select"
+    std::unique_ptr<hb::shared::render::ITexture> m_card;            // user_interface/screens/character_card.png
+    std::unique_ptr<hb::shared::render::ITexture> m_card_selected;   // and character_card_selected.png
     hb::shared::render::art_fit m_fit;
 
     // Top-left of each menu button's face (UI), placed on the HD plank by update_layout
     std::array<cc::point, 5> m_button_face{};
 
-    // Control IDs
     static constexpr int SLOT_1 = 1;
     static constexpr int SLOT_2 = 2;
     static constexpr int SLOT_3 = 3;

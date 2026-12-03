@@ -1814,6 +1814,30 @@ TOOLS = [
 		},
 	},
 	{
+		"name": "hb_send_packet",
+		"description": "EXPLOIT TESTING ONLY (Debug client). Send one hand-built game packet through the client's live "
+		               "game connection (the normal send path: framing, encryption), to check the server refuses forged "
+		               "requests. Two forms. COMMON: give sub_type (the CommandCommon header msg_type) and optionally "
+		               "payload, the bytes after the 6-byte header as hex (protocol 5: one typed layout per sub_type; "
+		               "empty for a header-only request). RAW: give msg_id, msg_type and hex, where hex "
+		               "is the payload AFTER the 6-byte header (the client prepends u32 msg_id + u16 msg_type, "
+		               "little-endian); the whole packet is capped at 60000 bytes. Not both forms. Replies with the "
+		               "size and the first 256 bytes sent. A sent packet says nothing about the server's verdict: "
+		               "read it from the journal (hb_journal_drain) or the server log.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"sub_type": {"type": "integer", "description": "COMMON form: CommandCommon msg_type, 0..65535"},
+				"payload": {"type": "string", "description": "COMMON: the bytes after the header as hex digits, "
+				                                              "e.g. '05 00 0a 00'; omit for a header-only request"},
+				"msg_id": {"type": "integer", "description": "RAW form: header msg_id, 0..4294967295"},
+				"msg_type": {"type": "integer", "description": "RAW: header msg_type, 0..65535"},
+				"hex": {"type": "string", "description": "RAW: payload after the header as hex digits, e.g. "
+				                                          "'01 02 ff'; empty for a header-only packet"},
+			},
+		},
+	},
+	{
 		"name": "hb_set_audio",
 		"description": "Set the client's live audio volumes: master / music / effects (whole numbers 0..100). With NO "
 		               "arguments it reads back. Replies with what is now set. It changes the running mixer only; "
@@ -1825,6 +1849,32 @@ TOOLS = [
 				"music": {"type": "integer", "description": "music volume 0..100"},
 				"effects": {"type": "integer", "description": "effects volume 0..100"},
 			},
+		},
+	},
+	{
+		"name": "hb_frame_trace",
+		"description": "Frame pacing trace (HH-0141, debug builds): a ring of one row per DRAWN frame. 'arm' starts an "
+		               "empty ring (capacity rows, default 600 = 10 s at 60 Hz, max 20000); 'read' returns a summary of "
+		               "every held row (present-to-present p50/p95/p99/max, hitches = gaps over 1.5x the median, work "
+		               "vs present-call ms, updates per frame, unlock-path counts, texture loads and ms, draw_objects "
+		               "ms, still_while_moving = frames the camera did not move while the player's tile was moving) "
+		               "plus the most recent `max` rows as arrays under `columns`, and `display` (vsync, refresh_cap, "
+		               "monitor_hz of the window's monitor); 'clear' stops and drops the ring. "
+		               "Reading does not disarm. unlock bits: 1 movement (path 1), 2 rotation (2), 4 animation_end "
+		               "(3), 8 attack_cooldown (4).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"action": {"type": "string", "enum": ["arm", "read", "clear"]},
+				"capacity": {"type": "integer", "minimum": 1, "maximum": 20000,
+				             "description": "arm: rows held (default 600)"},
+				"object_id": {"type": "integer", "minimum": 0, "maximum": 65535,
+				              "description": "arm: also record this entity's drawn state each frame (the id "
+				                             "hb_entities reports; tracked_* in the summary)"},
+				"max": {"type": "integer", "minimum": 0, "maximum": 20000,
+				        "description": "read: most recent rows returned (default 0 = summary only; 600 rows ~60 KB)"},
+			},
+			"required": ["action"],
 		},
 	},
 	{
@@ -2006,6 +2056,8 @@ TOOL_COMMANDS = {
 	"hb_walk_to": ("walk_to",),
 	"hb_close_window": ("close_window",),
 	"hb_set_audio": ("set_audio",),
+	"hb_send_packet": ("send_packet",),
+	"hb_frame_trace": ("frame_trace",),
 	"hb_inject": ("inject_message",),
 	"hb_cast_at": ("widgets", "widget_click", "journal_query", "get_state", "click"),
 	"hb_flow": ("widgets", "widget_click", "get_state", "set_text", "click", "tile_to_screen", "walk_to"),
@@ -3192,8 +3244,8 @@ BATCH_ALLOWED = {
 	# The world tools: look up what is around (entities, a tile's pixel), act on it (click an entity, walk to a
 	# tile, set the sky), so "list, click, wait" is one call.
 	"hb_entities", "hb_click_entity", "hb_tile_to_screen", "hb_walk_to", "hb_set_time_of_day", "hb_set_audio",
-	"hb_light_clock", "hb_reload_lights", "hb_set_god", "hb_set_staff_tags", "hb_close_window", "hb_drag_slot", "hb_send_chat", "hb_cast_at", "hb_path_bench", "hb_inject", "hb_fishing_auto_strike",
-	"hb_set_tab_width_cap",
+	"hb_light_clock", "hb_reload_lights", "hb_set_god", "hb_set_staff_tags", "hb_close_window", "hb_drag_slot", "hb_send_chat", "hb_send_packet", "hb_cast_at", "hb_path_bench", "hb_inject", "hb_fishing_auto_strike",
+	"hb_set_tab_width_cap", "hb_frame_trace",
 	# hb_press_bench is NOT here: a whole-registry bench outruns the batch's 180 s budget
 }
 
@@ -3227,6 +3279,8 @@ WORLD_TOOL_KEYS = {
 	"hb_walk_to": ("client", "x", "y", "wait", "timeout_ms"),
 	"hb_set_time_of_day": ("client", "t01"),
 	"hb_set_audio": ("client", "master", "music", "effects"),
+	"hb_send_packet": ("client", "sub_type", "payload", "msg_id", "msg_type", "hex"),
+	"hb_frame_trace": ("client", "action", "capacity", "object_id", "max"),
 	"hb_light_clock": ("client", "seconds"),
 	"hb_reload_lights": ("client",),
 	"hb_set_god": ("client", "on"),
@@ -3243,6 +3297,7 @@ WORLD_TOOL_KEYS = {
 	              "payload"),
 }
 AUDIO_VOLUME_KEYS = ("master", "music", "effects")
+SEND_PACKET_INT_KEYS = ("sub_type", "msg_id", "msg_type")
 ENTITY_KINDS = ("player", "npc", "creature", "item")
 # hb_entities replies at most this many rows unless `max` says otherwise (a busy map lists hundreds).
 ENTITIES_DEFAULT_MAX = 25
@@ -3347,10 +3402,26 @@ def world_tool_problem(tool, arguments):
 		kinds = arguments.get("kinds")
 		if kinds is not None and (not isinstance(kinds, list) or any(kind not in ENTITY_KINDS for kind in kinds)):
 			return "hb_entities 'kinds' must be a list of {}".format(", ".join(ENTITY_KINDS))
+	if tool == "hb_frame_trace":
+		if arguments.get("action") not in ("arm", "read", "clear"):
+			return "hb_frame_trace 'action' must be arm, read or clear (got {!r})".format(arguments.get("action"))
+		for key in ("capacity", "object_id", "max"):
+			if key in arguments and parse_int(arguments[key]) is None:
+				return "hb_frame_trace {} must be a whole number (got {!r})".format(key, arguments[key])
 	if tool == "hb_set_audio":
 		for key in AUDIO_VOLUME_KEYS:
 			if key in arguments and (parse_int(arguments[key]) is None or not 0 <= parse_int(arguments[key]) <= 100):
 				return "hb_set_audio {} must be a whole number 0..100 (got {!r})".format(key, arguments[key])
+	if tool == "hb_send_packet":
+		common = "sub_type" in arguments
+		raw = any(key in arguments for key in ("msg_id", "msg_type", "hex"))
+		if common == raw:
+			return "hb_send_packet needs sub_type (common form) or msg_id, msg_type and hex (raw form), not both or neither"
+		if raw and not all(key in arguments for key in ("msg_id", "msg_type", "hex")):
+			return "hb_send_packet raw form needs msg_id, msg_type and hex"
+		for key in SEND_PACKET_INT_KEYS:
+			if key in arguments and parse_int(arguments[key]) is None:
+				return "hb_send_packet {} must be a whole number (got {!r})".format(key, arguments[key])
 	if tool == "hb_light_clock":
 		try:
 			parse_light_clock(arguments.get("seconds", "missing"))
@@ -4300,6 +4371,19 @@ def run_world_tool(name, arguments, target):
 		text = "fishing auto strike {} (delay {} ms)".format(result.get("on"), result.get("delay_ms"))
 		return {"content": text_content(label(target) + text)}
 
+	if name == "hb_send_packet":
+		args = {key: parse_int(arguments[key]) for key in SEND_PACKET_INT_KEYS if key in arguments}
+		if "payload" in arguments:
+			args["payload"] = str(arguments["payload"])
+		if "hex" in arguments:
+			args["hex"] = str(arguments["hex"])
+		result, error = require_bridge(target, "send_packet", args)
+		if error:
+			return tool_error(error)
+		text = "sent a {} packet, {} bytes{}: {}".format(
+			result.get("form"), result.get("size"), " (first 256 shown)" if result.get("truncated") else "", result.get("bytes"))
+		return {"content": text_content(label(target) + text)}
+
 	if name == "hb_set_audio":
 		args = {key: parse_int(arguments[key]) for key in AUDIO_VOLUME_KEYS if key in arguments}
 		result, error = require_bridge(target, "set_audio", args)
@@ -4309,6 +4393,29 @@ def run_world_tool(name, arguments, target):
 			"now" if args else "is", result.get("master"), result.get("music"), result.get("effects"),
 			"" if result.get("persisted") else " (live only: settings.json is not written)")
 		return {"content": text_content(label(target) + text)}
+
+	if name == "hb_frame_trace":
+		args = {"action": arguments["action"]}
+		for key in ("capacity", "object_id", "max"):
+			if key in arguments:
+				args[key] = parse_int(arguments[key])
+		if args["action"] == "read":
+			args.setdefault("max", 0)  # rows only on request: 600 rows are about 60 KB
+		result, error = require_bridge(target, "frame_trace", args)
+		if error:
+			return tool_error(error)
+		head = "frame_trace {}: {} rows held of {}, {} recorded".format(
+			"armed" if result.get("armed") else "disarmed", result.get("held"), result.get("capacity"),
+			result.get("recorded"))
+		if args["action"] != "read":
+			return {"content": text_content(label(target) + head)}
+		# summary and display first, so a long rows line never hides them
+		lines = [head, "summary " + json.dumps(result.get("summary"), separators=(",", ":")),
+		         "display " + json.dumps(result.get("display"), separators=(",", ":"))]
+		if result.get("rows"):
+			lines.append("columns " + json.dumps(result.get("columns"), separators=(",", ":")))
+			lines.append("rows " + json.dumps(result.get("rows"), separators=(",", ":")))
+		return {"content": text_content(label(target) + "\n".join(lines))}
 
 	if name == "hb_set_status":
 		if arguments.get("status") in (None, ""):

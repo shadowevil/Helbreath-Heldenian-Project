@@ -1,0 +1,28 @@
+{
+  "id": "HH-0614",
+  "summary": "A quest talk with no text file writes before the start of the talk line array",
+  "status": "blocked",
+  "severity": "high",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T21:18:17Z",
+  "updated": "2026-12-01T21:19:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0601",
+      "HH-0609"
+    ],
+    "blocked_by": [
+      "HH-0601"
+    ]
+  },
+  "body": "`load_text_dlg_contents2` (dialog_text_content.cpp:38) returns -1 when the file does not open. npc_talk_handler (network_messages_quest.cpp:69-75) takes that as the line index for any talk number from 1 to 100 and writes `m_msg_text_list2[-1]`, before the array's start: undefined behaviour. Read from code, not seen live.\n\nIt is reachable: quests 41 and 42 (type 10) ask for contents30.txt, which does not ship. A server sending any other type from 1 to 100 without a file does the same.\n\nNot known: whether is_offerable ever offers 41 and 42 in the seed (level 31 to 120, crusade state), and what the write hits. When the dialog is already open, on_enable returns early and the index is the earlier talk's.\n\n**Done when:** a missing text shows no line and the lines are appended within bounds; the quest reward path's guard (quest_manager.cpp:69) is the pattern; reviewed.\n\nSource: localization work, 2026-12-01.\n\n**User, 2026-12-01:** \"Wait for localization\". Waits on HH-0601, whose client work replaces this code.\n"
+}

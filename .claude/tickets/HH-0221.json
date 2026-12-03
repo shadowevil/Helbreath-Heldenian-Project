@@ -1,0 +1,31 @@
+{
+  "id": "HH-0221",
+  "summary": "Teleport list and charged teleport responses are never sent",
+  "status": "wont_do",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:49:11Z",
+  "updated": "2026-11-27T19:00:37Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0211"
+    ]
+  },
+  "body": "The client has handlers for the teleport list and charged teleport, but the server never sends them. Check 3.82 for when they are sent (teleport NPC dialog) and restore them, or record that they are unused.\n\n**Done when:** compared with 3.82; restored and seen live, or recorded as unused, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Won't do, 2026-11-27 (pm):** classic 3.82 never sends the teleport list (0x0EA03203) or the charged teleport reply (0x0EA03205); 0x0EA03202 is a direct teleport to dglv2 there, which ours matches. Restoring the lists would be a new feature. The client's city-hall list and charged-teleport dialogs cannot complete against this server.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:57:43Z",
+      "body": "Compared with 3.82: the classic server never sends ResponseTeleportList (0x0EA03203) or ResponseChargedTeleport (0x0EA03205). HGServer/NetMessages.h:381 defines 0x0EA03202 as MSGID_REQUEST_CITYHALLTELEPORT and Game.cpp:11662-11667 teleports straight to dglv2; there is no handler for 0x0EA03204 or 0x0EA03208 either (only 0x0EA03206 at 11657). The client ids 0x0EA03202/04 (Client/NetMessages.h:328-331) are Snoopy client-side additions the 3.82 server does not answer. Our server matches 3.82: ServerMsgId::RequestCityHallTeleport (game.cpp:5741) does the direct teleport, so the client's city-hall list dialog gets no list. No server change made.\nRecommend wont_do for the server side (restoring would be a new feature: a server teleport list with costs). Open client-side question: the city hall list/charged-teleport dialog and the command-hall RequestHeldenianTp (0x0EA03208) can never complete against this server."
+    }
+  ]
+}

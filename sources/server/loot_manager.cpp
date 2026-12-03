@@ -6,6 +6,11 @@
 #include "item.h"
 #include "log.h"
 #include "server_log_channels.h"
+#include "random_util.h"
+#include "entity_stream.h"
+#include "player_stats.h"
+#include "player_progression.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 
@@ -15,8 +20,6 @@ using namespace hb::server::net;
 using namespace hb::server::config;
 using namespace hb::shared::item;
 namespace sock = hb::shared::net::socket;
-
-extern char G_cTxt[512];
 
 void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 {
@@ -29,13 +32,12 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 		return;
 	}
 
-	// PK Count
 	m_game->m_client_list[attacker_h]->m_player_kill_count++;
 
 	m_game->m_combat_manager->pk_log(PkLog::ByPk, attacker_h, victum_h, 0);
 
-	v1 = m_game->dice((m_game->m_client_list[victum_h]->m_level / 2) + 1, 50);
-	v2 = m_game->dice((m_game->m_client_list[attacker_h]->m_level / 2) + 1, 50);
+	v1 = hb::server::random_util::dice((m_game->m_client_list[victum_h]->m_level / 2) + 1, 50);
+	v2 = hb::server::random_util::dice((m_game->m_client_list[attacker_h]->m_level / 2) + 1, 50);
 
 	m_game->m_client_list[attacker_h]->m_exp -= v1;
 	m_game->m_client_list[attacker_h]->m_exp -= v2;
@@ -43,10 +45,8 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 
 	m_game->send_notify_msg(0, attacker_h, Notify::PkPenalty, 0, 0, 0, 0);
 
-	m_game->send_event_to_near_client_type_a(attacker_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, attacker_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
-	// std::snprintf(G_cTxt, sizeof(G_cTxt), "(!) PK-penalty: (%s)  (%d) (%d) ", m_game->m_client_list[attacker_h]->m_char_name, v1+v2, m_game->m_client_list[attacker_h]->m_exp);
-	//PutLogFileList(G_cTxt);
 
 	m_game->m_city_status[m_game->m_client_list[attacker_h]->m_side].crimes++;
 
@@ -64,11 +64,11 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "areuni") == 0) ||
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arefarm") == 0)) {
 
-			// PK .   5
+			if (!hb::server::teleport_handler::is_map_loaded(*m_game, "arejail")) return; // no jail, no lock
 			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
 			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "arejail");
 			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
-			m_game->request_teleport_handler(attacker_h, "2   ", "arejail", -1, -1);
+			hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", "arejail", -1, -1);
 			return;
 		}
 	}
@@ -83,17 +83,16 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvuni") == 0) ||
 			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvfarm") == 0)) {
 
-			// PK .   5
+			if (!hb::server::teleport_handler::is_map_loaded(*m_game, "elvjail")) return; // no jail, no lock
 			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
 			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "elvjail");
 			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
-			m_game->request_teleport_handler(attacker_h, "2   ", "elvjail", -1, -1);
+			hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", "elvjail", -1, -1);
 			return;
 		}
 	}
 }
 
-// 05/17/2004 - Hypnotoad - register pk log
 void LootManager::pk_kill_reward_handler(short attacker_h, short victum_h)
 {
 	if (m_game->m_client_list[attacker_h] == 0) return;
@@ -102,11 +101,10 @@ void LootManager::pk_kill_reward_handler(short attacker_h, short victum_h)
 	m_game->m_combat_manager->pk_log(PkLog::ByPlayer, attacker_h, victum_h, 0);
 
 	if (m_game->m_client_list[attacker_h]->m_player_kill_count != 0) {
-		// PK   PK   .
 
 	}
 	else {
-		m_game->m_client_list[attacker_h]->m_reward_gold += m_game->get_exp_level(m_game->m_client_list[victum_h]->m_exp) * 3;
+		m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[victum_h]->m_exp) * 3;
 
 		if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 			m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
@@ -119,8 +117,6 @@ void LootManager::pk_kill_reward_handler(short attacker_h, short victum_h)
 
 void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 {
-	// enemy-kill-mode = 1 | 0
-	// if m_enemy_kill_mode is true than death match mode
 
 	int iEK_Level;
 	uint32_t reward_exp;
@@ -133,7 +129,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 	iEK_Level = 30;
 	if (m_game->m_client_list[attacker_h]->m_level >= 80) iEK_Level = 80;
 	if (m_game->m_client_list[attacker_h]->m_level >= m_game->m_max_level) {
-		if (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
+		if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
 			if ((memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0)
 				&& (m_game->m_enemy_kill_mode == false)) {
 				m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
@@ -143,7 +139,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 				m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 			}
 		}
-		m_game->m_client_list[attacker_h]->m_reward_gold += m_game->dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+		m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)));
 		if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 			m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 		if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -157,7 +153,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 	}
 	else {
 		{
-			reward_exp = (m_game->dice(3, (3 * m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp))) + m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)) / 3;
+			reward_exp = (hb::server::random_util::dice(3, (3 * hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp))) + hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)) / 3;
 
 			if (m_game->m_is_crusade_mode) {
 				m_game->m_client_list[attacker_h]->m_exp += (reward_exp / 3) * 4;
@@ -171,12 +167,11 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 				if (m_game->m_client_list[attacker_h]->m_construction_point > m_game->m_max_construction_points)
 					m_game->m_client_list[attacker_h]->m_construction_point = m_game->m_max_construction_points;
 
-				//testcode
 				hb::logger::log("Enemy player killed by player, construction +{}, war contribution +{}", m_game->m_client_list[client_h]->m_level / 2, (reward_exp - (reward_exp / 3)) * 6);
 
 				m_game->send_notify_msg(0, attacker_h, Notify::ConstructionPoint, m_game->m_client_list[attacker_h]->m_construction_point, m_game->m_client_list[attacker_h]->m_war_contribution, 0, 0);
 
-				if (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
+				if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
 					if (memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0) {
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
@@ -184,7 +179,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 				}
-				m_game->m_client_list[attacker_h]->m_reward_gold += m_game->dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)));
 				if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 					m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 				if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -192,7 +187,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 			}
 			else {
 				m_game->m_client_list[attacker_h]->m_exp += reward_exp;
-				if (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
+				if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
 					if ((memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0)
 						&& (m_game->m_enemy_kill_mode == false)) {
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
@@ -202,7 +197,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 				}
-				m_game->m_client_list[attacker_h]->m_reward_gold += m_game->dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)));
 				if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 					m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 				if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -212,16 +207,15 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 
 		m_game->send_notify_msg(0, attacker_h, Notify::EnemyKillReward, client_h, 0, 0, 0);
 
-		if (m_game->check_limited_user(attacker_h) == false) {
+		if (hb::server::player_progression::check_limited_user(*m_game, attacker_h) == false) {
 			m_game->send_notify_msg(0, attacker_h, Notify::Exp, 0, 0, 0, 0);
 		}
-		m_game->check_level_up(attacker_h);
+		hb::server::player_progression::check_level_up(*m_game, attacker_h);
 
 		m_game->m_city_status[m_game->m_client_list[attacker_h]->m_side].wins++;
 	}
 }
 
-// 05/22/2004 - Hypnotoad - register in pk log
 void LootManager::apply_combat_killed_penalty(int client_h, int penalty_level, bool is_s_aattacked)
 {
 	uint32_t exp;
@@ -229,32 +223,26 @@ void LootManager::apply_combat_killed_penalty(int client_h, int penalty_level, b
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
-	// Crusade
 	if (m_game->m_is_crusade_mode) {
-		// PKcount
 		if (m_game->m_client_list[client_h]->m_player_kill_count > 0) {
 			m_game->m_client_list[client_h]->m_player_kill_count--;
 			m_game->send_notify_msg(0, client_h, Notify::PkPenalty, 0, 0, 0, 0);
-			// v2.15
 			m_game->m_combat_manager->pk_log(PkLog::ReduceCriminal, 0, client_h, 0);
 
 		}
 		return;
 	}
 	else {
-		// PKcount
 		if (m_game->m_client_list[client_h]->m_player_kill_count > 0) {
 			m_game->m_client_list[client_h]->m_player_kill_count--;
 			m_game->send_notify_msg(0, client_h, Notify::PkPenalty, 0, 0, 0, 0);
-			// v2.15
 			m_game->m_combat_manager->pk_log(PkLog::ReduceCriminal, 0, client_h, 0);
 		}
 
-		exp = m_game->dice(1, (5 * penalty_level * m_game->m_client_list[client_h]->m_level));
+		exp = hb::server::random_util::dice(1, (5 * penalty_level * m_game->m_client_list[client_h]->m_level));
 
 		if (m_game->m_client_list[client_h]->m_is_neutral) exp = exp / 3;
 
-		// if (m_game->m_client_list[client_h]->m_level == hb::shared::limits::PlayerMaxLevel) exp = 0;
 
 		if (exp > m_game->m_client_list[client_h]->m_exp)
 			m_game->m_client_list[client_h]->m_exp = 0;
@@ -265,7 +253,6 @@ void LootManager::apply_combat_killed_penalty(int client_h, int penalty_level, b
 
 		if (m_game->m_client_list[client_h]->m_is_neutral != true) {
 			if (m_game->m_client_list[client_h]->m_level < 80) {
-				// v2.03 60 -> 80
 				penalty_level--;
 				if (penalty_level <= 0) penalty_level = 1;
 				penalty_item_drop(client_h, penalty_level, is_s_aattacked);
@@ -275,7 +262,8 @@ void LootManager::apply_combat_killed_penalty(int client_h, int penalty_level, b
 	}
 }
 
-// 05/29/2004 - Hypnotoad - Limits some items from not dropping
+/// <summary>Drops items from the player's bag as a death penalty; when an Alter Item Drop item is selected it is dropped instead, using up one durability point.</summary>
+/// <tags>death penalty, item drop, alter item drop</tags>
 void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked)
 {
 	int j, remain_item;
@@ -285,19 +273,17 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
 	if ((m_game->m_client_list[client_h]->m_alter_item_drop_index != -1) && (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index] != 0)) {
-		// Testcode
 		if (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->get_item_effect_type() == ItemEffectType::AlterItemDrop) {
 			if (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability > 0) {
 				m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability--;
 				m_game->send_notify_msg(0, client_h, Notify::CurDurability, m_game->m_client_list[client_h]->m_alter_item_drop_index, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability, 0, 0);
 			}
-			m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name);
+			m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name, false);
 
 			m_game->m_client_list[client_h]->m_alter_item_drop_index = -1;
 			return;
 		}
 		else {
-			// v2.04 testcode
 			hb::logger::log<log_channel::events>("Alter Drop Item Index Error1");
 			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
 				if ((m_game->m_client_list[client_h]->m_item_list[i] != 0) && (m_game->m_client_list[client_h]->m_item_list[i]->get_item_effect_type() == ItemEffectType::AlterItemDrop)) {
@@ -306,7 +292,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 						m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability--;
 						m_game->send_notify_msg(0, client_h, Notify::CurDurability, m_game->m_client_list[client_h]->m_alter_item_drop_index, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability, 0, 0);
 					}
-					m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name);
+					m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name, false);
 					m_game->m_client_list[client_h]->m_alter_item_drop_index = -1;
 					return;
 				}
@@ -324,7 +310,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 			}
 
 		if (remain_item == 0) return;
-		item_index = item_index_list[m_game->dice(1, remain_item) - 1];
+		item_index = item_index_list[hb::server::random_util::dice(1, remain_item) - 1];
 
 		if ((m_game->m_client_list[client_h]->m_item_list[item_index]->get_touch_effect_type() != TouchEffectType::None) &&
 			(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 == m_game->m_client_list[client_h]->m_char_id_num1) &&
@@ -343,11 +329,10 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 			(is_s_aattacked == false)) {
 		}
 
-		else if ((m_game->m_client_list[client_h]->m_is_lucky_effect) && (m_game->dice(1, 10) == 5)) {
-			// 10%    .
+		else if ((m_game->m_client_list[client_h]->m_is_lucky_effect) && (hb::server::random_util::dice(1, 10) == 5)) {
 		}
 
-		else m_game->m_item_manager->drop_item_handler(client_h, item_index, -1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name);
+		else m_game->m_item_manager->drop_item_handler(client_h, item_index, -1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name, false);
 	}
 }
 
@@ -360,7 +345,7 @@ void LootManager::get_reward_money_handler(int client_h)
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
-	weight_left = m_game->calc_max_load(client_h) - m_game->calc_total_weight(client_h);
+	weight_left = hb::server::player_stats::calc_max_load(*m_game, client_h) - hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 	if (weight_left <= 0) return;
 	weight_left = weight_left / 2;
@@ -368,9 +353,7 @@ void LootManager::get_reward_money_handler(int client_h)
 
 	item = new CItem;
 	m_game->m_item_manager->init_item_attr(item, hb::shared::item::ItemId::Gold);
-	//item->m_instance.count = m_game->m_client_list[client_h]->m_reward_gold;
 
-	// (weight_left / item->m_weight)     Gold.   .
 	int gold_weight = m_game->m_item_manager->get_item_weight(item, 1);
 	if (gold_weight <= 0) gold_weight = 1;
 	uint32_t maxGold = static_cast<uint32_t>(weight_left / gold_weight);
@@ -379,7 +362,6 @@ void LootManager::get_reward_money_handler(int client_h)
 		reward_gold_left = 0;
 	}
 	else {
-		// (weight_left / item->m_weight) .
 		item->m_instance.count = maxGold;
 		reward_gold_left = m_game->m_client_list[client_h]->m_reward_gold - maxGold;
 	}
@@ -389,6 +371,7 @@ void LootManager::get_reward_money_handler(int client_h)
 		m_game->m_client_list[client_h]->m_reward_gold = reward_gold_left;
 
 		ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+		if (erase_req == 1) delete item;
 
 		switch (ret) {
 		case sock::Event::QueueFull:

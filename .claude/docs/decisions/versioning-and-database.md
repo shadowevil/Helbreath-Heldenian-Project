@@ -1,6 +1,16 @@
 # decisions: Versioning, build proof and databases
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-001 SDL versioning adopted in full; `sources/database/` is the source of truth. Before version or database work.
+- d-002 Clock-skew window exchange stays. Before touching the login proof.
+- d-008 Old versioning files removed. Before reintroducing a counter or INI.
+- d-017 Operator-state tables preserved; now in `player.db` (d-044), generator gone. Before changing `build_databases.py`.
+- d-018 Build tools may run read-only git. Before adding git calls to a build tool.
+- d-019 Clock-skew retry: a skew-refused login gets the server window and retries once. Before changing login retry.
+- d-020 Game-port gate bypass closed: versioned enter-game, same address and password. Before changing the game-port gate.
 
 ## d-001 Adopt SDL's versioning and a SQL source directory
 
@@ -9,6 +19,8 @@
 - Decided: Helbreath-SDL's versioning standard is adopted in full, and `sources/database/` is the single source of truth for the databases, one `.sql` and one `.data.sql` per table.
 - Recorded in: CLAUDE.md "Versioning"; `.claude/docs/versioning.md` and its sidecars; `sources/database/README.md`.
 
+
+- Superseded in part by d-044 (2026-11-26, HH-0142 database migration).
 ## d-002 The clock-skew window exchange stays
 
 - Date: 2026-11-23.
@@ -29,7 +41,12 @@
 - Quote (selected answer): "Operator state, preserved".
 - Decided: `admins`, `banned_list` and `admin_command_permissions` keep their schema in the SQL directory, and their rows are carried over from the live DB on each rebuild.
 - Recorded in: `sources/database/README.md`; `build_databases.py` (`OPERATOR_TABLES`).
+- Note (2026-11-27, HH-0149): the `.db` generator and `OPERATOR_TABLES` are gone; `build_databases.py` now
+  only writes world content back into `sources/database/`. The three tables live in `player.db` (d-044), which
+  no script rebuilds, so their rows are kept by construction.
 
+
+- Superseded in part by d-044 (2026-11-26, HH-0142 database migration).
 ## d-018 Build tools may run read-only git
 
 - Date: 2026-11-23.

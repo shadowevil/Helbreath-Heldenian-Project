@@ -1,0 +1,63 @@
+{
+  "id": "HH-0523",
+  "summary": "Admin-invisible players: position in map data and by id",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T20:36:31Z",
+  "updated": "2026-12-01T02:44:16Z",
+  "links": {
+    "commits": [
+      "a6687206"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0466"
+    ]
+  },
+  "body": "Split from HH-0466 (Coordinator, 2026-11-30): the parts that hold for admin invisibility alone.\n\n- **Map data:** the init and move blocks wrote an entry (x, y, flags 0) for a tile that held only an admin-invisible player, so the client was told a position it must not know (`map_data_compose.cpp`). No entry is written for flags 0.\n- **Named by id:** a swing (`action_handlers.cpp`), a spell aim (`magic_manager.cpp`) and a give or exchange (`packet_guard.cpp`) still followed a hidden player's id to his tile, or answered for him. The id is ignored; give and exchange refuse without a log line.\n\n`hidden_from` is unchanged (admin invisibility only). For anyone but an admin-invisible player nothing changes: spell-invisible players are streamed and named as before. An entry with flags 0 draws nothing on the client, and no other tile writes one, except a tile whose owner slot is empty (a stale owner, cleared in the same pass).\n\n**Done when:** built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30:** PASS, nothing must change. Waits for the next Linux server round and the live check (HH-0523 routes by name are their own ticket).\n\n**Committed, 2026-11-30 (pm):** a6687206. Review PASS. Windows Debug exit 0 joined, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:15Z",
+          "done": "2026-12-01T02:44:15Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:16Z",
+          "done": "2026-12-01T02:44:16Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:16Z",
+          "done": "2026-12-01T02:44:16Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

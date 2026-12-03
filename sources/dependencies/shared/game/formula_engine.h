@@ -28,7 +28,7 @@ struct ast_node
 	std::vector<ast_ptr> children;  // operands or function args
 };
 
-// A parsed formula with its expression string and AST
+/// <summary>A parsed formula with its expression string and AST.</summary>
 struct parsed_formula
 {
 	std::string formula_id;
@@ -38,7 +38,7 @@ struct parsed_formula
 	std::unordered_set<std::string> required_vars; // variables found in AST
 };
 
-// Validation result from validate()
+/// <summary>Validation result from validate().</summary>
 struct validation_result
 {
 	bool success = true;
@@ -46,7 +46,8 @@ struct validation_result
 	std::vector<std::string> warnings;
 };
 
-// Scaling bracket for a named profile
+/// <summary>Scaling bracket for a named profile.</summary>
+/// <tags>stat scaling, profile</tags>
 struct scaling_bracket
 {
 	int bracket_min = 0;
@@ -68,34 +69,34 @@ class formula_engine
 public:
 	formula_engine() = default;
 
-	// Clear all loaded formulas and scaling profiles
 	void clear();
 
-	// Add a formula from an expression string. Parses immediately.
-	// Returns false if parse fails (error logged).
+	/// <summary>Adds a formula from an expression string and parses it immediately.</summary>
+	/// <tags>expression parser, stat calculation</tags>
+	/// <returns>False when the parse fails (error logged).</returns>
 	bool add_formula(const std::string& id, const std::string& expression,
 		const std::string& description);
 
-	// Add a scaling profile
 	void add_scaling_profile(const scaling_profile& profile);
 
-	// Check if a formula exists
 	bool has_formula(const std::string& formula_id) const;
 
-	// Get the number of loaded formulas
 	size_t formula_count() const;
 
-	// Evaluate a formula with given stat values. Returns 0 if formula not found.
-	// Cross-references other formulas when a variable isn't in stat_map.
+	/// <summary>Evaluates a formula with the given stat values; 0 when the formula is not found.</summary>
+	/// <tags>stat calculation, derived stats</tags>
+	/// <remarks>A variable missing from stat_map is looked up as another formula (cross-reference).</remarks>
 	int evaluate(const std::string& formula_id, const stat_map& stats) const;
 
-	// Validate all loaded formulas (parse checks, arg counts, circular refs, dry-run)
+	/// <summary>Validates every loaded formula: parse check, required formulas, circular references, argument counts,
+	/// unknown variables and scaling profiles, then a dry-run evaluation with sample data.</summary>
+	/// <tags>startup check, config validation, circular reference</tags>
 	validation_result validate() const;
 
-	// Get all scaling profiles (for serialization)
 	const std::unordered_map<std::string, scaling_profile>& get_scaling_profiles() const;
 
-	// Serialization for client cache delivery (v2 format)
+	/// <summary>Serializes the formulas and scaling profiles for client cache delivery (v2 binary format).</summary>
+	/// <tags>client cache, binary format, config sync</tags>
 	std::vector<uint8_t> serialize() const;
 	bool deserialize(const uint8_t* data, size_t size);
 

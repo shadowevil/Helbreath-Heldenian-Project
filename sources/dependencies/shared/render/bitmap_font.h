@@ -1,11 +1,7 @@
-// bitmap_font.h: Abstract interface for sprite-based bitmap font rendering
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 namespace hb::shared::text {
 
@@ -19,14 +15,15 @@ struct BitmapTextParams
     bool m_color_replace = false;  // true = direct RGB color, false = offset-based tint
     bool m_use_additive = false;     // true = additive blending for bright text on dark sprites
 
-    // Factory methods for common configurations
+    /// <summary>Factory methods for common configurations.</summary>
     static BitmapTextParams make_default()
     {
         return BitmapTextParams{};
     }
 
-    // ColorReplace: Direct RGB color - what you specify is what you get
-    // Use this for bitmap fonts where you want a specific output color
+    /// <summary>ColorReplace: Direct RGB color - what you specify is what you get Use this for bitmap fonts where you want a
+    /// specific output color.</summary>
+    /// <tags>exact colour, rgb</tags>
     static BitmapTextParams color_replace(int16_t r, int16_t g, int16_t b)
     {
         BitmapTextParams p;
@@ -59,8 +56,9 @@ struct BitmapTextParams
         return p;
     }
 
-    // Tinted: Offset-based tinting (legacy system using gray base)
-    // Values are offsets from base gray (96): final = 96 + tint
+    /// <summary>Tinted: Offset-based tinting (legacy system using gray base).</summary>
+    /// <tags>legacy tint, gray base</tags>
+    /// <remarks>Values are offsets from base gray (96): final = 96 + tint.</remarks>
     static BitmapTextParams tinted(int16_t r, int16_t g, int16_t b)
     {
         BitmapTextParams p;
@@ -104,13 +102,11 @@ class IBitmapFont
 public:
     virtual ~IBitmapFont() = default;
 
-    // Text measurement
-    virtual int measure_text(const char* text) const = 0;
+    virtual int measure_text(std::string_view text) const = 0;
     virtual int get_char_width(char c) const = 0;
 
-    // Drawing
-    virtual void draw_text(int x, int y, const char* text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
-    virtual void draw_text_centered(int x1, int x2, int y, const char* text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
+    virtual void draw_text(int x, int y, std::string_view text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
+    virtual void draw_text_centered(int x1, int x2, int y, std::string_view text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
 };
 
 } // namespace hb::shared::text

@@ -1,0 +1,63 @@
+{
+  "id": "HH-0384",
+  "summary": "Dialog text leftovers after HH-0369: scaled-UI margin, dropdown hint, field and Bitmap1 text",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T06:18:28Z",
+  "updated": "2026-12-01T02:41:32Z",
+  "links": {
+    "commits": [
+      "93592914"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0369"
+    ]
+  },
+  "body": "From the HH-0369/0375/0376 reviews (by reading, 2026-11-30):\n\n- draw_left without tail, draw_aligned, shows_whole_line and clipped_text measure at 1x, so at a scaled UI a line within about 4% of the edge can lose its end without a mark.\n- A cut dropdown option (the long resolution line) has ... but no hint, so its end is not shown.\n- panel_kit field has no mark (no caller passes a value today); Bitmap1 rows (magic, magic shop) and dialog_box_inventory.cpp's count label draw directly.\n- add_hint_line drops repeated and blank lines of a notice in the hint.\n- Plain put_string lines within 3 px of the edge now end in ...: rerun the fixed-text measurement against room - 3; 7 item_creator labels were not evaluated.\n\n**Done when:** each is fixed or shown not to matter by measurement; built on both platforms, reviewed.\n\nUncommitted, checkpoint 4001fb89. Items b to e done; **item a is not fixed and does matter** (below).\n\n- **b, dropdown:** a shortened option (the open list's hot row) or closed value under the mouse has its full text as the dialog hint, in the System and Debug menus (`cut_dropdown_text`, panel_kit).\n- **c, field:** its value parameter, which nothing passed, is removed. **Bitmap1 rows:** measured at 1x in Black Chancery 18, all inside their clips: magic name ends 211 of 240, magic shop cost 45000 ends 281 of 288. The longest names reach the number column (Protection From Arrow ends at 211, its cost starts at about 210; magic shop 205, Int at about 204): a 1 px touch, left as it is (layout).\n- **d, hint:** repeated and blank lines of a notice are kept (trailing blanks dropped); Bank and Sell skip their own empty lines.\n- **e, fixed text:** remeasured against room - 3 at 1x: none newly shortened, per the earlier per-dialog clip check. The 7 item creator labels end at 207 at most, plus 3, of 241.\n- **a, scaled UI (open; includes the bag count label):** the assumed 4% bound (HH-0174) is wrong per line. Simulating the engine's fitted_size offline with the client's SFML and font, at 12 sizes from 1.2x to 3.6x: a line can draw up to 14% wider than measured, lines over 180 px by up to 20 px. 13 fixed lines lose ink at 1.5x, 17 at 1.333x (for example command_hall_menu \"You will hire a soldier by summon points\" ends at 251.5 at 1.333x, 247 at 1.5x, of 241). `scaled_text_room`, `draw_hint`'s reserve and the HUD tooltip pad rest on that 4%. No safe constant exists: 14% would shorten text that fits. It needs the engine: an ITextRenderer method that returns the drawn width (the text at fitted_size, divided by the scale); every framework test already goes through one function (`dialog_frame::text_width`), so the client change is then small. Offline model, not seen in a client.\n\nWindows All Debug built (no source changed during it). Linux and the live check are unverified.\n\n**Correction to item a's count:** the 13 and 17 used one clip (16 to 241) for four dialogs, which does not hold for exchange, manufacture and perhaps bank. Counting command_hall_menu calls only (that clip, hover variants counted separately): 10 at 1.333x and 8 at 1.5x end past the clip less 1.5 px for shadow and bold. The per-line growth figures do not depend on the clip and stand.\n\n**2026-11-30, review fixes (checkpoint fb8720d7, uncommitted):** blank hint lines are rows (`item_tooltip::add_blank_line`). In the System menu a closed dropdown's cut value is the first line of its tooltip.\n\n**2026-11-30, item a (checkpoint 97f32f86, uncommitted):** `ITextRenderer::measure_drawn_width` (text_lib wrapper of the same name) returns the width a draw gives at the UI scale in force: the engine's own fitted_size, sf::Text at that size, rounded up; measure_text's at 1:1; 0 for empty; cached per text and size, cleared on a scale change. Every fit test uses it: text_width, aligned, left, tail, wrap (rewrapped on a scale change), hint box, item tooltips, clipped_text, character line, bag count, stat value, System menu tooltip, HUD tooltips. The 4% + 1 px constants are gone. Aligned text is laid out by its 1:1 width, so the fit in place counts growth on the right only, and a line that fits its box but would pass its right edge moves left by that much.\n\nStandalone check (the functions extracted from the sources, client font and SFML, 1.00 to 4.00 by 0.01, 1.5 px for shadow and bold): repair rows 568,890, last digit past the clip: old 285 at 26 scales (worst 6.6 px), new 0. Aligned fixed lines 37,625 (taken as 258 wide, clip 16 to 241): past the clip old 1,614 (worst 16 px), new 0; marked old 2,408, new 2,817. \"You will hire a soldier by summon points\" at 1.33: old ended at 252.6 unmarked, new 237.1, marked. Wrapped rows 7,256, 0 past. Cost: about 3.4 us first, 0.13 us cached.\n\nAt 1:1 the measure equals the old one; the removed constants do change three things there: a repair row is shortened later, the hint box is narrower, a HUD tooltip may sit a few px nearer the right edge. Windows client Debug built (no source changed during it). Linux and the live check are unverified.\n\n**2026-11-30, re-review fix (checkpoint 453fbe16, uncommitted):** draw_aligned centres a line in its box only when its 1:1 layout width fits too; otherwise it draws whole from the left edge. Check of both edges (384 lines, 1.00 to 4.00 by 0.01, real draw_aligned and put_left_string extracted, boxes 213, 217, 222, 258, 279): right edge 0 past in every box; worst left loss 6 to 8 px before, at most 1 px now. That last px is the first glyph's bearing (the engine subtracts the 1:1 bearing, 0 at some sizes) and is also in HEAD; not changed. Windows client Debug built (no source changed during it); Linux and a live look unverified.\n\n**Committed, 2026-11-30 (pm):** 93592914. Opus re-reviews PASS. At 1x: repair rows shorten later, the hint box is narrower, a HUD tooltip may sit a few px nearer the right edge, and a cut dropdown option may keep one more letter. Up to 1 px at the left edge remains (engine). Windows client Debug built by the editor with no source changed; the scale checks are offline models, not the client. Linux and live checks pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3b47b49a exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:30Z",
+          "done": "2026-12-01T02:41:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:31Z",
+          "done": "2026-12-01T02:41:31Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:32Z",
+          "done": "2026-12-01T02:41:32Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

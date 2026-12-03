@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opt-in: import this from a .vcxproj to consume Schemata, the code-first schema and query library.
+     Include as #include <schemata/schemata.h> and <schemata/sqlite.h> for the SQLite backend.
+
+     Schemata ships here as PREBUILT static archives plus its public headers; the source lives in the
+     separate schemata repository (d-045). refresh.md beside this file records the commit, the exact
+     commands that built these archives and how to refresh them.
+
+     ONE backend is vendored: sch_sqlite. MySQL and MariaDB are not built and their headers are not shipped.
+     The archives are built with the static runtime (/MT Release, /MTd Debug) and toolset v143, to match
+     Server.vcxproj; a project on /MD or on an older toolset cannot link them.
+
+     SQLite itself is NOT in these archives. sch_sqlite calls the sqlite3_* C API and must be paired with
+     exactly one SQLite in the same link: the game's own sqlite3_x64.lib (sources/dependencies/server/libs,
+     already in Server.vcxproj's AdditionalDependencies). Do not add a second SQLite.
+
+     The archives carry a 'd' debug postfix, so the file names differ per configuration as well as the
+     directory. Each .lib has its .pdb beside it, which is where the linker looks for it (no LNK4099). -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(MSBuildThisFileDirectory)lib\x64\$(Configuration.ToLower());%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <Link>
+      <AdditionalDependencies>sch_sqlited.lib;sch_cored.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <Link>
+      <AdditionalDependencies>sch_sqlite.lib;sch_core.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

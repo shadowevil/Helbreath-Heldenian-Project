@@ -1,11 +1,9 @@
-﻿// misc.h: Header-only implementation for CMisc utility functions.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string_view>
+#include "credential_rules.h"
 #include "global_def.h"
 #include "direction_helpers.h"
 
@@ -15,8 +13,9 @@ enum {CODE_ENG,CODE_HAN1,CODE_HAN2};
 
 namespace CMisc
 {
-	// Movement direction calculation using asymmetric zones (N/S 3:1, E/W 4:1 ratio)
-	// Returns direction 1-8 (N, NE, E, SE, S, SW, W, NW) or 0 if same position
+	/// <summary>Direction 1-8 (N, NE, E, SE, S, SW, W, NW) from one tile to another, or 0 when the positions are the same.</summary>
+	/// <tags>mouse walking, move direction</tags>
+	/// <remarks>Uses asymmetric zones: N/S wins at 3:1, E/W at 4:1.</remarks>
 	static inline direction get_next_move_dir(short sX, short sY, short dX, short dY)
 	{
 		short diffX = dX - sX;
@@ -34,7 +33,6 @@ namespace CMisc
 			return (diffY < 0) ? direction::north : direction::south;
 		}
 
-		// Asymmetric ratios: N/S uses 3:1, E/W uses 4:1
 		if (absY >= absX * 3) {
 			return (diffY < 0) ? direction::north : direction::south;
 		}
@@ -42,7 +40,6 @@ namespace CMisc
 			return (diffX > 0) ? direction::east : direction::west;
 		}
 
-		// Diagonal
 		if (diffX > 0 && diffY < 0) return direction::northeast;
 		if (diffX > 0 && diffY > 0) return direction::southeast;
 		if (diffX < 0 && diffY > 0) return direction::southwest;
@@ -101,23 +98,6 @@ namespace CMisc
 		*error_acc = error;
 	}
 
-	static inline bool check_valid_string(const char * str)
-	{
-		size_t len = strlen(str);
-		for (size_t i = 0; i < len; i++)
-		{	if(str[i] == ' ') return false;
-		}
-		return true;
-	}
-
-	static inline void replace_string(char * str, char cFrom, char to)
-	{
-		size_t len = strlen(str);
-		for (size_t i = 0; i < len; i++)
-		{	if (str[i] == cFrom) str[i] = to;
-		}
-	}
-
 	static inline direction calc_direction(short sX, short sY, short dX, short dY)
 	{
 		double tmp1, tmp2, tmp3;
@@ -160,33 +140,18 @@ namespace CMisc
 		return direction::north;
 	}
 
-	static inline bool check_valid_name(const char *str)
+	/// <summary>Whether text looks like an e-mail address: at least 7 visible ASCII characters with an @ and a dot.</summary>
+	/// <tags>create account, e-mail, validation</tags>
+	static inline bool is_valid_email(std::string_view text)
 	{
-		size_t i, len;
-		len = strlen(str);
-		for (i = 0; i < len; i++)
-		{	if ( static_cast<unsigned char>(str[i]) >= 128 )	return false;
-			if ( (str[i] == ',')  || (str[i] == '=') || (str[i] == ' ')  || (str[i] == '\n') ||
-				 (str[i] == '\t') || (str[i] == '.') || (str[i] == '\\') || (str[i] == '/')  ||
-				 (str[i] == ':')  || (str[i] == '*') || (str[i] == '?')  || (str[i] == '<')  ||
-				 (str[i] == '>')  || (str[i] == '|') || (str[i] == '"')  || (str[i] == '`')  ||
-				 (str[i] == ';')  || (str[i] == '=') || (str[i] == '@')  || (str[i] == '[')  ||
-				 (str[i] == ']')  || (str[i] == '^') || (str[i] == '_')  || (str[i] == '\'') ) return false;
-			if( (str[i] < '0') || (str[i] > 'z')) return false;
-		}
-		return true;
-	}
-
-	static inline bool is_valid_email(const char *str)
-	{
-		size_t len = strlen( str );
-		if( len < 7 ) return false;
+		if (text.size() < 7) return false;
 		bool hasAt = false;
 		bool hasDot = false;
-		for( size_t i = 0; i < len; i++ )
+		for (const char letter : text)
 		{
-			if( str[i] == '@' ) hasAt = true;
-			if( str[i] == '.' ) hasDot = true;
+			if (!hb::shared::credentials::is_visible_char(letter)) return false;
+			if (letter == '@') hasAt = true;
+			if (letter == '.') hasDot = true;
 		}
 		return hasAt && hasDot;
 	}

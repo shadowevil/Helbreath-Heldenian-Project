@@ -1,65 +1,32 @@
 # decisions (index)
 
-*Assessed 2026-11-23 (docs standard sect. 1) and split the same day (HH-0025): the file was 15 KB, over the 10 KB goal (d-026). Entries are grouped by topic into six sidecars of 2-3.5 KB, so a lookup is this index plus one sidecar. Read this when you are about to change something that one of these rulings settles, or when asked "why is it like this".*
+*Assessed 2026-11-23, split into sidecars (HH-0025), trimmed 2026-11-28 (HH-0259, d-026), re-split into one line per sidecar 2026-11-29 (HH-0295). Read before changing what a ruling settles, or when asked why.*
 
-**Add a decision:** append the `## d-NNN Title` entry (date, exact quote, decided, recorded in) to the sidecar of its topic, then add one line here.
+**Lookup:** find the d-id or topic below, open that sidecar; its Contents block holds one line per entry (ruling and WHEN to read it), then the full entries (date, exact quote, decided, recorded in).
 
-**Scope (user, 2026-11-23): "the decisions pipeline is strictly for set-in-stone decisions that have been made. Nothing else."** An entry is a settled decision the user made, in the user's own words. No proposals, assumed defaults, open questions, pending or deferred work, measurements, status, history of how a decision was reached, or choices an agent made unasked. No exact quote, no entry. Where the rule itself lives is the "Recorded in" line; this file never restates it.
+**Add a decision:** append the `## d-NNN Title` entry (date, exact quote, decided, recorded in) to its topic's sidecar, add its line to that sidecar's Contents block, and add the id here. A decision that sets a coding rule must also be stated in the coding standards (`coding-standards.md` and its sidecars in `coding-standards/`), with its d-id cited there.
 
-Entry format: date, the user's exact quote, what was decided, where it is enforced or recorded.
+**Scope (user, 2026-11-23): "the decisions pipeline is strictly for set-in-stone decisions that have been made. Nothing else."** An entry is a settled user decision with the user's exact quote; no proposals, open questions, pending work, status, history or unasked agent choices. The rule lives in the "Recorded in" line, never here.
 
-Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; sidecar; WHEN to read it.
+Sidecars are under `.claude/docs/decisions/`. Each line: path, ids, what it covers; read it before touching that area.
 
-## Versioning, build proof and databases (`decisions/versioning-and-database.md`)
-- d-001 SDL versioning and a SQL source directory - Helbreath-SDL's versioning adopted in full; `sources/database/` is the source of truth. Read before version or database work.
-- d-002 Clock-skew window exchange stays - the build proof keeps it. Read before touching the login proof.
-- d-008 Old versioning files removed - the INI system and build counters are gone. Read before reintroducing a counter or INI.
-- d-017 Operator-state tables preserved - `admins`, `banned_list`, `admin_command_permissions` rows carry over rebuilds. Read before changing `build_databases.py`.
-- d-018 Build tools may run read-only git - the Build ID generator. Read before adding git calls to a build tool.
-- d-019 Clock-skew retry - skew-refused login gets the server window and retries once. Read before changing login retry.
-- d-020 Game-port gate bypass closed - versioned enter-game, same address and password. Read before changing the game-port gate.
-
-## Build layout, deploy and generated files (`decisions/build-layout.md`)
-- d-003 Layout: sources, bin, build, staged, game - what each folder holds; deploy assembles `game/`. Read before moving or writing build output.
-- d-004 Static files change only in `staged/` - read before editing anything under `game/`.
-- d-005 Client configs generated and persist - deploy never overwrites them. Read before changing deploy or client settings.
-- d-006 Server configs generated with defaults and persist - same for `server_config.json`, `gameconfigs/`. Read before changing deploy or server config.
-- d-007 Solution file at the repo root - `Helbreath.sln` location. Read before moving project files.
-
-## Naming and the Phase R rename (`decisions/naming-and-phase-r.md`)
-- d-009 Files and folders are snake_case - read before naming or renaming files.
-- d-010 Phase R through a dry-run and a review - scripts are dry-run and reviewed first. Read before a bulk script.
-- d-013 W7 is a global hook - the naming check. Read before changing hook enforcement of naming.
-- d-021 Phase R naming choices - acronyms, interface `I`, deferred data, kept names. Read before renaming a file or type.
-
-## Docs standard and CLAUDE.md size (`decisions/docs-and-claude-md.md`)
-- d-011 Docs follow the global docs standard - lowercase-hyphenated, lean indexes plus sidecars. Read before adding or restructuring a doc.
-- d-012 Tools location is each project's call - `.claude/tools/`, no hook. Read before placing a new tool.
-- d-016 CLAUDE.md stays lean - short rule plus pointer. Read before growing CLAUDE.md.
-- d-026 Docs linked from CLAUDE.md stay under 10 KB - audit, then split or keep with a dated reason. Read before a doc nears 10 KB.
-
-## Git, tickets and how agents work (`decisions/git-tickets-workflow.md`)
-- d-014 Git follows the global rules - the project's no-git rule is gone. Read before running git.
-- d-015 Original-Helbreath is the source of truth - read before guessing at original behaviour, protocol or data.
-- d-022 Commit to Development only; no push until told - read before any push.
-- d-023 Adopt the ticket system - prefix, board, CLI location. Read before touching ticket configuration.
-- d-025 Small tickets as tasks and sub-tasks - in_progress rules, comments, the user views only. Read before filing or moving a ticket.
-- d-030 Finish the tickets; park in `user_review` only what screenshots or agents cannot verify - read before stopping work to wait on the user.
-
-## World/screen rendering and the client agent MCP (`decisions/world-screen-and-mcp.md`)
-- d-024 World and screen space drawn separately - 800x600 world upscaled; UI native-res and uniform. Read before changing rendering or UI scale.
-- d-027 MCP bridge uses SDL's debug guards - `DEF_CLAUDE_TESTING` derived from `_DEBUG`. Read before touching the bridge build guard.
-- d-028 MCP ports, location, server commands - 8891-8898, `.claude/tools/agent_mcp/`, server commands deferred. Read before changing the bridge.
-- d-029 Full-width dims and bars cover the whole window in stretch - read before changing stretch-mode UI fills.
-- d-031 Test accounts and characters without asking - create as needed on the local server, track and reuse them. Read before an in-game test.
-- d-032 The minimap uses SDL's three-tier pyramid - levels 01-03 as JPG q92, no 2k level, hidden on maps without art. Read before changing the minimap or its images.
-- d-033 Two-tier minimap; the top tier becomes the parchment map view - supersedes d-032's three tiers. Read before changing the minimap or the parchment view.
-
-## UI look (`decisions/ui-look.md`)
-- d-034 Text uses the classic drop shadow, rarely an outline - black copy +1 px right and down. Read before styling recreated text.
-- d-035 An HD counterpart replaces the lower-quality version - draw HD at every scale, archive the old art. Read before adding or keeping a low-resolution asset that has an HD version.
-- d-036 No fallbacks to old versions; fallbacks only at the user's discretion. Read before keeping an old path or asset beside its replacement.
-- d-037 Every inset uses the standard kit inset; only a nested inset may get another shade, asked first. Read before drawing a recessed panel in a dialog.
-
-## Graphics protocol (`decisions/graphics-protocol.md`)
-- d-038 Display capabilities (real refresh rate, window modes, mode lists) are specified in the graphics protocol and implemented by every backend, never called on SFML directly. Read before adding a display or window feature.
+- `decisions/versioning-and-database.md` - d-001, d-002, d-008, d-017, d-018, d-019, d-020: Versioning, build proof and databases. SDL versioning, build proof, login clock-skew and game-port gate, operator-state tables. Before version, login-proof or `build_databases.py` work.
+- `decisions/build-layout.md` - d-003, d-004, d-005, d-006, d-007, d-128: Build layout, deploy and generated files. sources/bin/build/staged/game layout, deploy, generated client and server configs. Before moving build output, editing under `game/` or changing deploy.
+- `decisions/asset-layout.md` - d-141: the asset layout: master manifest, packs, names, archive. Before adding, moving or naming an asset.
+- `decisions/naming-and-phase-r.md` - d-009, d-010, d-013, d-021, d-080, d-081, d-089, d-090, d-091, d-092, d-095: Naming, comments, strings, code layout and the Phase R rename. snake_case files, Phase R rename scripts and naming choices, W7 hook, comment style, wire-struct names. Before naming, renaming, bulk-scripting or writing comments.
+- `decisions/docs-and-claude-md.md` - d-011, d-012, d-016, d-026: Docs standard and CLAUDE.md size. docs standard, tools location, CLAUDE.md and 10 KB doc limits. Before adding, splitting or growing a doc.
+- `decisions/git-tickets-workflow.md` - d-014, d-015, d-022, d-023, d-025, d-030, d-051, d-130, d-144, d-145: Git, tickets and how agents work. git rules, Original-Helbreath source of truth, tickets, servers run by the coordinator only, batched client tests. Before git, tickets or any brief needing a server or a client.
+- `decisions/world-screen-and-mcp.md` - d-024, d-027, d-028, d-029, d-031, d-032, d-033, d-067, d-125: World/screen rendering and the client agent MCP. world/screen rendering, stretch fills, MCP bridge, test accounts, minimap and parchment, server streaming. Before changing rendering, the bridge, minimap or streaming.
+- `decisions/ui-look.md` - d-034, d-035, d-036, d-037, d-039, d-046, d-047, d-048, d-064, d-082, d-140, d-143: UI look. text shadow, HD art, fallbacks, dialog insets and text styles, fonts, vsync, fades. Before styling UI, fonts or text rendering.
+- `decisions/ui-scaling.md` - d-050, d-105, d-107, d-109, d-110, d-115, d-116: UI scaling and sampling. smooth UI and text scaling, title and header text, nearest sampling for the panel kit and action bar. Before changing UI filtering.
+- `decisions/action-system.md` - d-040, d-041, d-042, d-043, d-044, d-045, d-049, d-052, d-053, d-061, d-062: Action system and time. actions, time sync, animations and NPC frame times, database and Schemata rulings, cut-over policy. Before actions, animation, frame pacing, database or config work.
+- `decisions/graphics-protocol.md` - d-038, d-063, d-066, d-142: Graphics protocol. display features via the graphics protocol, batched tile drawing, sub-pixel camera, batch everything batchable. Before display, tile drawing, camera or draw-batching changes.
+- `decisions/gameplay-scope.md` - d-054, d-055, d-056, d-057, d-058, d-059, d-060, d-065, d-069, d-083, d-084, d-086, d-087, d-088: Gameplay scope against 3.82. what 3.82 content and chat commands stay in or out against 2.20, magic and weapon rules, 2.20 bugs, prices, fish points, crafting. Before porting or removing original game rules.
+- `decisions/items.md` - d-106, d-111, d-113, d-114, d-123, d-127, d-129, d-131, d-133: Items. what a use consumes, hero capes, Blonde Ore, purity. Before changing item consumption, hero items or capes.
+- `decisions/item-data.md` - d-117, d-118, d-122, d-132, d-137, d-138: Item data. +N, LLF, wands, gendered weapons, weights, requirements. Before changing item rows.
+- `decisions/localization.md` - d-139: Localization. player-facing text by dotted keys, database table and client JSONL. Before adding or changing text a player sees.
+- `decisions/combat.md` - d-134, d-135, d-136: Combat and rolls. weapon skill of an attack, pendant strength and swing speed, even dice. Before changing weapon skills, swing speed or random rolls.
+- `decisions/visibility.md` - d-112: Visibility. what is streamed of an invisible player. Before changing invisibility or entity streaming.
+- `decisions/war-and-crusade.md` - d-068, d-070, d-071, d-072, d-085, d-121, d-124: Crusade and war units. 3.82 war units and their sides and costs, guild-dependent crusade duties. Before changing crusade duties or war-unit summons.
+- `decisions/logout-and-saves.md` - d-119, d-120, d-126: Logging out and saves. what keeps a character in the world, status effects, linked saves. Before changing logout, disconnect or saves.
+- `decisions/protocol-authority.md` - d-073, d-074, d-075, d-076, d-077, d-078, d-079, d-093, d-094, d-096, d-097, d-098, d-099, d-100, d-101, d-102, d-103, d-104: Protocol and server authority. cached server data, password characters, login limits, bank slots, server change, tester menu, bank and study checks, dead protocol ids, item-use pacing, teleport list, W3 chat/login. Before protocol, item-use or HH-0280/HH-0288 work.

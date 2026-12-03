@@ -1,0 +1,31 @@
+# L1: every build or compile runs through the build slot (log-only)
+
+- **Rule** (user, 2026-11-30, d-128; CLAUDE.md "One build at a time", `.claude/docs/build.md`): "we need to limit builds to 50% of the CPU"; "OR run builds in succession not parallel". Every build or compile is started as `python .claude/tools/build_slot.py <command...>`, which takes an OS file lock (`build/.build_slot`), binds itself and its children to half of the logical CPUs and runs the command.
+- **Class:** partly checkable (c). Id `L1`, module `rules/execute/l1_build_slot.py`, entry `build_guard.py` (PreToolUse, `Bash|PowerShell|mcp__terminal__run_in_terminal|Monitor`, the matcher S1 uses), replay `replay_l1.py`, log `hooks/log/build_hits.jsonl`. No existing rule covers it. **Project scope:** the wrapper path, the build script names and the d-128 ruling are this project's. It could become global only if `build_slot.py` became a global tool; the hook itself would then need the program list to be configurable.
+- **Log-only, never in an enforce set.** `--deny` exists in the entry point and is not wired. `CLAUDE_BUILD_GUARD=log` forces log-only. `--hits-path=` or `CLAUDE_BUILD_GUARD_HITS_PATH` redirect the log.
+- **Fires** (a finding per build): a build program in program position in a segment that `build_slot.py` does not head.
+  - `build_script`: `build.ps1`, `build_release.ps1`, `build_server_linux.sh`, `build_client_linux.sh` (exact basenames).
+  - `compiler`: `msbuild`, `cl`, `make`/`gmake`/`mingw32-make`/`nmake`, `ninja`, `g++`, `gcc`, `clang`, `clang++`, `c++`, `cc`, `devenv /build|/rebuild`.
+  - `cmake_build`: `cmake` only with `--build` (a configure is silent).
+  - Looked through: `&`, `.`, `powershell|pwsh [-File|-Command]`, `cmd /c`, `bash|sh [-c|-lc]`, `wsl [-d X] [-e|--]`, `env`, `time`, `nohup`, `timeout`, `Start-Process [-FilePath] [-ArgumentList]`, `cd ...; build`, `build | tail`, redirects, quoted paths. Parsing is S1's tokenizer, imported read-only (a shared `hooklib` module is the follow-up).
+- **Silent:**
+  - a segment headed by `build_slot.py` (directly or through `python`), whatever it wraps, including `wsl bash -lc "python .../build_slot.py ..."`; a later segment in the same call (`build_slot.py x; msbuild y`) still fires;
+  - `HB_BUILD_SLOT` anywhere in the call (the slot's own child environment). That is also a way to dodge the rule by hand: accepted for a log-only rule;
+  - reading or searching the scripts and names (`cat`, `grep`, `git log/diff`, `rg`, `echo`, ticket prose, commit messages);
+  - help and version flags (`--help`, `-h`, `-?`, `/?`, `--version`), `make help`, a CMake configure;
+  - waits and checks (`until ! tasklist | grep msbuild`, `wsl -e pgrep -f 'make -j'`, `tail -f build.log`, `Get-Process cl,msbuild`, `Wait-Process`);
+  - other `build_*` tools: `gen_build_id.py`, `build_databases.py`, `build_kit.py`, `build_hud_kit.py`, `deploy.py`.
+- **Not checkable (known misses):**
+  - a compile inside a script that is not itself a build program: replay shows scratch drivers (`.../full_build.ps1`, `hhNNNN/build.py Debug`, `winbuild.py`, `snap_build.py`), about 10 distinct calls; their names are too varied and `build_hud_kit.py` shows a name test would false-positive;
+  - `python -c` spawns, a program held in a variable (`$m = 'msbuild'; & $m`), `iex`/`eval`, quote splitting of the name;
+  - a build started by hand or by an MCP tool, or inside `build_release.ps1` calling `build.ps1` itself (the outer call is judged);
+  - whether the CPU limit was honoured: affinity is set inside `build_slot.py` and not visible to a command hook;
+  - whether `mcp__terminal__run_in_terminal` and `Monitor` put the text in `tool_input.command` (unverified, as for S1).
+- **Self-test:** `python -X utf8 build_guard.py --self-test` runs every rule module plus an end-to-end block (subagent row, wrapped silent, `--deny` message, kill switch, malformed event, and the real process under `python -I -S` with good and bad stdin). L1 has 65 classify cases (31 must-fire, 34 must-not-fire) plus 3 further checks, and the end-to-end block has 9. Result 2026-11-30: 703/703 across all rule modules; `server_guard.py --self-test` also 703/703.
+- **Replay** (`replay_l1.py`, 2026-11-30, 4,394 main and 28,659 subagent shell calls, deduped by tool_use id): 1,465 fired calls (273 main, 1,192 sub; 1,295 distinct commands; findings 1,509 `build_script`, 58 `compiler`, 4 `cmake_build`), 2 wrapped (neither a real wrapped build: one reads `build_slot.py`, one is a self-test run), 1,014 distinct unfired candidates. The rule is hours old, so nearly every historical build is unwrapped: the hit count measures detection, not violations; the wrapped number is the one to watch once the log fills.
+- **Hand-checked (replay, run 1 and 2):**
+  - 40 random `build_script` rows (seed 128): 40 real builds, including the compound ones (a build after a `Stop-Process`, a `Get-Process` guard or a `for` loop). One initial miss was fixed: a double-quoted `-File "C:\...\build.ps1"` (about 130 calls) was skipped as a bare string; now fires and has a self-test case.
+  - All 62 `compiler`/`cmake_build` rows: real compiles (single-file `g++`/`cl` test drivers, `make -f build.make`, `cmake --build`), except `make help | grep` (2 rows), now silent.
+  - Unfired side, 1,014 distinct: sampled 45, scanned the 106 that name a build program as an argument (polls, `pgrep -fa 'make -j'`, `tasklist`, `Get-CimInstance`, `vswhere`, reads of the scripts): no real build launch missed, except the scratch drivers above.
+- **Cost:** about 130 ms per call as `python -I -S` (interpreter start; matched or not), measured 15 runs, median.
+- **Readiness to enforce:** not ready. Needs a log-only period with real wrapped builds in the log, the live `tool_input.command` check for terminal and Monitor, and a decision on the driver-script misses. A deny would also block `build_slot.py`-less compile checks that are legitimate (a one-file `g++ -fsyntax-only`); the user decides whether those count.

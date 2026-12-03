@@ -246,4 +246,627 @@ Alt-Enter switches between windowed and the last fullscreen mode on every screen
 
 A UI button hidden or disabled mid-click no longer fires on a later click (HH-0123).
 
-The trade window frame is drawn from the panel kit at the same size and position, with the standard inset in its two panels; the old baked frame is retired (HH-0098).
+The trade window frame is drawn from the panel kit at the same size and position, with the standard inset in its two panels; the old baked frame is retired (HH-0098). Each side is an inset holding a name inset and four slot-column insets.
+
+No bitmap fonts remain (d-039): the interface fonts draw from Black Chancery (digits on the baseline) and AvQest (HH-0080), and the HP / MP / SP numbers from Wine Tahoma, fake bold at 85% opacity with no shadow (HH-0128). System Menu category headings are red over a 1 px black shadow (HH-0124).
+
+Widescreen: the guide map docks to the window edge (HH-0125), and the action bar stretches only its background while its controls keep their shape and follow the window edges (HH-0126). Status lines, chat, the chat input, the FPS bar text and HUD tooltips hug the window edges, and dialogs can be moved anywhere in the window; one left outside the 4:3 area is pulled back into reach when the window narrows (HH-0127). A dragged dialog can hide up to 75% past any window edge and stops there with a quarter showing (HH-0129).
+
+Action system overhaul begins (HH-0130): every action's timing now comes from one shared table read by client and server, with the same numbers as before, so nothing plays differently yet (HH-0131).
+
+The client keeps the server's time: it syncs every second until settled, then every 30 seconds, and counts on its own in between. The System Menu's General tab shows the local date and time with seconds and the server time in UTC (HH-0137, HH-0138). Client and server must both be updated (protocol 2).
+
+Smoother map scrolling, first round (HH-0141): real vsync with a frame-cap fallback, and vsync is on by default (d-047). The map's tiles stay loaded, and an entity's motion resets when it leaves a tile.
+
+The status buttons (Level Up!, Restart, Tester) are right-aligned and listed in the order they appeared, newest at the bottom, with a glow that pulses smoothly up and down (HH-0152).
+
+Dialog text is easier to read and the same everywhere (d-046, HH-0151): labels are cream, values and body text white, the selected or hovered item yellow, unavailable items tan, warnings salmon and good news light green, all with the classic black drop shadow. Headings and titles stay red.
+
+Network packets are now received on their own thread (HH-0150). Each packet is stamped when it arrives, so the ping shown on a local server reads about 1 ms instead of 15-16 ms; most of that drop is the measurement no longer counting the wait for the next frame, and packets are still handled once per frame. Writes no longer stall after the socket is briefly full (client and server login sockets). A malformed packet size or an invalid server address now shows Connection Lost at once.
+
+Action overhaul, server side begins (HH-0132): every player motion goes through one server pipeline with a per-player action timer on the server clock. A request that comes too early is refused on its own (the player snaps back) instead of disconnecting them; only sustained abuse disconnects. Timings and feel are unchanged.
+
+If the desktop resolution changes while the game is open (for example over Remote Desktop), the window now fits itself to the new screen: a windowed game shrinks to the largest size that fits (for that session; the saved size is kept), and borderless fullscreen follows the new desktop (HH-0154).
+
+The HP / MP / SP numbers use Wine's real bold Tahoma (shipped beside the regular face, LGPL 2.1) instead of a fake bold that split into two copies at higher resolutions.
+
+Knockback steps are only accepted after the server knocked the player back (one per knockback, within 5 seconds, in a matching direction); walking into walls now costs a little of the movement budget; a run with no stamina moves as a walk (HH-0153).
+
+Server internals (HH-0132): every player HP change now goes through one function, actions announce typed events (started, moved, hit, damaged, killed, interrupted) that other systems listen to, and player motion is broadcast from one place. Gameplay is unchanged.
+
+Smoother map scrolling, round 2 (HH-0141): when the window is larger than the game's base size the world is drawn at twice the resolution, so the camera and walking characters move in half-pixel steps instead of uneven whole-pixel jumps, with names kept crisp. The vsync fallback no longer misfires on screen changes, faster monitors or Linux, and can lift again. Sprites stay loaded for 5 minutes after last use, within a 512 MB video-memory budget, so returning to an area no longer hitches.
+
+The server now links the Schemata database library and opens four new SQLite databases (gamedata, player, world, logistics) in game/server/db at start; nothing uses them yet and the existing stores are unchanged (HH-0143).
+
+Action overhaul, client side (HH-0133): one place decides what a click does, and the client's action timer unlocks from the shared timing table instead of the animation, so client and server always agree. Walking and running speeds are unchanged in every haste and frozen combination; walking right after a swing, cast or dash now waits a short 100 ms, so animations are not cut off. A player revived in place can act straight away.
+
+Server settings moved to JSON (HH-0145): `server.json` ships the commented defaults and a server's own changes go in `server.local.json`, which deploy never touches. Every key is checked for type and range at start; a bad or unknown local key stops the server with a clear message (exit 78) instead of running on a wrong value, and `reload config` keeps the running settings when the file is refused. The old `server_config.json` is imported once into `server.local.json` and then no longer read. The crusade and apocalypse schedules now come from `server.json` (`events.*`) instead of the database, the login notice texts stay as files under `notices/`, and `character.starting_luck` now takes effect. `max_level` is limited to 998, the most the experience table holds.
+
+Animations come from data (HH-0140, round 1): player and monster frame counts and timings now load from `contents/animations.json` instead of a table compiled into the client, with the old values built in as a fallback. Animations play at their exact listed speed at any frame rate (before, at 60 Hz each frame ran slightly long), and walking and running hold their last frame briefly so consecutive steps flow without a standing pose. Every one of the 1800 timing values is unchanged from 3.82.
+
+The Direction-Bow hits each target on its line once per arrow (HH-0139). Its main target could be hit up to 8 times by one arrow, and anything standing just past the aim point up to 7 times; the second repeat was also in the original 3.82.
+
+Tools follow the new server config (HH-0158): the drop manager, drop snapshot/restore scripts, experience-curve tool and test driver read `server.json` with `server.local.json` over it, and the drop tools save only changed rates into `server.local.json`, refusing values the server would reject. The restore scripts now reset gold and secondary drop rates to 1.0 (the old 3500 and 400 were from a retired scale). The one-time `setup_gamedata.py` migration script is retired.
+
+Animation sounds and effects come from data (HH-0140, round 2): footsteps, swings, hits, casts, glare and angel stars and the other per-frame sounds and effects now load as frame events from `contents/animations.json` (with the 3.82 set built in), and frames skipped by a slow update still play theirs. Male and female characters keep their own critical, damage and dying sounds.
+
+The server no longer crashes when it shuts down (HH-0155): monsters were deleted twice on the way out, which segfaulted on Linux and gave an access violation on Windows. Both now exit cleanly.
+
+Smoothness round 3 (HH-0141): the vsync fallback no longer switches on and off on 144 Hz monitors and stays put after a few tries, a screen refresh that waits now counts as proof that vsync works, thin HD lines no longer shimmer at window scales under 2x with smoothing off, and chat bubbles stay lined up with the name above a walking monster or player.
+
+Server internals, action overhaul P4 begins (HH-0135): monster health changes go through the same single function as players, and monster moves and attacks enter the shared action pipeline. Gameplay is unchanged.
+
+A character that dies while logged out now logs back in alive with 30 HP, as in 3.82, instead of standing at 0 HP with a Restart that did nothing (HH-0160). The 30 HP save rule was lost when saves moved to SQLite in January.
+
+Server internals, action overhaul P4 continues (HH-0135): timed effects (freeze and hold release, buff and spell expiry, crusade meteors) run on a new scheduler instead of a 60000-slot scan; effects that end in the same second now run in the order they started. Gameplay is otherwise unchanged.
+
+Server internals, action overhaul P4 (HH-0135): the attack and magic handlers are split into small stages, and monster knockback goes through the shared pipeline. Gameplay is unchanged.
+
+Server clean-ups (HH-0159, HH-0157, HH-0156): the restart path clears monster, client and map slots properly, the unused event-schedule loaders are gone, and `Server --write-config-template <path>` with `sources/build_tools/check_server_template.py` checks that `server.json` matches the server's built-in template.
+
+Server internals, world database phase 1 (HH-0144): the server now builds `db/world.db` from a seed migration that deploy ships to `migrations/world/`, holding the same game content as gamedata.db and mapinfo.db (41 tables, 5833 rows compared identical by `sources/database/compare_world.py`). The game still reads its content from the old files; switching over is a later step. Gameplay is unchanged.
+
+Server internals, world database (HH-0144): when the server is switched to read its game content from `db/world.db`, it now reads through the same database connection the server already holds, instead of opening a second read-only one. The switch is still off, so content comes from gamedata.db and mapinfo.db as before. Gameplay is unchanged.
+
+Server internals, world database cut over (HH-0144): the server now loads all game content from `db/world.db` only and no longer opens `mapinfo.db`; the old read path and its switch are removed. A missing or empty `migrations/world/` folder now stops the server at start with a clear message. gamedata.db keeps only formulas, operator tables and the event schedule. Gameplay is unchanged.
+
+Black Chancery text keeps its 3.82 look (HH-0161, d-048): spell names in the Magic dialog and magic shop, and the Black Chancery buttons and labels in Exchange, Manufacture, Fishing, Crusade, NPC talk, Slates and the HUD, draw in the colours English 3.82 used, with its brighter copy one pixel to the right instead of the black drop shadow.
+
+UI text shadows stay even at scaled windows (HH-0162): text and its drop shadow were snapped to the screen grid separately, so at window sizes like 1366x768 some lines got a 2 px shadow and others 1 px. The shadow and the panel-kit copies now keep a fixed whole-pixel offset from the text, so every line matches and text stays sharp.
+
+The spell shout over the head is back to its 3.82 look (HH-0163): the large red sprite-style font with its shadow, as English 3.82 drew it, instead of the smaller default font.
+
+The spell shout over the head sits at its 3.82 height again (HH-0163): it starts 65 px above the character and rises 10 px, instead of starting 10 px lower.
+
+Text above heads sits where 3.82 put it (HH-0164): chat, damage numbers, skill gains, "Level up!" and the spell shout use the 3.82 height (65 px above the character), rise and timing for their kind, including the 1 px settle after the rise and the 650 ms delay on skill gains.
+
+The manufacture dialog no longer crashes when its recipe slot empties while it is open (HH-0073): the waiting, in-progress and done views go back to the recipe list instead, and recipes past the 127th can be opened.
+
+The client's debug console shows coloured log lines without raw escape codes, however the client was started (HH-0078): it writes to its own console directly, and drops the colour codes when that console cannot show them.
+
+Server formulas now live in plain files (HH-0144): the 14 level, stat and regen formulas load from `formulas/level.json`, `stats.json` and `regen.json` beside the server instead of gamedata.db. A bad file stops the server at startup, and `reload formulas` refuses it and keeps the current formulas. The old formulas table is gone from gamedata.db, so gamedata.db is rebuilt on the next deploy; the exp-curve tool reads `level.json` too.
+
+The magic dialogs' circle strip and I-X highlights have their own sheet (HH-0085): they moved unchanged from the old sprite font file to `interface/magic_numerals`, and the client no longer loads `sprite_fonts`.
+
+Four unused frames are cleared from the crusade and inventory dialog sheets (HH-0079), with no frame renumbered; the original sheets are archived.
+
+The unspent points value in the level-up and majestic dialogs sits centred in its box (HH-0166) instead of on its left edge.
+
+A client missing one of its sprite folders now names the folder in the log and shows an error, then quits (HH-0167), instead of hanging on a crash dialog at startup.
+
+War state moved into the server's gamedata database (HH-0147): the crusade, apocalypse and Heldenian war numbers and winners are saved in `db/gamedata.db`, which the server rebuilds when it is missing, instead of in text files. Existing war files are imported once at the first boot. The last Heldenian winner now survives a restart, as it did in 3.82; an old file-format bug had dropped it.
+
+A normal Direction-Bow shot uses one arrow, as in 3.82 (HH-0165): before, only critical shots used arrows. Every shot hits the aimed tile once with its arrow; the tiles along the way are hit without using arrows.
+
+Walking and running no longer drift behind (HH-0141, HH-0140): each step's slide now ends where the step timeline says, so the drawn character keeps up with its real tile (before, it fell about 1.7 tiles behind after 30 run steps at 60 Hz and froze for a frame at every step), with the 3.82 step timing unchanged.
+
+Testing builds: the frame trace can follow one chosen creature or player and record how it is drawn each frame (HH-0141), to measure how smoothly other entities move.
+
+The Direction-Bow reaches as far as in 3.82 (HH-0168): its line now runs 11 tiles from the shooter instead of 2 to 9, and a critical shot also hits the four tiles beside each step, as 3.82 does. Each creature is hit at most once per shot, and the shooter never hits themself.
+
+Chat and the audit logs moved into the server's logistics database (HH-0148): delivered chat and the trade, shop, bank, drops, crafting, upgrades, commands and security channels are written to `db/logistics.db` about once a second instead of separate log files, and rows older than `logistics.retention_days` (default 7) are purged. An audit line that cannot reach the database is written to `server.log` instead, never dropped. The `showchat` console command prints the latest chat lines from the database.
+
+The Character Info dialog is 10% wider (HH-0172): the extra room goes to the right-hand value boxes, so long values such as Next EXP and Max.Load fit, and the stat columns and buttons spread evenly across the new width.
+
+Other players and creatures move smoothly between tiles (HH-0141, HH-0140): each step carries on from where the last one was drawn instead of restarting a tile back, bunched steps catch up evenly instead of jumping, and a creature crosses a tile in the time its own walk animation takes, as in 3.82, so rabbits and the like no longer slide in their standing pose.
+
+Testing builds: the client takes `--login-host=`, `--login-port=` and `--game-port=` to connect to a test server on other ports (HH-0169); without them nothing changes.
+
+Interface text is easier to read at every window size (HH-0170): it uses regular Tahoma with a light 0.5 px bold, drawn at the window's own resolution with the font size fitted to the same space rather than scaled as an image. Panels, the HUD and other scaled interface art are now smoothed instead of nearest-neighbour scaled. The top status bar keeps the thin Tahoma, and the HP, MP and SP numbers keep their bold face. The Antialias Font and Antialias Buffer options are gone.
+
+The HP, MP and SP numbers sit centred up and down in their gauges at every UI scale (HH-0171).
+
+The HUD button tooltips (System Menu and the others) stay inside the window at every UI scale (HH-0174).
+
+Moving characters and creatures are drawn at the time the frame is expected on screen rather than when it was prepared (HH-0140), so with vsync or a frame cap each frame moves them by an even amount; a step now starts exactly where the last one ended.
+
+Testing builds: an animation tuning view (HH-0140) holds one creature on its own clock to play any action at 1/2, 1/4 or 1/8 speed, pause, step to a frame and reload the animation timings live, through the agent bridge (anim_tune). Release builds are unchanged.
+
+All player data now lives in one server database, db/player.db (HH-0146): accounts, characters, items, bank, skills, magic and block lists moved out of the one-file-per-account store, and admins, command permissions and the ban list moved out of gamedata.db. The unused event schedule table is gone (HH-0157). Character names are now unique regardless of case. A character can only be deleted or loaded by its own account, and a failed character creation leaves nothing behind. The database release is now 0.1.0-alpha. sources/database/import_player_db.py imports an existing server with a full verify.
+
+Server internals (HH-0149): the legacy gamedata/mapinfo database gate, the old game-config writers and the schema-header generator are removed; nothing called them since content moved to world.db and players to player.db. Gameplay is unchanged.
+
+Testing builds: the system menu has an Animation tab (HH-0140) to drive the animation tuning view: pick a creature, action, facing and speed, pause, loop, step frames, reload the timings and release. Release builds keep the four usual tabs.
+
+Server internals (HH-0149): player database statements now free themselves, and a few database updates that ignored a failed parameter bind (level and stat caps, command permissions) now skip the write instead of saving an empty value. Gameplay is unchanged.
+
+Server internals (HH-0149): the admin, command-permission and ban-list store is tidied (project style, simpler transactions, an unused save removed). Behaviour is unchanged.
+
+The manufacture dialog no longer reads outside the inventory after a successful build (HH-0073): the built item's type the server sends is kept on its own instead of in the slot field, and the result line compares it with the material type, as 3.82 does. Testing builds: a manufacture_test bridge command forces the dialog's states.
+
+The client loads the manufacture recipes at startup, as 3.82 did (HH-0179), so the recipe list is no longer empty; it shows an error and stops if contents/bitemcfg.txt is missing or broken. Recipe item names still need matching to the item list (HH-0181) before manufacturing works.
+
+Fixed a server crash when a client timed out (HH-0178): a cancelled network read or write could finish after its connection was freed. Sockets are now kept alive by their pending operations, closed on their own network thread, and an error from an old connection can no longer remove the player who took its slot.
+
+Testing builds: a dialog_test bridge command opens the item-upgrade, majestic, level-up, crusade and manufacture dialogs in set states for screenshots (HH-0092). The old game_dialogs sheets are fully retired for the panel kit.
+
+Server internals (HH-0149): the player, world and map stores moved to sources/server/db/ as player_store, world_loaders and map_loaders, with snake_case function names. Behaviour is unchanged.
+
+Server internals (HH-0149): map_loaders reformatted to the project brace style and 13 unused locals removed from player_store. No behaviour change.
+
+Manufacturing works again (HH-0181): the client recipe file is generated from the server's recipe table (sources/build_tools/gen_client_recipes.py) with item ids, and the client matches ingredients by id as the server does, so recipes show their real names and can be built. The unused sprite columns are gone, and three recipes now read their correct maximum skill.
+
+The manufacture result for a material shows its purity as a number again (HH-0182), as 3.82 did, instead of a stray letter.
+
+A manufactured weapon's completion reads as 3.82 showed it (HH-0184): a -100 result shows 0% instead of 216%. The client now decodes the value as signed, as 3.82 did.
+
+A character's creation date is kept when it is saved (HH-0175); before this, every save overwrote it with the save time.
+
+Database source (HH-0149): the old per-table schema dumps are gone; the world content's source is the `.data.sql` sidecars plus world/tables.txt, and 0001 is generated from them. build_databases.py extracts a world.db edit or keeps a hand edit, refuses when both changed, when world.db predates the current 0001, or when world.db is TEST/PROD or open, and checks everything before writing anything; a failed write restores what it had written. `--dry-run` prints the exact plan.
+
+Tools (HH-0149): the world editing tools under tools/ open world.db through tools/world_db.py (HB_WORLD_DB, else the server's configured path) instead of the retired gamedata.db/MapInfo.db, and a wrong path is an error, never a new empty database. The port fixed the creation-item tool's durability column, the item rename tool's gender column, an emoji that crashed the drops scripts on this console, and removed table-structure changes the tools made themselves.
+
+A connection that closes before logging in no longer runs a character save (HH-0176), which logged foreign-key errors.
+
+Client internals (HH-0184 follow-up): the manufacture result value is held as an int, so a -100 result cannot read as 156 on platforms where char is unsigned. No visible change.
+
+Database docs (HH-0149): sources/database/README.md, the versioning, architecture and build docs, and CLAUDE.md describe world.db and player.db and the sidecar-plus-build_databases.py workflow; the seed scripts write through a temp file in the same folder.
+
+A character whose items, bank, equipment, magic or skills fail to read is no longer let in with that part empty (HH-0186): the login is refused and nothing is saved, so a later save cannot wipe the real rows.
+
+Agent tooling (HH-0183): hb_driver's position-write reads and writes the SQLite player.db (no more mysql.exe), snapshots the file it writes with sqlite's backup API (.claude/tools/db_snapshot.py), and refuses while the server holds the database; the write runs under an exclusive lock and rolls back unless exactly one row changed. A real logout proof is still missing (HH-0188).
+
+Security (HH-0187): one init-data request from a connection that never logged in crashed the game server (a map read at junk coordinates); the server now refuses it, logs a rate-limited security warning and drops the connection.
+
+Agent tooling (HH-0188): hb_driver's position-write no longer needs a logout proof from server log lines the SQLite server does not write; it needs the server stopped (the database closed), and its update only lands if the row still holds the position it read.
+
+Security (HH-0189): the Heldenian teleport request copied the packet's NPC name into a fixed stack buffer with no length limit, before any check, so one over-long packet from any connection overwrote the stack. The name is now read with a bound, and a connection with no loaded character is refused and logged.
+
+A character save updates the character row in place (HH-0185) instead of deleting and re-inserting it, so the delete no longer cascades through every table that references the character.
+
+Server internals (HH-0180): each queued client message carries its connection's id, and a message from a connection that has since been replaced in its slot is dropped instead of being handled for the new client.
+
+Server internals (HH-0177): the player store's record types are snake_case (account_record, character_record, character_summary, character_state, item_row, bank_item_row, indexed_value, equipped_item) and the account_db alias is gone. No behaviour change.
+
+Login server (HH-0190): queued login messages carry their connection's id, so a request from a login connection that closed before it was handled is dropped rather than answered on (and then closing) a new connection in the same slot. Such a request is now not carried out at all: a character delete, password change, character creation or enter-game kick whose connection closed before the tick processed it no longer happens.
+
+Server internals (HH-0195): removed the unused log socket the server opened to its own login port at startup, and the dead synchronous accept and socket-event paths (about 230 lines). No behaviour change.
+
+Login server (HH-0192, HH-0194): a login connection that closes without sending anything is now noticed and freed (before, 2000 such connections would have filled every login slot), and polling login sockets no longer runs or restarts the shared network thread pool on the main thread. A peer that half-closes after sending a request no longer gets a reply; the game client never does this.
+
+Login server (HH-0191): a closed login connection is freed at once; before, every one was kept in memory, socket included, for the life of the server.
+
+Login server (HH-0193): a login connection that sends no complete message within 12 s of connecting is dropped and logged on the security channel (rate-limited), so silent connections can no longer fill the login slots. Character select is unaffected.
+
+Server internals (HH-0196): removed the logout-hack check field, which nothing had read since the switch to async sockets. No behaviour change.
+
+Skills dialog (HH-0198): rows use the original 3.82 colours again: dark blue for usable skills, white when hovered, near-black for unusable ones, with no drop shadow.
+
+Front-end (HH-0199): the client version text is anchored to the bottom-left corner of the window at every resolution and aspect, on the copyright line row.
+
+HUD (HH-0200): the EXP bar and its leather bar snap every edge to whole window pixels (including the UI area's window offset), so the bar rows have a constant height and the fill a clean edge at any window size; the copyright notice uses the same snap.
+
+NPC animation (HH-0173, d-052): NPC walk frame times now use the value every Original-Helbreath client source agrees on (3.51, 2.20, 3.82 and others) instead of the faster values inherited from the project's base source; for example a Slime takes 960 ms per tile instead of 504. 77 cells changed; player timings unchanged.
+
+Debug tools (HH-0204): the animation tuning view moved off the System Menu into a new Debug Menu (Ctrl+Shift+D in game), which exists only in Debug builds. The System Menu is back to its four tabs.
+
+Server internals (HH-0134 C1-C2): motion rejects go through one motion_reply module, and a blocked move now carries a reason (held, blocked by an entity, blocked by terrain) that the server logs (rate-limited). The messages the client receives are unchanged.
+
+Server internals (HH-0134 C3): motion confirms are sent by the action pipeline instead of each handler, and a motion request the server used to ignore silently (an unknown action, a bad direction, a target off the map) now gets a MotionReject, so the client is never left waiting. Normal play is unchanged.
+
+Build (HH-0205): the SFML engine's Release configuration compiles as C++20 like everything else, so client Release builds work again.
+
+Server (HH-0201): fixed 13 places that read the wrong map tile on non-square maps (arejail, elvjail, bisle): movement blocking, the map and movement data sent to players, player counts and Heldenian occupy flags now use the right tile.
+
+Sprites (HH-0203): transparent pixels next to the art take the colour of the neighbouring art when a sheet loads, so sprites, items and dialog frames drawn smoothly at a scaled size no longer show a light (or dark) outline. Alpha is unchanged.
+
+Client internals (HH-0134 C4-C5): the client tracks each unanswered motion request in a small ring and sends every motion request through one path; Debug builds journal sent requests, replies and corrections, and the agent bridge gains a Debug-only motion_test command for testing rejected moves. Normal play is unchanged.
+
+Protocol 3 (HH-0134 C6): every motion request carries a sequence number and every reply echoes it; the server answers each request with exactly one confirm or a reject that names its reason (blocked by an entity or terrain, held, too fast with a wait time, bad origin, invalid). Late replies to requests the client has already moved past are ignored, so one refused step no longer snaps the player back several times. Magic carries the spell in its own field. Client and server must both be this build; older clients are refused at login.
+
+NPC timing (HH-0212, HH-0213): NPC wander jitter and attack timing match 3.82 again (up to 0.3 s of random delay and a 600 ms attack floor; the server had multiplied these millisecond values by 15), and a fast NPC can no longer freeze when its attack-time reduction would wrap below zero.
+
+Network safety (HH-0209): motion requests and replies are checked against their real received length on both sides; a short request is refused, logged (rate-limited) and counted toward the disconnect threshold, and a short reply is ignored. The wire sizes are pinned at compile time.
+
+Ice from monsters matches 3.82 (HH-0214): Frost and Nizie cast their ice spell and roll one freeze, with no extra melee swing; Beholder and Ice Golem freeze at level 2 (actions slowed twice) and then swing.
+
+Anti-aliasing is back (HH-0206), the way Helbreath-SDL offers it: System menu settings for World and UI smoothing at 0/10/25/50/75/100%, defaults World 0% (sharp, never blocky) and UI 50%. The smoothing treats every pixel edge alike, so the ground and walking characters are smoothed the same.
+
+Packet size checks (HH-0210, HH-0211 server half): the server and the client refuse a message too short to hold its header, and every server handler now checks what actually arrived before reading it; a forged short message is logged and counted, and repeated ones disconnect. Normal play's shorter command layouts are still accepted.
+
+Debug Menu tabs (HH-0208, test builds only): the Debug Menu has the System Menu's left-hand tab column and takes any number of tabs, with marks when some are scrolled out of view; Animation Tuning is its first tab. Both menus now build their tabs and rows from one shared kit.
+
+Server hardening (HH-0217): eight old server handlers that copied a received message into a fixed buffer without a limit now bound the copy. None of them is reached in play today.
+
+Server fixes (HH-0218 to HH-0222): party member names are sent where 3.82 and the client put them; the Heldenian teleport reply carries its message id so the client can read it; a player profile is sent with its text; eight server handlers that nothing called are removed.
+
+NPCs act on 3.82's 300 ms rhythm (HH-0223): monsters step and attack at their action time rounded up to 300 ms, as in 3.82 (Slime every 2.4 s, Orc every 1.5 s), instead of up to 10% faster; the rest of the server still runs every 20 ms.
+
+Client packet size checks (HH-0211): every client message handler reads only what actually arrived and ignores a message too short for it before changing anything; map data, item lists, party lists and text tails are bounded by the received size. Party member names now read correctly, and an empty party list clears the list.
+Anti-aliasing strengths are applied when the game starts rather than by the splash screen (HH-0216).
+
+Party member list works (HH-0218): the server answers the client's member-list request again, so the party dialog lists every member (as in 3.82, it fills in when the party forms and on Members).
+
+Smooth corrections (HH-0134 C7): when the server refuses a step, the player glides back to the server's tile over 200 ms instead of snapping (a snap only beyond 1.5 tiles); late replies to steps already moved past are ignored. Walking into a player or monster bumps and walks around it, a wall stops you, and moving too fast waits briefly and carries on.
+
+Ice resistance matches 3.82 (HH-0215): the freeze roll uses 3.82's formula (resist floor 10, NPCs resist half their magic resist, the attacker's ice ratio counts) and admins are immune; the ice weapon's freeze on players now respects ice resistance too.
+
+Spell casting has its own message (HH-0134 C8): the spell, its target tile and the target's id travel in named fields instead of a shared command layout, and a short or malformed cast is refused.
+
+The in-game help no longer lists chat commands this server does not have (/fi, /setpf, /pf, /hold, /free, /tgt, /rep+, /rep-), per the ruling to leave the 3.82 extras out (d-054).
+
+More 3.82 ice (HH-0225, HH-0226): monsters with ice spells cast them and can freeze you; the ice GBH freezes players and monsters it hits, and the ice special-ability weapon freezes monsters as well as players. Every freeze is resisted the 3.82 way.
+
+Server-clock action timing (HH-0202): the server times walking, running, attacks and casts by its own clock only and no longer trusts the client's clock; a refused action always says how long to wait.
+
+Ice back to the original game (d-055): the ice GBH freeze, ice weapons freezing monsters and monsters casting the ice line spell were 3.82 private-server additions and are removed; the 3.82 ice resist roll and monsters' single-target ice spell stay.
+
+Cleanup (HH-0229): the server's old client-clock timing fields and checks are removed.
+
+Attack burst tightened (HH-0202): from standing still the server now accepts at most 2 quick swings at once (was 3); walking, running and casting are unchanged.
+Network (HH-0207): the server now sends a player's queued messages in one write instead of one write each; Debug servers get a `traffic <char>` console command that shows that player's message rates.
+Haste removed (d-056): the Haste spell was not in the original game; the spell, its status and its speed-up are gone.
+Internal (HH-0207 E3-E4): the server's entity broadcast moved into one entity_stream module and the client parses entity messages into one event before applying them; no gameplay change. Send-failure log lines now cover every send under one 5 s throttle.
+Test tooling (HH-0235): the Debug client bridge can send a burst of attacks (motion_test action=attack_burst) to check the server's attack limit.
+Security (HH-0234): a request for one player's or monster's details is answered only when the requester could see them anyway (same map, in view range); invisible admins are no longer revealed to other players.
+Test tooling (HH-0207): Debug servers take /traffic <char> from a GM in game chat, the same report as the console command; admins the GM could not see answer "not found".
+Test tooling: the Debug bridge no longer lists the empty cell a departed player leaves behind (it was never drawn).
+Network (HH-0207 E5): every player and monster update now travels in one batched message per player, sent once per server pass, instead of one packet per event; the old per-event packets are gone. Client and server must be updated together.
+Server (HH-0236): a spell request with an invalid facing direction is refused like an invalid move; teleport and Heldenian gate rows with an invalid direction are logged at load and face south.
+Client (HH-0237): a player or monster whose details arrive while it is just off screen is asked for again (up to 3 times, 2 s apart) instead of staying invisible until it moves.
+Monsters (HH-0232, d-059): a Wyvern casting Blizzard now deals the spell's damage along its line and around the target, with a chance to freeze, instead of only showing the effect.
+Fix (HH-0240): a GM turning /invis off now reappears properly to other players, instead of as an invisible nameless player; a player leaving view no longer leaves a stale id on its tile.
+Login screen (HH-0242, d-064): the login panel starts fading in 100 ms after the screen appears instead of 500 ms.
+Smoother frames (HH-0239, d-062): with vsync off the frame cap now waits once for a fixed deadline after each frame instead of polling, so the 20 ms hitches are gone (cap 100: 54 -> 97 fps); a game window in the background still handles the network and input while drawing at 5 fps.
+Faster map drawing (HH-0239, d-063): ground tiles are drawn in one batch per tile sheet instead of one call per tile, so the map takes about 0.35 ms a frame instead of 6.3 ms; a 100 or 144 fps cap now holds (was about 90).
+Fewer false disconnects (HH-0243): unanswered move requests now expire after 3 s, the server answers a dead player's move instead of ignoring it, and a refused move is cleared even at 0 HP, so the lag check can no longer drop an idle client; when it does fire it now logs why.
+Server fix (HH-0238): a monster's area spell no longer reads unset values on empty tiles.
+Admins (HH-0241): changing an online invisible admin's level updates who can see them at once. GM /regen (HH-0244) now refuses a dead target instead of half-reviving it.
+Server fix (HH-0245): the freeze resist check can no longer read an unset value.
+Smoother camera (HH-0239, d-062): the camera now follows the player by fractions of a pixel, so the view moves an even amount every frame at any frame rate instead of pausing every other frame; standing still stays pixel-sharp, and clicks pick what is drawn under the cursor while moving.
+Removed the unfinished observer mode (HH-0246, d-065); nothing could turn it on. A proper observer mode is a later feature.
+Debug tooling (HH-0207 E6): journal records for the batched entity updates and an entity_test bridge command for testing desync heal, malformed frames and late full-data replies; Debug builds only.
+Network (HH-0207): nearby player and monster updates now travel as one batched message per server pass; a client near a crowd receives about 4-6 messages a second instead of 47-60, and a third of the bytes.
+Debug tooling (HH-0247): journal records for why an entity is placed, skipped or dropped on the map, and bridge tile/cell_dump queries; Debug builds only.
+Client fix (HH-0250): a monster or player whose position the client had cached stale is now placed when its details arrive, instead of staying invisible until a later retry.
+Server (HH-0249, d-067): the server now tracks which players and monsters each client knows, sends an entity's full details only when a client first sees it, and short updates only to clients that already know it.
+Admins (HH-0251): /invis and changing an online admin's level now update who sees whom at once, for the admin and for the player whose level changed.
+Server fix (HH-0253): an item picked up, or a spell field or mineral that ends, at the very edge of your view now disappears for you too instead of lingering until you walk away.
+Network (HH-0252, protocol 4): the client no longer asks the server to resend a player or monster it lost track of; the server now sends exactly who is in your view, and the client keeps one it could not place for a moment and puts it back on its next move. Old clients must update.
+Farming fix (HH-0256): seed bags plant crops again on farm tiles; planting on a tile that already has a crop now says you cannot farm there.
+Server fix (HH-0257): town guards spawn again when a player attacks another in Aresden, Elvine or Default; Energy Spheres no longer fail silently.
+Client fix (HH-0255): a monster that stepped onto your tile, or was pushed off its own, now reappears as soon as its tile is free, even if it only attacks or stands still.
+GM commands (HH-0261): /begincrusadetotalwar and /endcrusadetotalwar are back (GameMaster, with /gm on), as in 2.20.
+War fix (HH-0257): crusade structures, construction kits (Aresden can now build cannon towers), summoned war units (on the summoner's side) and Heldenian towers and gates find their monsters again; players can no longer summon generators or mana stones.
+War fix (HH-0260): scheduled crusades start again, every week on their scheduled days (at most one per day).
+Server fix (HH-0262): a refused construction kit and every Heldenian start no longer use up a map's monster slots; the kit's placement check now scans the right rows.
+Monsters (HH-0257): the random spawners now produce every monster they list; Giant Ants, Orc Mages, Scorpions, Amphis, golems, Trolls, Ogres and others appear where they never did before.
+Security fix (HH-0264): war units can only be summoned during a crusade, and the free 3.82 war units can no longer be summoned at all.
+Data fix (HH-0258): the crusade invasion units show their own names (XB-, XW-, XY-, YB-, YW-, YY- Aresden/Elvine) instead of all being called Catapult; the Abaddon map's apocalypse boss points at Abaddon.
+Internal (HH-0265 C1): the server's action budget rule now lives in the shared action timing header, pinned by compile-time checks; no gameplay change.
+Internal (HH-0265 C2): action wire ops, frame-time modifiers, slide choice, budget and burst rules and animation names now come from one shared action table; no gameplay change.
+Internal (HH-0265 C3): the server runs each player action through one handler table (gate, resolve, side effects, broadcast payload); no gameplay change.
+Internal (HH-0265 C4): the client's action lock, request shape, movement lists, tile placement and cast cancel read the shared action table; no gameplay change.
+Internal (HH-0265 C5): the client draws, highlights and reacts to each action through one handler table; no gameplay change.
+Internal (HH-0265 C6): the client runs each requested action (step, swing, dash, pick up, cast) through the handler table; no gameplay change.
+Internal (HH-0265 C7): the client's action count is deduced from the shared table (15 -> 11); the agent bridge reads the table; docs say how to add an action.
+Security fix (HH-0271): shops sell only what a keeper on your map stocks, quantities are capped at 50, and a bad item id can no longer hang the server.
+Security fix (HH-0270): dash swings are always normal hits, melee reach is checked on every swing (large monsters from 2 tiles), unknown or mismatched attack types become a plain swing, and a spell release needs its precast.
+Security fix (HH-0272): trades can no longer overflow, swap an offered item, carry a confirm into the next trade, or drop items on the ground; adding an item after a confirm cancels the trade.
+Security fix (HH-0274): the free city-hall teleport to dglv2 is gone, a teleport needs a fresh approval for your tile, and war units spawn beside the summoner.
+Security fix (HH-0276): crusade duties accept only real duties, only during a crusade and only after login finishes; the 3000 commander points can no longer be re-granted.
+Security fix (HH-0273): client-supplied indexes in hero mantle, build, slate and repair are checked before use; repair-all repairs only the items it quoted; a failed hero-mantle request no longer costs kills.
+Fix (HH-0277): earning a majestic point now says an item upgrade is possible, a full bag says so instead of failing silently, angel requests that fail tell you why and no longer cost points with a full bag, and the server logs any notify it cannot send.
+Fix (HH-0279, HH-0273): spells can be bought only inside a wizard tower, as in 2.20; spell-cast admit and Heldenian flag placement no longer read outside memory on bad input.
+Fix (HH-0279, HH-0275): the bank works only at a warehouse, as in 2.20; a recall scroll cannot be used within 10 seconds of taking damage, on the client and the server.
+Internal (HH-0278): the tester menu is switched by one definition in build_flags.h (d-073); Contribution is no longer tester-only.
+Fix (HH-0275): potions and scrolls can be used at most once every 100 ms (d-076); the client waits 110 ms after each use so honest play is never refused.
+Cleanup (HH-0273, HH-0277): the dead repair-all-delete message is removed (d-075); a dead player's angel request is ignored.
+Internal (HH-0285): the Debug agent bridge can send a crafted game packet (hb_send_packet), for live exploit tests.
+Cleanup (HH-0283): dead protocol ids removed in both directions (d-075): 21 request ids, about 30 notify ids, 16 login reply codes, their structs, handlers and leftover UI paths; no wire value changed.
+Fix (HH-0284): items created by a GM no longer have a count of 0, and saved items with count 0 are repaired on load, so they can be traded.
+Security fix (HH-0281): the server ignores gameplay commands until it has sent the player's init data, so a modified client can no longer act on stale state during login.
+Feature (HH-0280): the city-hall teleport list works again: paid teleports with the 2.20 level, side and gold checks, seeded with the 2.20 and 3.82 entries (d-077). sql_release 0.2.0 (d-078).
+Cleanup (HH-0286): CommonType split into request and event enums; all teleport message ids live in one block; client_messages.h removed. No wire change.
+Client: the restart countdown starts idle (-1), so a fresh login no longer sends a restart request before init data (HH-0281).
+Client: a pending knockback is cleared on death and on new init data, so a stale one is no longer replayed and refused after respawn or teleport (HH-0291).
+Client: the city-hall teleport list no longer shows a fixed 5000-gold header; each entry shows its own cost (HH-0289).
+Server: an arriving player is shown every player in view on the map, even one whose tile was overwritten; a player placed by the fallback lands on a free tile, not stacked on another (HH-0290).
+Server (tester menu): "Add 1m gold" adds as much as the weight limit allows, reports when nothing fits, logs the real amount, and no longer leaks the item on a stack merge (HH-0292).
+Server: the fishing notifies are sent through typed FishingManager senders instead of the generic notify switch; wire bytes unchanged (HH-0287, first family).
+Code: banner blocks, //////-bar file headers and tombstone comments removed from first-party code; kept descriptions are /// <summary> with <tags> (HH-0296, d-080). Comments only.
+Shared: protocol 5 typed request and notify structs and new message ids added beside the protocol 4 ones (HH-0288 package S); nothing existing changed, protocol_version unchanged.
+Code: comments moved to the top of functions as /// <summary> doc comments with topic <tags>; restating and commented-out comments removed; body comments kept only where needed (HH-0297, d-080). Comments only, 450 files.
+Shared: protocol 5 structs for the quest prize (reward kind, item id, contribution change) and the magic and dynamic-object events, beside the protocol 4 ones (HH-0288 S2).
+Protocol 5 (HH-0288 packages V, C1, C2): server and client use typed per-message structs; the server finds NPCs and give targets from their object ids and checks map, range and shop stock; login failures show a reason; the force-login prompt is back; death shows the attacker; quest rewards show the prize and contribution lines. protocol_version is still 4 until package F.
+Protocol 5 complete (HH-0288 package F): protocol_version is 5, so older clients are refused; the protocol 4 messages are removed; the death, login-failure, teleport and recall messages moved to the language file.
+Obtained items go to the first free inventory spot instead of piling at one place (HH-0293).
+Tester menu teleport list: taller rows, whole-row click targets and a hover highlight (HH-0294).
+Every new bag item, bank withdrawals included, takes the first free inventory spot; identical items no longer share one spot (HH-0293).
+The server refuses and logs an inventory position outside the inventory or a slot that does not exist (HH-0299).
+The inventory position range is one shared constant for client and server; positions saved out of range are clamped when a character loads (HH-0302).
+Tester Set level tells a traveller why it stopped at level 19 (HH-0301).
+New stackable items (tester create, manufacture, crafting) start at count 1 instead of 0 (HH-0298).
+Quests, crafting and potion recipes are no longer wiped on the first server tick; majestic points zeroed below max level now update the client; saved stacks with count 0 load as 1 (HH-0303, HH-0304, HH-0298).
+Brewing or crafting a recipe whose result item does not exist is refused with the ingredients kept, and the server logs such recipes at startup (HH-0305).
+Quest remaining count shows right after accepting; tester Set level sends level-up only when the level changes; crafted items keep their durability across a relog (HH-0306, HH-0307, HH-0308).
+Game messages from index 37 on are no longer shifted by stray spaces; the crusade end text shows in full (HH-0311).
+Potion recipes make the Health, Mana and Revitalizing potions they name, and the Magic Necklace (MS) recipes give the next necklace in the chain (HH-0305).
+The Elvine crusade start text addresses Elvine's soldiers, and non-citizens see the 2.20 neutral crusade text again (HH-0314).
+A crusade text replaces an already open text window; the agent bridge reports reopened and map-change-closed windows (HH-0318, HH-0321).
+Items merged into a stack are freed instead of leaking (HH-0322).
+Bars, coals and wares no longer stack, as in the original, so crafted ones keep their own purity and durability (HH-0317); farm fish points sit on fishing water (HH-0313).
+Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-0327).
+- Item prices follow the original game: 190 items take their original price and fish sell at their original values; the 157 items only 3.82 has take their 3.82 price (HH-0315, HH-0326).
+- Fish points that were not on water in Elvine and Aresden are removed (HH-0316).
+- The Magin gem recipes are named Magic (HH-0309).
+- Shields and armour upgraded with the Merien stone keep their extra durability after a relog (HH-0310).
+- The Santa Costumes and the Crafting Vessel are sold only in December; the months are a live server.json setting, shops.seasonal_stock (HH-0325).
+- Server notice messages are held as strings; the old CMsg class is gone (HH-0330).
+- The client CMsg chat and message class is gone; chat and the Text dialog hold their lines as strings (HH-0331).
+- Server game.cpp: 486 lines of commented-out code and two never-defined declarations removed (HH-0357).
+- The server's shared G_cTxt text buffer is gone; the resurrection-hack warning logs its own message (HH-0338).
+- The server's database layer takes and returns modern strings instead of raw char buffers (HH-0340).
+- The client's shared m_msg buffer is gone; login and account results use a typed value (HH-0336).
+- The server's unknown-message warning names the sender and no longer logs raw client bytes; each war tower kill logs its own side (HH-0362).
+- Server: leftover dead code removed (always-false block check, two unread walk and run timers, trailing commented calls) (HH-0361).
+- Client: six functions moved out of CGame to the journal, camera, teleport, network message and inventory files (HH-0348).
+- Client: the unreachable Overlay_Msg and its game mode are deleted (HH-0363).
+- Server: the 13 party handlers moved from CGame to PartyManager, item_instance_of to ItemManager; a dead duplicate NormalizeItemName removed (HH-0352).
+- The login server never reads past a name or password field; a field with no terminator is refused instead of being cut to 10 characters (HH-0364).
+- Character creation refuses an empty or invalid name before touching the database, and says so (HH-0359).
+- Dialog content is clipped to its content area in the framework; long fixed texts wrap instead of spilling or losing letters, and the Text and NPC talk dialogs wrap and scroll by rows (HH-0323, phase 1).
+- Two command hall texts are shorter ("... will be given out.", "Maximum summon points : 12000."), the crusade Help link sits 10 px further left, and NPC talk shows 15 rows (HH-0323).
+- With dialog transparency on, the Text dialog no longer prints colour marker characters (HH-0323).
+- A password changed to one with punctuation such as . or _ works at the next login; the server refuses an empty new password (HH-0371).
+- Server: item/crusade notifications, packet guards, play modes and the spell release check moved out of game.cpp into their own files (HH-0352).
+- The remaining dialogs draw their content inside their content area; item pictures stay inside the bag and long names and messages wrap (HH-0328).
+- The crusade constructor and soldier dialogs drop "Construction location: " or "Teleport position: " when the whole line does not fit; the item creator search takes 13 characters (HH-0328).
+- The constructor dialog no longer overruns its map name buffer on long names (HH-0373, stopgap).
+- Client: 18 functions moved out of game.cpp into the chat, cursor, screenshot, skill, menu character, sprite residency and network message files; one forwarding function dropped (HH-0349).
+- Server: shop contents, day/night and weather, and chat handling moved out of game.cpp into their own files (HH-0352).
+- Client: map names are returned as text instead of written into a caller's buffer (HH-0373).
+- Client: level experience, BGM start, dialog texts, item-on-hand and aura checks moved out of game.cpp (HH-0348); chat_line is in hb::client (HH-0368).
+- Account and character names are 1-10 letters and digits and new passwords 8-10 printable ASCII characters, checked by one shared header on client and server; password boxes no longer filter text (HH-0365).
+- Shared, server actions, controls and SFML engine: unnamed namespaces in 15 files became their subsystem's namespaces (HH-0347, first batch).
+- Client: password boxes no longer copy or cut to the clipboard (HH-0383) and no longer skip a character that does not fit while taking later ones (HH-0382).
+- Client and SFML engine: the draw and measure API takes std::string_view (HH-0334).
+- Server: map data composition, special events, notices, player session, config reload, lottery and angel items and map queries moved out of game.cpp into their own files (HH-0353).
+- Server and shared: unnamed namespaces in 17 files became their subsystem's namespaces (HH-0347, second batch).
+- Items: the Dark Knight Full-Helms use the Full-Helm picture instead of the hauberk's, and item 706 is named Dark Knight Hauberk (M) (HH-0374).
+- Client: dialog text that does not fit ends in "..." and shows whole in a tooltip under the mouse; repair costs, map marker coordinates and the minimap stay inside their areas (HH-0369, HH-0375, HH-0376).
+- Client: click and command handling, config sync, map data handlers and the login session moved out of game.cpp into their own files (HH-0350).
+- Server: login entry, force recall, connection monitor, client motion, config and formula reload, init data and map registration moved out of game.cpp (HH-0354).
+- Client: event list, top message, NPC names and types, map name cache, text buttons and the version line moved out of game.cpp; the config and login forwards on CGame are gone (HH-0351).
+- Server: a failed character delete or enter-game is answered instead of ignored, and four log lines escape the name (HH-0380).
+- Server: unknown-message warnings are capped per client (HH-0367); the dead apocalypse ender (HH-0366) and four uncalled handlers (HH-0370) are gone.
+- Client: magic, crusade, entity update, item and motion handling moved out of game.cpp to their subsystems (HH-0351).
+- Server: dice, event broadcasting, NPC creation and player stats moved out of game.cpp to their subsystems (HH-0355).
+- Client: /tooff <name> hides one player's chat and /toon <name> shows it again, as in 2.20 (HH-0378).
+- Client: list indexes from the server and shortcuts are checked (HH-0389); a config reload outside the game cannot crash (HH-0385); small faults and dead code (HH-0386).
+- Client: map tile, object and item lookups are checked against their arrays, and malformed map data is refused (HH-0391).
+- Client: unnamed namespaces in 38 files became static functions or their subsystem's namespace (HH-0347, third batch).
+- Server: admin, progression, config distribution, player persistence and teleport handlers moved out of game.cpp to their subsystems (HH-0355).
+- Client: a map position of -1 is no longer taken for an unloaded map (HH-0392); short map files and bad step directions are ignored (HH-0393).
+- Client: text fits are decided by the width drawn at the active UI scale, so lines and repair costs are not cut at odd window sizes (HH-0384).
+- Client: a shop reply for another shop is ignored and an empty shop does not stay open (HH-0358); new bag items avoid pictures as shown (HH-0377).
+- Server: direction tables are constexpr and the socket poll is declared once (HH-0355).
+- Client: event list and stat value helpers take string_view (HH-0335).
+- Client: settings, socket events, packet sending, number format and window state moved out of CGame to their subsystems (HH-0356).
+- Client: aligned text starts where it does at 1x, so no left edge is cut at scaled UIs (HH-0396).
+- Server: position and move-location tables are computed at compile time and constant (HH-0355); map data skips cells outside the map (HH-0394).
+- Client, server: one shared constant for the config and palette page size (HH-0395).
+- Server: message queue and server config functions moved out of game.cpp (HH-0356); no-attack areas, war NPC and flag tiles and the map index are range-tested (HH-0397).
+- Client: mode changes and raw packet sending moved out of CGame; the game message switch only dispatches (HH-0356, HH-0346).
+- Client: a refused delete or enter-game request says the server refused it, instead of always blaming the password (HH-0387).
+- Client: a login refusal during a server change is shown and returns to the main menu (HH-0400).
+- Client: on_timer is a short sequence of named functions in their subsystems (HH-0346).
+- Client: Escape on the connecting and waiting overlays in game returns to the main menu (HH-0401).
+- Server: msg_process moved to msg_dispatch and split into client and login message functions (HH-0356).
+- Client: entering the game shows Connecting until the game link is up (HH-0404).
+- Client: C string calls replaced by std::string and bounded packet text; two chat buffers that long text could overflow are gone (HH-0337).
+- Server: client and NPC type index tests no longer let one value past the end, and a party client test works (HH-0398).
+- Server: client_common_handler moved out of game.cpp and split into named functions (HH-0356).
+- Client: the last C string calls replaced; entity and target names are std::string (HH-0337).
+- Client: effect creation, effect lights and weather split into small named functions (HH-0405).
+- Server: send_notify_msg dispatches to four notify families in notify_sender; the tester notice 'Teleport failed' uses an ASCII hyphen (HH-0356).
+- Server: skill, party, member and NPC indexes are tested before use (HH-0414).
+- Server: crusade meteor strikes hit the strike points again; destroyed points are restored for the next crusade (HH-0415).
+- Client: dialog text parameters, name tables and small returns are string_view; three packet texts are read bounded (HH-0413).
+- Client: arrow, hit and footprint effects no longer read past the height table or divide by zero; NPC arrows had read far past it (HH-0417).
+- Client: effect updates and area spells split into small named functions (HH-0405).
+- Client: commander and constructor dialogs split into small named functions (HH-0410).
+- Server: game.cpp's boot, timers and session code moved out and split into named functions (HH-0424).
+- Client: NPC arrows start at the shooter's height, as in 2.20 (HH-0436).
+- Client: the triple energy bolt's sound measures its own distance (HH-0437); the aura renderer shares the bounded height lookup (HH-0438).
+- Server: Heldenian gates use their own NPC slot, and empty gate rows spawn nothing (HH-0426).
+- Server: party ids stay inside the party table, and joining another party no longer deletes it (HH-0427).
+- Server: a dynamic object lookup off the map answers nothing, and an off-map add is refused (HH-0428).
+- Client: soldier, crusade job, command hall and city hall dialogs split into small named functions; crusade map maths shared (HH-0410).
+- Client: party and quest dialogs split into small named functions (HH-0410).
+- Client: effect drawing split into small named functions (HH-0405).
+- Server: startup, console and admin commands split into small named functions (HH-0424).
+- Both: bank slots are 16-bit on the wire (protocol 6); the cap is configurable up to 2000, 120 by default, and the server enforces it before the item leaves the bag (HH-0390).
+- Client: the crusade map dialogs share one base, the city hall dialog its repeated drawing (HH-0410).
+- Server: notification texts stop at their terminator, so memory after a name is no longer sent (HH-0439, first part).
+- Server: the config caches are sent only to a client that has logged in (HH-0440).
+- Client: item and hair colours the palette does not hold are drawn untinted instead of reading past it (HH-0458, first part).
+- Server: Ctrl-C, closing the window and SIGTERM/SIGHUP save and shut down cleanly (HH-0443); console, reload and set-admin leftovers of the long-function split (HH-0424).
+- Both: bows and spells share one range (12 columns, 9 rows up, 8 down), and a bow click beyond it walks nearer (HH-0463).
+- Both: melee reach comes from one shared table; the storm blade reaches 3 tiles on both sides (HH-0491).
+- Server: poison needs a landed, allowed hit (HH-0446).
+- Server: fixed-width names in packets carry zeros after their text (HH-0439, second part).
+- Server: party slots stay consistent on join, leave, dismiss and disconnect, a member cannot join a second party, and a waiting requester is freed when the target can no longer answer (HH-0429).
+- Client: the panel kit uses the new HD art (buttons, gauges, sliders, skill arrows), drawn nearest at every scale (HH-0497).
+- Server: login, takeover and session text is bounded, and the last raw string copies in the held files are gone (HH-0439).
+- Server: item, bank and fishing fixes: poison prefix and manufacture rules, every bank refusal answered, dropped rows logged, mining limited to 2 tiles and fishing to the visible screen (HH-0445, HH-0450, HH-0494, HH-0495).
+- Server: account lookups tell a missing row from a database failure, and the login attempt limiter exists (nothing calls it yet) (HH-0372).
+- Server: the Linux shutdown guard keeps an ignored SIGHUP ignored (HH-0443).
+- Client: item colours are unsigned everywhere and a missing colour id no longer creates one; the last palette sites converted (HH-0458).
+- Client and server: a party holds 8 members, leader included, as 2.20 (HH-0489).
+- Client: the party name list is emptied on create, disband, clear and leaving (HH-0504).
+- Client: NPC query dialog functions split (HH-0410), bow walk-in follow-up (HH-0463), a bank list mismatch is logged (HH-0495), and the login refusal reasons 9 to 11 exist (HH-0372).
+- Server: a teleport to a map that is not loaded is refused and answered with nothing changed, and revival ends Pretend Corpse (HH-0502, HH-0507).
+- Server: a takeover saves the old session first and refuses the new login when that save fails (HH-0503).
+- Server: character settings that overflow or crash are refused at boot, level-ups stop at max_stat_value and every refusal corrects the client (HH-0454).
+- Build: TEST and PROD refuse while TESTER_ONLY is active (HH-0476).
+- Server: the config, init data and skill senders no longer use a client after deleting it (HH-0444).
+- Server: second login attempt layer, not called yet (HH-0372).
+- Server: a quest offer can be accepted once, on the map it was made on (HH-0448).
+- Server: construction kits, flags and seeds only within the screen and with a pace (HH-0449).
+- Server: a dye that is not used on an item is kept (HH-0510), and items are kept in more uses that do nothing (HH-0511, d-106).
+- Server: item and bank leftovers (HH-0495).
+- Client: panel kit and action bar art is drawn nearest at every scale, UI anti-aliasing blends the seams of enlarged art; project files list kit_art and the headers color_palette, attack_reach and cast_range (HH-0500).
+- Client: the NPC action dialog no longer reads an emptied slot (HH-0496).
+- Client: an item's maximum durability is worked out as the server does (HH-0460).
+- Client: an item the client does not know is listed as "Item <id>" with a blank picture instead of another item's picture (HH-0461).
+- Login: limits on failed logins and account creation per address, a taken account name has its own allowance (10, then one per 30 s), repeated failures no longer ban an address for good, and log lines of failed logins are capped. Refused deletes and enter-game requests tell the player why (HH-0372, HH-0399, HH-0474).
+- Server: party name copies are bounded and read no bytes past the name (HH-0439).
+- Combat: an attack in war mode at something that can be hit, or that lands damage, ends the attacker's invisibility (HH-0526).
+- Server: an admin-invisible player's position is no longer in map data, and swings, spells, gives and exchanges cannot find them by id (HH-0523).
+- Server: spell code no longer uses a client after deleting it (HH-0444).
+- City Hall: hero combatant capes (427, 428) at 500 enemy kills, and hero cape upgrades no longer point at items that do not exist (HH-0512).
+- Items: Blonde Ore is mined, Blonde Bar only manufactured (HH-0531). A Merien stone raises a bar's or coal's purity to 100%, kept on the item itself (HH-0532). Six item id constants named the wrong item (HH-0539).
+- Server: item lookup by name no longer cuts names at 20 characters (HH-0527).
+- Server: two mining comments name Blonde Ore (HH-0531).
+- Server: a character that is in the game cannot be deleted (HH-0453), and a save writes only the row of the account that loaded it, never creating or taking over another one (HH-0501).
+- Client: button text is vertically centred and UI text has its former weight again; small button labels are Tahoma regular 11, smoothed, at the font's own spacing (d-116); button panel and action bar art updated (HH-0521).
+- Resurrection: an offer ends after 60 seconds, on death and on restart, a late Yes is told so and no longer disconnects, and the dialog closes with it (HH-0451).
+- Server: a save that fails is kept in memory, retried and written to a block file; the account stays blocked until its characters are saved or an operator accepts (HH-0505, first part). New console command `unsaved`.
+- Server: `/event <name> <parameters>` starts and ends world events and replaces the crusade commands; Heldenian can be started and ended, its flags, towers and summons are cleared, owed crusade and Heldenian rewards are paid, and a full crop map can be planted again (HH-0441, HH-0490, HH-0542 to HH-0546, HH-0549, HH-0551, HH-0552).
+- Items: Berserk wands give +25% damage on all spells, the Dark Mage Magic Staff and Wand lose their +1 melee, the wand saves 30% mana (HH-0540); angelic pendants can be upgraded (HH-0530); fishing and item amount faults fixed (HH-0529, HH-0534, HH-0517).
+- Server: teleports are approved once and refused without losing a ticket, quest or trade (HH-0403, HH-0492, HH-0506); hardening of the console, password hashes and null clients (HH-0416, HH-0498, HH-0499).
+- Client: front-end screens scale to the window's height and are centred, so nothing is cropped on ultra-wide windows (HH-0553, d-125); regular buttons and tabs are 74x20, large ones 207x28 (HH-0522).
+- Client: item amounts, sales, trades and bank moves act on the item shown, and a slot never stays locked (HH-0513, HH-0517, HH-0518); angelic pendants can be upgraded from the upgrade window (HH-0530); a refused teleport no longer hangs the screen (HH-0506); Commander and City Hall text faults (HH-0462).
+- Combat logout: a fighting or affected character that disconnects stays as a body (10 s, immobile; immune only when the line was lost or the server stops), any hit cancels a voluntary logout, and a login waits until the body left (HH-0465, d-119).
+- Server: at a stop every character is blocked and written before the first save, so a killed stop leaves a saved character or a block, never a lost one (HH-0505, second part).
+- Client: logging out clears the previous character's world, and no world is drawn until the new one is complete (HH-0561); music and holiday snow follow the new location (HH-0562, HH-0563); refused sell, repair, exchange and quote requests free their slot and say why (HH-0535); front-end pictures fade into the black sides on ultra-wide windows (HH-0560, d-125).
+- Items: seven duplicate items (7, 102, 711, 713, 714, 729, 731) become their twin when a character loads (HH-0533, d-122); rows whose item no longer exists are kept instead of deleted (HH-0538); five items lose a gender value nothing can meet (HH-0555).
+- Client and server: the item cache hash includes the armour class, so a login no longer downloads every item again (HH-0558).
+- Client: the Slates dialog draws the recreated stone tablet art at its own size (HH-0570).
+- Client: a mouse button held through a login or a teleport does not walk the character until it is released, dialogs and items can be dragged on a refused teleport tile, and the leftover billing text is gone from Select Character (HH-0569).
+- Server: the crusade-ended notice at login goes only to a player of an earlier crusade, as in 2.20 (HH-0569).
+- Server: an overloaded player may sell when the sale makes them lighter and may give items in a trade, but receives nothing in it (HH-0564, d-127); an emptied offer cancels the trade.
+- Server: a sale's quote and confirm share one price and one set of refusals, and a sale whose gold has no place is refused instead of dropping it (HH-0568).
+- Items: the four magic gems of 3.82 (Magic Diamond, Ruby, Emerald, Sapphire), crafted by recipes 22-25; each gem's tooltip and the crafting window state its effect with the real numbers, and a gem starts at full durability (HH-0567, d-129).
+- Crafting refuses an upgraded ingredient before anything is used up, as 3.82.
+- Heldenian: contribution from 3.82's sources (a summon's kill, the war scroll, the winning flag), only in a running war; the Summon spell is refused on Heldenian maps and a flag costs 10 EK, as 3.82; a flag that cannot be placed is refused and kept (HH-0509).
+- Server: a flag or mineral refused for lack of an object slot no longer leaves its tile blocked (HH-0582).
+- Server: a body waiting out its forced logout takes no interaction from others at all: spells, party, crusade and GM commands included; poison and hits already decided are unchanged (HH-0465, d-119).
+- Server: a summon that makes no creature releases its naming value, so a map no longer runs out of them (HH-0577).
+- Combat: physical absorption stays capped at 80 per body part, armour and shield together absorb at most 90, and a hit that lands does at least 1; the tooltips state the numbers (HH-0581, d-133).
+- Combat: Heldenian gates and townspeople (action limits 6 and 8) no longer attack, and gates do not move, as 3.82 (HH-0581).
+- Monsters: the Fire Wyvern's melee damage row was negative; now 20 to 360, as 3.82 (HH-0583).
+- Monsters: a townsperson called for help by a fleeing creature walks on instead of standing still (HH-0589).
+- Server: at a stop, characters are saved in groups in one transaction, with the single save as the fallback, and the removals of saved players are written as it goes (HH-0505, layer C1).
+- Characters: a majestic stat change lowers HP, MP and SP to the new maximum and no longer fills them, as 3.82, and is refused while dead (HH-0447).
+- Characters: creation refuses looks the client cannot offer, and an invalid stored look is corrected when a character is loaded or listed (HH-0452).
+- Items: the Hair Color Potion steps through the 16 hair colours again, as 2.20 and 3.82 (HH-0459).
+- Client: an item dropped, sold, given, broken or taken off by the server leaves no worn position naming it, so equipping another no longer crashes, and a lost angelic pendant's bonus goes with it (HH-0599).
+- Combat: a weapon swap asked for during a swing waits for the swing's end and then happens at once, and the next attack uses the new weapon's type and speed (HH-0597, d-134).
+- Items: an item or scroll whose use would do nothing stays in the bag, and the player is told; a fizzled scroll is still used up (HH-0511, d-131).
+- Items: the +N an item is made with belongs to the item itself, in place of a separate item for each +N; it counts toward the stone chance, the risk and the limit of 7, and adds no magic damage. Flameberge +3 needs level 80, and the second Golden Axe (292) is now the Golden Axe (74) (HH-0550, d-117, d-132).
+- Commands: createitem and giveitem take an optional +N (HH-0550).
+- Server: a stored item with a +N above its limit is kept and the log names the reason (HH-0550).
+- Network: protocol version 7; client and server must both be rebuilt (HH-0511, HH-0550).
+- Login: the world opens only when every page of every config set has arrived; a set without rows is one empty page (HH-0566).
+- Client: config sets are cleared at each login, and a cached set loads only if it is complete and has the hash the server was told (HH-0566).
+- Client: the login wait ends only after 10 s without any byte from the server; large or slow messages, and stalls of the client, no longer cut the player (HH-0566).
+- Server: balance, palette and attribute-type hashes match the client's cache, so they are no longer sent at every login; a first config request in the server's first 30 s is answered; a failed balance send disconnects (HH-0566).
+- Server: spending or moving stat points and reloading the server configuration now all recompute the same things: item effects, the requirements of worn items, HP, MP and SP limits, and swing speed. Taking off a two-handed weapon resets the swing speed (HH-0592).
+- Server: an item or quest without a skill (the Hoe) no longer reads outside the skill list. A dash with no recorded skill is not refused. Stored skill levels and the chosen down skill are limited to valid values when a character loads (HH-0595).
+- Server: a player whose connection goes silent can be hit and killed like any other until the connection timeout; the 7 s immunity and its setting `timing.lag_protection_ms` are removed (HH-0468).
+- Server: every random roll is even on Windows and Linux and cannot be foretold from earlier rolls, so upgrade, drop, attribute and hit location chances are the stated ones; a random-waypoint NPC with one waypoint stays on it (HH-0588).
+- Server: a character save writes only the bag, bank, position, equip, magic and skill rows that changed, instead of deleting and inserting all of them (HH-0554).
+- Server: the rows a session remembers are trusted only while nothing else has written to `player.db`. The last save of a session always compares with the database and logs a warning if it had to repair something; statements on the player connection are kept prepared (HH-0554).
+- **HH-0609:** the font licences are in `licensing/` in the client folder instead of `fonts/`.
+- **HH-0609:** tools/hba/hba_pack.py packs the asset trial into seven .hba archives and verifies them.
+- **HH-0615:** client fonts, music, animations.json and item_sprite_metadata.json load from `data/general/`; unused Liberation Serif italics and carol0-2 are gone.
+- **HH-0609:** tools/hba/hba_pack.py stores each picture with a <name>.frames.json beside it as a spritesheet entry with its frame table; .frames.json and manifest.json files stay out of the archives, and `manifest` writes each pack's hash table of its files.
+- **HH-0609:** asset tools moved to .claude/tools/hba; every picture has frames, sheets are compact with a 2 px gap (sheet_repack.py), and the frame size a picture is drawn at goes into the archive as its logical size.
+- **HH-0616:** hba-lib is vendored as an external prebuilt in sources/dependencies/external/hba (headers, Windows v145 and Linux libraries, hba.props, refresh.md) and linked into the client on both platforms; Client, SFMLEngine, CControls and AutoUpdater moved to the VS 2026 toolset (v145).
+- **HH-0609:** the asset tree is tracked as staged/client/data, the source of truth for client assets (six packs, pictures with their .frames.json, configs in general/config, pack manifests); stored byte for byte (.gitattributes -text). The legacy staged folders go once the client loads everything from it.
+- **HH-0609:** the client reads its assets from .hba archives (asset_library): fonts, music, animations.json and item_sprite_metadata.json come from data/general.hba, and a missing archive or asset stops the client naming it. The build packs staged/client/data into build/hba/client (build_archives.py, only changed packs) and deploy ships the six archives as data/*.hba instead of the tree; the packer moved to sources/build_tools/hba.
+- **HH-0609:** sound effects load from data/general.hba through the display-id table general/config/sounds.json (205 sounds by kind and the same numbers as before, named files under general/sounds); the old numbered staged/client/sounds folder is gone.
+- **HH-0609:** `hba_pack.py manifest` writes each pack manifest beside and moves it into place, removing the temporary on failure; the truncating open had failed on Windows with Errno 22 for general/manifest.json.
+- **HH-0601:** client text comes from general/localization/client.jsonl by dotted keys (hb::client::localization: text, named {placeholders}, .one/.other counts, a missing key shows the key); the login screen and the connecting, waiting, connection-lost, version-mismatch and login-result overlays use it, with the broken English fixed. The server sends its own text and the recipes as two new login cache sets (Localization 9, Recipes 8; 10 sets, protocol 7 -> 8) from the new world table localization (52 NPC talk, quest offer and reward lines, seed regenerated); NPC talk, quest lines and the manufacture list read them (server_text), and bitemcfg.txt, gen_client_recipes.py and the server-owned contents files are gone.
+- **HH-0609:** every picture the client draws comes from the .hba archives: entities, players, pets, worn models and the item atlas, effects by name (effect_sprites, no numbered slots), map tiles, objects, rooms, dynamic objects and minimaps (world_art; map files translated as read), dialog frames, the panel, HUD and map kits, cursors with their hotspots, and the front-end screens composed at runtime from screens.json. Sheets share one texture per archive entry (sprite_builder, sfml_sheet_cache); listed objects get drawn shadows (object_shadows, 124); the energy sphere is back as an entity; the inventory hovers and the fish, mineral and flag pictures were added to the tree. Live check: the client runs with no loose sprites folder.
+- **HH-0609:** the loose-file sprite loading is gone: sprite_folder, sprite_loader, gen_sprite_index.py, the file-path factory entry points and the sprite-root path; staged/client/sprites is removed (only a picture with an uncommitted local edit remains). Every picture loads through the archive sheet path.
+- **HH-0619:** front-end screens (splash, loading, menus, login, character screens, quit) run at 60 fps at most whatever the Refresh Rate setting; a lower setting, VSync or the background limit still apply, and the world keeps the user's setting (Window::set_fps_ceiling, set on every screen change). Measured: 60 fps on the main menu and character select, 174 in game.
+- **HH-0618:** the UI kit is batch drawn: one draw path in the renderer counts draws and texture switches, an order-keeping UI quad batch takes texture-region draws and flushes on any state, clip, view or target change and when a texture is destroyed or refiltered, and kit bakes share 2048 px pages (96 MB cap, 2 s idle eviction). The performance overlay shows draws and switches per category, Other and Total, and no longer counts itself. Measured (Debug, 2560x1080, three dialogs): 990 draws to 302, dialogs about 25-30 ms to 17.6 ms, pixel-identical; HUD-only Other draws 263 to 2.
+- **Main menu labels:** drawn live at the plate's scale (no prebaked labels), plates scaled 1.3 around the group's centre, a fake-bold small-caps face with its spacing kept, and an inner bevel (light on the lower-right inner edge, dark on the upper-left) so the letters read as etched into the plate.
+- **HH-0620:** the loading screen runs world tables, object shadow masks, `entities.json` and sound decoding on a worker thread (`loading_worker`, a fixed step table with a worker half and a main-thread half of about 6 ms a frame); shadow textures and the pixel fonts install across frames, the progress bar counts partial steps, errors end in one failed state, and a quit mid-load stops the worker before teardown. Fixed: the last loading stage ran twice, decoding every sound twice and leaking the first set. Measured (Debug, 3 runs): total load 4.1-4.2 s to 2.9-3.1 s, worst frame 1.8-1.9 s to 255-295 ms. Left: the pixel fonts still rasterise on the main thread (50-290 ms a frame).
+- **HH-0622:** testing builds get a Debug button at the bottom right of the System Menu, styled like Log Out, that opens or raises the debug menu (until now only Ctrl+Shift+D); it hides while Apply/Revert occupy that corner. Other builds add nothing.
+- **HH-0618 (G5 steps 1-3):** text glyphs, rect fills, outlines, gradients, rounded rects, pixels and lines go through the order-keeping UI batch (a piece joins an earlier run with the same texture only when it overlaps nothing in between); the Debug patching grid fills one rect per tile instead of 32 lines and counts under Background; the performance overlay gains "txt ms" and "txt dr" columns per stage, Other and Total. Measured (Debug, 2560x1080): three dialogs 302 to 77 draws, 16.4 to about 12 ms, pixel-identical; patching grid 20,508 draws and about 352 ms a frame to 4 draws and 2.7-4.5 ms; with three dialogs, text is about 6 of the Dialogs row's 12 ms.
+- **HH-0621:** the six small TTF faces (Black Chancery, AvQest, Deathblow, Woundcut, Scratchmark, Wine Tahoma Bold) rasterise through FreeType 2.13.2 at native size, antialiased (d-143), replacing the 21x render point-sampled to 1:1; a Font Hinting checkbox (System Menu > Graphics > Quality, on by default, live, saved as display.fontHinting) turns hinting off. Advances come from the unhinted outline, so the toggle never moves text; five glyphs change width by 1 px. Measured load per face (Debug): 43-283 ms to 2-3 ms (106 ms for the first, which carries a one-time cost). FreeType headers vendored under sources/dependencies/freetype/.
+- **HH-0624:** the panel kit's three flourishes come from the user's higher-resolution art, scaled to their old on-screen sizes (wave 32 px in the System Menu, debug menu and account screen).
+- **HH-0618 (G5 step 4):** lightning drawn the Helbreath-SDL way: a jagged channel by midpoint displacement (32 segments) as additive quads, a wide blue glow and a narrow white core with half-strength side strands, through a new IRenderer::draw_texture_quad in the UI batch; each strike keeps its shape (seeded from its world tile, the Abaddon corpse from its object id). Testing builds gain an effect_test bridge command to spawn any effect between two tiles.
+- **HH-0618 (G5 step 5):** world sprites (objects, effects, lights, weather, items) queue into the order-keeping batch instead of each drawing alone; runs remember the smoothing they were queued with, and a freed sprite sheet flushes its queued quads first. Shadows, shader-tinted draws and surface draws still draw on their own. Measured (Debug, 2560x1080, Elvine): effects 186 to 21 draws (5.2 to 2.8 ms), rain 112 to 1 (1.3 to 0.35 ms), town objects 51 to 27; town pixel-identical except animated content. Testing builds gain a weather_test bridge command.
+- **HH-0618 (G5 step 6):** the 124 object shadows are packed onto shared atlas pages by the loading worker (page textures made on the main thread), and skewed sprite shadows queue into the batch in their own slot, so shadows batch without changing order against trees and objects. Measured (Debug, 2560x1080, Elvine): town Objects 25 to 12 draws, about 0.8 to 0.63 ms, pixel-identical except moving content; shadow texture creation at load 14 to 5 ms.
+- **HH-0618:** the performance overlay's per-stage profiling works in Release builds: the bar shows "FRAME --" beside FPS, and hovering it starts profiling (applied at the next frame) and opens the same panel as Debug; closing it, or hiding the bar, stops profiling, so a closed panel costs nothing. Debug still profiles every frame.
+- **Client:** Release builds connect to the local server (127.0.0.1) like Debug builds; DEF_TEST_SERVER in global_def.h, now commented out, points them at the public test server again.
+- **HH-0627:** lightning takes Helbreath-SDL's shape: a midpoint-displaced channel with per-spell detail (lightning: 6 splits, wander 40, roughness 0.68, 3 forks; lightning bolt: 5 splits, wander 22, roughness 0.62, 2 forks) and SDL-style forks, seeded per strike. A fake bloom (two soft additive violet passes, 64 and 30 px) follows the main channel and, at lower strength, the forks. The old braided side strands are gone; the corpse storm's filler strands get no bloom. Every caller names its bolt kind.
+- **HH-0628:** with VSync on, the client no longer keeps a CPU core busy. After each present it sleeps until 3 ms before the refresh and lets glFinish wait out the rest, instead of letting the NVIDIA GL driver spin in the kernel for the whole wait. Measured (Release, 60 Hz, VSync on): world 98% to 22% of one core, main menu 18% to about 11%; the overlay's Flip stage now holds the wait. The monitor rate is re-read about once a second, so a window moved to another monitor paces at its rate. Linux links OpenGL for glFinish.
+
+Moved the offline game-art tools off the old loose sprites folder. Map rendering and previews now use staged asset atlases while preserving existing structure shadows.
+
+Moved Crusade, Help and loading-screen text into the client localization catalog. Server news opens without a loose text file, and the client deploy no longer copies the legacy contents and sprite folders.
+
+NPC dialogue now uses keys selected by the server and resolved from the client's login cache.
+
+Windows and Linux builds now check the localization catalogs and statically recognizable key references.
+
+The Help index now uses the client localization catalog for every topic label.
+
+Bank instructions and shared dialog titles now use the client localization catalog. Builds also catch new direct text literals at the registered player-facing output sites.
+
+Server notices now send cached localization keys with named text and numeric values. Notices wait for the client catalog to finish loading, and counted messages use the appropriate plural form.
+
+Moved fixed text across game dialogs, tooltips and client notices into the localization catalog while preserving the existing wording and layout.
+
+Localized character selection and creation help, shared button captions, and chat history and notification formatting.
+
+Localized formatted client text with named values and singular and plural cooldown messages. Magic study and skill training now use server-selected localization keys.
+
+Localized item transaction notices using cached templates and structured item references so names retain affixes and upgrades. City Hall menus and confirmations now use the client localization catalog.
+
+The test client launcher now supports an explicit scratch working directory and backs up settings from that directory.
+
+Map titles now come from the server localization cache, including arrival notices and tester destinations. Localized the account creation screen, password and delete confirmations, and connection wait text.
+
+Localized Scan results while preserving the existing chat and history behavior. System Menu labels, display options, and the revert countdown now use the client catalog.
+
+Localized Magic and Skill names and notices, and made live config reloads publish a validated localization catalog before the dependent names. Localized Debug and Tester menus, status overlays, and performance labels.
+
+Localized Commander controls, HUD tooltips, stat dialogs, movement health feedback and logout notices.
+
+Localized character stats, chat history, repair dialog, and Guide Map landmarks and coordinates. Moved additional exchange, fishing, NPC talk, and resurrection captions to the client catalog.
+
+Localized NPC names from the shared catalog in nameplates, services, and NPC notices. NPC reload and offline editors now preserve stable name keys.
+
+Localized spellbook, vendor, manufacture, Command Hall, Slate, and Crusade Job captions. Command Hall's soldier names now resolve through the NPC catalog.
+- **HH-0630:** hero set effects show again: a full warrior hero set (helm, armor, hauberk, leggings) flames on a critical hit, and a mage hero set (cap, robe, hauberk, leggings) shows the casting effect. The client matches the sets by item id, as the 3.82 server does; the old check needed a shared set id that every hero item lacks, and the two sets share the hauberk and leggings.
+
+Localized all item names through the server catalog while preserving item IDs, upgrades, and tester search. Localized NPC action prompts, nameplates, Commander tooltips, and party and whisper notices.
+- **HH-0631:** the Meteor Strike spell draws its art from spells/meteor_strike, the falling meteor and its trail smoke, ground fire and explosion, through spell sprite ids and three client-only effect types (245-247). The Crusade meteor strike keeps crusade/meteor_strike. The two sheets hold the same pictures today, so nothing looks different, but each can now be edited on its own (2.20 drew both from the CruEffect1 file).
+- **HH-0632:** the renderer has a subtractive blend (DrawParams::subtract: ground minus sprite, as the original PutRevTransSprite). Every effect the original drew that way uses it, so they draw dark again instead of white or grey: the meteor trail smoke (spell and Crusade), the Crusade casting smoke and structure-explosion smoke, the blizzard piece shadows, the worm-bite dust and the armor-break shadow.
+- **HH-0632:** building chimney smoke at night has its own effect (CHIMNEY_SMOKE) drawn subtractively from shared/smoke; the Crusade's burning structures keep the crusade/meteor_strike smoke.
+- **HH-0631:** the spell and Crusade meteor strikes share one path again: both draw spells/meteor_strike (flame, rock, ground fire, explosion), and every smoke (both trails, the Crusade casting smoke, building chimneys) draws shared/smoke subtractively, so an edit to either sheet shows in both. Only the Crusade structure explosion stays on crusade/meteor_strike. The separate spell sprite ids and effect types (245-248) are removed.
+- **HH-0633:** effects and creatures draw with the original's blend modes: fire wall and fire field, poison cloud, ice storm, spike field, Abaddon (body, spirits, petals, flames, death), Wyvern deaths, the Energy Sphere, ice golem mist, crop glow, auras and the Infernia flames are additive again instead of half transparent, so they glow like the original. The original's RGB-offset tints now use its 5-bit scale, which restores the corpse fade-out, the fading effects and light flicker; the Dark Knight glare range matches the original.
+
+Localized item affix names, tooltip effects, and Tester previews. Initial forced-recall warnings now use server localization.
+
+Localized Item Creator controls and gem, mana-save, purity, and completion tooltip text.
+
+Stored only unique names for item, NPC, magic, and skill localization references. The server and offline tools reconstruct the canonical catalog keys when they read them.
+
+Localized client captions for config reload, Apocalypse, Heldenian, empty shops, and developer teleport diagnostics.
+
+Localized locked-map warnings and operator broadcast chat using the server catalog. Localized the exchange submit button and the logout cancellation message.
+
+Localized special ability activation and expiry notices, slate item feedback, the login News shortcut, and both developer test screens.
+
+Localized Party invitations, configuration update banners, and the Commander cavalry tooltip. Refreshed Animation inspector names after catalog updates.
+
+Moved ability equip and readiness messages and shutdown countdowns to the server localization catalog. Preserved ability state, timed milestones, and operator-authored shutdown text.
+
+Localized startup errors and client stat changes, and preserved window cleanup when initialization fails.
+Localized the authoritative level-up notice and preserved the order of stat updates and experience feedback.
+Localized Party, City Hall, and quest captions and restored the named recipient in item stack prompts.
+Localized the Item Upgrade controls, instructions, and material count captions.
+Updated protocol 18 with keyed combat rewards and Crusade sphere messages, and published affix cache updates atomically.
+Localized upgrade outcomes, quest details, and nameplates, kept recipe results tied to item IDs, and removed unused legacy English declarations.
+Localized the remaining tooltips, Heldenian HUD, stat and war notices, and restored cached NPC names in warehouse receipts.
+Closed HH-0601 after completing the conversion review and verifying the final developer deployment.
+Closed the final localization audit gaps in combat, Crusade reports, menus, UI art and startup errors, and fixed UTF-8 handling for player text. Added English language selection and protocol 19 negotiation for the server localization cache, with live checks for cache recovery and replay.
+Closed the reopened localization ticket after the protocol 19 developer deployment passed world entry and the revised localization paths passed live checks.

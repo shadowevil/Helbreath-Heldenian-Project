@@ -1,0 +1,23 @@
+{
+  "id": "HH-0151",
+  "summary": "Dialog text: higher contrast and one unified set of text styles",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-26T16:27:02Z",
+  "updated": "2026-11-26T17:13:01Z",
+  "links": {
+    "commits": [
+      "40b55f3d"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Dialog body text is low contrast (System Menu General tab: dark brown labels and values on the stone inset, no shadow - user screenshot 2026-11-26) and text styles differ between dialogs. The user wants higher contrast and one consistent set of text styles across all dialogs.\n\n**Done when:** a small set of named dialog text styles (e.g. heading, label, value, emphasis, disabled, link/selected) with colours and shadow rules (d-034: black +1 px drop shadow) is defined once, every dialog uses them instead of ad-hoc colours, the user approves a preview, and screenshots show the result.\n\nSource: user, 2026-11-26 (\"Can we also increase the contrast of the dialog text? We need to unify all of the text throughout the dialogs so they are consistent.\").\n\n**Approved, 2026-11-26:** \"Proposed is approved\"; inset \"No keep as is\" (d-046). Roles: label (244,232,200), value/body (255,255,255), selected (250,250,0), disabled (170,156,128), warning (255,120,100), positive (140,230,140), all with the black +1 px drop shadow; headings/titles stay red with their shadow.\n\n**Review, 2026-11-26:** second review PASS (Sonnet, read-only), with two low notes fixed: hovered unusable skills draw disabled, and the item creator dropdown has three states (chosen selected, hover value, idle label). Debug build verified. Committed 40b55f3d. Live screenshots still to take.\n\n**Live check, 2026-11-26:** character and skills dialogs seen in game with the new styles (build/screenshots/hh0151_live_dialogs.jpg); status buttons right-aligned (HH-0152).\n"
+}

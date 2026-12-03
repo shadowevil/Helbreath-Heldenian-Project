@@ -1,0 +1,75 @@
+{
+  "id": "HH-0448",
+  "summary": "A quest offer can be accepted at any later time",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:23:45Z",
+  "updated": "2026-12-01T02:42:55Z",
+  "links": {
+    "commits": [
+      "8b136329"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A12. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Review, 2026-11-30: PASS with one fix.** The view test would refuse an honest player who walks off with the window open. PM decision under d-100 (no limit may reach honest play): accept anywhere on the map where the offer was made, taken once, limits re-run, a refusal answered.\n\n**Review, 2026-11-30: PASS.** Waits for the Linux server build.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T18:37:52Z",
+      "body": "HH-0448 (server editor, uncommitted; guard 728b0e40; quest_manager.cpp and .h only). 2.20 compared (2.20-Game-Server-Source Game.cpp QuestAcceptedHandler 41975): it takes m_iAskedQuest with no test, so 2.20 has the same fault; the fix goes beyond 2.20 on purpose (A12). Changes: the accept takes the offer and clears it whatever the outcome, so a second accept finds none; any talk to a talking NPC clears the previous offer before it makes its own; clear_quest_status (completion, cancel, the crusade teleport quest) clears it; the accept now also refuses when a quest is already active (an offer only exists while none is), when no living city hall officer (the only giver of quests, talk code 4) is on the player's map within view, and when the quest no longer passes the search limits: one shared is_offerable(client, quest, giver) now holds the search's filter (giver, side, level range, contribution, skill, crusade state, contribution limit), used by search_for_quest and by the accept (a pure move of the inline goto filter, same conditions, same order). Not done: clearing on a map change (map and teleport code are held); the officer-in-view test makes an offer from another map useless unless an officer is in view and the limits still hold there, which is the same as offering again. Effect: a crusade quest 41/42 teleport needs the officer in view each time; accepting a turned-in quest again without the officer no longer works. The NPC is found by scanning the NPC list per accept (rare message).\nHH-0451 (server editor): files held, so staged: .claude/scratch/editor/hh0451/hh0451.patch (against HEAD; full edited copies in hh0451/new/). 2.20 has no such offer (plan, grep), 3.82 has it with the same flag, so judged against 3.82. Change: a new client field m_resurrect_offer_time (client.h/.cpp) set when the offer is made (magic_manager.cpp:2720); request_restart_handler clears the flag on any restart; request_resurrect_player clears it on any accepted answer path and refuses (silently, no disconnect: only an answer with no offer at all keeps the old hack disconnect) when the player is not dead or the offer is older than 60000 ms (resurrect_offer_ms in player_session.cpp). Logout destroys the client, and a dead player cannot change map, so those two need nothing. Built: HEAD plus the four patched files plus my other changes, Windows Debug and Release of a snapshot succeeded. The held editors apply it."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T18:53:20Z",
+      "body": "HH-0448 fix (server editor, uncommitted; guard ea09e3fe: quest_manager.cpp/.h, client.h/.cpp, gen_build_id.py): d-100 wins over the plan's view test. The accept no longer needs the officer in view: it holds at any distance, on the map where the offer was made. The offer remembers that map (new CClient field m_asked_quest_map_index, one line in client.h and one in client.cpp; a5709 holds client.h for HH-0449, so those two lines go in with their set or by blob); a changed map finds no offer. Kept: the offer is taken once, the active-quest refusal, the search limits (is_offerable). Added: the talk's two tests, town matches the map and no player kills, now one helper offer_block (-2/-3, the talk's own answers) used by the talk and the accept. A pending offer that is refused answers with a NoticeMsg line (\"That quest is no longer on offer; ask the officer again.\"), nothing new on the wire. officer_in_view is deleted. Plan note added to A12 in hh-0432-authority/medium-a.md.\nHH-0476: the long format line in main is wrapped; the template comment and environments.md now say what the #error sees: what reaches version.cpp (a /D or -D, CMake flags, the CL environment variable, build_flags.h), not a define another file makes (the scan covers those files). The live tree has exactly one place (the header), measured.\nBuilds: Windows Debug and Release of a snapshot (HEAD plus my files; client.h/.cpp as HEAD plus my two lines) succeeded, 0 errors. HH-0451 stays staged (hh0451/hh0451.patch)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:54Z",
+          "done": "2026-12-01T02:42:54Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:54Z",
+          "done": "2026-12-01T02:42:55Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:55Z",
+          "done": "2026-12-01T02:42:55Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

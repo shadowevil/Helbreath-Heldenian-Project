@@ -17,86 +17,89 @@ inline constexpr char mantle_draw_order_running[]   = { 0, 1, 1, 1, 1, 1, 1, 1, 
 
 namespace RenderHelpers
 {
-	// draw a single equipment layer (undies, armor, pants, boots, arm, helm, mantle)
-	// with optional color tint. Does nothing if spriteIndex == -1.
-	// sprites: the SpriteCollection to draw from (m_sprite for cosmetics, m_equip_sprites for equipment)
-	// frame: usually (dir-1)*equipFrameMul + animFrame
+	/// <summary>Draws a single equipment layer (undies, armor, pants, boots, arm, helm, mantle) with an optional color tint; does nothing if spriteIndex == -1.</summary>
+	/// <tags>equipment, layer, paperdoll</tags>
+	/// <param name="sprites">The collection to draw from: m_sprite for cosmetics, m_equip_sprites for equipment.</param>
+	/// <param name="frame">Usually (dir-1)*equipFrameMul + animFrame.</param>
 	void draw_equip_layer(CGame& game, hb::shared::sprite::SpriteCollection& sprites, int spriteIndex, int sX, int sY, int frame,
-	                    bool inv, int colorIndex);
+	                    bool inv, int colorIndex, bool average_when_invisible = false);
 
-	// draw weapon sprite with color tint + dk_glare overlay.
-	// sprites: the SpriteCollection containing the weapon sprite (m_equip_sprites)
-	// weaponFrame: (dir-1)*equipFrameMul + animFrame (direction now in frame, not index)
+	/// <summary>Draws the weapon sprite with color tint and the dk_glare overlay.</summary>
+	/// <tags>weapon, glare, equipment</tags>
+	/// <param name="sprites">The collection holding the weapon sprite (m_equip_sprites).</param>
+	/// <param name="weaponFrame">(dir-1)*equipFrameMul + animFrame; the direction is in the frame, not the index.</param>
 	void draw_weapon(CGame& game, hb::shared::sprite::SpriteCollection& sprites,
 	                const EquipmentIndices& eq, int sX, int sY,
 	                int weaponFrame, bool inv);
 
-	// draw shield sprite with color tint + glare overlay.
-	// sprites: the SpriteCollection containing the shield sprite (m_equip_sprites)
-	// frame: (dir-1)*equipFrameMul + animFrame
+	/// <summary>Draws the shield sprite with color tint and glare overlay.</summary>
+	/// <tags>shield, glare, equipment</tags>
+	/// <param name="sprites">The collection holding the shield sprite (m_equip_sprites).</param>
+	/// <param name="frame">(dir-1)*equipFrameMul + animFrame.</param>
 	void draw_shield(CGame& game, hb::shared::sprite::SpriteCollection& sprites,
 	                const EquipmentIndices& eq, int sX, int sY,
 	                int frame, bool inv);
 
-	// draw body shadow. Checks mob type skip list and detail level.
-	// Does nothing for shadow-exempt mob types or when detail level is 0.
+	/// <summary>Draws the body shadow; does nothing for shadow-exempt mob types or when detail level is 0.</summary>
+	/// <tags>shadow, detail level</tags>
 	void draw_shadow(CGame& game, int body_dir_index, int sX, int sY, int frame,
 	                bool inv, short owner_type);
 
-	// draw body sprite with frozen tint, invisibility alpha, or Abaddon handling.
-	// Also captures the body bounding rect into game.m_body_rect.
-	// admin_invis: true = render with red-tinted 50% alpha (admin invisible to higher-level GMs)
+	/// <summary>Draws the body sprite with frozen tint, invisibility alpha, or Abaddon handling; also captures the body bounding rect into game.m_body_rect.</summary>
+	/// <tags>body, frozen, invisible, abaddon</tags>
+	/// <param name="admin_invis">True renders with red-tinted 50% alpha (admin invisible to higher-level GMs).</param>
 	void draw_body(CGame& game, int body_dir_index, int sX, int sY, int frame,
 	              bool inv, short owner_type, bool frozen, bool admin_invis = false);
 
-	// draw the full player equipment stack in correct z-order.
-	// This is the main consolidation function that replaces ~200 lines per DrawObject function.
-	// Draws: shadow, weapon/body/equipment/shield in correct order based on _cDrawingOrder[dir].
-	// mantleOrder: pointer to _cMantleDrawingOrder or _cMantleDrawingOrderOnRun
-	// equipFrameMul: frame multiplier for equipment layers (default 8, OnMagic uses 16, OnGetItem/OnDamage use 4)
+	/// <summary>Draws the full player equipment stack in z-order: shadow, then weapon, body, equipment and shield in the order weapon_draw_order gives for the direction.</summary>
+	/// <tags>player, equipment, z-order, paperdoll</tags>
+	/// <param name="mantleOrder">mantle_draw_order or mantle_draw_order_running.</param>
+	/// <param name="equipFrameMul">Frame multiplier for equipment layers: 8 by default, OnMagic uses 16, OnGetItem/OnDamage use 4.</param>
 	void draw_player_layers(CGame& game, const EquipmentIndices& eq,
 	                      const CEntityRenderState& state, int sX, int sY,
 	                      bool inv, const char* mantleOrder, int equipFrameMul = 8,
 	                      bool admin_invis = false);
 
-	// draw the full NPC body (just body sprite, no equipment).
-	// Same shadow/body/frozen logic as players but simpler.
+	/// <summary>Draws the full NPC body: shadow and body sprite with the player's frozen logic, no equipment.</summary>
+	/// <tags>npc, body, shadow</tags>
 	void draw_npc_layers(CGame& game, const EquipmentIndices& eq,
 	                   const CEntityRenderState& state, int sX, int sY,
 	                   bool inv);
 
-	// Check invisibility state. Returns true if entity should NOT be drawn at all.
-	// Sets inv to true if entity should be drawn with transparency (friendly invisible, always-invisible).
-	// Sets admin_invis to true if entity is admin invisible (red-tinted transparency).
+	/// <summary>Checks the invisibility state of an entity.</summary>
+	/// <tags>invisible, admin, transparency</tags>
+	/// <returns>True if the entity should NOT be drawn at all.</returns>
+	/// <remarks>Sets inv when it is drawn with transparency (friendly invisible, always-invisible); sets admin_invis when it is admin invisible (red-tinted transparency).</remarks>
 	bool check_invisibility(CGame& game, const CEntityRenderState& state, bool& inv, bool& admin_invis);
 
-	// Apply single-direction monster overrides (Air Elemental always dir 1, Gate dir 3 or 5).
+	/// <summary>Applies the single-direction monster overrides: Air Elemental always dir 1, Gate dir 3 or 5.</summary>
+	/// <tags>direction, air elemental, gate</tags>
 	void apply_direction_override(CEntityRenderState& state);
 
-	// draw entity name (player or NPC).
 	void draw_name(Screen_OnGame& screen, const CEntityRenderState& state, int sX, int sY);
 
-	// update chat message position or clear expired chat.
-	// indexX/indexY needed for chat message clearing when message expires.
+	/// <summary>Updates the chat message position, or clears an expired chat.</summary>
+	/// <tags>chat, bubble, expire</tags>
+	/// <param name="indexX">Needed to clear the chat message when it expires.</param>
 	void update_chat(CGame& game, const CEntityRenderState& state,
 	                int sX, int sY, int indexX, int indexY);
 
-	// draw NPC ground light effect (shopkeepers, guards, etc.)
+	/// <summary>Draws the NPC ground light effect (shopkeepers, guards and the like).</summary>
+	/// <tags>npc, light, shopkeeper</tags>
 	void draw_npc_light(CGame& game, short owner_type, int sX, int sY);
 
-	// draw special ability effect auras (attack/protect effects).
+	/// <summary>Draws the special ability effect auras (attack and protect effects).</summary>
+	/// <tags>aura, attack, protect, effect</tags>
 	void draw_effect_auras(CGame& game, const CEntityRenderState& state, int sX, int sY);
 
-	// draw berserk glow overlay on body sprite.
 	void draw_berserk_glow(CGame& game, const EquipmentIndices& eq, const CEntityRenderState& state,
 	                     int sX, int sY);
 
-	// draw Abaddon-specific particle effects.
 	void draw_abaddon_effects(CGame& game, const CEntityRenderState& state, int sX, int sY);
 
-	// draw GM mode crown effect.
 	void draw_gm_effect(CGame& game, const CEntityRenderState& state, int sX, int sY);
 
-	// draw AFK indicator sprite above local player's head.
+	/// <summary>Draws the AFK indicator sprite above the local player's head.</summary>
+	/// <tags>afk, indicator</tags>
 	void draw_afk_effect(CGame& game, const CEntityRenderState& state, int sX, int sY, uint32_t time);
 }

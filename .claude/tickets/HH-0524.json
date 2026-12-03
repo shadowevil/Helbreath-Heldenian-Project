@@ -1,0 +1,21 @@
+{
+  "id": "HH-0524",
+  "summary": "bak.py revert can leave a set half restored when a file is mapped",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:44:24Z",
+  "updated": "2026-11-30T20:44:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`bak.py revert` copies one file and deletes its backup before it touches the next, and does not catch a write error. With WinError 1224 (file mapped by another process) it failed several times on 2026-11-30 and left a set half restored for a while (reported by the HH-0523 agent). The failing file and those after it keep their backups, so a second run finishes the job.\n\n**Done when:** every backup is copied beside its original and each original proven writable (retrying 1224, 32 and 5 for a few seconds) before anything is replaced; a failure puts back what was replaced or names what could not be; backups are deleted only after every file is restored; exit 1 on failure; reviewed.\n\nSource: HH-0523 agent report, 2026-11-30.\n"
+}

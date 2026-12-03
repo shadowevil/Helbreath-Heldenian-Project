@@ -2,15 +2,23 @@
 #include "cursor_target.h"
 #include "dialog_box_manufacture.h"
 #include "game.h"
+#include "number_format.h"
+#include "client_items.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
+#include "player_controller.h"
 #include "input.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
+#include <algorithm>
 #include <format>
 #include <string>
+#include <string_view>
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
@@ -24,6 +32,12 @@ using namespace hb::client::sprite_id;
 // Margin (in pixels) added around item sprites to make small items easier to click.
 // Checks if any opaque pixel exists within this distance of the cursor.
 constexpr int item_hit_margin = 8;
+namespace hb::client::inventory_layout
+{
+	// The bag's frame art (game_dialogs sprite 6, frame 0)
+	constexpr kit_rect bag_art{0, 0, 226, 188};
+}
+using hb::client::inventory_layout::bag_art;
 
 static bool check_item_collision(auto&& sprite, int sprite_x, int sprite_y,
 	int frame, int point_x, int point_y, int margin)
@@ -54,52 +68,91 @@ DialogBox_Inventory::DialogBox_Inventory(CGame* game)
 	set_default_rect(540 , 210 , 225, 185);
 }
 
-// Helper: draw a single inventory item with proper coloring and state
+hb::client::kit_point DialogBox_Inventory::item_place(const CItem& item, const CItem& cfg) const
+{
+	const auto draw = hb::client::get_item_draw(m_game, cfg.m_display_id, item_atlas::pack, cfg.sprite_is_female());
+	return shown_place(item.m_x, item.m_y, draw.sprite->GetFrameRect(draw.frame));
+}
+
+hb::client::kit_rect DialogBox_Inventory::unknown_item_box(const CItem& item) const
+{
+	constexpr int text_height = 15;
+	const int width = hb::shared::text::measure_drawn_width(GameFont::Default, item_name_formatter::get().format(item.m_id_num).name) + 3; // 3 px for the bold and shadow
+	hb::shared::sprite::SpriteRect picture{};
+	picture.width = static_cast<uint16_t>(width);
+	picture.height = text_height;
+	const hb::client::kit_point place = shown_place(item.m_x, item.m_y, picture);
+	return {place.x, place.y, width, text_height};
+}
+
+std::optional<hb::client::kit_point> DialogBox_Inventory::pressed_place(const CItem& item, const CItem* cfg, short mouse_x, short mouse_y) const
+{
+	if (cfg == nullptr)
+	{
+		const hb::client::kit_rect box = unknown_item_box(item);
+		const int x = mouse_x - m_x - box.x;
+		const int y = mouse_y - m_y - box.y;
+		if (x < 0 || x >= box.w || y < 0 || y >= box.h) return std::nullopt;
+		return hb::client::kit_point{box.x, box.y};
+	}
+
+	const auto draw = hb::client::get_item_draw(m_game, cfg, item_atlas::pack);
+	const hb::client::kit_point place = item_place(item, *cfg);
+	const int draw_x = m_x + place.x;
+	const int draw_y = m_y + place.y;
+
+	draw.sprite->CalculateBounds(draw_x, draw_y, draw.frame);
+	const auto bounds = draw.sprite->GetBoundRect();
+	const bool near_picture = mouse_x > bounds.left - item_hit_margin && mouse_x < bounds.right + item_hit_margin &&
+		mouse_y > bounds.top - item_hit_margin && mouse_y < bounds.bottom + item_hit_margin;
+	if (!near_picture || !check_item_collision(draw.sprite, draw_x, draw_y, draw.frame, mouse_x, mouse_y, item_hit_margin))
+		return std::nullopt;
+	return place;
+}
+
+hb::client::kit_point DialogBox_Inventory::shown_place(int stored_x, int stored_y,
+	const hb::shared::sprite::SpriteRect& picture)
+{
+	// A picture larger than the art would keep its left and top edge
+	const int x = std::max(std::min(ITEM_OFFSET_X + stored_x, bag_art.w - picture.pivotX - picture.width), -picture.pivotX);
+	const int y = std::max(std::min(ITEM_OFFSET_Y + stored_y, bag_art.h - picture.pivotY - picture.height), -picture.pivotY);
+	return {x, y};
+}
+
 void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY)
 {
-	CItem* cfg = m_game->get_item_config(item->m_id_num);
-	if (cfg == nullptr) return;
-
-	char item_color = item->m_instance.item_color;
+	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
+	const uint8_t item_color = item->m_instance.item_color;
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
+	// A locked item is translucent: more so when it has no colour
+	const float alpha = !disabled ? 1.0f : (item_color == 0) ? 0.25f : 0.7f;
 
-	int drawX = baseX + ITEM_OFFSET_X + item->m_x;
-	int drawY = baseY + ITEM_OFFSET_Y + item->m_y;
-	auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+	if (cfg == nullptr)
+	{
+		const hb::client::kit_rect box = unknown_item_box(*item);
+		hb::shared::text::draw_text(GameFont::Default, baseX + box.x, baseY + box.y,
+			item_name_formatter::get().format(item->m_id_num).name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIDescription).with_alpha(alpha));
+		return;
+	}
+
+	const hb::client::kit_point place = item_place(*item, *cfg);
+	int drawX = baseX + place.x;
+	int drawY = baseY + place.y;
+	auto inv_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 	auto sprite = inv_draw.sprite;
 	int16_t frame = inv_draw.frame;
 	uint32_t time = m_game->m_cur_time;
 
-	// Unified color palette — index already encodes correct color for weapons and armor
-	const auto* colors = m_game->m_color_palette.data();
+	sprite->draw(drawX, drawY, frame, m_game->m_color_palette.tint(item_color, alpha));
 
-	if (item_color == 0)
-	{
-		// No color tint
-		if (disabled)
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
-		else
-			sprite->draw(drawX, drawY, frame);
-	}
-	else
-	{
-		// Apply color tint
-		int r = colors[item_color].r;
-		int g = colors[item_color].g;
-		int b = colors[item_color].b;
-
-		if (disabled)
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tinted_alpha(r, g, b, 0.7f));
-		else
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tint(r, g, b));
-	}
-
-	// Show item count for consumables and arrows
 	if (cfg->is_stackable())
 	{
 		std::string countBuf;
-		countBuf = m_game->format_comma_number(item->m_instance.count);
-		hb::shared::text::draw_text(GameFont::Default, baseX + COUNT_OFFSET_X + item->m_x, baseY + COUNT_OFFSET_Y + item->m_y, countBuf.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDescription));
+		countBuf = hb::client::format_comma_number(item->m_instance.count);
+		// Moved left when it would reach past the bag's edge (a big stack at the right); 2 px for the shadow
+		const int count_w = hb::shared::text::measure_drawn_width(GameFont::Default, countBuf);
+		const int count_x = std::min(drawX + COUNT_OFFSET_X - ITEM_OFFSET_X, baseX + bag_art.w - 2 - count_w);
+		hb::shared::text::draw_text(GameFont::Default, count_x, drawY + COUNT_OFFSET_Y - ITEM_OFFSET_Y, countBuf.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDescription));
 	}
 }
 
@@ -107,13 +160,13 @@ void DialogBox_Inventory::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 
 	draw_new_dialog_box(InterfaceNdInventory, sX, sY, 0);
+	clip_content(sX, sY, bag_art);
 
-	// draw all inventory items
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		int itemIdx = m_game->m_item_order[i];
@@ -125,7 +178,6 @@ void DialogBox_Inventory::on_draw()
 		CItem* item = player().m_item_list[itemIdx].get();
 		if (item == nullptr) continue;
 
-		// Skip items that are selected (being dragged) or equipped
 		bool selected = (CursorTarget::GetSelectedType() == SelectedObjectType::Item) &&
 		                 (CursorTarget::get_selected_id() == itemIdx);
 		bool equipped = m_game->m_is_item_equipped[itemIdx];
@@ -136,19 +188,29 @@ void DialogBox_Inventory::on_draw()
 		}
 	}
 
-	// Item Upgrade button hover
-	if ((mouse_x >= sX + BTN_UPGRADE_X1) && (mouse_x <= sX + BTN_UPGRADE_X2) &&
-	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
+	const auto draw_hover = [&](int left, int right, int frame, std::string_view caption)
 	{
-		draw_new_dialog_box(InterfaceNdInventory, sX + BTN_UPGRADE_X1, sY + BTN_Y1, 1);
-	}
+		if (mouse_x < sX + left || mouse_x > sX + right || mouse_y < sY + BTN_Y1 || mouse_y > sY + BTN_Y2)
+			return;
 
-	// Manufacture button hover
-	if ((mouse_x >= sX + BTN_MANUFACTURE_X1) && (mouse_x <= sX + BTN_MANUFACTURE_X2) &&
-	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
-	{
-		draw_new_dialog_box(InterfaceNdInventory, sX + BTN_MANUFACTURE_X1, sY + BTN_Y1, 2);
-	}
+		const int x = sX + left;
+		const int y = sY + BTN_Y1;
+		draw_new_dialog_box(InterfaceNdInventory, x, y, frame);
+
+		constexpr hb::shared::render::Color caption_ink{125, 27, 17};
+		constexpr int caption_inset = 5;
+		constexpr int min_font_px = 7;
+		const int width = right - left - 2 * caption_inset;
+		auto style = hb::shared::text::TextStyle::from_color(caption_ink)
+			.with_weight(hb::shared::text::font_weight::bold).with_font_size(10);
+		while (style.fontSize > min_font_px &&
+			hb::shared::text::measure_text(GameFont::Default, caption, style).width > width)
+			--style.fontSize;
+		hb::shared::text::draw_text_aligned(GameFont::Default, x + caption_inset, y,
+			width, BTN_Y2 - BTN_Y1 + 2, caption, style, hb::shared::text::Align::Center);
+	};
+	draw_hover(BTN_UPGRADE_X1, BTN_UPGRADE_X2, 1, hb::client::tr("ui.inventory.button.upgrade"));
+	draw_hover(BTN_MANUFACTURE_X1, BTN_MANUFACTURE_X2, 2, hb::client::tr("ui.inventory.button.manufacture"));
 }
 
 bool DialogBox_Inventory::on_click()
@@ -158,7 +220,6 @@ bool DialogBox_Inventory::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Item Upgrade button
 	if ((mouse_x >= sX + BTN_UPGRADE_X1) && (mouse_x <= sX + BTN_UPGRADE_X2) &&
 	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
 	{
@@ -167,45 +228,43 @@ bool DialogBox_Inventory::on_click()
 		return true;
 	}
 
-	// Manufacture button
 	if ((mouse_x >= sX + BTN_MANUFACTURE_X1) && (mouse_x <= sX + BTN_MANUFACTURE_X2) &&
 	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
 	{
 		if (player().m_skill_mastery[13] == 0)
 		{
-			add_event_list(DLGBOXCLICK_INVENTORY1, 10);
-			add_event_list(DLGBOXCLICK_INVENTORY2, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.weapon_armor_skill_required"), 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.manual_source"), 10);
 		}
 		else if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.skill_active"), 10);
 			return true;
 		}
-		else if (m_game->is_item_on_hand())
+		else if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		else
 		{
-			// Look for manufacturing hammer
 			for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 			{
 				CItem* item = player().m_item_list[i].get();
 				if (item == nullptr) continue;
-				CItem* cfg = m_game->get_item_config(item->m_id_num);
+				CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 				if (cfg != nullptr &&
 				    cfg->get_item_type() == hb::shared::item::item_type::tool &&
 				    item->m_id_num == 236 &&
 				    item->m_instance.cur_durability > 0)
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 3, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY12, 10);
+					add_event_list(hb::client::tr("ui.inventory.manufacture.started"), 10);
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 					return true;
 				}
 			}
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY14, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.anvil_required"), 10);
 		}
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
@@ -220,7 +279,7 @@ bool DialogBox_Inventory::on_double_click()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (m_game->on_game()->m_item_using_status)
 	{
-		add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY1, 10);
+		add_event_list(hb::client::tr("ui.inventory.item_already_in_use"), 10);
 		return true;
 	}
 
@@ -231,12 +290,11 @@ bool DialogBox_Inventory::on_double_click()
 
 	inventory_manager::get().set_item_order(0, item_id);
 
-	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 	if (cfg == nullptr) return false;
 
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_id].get());
 
-	// Check if at repair shop
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SaleMenu) &&
 		!m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) &&
 		m_game->get_dialog_box_manager().m_give_item.action_type == 24)
@@ -244,30 +302,26 @@ bool DialogBox_Inventory::on_double_click()
 		if (cfg->get_equip_pos() != EquipPos::None)
 		{
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::ReqRepairItem, player().m_player_x, player().m_player_y);
-				pkt.v1 = item_id;
-				pkt.v2 = m_game->get_dialog_box_manager().m_give_item.action_type;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
-				pkt.v4 = m_game->get_dialog_box_manager().m_give_item.object_id;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestRepairQuote>(CommonType::ReqRepairItem);
+				pkt.item_index = static_cast<uint8_t>(item_id);
+				pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
 				send_game_packet(pkt);
+				inventory_manager::get().lock_for_reply(item_id);
 			}
 			return true;
 		}
 	}
 
-	// Bank dialog - drop item there
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Bank))
 	{
 		m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Bank)->on_item_drop();
 		return true;
 	}
-	// Sell list dialog
 	else if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellList))
 	{
 		m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::SellList)->on_item_drop();
 		return true;
 	}
-	// Item upgrade dialog
 	else if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemUpgrade))
 	{
 		m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemUpgrade)->on_item_drop();
@@ -283,22 +337,28 @@ bool DialogBox_Inventory::on_double_click()
 		cfg->get_item_sub_type() != hb::shared::item::item_sub_type::target)
 	{
 		if (!inventory_manager::get().check_item_operation_enabled(item_id)) return true;
+		// within 100 ms of the last use's reply the server would drop a potion or scroll (d-076)
+		if ((cfg->get_item_type() == hb::shared::item::item_type::consumable) && !m_game->on_game()->item_use_ready()) return true;
 
-		// Check damage cooldown for scrolls
+		// No recall scroll within 10 s of taking damage; the server refuses it too (HH-0275, H6). The recall scroll is
+		// the Magic item with effect value 1, the case the server's use handler teleports for.
 		if ((m_game->m_cur_time - m_game->m_damaged_time) < 10000)
 		{
-			if (cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::ShowLocation)
+			if ((cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::Magic) && (cfg->m_item_effect_value1 == 1))
 			{
 				std::string G_cTxt;
-				G_cTxt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY3, itemInfo.name.c_str());
+				G_cTxt = hb::client::tr("ui.inventory.scroll.damage_cooldown", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 				add_event_list(G_cTxt.c_str(), 10);
 				return true;
 			}
 		}
 
 		{
-			auto pkt = hb::net::make_common_command(CommonType::ReqUseItem, player().m_player_x, player().m_player_y);
-			pkt.v1 = item_id;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
+			pkt.item_index = static_cast<uint8_t>(item_id);
+			pkt.target_x = 0;
+			pkt.target_y = 0;
+			pkt.dest_item_index = -1;
 			send_game_packet(pkt);
 		}
 
@@ -309,76 +369,73 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// Handle skill items (pointing mode)
 	if (cfg->get_item_type() == hb::shared::item::item_type::tool && !is_map && cfg->get_item_sub_type() != hb::shared::item::item_sub_type::target && cfg->get_item_sub_type() != hb::shared::item::item_sub_type::crafting)
 	{
-		if (m_game->is_item_on_hand())
+		if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.skill_active"), 10);
 			return true;
 		}
 		if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY6, 10);
+			add_event_list(hb::client::tr("ui.inventory.item_exhausted"), 10);
 		}
 		else
 		{
 			m_game->on_game()->m_is_get_pointing_mode = true;
 			m_game->on_game()->m_point_command_type = item_id;
 			std::string txt;
-			txt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY7, itemInfo.name.c_str());
+			txt = hb::client::tr("ui.inventory.item.choose_position", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 			add_event_list(txt.c_str(), 10);
 		}
 	}
 
-	// Handle deplete-dest items (use on other items)
 	if (cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 	{
-		if (m_game->is_item_on_hand())
+		if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY13, 10);
+			add_event_list(hb::client::tr("ui.inventory.alchemy.skill_active"), 10);
 			return true;
 		}
 		if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY6, 10);
+			add_event_list(hb::client::tr("ui.inventory.item_exhausted"), 10);
 		}
 		else
 		{
 			m_game->on_game()->m_is_get_pointing_mode = true;
 			m_game->on_game()->m_point_command_type = item_id;
 			std::string txt;
-			txt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY8, itemInfo.name.c_str());
+			txt = hb::client::tr("ui.inventory.item.choose_target", {{"item_name", std::format("{}", itemInfo.name.c_str())}});
 			add_event_list(txt.c_str(), 10);
 		}
 	}
 
-	// Handle skill items that enable dialog boxes (alchemy pot, anvil, crafting, slates)
 	if (cfg->get_item_sub_type() == hb::shared::item::item_sub_type::crafting)
 	{
-		if (m_game->is_item_on_hand())
+		if (inventory_manager::get().is_item_on_hand())
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
+			add_event_list(hb::client::tr("ui.inventory.hands_occupied"), 10);
 			return true;
 		}
 		if (m_game->on_game()->m_skill_using_status)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
+			add_event_list(hb::client::tr("ui.inventory.manufacture.skill_active"), 10);
 			return true;
 		}
 		if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 		{
-			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY6, 10);
+			add_event_list(hb::client::tr("ui.inventory.item_exhausted"), 10);
 		}
 		else
 		{
@@ -386,27 +443,27 @@ bool DialogBox_Inventory::on_double_click()
 			{
 			case 227: // Alchemy Bowl
 				if (player().m_skill_mastery[12] == 0)
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY9, 10);
+					add_event_list(hb::client::tr("ui.inventory.alchemy.skill_required"), 10);
 				else
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 1, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY10, 10);
+					add_event_list(hb::client::tr("ui.inventory.alchemy.started"), 10);
 				}
 				break;
 
 			case 236: // Smith's Anvil
 				if (player().m_skill_mastery[13] == 0)
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY11, 10);
+					add_event_list(hb::client::tr("ui.inventory.manufacture.skill_required"), 10);
 				else
 				{
 					enable_dialog_box(DialogBoxId::Manufacture, 3, 0, 0);
-					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY12, 10);
+					add_event_list(hb::client::tr("ui.inventory.manufacture.started"), 10);
 				}
 				break;
 
 			case 1107: // Crafting Vessel
 				enable_dialog_box(DialogBoxId::Manufacture, 7, 0, 0);
-				add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY17, 10);
+				add_event_list(hb::client::tr("ui.inventory.crafting.started"), 10);
 				break;
 
 			case 868: // Slate UL
@@ -419,7 +476,6 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// If alchemy/manufacture/crafting dialog is open, drop item there
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Manufacture))
 	{
 		auto mfg_mode = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_mode;
@@ -427,7 +483,6 @@ bool DialogBox_Inventory::on_double_click()
 			m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Manufacture)->on_item_drop();
 	}
 
-	// Auto-equip equipment items
 	if (cfg->get_item_type() == hb::shared::item::item_type::equipment)
 	{
 		CursorTarget::set_selection(SelectedObjectType::Item, static_cast<short>(item_id), 0, 0);
@@ -442,14 +497,12 @@ PressResult DialogBox_Inventory::on_press()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Don't allow item selection if certain dialogs are open
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal)) return PressResult::Normal;
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropConfirm)) return PressResult::Normal;
 
 	short sX = m_x;
 	short sY = m_y;
 
-	// Check items in reverse order (topmost first)
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		int item_id = m_game->m_item_order[hb::shared::limits::MaxItems - 1 - i];
@@ -458,57 +511,37 @@ PressResult DialogBox_Inventory::on_press()
 		CItem* item = player().m_item_list[item_id].get();
 		if (item == nullptr) continue;
 
-		CItem* cfg = m_game->get_item_config(item->m_id_num);
-		if (cfg == nullptr) continue;
-
-		// Skip disabled or equipped items
+		CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 		if (inventory_manager::get().is_locked(item_id)) continue;
 		if (m_game->m_is_item_equipped[item_id]) continue;
 
-		// Calculate item bounds using atlas
-		auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
-		int itemDrawX = sX + ITEM_OFFSET_X + item->m_x;
-		int itemDrawY = sY + ITEM_OFFSET_Y + item->m_y;
+		const std::optional<hb::client::kit_point> place = pressed_place(*item, cfg, mouse_x, mouse_y);
+		if (!place) continue;
 
-		inv_draw.sprite->CalculateBounds(itemDrawX, itemDrawY, inv_draw.frame);
-		auto bounds = inv_draw.sprite->GetBoundRect();
+		inventory_manager::get().set_item_order(0, item_id);
 
-		// Check if click is within item bounds (expanded by margin for small items)
-		if (mouse_x > bounds.left - item_hit_margin && mouse_x < bounds.right + item_hit_margin &&
-			mouse_y > bounds.top - item_hit_margin && mouse_y < bounds.bottom + item_hit_margin)
+		bool handled_pointing = false;
+		if (m_game->on_game()->m_is_get_pointing_mode &&
+			m_game->on_game()->m_point_command_type >= 0 &&
+			m_game->on_game()->m_point_command_type < 100 &&
+			player().m_item_list[m_game->on_game()->m_point_command_type] != nullptr &&
+			m_game->on_game()->m_point_command_type != item_id)
 		{
-			// Pixel-perfect collision check with margin for small items
-			if (check_item_collision(inv_draw.sprite, itemDrawX, itemDrawY, inv_draw.frame, mouse_x, mouse_y, item_hit_margin))
+			CItem* point_cfg = hb::client::get_item_config(m_game, player().m_item_list[m_game->on_game()->m_point_command_type]->m_id_num);
+			if (point_cfg != nullptr &&
+				point_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 			{
-				// Bring item to top of order
-				inventory_manager::get().set_item_order(0, item_id);
-
-				// Handle pointing mode (using items on other items)
-				bool handled_pointing = false;
-				if (m_game->on_game()->m_is_get_pointing_mode &&
-					m_game->on_game()->m_point_command_type >= 0 &&
-					m_game->on_game()->m_point_command_type < 100 &&
-					player().m_item_list[m_game->on_game()->m_point_command_type] != nullptr &&
-					m_game->on_game()->m_point_command_type != item_id)
-				{
-					CItem* point_cfg = m_game->get_item_config(player().m_item_list[m_game->on_game()->m_point_command_type]->m_id_num);
-					if (point_cfg != nullptr &&
-						point_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
-					{
-						m_game->point_command_handler(0, 0, item_id);
-						m_game->on_game()->m_is_get_pointing_mode = false;
-						handled_pointing = true;
-					}
-				}
-				if (!handled_pointing)
-				{
-					// Select the item for dragging
-					CursorTarget::set_selection(SelectedObjectType::Item, item_id,
-						mouse_x - itemDrawX, mouse_y - itemDrawY);
-				}
-				return PressResult::ItemSelected;
+				hb::client::point_command_handler(m_game, 0, 0, item_id);
+				m_game->on_game()->m_is_get_pointing_mode = false;
+				handled_pointing = true;
 			}
 		}
+		if (!handled_pointing)
+		{
+			CursorTarget::set_selection(SelectedObjectType::Item, item_id,
+				mouse_x - sX - place->x, mouse_y - sY - place->y);
+		}
+		return PressResult::ItemSelected;
 	}
 
 	return PressResult::Normal;
@@ -527,27 +560,38 @@ bool DialogBox_Inventory::on_item_drop()
 	// Can't move equipped items while using a skill
 	if (m_game->on_game()->m_skill_using_status && m_game->m_is_item_equipped[selected_id])
 	{
-		add_event_list(BITEMDROP_INVENTORY1, 10);
+		add_event_list(hb::client::tr("ui.inventory.unequip.skill_active"), 10);
 		return false;
 	}
 	if (inventory_manager::get().warn_if_locked(selected_id)) return false;
 
-	// Calculate new position in inventory grid
 	short sX = m_x;
 	short sY = m_y;
 	short dX = mouse_x - sX - ITEM_OFFSET_X - CursorTarget::get_drag_dist_x();
 	short dY = mouse_y - sY - ITEM_OFFSET_Y - CursorTarget::get_drag_dist_y();
 
-	// clamp to valid inventory area
-	if (dY < -10) dY = -10;
-	if (dX < 0) dX = 0;
-	if (dX > 170) dX = 170;
-	if (dY > 95) dY = 95;
+	// Put back where its picture was: the stored position stays, though the picture may be drawn off it
+	const CItem& dropped = *player().m_item_list[selected_id];
+	hb::client::kit_point place;
+	if (const CItem* dropped_cfg = hb::client::get_item_config(m_game, dropped.m_id_num))
+		place = item_place(dropped, *dropped_cfg);
+	else
+	{
+		const hb::client::kit_rect box = unknown_item_box(dropped);
+		place = {box.x, box.y};
+	}
+	if (dX + ITEM_OFFSET_X == place.x && dY + ITEM_OFFSET_Y == place.y)
+	{
+		dX = dropped.m_x;
+		dY = dropped.m_y;
+	}
+
+	dX = static_cast<short>(std::clamp<int>(dX, hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
+	dY = static_cast<short>(std::clamp<int>(dY, hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
 
 	player().m_item_list[selected_id]->m_x = dX;
 	player().m_item_list[selected_id]->m_y = dY;
 
-	// Shift+drop: move all items with the same name to this position
 	if (hb::shared::input::is_shift_down())
 	{
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -587,33 +631,7 @@ bool DialogBox_Inventory::on_item_drop()
 	}
 
 	// If item was equipped, unequip it — server will send Notify::ItemReleased with message + sound
-	if (m_game->m_is_item_equipped[selected_id])
-	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[selected_id]->m_id_num);
-		if (cfg == nullptr) return false;
-
-		// Remove Angelic Stats
-		if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
-			cfg->get_item_type() == hb::shared::item::item_type::equipment)
-		{
-			if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
-				player().m_angelic_str = 0;
-			else if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
-				player().m_angelic_dex = 0;
-			else if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
-				player().m_angelic_int = 0;
-			else if (player().m_item_list[selected_id]->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
-				player().m_angelic_mag = 0;
-		}
-
-		{
-			auto pkt = hb::net::make_common_command(CommonType::ReleaseItem, player().m_player_x, player().m_player_y);
-			pkt.v1 = selected_id;
-			send_game_packet(pkt);
-		}
-		m_game->m_is_item_equipped[selected_id] = false;
-		m_game->m_item_equipment_status[cfg->m_equip_pos] = -1;
-	}
+	if (m_game->m_is_item_equipped[selected_id] && !inventory_manager::get().take_off_item(selected_id)) return false;
 
 	return true;
 }

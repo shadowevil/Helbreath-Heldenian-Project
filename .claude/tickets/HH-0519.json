@@ -1,0 +1,24 @@
+{
+  "id": "HH-0519",
+  "summary": "A refused character deletion shows a password hint, a failed one shows nothing",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:39:17Z",
+  "updated": "2026-11-30T19:39:17Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0501"
+    ]
+  },
+  "body": "From the HH-0501/HH-0453 review (by reading, 2026-11-30): a refused character deletion (the character is in the game) answers PasswordMismatch, and the client shows 'Request refused!' with a password hint and goes back to the main menu (client/screen_select_character.cpp:457, client/overlay_log_res_msg.cpp:201-204). An honest player whose old session has not timed out yet sees this. delete_character also answers nothing when the database is missing or the delete fails, so the client waits.\n\n**Done when:** the player is told the character is in the game (no protocol change: a reason byte fits), and every failed delete is answered; built on both platforms, reviewed.\n"
+}

@@ -1,0 +1,254 @@
+{
+  "id": "HH-0620",
+  "summary": "Loading screen: load on a worker thread so the screen never hitches",
+  "status": "blocked",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    6,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T13:30:13Z",
+  "updated": "2026-12-02T14:54:04Z",
+  "links": {
+    "commits": [
+      "499cd77e"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0619"
+    ],
+    "blocked_by": [
+      "HH-0618"
+    ]
+  },
+  "body": "User, 2026-12-02: \"Also if we can thread the loading and UI on the loading screen so it doesn't hitch that would be nice\". The loading screen runs its stages on the main thread between frames (`Screen_Loading::on_update`, sources/client/screen_loading.cpp), so a heavy stage (world art and its tables, the 124 object shadow masks, effects.json, entities.json, item metadata, archive reads) freezes the progress bar until it ends. Measured 2026-12-02 (live check): the whole loading screen takes about 4 s; the per-stage split is not measured.\n\n**Done when:** the loading screen animates without hitches while loading (frame time on the loading screen stays near the 60 fps cap of HH-0619), the CPU work runs on a worker thread and only GPU uploads stay on the main thread, total load time is no worse, and both platforms build; measured per stage before and after.\n\nSource: user request, 2026-12-02.\n\n**Committed, 2026-12-02:** 499cd77e (worker, step table, world/shadows/entities/sounds on the worker, fonts one per frame, review fixes; Opus review pass-with-fixes, Sonnet re-review PASS). Open: G6 S5, pixel fonts rasterised on the worker, waits on HH-0618 G5 finishing its text-renderer changes. Unverified: progress bar watched moving, outdoor shadows, sound playback.\n\nBlocked: G6 S5 waits on HH-0618 G5 (text renderer).\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-02T14:53:57Z",
+      "body": "User, 2026-12-02, on the progress bar moving inside long steps: \"I watched\" (verified by the user)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-02T14:54:04Z",
+      "body": "User, 2026-12-02, on sound playback after the worker decode: \"Working\" (verified by the user)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Timing lines and a measured baseline",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Per-stage, shadow (sheet/mask/texture) and sound (read/decode) timing lines",
+          "status": "done",
+          "started": "2026-12-02T14:01:49Z",
+          "done": "2026-12-02T14:01:49Z"
+        },
+        {
+          "id": "S2",
+          "title": "Loading-screen frame max/p95 and total load logged",
+          "status": "done",
+          "started": "2026-12-02T14:01:49Z",
+          "done": "2026-12-02T14:01:49Z"
+        },
+        {
+          "id": "S3",
+          "title": "Baseline measured in a running client",
+          "status": "done",
+          "started": "2026-12-02T14:01:50Z",
+          "done": "2026-12-02T14:01:50Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "loading_worker plumbing (behaviour-neutral)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "loading_worker with std::jthread, step table, error and cancel",
+          "status": "done",
+          "started": "2026-12-02T14:01:50Z",
+          "done": "2026-12-02T14:14:57Z"
+        },
+        {
+          "id": "S2",
+          "title": "Screen_Loading stop hook called from CGame::on_uninitialize",
+          "status": "done",
+          "started": "2026-12-02T14:14:57Z",
+          "done": "2026-12-02T14:14:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Stage 0/4 bool failures into one terminal state",
+          "status": "done",
+          "started": "2026-12-02T14:14:58Z",
+          "done": "2026-12-02T14:14:58Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "World tables and object shadows on the worker",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "world_art parse split (worker) / apply (main)",
+          "status": "done",
+          "started": "2026-12-02T14:14:58Z",
+          "done": "2026-12-02T14:14:58Z"
+        },
+        {
+          "id": "S2",
+          "title": "Shadow masks built on the worker, textures made on main under a frame deadline",
+          "status": "done",
+          "started": "2026-12-02T14:14:58Z",
+          "done": "2026-12-02T14:14:58Z"
+        },
+        {
+          "id": "S3",
+          "title": "Measured",
+          "status": "done",
+          "started": "2026-12-02T14:14:59Z",
+          "done": "2026-12-02T14:14:59Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Sounds decoded on the worker",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Free decode with the sample rate captured on main; adopt_sounds on main",
+          "status": "done",
+          "started": "2026-12-02T14:14:59Z",
+          "done": "2026-12-02T14:14:59Z"
+        },
+        {
+          "id": "S2",
+          "title": "Measured",
+          "status": "done",
+          "started": "2026-12-02T14:14:59Z",
+          "done": "2026-12-02T14:14:59Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Builds and final measurement",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Windows Game Debug and Linux client build",
+          "status": "done",
+          "started": "2026-12-02T14:15:00Z",
+          "done": "2026-12-02T14:35:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Final per-stage times and frame max/p95 against the baseline",
+          "status": "done",
+          "started": "2026-12-02T14:35:47Z",
+          "done": "2026-12-02T14:35:47Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "Remaining (next pass)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Pixel fonts (load_pixel_fonts, 600-730 ms on one frame) off the frame or split",
+          "status": "done",
+          "started": "2026-12-02T14:46:30Z",
+          "done": "2026-12-02T14:46:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Kits step (deferred for HH-0618; kits only ~90 ms)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Items step frame (~25-35 ms)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Loading-screen compose (270 ms in on_initialize) and main-menu compose after the last frame",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Pixel-font glyph raster on the worker (FreeType direct, prepared atlas installed on main): needs a text_renderer.h / sfml_text_renderer API, coordinate with the text batching editor",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "Review fixes (pass with fixes)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Partial progress for multi-frame steps",
+          "status": "done",
+          "started": "2026-12-02T14:46:28Z",
+          "done": "2026-12-02T14:46:28Z"
+        },
+        {
+          "id": "S2",
+          "title": "stop_loading terminal state, null-worker guard",
+          "status": "done",
+          "started": "2026-12-02T14:46:29Z",
+          "done": "2026-12-02T14:46:29Z"
+        },
+        {
+          "id": "S3",
+          "title": "One failure log naming the step",
+          "status": "done",
+          "started": "2026-12-02T14:46:29Z",
+          "done": "2026-12-02T14:46:29Z"
+        },
+        {
+          "id": "S4",
+          "title": "Decoded buffers owned by unique_ptr until adopted",
+          "status": "done",
+          "started": "2026-12-02T14:46:29Z",
+          "done": "2026-12-02T14:46:29Z"
+        },
+        {
+          "id": "S5",
+          "title": "Reset state in on_initialize; thread-start failure into the failed state",
+          "status": "done",
+          "started": "2026-12-02T14:46:30Z",
+          "done": "2026-12-02T14:46:30Z"
+        }
+      ]
+    }
+  ]
+}

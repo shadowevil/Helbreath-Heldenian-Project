@@ -1,0 +1,71 @@
+{
+  "id": "HH-0337",
+  "summary": "d-089 W4: Client remaining raw char and C string sites, file by file",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:37:46Z",
+  "updated": "2026-12-01T02:40:28Z",
+  "links": {
+    "commits": [
+      "765ec959",
+      "4102f341"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0332"
+    ]
+  },
+  "body": "W4 of HH-0332 (d-089). The client sites left after W1-W3 (client total 321 C string calls, 165 snprintf, 31 memset as measured 2026-11-29), game.cpp in 3 cycles. Mode 1 per file. Coordinate with HH-0333 moves out of game.cpp.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n**Added, 2026-11-29 (HH-0373 review):** map_names.h: hardcoded_map key and name to std::string_view; map_names.cpp:116 drop the c_str round trip; find_hardcoded_map and hardcoded_map into the .cpp's reach only; add <cstdint> to aura_renderer.h and <cstddef> to dialog_text_content.cpp.\n\n**Added, 2026-11-29 (HH-0334 review):** dialog_box.h:231 draw_stat_value and text_renderer.h measure_run, draw_run, bake_run, bake_glow still take const char*; the NUL contract of ITextRenderer/IRenderer/IBitmapFont (text_lib trims, they do not) needs a line in text_renderer.h; redundant (char*) casts at put_string calls (dialog_box_change_stats_majestic.cpp:36, dialog_box_level_up_setting.cpp:27, dialog_box_npc_action_query.cpp:27,30). TesterItemSearchEntry.name and TesterMapEntry.name are copied raw from packets and rely on a terminator.\n\n**Note, 2026-11-30 (HH-0335 review):** const char* text parameters remain at dialog_box_change_stats_majestic.h:20, dialog_box_level_up_setting.h:18 and dialog_box_npc_action_query.h:29; event_list_manager.h:6-7 includes cstring and cstdio that look unused.\n\n**Committed, 2026-11-30 (pm):** 765ec959, first delivery, 83 files. Opus review PASS, every hunk read. Windows client Debug and Release and Linux Debug built incrementally by the editor; clean build and live checks pending. Deliberate differences (reviewer's additions): spell and skill name cuts (119/254) and the map path cut (31) are gone, the wire fields are too short to reach them; chat text over 296 bytes is now sent, typed chat is limited to 64; an unterminated full-width item name is bounded. The old-against-new comparisons test fixed_text.h itself; the chat packet, command parser, wrap and formats there are hand copies. Left: the 17 calls in screen_on_game, overlay_change_password, overlay_query_delete_character and screen_select_character; <string> in fishing_manager.cpp, <cstddef> in dialog_box_party.cpp; and the raw const char* sites, now their own ticket.\n\n**Coded, 2026-11-30 (editor, bak 581dd462, 17 files):** the last 17 C string calls are gone; DialogBox_ItemDropAmount::m_target_name and CEntityRenderState::m_name are std::string (set_name keeps the old 11-character cut; the unused get_name is deleted); `<string>` in fishing_manager.cpp (its unused `<cstdio>` removed), `<cstddef>` in dialog_box_party.cpp. A grep for snprintf, strlen, strnlen, strcmp, strncmp, memset and memcmp in sources/client finds none.\n\nCompared old against new (g++, the real request structs, generated text of 0 to 40 bytes with NULs and high bytes): 400000 requests byte for byte, 200000 fixed-field reads, 200000 entity names, no difference. The calls in the test are copies of the source lines. Windows and Linux client Debug: exit 0, no source changed during either, same source state for both (measured; Windows on a rerun). The m_target_name cut at 31 is gone: its sources hold at most 20 characters and the reader cuts at 31. Live: unverified.\n\n**Committed, 2026-11-30 (pm):** 4102f341, second delivery. Opus review PASS, all 17 diffs read. Windows and Linux client Debug by the editor with HH-0405's uncommitted files in the tree; clean build and live checks pending. The raw const char* sites are HH-0413.\n\n**Clean build, 2026-11-30 (pm):** HEAD 2f659c38 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T11:44:35Z",
+      "body": "Client delivery (bak 2e0677e2 and 7090d8ca, 83 files with the new client/fixed_text.h; script `.claude/tools/scripts/client_c_strings.py`, base 40ffb739). Not committed, live checks not run.\n\nDone: every snprintf, strlen/strnlen, strcmp/strncmp, strstr, memset and memcmp in sources/client, sources/sfml_engine and shared/render outside the files below; the char text locals and members there; the HH-0373, HH-0334 and HH-0335 notes. Packet char fields are read and written through hb::client::read_fixed_text / write_fixed_text.\n\n**C string sites left, files owned by other editors**\n- screen_on_game.cpp: 5 calls (memset and snprintf on dropDlg->m_target_name). They keep `char m_target_name[32]` in dialog_box_item_drop_amount.h, which bank, exchange and sell_list clear with std::ranges::fill.\n- overlay_change_password.cpp: 4 snprintf into the request. overlay_query_delete_character.cpp: 4 snprintf.\n- screen_select_character.cpp: 4 (3 strnlen, 1 snprintf). It keeps CEntityRenderState::m_name a std::array<char, 12>.\n- login_session.*: no C call found.\n\n**Raw char text left, not converted in this delivery**\n- The enable_dialog_box / enable / toggle / on_enable chain (`const char* string`, about 60 files): W2 left it unverified; only fishing passes text, and null means none.\n- `const char*` literal tables and file paths (screens, font and sound paths, load_face, LoadFontFromFile, create_texture_from_file, screenshot, set_title, show_message_box, _GetFilename), and small parameters or returns (get_npc_config_name_by_id, TargetObjectInfo::m_name, draw_object_name, menu_tab_kit, sys menu, item creator names, agent_bridge keys, map_data reasons, guild put, noticement).\n- Binary, not text: wire handlers' `char* data`, memcpy of packets and tiles, shop_manager's request buffer, map_data's 256-byte header, m_item_order, equip_poi_status and the draw-order tables. sfml_renderer.cpp adapterName is the Win32 adapter name.\n\n**Faults seen in the old code**\n- chat_msg_handler copied up to 112 bytes into a 100-byte buffer when the cut was late; send_chat_message copied any text into 300 bytes. Both buffers are gone.\n- TesterMapEntry.name and TesterItemSearchEntry.name were read without a bound; they are bounded now."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:27Z",
+          "done": "2026-12-01T02:40:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:27Z",
+          "done": "2026-12-01T02:40:27Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:28Z",
+          "done": "2026-12-01T02:40:28Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

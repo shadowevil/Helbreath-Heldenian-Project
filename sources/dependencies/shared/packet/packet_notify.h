@@ -1,10 +1,12 @@
 ﻿#pragma once
 
 #include "packet_headers.h"
+#include "build_flags.h"
 #include "net_constants.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace hb {
 namespace net {
@@ -16,14 +18,6 @@ namespace net {
 		PacketHeader header;
 		int32_t reason;
 		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifyAngelicStats {
-		PacketHeader header;
-		int32_t str;
-		int32_t intel;
-		int32_t dex;
-		int32_t mag;
 	};
 
 	struct HB_PACKED PacketNotifyAngelFailed {
@@ -42,24 +36,6 @@ namespace net {
 		PacketHeader header;
 		int32_t current_count;
 		uint8_t padding[16];
-	};
-
-	struct HB_PACKED PacketNotifyMonsterCount {
-		PacketHeader header;
-		int16_t count;
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifyAbaddonKilled {
-		PacketHeader header;
-		char killer_name[hb::shared::limits::CharNameLen];
-		uint8_t padding[10];
-	};
-
-	struct HB_PACKED PacketNotifyHeldenianVictory {
-		PacketHeader header;
-		int16_t side;
-		uint8_t padding[2];
 	};
 
 	struct HB_PACKED PacketNotifyHeldenianCount {
@@ -92,11 +68,6 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyForceRecallTime {
-		PacketHeader header;
-		uint16_t seconds_left;
-	};
-
 	struct HB_PACKED PacketNotifyLevelUpPoints {
 		PacketHeader header;
 		uint16_t lu_point;
@@ -113,19 +84,6 @@ namespace net {
 		int32_t reason;
 	};
 
-	struct HB_PACKED PacketNotifyItemAttributeChange {
-		PacketHeader header;
-		int16_t item_index;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		uint32_t spec_value1;
-		uint32_t spec_value2;
-	};
-
 	struct HB_PACKED PacketNotifyGizonItemChange {
 		PacketHeader header;
 		int16_t item_index;
@@ -139,18 +97,7 @@ namespace net {
 		uint8_t secondary_type;
 		uint8_t secondary_value;
 		uint8_t enchant_bonus;
-		char item_name[hb::shared::limits::ItemNameLen];
 		int16_t item_id;
-	};
-
-	struct HB_PACKED PacketNotifyTCLoc {
-		PacketHeader header;
-		int16_t dest_x;
-		int16_t dest_y;
-		char teleport_map[hb::shared::limits::MapNameLen];
-		int16_t construct_x;
-		int16_t construct_y;
-		char construct_map[hb::shared::limits::MapNameLen];
 	};
 
 	struct HB_PACKED PacketNotifyConstructionPoint {
@@ -165,23 +112,36 @@ namespace net {
 		int16_t phase;
 	};
 
-	struct HB_PACKED PacketNotifyLockedMap {
-		PacketHeader header;
-		int16_t seconds_left;
-		char map_name[hb::shared::limits::MapNameLen];
-	};
-
 	struct HB_PACKED PacketNotifyCannotConstruct {
 		PacketHeader header;
 		int16_t reason;
 	};
 
-	struct HB_PACKED PacketNotifySpecialAbilityStatus {
+	namespace special_ability_status
+	{
+		enum type : std::int16_t
+		{
+			activated = 1,
+			equipped = 2,
+			expired = 3,
+			released = 4,
+			angel = 5,
+			ready = 6
+		};
+	}
+
+	/// <summary>Ability state followed by the primary and detail localization keys.</summary>
+	struct HB_PACKED PacketNotifySpecialAbilityStatus
+	{
 		PacketHeader header;
-		int16_t status_type;
-		int16_t ability_type;
-		int16_t seconds_left;
+		std::int16_t status_type;
+		std::int16_t ability_type;
+		std::int16_t seconds_left;
+		std::int16_t display_amount;
+		std::uint8_t primary_key_size;
+		std::uint8_t detail_key_size;
 	};
+	static_assert(sizeof(PacketNotifySpecialAbilityStatus) == 16);
 
 	struct HB_PACKED PacketNotifyDamageMove {
 		PacketHeader header;
@@ -190,28 +150,9 @@ namespace net {
 		uint8_t weapon;
 	};
 
-	struct HB_PACKED PacketNotifyResponseCreateNewParty {
-		PacketHeader header;
-		int16_t result;
-	};
-
 	struct HB_PACKED PacketNotifyQueryJoinParty {
 		PacketHeader header;
 		char name[1];
-	};
-
-	struct HB_PACKED PacketNotifyEnergySphereCreated {
-		PacketHeader header;
-		int16_t x;
-		int16_t y;
-	};
-
-	struct HB_PACKED PacketNotifyEnergySphereGoalIn {
-		PacketHeader header;
-		int16_t result;
-		int16_t side;
-		int16_t goal;
-		char name[hb::shared::limits::NpcNameLen];
 	};
 
 	struct HB_PACKED PacketNotifySuperAttackLeft {
@@ -222,19 +163,6 @@ namespace net {
 	struct HB_PACKED PacketNotifySafeAttackMode {
 		PacketHeader header;
 		uint8_t enabled;
-	};
-
-	struct HB_PACKED PacketNotifyObserverMode {
-		PacketHeader header;
-		int16_t enabled;
-	};
-
-	struct HB_PACKED PacketNotifyCrusade {
-		PacketHeader header;
-		int32_t crusade_mode;
-		int32_t crusade_duty;
-		int32_t v3;
-		int32_t v4;
 	};
 
 	struct HB_PACKED PacketNotifyBuildItemResult {
@@ -253,21 +181,9 @@ namespace net {
 		int32_t count;
 	};
 
-	struct HB_PACKED PacketNotifyIpAccountInfo {
-		PacketHeader header;
-		char text[1];
-	};
-
 	struct HB_PACKED PacketNotifyRewardGold {
 		PacketHeader header;
 		uint32_t gold;
-	};
-
-	struct HB_PACKED PacketNotifyServerShutdown {
-		PacketHeader header;
-		uint8_t mode;
-		uint16_t seconds;
-		char message[128];
 	};
 
 	struct HB_PACKED PacketNotifyFishCanceled {
@@ -280,168 +196,11 @@ namespace net {
 		int8_t item_index;
 	};
 
-	struct HB_PACKED PacketNotifySpellSkill {
-		PacketHeader header;
-		uint8_t magic_mastery[kMaxMagicType];
-		uint8_t skill_mastery[kMaxSkillType];
-	};
-
-	struct HB_PACKED PacketNotifyStateChangeSuccess {
-		PacketHeader header;
-		uint8_t magic_mastery[kMaxMagicType];
-		uint8_t skill_mastery[kMaxSkillType];
-	};
-
-	struct HB_PACKED PacketNotifyPartyBasic {
-		PacketHeader header;
-		int16_t type;
-		int16_t v2;
-		int16_t v3;
-		int16_t v4;
-	};
-
-	struct HB_PACKED PacketNotifyPartyName {
-		PacketHeader header;
-		int16_t type;
-		int16_t v2;
-		int16_t v3;
-		char name[hb::shared::limits::CharNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyPartyList {
-		PacketHeader header;
-		int16_t type;
-		int16_t v2;
-		int16_t count;
-		char names[1];
-	};
-
-	struct HB_PACKED PacketNotifyGrandMagicResult {
-		PacketHeader header;
-		uint16_t crashed_structures;
-		uint16_t structure_damage;
-		uint16_t casualities;
-		char map_name[hb::shared::limits::MapNameLen];
-		uint16_t active_structure;
-		uint16_t value_count;
-		uint16_t values[1];
-	};
-
-	struct HB_PACKED PacketNotifyGrandMagicResultHeader {
-		PacketHeader header;
-		uint16_t crashed_structures;
-		uint16_t structure_damage;
-		uint16_t casualities;
-		char map_name[hb::shared::limits::MapNameLen];
-		uint16_t active_structure;
-		uint16_t value_count;
-	};
-
-	struct HB_PACKED PacketNotifyItemObtained {
-		PacketHeader header;
-		uint8_t is_new;
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		uint8_t spec_value2;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;
-
-	};
-
-	struct HB_PACKED PacketNotifyItemPurchased {
-		PacketHeader header;
-		uint8_t is_new;
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		uint16_t cost;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;
-	};
-
-	struct HB_PACKED PacketNotifyItemToBank {
-		PacketHeader header;
-		uint8_t bank_index;
-		uint8_t is_new;
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		int16_t item_effect_value2;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		uint8_t spec_effect_value2;
-		uint8_t padding;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;
-	};
-
-	struct HB_PACKED PacketNotifyRatingPlayer {
-		PacketHeader header;
-		uint8_t result;
-		char name[hb::shared::limits::CharNameLen];
-		int32_t rating;
-		uint8_t padding;
-	};
-
-	struct HB_PACKED PacketNotifyPlayerShutUp {
-		PacketHeader header;
-		uint16_t time;
-		char name[hb::shared::limits::CharNameLen];
-		uint8_t padding;
-	};
-
 	struct HB_PACKED PacketNotifyPlayerNotOnGame {
 		PacketHeader header;
 		char name[hb::shared::limits::CharNameLen];
 		char filler[10];
 		uint8_t padding;
-	};
-
-	struct HB_PACKED PacketNotifyPlayerOnGame {
-		PacketHeader header;
-		char name[hb::shared::limits::CharNameLen];
-		char map_name[14];
-		uint8_t padding;
-	};
-
-	struct HB_PACKED PacketNotifyPlayerStatus {
-		PacketHeader header;
-		char name[hb::shared::limits::CharNameLen];
-		char map_name[hb::shared::limits::MapNameLen];
-		uint16_t x;
-		uint16_t y;
 	};
 
 	struct HB_PACKED PacketNotifyWhisperMode {
@@ -455,6 +214,18 @@ namespace net {
 		char log_server_addr[15];
 		int32_t log_server_port;
 	};
+
+	/// <summary>What a PacketNotifySetItemCount answers, in its notify field.</summary>
+	/// <tags>item count, use, refusal</tags>
+	namespace item_count_reply
+	{
+		enum type : uint8_t
+		{
+			none = 0,        // a plain count change
+			released = 1,    // the request for this item is settled: the client unlocks it
+			use_refused = 2, // its use would do nothing and it stays (d-131): the client also frees its item use
+		};
+	}
 
 	struct HB_PACKED PacketNotifySetItemCount {
 		PacketHeader header;
@@ -476,11 +247,13 @@ namespace net {
 		uint32_t owner;
 	};
 
-	struct HB_PACKED PacketNotifyMagicStudySuccess {
+	/// <summary>Updates spell mastery after successful study.</summary>
+	struct HB_PACKED PacketNotifyMagicStudySuccess
+	{
 		PacketHeader header;
-		uint8_t magic_id;
-		char magic_name[30];
+		std::uint8_t magic_id;
 	};
+	static_assert(sizeof(PacketNotifyMagicStudySuccess) == sizeof(PacketHeader) + 1);
 
 	struct HB_PACKED PacketNotifyMagicStudyFail {
 		PacketHeader header;
@@ -489,26 +262,6 @@ namespace net {
 		char magic_name[30];
 		int32_t cost;
 		int32_t req_int;
-	};
-
-	struct HB_PACKED PacketNotifyRepairItemPrice {
-		PacketHeader header;
-		uint32_t v1;
-		uint32_t v2;
-		uint32_t v3;
-		uint32_t v4;
-		char item_name[hb::shared::limits::ItemNameLen];
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifySellItemPrice {
-		PacketHeader header;
-		uint32_t v1;
-		uint32_t v2;
-		uint32_t v3;
-		uint32_t v4;
-		char item_name[hb::shared::limits::ItemNameLen];
-		uint8_t padding[2];
 	};
 
 	struct HB_PACKED PacketNotifyQuestContents {
@@ -526,21 +279,87 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyPlayerProfile {
-		PacketHeader header;
-		char text[1];
-	};
+	namespace notice_wire
+	{
+		constexpr std::size_t max_packet_size = 4096;
+		constexpr std::size_t max_key_size = 96;
+		constexpr std::size_t max_arguments = 16;
+		constexpr std::size_t max_name_size = 40;
+		constexpr std::size_t max_text_size = 1024;
+		constexpr std::uint8_t counted = 1;
+		constexpr std::string_view count_name = "count";
+		constexpr std::string_view identifier_characters = "abcdefghijklmnopqrstuvwxyz0123456789_";
 
-	struct HB_PACKED PacketNotifyNoticeMsg {
-		PacketHeader header;
-		char text[1];
-	};
+		enum class value_type : std::uint8_t
+		{
+			text = 0,
+			integer = 1,
+			unsigned_integer = 2,
+			item_name = 3,
+			localized_name_key = 4,
+		};
 
-	// Floating status text displayed above the player's head (e.g., "* Immune *")
-	struct HB_PACKED PacketNotifyStatusText {
+		/// <summary>Checks the dotted snake_case syntax of a server localization key.</summary>
+		constexpr bool valid_key(std::string_view key)
+		{
+			if (key.empty() || key.size() > max_key_size || key.find('.') == std::string_view::npos) return false;
+
+			while (!key.empty())
+			{
+				const std::size_t dot = key.find('.');
+				const std::string_view part = key.substr(0, dot);
+				if (part.empty() || part.find_first_not_of(identifier_characters) != std::string_view::npos) return false;
+				if (dot == std::string_view::npos) return true;
+				key.remove_prefix(dot + 1);
+			}
+			return false;
+		}
+
+		/// <summary>Checks that a bounded server localization key identifies a display name.</summary>
+		constexpr bool valid_localized_name_key(std::string_view key)
+		{
+			return key.ends_with(".name") && valid_key(key);
+		}
+
+		/// <summary>Checks the snake_case name of a template placeholder.</summary>
+		constexpr bool valid_name(std::string_view name)
+		{
+			return !name.empty() && name.size() <= max_name_size
+				&& name.find_first_not_of(identifier_characters) == std::string_view::npos;
+		}
+	}
+
+	/// <summary>Notify::NoticeMsg, followed by key_size bytes and argument_count argument records.</summary>
+	/// <remarks>A counted notice carries one integer argument named count and resolves the key's plural variant.</remarks>
+	struct HB_PACKED PacketNotifyNoticeMsg
+	{
 		PacketHeader header;
-		char text[32];
+		std::uint16_t key_size;
+		std::uint8_t argument_count;
+		std::uint8_t flags;
 	};
+	static_assert(sizeof(PacketNotifyNoticeMsg) == sizeof(PacketHeader) + 4);
+
+	/// <summary>One notice argument, followed by name_size bytes of name and value_size bytes of value.</summary>
+	/// <remarks>Text and localized display-name keys are length-delimited. Integers use 64 bits.</remarks>
+	struct HB_PACKED PacketNoticeArgument
+	{
+		std::uint8_t name_size;
+		notice_wire::value_type type;
+		std::uint16_t value_size;
+	};
+	static_assert(sizeof(PacketNoticeArgument) == 4);
+
+	/// <summary>The fields needed to format an item name from the recipient's item cache.</summary>
+	struct HB_PACKED PacketNoticeItemName
+	{
+		std::int16_t item_id;
+		std::uint64_t count;
+		std::uint8_t custom_made;
+		std::uint8_t prefix_type;
+		std::uint8_t enchant_bonus;
+	};
+	static_assert(sizeof(PacketNoticeItemName) == 13);
 
 	struct HB_PACKED PacketNotifyTimeChange {
 		PacketHeader header;
@@ -573,12 +392,6 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyCharisma {
-		PacketHeader header;
-		uint32_t charisma;
-		uint8_t padding[2];
-	};
-
 	struct HB_PACKED PacketNotifyHunger {
 		PacketHeader header;
 		uint8_t hunger;
@@ -596,20 +409,6 @@ namespace net {
 		PacketHeader header;
 		uint16_t item_index;
 		uint16_t use_result;
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifyItemDurabilityEnd {
-		PacketHeader header;
-		int16_t equip_pos;
-		int16_t item_index;
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifyItemReleased {
-		PacketHeader header;
-		int16_t equip_pos;
-		int16_t item_index;
 		uint8_t padding[2];
 	};
 
@@ -640,44 +439,18 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyLevelUp {
+	/// <summary>QuestReward: the quest's outcome, which the client shows as the prize and contribution lines.</summary>
+	/// <tags>quest, reward, contribution</tags>
+	/// <remarks>item_id is set only for quest_reward_kind::item; the client names it from its item config. contribution_change is the server's own gain, not a client diff.</remarks>
+	struct HB_PACKED PacketNotifyQuestPrize {
 		PacketHeader header;
-		int32_t level;
-		int32_t str;
-		int32_t vit;
-		int32_t dex;
-		int32_t intel;
-		int32_t mag;
-		int32_t chr;
-		uint8_t attack_delay;
-	};
-
-	struct HB_PACKED PacketNotifyQuestReward {
-		PacketHeader header;
-		int16_t who;
-		int16_t flag;
-		int32_t amount;
-		char reward_name[hb::shared::limits::ItemNameLen];
-		int32_t contribution;
-	};
-
-	struct HB_PACKED PacketNotifyExchangeItem {
-		PacketHeader header;
-		int16_t dir;
-		int32_t amount;
-		uint8_t color;
-		int16_t cur_durability;
-		int16_t max_durability;
-		int16_t performance;
-		char item_name[hb::shared::limits::ItemNameLen];
-		char char_name[hb::shared::limits::CharNameLen];
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
+		uint8_t who;
+		uint8_t is_given;
+		uint8_t reward_kind;
 		int16_t item_id;
+		int32_t amount;
+		int32_t contribution;
+		int32_t contribution_change;
 	};
 
 	struct HB_PACKED PacketNotifyRepairAllPricesHeader {
@@ -696,7 +469,9 @@ namespace net {
 		uint32_t kill_count;
 		char killer_name[hb::shared::limits::CharNameLen];
 		int16_t war_contribution;
+		std::uint8_t caption_key_sizes[4];
 	};
+	static_assert(sizeof(PacketNotifyEnemyKillReward) == 31);
 
 	struct HB_PACKED PacketNotifyPKcaptured {
 		PacketHeader header;
@@ -705,7 +480,9 @@ namespace net {
 		char victim_name[hb::shared::limits::CharNameLen];
 		uint32_t reward_gold;
 		uint32_t exp;
+		std::uint8_t caption_key_sizes[3];
 	};
+	static_assert(sizeof(PacketNotifyPKcaptured) == 32);
 
 	struct HB_PACKED PacketNotifyPKpenalty {
 		PacketHeader header;
@@ -717,11 +494,19 @@ namespace net {
 		uint32_t mag;
 		uint32_t chr;
 		uint32_t pk_count;
+		std::uint8_t caption_key_sizes[2];
 	};
+	static_assert(sizeof(PacketNotifyPKpenalty) == 40);
 
-	struct HB_PACKED PacketNotifyKilled {
+	/// <summary>Death notification with an opaque player name or an NPC localization key.</summary>
+	/// <remarks>A nonzero NPC key length selects the key. Only a named attacker has an appended caption key.</remarks>
+	struct HB_PACKED PacketNotifyKilled
+	{
 		PacketHeader header;
-		char attacker_name[hb::shared::limits::NpcNameLen];
+		char player_name[hb::shared::limits::CharNameLen];
+		std::uint8_t npc_name_key_size;
+		char npc_name_key[notice_wire::max_key_size];
+		std::uint8_t caption_key_size;
 	};
 
 	struct HB_PACKED PacketNotifyForceDisconn {
@@ -754,46 +539,16 @@ namespace net {
 		int16_t x;
 		int16_t y;
 		int16_t range;
-		char reward_name[hb::shared::limits::ItemNameLen];
 		char target_name[hb::shared::limits::NpcNameLen];
+		char text_key[64];
 	};
-
-	struct HB_PACKED PacketNotifyMapStatusHeader {
-		PacketHeader header;
-		char map_name[hb::shared::limits::MapNameLen];
-		int16_t index;
-		uint8_t total;
-	};
+	static_assert(sizeof(PacketNotifyNpcTalk) == 109);
 
 	struct HB_PACKED PacketNotifyMapStatusEntry {
 		uint8_t type;
 		int16_t x;
 		int16_t y;
 		uint8_t side;
-	};
-
-	struct HB_PACKED PacketNotifyMobKillCountHeader {
-		PacketHeader header;
-		int16_t total;
-	};
-
-	struct HB_PACKED PacketNotifyMobKillCountEntry {
-		int16_t kill_count;
-		int16_t next_count;
-		int16_t level;
-		char npc_name[hb::shared::limits::NpcNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyCannotGiveItem {
-		PacketHeader header;
-		uint16_t item_index;
-		int32_t amount;
-		char name[hb::shared::limits::ItemNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyGlobalAttackMode {
-		PacketHeader header;
-		uint8_t mode;
 	};
 
 	struct HB_PACKED PacketNotifyWhetherChange {
@@ -806,29 +561,13 @@ namespace net {
 		uint16_t chance;
 	};
 
-	struct HB_PACKED PacketNotifyEventFishMode {
+	/// <summary>Previews the fishable item, including its made-with bonus and half-price value.</summary>
+	struct HB_PACKED PacketNotifyEventFishMode
+	{
 		PacketHeader header;
-		uint16_t price;
-		char name[hb::shared::limits::NpcNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyCannotRating {
-		PacketHeader header;
-		uint16_t time_left;
-	};
-
-	struct HB_PACKED PacketNotifyCannotRepairItem {
-		PacketHeader header;
-		uint16_t item_index;
-		uint16_t reason;
-		char name[hb::shared::limits::ItemNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyCannotSellItem {
-		PacketHeader header;
-		uint16_t item_index;
-		uint16_t reason;
-		char name[hb::shared::limits::ItemNameLen];
+		std::uint16_t price;
+		std::int16_t item_id;
+		std::uint8_t made_plus;
 	};
 
 	struct HB_PACKED PacketNotifyDownSkillIndexSet {
@@ -846,12 +585,6 @@ namespace net {
 		int32_t v6;
 		int32_t v7;
 		int32_t v8;
-	};
-
-	struct HB_PACKED PacketNotifyTotalUsers {
-		PacketHeader header;
-		uint16_t total;
-		uint8_t padding[2];
 	};
 
 	struct HB_PACKED PacketNotifyDropItemFinCountChanged {
@@ -884,12 +617,250 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-#ifdef TESTER_ONLY
-	// TESTER MENU — tester-only packet structs
-	struct HB_PACKED TesterItemSearchEntry {
+	/// <summary>One item's instance data, the part the client cannot take from its item config.</summary>
+	/// <tags>item, instance, attributes</tags>
+	/// <remarks>Field names match item_instance_data and CItem::copy_attributes_to / load_attributes_from. Name, type, equip position, limits, weight and max durability come from the config by item_id.</remarks>
+	struct HB_PACKED PacketItemInstance {
 		int16_t item_id;
-		int16_t effect_type;  // ItemEffectType — determines valid prefixes
+		uint64_t count;
+		uint16_t cur_durability;
+		uint8_t item_color;
+		int16_t special_effect_value1;
+		int16_t special_effect_value2;
+		uint8_t custom_made;
+		uint8_t prefix_type;
+		uint8_t prefix_value;
+		uint8_t secondary_type;
+		uint8_t secondary_value;
+		uint8_t enchant_bonus;
+	};
+
+	/// <summary>ItemObtained: one item added to the bag.</summary>
+	/// <tags>item, obtained, inventory</tags>
+	struct HB_PACKED PacketNotifyItemGained {
+		PacketHeader header;
+		uint8_t is_new;
+		uint8_t is_equipped;
+		PacketItemInstance item;
+	};
+
+	/// <summary>ItemObtainedBulk: item_count separate copies of item (item.count is each copy's own count).</summary>
+	/// <tags>item, obtained, inventory, bulk</tags>
+	struct HB_PACKED PacketNotifyItemsGained {
+		PacketHeader header;
+		uint16_t item_count;
+		PacketItemInstance item;
+	};
+
+	/// <summary>ItemPurchased: the bought item and what it cost.</summary>
+	/// <tags>item, shop, purchase</tags>
+	struct HB_PACKED PacketNotifyItemBought {
+		PacketHeader header;
+		uint8_t is_new;
+		PacketItemInstance item;
+		uint32_t cost;
+	};
+
+	/// <summary>ItemToBank: an item stored in the bank (is_new 0 = refresh a slot).</summary>
+	/// <tags>item, bank, warehouse</tags>
+	/// <remarks>bank_index is 16-bit: MaxBankItems is 2000.</remarks>
+	struct HB_PACKED PacketNotifyItemBanked {
+		PacketHeader header;
+		uint16_t bank_index;
+		uint8_t is_new;
+		PacketItemInstance item;
+	};
+
+	/// <summary>OpenExchangeWindow and set_exchange_item: one item offered in a trade, on side mine or theirs.</summary>
+	/// <tags>exchange, trade, item</tags>
+	/// <remarks>item_index is the sender's own inventory slot for side mine, 0xFF for theirs. The client derives max durability and the "performance" value (special_effect_value2 + 100) itself.</remarks>
+	struct HB_PACKED PacketNotifyExchangeOffer {
+		PacketHeader header;
+		uint8_t side;                    // exchange_side
+		uint8_t item_index;
+		int32_t amount;
+		char owner_name[hb::shared::limits::CharNameLen];
+		PacketItemInstance item;
+	};
+
+	/// <summary>SellItemPrice: the sell-price quote.</summary>
+	/// <tags>shop, sell, quote</tags>
+	struct HB_PACKED PacketNotifySellQuote {
+		PacketHeader header;
+		uint8_t item_index;
+		uint16_t cur_durability;
+		uint32_t price;
+		uint32_t amount;
+	};
+
+	/// <summary>RepairItemPrice: the repair-price quote.</summary>
+	/// <tags>shop, repair, quote</tags>
+	struct HB_PACKED PacketNotifyRepairQuote {
+		PacketHeader header;
+		uint8_t item_index;
+		uint16_t cur_durability;
+		uint32_t price;
+	};
+
+	/// <summary>CannotSellItem, CannotRepairItem: the refused slot and why; the client names the item from its own copy.</summary>
+	/// <tags>shop, sell, repair, refused</tags>
+	struct HB_PACKED PacketNotifyItemRefused {
+		PacketHeader header;
+		uint16_t item_index;
+		uint16_t reason;
+	};
+
+	/// <summary>CannotGiveItem: the slot that could not be given and the intended recipient's name.</summary>
+	/// <tags>item, give, refused</tags>
+	struct HB_PACKED PacketNotifyGiveRefused {
+		PacketHeader header;
+		uint16_t item_index;
 		char name[hb::shared::limits::ItemNameLen];
+	};
+
+	/// <summary>ItemDurabilityEnd, ItemReleased: the inventory slot concerned.</summary>
+	/// <tags>item, durability, release, equipment</tags>
+	struct HB_PACKED PacketNotifyItemSlot {
+		PacketHeader header;
+		uint16_t item_index;
+	};
+
+	/// <summary>ItemAttributeChange: an item's new attributes and, for an upgrade, its outcome.</summary>
+	/// <tags>item, attributes, upgrade, enchant</tags>
+	struct HB_PACKED PacketNotifyItemAttributes {
+		PacketHeader header;
+		int16_t item_index;
+		uint8_t upgrade_result;          // item_upgrade_result
+		uint8_t custom_made;
+		uint8_t prefix_type;
+		uint8_t prefix_value;
+		uint8_t secondary_type;
+		uint8_t secondary_value;
+		uint8_t enchant_bonus;
+		int16_t special_effect_value1;
+		int16_t special_effect_value2;
+	};
+
+	/// <summary>ForceStatRefresh, SettingSuccess, StateChangeSuccess, LevelUp: the server's stats, level-up points and majestic points.</summary>
+	/// <tags>stats, level up, majestic points</tags>
+	/// <remarks>The client takes these values as they are; it applies no pending deltas of its own.</remarks>
+	struct HB_PACKED PacketNotifyStatSnapshot {
+		PacketHeader header;
+		int32_t level;
+		int32_t str;
+		int32_t vit;
+		int32_t dex;
+		int32_t intel;
+		int32_t mag;
+		int32_t chr;
+		uint8_t attack_delay;
+		uint16_t levelup_points;
+		int32_t majestic_points;
+	};
+
+	/// <summary>ForceMasteryRefresh, and after a StateChangeSuccess: the magic and skill mastery.</summary>
+	/// <tags>mastery, magic, skill</tags>
+	struct HB_PACKED PacketNotifyMasterySnapshot {
+		PacketHeader header;
+		uint8_t magic_mastery[kMaxMagicType];
+		uint8_t skill_mastery[kMaxSkillType];
+	};
+
+	/// <summary>TeleportRejected: the teleport auth was refused, and why.</summary>
+	/// <tags>teleport, rejected, recall</tags>
+	struct HB_PACKED PacketNotifyTeleportRejected {
+		PacketHeader header;
+		uint8_t reason;                  // teleport_reject_reason
+	};
+
+	/// <summary>Party: create_result, disbanded, already_in_party, cleared, with the event's sub-result.</summary>
+	/// <tags>party</tags>
+	struct HB_PACKED PacketNotifyPartyResult {
+		PacketHeader header;
+		uint8_t event;                   // party_event
+		uint8_t result;
+	};
+
+	/// <summary>PartyMember: member_joined or member_left, with the member's name.</summary>
+	/// <tags>party, member</tags>
+	struct HB_PACKED PacketNotifyPartyMember {
+		PacketHeader header;
+		uint8_t event;                   // party_event
+		uint8_t result;
+		char name[hb::shared::limits::CharNameLen];
+	};
+
+	/// <summary>PartyMembers: count names of CharNameLen bytes follow (0 resets the list).</summary>
+	/// <tags>party, member list</tags>
+	struct HB_PACKED PacketNotifyPartyMembers {
+		PacketHeader header;
+		uint8_t count;
+	};
+
+	/// <summary>Crusade: the crusade state (begin, duty change, end).</summary>
+	/// <tags>crusade, duty</tags>
+	struct HB_PACKED PacketNotifyCrusadeState {
+		PacketHeader header;
+		uint8_t active;
+		uint8_t duty;
+	};
+
+	/// <summary>CrusadeResult: the war ended; winner_side 0 = none, else the side.</summary>
+	/// <tags>crusade, result, winner</tags>
+	struct HB_PACKED PacketNotifyCrusadeResult {
+		PacketHeader header;
+		uint8_t winner_side;
+	};
+
+	/// <summary>CrusadeContribution: the personal contribution result screen.</summary>
+	/// <tags>crusade, contribution</tags>
+	/// <remarks>Zero means the crusade played in has finished, with no reward. Only a positive contribution has an appended caption key.</remarks>
+	struct HB_PACKED PacketNotifyCrusadeContribution {
+		PacketHeader header;
+		int32_t contribution;
+		std::uint8_t caption_key_size;
+	};
+
+	/// <summary>grand_magic_result: the meteor or grand-magic report; structure_hp holds the first four strike points.</summary>
+	/// <tags>crusade, meteor, grand magic</tags>
+	struct HB_PACKED PacketNotifyGrandMagicReport {
+		PacketHeader header;
+		char map_name[hb::shared::limits::MapNameLen];
+		uint16_t crashed_structures;
+		uint16_t structure_damage;
+		uint16_t casualties;
+		uint16_t active_structures;
+		uint8_t strike_point_count;      // how many of structure_hp are set (0-4)
+		uint16_t structure_hp[4];
+	};
+
+	/// <summary>MapStatusNext: one page of the crusade structure map; count PacketNotifyMapStatusEntry follow.</summary>
+	/// <tags>crusade, map status, structures</tags>
+	struct HB_PACKED PacketNotifyCrusadeMapPage {
+		PacketHeader header;
+		char map_name[hb::shared::limits::MapNameLen];
+		int16_t first_index;
+		uint8_t count;
+		uint8_t is_last;
+	};
+
+	/// <summary>EnergySphereGoalIn: a sphere reached a goal; contribution is the carrier's resulting contribution.</summary>
+	/// <tags>energy sphere, crusade, contribution</tags>
+	struct HB_PACKED PacketNotifyEnergySphereGoal {
+		PacketHeader header;
+		int16_t result;
+		int16_t side;
+		int16_t goal;
+		char name[hb::shared::limits::NpcNameLen];
+		int32_t contribution;
+	};
+
+#ifdef TESTER_ONLY
+	/// <summary>Identifies an item and its tester creation category.</summary>
+	struct HB_PACKED TesterItemSearchEntry
+	{
+		std::int16_t item_id;
+		std::int16_t effect_type;
 	};
 
 	struct HB_PACKED PacketNotifyTesterItemSearchResult {
@@ -897,6 +868,9 @@ namespace net {
 		int16_t count;
 		TesterItemSearchEntry entries[50];
 	};
+
+	static_assert(sizeof(TesterItemSearchEntry) == 4, "TesterItemSearchEntry wire size changed");
+	static_assert(sizeof(PacketNotifyTesterItemSearchResult) == 208, "PacketNotifyTesterItemSearchResult wire size changed");
 
 	struct HB_PACKED TesterMapEntry {
 		char name[11];
@@ -909,5 +883,35 @@ namespace net {
 	};
 #endif // TESTER_ONLY
 	HB_PACK_END
+
+	// The notify wire sizes: a change here is a protocol change.
+	static_assert(sizeof(PacketItemInstance) == 23, "PacketItemInstance wire size changed");
+	static_assert(sizeof(PacketNotifyItemGained) == 31, "PacketNotifyItemGained wire size changed");
+	static_assert(sizeof(PacketNotifyItemsGained) == 31, "PacketNotifyItemsGained wire size changed");
+	static_assert(sizeof(PacketNotifyItemBought) == 34, "PacketNotifyItemBought wire size changed");
+	static_assert(sizeof(PacketNotifyItemBanked) == 32, "PacketNotifyItemBanked wire size changed");
+	static_assert(sizeof(PacketNotifyExchangeOffer) == 46, "PacketNotifyExchangeOffer wire size changed");
+	static_assert(sizeof(PacketNotifySellQuote) == 17, "PacketNotifySellQuote wire size changed");
+	static_assert(sizeof(PacketNotifyRepairQuote) == 13, "PacketNotifyRepairQuote wire size changed");
+	static_assert(sizeof(PacketNotifyItemRefused) == 10, "PacketNotifyItemRefused wire size changed");
+	static_assert(sizeof(PacketNotifyGiveRefused) == 50, "PacketNotifyGiveRefused wire size changed");
+	static_assert(sizeof(PacketNotifyItemSlot) == 8, "PacketNotifyItemSlot wire size changed");
+	static_assert(sizeof(PacketNotifyItemAttributes) == 19, "PacketNotifyItemAttributes wire size changed");
+	static_assert(sizeof(PacketNotifyKilled) == 115, "PacketNotifyKilled wire size changed");
+	static_assert(sizeof(PacketNotifyEventFishMode) == 11, "PacketNotifyEventFishMode wire size changed");
+	static_assert(sizeof(PacketNotifyGizonItemChange) == 21, "PacketNotifyGizonItemChange wire size changed");
+	static_assert(sizeof(PacketNotifyStatSnapshot) == 41, "PacketNotifyStatSnapshot wire size changed");
+	static_assert(sizeof(PacketNotifyMasterySnapshot) == 166, "PacketNotifyMasterySnapshot wire size changed");
+	static_assert(sizeof(PacketNotifyTeleportRejected) == 7, "PacketNotifyTeleportRejected wire size changed");
+	static_assert(sizeof(PacketNotifyPartyResult) == 8, "PacketNotifyPartyResult wire size changed");
+	static_assert(sizeof(PacketNotifyPartyMember) == 19, "PacketNotifyPartyMember wire size changed");
+	static_assert(sizeof(PacketNotifyPartyMembers) == 7, "PacketNotifyPartyMembers wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeState) == 8, "PacketNotifyCrusadeState wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeResult) == 7, "PacketNotifyCrusadeResult wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeContribution) == 11, "PacketNotifyCrusadeContribution wire size changed");
+	static_assert(sizeof(PacketNotifyGrandMagicReport) == 34, "PacketNotifyGrandMagicReport wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeMapPage) == 21, "PacketNotifyCrusadeMapPage wire size changed");
+	static_assert(sizeof(PacketNotifyEnergySphereGoal) == 37, "PacketNotifyEnergySphereGoal wire size changed");
+	static_assert(sizeof(PacketNotifyQuestPrize) == 23, "PacketNotifyQuestPrize wire size changed");
 }
 }

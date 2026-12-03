@@ -1,0 +1,26 @@
+{
+  "id": "HH-0287",
+  "summary": "W2 typed per-message notify senders, first family",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-29T07:39:56Z",
+  "updated": "2026-11-30T00:54:09Z",
+  "links": {
+    "commits": [
+      "2a758229"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "`send_notify_msg` is one function with a large switch and generic v1-v4/string parameters (server-to-client audit). Replace it, one family at a time, with typed senders: one function per notify that takes the real fields and builds the real struct. Start with one family to set the pattern (for example items or combat). Later families get their own tickets.\n\n**Done when:**\n- the first family's notifies are all sent through typed senders, and their `send_notify_msg` arms are removed;\n- no wire bytes change;\n- builds pass on both platforms;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`.\n\n**Plan, 2026-11-29 (Opus researcher):**\n- **First family: Fishing.** It has 5 notifies: FishChance, FishCanceled, FishSuccess, FishFail and EventFishMode. They have 8 call sites: `fishing_manager.cpp` x6, `item_manager.cpp:2651` and `skill_manager.cpp:398`.\n- **Typed senders:** `FishingManager::send_*` members. Each fills the same `packet_notify.h` struct with the same casts as today's arm (`game.cpp:7161-7214`). The arms are removed in the same change (d-049).\n- **Traps:**\n  - Success and Fail use `PacketNotifySimpleShort`, not `PacketNotifyEmpty`.\n  - EventFishMode shares its label with EnergySphereGoalIn, which must stay.\n  - The 21-byte `memcpy` of the name is kept raw.\n  - The null guard is kept.\n- **Identity proof:** a field-by-field table in the review, a grep showing no family ids outside the senders, the `default:` warning at runtime, and a manual fishing test.\n- **Waits for:** the HH-0290 editor to leave server game.cpp.\n\n**Committed, 2026-11-28 (pm):** 2a758229. Review PASS (Sonnet, read-only): byte identity checked field by field. Builds verified on Windows and Linux. Manual fishing test pending.\n\n**Live round 3, 2026-11-29 (tester):** UNVERIFIED. A rod was created at the Elvine Farm river, but it could not be equipped (\"Your hands should be free to use this item.\"), because overlapping inventory items (filed separately) blocked the hit-test. Left: the manual fishing test.\n\n**Live round 30, 2026-11-29: PASS.** fishing dialog opened on elvfarm point 0 (EventFishMode 2887), chance moved 5 -> 91 %, Try Now sent 2583 and got FishSuccess 2890; a Crucian Carp (573) was caught and 90 exp given.\n"
+}

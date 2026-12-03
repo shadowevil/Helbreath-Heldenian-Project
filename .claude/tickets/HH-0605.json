@@ -1,0 +1,24 @@
+{
+  "id": "HH-0605",
+  "summary": "A refused scroll clears the cast pause and the last attack time at no cost, and can reveal the caster",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T16:25:43Z",
+  "updated": "2026-12-01T16:25:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0511"
+    ]
+  },
+  "body": "With HH-0511 a refused scroll is kept, but `player_magic_admit` and `player_magic_gate` have already run: they clear `m_magic_pause_time` and set `m_recent_attack_time` (`magic_manager.cpp:392`, `:461`), repeatably and free; before, each try cost the scroll. `player_magic_reveal_caster` also runs before the late refusals, so a refused summon or a NONE invisibility drops invisibility. By reading, HH-0511 reviewer, 2026-12-01.\n\nNot known: what a cleared pause allows.\n\n**Done when:** a refused cast changes nothing, or what it changes is shown to give nothing; tested; reviewed.\n\nSource: HH-0511 review, 2026-12-01.\n"
+}

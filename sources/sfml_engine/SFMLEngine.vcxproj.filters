@@ -78,12 +78,6 @@
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
-    <ClInclude Include="..\dependencies\shared\render\sprite_folder.h">
-      <Filter>Shared\Rendering</Filter>
-    </ClInclude>
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h">
-      <Filter>Shared\Rendering</Filter>
-    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
@@ -95,6 +89,7 @@
     <ClInclude Include="sfml_window.h" />
     <ClInclude Include="sfml_sprite.h" />
     <ClInclude Include="sfml_sprite_factory.h" />
+    <ClInclude Include="sfml_sheet_cache.h" />
     <ClInclude Include="sfml_text_renderer.h" />
     <ClInclude Include="sfml_bitmap_font.h" />
     <ClInclude Include="sfml_input.h" />
@@ -102,9 +97,6 @@
   <ItemGroup>
     <ClCompile Include="..\dependencies\shared\render\sprite_factory.cpp">
       <Filter>Shared\Interfaces</Filter>
-    </ClCompile>
-    <ClCompile Include="..\dependencies\shared\render\sprite_folder.cpp">
-      <Filter>Shared\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="..\dependencies\shared\render\text_lib.cpp">
       <Filter>Shared\Rendering</Filter>
@@ -114,6 +106,7 @@
     <ClCompile Include="sfml_window.cpp" />
     <ClCompile Include="sfml_sprite.cpp" />
     <ClCompile Include="sfml_sprite_factory.cpp" />
+    <ClCompile Include="sfml_sheet_cache.cpp" />
     <ClCompile Include="sfml_text_renderer.cpp" />
     <ClCompile Include="sfml_bitmap_font.cpp" />
     <ClCompile Include="sfml_input.cpp" />

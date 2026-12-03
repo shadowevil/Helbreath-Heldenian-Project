@@ -5,34 +5,25 @@
 #include "text_lib_ext.h"
 #include "config_manager.h"
 #include "action_id.h"
+#include "game/action/action_result.h"
 #include "audio_manager.h"
 #include "game_geometry.h"
+#include "localization.h"
 #include "world_overlay_queue.h"
-#include <cstdio>
-#include <format>
+#include "util/utf8.h"
+#include <algorithm>
+#include <array>
 #include <string>
+#include <string_view>
 
 
 using namespace hb::shared::action;
 
-// Multibyte character kind detection (replicates CGame::get_char_kind)
-static int get_char_kind(const char* str, int index)
+/// <summary>Checks whether a caption can use the legacy ASCII pixel face.</summary>
+static bool is_ascii_caption(std::string_view text)
 {
-	int kind = 1;
-	do
-	{
-		if (kind == 2) kind = 3;
-		else
-		{
-			if ((unsigned char)*str < 128) kind = 1;
-			else kind = 2;
-		}
-		str++;
-		index--;
-	} while (index >= 0);
-	return kind;
+	return std::ranges::all_of(text, [](unsigned char byte) { return byte < 128; });
 }
-static constexpr int CharKind_HAN1 = 2; // CharKind_HAN1 equivalent
 
 // ---------------------------------------------------------------
 // Slot management
@@ -88,34 +79,34 @@ int floating_text_manager::add_notify_text(notify_text_type eType, std::string_v
 	return bind_to_tile(i, object_id, map_data, -10, -10);
 }
 
-int floating_text_manager::add_damage_from_value(int damage, bool last_hit, uint32_t time,
+int floating_text_manager::add_damage_from_value(int damage, uint8_t flags, bool last_hit, uint32_t time,
                                              int object_id, CMapData* map_data)
 {
 	std::string txt;
 
-	if (damage == Sentinel::DamageImmune)
+	if (flags == damage_flag::immune)
 	{
-		txt = "* Immune *";
+		txt = hb::client::tr("combat.floating.immune");
 		audio_manager::get().play_game_sound(sound_type::character, 17, 0, 0);
 		return add_damage_text(damage_text_type::Medium, txt, time, object_id, map_data);
 	}
-	if (damage == Sentinel::MagicFailed)
+	if (flags == damage_flag::magic_failed)
 	{
-		txt = "* Failed! *";
+		txt = hb::client::tr("combat.floating.failed");
 		audio_manager::get().play_game_sound(sound_type::character, 17, 0, 0);
 		return add_damage_text(damage_text_type::Medium, txt, time, object_id, map_data);
 	}
 	if (damage > 128)
 	{
-		txt = "Critical!";
+		txt = hb::client::tr("combat.floating.critical");
 		return add_damage_text(damage_text_type::Large, txt, time, object_id, map_data);
 	}
 	if (damage > 0)
 	{
 		if (last_hit && damage >= 12)
-			txt = std::format("-{}Pts!", damage);
+			txt = hb::client::tr("combat.floating.damage_emphasis", {{"damage", std::to_string(damage)}});
 		else
-			txt = std::format("-{}Pts", damage);
+			txt = hb::client::tr("combat.floating.damage", {{"damage", std::to_string(damage)}});
 
 		damage_text_type eType;
 		if (damage < 12)       eType = damage_text_type::Small;
@@ -172,12 +163,15 @@ floating_text* floating_text_manager::get(int index)
 	return nullptr;
 }
 
-void floating_text_manager::update_position(int index, short sX, short sY)
+void floating_text_manager::update_position(int index, short sX, short sY, hb::shared::render::world_offset shift)
 {
 	if (index >= 0 && index < max_messages && m_messages[index])
 	{
-		m_messages[index]->m_x = sX;
-		m_messages[index]->m_y = sY;
+		floating_text& msg = *m_messages[index];
+		msg.m_x = sX;
+		msg.m_y = sY;
+		msg.m_anchor_shift_x = shift.x;
+		msg.m_anchor_shift_y = shift.y;
 	}
 }
 
@@ -206,7 +200,8 @@ void floating_text_manager::queue_visible(short min_x, short min_y, short max_x,
 		if (m_messages[i]->m_x < min_x || m_messages[i]->m_x > max_x ||
 		    m_messages[i]->m_y < min_y || m_messages[i]->m_y > max_y)
 			continue;
-		queue.add_floating_text(i, {m_messages[i]->m_x, m_messages[i]->m_y});
+		queue.add_floating_text(i, {m_messages[i]->m_x, m_messages[i]->m_y},
+			m_messages[i]->m_anchor_shift_x, m_messages[i]->m_anchor_shift_y);
 	}
 }
 
@@ -217,122 +212,91 @@ void floating_text_manager::draw_single(int index, short sX, short sY,
 	draw_message(*m_messages[index], sX, sY, cur_time, renderer);
 }
 
+/// <summary>Draws one message at the anchor: nothing until its show delay passes, then it rises by linear interpolation and is drawn in the sprite-font, spell-cast shout or wrapped-text path.</summary>
+/// <tags>chat bubble, damage numbers, spell shout, 3.82 match</tags>
 void floating_text_manager::draw_message(const floating_text& msg, short sX, short sY,
                                        uint32_t cur_time, hb::shared::render::IRenderer* renderer)
 {
 	const auto& params = msg.get_params();
 
-	// Compute elapsed time
 	uint32_t elapsed = cur_time - msg.m_time;
 	if (elapsed < params.m_show_delay_ms) return;
 	uint32_t visible = elapsed - params.m_show_delay_ms;
 
-	// Compute rise offset via linear interpolation
 	int rise;
 	if (params.m_rise_duration_ms <= 0 || static_cast<int>(visible) >= params.m_rise_duration_ms)
 		rise = params.m_rise_pixels;
 	else
 		rise = static_cast<int>((visible * params.m_rise_pixels) / params.m_rise_duration_ms);
+	// 3.82's default iLoc: 10 until 352 ms, then 9
+	constexpr int settle_hold_ms = 32;
+	if (params.m_settle_back && static_cast<int>(visible) > params.m_rise_duration_ms + settle_hold_ms)
+		rise = params.m_rise_pixels - 1;
 
-	// Detail-level transparency
 	bool is_trans = (config_manager::get().get_detail_level() != 0);
 
 	if (params.m_use_sprite_font)
 	{
-		// Sprite font path: split text into 20-char lines for multi-line display
-		// Note: Text encoding is EUC-KR (legacy Korean). get_char_kind detects multibyte boundaries.
-		const std::string& text = msg.m_text;
-		std::string msg_a, msg_b, msg_c;
-		int lines = 0;
-		size_t pos = 0;
-
-		if (pos < text.size()) {
-			size_t count = std::min<size_t>(20, text.size() - pos);
-			if (count == 20 && pos + 20 < text.size()) {
-				int ret = get_char_kind(text.c_str() + pos, 19);
-				if (ret == CharKind_HAN1) count = 21;
-			}
-			msg_a = text.substr(pos, count);
-			pos += count;
-			lines = 1;
-		}
-
-		if (pos < text.size()) {
-			size_t count = std::min<size_t>(20, text.size() - pos);
-			if (count == 20 && pos + 20 < text.size()) {
-				int ret = get_char_kind(text.c_str() + pos, 19);
-				if (ret == CharKind_HAN1) count = 21;
-			}
-			msg_b = text.substr(pos, count);
-			pos += count;
-			lines = 2;
-		}
-
-		if (pos < text.size()) {
-			size_t count = std::min<size_t>(20, text.size() - pos);
-			if (count == 20 && pos + 20 < text.size()) {
-				int ret = get_char_kind(text.c_str() + pos, 19);
-				if (ret == CharKind_HAN1) count = 21;
-			}
-			msg_c = text.substr(pos, count);
-			pos += count;
-			lines = 3;
-		}
-
-		// Compute text pixel width for centering
-		int size = 0;
-		for (size_t i = 0; i < msg_a.size(); i++)
+		constexpr int code_points_per_line = 20;
+		constexpr int line_step = 16;
+		std::array<std::string_view, 3> lines;
+		std::string_view remaining = msg.m_text;
+		std::size_t line_count = 0;
+		while (!remaining.empty() && line_count < lines.size())
 		{
-			if (static_cast<unsigned char>(msg_a[i]) >= 128) { size += 5; i++; }
-			else size += 4;
+			std::size_t bytes = 0;
+			for (int i = 0; i < code_points_per_line && bytes < remaining.size(); ++i)
+				bytes += hb::shared::utf8::first_size(remaining.substr(bytes));
+			lines[line_count++] = remaining.substr(0, bytes);
+			remaining.remove_prefix(bytes);
 		}
 
-		int font_id = GameFont::SprFont3_0 + params.m_font_offset;
-		int base_y = sY - params.m_start_offset_y - rise;
-
-		// Damage/LevelUp/enemy_kill: yellow sprite font with multi-line support
+		const bool use_pixel_face = is_ascii_caption(msg.m_text);
+		const int font_id = use_pixel_face ? GameFont::SprFont3_0 + params.m_font_offset : GameFont::Default;
+		const int base_y = sY - params.m_start_offset_y - rise;
 		auto style = is_trans
 			? hb::shared::text::TextStyle::from_color(GameColors::Yellow2x).with_alpha(0.7f).with_additive()
 			: hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow2x).with_additive();
+		if (!use_pixel_face)
+			style = style.with_font_size(17 - 2 * params.m_font_offset).with_weight(hb::shared::text::font_weight::bold);
 
-		switch (lines) {
-		case 1:
-			hb::shared::text::draw_text(font_id, sX - size, base_y, msg_a.c_str(), style);
-			break;
-		case 2:
-			hb::shared::text::draw_text(font_id, sX - size, base_y - 16, msg_a.c_str(), style);
-			hb::shared::text::draw_text(font_id, sX - size, base_y, msg_b.c_str(), style);
-			break;
-		case 3:
-			hb::shared::text::draw_text(font_id, sX - size, base_y - 32, msg_a.c_str(), style);
-			hb::shared::text::draw_text(font_id, sX - size, base_y - 16, msg_b.c_str(), style);
-			hb::shared::text::draw_text(font_id, sX - size, base_y, msg_c.c_str(), style);
-			break;
+		const int pixel_x = sX - 4 * static_cast<int>(lines.front().size());
+		for (std::size_t i = 0; i < line_count; ++i)
+		{
+			const int x = use_pixel_face ? pixel_x : sX - hb::shared::text::measure_text(font_id, lines[i], style).width / 2;
+			const int y = base_y - line_step * static_cast<int>(line_count - i - 1);
+			hb::shared::text::draw_text(font_id, x, y, lines[i], style);
 		}
 	}
 	else if (msg.m_category == floating_text::Category::Notify &&
 	         msg.m_notify_type == notify_text_type::magic_cast_name)
 	{
-		// Spell-cast shout as 3.82 drew it (DrawChatMsgBox types 41/42): the default font, drawn twice 1 px apart
-		// in x, no shadow. Centred on the width the TTF draws (HH-0104): 3.82's 4 px-per-letter estimate
-		// matched its wider font and leaves this one left of the head
-		const int x = sX - hb::shared::text::measure_text(GameFont::Default, msg.m_text.c_str()).width / 2;
+		// The English 3.82 shout uses the large red sprite font over its two-point shadow (HH-0163).
+		const bool use_pixel_face = is_ascii_caption(msg.m_text);
+		const int font_id = use_pixel_face ? GameFont::SprFont3_0 : GameFont::Default;
+		auto style = hb::shared::text::TextStyle::with_two_point_shadow(params.m_color).with_additive();
+		if (!use_pixel_face)
+			style = style.with_font_size(17).with_weight(hb::shared::text::font_weight::bold);
+		const int x = sX - hb::shared::text::measure_text(font_id, msg.m_text, style).width / 2;
 		const int y = sY - params.m_start_offset_y - rise;
-		const auto style = hb::shared::text::TextStyle::from_color(params.m_color);
-		hb::shared::text::draw_text(GameFont::Default, x, y, msg.m_text.c_str(), style);
-		hb::shared::text::draw_text(GameFont::Default, x + 1, y, msg.m_text.c_str(), style);
+		hb::shared::text::draw_text(font_id, x, y, msg.m_text, style);
 	}
 	else
 	{
-		// hb::shared::render::Renderer text path (chat, skill change) — word-wrap handled by TextLib
-		const char* text = msg.m_text.c_str();
+		const std::string_view text = msg.m_text;
 		hb::shared::render::Color rgb = params.m_color;
 
-		int text_height = hb::shared::text::measure_wrapped_text_height(GameFont::Default, text, 160);
-		int box_height = params.m_start_offset_y + text_height;
-		int box_y = sY - box_height - rise;
+		// 3.82 (DrawChatMsgBox default case): the 160 px wide box's top is 65 px above the anchor, 18 px higher for
+		// each 160 px of the whole string's width (Size.cx / 160, up to 3); the box's bottom is the anchor
+		constexpr int wrap_width = 160;
+		constexpr int line_step = 18;
+		const int extra_lines = (std::min)(hb::shared::text::measure_text(GameFont::Default, text).width / wrap_width, 3);
+		// GDI drew the cell from the box top, the ink of capitals and ascenders 3 px below it (Comic Sans MS 16, measured);
+		// the wrapped draw puts the ink top on the box top, so the box moves down by that much
+		constexpr int gdi_ink_top = 3;
+		const int box_height = params.m_start_offset_y + line_step * extra_lines;
+		const int box_y = sY - box_height - rise + gdi_ink_top;
 
-		// Shadow (+1,0) and (0,+1) offsets in black, then foreground
 		auto black = hb::shared::text::TextStyle::from_color(hb::shared::render::Color::Black());
 		hb::shared::text::draw_text_wrapped(GameFont::Default, sX - 80 + 1, box_y, 160, box_height, text, black, hb::shared::text::Align::TopCenter);
 		hb::shared::text::draw_text_wrapped(GameFont::Default, sX - 80, box_y + 1, 160, box_height, text, black, hb::shared::text::Align::TopCenter);

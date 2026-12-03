@@ -1,10 +1,12 @@
 // TESTER MENU — entire file is tester-only
 #pragma once
+#include "build_flags.h"
 #ifdef TESTER_ONLY
 #include "dialog_box.h"
 #include "packet/packet_notify.h"
 #include "item/item_attributes.h"
 #include <string>
+#include <string_view>
 #include <vector>
 
 class DialogBox_ItemCreator : public IDialogBox
@@ -20,13 +22,12 @@ public:
 	void receive_search_results(const hb::net::PacketNotifyTesterItemSearchResult* pkt);
 	void on_enter_pressed();
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 private:
 	enum class item_category { none, weapon, armor, magic_weapon };
 
 	int m_page = 0;
 
-	// Search state
 	std::string m_search_text;
 	std::string m_last_sent_search;
 	int m_result_count = 0;
@@ -39,7 +40,6 @@ private:
 	short m_last_sx = 0;
 	short m_last_sy = 0;
 
-	// Attribute configuration
 	int m_prefix_index = 0;
 	int m_prefix_value = 1;
 	int m_secondary_index = 0;
@@ -52,13 +52,12 @@ private:
 	struct attr_option
 	{
 		int type;
-		const char* name;
+		std::string_view key;
 		int multiplier;
 	};
 	std::vector<attr_option> m_valid_prefixes;
 	std::vector<attr_option> m_valid_secondaries;
 
-	// Dropdown state
 	enum class dropdown_id : int
 	{
 		none = -1,
@@ -73,7 +72,7 @@ private:
 
 	void build_valid_options(int16_t effect_type);
 	static item_category classify_item(int16_t effect_type);
-	static const char* category_name(item_category cat);
+	static std::string_view category_name(item_category cat);
 	std::string build_preview_string() const;
 
 	void draw_search_page(short sX, short sY, short size_x, short mouse_x, short mouse_y, short z);
@@ -81,8 +80,7 @@ private:
 	bool on_click_search(short sX, short sY, short size_x);
 	bool on_click_configure(short sX, short sY, short size_x);
 
-	// UI helpers
-	void draw_dropdown_field(int x, int y, int w, const char* text, bool is_open, bool is_hover);
+	void draw_dropdown_field(int x, int y, int w, std::string_view text, bool is_open, bool is_hover);
 	int get_open_dropdown_count() const;
 };
 #endif // TESTER_ONLY

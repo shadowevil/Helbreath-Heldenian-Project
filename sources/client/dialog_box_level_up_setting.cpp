@@ -1,6 +1,7 @@
 #include "dialog_box_level_up_setting.h"
 #include "game.h"
-#include "lan_eng.h"
+#include "localization.h"
+#include <string_view>
 #include <algorithm>
 #include <format>
 #include <string>
@@ -17,31 +18,28 @@ DialogBox_LevelUpSetting::DialogBox_LevelUpSetting(CGame* game)
 	m_can_close_on_right_click = false;
 }
 
-void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, const char* label,
+void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, std::string_view label,
                                             int current_stat, int pending_change, short mouse_x, short mouse_y,
                                             int arrow_y_offset, bool can_increase, bool can_decrease)
 {
 	std::string txt;
 	uint32_t time = m_game->m_cur_time;
 
-	// Stat label
-	put_string(sX + 24, sY + y_offset, (char*)label, GameColors::UIBlack);
+	put_string(sX + 24, sY + y_offset, label,
+		hb::client::dialog_text::style(hb::client::dialog_text::role::value).with_weight(hb::shared::text::font_weight::semi_bold));
 
-	// Current value
 	txt = std::format("{}", current_stat);
-	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), GameColors::UILabel);
+	draw_stat_value(sX, sY, stat_box::current, y_offset, txt, hb::client::dialog_text::role::label);
 
-	// New value (with pending changes)
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
-	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
-		new_stat != current_stat ? GameColors::UIRed : GameColors::UILabel);
+	draw_stat_value(sX, sY, stat_box::next, y_offset, txt,
+		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
 	// + arrow highlight (the lit kit button over the table's unlit one)
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_increase)
 		m_game->get_panel_kit().piece("btn_sq_plus", sX + 195, sY + arrow_y_offset);
 
-	// - arrow highlight
 	if ((mouse_x >= sX + 210) && (mouse_x <= sX + 220) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_decrease)
 		m_game->get_panel_kit().piece("btn_sq_minus", sX + 210, sY + arrow_y_offset);
 }
@@ -59,36 +57,33 @@ void DialogBox_LevelUpSetting::on_draw()
 	draw_tall_frame(tall_frame::stone, sX, sY, 2);   // "Level up Setting"
 	draw_stat_table(sX, sY);
 
-	// Header text
-	put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_LEVELUP_SETTING1);
-	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING2);
+	put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.level_up.stat_increase.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 65, hb::client::tr("ui.level_up.stat_increase.line_2"));
 
-	// Points Left
-	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING3, GameColors::UIBlack);
+	put_string(sX + 20, sY + 85, hb::client::tr("ui.level_up.points_remaining"), hb::client::dialog_text::role::value);
 	txt = std::format("{}", player().m_lu_point);
-	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(),
-		player().m_lu_point > 0 ? GameColors::UIGreen : GameColors::UIBlack);
+	draw_stat_value(sX, sY, stat_box::points, 102, txt,
+		player().m_lu_point > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	// draw stat rows — can_increase checks base + pending against max
-	draw_stat_row(sX, sY, 125, DRAW_DIALOGBOX_LEVELUP_SETTING4, player().m_str, player().m_lu_str,
+	draw_stat_row(sX, sY, 125, hb::client::tr("ui.create_character.strength"), player().m_str, player().m_lu_str,
 	            mouse_x, mouse_y, 127, ((player().m_str + player().m_lu_str) < m_game->m_max_stats), (player().m_lu_str > 0));
 
-	draw_stat_row(sX, sY, 144, DRAW_DIALOGBOX_LEVELUP_SETTING5, player().m_vit, player().m_lu_vit,
+	draw_stat_row(sX, sY, 144, hb::client::tr("ui.create_character.vitality"), player().m_vit, player().m_lu_vit,
 	            mouse_x, mouse_y, 146, ((player().m_vit + player().m_lu_vit) < m_game->m_max_stats), (player().m_lu_vit > 0));
 
-	draw_stat_row(sX, sY, 163, DRAW_DIALOGBOX_LEVELUP_SETTING6, player().m_dex, player().m_lu_dex,
+	draw_stat_row(sX, sY, 163, hb::client::tr("ui.create_character.dexterity"), player().m_dex, player().m_lu_dex,
 	            mouse_x, mouse_y, 165, ((player().m_dex + player().m_lu_dex) < m_game->m_max_stats), (player().m_lu_dex > 0));
 
-	draw_stat_row(sX, sY, 182, DRAW_DIALOGBOX_LEVELUP_SETTING7, player().m_int, player().m_lu_int,
+	draw_stat_row(sX, sY, 182, hb::client::tr("ui.create_character.intelligence"), player().m_int, player().m_lu_int,
 	            mouse_x, mouse_y, 184, ((player().m_int + player().m_lu_int) < m_game->m_max_stats), (player().m_lu_int > 0));
 
-	draw_stat_row(sX, sY, 201, DRAW_DIALOGBOX_LEVELUP_SETTING8, player().m_mag, player().m_lu_mag,
+	draw_stat_row(sX, sY, 201, hb::client::tr("ui.create_character.magic"), player().m_mag, player().m_lu_mag,
 	            mouse_x, mouse_y, 203, ((player().m_mag + player().m_lu_mag) < m_game->m_max_stats), (player().m_lu_mag > 0));
 
-	draw_stat_row(sX, sY, 220, DRAW_DIALOGBOX_LEVELUP_SETTING9, player().m_charisma, player().m_lu_char,
+	draw_stat_row(sX, sY, 220, hb::client::tr("ui.create_character.charisma"), player().m_charisma, player().m_lu_char,
 	            mouse_x, mouse_y, 222, ((player().m_charisma + player().m_lu_char) < m_game->m_max_stats), (player().m_lu_char > 0));
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -118,7 +113,6 @@ bool DialogBox_LevelUpSetting::handle_stat_click(short mouse_x, short mouse_y, s
 {
 	bool majestic_open = m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ChangeStatsMajestic);
 
-	// + button
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + y_offset) && (mouse_y <= sY + y_offset + 6) &&
 	    ((current_stat + pending_change) < m_game->m_max_stats) && (player().m_lu_point > 0))
 	{
@@ -162,7 +156,6 @@ bool DialogBox_LevelUpSetting::handle_stat_click(short mouse_x, short mouse_y, s
 		return true;
 	}
 
-	// - button
 	if ((mouse_x >= sX + 210) && (mouse_x <= sX + 220) && (mouse_y >= sY + y_offset) && (mouse_y <= sY + y_offset + 6) &&
 	    (pending_change > 0))
 	{
@@ -213,31 +206,24 @@ bool DialogBox_LevelUpSetting::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Strength +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 127, player().m_str, player().m_lu_str))
 		return true;
 
-	// Vitality +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 146, player().m_vit, player().m_lu_vit))
 		return true;
 
-	// Dexterity +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 165, player().m_dex, player().m_lu_dex))
 		return true;
 
-	// Intelligence +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 184, player().m_int, player().m_lu_int))
 		return true;
 
-	// Magic +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 203, player().m_mag, player().m_lu_mag))
 		return true;
 
-	// Charisma +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 222, player().m_charisma, player().m_lu_char))
 		return true;
 
-	// Close/OK button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
@@ -259,7 +245,6 @@ bool DialogBox_LevelUpSetting::on_click()
 		return true;
 	}
 
-	// Majestic button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
@@ -276,7 +261,7 @@ bool DialogBox_LevelUpSetting::on_click()
 	return false;
 }
 
-bool DialogBox_LevelUpSetting::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_LevelUpSetting::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	auto* charDlg = get_dialog_box(DialogBoxId::CharacterInfo);

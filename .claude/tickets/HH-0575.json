@@ -1,0 +1,21 @@
+{
+  "id": "HH-0575",
+  "summary": "Clear the unused slate frames of game_dialogs/006.png",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T05:00:00Z",
+  "updated": "2026-12-01T05:00:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`game_dialogs/006.png` frames 3-8 (the old slate art) have no user since HH-0570. Archive the sheet as it is at HEAD first; the user has an uncommitted one-pixel edit in the working copy, so the frames are cleared only together with the user.\n\n**Done when:** the six frames are empty, the sheet is archived, the edit of the user is settled.\n\nSource: HH-0570, 2026-11-30.\n"
+}

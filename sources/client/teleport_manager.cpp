@@ -1,13 +1,21 @@
 #include "teleport_manager.h"
+#include "fixed_text.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "game_mode_manager.h"
+#include "cursor_target.h"
+#include "game/action/action_def.h"
+#include "player.h"
 #include "packet/packet_response.h"
 #include "packet/packet_helpers.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "packet/shared_packets.h"
+#include <algorithm>
+#include <cstddef>
 
 using namespace hb::shared::net;
-using namespace hb::client::net;
+using namespace hb::shared::action;
 
 teleport_manager::teleport_manager() = default;
 teleport_manager::~teleport_manager() = default;
@@ -76,6 +84,15 @@ void teleport_manager::on_auth_rejected()
 
 void teleport_manager::on_map_loaded()
 {
+	// Init data in the middle of the fade-out: the server answered this teleport (or moved the player) before the
+	// RequestTeleport was sent, so the teleport ends here and none is requested (HH-0506)
+	if (m_state == teleport_state::fading_out)
+	{
+		m_state = teleport_state::idle;
+		m_fade_alpha = 0.0f;
+		m_is_requested = false;
+		return;
+	}
 	if (m_state != teleport_state::awaiting_data) return;
 	m_state = teleport_state::transitioning;
 
@@ -113,7 +130,7 @@ void teleport_manager::update()
 		m_game->send_game_packet(req, false);
 	}
 	teleport_manager::get().set_requested(true);
-			m_game->change_game_mode(GameMode::WaitingInitData);
+			hb::client::change_game_mode(m_game, GameMode::WaitingInitData);
 			m_state = teleport_state::awaiting_data;
 		}
 		break;
@@ -141,86 +158,81 @@ void teleport_manager::update()
 	}
 }
 
-void teleport_manager::handle_teleport_list(char* data)
+void teleport_manager::handle_teleport_list(char* data, uint32_t msg_size)
 {
 	int i;
 #ifdef _DEBUG
-	m_game->add_event_list("Teleport ???", 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.teleport.debug_destination_list"), 10);
 #endif
-	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(
-		data, sizeof(hb::net::PacketResponseTeleportListHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(data, msg_size);
 	if (!header) return;
 	const auto* entries = reinterpret_cast<const hb::net::PacketResponseTeleportListEntry*>(
 		data + sizeof(hb::net::PacketResponseTeleportListHeader));
-	m_map_count = header->count;
-	if (m_map_count < 0) m_map_count = 0;
-	if (m_map_count > static_cast<int>(m_list.size())) m_map_count = static_cast<int>(m_list.size());
+	// The entries the list holds follow the header: a message too short for them is ignored (HH-0211).
+	const int count = std::clamp(static_cast<int>(header->count), 0, static_cast<int>(m_list.size()));
+	if (msg_size < sizeof(hb::net::PacketResponseTeleportListHeader)
+		+ static_cast<std::size_t>(count) * sizeof(hb::net::PacketResponseTeleportListEntry)) return;
+	m_map_count = count;
 	for (i = 0; i < m_map_count; i++)
 	{
 		m_list[i].index = entries[i].index;
-		m_list[i].mapname.assign(entries[i].map_name, strnlen(entries[i].map_name, 10));
+		m_list[i].mapname = hb::client::read_fixed_text(entries[i].map_name).substr(0, 10);
 		m_list[i].x = entries[i].x;
 		m_list[i].y = entries[i].y;
 		m_list[i].cost = entries[i].cost;
 	}
 }
 
-void teleport_manager::handle_charged_teleport(char* data)
+void teleport_manager::handle_charged_teleport(char* data, uint32_t msg_size)
 {
 	short reject_reason = 0;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseChargedTeleport>(
-		data, sizeof(hb::net::PacketResponseChargedTeleport));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseChargedTeleport>(data, msg_size);
 	if (!pkt) return;
 	reject_reason = pkt->reason;
 
 #ifdef _DEBUG
-	m_game->add_event_list("charged teleport ?", 10);
+	event_list_manager::get().add_event(hb::client::tr("notice.teleport.debug_charge_result"), 10);
 #endif
 
 	switch (reject_reason) {
 	case 1:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.level_too_low"), 10);
 		break;
 	case 2:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.civilian_ineligible"), 10);
 		break;
 	case 3:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT3, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.traveler_ineligible"), 10);
 		break;
 	case 4:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT4, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.criminal_ineligible"), 10);
 		break;
 	case 5:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT5, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.same_town"), 10);
 		break;
 	case 6:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT6, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.insufficient_gold"), 10);
 		break;
 	default:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT7, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.teleport.unavailable"), 10);
 	}
 }
 
-void teleport_manager::handle_heldenian_teleport_list(char* data)
+void teleport_manager::handle_heldenian_teleport_list(char* data, uint32_t msg_size)
 {
-	int i;
-#ifdef _DEBUG
-	m_game->add_event_list("Teleport ???", 10);
-#endif
-	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(
-		data, sizeof(hb::net::PacketResponseTeleportListHeader));
-	if (!header) return;
-	const auto* entries = reinterpret_cast<const hb::net::PacketResponseTeleportListEntry*>(
-		data + sizeof(hb::net::PacketResponseTeleportListHeader));
-	m_map_count = header->count;
-	if (m_map_count < 0) m_map_count = 0;
-	if (m_map_count > static_cast<int>(m_list.size())) m_map_count = static_cast<int>(m_list.size());
-	for (i = 0; i < m_map_count; i++)
-	{
-		m_list[i].index = entries[i].index;
-		m_list[i].mapname.assign(entries[i].map_name, strnlen(entries[i].map_name, 10));
-		m_list[i].x = entries[i].x;
-		m_list[i].y = entries[i].y;
-		m_list[i].cost = entries[i].cost;
-	}
+	// The same layout as the teleport list
+	handle_teleport_list(data, msg_size);
+}
+
+void teleport_manager::request_teleport_and_wait_data()
+{
+	if (teleport_manager::get().is_requested()) return;
+	if (teleport_manager::get().is_active()) return;
+
+	m_game->m_player->m_Controller.set_command(Type::stop);
+	m_game->m_player->m_Controller.action().clear_in_flight();
+	if (CursorTarget::GetCursorStatus() != CursorStatus::AwaitRelease)
+		CursorTarget::set_cursor_status(CursorStatus::Null);
+
+	teleport_manager::get().request_auth(m_game->m_player->m_player_x, m_game->m_player->m_player_y);
 }

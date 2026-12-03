@@ -1,11 +1,12 @@
 // application.cpp: Base class implementation
 //
 // Routes IWindowEventHandler callbacks and owns the main loop.
-//////////////////////////////////////////////////////////////////////
 
 #include "application.h"
 #include "renderer_factory.h"
 #include "input.h"
+
+#include <exception>
 
 namespace hb::shared::render {
 
@@ -28,21 +29,41 @@ bool application::initialize()
 	return true;
 }
 
+bool application::realize_window()
+{
+	try
+	{
+		if (Window::realize()) return true;
+	}
+	catch (const std::exception& error)
+	{
+		m_window = Window::get();
+		on_window_realization_failed(error.what());
+		return false;
+	}
+	// A false result means the renderer factory has released the window.
+	m_window = nullptr;
+	on_window_realization_failed({});
+	return false;
+}
+
 int application::run()
 {
-	// --- Realize the OS window with configured params + init input ---
-	if (!Window::realize())
+	if (!realize_window())
 	{
-		Window::show_error("ERROR", "Failed to create window!");
 		on_uninitialize();
+		Window::destroy();
+		m_window = nullptr;
+		m_initialized = false;
 		return 1;
 	}
 
-	// --- Post-realize initialization (renderer, resources) ---
 	if (!on_start())
 	{
 		on_uninitialize();
 		Window::destroy();
+		m_window = nullptr;
+		m_initialized = false;
 		return 1;
 	}
 
@@ -50,7 +71,6 @@ int application::run()
 	m_window->set_event_handler(this);
 	m_window->show();
 
-	// --- Main loop: engine polls, application runs ---
 	while (m_running)
 	{
 		hb::shared::input::begin_frame();
@@ -64,7 +84,6 @@ int application::run()
 		on_run();
 	}
 
-	// --- shutdown ---
 	m_window->set_event_handler(nullptr);
 	on_uninitialize();
 	Window::destroy();
@@ -74,7 +93,6 @@ int application::run()
 	return 0;
 }
 
-// --- IWindowEventHandler: Input → IInput + game key hook ---
 
 void application::on_key_down(KeyCode key)
 {
@@ -134,7 +152,6 @@ void application::on_mouse_wheel(int delta, int x, int y)
 	}
 }
 
-// --- IWindowEventHandler: Window lifecycle → on_event() ---
 
 void application::on_close()
 {
@@ -156,14 +173,12 @@ void application::on_destroy()
 	// No-op — cleanup is handled by on_uninitialize() in run() teardown
 }
 
-// --- Platform-specific passthrough ---
 
 bool application::on_custom_message(uint32_t message, uintptr_t wparam, intptr_t lparam)
 {
 	return on_native_message(message, wparam, lparam);
 }
 
-// --- Default implementations for optional overrides ---
 
 bool application::on_native_message(uint32_t /*message*/, uintptr_t /*wparam*/, intptr_t /*lparam*/)
 {
@@ -172,7 +187,6 @@ bool application::on_native_message(uint32_t /*message*/, uintptr_t /*wparam*/, 
 
 void application::on_key_event(KeyCode /*key*/, bool /*pressed*/)
 {
-	// Default: no game-specific key handling
 }
 
 bool application::on_text_input(hb::shared::types::NativeWindowHandle /*hwnd*/,

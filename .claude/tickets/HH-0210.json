@@ -1,0 +1,33 @@
+{
+  "id": "HH-0210",
+  "summary": "Server dispatcher reads a stale header for an empty-body message",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T18:35:48Z",
+  "links": {
+    "commits": [
+      "acf30fb5"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0209"
+    ]
+  },
+  "body": "Found by the HH-0209 editor, 2026-11-27 (unverified): the server dispatcher casts PacketHeader with sizeof, not msg_size, and the socket's async path hands a message with an empty body to the queue as nullptr with size 0; with the message buffer cleared only once per loop, the header is then read from the previous message's bytes.\n\n**Done when:** the dispatcher checks msg_size against sizeof(PacketHeader) and refuses empty or short messages, verified by a forged empty message; reviewed.\n\nSource: HH-0209 editor report, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** acf30fb5. Opus review PASS WITH FIXES, no must-fix; the should-fix (init-data config hashes copied without a bound, a forged-client over-read) fixed by the Coordinator with strnlen bounded by the field; server and client Debug build 0 errors. Live forged empty-message test pending the deploy.\n\n**Done, 2026-11-27 (pm):** live: two forged frames to the login port (2-byte body, header-only) were closed within 0.03 s; audit_events rows 57/58 'Login message refused (short header)' size=2 / size=0 expected=6. Game-port path not exercised live (same code shape, reviewed).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:08:35Z",
+      "body": "Editor progress, 2026-11-27 (checkpoints 44a6fecf + a8ea38c0; not built, not reviewed):\n\n- Server `msg_process`: both header casts (game client and login) now take `msg_size`. A game-client message shorter than `PacketHeader` (size 0 included) goes to the new `CGame::refuse_short_packet` (rate-capped security line on the player's refusal limiter, one violation on `m_action_state`, disconnect at the threshold); `m_last_msg_id` is set to 0 for it. A short login message is logged through the new `LoginServer::refuse_short_request` (its own limiter) and the login connection is closed, as after every login message (before, the `break` skipped `delete_login_client`).\n- `refuse_short_motion` (HH-0209) is folded into `refuse_short_packet`; the log line now reads `Packet refused (short): ... msg_id= type= size= expected=`.\n- The I/O-thread ping and server-time fast paths already checked the size; unchanged.\n- Client: `game_recv_msg_handler`, `log_recv_msg_handler`, `log_response_handler` and `NetworkMessageManager::process_message` cast the header with `msg_size`; a short message is ignored.\n\nStill to do: compile check, review, forged empty-message live test."
+    }
+  ]
+}

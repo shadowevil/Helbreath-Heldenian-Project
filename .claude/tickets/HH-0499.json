@@ -1,0 +1,63 @@
+{
+  "id": "HH-0499",
+  "summary": "Map load leftovers: ignored reload failure, misleading log, char* names",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T16:50:36Z",
+  "updated": "2026-12-01T02:43:43Z",
+  "links": {
+    "commits": [
+      "0d79d97f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0439"
+    ]
+  },
+  "body": "From the HH-0439 held-file review (by reading, 2026-11-30): game_timer.cpp:188 (auto-reboot) ignores the result of game.init(), so a refused map or a missing .amd leaves the server running on a partial load; game_boot.cpp:713 logs \"active_maps missing\" for any map load failure; world_loaders.cpp:135 passes name.data(), so an embedded NUL cuts a map name; register_map and CMap::init take char* (undefined on null, unreachable today); map.cpp:1048 keeps the slot of a map whose .amd failed; map.cpp:867 get_map_index copies the name unbounded into a buffer it never reads (no caller can overflow it, traced).\n\n**Done when:** a failed reload stops the loop with a log, the message names the failure, the names are string_view with NUL refused, the unused copy is gone, built on both platforms, reviewed.\n\n**Edited 2026-11-30 (guard 33a05afc).**\n- game_timer.cpp: a failed reload logs an error and stops the server loop. Nothing sets `m_shutdown_code` to 3 or 4 in the server sources, so the auto-reboot branch is not reached today.\n- game_boot.cpp: \"active_maps missing\" only for missing rows; a load failure says so (register_map names the map and the reason just before).\n- map.cpp, map.h: `register_map`, `CMap::init` and `get_map_index` take string_view; a NUL in a name is refused; the slot of a map whose .amd failed is freed; the unused copy is gone. Names compare whole instead of over 10 bytes; same result for names that fit the field (at most 10 characters).\n\n**Left:** db/world_loaders.cpp:135 (held by HH-0505 layer A) must pass `name` instead of `name.data()`: until then a NUL still cuts the name before the refusal can see it. Windows Debug only; Linux unverified.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:41Z",
+          "done": "2026-12-01T02:43:42Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:42Z",
+          "done": "2026-12-01T02:43:42Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:43Z",
+          "done": "2026-12-01T02:43:43Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

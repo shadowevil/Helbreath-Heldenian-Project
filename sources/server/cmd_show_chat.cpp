@@ -1,73 +1,50 @@
 #include "cmd_show_chat.h"
 #include "server_console.h"
-#include <cstdio>
-#include <filesystem>
-
-#ifdef _WIN32
+#include "db/logistics_log.h"
+#include <charconv>
+#include <cstring>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <vector>
 
 void CmdShowChat::execute(CGame* game, const char* args)
 {
-	if (m_hProcess != nullptr)
+	constexpr int default_count = 30;
+	constexpr int max_count = 500;
+	int count = default_count;
+	if (args != nullptr && args[0] != '\0')
 	{
-		DWORD exit_code = 0;
-		if (GetExitCodeProcess(m_hProcess, &exit_code) && exit_code == STILL_ACTIVE)
+		const char* end = args + std::strlen(args);
+		while (end > args && (end[-1] == ' ' || end[-1] == '\t'))
 		{
-			hb::console::warn("Chat viewer is already open.");
+			--end;
+		}
+		const auto [ptr, ec] = std::from_chars(args, end, count);
+		if (ec != std::errc{} || ptr != end || count < 1)
+		{
+			hb::console::error("Usage: showchat [count]");
 			return;
 		}
-		CloseHandle(m_hProcess);
-		m_hProcess = nullptr;
+		if (count > max_count)
+		{
+			count = max_count;
+		}
 	}
 
-	std::string logPath = std::filesystem::absolute("gamelogs/chat.log").string();
-
-	char cmd_line[1024];
-	std::snprintf(cmd_line, sizeof(cmd_line),
-		"powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \""
-		"$Host.UI.RawUI.WindowTitle = 'HB Chat'; "
-		"Get-Content '%s' -Wait -Tail 0 | Select-String -NotMatch -SimpleMatch '[DEBUG]'\"",
-		logPath.c_str());
-
-	STARTUPINFOA si = {};
-	si.cb = sizeof(si);
-	PROCESS_INFORMATION pi = {};
-
-	BOOL result = CreateProcessA(
-		nullptr,
-		cmd_line,
-		nullptr,
-		nullptr,
-		FALSE,
-		CREATE_NEW_CONSOLE,
-		nullptr,
-		nullptr,
-		&si,
-		&pi
-	);
-
-	if (result)
+	// nullopt: the read failed and was logged
+	const std::optional<std::vector<std::string>> lines = hb::server::db::recent_chat_lines(count);
+	if (!lines)
 	{
-		CloseHandle(pi.hThread);
-		m_hProcess = pi.hProcess;
-		hb::console::success("Chat viewer opened in new terminal.");
+		return;
 	}
-	else
+	if (lines->empty())
 	{
-		hb::console::error("Failed to open chat viewer (error {}).", GetLastError());
+		hb::console::info("No chat lines in logistics.db.");
+		return;
+	}
+	for (const std::string& line : *lines)
+	{
+		hb::console::info("{}", line);
 	}
 }
-
-#else // POSIX
-
-void CmdShowChat::execute(CGame* game, const char* args)
-{
-	std::string logPath = std::filesystem::absolute("gamelogs/chat.log").string();
-	std::string cmd = "tail -f \"" + logPath + "\" | grep -v '\\[DEBUG\\]' &";
-	int ret = std::system(cmd.c_str());
-	if (ret == 0)
-		hb::console::success("Chat viewer started (tail -f).");
-	else
-		hb::console::error("Failed to open chat viewer (exit code {}).", ret);
-}
-
-#endif

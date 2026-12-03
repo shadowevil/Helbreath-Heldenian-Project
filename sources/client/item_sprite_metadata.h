@@ -1,14 +1,10 @@
-// item_sprite_metadata.h: Atlas-based item sprite metadata manager
-//
-// Loads ItemSpriteMetadata.json and provides display_id → frame index lookups
-// for the unified items/item_atlas sprite sheets.
-//
-//////////////////////////////////////////////////////////////////////
+// Atlas-based item sprite metadata: display_id to frame index lookups for the items/atlas sheets, loaded from item_sprite_metadata.json.
 
 #pragma once
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace item_atlas
@@ -18,7 +14,6 @@ namespace item_atlas
 	constexpr int pack = 2;
 }
 
-// Equipment type classification for equippable items
 namespace equip_type
 {
 	enum type : int8_t
@@ -34,7 +29,7 @@ namespace equip_type
 		arm_armor = 7,
 	};
 
-	type from_string(const char* str);
+	type from_string(std::string_view str);
 }
 
 struct item_sprite_gender_data
@@ -49,7 +44,7 @@ struct item_sprite_gender_data
 struct item_sprite_entry
 {
 	int16_t id;
-	std::string sprite_folder;	// asset folder stem under sprites/items/; empty when not equippable
+	std::string sprite_folder;	// model folder under items/models/ in the archives; empty when not equippable
 	item_sprite_gender_data male;
 	item_sprite_gender_data female;
 	int16_t inventory_frame = -1;	// non-equippable items only
@@ -63,12 +58,12 @@ class item_sprite_manager
 public:
 	static item_sprite_manager& get();
 
-	bool load(const std::string& json_path);
+	bool load(std::string_view json_text);
 	const item_sprite_entry* find(int16_t display_id) const;
 	bool has(int16_t display_id) const;
 	size_t count() const { return m_entries.size(); }
 
-	// Iterate over all equippable entries (for equipment sprite loading)
+	/// <summary>Calls fn for every equippable entry; used when loading equipment sprites.</summary>
 	template<typename Func>
 	void for_each_equippable(Func&& fn) const {
 		for (const auto& [id, entry] : m_entries) {

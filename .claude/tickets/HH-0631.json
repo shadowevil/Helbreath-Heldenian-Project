@@ -1,0 +1,66 @@
+{
+  "id": "HH-0631",
+  "summary": "Meteor Strike spell draws the Crusade sheet instead of spells/meteor_strike",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T23:35:35Z",
+  "updated": "2026-12-03T04:39:18Z",
+  "links": {
+    "commits": [
+      "ebc8eb75",
+      "3f9d8638"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The Meteor Strike spell draws its art from the Crusade meteor sheet. The spell's own sheet is never drawn, so an edit to it (the user turned it fully pink) never shows in game.\n\n- All six meteor sprite ids in sources/client/effect_sprites.cpp:159-164 point at crusade/meteor_strike (verified). Nothing references spells/meteor_strike, which is in effects.json with the sets flame, rock, smoke, ground_fire and explosion.\n- The spell's falling meteor, METEOR_STRIKE_DESCENDING (181), shares update_meteor with the Crusade projectile METEOR_FLYING (60), in effect_update.cpp:338-353. Both spawn FIRE_AURA_GROUND (61), FIRE_EXPLOSION_CRUSADE (63) and the METEOR_IMPACT (62) trail.\n\nUser ruling, 2026-12-02: \"spells -> spells / crusade -> crusade\" (\"Seems someone didn't understand the correlation or failed to understand that separation\"), and \"we need to modify the meteor strike spell to use spells/meteor_strike\".\n\n**Done when:** the Meteor Strike spell (the meteor, its trail smoke, ground fire and explosion) draws from spells/meteor_strike; the Crusade meteor strike keeps crusade/meteor_strike; the build passes; a live check shows an edit to the spell sheet on the spell only.\n\nSource: user report, 2026-12-02.\n\n**Live check, 2026-12-02:** the user tested the 19:55 Debug client in game: \"Everything looked good good job\". Verified by the user's in-game check.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-02T23:39:42Z",
+      "body": "**User ruling, 2026-12-02, made knowing that 2.20 draws both from the CruEffect1 file:** \"Perfect, spells/meteor_strike for meteor strike and crusade/meteor_strike for crusade stuff\". The 47 shared frames are pixel-identical in staged; crusade adds structure_explosion (15 frames)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T01:24:20Z",
+      "body": "**User ruling, 2026-12-02 (supersedes the split):** \"we will leave meteor strike in spells, and make the crusade meteors reference the spell and the both reference the smoke, that way when one changes they both change\". The Crusade meteor draws spells/meteor_strike. The trail and the casting smoke of both, and the chimneys, draw shared/smoke. Only structure_explosion stays on crusade/meteor_strike."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Spell draws spells/meteor_strike",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Spell sprite ids and spell-marked child effects",
+          "status": "done",
+          "started": "2026-12-02T23:45:34Z",
+          "done": "2026-12-02T23:45:34Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build and review",
+          "status": "done",
+          "started": "2026-12-02T23:45:35Z",
+          "done": "2026-12-02T23:45:35Z"
+        },
+        {
+          "id": "S3",
+          "title": "Check live: spell sheet edit shows on the spell only",
+          "status": "done",
+          "started": "2026-12-03T01:24:20Z",
+          "done": "2026-12-03T04:39:17Z"
+        }
+      ]
+    }
+  ]
+}

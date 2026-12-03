@@ -1,0 +1,69 @@
+{
+  "id": "HH-0542",
+  "summary": "Player spell damage on Heldenian maps is refused during the war: the flag test is reversed",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:21Z",
+  "updated": "2026-12-01T02:44:47Z",
+  "links": {
+    "commits": [
+      "0d79d97f"
+    ],
+    "files": [
+      "sources/server/combat_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0536",
+      "HH-0509"
+    ],
+    "blocks": [
+      "HH-0549"
+    ]
+  },
+  "body": "`effect_damage_spot` (combat_manager.cpp:351) returns for a player on a Heldenian map when `m_heldenian_initiated` is true. 3.82 (g382.cpp:31485) returns in Heldenian mode while the flag is FALSE, before the war has begun. Once a war has started, and after it (the end sets the flag true again), single-target damage spells do nothing on those maps until a restart.\n\n**Done when:** spell damage works in a war and after it; before the war it follows what HH-0536 decides; built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**Firebow, 2026-11-30 (guard 045413d9):** action_handlers.cpp no longer tests m_heldenian_initiated before the Firebow lays its fire; 3.82 has that test commented out (g382.cpp:10823). Windows Debug snapshot builds.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:45Z",
+          "done": "2026-12-01T02:44:45Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:46Z",
+          "done": "2026-12-01T02:44:46Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:47Z",
+          "done": "2026-12-01T02:44:47Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

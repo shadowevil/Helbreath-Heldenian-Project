@@ -25,7 +25,9 @@ public:
 	void initialize(CGame* game);
 	void register_command(std::unique_ptr<GameChatCommand> command);
 
-	// Process a chat message starting with '/'. Returns true if consumed.
+	/// <summary>Runs the registered command a chat message starting with '/' names; returns true when the message was consumed.</summary>
+	/// <tags>chat command, permission, gm mode, audit</tags>
+	/// <remarks>The required admin level comes from the command permission table (the database is the sole authority; a command not configured there defaults to Administrator). Level 0 means anyone may use it; any other level also needs GM mode on, except /gm itself. A caller below the level gets no reply and the message goes on as chat. Each executed command is logged.</remarks>
 	bool process_command(int client_h, const char* message, size_t msg_size);
 
 private:

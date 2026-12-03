@@ -1,23 +1,71 @@
 """
 MASTER DROP RESTORE SCRIPT
 ===========================
-Auto-generated snapshot from GameConfigs.db
-Generated: 2026-01-21 17:44:08
+Snapshot of the drop tables, restored into world.db (tools/world_db.py)
+Generated: 2026-01-21 17:44:08, from the database the drops then lived in; its paths were ported to world.db by
+hand (HH-0149), in the form export_drops_snapshot.py now writes.
 
 Usage: python restore_all_drops.py
 """
 
-import sqlite3
+import json
+import re
 import os
+import sys
 
-DB_PATH = 'Binaries/Server/gamedata.db'
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from world_db import open_world, required_world_db_path
+
+SERVER_DIR = os.path.join(HERE, '..', '..', 'game', 'server')
+DB_PATH = required_world_db_path()
+
+
+def set_local_values(folder, changes):
+    """Set dotted keys (e.g. 'drop_rates.gold') in folder/server.local.json, never in server.json.
+
+    A leading // comment header is kept; comments inside the body are dropped on rewrite.
+    An empty or comment-only file counts as {}. The file is replaced atomically (temp file, os.replace);
+    the temp file is removed on any failure.
+    """
+    path = os.path.join(folder, 'server.local.json')
+    header, cfg = '', {}
+    if os.path.isfile(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        for line in text.splitlines(keepends=True):
+            if line.lstrip().startswith('//'):
+                header += line
+            elif line.strip():
+                break
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        cfg = json.loads(text) if text.strip() else {}
+    for dotted, value in changes.items():
+        *parents, leaf = dotted.split('.')
+        node = cfg
+        for key in parents:
+            if not isinstance(node.get(key), dict):
+                node[key] = {}
+            node = node[key]
+        node[leaf] = value
+    tmp = path + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(header)
+            json.dump(cfg, f, indent='\t', ensure_ascii=False)
+            f.write('\n')
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 def restore():
     if not os.path.exists(DB_PATH):
         print(f"Error: {DB_PATH} not found.")
         return
     
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     cursor = conn.cursor()
     
     print("Clearing existing drop data...")
@@ -43,26 +91,20 @@ def restore():
     NPC_LINKS = [('Slime', 20010), ('Giant-Ant', 20016), ('Amphis', 20022), ('Orc', 20014), ('Zombie', 20018), ('Scorpion', 20017), ('Skeleton', 20011), ('Clay-Golem', 20023), ('Stone-Golem', 20012), ('Hellbound', 20027), ('Troll', 20028), ('Cyclops', 20013), ('Beholder', 20053), ('Orge', 20029), ('Mountain-Giant', 20058), ('Liche', 20030), ('Stalker', 20048), ('WereWolf', 20033), ('Dark-Elf', 20054), ('Frost', 20063), ('Barlog', 20070), ('Ettin', 20059), ('Demon', 20031), ('Unicorn', 20032), ('Gagoyle', 20052), ('Hellclaw', 20049), ('Tigerworm', 20050)]
     
     for npc_name, tid in NPC_LINKS:
-        cursor.execute("UPDATE npc_configs SET drop_table_id = ? WHERE name = ?", (tid, npc_name))
+        cursor.execute("""
+            UPDATE npc_configs SET drop_table_id = ?
+            WHERE 'npc.' || unique_name || '.name' IN (
+                SELECT "key" FROM localization WHERE "enUS" = ?
+            )
+        """, (tid, npc_name))
     
-    print("Setting global rates in server_config.json...")
-    try:
-        import json as _json
-        cfg_path = 'Binaries/Server/server_config.json'
-        with open(cfg_path, 'r') as _f:
-            _cfg = _json.load(_f)
-        _cfg.setdefault('drop_rates', {})['gold'] = 3500.0
-        _cfg.setdefault('drop_rates', {})['secondary'] = 400.0
-        with open(cfg_path, 'w') as _f:
-            _json.dump(_cfg, _f, indent='\t', ensure_ascii=False)
-            _f.write('\n')
-    except FileNotFoundError:
-        print("  Warning: server_config.json not found, skipping rate restore")
+    print("Setting global rates in server.local.json...")
+    set_local_values(SERVER_DIR, {'drop_rates.gold': 1.0, 'drop_rates.secondary': 1.0})
     
     conn.commit()
     conn.close()
     
-    print("\n✅ ALL DROPS RESTORED SUCCESSFULLY!")
+    print("\nOK: all drops restored")
     print(f"   - Drop tables: {len(DROP_TABLES)} entries")
     print(f"   - Drop entries: {len(DROP_ENTRIES)} entries")
     print(f"   - NPC links: {len(NPC_LINKS)} entries")

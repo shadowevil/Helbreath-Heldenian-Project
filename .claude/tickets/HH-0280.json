@@ -1,0 +1,27 @@
+{
+  "id": "HH-0280",
+  "summary": "Restore the 2.20 city-hall teleport list and charged teleport (server side)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-28T21:47:41Z",
+  "updated": "2026-11-29T08:03:50Z",
+  "links": {
+    "commits": [
+      "5bf0ff80"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "The 2.20 server had a real city-hall teleport list. `RequestTeleportListHandler` (`.claude/scratch/researcher/hh0260/gs_Game.cpp:23861`) answers `MSGID_RESPONSE_TELEPORT_LIST` with the entries whose source map is the player's map. `RequestChargedTeleportHandler` (`:24004`) checks the source map, the level range, hunter, neutral and side, charges the cost and teleports. Teleport configs come from `m_pTeleportConfigList`.\n\nOur server replaced this with a free teleport to dglv2 from anywhere (`0x0EA03202`). HH-0274 deletes that case as an exploit. The client still sends `RequestTeleportList` (`0x0EA03202`) from `dialog_box_city_hall_menu.cpp:484-497` and waits for `ResponseTeleportList` (`0x0EA03203`). Its list entries send `RequestChargedTeleport`, which has no server handler. Since HH-0274, the menu waits forever.\n\nThis restores a 2.20 mechanism, so it is in scope under d-055.\n\n**Done when:**\n- the server answers the list and the charged teleport, with the 2.20 checks, the cost and the config data (seeded from 2.20 or 3.82);\n- the client menu works end to end, verified live.\n\nNote: `0x0EA03203` currently also means `RequestTeleportAuth`. Resolve that id collision here or in W3 (see `.claude/design/plans/protocol-authority-audit/client-to-server.md`), with a `protocol_version` bump if the ids change.\n\nSource: the HH-0274 editor report, 2026-11-28.\n\n**Known gap from HH-0274, 2026-11-28:** a client `RequestTeleport` refused by the new approval gate is dropped silently.\n- **How an honest player hits it:** rarely. A server-made teleport (a force recall, a war recall or a GM summon) lands between the approval and the request.\n- **Result:** the client stays on \"Waiting for response...\", and Esc after 7 s is the only way out.\n- **Not reopened:** the old fall-through, which re-inits the same map, would bring back the aggro-drop exploit.\n- **Fix here or in W3:** give the client an explicit teleport-refused reply.\n\n**Committed, 2026-11-29 (pm):** 5bf0ff80. Opus review of the manager and data: PASS; its one blocker, the 0001 regeneration, is done (build_databases.py run with world.db moved aside, --check current). Sonnet review of the wiring: PASS. sql_release 0.1.0 -> 0.2.0 (d-078, Minor for a new table). Only the aresden and elvine rows can be listed (no map is at the lost location). Left: live test of the menu, the charge and the refusals.\n\n**Live round 2, 2026-11-29 (tester):** PASS. The Elvine city-hall list showed Dungeon L2 at 3000. Teleporting took 4920 -> 1920 gold and landed at dglv2 (209,258). With too little gold the client showed \"You need more gold to teleport.\". A neutral level-19 character got \"There is no area that you can teleport.\". Closing.\n"
+}

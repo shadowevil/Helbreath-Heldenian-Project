@@ -1,0 +1,21 @@
+{
+  "id": "HH-0300",
+  "summary": "A character saved dead may log in dead without respawning",
+  "status": "wont_do",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T20:46:55Z",
+  "updated": "2026-11-29T22:39:54Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Mg0135 logged in dead (0 HP) in dglv4 and did not respawn, while Fx5127, also dead on logout, respawned at elvfarm on login. Unverified which is the intended (2.20) behaviour for a character saved dead.\n\n**Done when:** a character saved dead logs in the way 2.20 does, checked live for both cases.\n\nSource: live round 25, 2026-11-29.\n\n**Research, 2026-11-29:** not reproduced from code. A dead logout (m_is_killed) relocates the save to the respawn map (delete_client, server game.cpp ~3216-3273, as 2.20 Game.cpp:2640-2700) - that explains Fx5127 (elvine, level 80 -> elvfarm). Every save binds HP 30 when m_hp <= 0 (player_store.cpp:1194-1196, HH-0160) and load turns HP <= 0 into 30 (game.cpp:3925-3927), so a saved-dead character loads alive. 2.20 saves max HP instead (Game.cpp:8996-8997); 30 is the 3.82 value (d-055 keeps it). Mg0135 (level 180, elvine) was saved in dglv4, so it was not relocated: m_is_killed was false at logout, or it died again right after entering dglv4 (monsters at the entry). Not ruled out: a client dead display.\n\n**Next:** repro in a live round: kill a high-level character in dglv4, log out, log in; record HP and m_is_killed at save and load, and the map entered.\n\n**Repro, round 27, 2026-11-29:** Mg0135 killed in dglv4; saved while dead as resurr2 (-1,-1) HP 30; logged in alive in resurr2 (98,74) HP 30/979. That is the designed path (2.20 relocation + 3.82 HP 30, d-055). The earlier dead-in-dglv4 login was not reproduced; most likely it died again at the dglv4 entry. Closing as not reproduced.\n"
+}

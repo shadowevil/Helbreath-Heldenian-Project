@@ -1,8 +1,4 @@
-// renderer_factory.cpp: SFML implementation of renderer factory functions
-//
-// Part of SFMLEngine static library
 // Provides SFML-specific implementations of the factory functions
-//////////////////////////////////////////////////////////////////////
 
 #include "renderer_factory.h"
 #include "sprite_factory.h"
@@ -13,6 +9,7 @@
 #include "sfml_bitmap_font.h"
 #include "sfml_input.h"
 #include "input.h"
+#include "platform_headers.h"
 
 #ifdef _WIN32
 #include <imm.h>
@@ -22,20 +19,16 @@
 
 namespace hb::shared::render {
 
-// Static member initialization (matches renderer_factory.h class declarations)
 IRenderer* Renderer::s_renderer = nullptr;
 RendererType Renderer::s_type = RendererType::SFML;
 IWindow* Window::s_window = nullptr;
 
-// Local static for sprite factory
 static SFMLSpriteFactory* s_pSpriteFactory = nullptr;
 
-// Local statics for text rendering
 static hb::shared::text::SFMLTextRenderer* s_pTextRenderer = nullptr;
 static hb::shared::text::SFMLBitmapFontFactory* s_pBitmapFontFactory = nullptr;
 
 
-// Factory functions implementation
 IRenderer* CreateRenderer()
 {
     return new SFMLRenderer();
@@ -69,11 +62,8 @@ hb::shared::sprite::ISpriteFactory* CreateSpriteFactory(IRenderer* renderer)
     if (!renderer)
         return nullptr;
 
-    // Create SFML sprite factory with the renderer - uses PNG sprites
     SFMLRenderer* sfml_renderer = static_cast<SFMLRenderer*>(renderer);
-    SFMLSpriteFactory* factory = new SFMLSpriteFactory(sfml_renderer);
-    factory->SetSpritePath("sprites");
-    return factory;
+    return new SFMLSpriteFactory(sfml_renderer);
 }
 
 void DestroySpriteFactory(hb::shared::sprite::ISpriteFactory* factory)
@@ -81,10 +71,8 @@ void DestroySpriteFactory(hb::shared::sprite::ISpriteFactory* factory)
     delete factory;
 }
 
-// Renderer class static methods
 bool Renderer::Set(RendererType type)
 {
-    // Clean up existing renderer
     if (s_renderer)
     {
         Destroy();
@@ -99,16 +87,12 @@ bool Renderer::Set(RendererType type)
         {
             SFMLRenderer* sfmlRenderer = static_cast<SFMLRenderer*>(s_renderer);
 
-            // Create and set sprite factory - SFML uses PNG sprites
             s_pSpriteFactory = new SFMLSpriteFactory(sfmlRenderer);
-            s_pSpriteFactory->SetSpritePath("sprites");
             hb::shared::sprite::Sprites::set_factory(s_pSpriteFactory);
 
-            // Create bitmap font factory
             s_pBitmapFontFactory = new hb::shared::text::SFMLBitmapFontFactory();
             hb::shared::text::SetBitmapFontFactory(s_pBitmapFontFactory);
 
-            // If window already exists (created before renderer), link them now
             IWindow* window = Window::get();
             if (window)
             {
@@ -135,7 +119,6 @@ IRenderer* Renderer::get()
 
 void Renderer::Destroy()
 {
-    // Destroy text renderer
     if (s_pTextRenderer)
     {
         hb::shared::text::SetTextRenderer(nullptr);
@@ -143,7 +126,6 @@ void Renderer::Destroy()
         s_pTextRenderer = nullptr;
     }
 
-    // Destroy bitmap font factory
     if (s_pBitmapFontFactory)
     {
         hb::shared::text::SetBitmapFontFactory(nullptr);
@@ -151,7 +133,6 @@ void Renderer::Destroy()
         s_pBitmapFontFactory = nullptr;
     }
 
-    // Destroy sprite factory
     if (s_pSpriteFactory)
     {
         hb::shared::sprite::Sprites::set_factory(nullptr);
@@ -176,7 +157,9 @@ RendererType Renderer::GetType()
     return s_type;
 }
 
-// Window class static methods
+/// <summary>Allocates the window without realizing it.</summary>
+/// <tags>startup order, window lifecycle</tags>
+/// <remarks>The caller configures it via set_title/set_size/etc., then calls realize().</remarks>
 IWindow* Window::create()
 {
     if (s_window)
@@ -185,8 +168,6 @@ IWindow* Window::create()
     }
 
     s_window = CreateGameWindow();
-    // Returns the allocated-but-not-realized window.
-    // Caller configures via set_title/set_size/etc., then calls realize().
     return s_window;
 }
 
@@ -195,7 +176,6 @@ bool Window::realize()
     if (!s_window)
         return false;
 
-    // Create OS window from staged params
     if (!s_window->realize())
     {
         delete s_window;
@@ -203,7 +183,6 @@ bool Window::realize()
         return false;
     }
 
-    // Create input system (needs realized OS window)
     hb::shared::input::create();
     if (hb::shared::input::get())
     {
@@ -212,7 +191,6 @@ bool Window::realize()
         input->SetRenderWindow(static_cast<SFMLWindow*>(s_window)->GetRenderWindow());
     }
 
-    // Link the SFML window's render window to the renderer (if renderer exists already)
     IRenderer* renderer = Renderer::get();
     if (renderer)
     {
@@ -221,7 +199,6 @@ bool Window::realize()
         sfmlRenderer->SetRenderWindow(sfmlWindow->GetRenderWindow());
         sfmlWindow->push_display_state();
 
-        // Create text renderer now that the renderer has its targets
         if (!s_pTextRenderer)
         {
             s_pTextRenderer = new hb::shared::text::SFMLTextRenderer(sfmlRenderer);
@@ -239,12 +216,10 @@ IWindow* Window::get()
 
 void Window::destroy()
 {
-    // Destroy input system first
     hb::shared::input::destroy();
 
     if (s_window)
     {
-        // Unlink from renderer
         IRenderer* renderer = Renderer::get();
         if (renderer)
         {
@@ -283,11 +258,7 @@ void Window::show_error(const char* title, const char* message)
     }
     else
     {
-#ifdef _WIN32
-        MessageBox(nullptr, message, title, MB_ICONEXCLAMATION | MB_OK);
-#else
-        fprintf(stderr, "%s: %s\n", title, message);
-#endif
+        hb::platform::show_error_dialog({}, title, message);
     }
 }
 

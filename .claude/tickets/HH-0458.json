@@ -1,0 +1,77 @@
+{
+  "id": "HH-0458",
+  "summary": "A missing palette colour draws black, and the index is a signed char",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:23:50Z",
+  "updated": "2026-12-01T02:43:07Z",
+  "links": {
+    "commits": [
+      "8c2b91b9",
+      "c97ef5e6"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432",
+      "HH-0487"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): base data C1, all 24 sites; ruling d-099 (uncoloured). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 8c2b91b9, layer 1 (21 of 24 sites). Review PASS. Windows Debug and Release and Linux Debug (resumed snapshot build, base before HH-0390) by the editor; clean build and live checks pending. Left, layer 2: bank, dragged item, tooltip, item_color unsigned, operator[] removed, vcxproj.\n\n**Review of layer 2, 2026-11-30: PASS.** PM accepts the one difference: a prefixed special item whose colour id the palette lacks shows the special name colour (as the ground tooltip does) instead of white. Leftover char casts (item_manager.cpp:3542, 3560, 3578, 4585, 4959; world_loaders.cpp:95) change no value and go with the next edit of those files. Commit waits for the joint Linux build.\n\n**Committed, 2026-11-30 (pm):** c97ef5e6. Layer 2. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot), joint Linux server exit 0 with the header. Live look pending.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T15:55:55Z",
+      "body": "Layer 1 (bak bb7ded24): 21 of the 24 sites use the new color_palette (color_palette.h). A colour that is present draws as before: harness458.py, 20 site fragments, 20,480 cases, none unlike the old; 16 of 16 mutants caught. Windows Debug and Release exit 0. Linux Debug on an isolated snapshot exit 0: a resumed build (the editor stopped it near its end by mistake; the two newest objects were removed and it was finished in place); its HEAD predates the HH-0390 commit. Not seen live.\n\n2.20 and 3.82 (by reading): both draw an item of colour 0 untinted and otherwise add the difference to row 0, so row 0 is the base and never a colour. Their tables are fixed in the client (16 rows; 2.20's weapon table sets rows 1-9, 3.82's 1-15) and neither has a rule for a missing row; the index is a plain char. Hair is a fixed switch of 0-15 in both, with no default.\n\nHair 0: in 2.20 and 3.82 it is a real colour, dark red (+14, -5, -5), not \"no colour\". Here those are ids 32-47 and hair 0 takes row 0, which drew black; it now draws uncoloured (d-099). Stored hair values 0-15 and the potion's range still need converting (the plan's R2); this only hides it. The user confirms that mapping.\n\nLeft for layer 2: dialog_box_bank.cpp:159, screen_on_game.cpp:816 and :829, item_color unsigned in storage, the stopgap operator[], summary on set, Client.vcxproj. Reload-deleted rows: HH-0457."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T17:20:43Z",
+      "body": "Layer 2 delivered for review (guard b71f2b78, 15 files, no server .cpp, no wire layout change).\n\n- Bank, dragged item and item tooltip use the palette; a missing colour draws uncoloured, and the tooltip name falls through to UIItemName_Special or UIWhite. The stopgap operator[] is gone; set has its summary (nothing clears a row: HH-0457).\n- item_color is std::uint8_t in item_instance_data.h; the exchange slot's v4 (-1) is now uint8_t item_color (0; v1 is the emptiness marker).\n- Value change, accepted: for ids 128-255 the server now sends and saves 128-255 where it sent and saved -128 to -1: the int16 ground item event, the int16 ItemColorChange, and the database bind. Old negative rows load as the same id. In ItemColorChange the client reads -1 as a refusal; id 255 used to arrive as -1 and be read so, and now is read as 255. The refusal is still the literal -1.\n- Hair colour 0 draws uncoloured (R2 not fixed).\n- Measured: 23 site fragments, 23,552 colour-present cases, 0 unlike the old code; 18 mutants caught; 256 ids through the readers and writers, 0 failures. Windows Debug and Release, client and server, exit 0 (live tree at d163e79d, other edits included).\n- Not verified: Linux (the PM's joint build), live client. color_palette.h in Client.vcxproj: HH-0500 editor."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:06Z",
+          "done": "2026-12-01T02:43:06Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:06Z",
+          "done": "2026-12-01T02:43:07Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:07Z",
+          "done": "2026-12-01T02:43:07Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

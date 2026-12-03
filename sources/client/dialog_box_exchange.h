@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "item/item_instance_data.h"
 #include <string>
+#include <string_view>
 #include <cstdint>
 
 class DialogBox_Exchange : public IDialogBox
@@ -14,7 +15,7 @@ public:
 	bool on_click() override;
 	bool on_item_drop() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 
 	enum class mode : uint8_t
@@ -25,10 +26,11 @@ public:
 	mode m_mode{mode::pending};
 
 	struct ExchangeSlot {
-		int v1 = -1, v2 = -1, v3 = -1, v4 = -1, v5 = -1, v6 = -1, v7 = -1;
+		int v1 = -1, v2 = -1, v3 = -1, v5 = -1, v6 = -1, v7 = -1;
+		uint8_t item_color = 0;
 		int item_id = -1, inv_slot = -1;
 		hb::shared::item::item_instance_data item_data;
-		std::string str1, str2;
+		std::string str2;
 	};
 
 	ExchangeSlot m_slots[8];

@@ -1,0 +1,34 @@
+{
+  "id": "HH-0225",
+  "summary": "NPCs cannot cast the ice spell (no ice case in npc_magic_handler)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T19:57:20Z",
+  "updated": "2026-11-27T22:19:57Z",
+  "links": {
+    "commits": [
+      "e9c4822f",
+      "56805842"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0215"
+    ]
+  },
+  "body": "3.82's NpcMagicHandler (Game.cpp:20654-20975) lets NPCs cast the ice spell with iIceAtkRatio = iResult/8; our npc_magic_handler in sources/server/entity_manager.cpp has no ice case, so NPC ice casts never freeze.\n\n**Done when:** npc_magic_handler handles the ice spell as 3.82 does, an NPC ice cast freezes a player live, reviewed.\n\nSource: HH-0215 editor report, 2026-11-27 (3.82 = Original-Helbreath History/community/3.82-bundle/Sources/Server/Game.cpp).\n\n**Committed, 2026-11-27 (pm):** e9c4822f. Ice (23) and IceLinear (26) in npc_magic_handler per org 3.82-bundle Game.cpp 20932-20979 and 21024-21314. First review FAIL (line step hit one tile instead of five), fixed; re-review PASS on the whole case. Server build 0 errors. Live NPC ice cast pending the deploy.\n\n**Re-check against 2.20, 2026-11-27 (pm):** this port used the community 3.82 bundle, which d-055 rules out. Being re-checked against the official 2.20-Game-Server-Source; community-only parts will be reverted.\n\n### 2.20 audit (d-055, refined rule)\n\n- **NPC Ice, type 23 (case a, keep 3.82).** 2.20 `NpcMagicHandler` has DEF_MAGICTYPE_ICE (hg220 Game.cpp:23153-23229, used by Frost's Ice-Strike 57 and Ice-Golem's 75). It freezes only when both the magic resist and the ice resist (iResult) fail, damages with values 7/8/9 from dX,dY, never freezes NPCs (commented out), and spares hunters and neutrals (23171-23173). 3.82 (game382.cpp:20932-20982) changed it: values 4/5/6 from the caster tile, a separate ice roll with iResult/8 (20672), NPCs frozen, and no hunter/neutral exemption. Our port matches 3.82. Kept.\n- **Dropped by 3.82, recorded for the user:** 2.20 does not freeze hunters or neutrals with NPC Ice (hg220 23171-23173).\n- **NPC Ice linear, type 26 (case b, reverted).** 2.20's NpcMagicHandler has no ICE_LINEAR case; its switch ends at ICE (23153). No 2.20 magic level casts a type-26 spell: the levels run 1-11, and level 10 casts 57, which is type 23 (hg220 11969-12095). 3.82 added the case (game382 21024, \"Added by Snoopy\") for the Wyvern's Blizzard 91 (magic level 12, new in 3.82). Removed `npc_magic_ice_linear`, its case and its declaration. This one is borderline: the spell type exists in 2.20 for players, but no NPC can cast it there.\n- **For the user to evaluate:** NPC Blizzard / ice-linear casting (3.82 game382 21024-21316). Our existing Wyvern selection of spell 91 (entity_manager.cpp, magic level 12) is now a no-op again: mana is paid and the effect is shown, with no damage or freeze. That is the state before e9c4822f.\n\n**2.20 audit committed, 2026-11-27 (pm):** 56805842. NPC Ice (23) kept (3.82 update of 2.20 23153-23229); NPC IceLinear (26) removed - new in 3.82 (game382 21024 'Added by Snoopy') - filed for the user. Sonnet review PASS against both sources; server build 0 errors.\n\n**Live, round 6, 2026-11-27 (tester):** no NPC Ice cast packet (msg 262345947) seen this round, so whether the freeze came from a cast is unverified.\n\n**Live, round 10, 2026-11-27 (tester):** a spawned Frost (npc 32, Ice-Strike 57, magic type 23) cast at the non-admin Mg0135 about 15 times in 75 s (EventCommon Magic 0x0FA314DB type 0x0A0D); MagicEffectOn 0x0B27 / Off 0x0B28 about 8 times each ~5 s apart, Hp updates, Mg tinted blue (r10_frost_mg.png). The effect type in the packet was not logged. Done.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T20:01:50Z",
+      "body": "Ported 3.82 NpcMagicHandler ice cases to entity_manager.cpp: Ice (23) and IceLinear (26), plus npc_magic_freeze_owner helper, ice_atk_ratio = magic_hit_ratio/8, dir -1. Not built or run yet."
+    }
+  ]
+}

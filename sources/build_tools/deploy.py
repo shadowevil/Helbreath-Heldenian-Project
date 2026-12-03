@@ -3,23 +3,26 @@
 Usage:
 	python deploy.py --target client|server|all --config Debug|Release|ReleaseWithDebugInfo
 	                 [--platform windows|linux] [--dry-run] [--no-prune] [--full-check]
-	                 [--game-root <dir>] [--build-databases]
+	                 [--game-root <dir>]
 
 Run by sources/build.ps1 and the build_*_linux.sh scripts after a successful build.
 
 Sources, per target (relative to the repo root):
 	client  bin/client/<config>/<exe>     -> game/client/
-	        staged/client/**              -> game/client/**
+	        staged/client/**              -> game/client/**           (except data/, which ships as archives)
+	        build/hba/client/*.hba        -> game/client/data/*.hba   (build_archives.py packs staged/client/data)
 	        staged/shared/mapdata/**      -> game/client/mapdata/**   (game.cpp loads "mapdata/<map>.amd")
 	server  bin/server/<config>/<exe>     -> game/server/
 	        staged/server/**              -> game/server/**
 	        staged/shared/mapdata/**      -> game/server/mapdata/**   (map.cpp loads "mapdata/<map>.amd")
-	        generated DBs                 -> game/server/              (hook, disabled until Phase E lands)
+	        sources/database/world/data/*.sql -> game/server/migrations/world/  (Schemata seed, HH-0144)
+	Deploy never builds, copies or touches a *.db: the server creates its databases (world.db from the seed).
 
 Safety rules - game/ also holds runtime state that a deploy must never lose:
-	* Only files planned from bin/ or staged/ are ever written. Anything else in game/ is never touched.
-	* Protected paths (account DBs, every *.db, logs, settings.json, server_config.json, gameconfigs/,
-	  GameData/, cache/, save/) are never written, never deleted, whatever bin/ or staged/ contain.
+	* Only files planned from bin/, staged/ or sources/database/world/data/ are ever written. Anything else in game/ is never touched.
+	* Protected paths (account DBs, every *.db, logs, settings.json, server.local.json, server_config.json,
+	  gameconfigs/, GameData/, cache/, save/) are never written, never deleted, whatever bin/ or staged/ contain.
+	  The server.json template in staged/server/ is deployed like any static file.
 	* Every relative path (planned or read from the manifest) must be a plain forward-slash path inside
 	  game/<target>/: no absolute path, drive, backslash, empty/./.. segment, trailing dot or space, 8.3
 	  short-name alias (GAMECO~1) or device name. A manifest holding any other key is refused whole.
@@ -28,8 +31,8 @@ Safety rules - game/ also holds runtime state that a deploy must never lose:
 	* A file is copied only when its content differs. A file whose content deploy did not put there
 	  (unmanaged, or edited since the last deploy) is backed up under game/<target>/.deploy/backup/ first;
 	  the last BACKUP_KEEP backup runs are kept.
-	* Seed-only files (written by the program at runtime, e.g. the client's news cache contents1000.txt)
-	  are copied only when missing.
+	* Seed-only files (written by the program at runtime, e.g. the client's news cache contents1000.txt, or
+	  edited on the server, e.g. notices/notice.txt) are copied only when missing.
 	* Deploy removes a file only when its manifest (game/<target>/.deploy/manifest.json) says deploy put
 	  it there, its content is still exactly what deploy wrote, and its source group (staged, bin-windows,
 	  bin-linux) was deployed in this run - so a Windows deploy never removes the Linux binary.
@@ -50,7 +53,6 @@ import os
 import re
 import shutil
 import stat as stat_mod
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -68,19 +70,10 @@ BACKUP_DIR = "backup"
 BACKUP_KEEP = 5
 TEMP_SUFFIX = ".deploy_tmp"
 HASH_CHUNK = 1 << 20
-MANIFEST_GROUPS = ("staged", "bin-windows", "bin-linux")
+MANIFEST_GROUPS = ("staged", "archives", "bin-windows", "bin-linux")
 
 CONFIGS = ("Debug", "Release", "ReleaseWithDebugInfo")
 PLATFORMS = ("windows", "linux")
-
-# ---------------------------------------------------------------------------------------------------------
-# DATABASE HOOK (Phase E). Disabled until sources/database/build_databases.py is finished and reviewed.
-# To enable: set DATABASE_HOOK_ENABLED = True; then `--build-databases` runs the generator into game/server.
-# The generator has its own guard against overwriting a DB that changed since it generated it; deploy
-# never passes --force, so that guard always applies. Deploy itself never copies or touches a *.db file.
-DATABASE_HOOK_ENABLED = False
-DATABASE_SCRIPT = REPO_ROOT / "sources" / "database" / "build_databases.py"
-# ---------------------------------------------------------------------------------------------------------
 
 # Paths are matched case-insensitively, relative to game/<target>/, with forward slashes.
 # Whole top-level folders that hold runtime state.
@@ -91,15 +84,19 @@ PROTECTED_DIRS = {
 # Individual files (relative paths) that the programs generate and keep between runs.
 PROTECTED_FILES = {
 	"client": {"settings.json"},
-	"server": {"server_config.json"},
+	# server.local.json: the operator's overrides of the deployed server.json template (HH-0145).
+	# server_config.json: the pre-HH-0145 config, kept for the one-time import into server.local.json.
+	# server.local.json.imported: the marker that keeps the import one-time.
+	"server": {"server.local.json", "server.local.json.imported", "server_config.json"},
 }
-# Any file with these endings, anywhere: databases (account DBs hold password hashes) and logs.
-PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log")
+# Any file with these endings, anywhere: databases (account DBs hold password hashes), logs and the block file (HH-0505).
+PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log", ".unsaved")
 # Shipped in staged/ but rewritten by the program at runtime: copied only when missing, never updated or
-# removed. contents1000.txt is the client's cache of the server's news text (game.cpp noticement_handler).
+# removed. contents1000.txt is the client's cache of the server's news text (network_messages_system.cpp noticement_handler).
 SEED_ONLY = {
 	"client": {"contents/contents1000.txt"},
-	"server": set(),
+	# Notice texts the operator edits in place (d-044: they stay files, copied only when missing).
+	"server": {"notices/notice.txt"},
 }
 
 # Executables taken from bin/<target>/<config>/. Only these names are ever deployed from bin/, so no
@@ -117,6 +114,20 @@ BIN_FILES = {
 STAGED_SOURCES = {
 	"client": (("client", ""), ("shared/mapdata", "mapdata")),
 	"server": (("server", ""), ("shared/mapdata", "mapdata")),
+}
+# The client's asset archives (HH-0609): staged/client/data/<pack>/ is their source and never ships loose; the
+# build packs it into build/hba/client/<pack>.hba (sources/build_tools/hba/build_archives.py), shipped as
+# game/client/data/<pack>.hba. (staged subtree skipped, archive folder under the repo, destination prefix)
+ARCHIVE_SOURCES = {
+	"client": (("data", "build/hba/client", "data"),),
+	"server": (),
+}
+# Data migrations of the Schemata databases (HH-0144): (source folder under the repo, destination prefix,
+# file suffix). Shipped like staged files (group "staged"): sources/database/<kind>/data/*.sql ->
+# game/server/migrations/<kind>/, which the server reads at boot (db/world_schema.h migrations_root).
+MIGRATION_SOURCES = {
+	"client": (),
+	"server": (("sources/database/world/data", "migrations/world", ".sql"),),
 }
 
 # Windows resolves these names to devices, whatever the folder or extension.
@@ -388,15 +399,36 @@ def collect_sources(target, config, platform, bin_root):
 		if not base.is_dir():
 			continue
 		for dirpath, dirnames, filenames in os.walk(base):
-			dirnames[:] = sorted(d for d in dirnames if not d.startswith(".git"))
+			excluded = {"contents", "sprites"} if target == "client" and not prefix and Path(dirpath) == base else set()
+			dirnames[:] = sorted(d for d in dirnames if not d.startswith(".git") and d.lower() not in excluded)
 			for name in sorted(filenames):
 				if name.startswith(".git"):
 					continue
 				src = Path(dirpath) / name
 				rel = src.relative_to(base).as_posix()
+				if not prefix and any(rel.startswith(skip + "/") for skip, _, _ in ARCHIVE_SOURCES[target]):
+					continue
 				if prefix:
 					rel = prefix + "/" + rel
 				add(rel, src, "staged")
+
+	for _, folder, prefix in ARCHIVE_SOURCES[target]:
+		base = REPO_ROOT / folder
+		names = sorted(n for n in os.listdir(base) if n.endswith(".hba")) if base.is_dir() else []
+		if "general.hba" not in names:
+			raise PlanError("%s has no general.hba: build the archives first (sources/build_tools/hba/build_archives.py)" % base)
+		for name in names:
+			add(prefix + "/" + name, base / name, "archives")
+
+	# one flat folder each: Schemata reads only the files directly in migrations/<kind>/
+	for folder, prefix, suffix in MIGRATION_SOURCES[target]:
+		base = REPO_ROOT / folder
+		if not base.is_dir():
+			continue
+		for name in sorted(os.listdir(base)):
+			src = base / name
+			if src.is_file() and name.lower().endswith(suffix):
+				add(prefix + "/" + name, src, "staged")
 	return sources
 
 
@@ -715,20 +747,6 @@ def report(plan, dry_run, verbose):
 		say("  %-13s %s%s" % (kind, rel, ("  - " + detail) if detail else ""))
 
 
-def run_database_hook(game_root, channel, dry_run):
-	"""Phase E hook point: generate gamedata.db / mapinfo.db into game/server. Disabled by default."""
-	if not DATABASE_HOOK_ENABLED:
-		say("database hook: disabled (DATABASE_HOOK_ENABLED = False in deploy.py); DBs left as they are")
-		return 0
-	command = [sys.executable, str(DATABASE_SCRIPT), "--db", "all", "--channel", channel,
-		"--output-dir", str(game_root / "server")]
-	if dry_run:
-		say("database hook (dry run): would run " + " ".join(command))
-		return 0
-	say("database hook: " + " ".join(command))
-	return subprocess.call(command)
-
-
 # ---------------------------------------------------------------------------------------------------------
 # Locking
 # ---------------------------------------------------------------------------------------------------------
@@ -776,14 +794,11 @@ def main():
 	ap.add_argument("--verbose", action="store_true", help="also list unchanged files")
 	ap.add_argument("--game-root", type=Path, default=DEFAULT_GAME_ROOT, help="default: <repo>/game")
 	ap.add_argument("--bin-root", type=Path, default=DEFAULT_BIN_ROOT, help="default: <repo>/bin")
-	ap.add_argument("--build-databases", action="store_true",
-		help="server: run the DB generator hook (currently disabled in code)")
-	ap.add_argument("--channel", default="DEV", choices=("DEV", "TEST", "PROD"), help="for the DB hook")
 	args = ap.parse_args()
 
 	game_root = args.game_root.resolve()
 	targets = ("client", "server") if args.target == "all" else (args.target,)
-	groups_run = ("staged", "bin-" + args.platform)
+	groups_run = ("staged", "archives", "bin-" + args.platform)
 	stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
 	# Lock every target first (a real run only), then read its manifest and plan, so no other deploy can
@@ -836,11 +851,6 @@ def main():
 				lock.unlink()
 			except OSError:
 				say("deploy: WARNING: could not remove %s" % lock)
-
-	if "server" in targets and args.build_databases:
-		if run_database_hook(game_root, args.channel, args.dry_run) != 0:
-			say("deploy: ERROR: the database hook failed")
-			failed = True
 
 	say("deploy: %s" % ("FAILED" if failed else ("dry run complete" if args.dry_run else "done")))
 	return 1 if failed else 0

@@ -1,7 +1,7 @@
 {
   "id": "HH-0110",
   "summary": "Bank dialog repeats the tail of its help text",
-  "status": "open",
+  "status": "wont_do",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,69 @@
   ],
   "author": "pm",
   "created": "2026-11-26T03:11:29Z",
-  "updated": "2026-11-26T03:11:29Z",
+  "updated": "2026-11-27T04:25:42Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The bank dialog shows its help line with the tail repeated: \"Either drag an item to restore from bag or click an item to take out on the list. item to take out on the list.\" Seen in the gallery pass, 2026-11-25 (.claude/scratch/editor/gallery/25_dialog_bank.png). Cause not investigated: a string table entry or the text wrapping.\n\n**Done when:** the bank help text shows once, with the line wrapped cleanly, confirmed in an in-client capture.\n\nSource: gallery capture pass, 2026-11-25.\n"
+  "body": "The bank dialog shows its help line with the tail repeated: \"Either drag an item to restore from bag or click an item to take out on the list. item to take out on the list.\" Seen in the gallery pass, 2026-11-25 (.claude/scratch/editor/gallery/25_dialog_bank.png). Cause not investigated: a string table entry or the text wrapping.\n\n**Done when:** the bank help text shows once, with the line wrapped cleanly, confirmed in an in-client capture.\n\nSource: gallery capture pass, 2026-11-25.\n\n**Wont do, 2026-11-26:** 3.82 draws the same three lines (game382.cpp:34292-34294) with the same strings (3.82-bundle lan_eng.h:860-862: BANK5 \"item to take out on the list.\" repeats BANK4's tail), so the repeat is original behaviour. Under the match-3.82 rule the editor's fix (dropping the third line) was reverted. Reopen if the user wants the duplicate removed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find the cause",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Check the bank help string table entry",
+          "status": "done",
+          "started": "2026-11-27T04:13:41Z",
+          "done": "2026-11-27T04:14:01Z"
+        },
+        {
+          "id": "S2",
+          "title": "Check the text wrapping in the bank dialog",
+          "status": "done",
+          "started": "2026-11-27T04:14:01Z",
+          "done": "2026-11-27T04:14:01Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Fix the repeated tail",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Correct the string or the wrap so the help text shows once",
+          "status": "done",
+          "started": "2026-11-27T04:14:01Z",
+          "done": "2026-11-27T04:14:01Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build clean",
+          "status": "done",
+          "started": "2026-11-27T04:14:01Z",
+          "done": "2026-11-27T04:16:38Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Verify",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "In-client capture of the bank dialog shows the help text once, wrapped cleanly",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

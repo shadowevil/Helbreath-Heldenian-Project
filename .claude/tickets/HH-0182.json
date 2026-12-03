@@ -1,0 +1,40 @@
+{
+  "id": "HH-0182",
+  "summary": "Manufacture done screen shows the purity as a letter (char formatted as a character)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "client",
+  "created": "2026-11-27T10:54:58Z",
+  "updated": "2026-11-27T11:28:52Z",
+  "links": {
+    "commits": [
+      "6e672b53"
+    ],
+    "files": [
+      "sources/client/dialog_box_manufacture.h:68"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0181"
+    ]
+  },
+  "body": "After a successful material build (Super Coal), the done screen reads \"The purity of product is M%.\" where a number belongs (seen live on a scratch server, 2026-11-27, `build/screenshots/hh0181_supercoal_done.jpg`).\n\n`DialogBox_Manufacture::m_result_value` is a `char` (`dialog_box_manufacture.h:68`). `std::format(DRAW_DIALOGBOX_SKILLDLG32, m_result_value)` (`dialog_box_manufacture.cpp`, `draw_manufacture_done`) formats a `char` as a character, so 77 prints as 'M'. The weapon branch already casts to `int` and prints a number.\n\n**Fix:** format `static_cast<int>(m_result_value)` in the material branch, or widen the member.\n\n**Done when:** a material build shows a number for its purity (measured live).\n\nSource: client editor during HH-0181's live test.\n\n**Closed, 2026-11-27:** a material result of 77 through the real success handler shows 'The purity of product is 77%.' (live, screenshot build/screenshots/hh0182_purity_number.jpg). Review PASS. Commit 6e672b53.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T11:25:43Z",
+      "body": "**3.82 check, 2026-11-27** (client editor, read-only so far):\n- 3.82 stores the value in a `char` (`cStr[3]`) and prints it with `wsprintf(\"%d%%\")`. The char promotes to int, so a purity of 77 reads \"77%\".\n- Ours formats the `char` with `std::format`, which prints it as a character (\"M\").\n- The server's material purity is `skill/2 + dice(1, skill/2 + 1) - 1`, so 0..100, which fits a `char`.\n\n**Planned fix (waiting for the PM's go, since `dialog_box_manufacture.cpp` is in HH-0181's diff):** `std::format(DRAW_DIALOGBOX_SKILLDLG32, static_cast<int>(m_result_value))` in `draw_manufacture_done`'s material branch, matching 3.82. The weapon branch already casts.\n\nI am not widening the member here: with an `int`, the weapon screen's mis-decoded value (HH-0184) would print 10200% instead of 216%.\n\n**The Dagger's \"216%\" is wrong** (3.82 would show 0% for that value). The cause is outside `draw_manufacture_done`: the server's unsigned notify argument plus the client's `is_player_id` decode. Filed as HH-0184."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T11:28:15Z",
+      "body": "**Fixed, uncommitted, 2026-11-27** (client editor; checkpoint 72357bdd). `draw_manufacture_done`'s material branch now formats `static_cast<int>(m_result_value)`, as 3.82's `%d` did. This is one line plus a comment in `sources/client/dialog_box_manufacture.cpp`.\n\n**Measured:**\n- Windows Debug: 0 errors. GCC: `dialog_box_manufacture.cpp` recompiled with 0 warnings.\n- Live: `manufacture_test success {item_id: 77, item_count: 3}` (material) on Tz4423 went through the real success handler. The screen reads \"The purity of product is 77%.\" (`build/screenshots/hh0182_purity_number.jpg`).\n- The client was stopped by PID."
+    }
+  ]
+}

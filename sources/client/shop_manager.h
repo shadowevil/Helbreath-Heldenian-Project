@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include "game_constants.h"
 
@@ -14,9 +15,12 @@ public:
 	void set_game(CGame* game);
 
 	void request_shop_menu(int16_t npc_config_id);
-	void handle_response(char* data);
+	void handle_response(char* data, uint32_t msg_size);
 
 	void clear_items();
+	/// <summary>Drops the last session's list and its unanswered menu request.</summary>
+	/// <tags>shop, session</tags>
+	void reset_session();
 	bool has_items() const;
 
 	auto& get_item_list() { return m_item_list; }

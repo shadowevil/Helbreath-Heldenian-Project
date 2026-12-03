@@ -1,8 +1,13 @@
 #include "dialog_box_party.h"
+#include "fixed_text.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "packet_send_helpers.h"
 
 #include "lan_eng.h"
+#include "localization.h"
+#include <cstddef>
+#include <string_view>
 #include <format>
 #include <string>
 #include "input.h"
@@ -26,326 +31,209 @@ void DialogBox_Party::on_draw()
 
 	draw_tall_frame(tall_frame::stone, sX, sY, 3);   // "Party Menu"
 
-	switch (m_mode) {
-	case mode::main_menu:
-		if (m_game->on_game()->m_party_status == 0) {
-			if (mouse_in(link_create))
-				put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, GameColors::UIWhite);
-			else
-				put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, GameColors::UIMagicBlue);
-		}
-		else {
-			put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, GameColors::UIDisabled);
-		}
+	switch (m_mode)
+	{
+	case mode::main_menu: draw_main_menu(sX, sY, size_x); break;
+	case mode::invited: draw_invited(sX, sY, size_x); break;
+	case mode::pointing: draw_pointing(sX, sY, size_x); break;
+	case mode::join_requested: draw_join_requested(sX, sY, size_x); break;
+	case mode::member_list: draw_member_list(sX, sY, size_x); break;
+	case mode::leaving: draw_leaving(sX, sY, size_x); break;
+	case mode::withdrawn: draw_withdrawn(sX, sY, size_x); break;
+	case mode::party_full: draw_party_full(sX, sY, size_x); break;
+	case mode::failed: draw_failed(sX, sY, size_x); break;
+	case mode::already_in_party: draw_already_in_party(sX, sY, size_x); break;
+	case mode::disbanded: draw_disbanded(sX, sY, size_x); break;
+	case mode::confirm_leave: draw_confirm_leave(sX, sY, size_x); break;
+	}
+}
 
-		if (m_game->on_game()->m_party_status != 0) {
-			if (mouse_in(link_leave))
-				put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, GameColors::UIWhite);
-			else
-				put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, GameColors::UIMagicBlue);
-		}
-		else {
-			put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, GameColors::UIDisabled);
-		}
+void DialogBox_Party::draw_main_menu(short sX, short sY, short size_x)
+{
+	draw_menu_link(m_game->on_game()->m_party_status == 0, link_create, sX, sY + 85, size_x, hb::client::tr("ui.party.menu.join"));
+	draw_menu_link(m_game->on_game()->m_party_status != 0, link_leave, sX, sY + 105, size_x, hb::client::tr("ui.party.menu.withdraw"));
+	draw_menu_link(m_game->on_game()->m_party_status != 0, link_members, sX, sY + 125, size_x, hb::client::tr("ui.party.menu.members"));
 
-		if (m_game->on_game()->m_party_status != 0) {
-			if (mouse_in(link_members))
-				put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, GameColors::UIWhite);
-			else
-				put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, GameColors::UIMagicBlue);
-		}
-		else {
-			put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, GameColors::UIDisabled);
-		}
-
-		switch (m_game->on_game()->m_party_status) {
-		case 0:
-			put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY10);
-			put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY11);
-			put_aligned_string(sX, sX + size_x, sY + 185, DRAW_DIALOGBOX_PARTY12);
-			break;
-		case 1:
-		case 2:
-			put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY13);
-			put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY14);
-			put_aligned_string(sX, sX + size_x, sY + 185, DRAW_DIALOGBOX_PARTY15);
-			break;
-		}
-
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+	switch (m_game->on_game()->m_party_status)
+	{
+	case 0:
+		put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.not_in_party.line_1"));
+		put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.not_in_party.line_2"));
+		put_aligned_string(sX, sX + size_x, sY + 185, hb::client::tr("ui.party.not_in_party.line_3"));
 		break;
-
-	case mode::invited: {
-		std::string partyBuf;
-		partyBuf = std::format(DRAW_DIALOGBOX_PARTY16, m_leader_name);
-		put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY17);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY18);
-		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY19);
-		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY20);
-		put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_PARTY21);
-
-		if (mouse_in(btn_left))
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
-		else
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 18);
-
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 3);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 2);
+	case 1:
+	case 2:
+		put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.in_party.line_1"));
+		put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.in_party.line_2"));
+		put_aligned_string(sX, sX + size_x, sY + 185, hb::client::tr("ui.party.in_party.line_3"));
 		break;
 	}
 
-	case mode::pointing:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY22);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY23);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY24);
-		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY25);
+	draw_right_button(sX, sY, 1, 0);
+}
 
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
-		break;
+void DialogBox_Party::draw_invited(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95,
+		hb::client::tr("ui.party.invitation.incoming", {{"player_name", m_leader_name}}));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.invite_benefits.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.invite_benefits.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.invite_benefits.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.invite_benefits.line_4"));
+	put_aligned_string(sX, sX + size_x, sY + 175, hb::client::tr("ui.party.invite.confirm"));
 
-	case mode::join_requested: {
-		std::string partyBuf;
-		partyBuf = std::format(DRAW_DIALOGBOX_PARTY26, m_leader_name);
-		put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY27);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY28);
-		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY29);
-		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY30);
+	draw_left_button(sX, sY, 19, 18);
+	draw_right_button(sX, sY, 3, 2);
+}
 
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
-		break;
-	}
+void DialogBox_Party::draw_pointing(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.select_inviter_instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.select_inviter_instructions.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.select_inviter_instructions.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.select_inviter_instructions.line_4"));
 
-	case mode::member_list: {
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY31);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY32);
+	draw_right_button(sX, sY, 17, 16);
+}
 
-		int nth = 0;
-		for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++) {
-			if (m_name_list[i].name.size() != 0) {
-				put_aligned_string(sX + 17, sX + 270, sY + 140 + 15 * nth, m_name_list[i].name.c_str(), GameColors::UILabel);
-				nth++;
-			}
+void DialogBox_Party::draw_join_requested(short sX, short sY, short size_x)
+{
+	std::string partyBuf;
+	partyBuf = hb::client::tr("ui.party.invitation.outgoing", {{"player_name", std::format("{}", m_leader_name)}});
+	put_aligned_string(sX, sX + size_x, sY + 95, partyBuf.c_str());
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.waiting_for_response.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.waiting_for_response.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.waiting_for_response.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.waiting_for_response.line_4"));
+
+	draw_right_button(sX, sY, 17, 16);
+}
+
+void DialogBox_Party::draw_member_list(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.member_list.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.member_list.line_2"));
+
+	int nth = 0;
+	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+	{
+		if (m_name_list[i].name.size() != 0)
+		{
+			put_aligned_string(sX + 17, sX + 270, sY + 140 + 15 * nth, m_name_list[i].name.c_str(), hb::client::dialog_text::role::label);
+			nth++;
 		}
-
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
-		break;
 	}
 
-	case mode::leaving:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY33);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY34);
-		break;
+	draw_right_button(sX, sY, 1, 0);
+}
 
-	case mode::withdrawn:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY35);
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+void DialogBox_Party::draw_leaving(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdrawing.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.withdrawing.line_2"));
+}
+
+void DialogBox_Party::draw_withdrawn(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdrawn"));
+	draw_right_button(sX, sY, 1, 0);
+}
+
+void DialogBox_Party::draw_party_full(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdraw_failed.summary"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.withdraw_failed.instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.withdraw_failed.instructions.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.withdraw_failed.instructions.line_3"));
+	draw_right_button(sX, sY, 1, 0);
+}
+
+void DialogBox_Party::draw_failed(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.joined.summary"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.joined.benefits.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.joined.benefits.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.joined.benefits.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.joined.benefits.line_4"));
+	put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.joined.benefits.line_5"));
+
+	draw_right_button(sX, sY, 1, 0);
+}
+
+void DialogBox_Party::draw_already_in_party(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.join_failed.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.join_failed.line_2"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.join_failed.line_3"));
+	put_aligned_string(sX, sX + size_x, sY + 140, hb::client::tr("ui.party.join_failed.line_4"));
+	put_aligned_string(sX, sX + size_x, sY + 155, hb::client::tr("ui.party.join_failed.line_5"));
+	put_aligned_string(sX, sX + size_x, sY + 170, hb::client::tr("ui.party.join_failed.line_6"));
+
+	draw_right_button(sX, sY, 1, 0);
+}
+
+void DialogBox_Party::draw_disbanded(short sX, short sY, short size_x)
+{
+	put_aligned_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.dissolved.summary"));
+	put_aligned_string(sX, sX + size_x, sY + 110, hb::client::tr("ui.party.dissolved.instructions.line_1"));
+	put_aligned_string(sX, sX + size_x, sY + 125, hb::client::tr("ui.party.dissolved.instructions.line_2"));
+	draw_right_button(sX, sY, 1, 0);
+}
+
+void DialogBox_Party::draw_confirm_leave(short sX, short sY, short size_x)
+{
+	put_wrapped_string(sX, sX + size_x, sY + 95, hb::client::tr("ui.party.withdraw.confirm"));
+	draw_left_button(sX, sY, 19, 18);
+	draw_right_button(sX, sY, 3, 2);
+}
+
+void DialogBox_Party::draw_menu_link(bool enabled, const ui_rect& area, short sX, int y, short size_x, std::string_view text)
+{
+	if (enabled)
+	{
+		if (mouse_in(area))
+			put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::button_hover);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
-		break;
-
-	case mode::party_full:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY36);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY37);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY38);
-		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY39);
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
-		break;
-
-	case mode::failed:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY40);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY41);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY42);
-		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY43);
-		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY44);
-		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY45);
-
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
-		break;
-
-	case mode::already_in_party:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY46);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY47);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY48);
-		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY49);
-		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY50);
-		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY51);
-
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
-		break;
-
-	case mode::disbanded:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY52);
-		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY53);
-		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY54);
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
-		break;
-
-	case mode::confirm_leave:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY55);
-		if (mouse_in(btn_left))
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
-		else
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 18);
-
-		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 3);
-		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 2);
-		break;
+			put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::button);
 	}
+	else
+	{
+		put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::disabled);
+	}
+}
+
+void DialogBox_Party::draw_left_button(short sX, short sY, int hover_frame, int frame)
+{
+	if (mouse_in(btn_left))
+		hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, hover_frame);
+	else
+		hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, frame);
+}
+
+void DialogBox_Party::draw_right_button(short sX, short sY, int hover_frame, int frame)
+{
+	if (mouse_in(btn_right))
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, hover_frame);
+	else
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, frame);
 }
 
 bool DialogBox_Party::on_click()
 {
-	switch (m_mode) {
-	case mode::main_menu:
-		if (m_game->on_game()->m_party_status == 0) {
-			if (mouse_in(link_create)) {
-				m_mode = mode::pointing;
-				m_game->on_game()->m_is_get_pointing_mode = true;
-				m_game->on_game()->m_point_command_type = 200;
-				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				return true;
-			}
-		}
-
-		if (m_game->on_game()->m_party_status != 0) {
-			if (mouse_in(link_leave)) {
-				m_mode = mode::confirm_leave;
-				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				return true;
-			}
-		}
-
-		if (m_game->on_game()->m_party_status != 0) {
-			if (mouse_in(link_members)) {
-				{
-					auto pkt = hb::net::make_common_command_str(CommonType::RequestJoinParty, player().m_player_x, player().m_player_y);
-					pkt.v1 = 2;
-					std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_game->m_mc_name.c_str());
-					send_game_packet(pkt);
-				}
-				m_mode = mode::member_list;
-				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				return true;
-			}
-		}
-
-		if (mouse_in(btn_right)) {
-			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
-			return true;
-		}
-		break;
-
-	case mode::invited:
-		if (mouse_in(btn_left)) {
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestAcceptJoinParty, player().m_player_x, player().m_player_y);
-				pkt.v1 = 1;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_leader_name);
-				send_game_packet(pkt);
-			}
-			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-
-		if (mouse_in(btn_right)) {
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestAcceptJoinParty, player().m_player_x, player().m_player_y);
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_leader_name);
-				send_game_packet(pkt);
-			}
-			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-		break;
-
-	case mode::pointing:
-		if (mouse_in(btn_right)) {
-			m_mode = mode::main_menu;
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-		break;
-
-	case mode::join_requested:
-		if (mouse_in(btn_right)) {
-			m_mode = mode::main_menu;
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestAcceptJoinParty, player().m_player_x, player().m_player_y);
-				pkt.v1 = 2;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_leader_name);
-				send_game_packet(pkt);
-			}
-			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-		break;
-
+	switch (m_mode)
+	{
+	case mode::main_menu: return click_main_menu();
+	case mode::invited: return click_invited();
+	case mode::pointing: return click_back_to_menu();
+	case mode::join_requested: return click_join_requested();
 	case mode::member_list:
 	case mode::withdrawn:
 	case mode::party_full:
 	case mode::failed:
 	case mode::already_in_party:
 	case mode::disbanded:
-		if (mouse_in(btn_right)) {
-			m_mode = mode::main_menu;
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-		break;
-
-	case mode::confirm_leave:
-		if (mouse_in(btn_left)) {
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestJoinParty, player().m_player_x, player().m_player_y);
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_game->m_mc_name.c_str());
-				send_game_packet(pkt);
-			}
-			m_mode = mode::leaving;
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-
-		if (mouse_in(btn_right)) {
-			m_mode = mode::main_menu;
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-		break;
-
+		return click_back_to_menu();
+	case mode::confirm_leave: return click_confirm_leave();
 	default:
 		break;
 	}
@@ -353,7 +241,125 @@ bool DialogBox_Party::on_click()
 	return false;
 }
 
-bool DialogBox_Party::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Party::click_main_menu()
+{
+	if (m_game->on_game()->m_party_status == 0)
+	{
+		if (mouse_in(link_create))
+		{
+			m_mode = mode::pointing;
+			m_game->on_game()->m_is_get_pointing_mode = true;
+			m_game->on_game()->m_point_command_type = 200;
+			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+			return true;
+		}
+	}
+
+	if (m_game->on_game()->m_party_status != 0)
+	{
+		if (mouse_in(link_leave))
+		{
+			m_mode = mode::confirm_leave;
+			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+			return true;
+		}
+	}
+
+	if (m_game->on_game()->m_party_status != 0)
+	{
+		if (mouse_in(link_members))
+		{
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyMembers));
+			m_mode = mode::member_list;
+			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+			return true;
+		}
+	}
+
+	if (mouse_in(btn_right))
+	{
+		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
+		return true;
+	}
+
+	return false;
+}
+
+bool DialogBox_Party::click_invited()
+{
+	if (mouse_in(btn_left))
+	{
+		answer_invitation(1);
+		return true;
+	}
+
+	if (mouse_in(btn_right))
+	{
+		answer_invitation(0);
+		return true;
+	}
+
+	return false;
+}
+
+bool DialogBox_Party::click_back_to_menu()
+{
+	if (mouse_in(btn_right))
+	{
+		m_mode = mode::main_menu;
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
+
+	return false;
+}
+
+bool DialogBox_Party::click_join_requested()
+{
+	if (mouse_in(btn_right))
+	{
+		m_mode = mode::main_menu;
+		send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyLeave));
+		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
+
+	return false;
+}
+
+bool DialogBox_Party::click_confirm_leave()
+{
+	if (mouse_in(btn_left))
+	{
+		send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyLeave));
+		m_mode = mode::leaving;
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
+
+	if (mouse_in(btn_right))
+	{
+		m_mode = mode::main_menu;
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
+
+	return false;
+}
+
+void DialogBox_Party::answer_invitation(uint8_t accept)
+{
+	{
+		auto pkt = hb::net::make_common_request<hb::net::PacketRequestAnswer>(CommonType::RequestAcceptJoinParty);
+		pkt.accept = accept;
+		send_game_packet(pkt);
+	}
+	m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
+	audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+}
+
+bool DialogBox_Party::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);
@@ -368,13 +374,13 @@ void DialogBox_Party::reset_members()
 		m_members[i].status = 0;
 }
 
-bool DialogBox_Party::add_member_name(const char* name)
+bool DialogBox_Party::add_member_name(std::string_view name)
 {
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{
 		if (m_name_list[i].name.empty())
 		{
-			m_name_list[i].name.assign(name, strnlen(name, hb::shared::limits::CharNameLen));
+			m_name_list[i].name = name.substr(0, hb::shared::limits::CharNameLen);
 			return true;
 		}
 	}
@@ -386,12 +392,12 @@ void DialogBox_Party::set_name_list(int count, const char* data, int name_len)
 	clear_name_list();
 	for (int i = 0; i < count && i < hb::shared::limits::MaxPartyMembers; i++)
 	{
-		m_name_list[i].name.assign(data, strnlen(data, name_len));
+		m_name_list[i].name = hb::client::read_fixed_text({ data, static_cast<std::size_t>(name_len) });
 		data += name_len;
 	}
 }
 
-bool DialogBox_Party::remove_member_name(const char* name)
+bool DialogBox_Party::remove_member_name(std::string_view name)
 {
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{
@@ -406,11 +412,11 @@ bool DialogBox_Party::remove_member_name(const char* name)
 
 void DialogBox_Party::clear_name_list()
 {
-	for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++)
+	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 		m_name_list[i].name.clear();
 }
 
-bool DialogBox_Party::is_party_member(const std::string& name) const
+bool DialogBox_Party::is_party_member(std::string_view name) const
 {
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{

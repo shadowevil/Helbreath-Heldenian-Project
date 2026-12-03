@@ -7,34 +7,35 @@
 
 namespace hb {
 namespace net {
+
+	namespace attribute_type_half
+	{
+		enum type : std::uint8_t
+		{
+			prefix = 0,
+			secondary = 1
+		};
+	}
+
 	HB_PACK_BEGIN
-	struct HB_PACKED PacketAttributePrefixTypeEntry {
-		uint8_t prefix_id;
-		char display_name[32];
-		char effect_label[48];
-		char effect_format[48];
-		uint8_t min_value;
-		uint8_t max_value;
-		uint8_t weapon_color;
-		uint8_t multiplier;
+	/// <summary>The multiplier for one prefix or secondary type in the enclosing half.</summary>
+	struct HB_PACKED PacketAttributeTypeEntry
+	{
+		std::uint8_t type_id;
+		std::uint8_t multiplier;
 	};
+	static_assert(sizeof(PacketAttributeTypeEntry) == 2);
 
-	struct HB_PACKED PacketAttributeSecondaryTypeEntry {
-		uint8_t secondary_id;
-		char effect_label[48];
-		char effect_format[48];
-		uint8_t min_value;
-		uint8_t max_value;
-		uint8_t multiplier;
-	};
-
-	struct HB_PACKED PacketAttributeTypeConfigHeader {
+	/// <summary>One whole prefix or secondary table followed by entry_count multiplier entries.</summary>
+	struct HB_PACKED PacketAttributeTypeConfigHeader
+	{
 		PacketHeader header;
-		uint16_t entryCount;
-		uint16_t totalEntries;
-		uint16_t packetIndex;
-		uint8_t  entryType;  // 0 = prefix, 1 = secondary
+		std::uint16_t entry_count;
+		std::uint16_t total_entries;
+		std::uint16_t packet_index;
+		std::uint8_t entry_type;
 	};
+	static_assert(sizeof(PacketAttributeTypeConfigHeader) == 13);
 	HB_PACK_END
 }
 }

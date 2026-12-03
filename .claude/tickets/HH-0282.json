@@ -1,0 +1,21 @@
+{
+  "id": "HH-0282",
+  "summary": "Map objects and entities drawn in the wrong depth order around tall objects",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-29T02:07:01Z",
+  "updated": "2026-11-29T02:22:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Reported by the user, 2026-11-28, with a screenshot: in a dungeon map, a tall tree or stalagmite map object and the entities around its base are drawn in the wrong order. The user's words: \"Objects above the player or entity should always be behind the player or entity. If we stand on the left it should be in front, if we stand on the right it should be behind\".\n\nThe expected rule is iso depth, as in the 3.82 client. An entity behind the object's base tile is hidden by it, and an entity in front of the base is drawn over it.\n\nCause: not yet known. A researcher is tracing our draw order against the 3.82 DrawObjects loop.\n\n**Done when:** the depth order matches 3.82 around tall map objects, for both standing and walking entities, checked in game, and the fix is reviewed.\n\nSource: the user's screenshot, 2026-11-28.\n\n**Parked, 2026-11-28 (pm):** the user set this aside to return to the protocol-authority audit. Findings so far:\n- Our draw order matches 3.82 exactly; nothing to revert.\n- The agreed direction is pillar slicing: cut wide objects offline into tile-wide pillars, and give each pillar its own sort row. Per-pixel depth (SDL) is rejected as too complex.\n- Risks to test: overhang columns, deep building footprints, doorways, entities dropping behind early when walking north, and shadows.\n- A test bench with real sprites was started and then stopped. A partial build may be left in .claude/scratch/pm/hh0282/.\n"
+}

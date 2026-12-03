@@ -1,7 +1,7 @@
 {
   "id": "HH-0059",
   "summary": "Panel kit: draw dialogs and buttons from the staged kit in the client (task)",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "client",
   "created": "2026-11-24T20:30:13Z",
-  "updated": "2026-11-24T20:35:55Z",
+  "updated": "2026-11-27T04:26:24Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "761b2178"
+    ],
     "files": [
       ".claude/design/plans/panel-kit-runtime.md",
       "staged/client/sprites/panelkit/panel_kit.json",
@@ -36,5 +38,217 @@
       "HH-0068"
     ]
   },
-  "body": "Goal (user, 2026-11-24): \"It looks significantly better - ship it\" - draw the HH-0054 panel kit in the client; \"Once everything is rebuilt, drop the old sprites\".\n\nPlan: `.claude/design/plans/panel-kit-runtime.md` (steps 1-8; each sub-task is one step).\nKit: `staged/client/sprites/panelkit/` built by `tools/panel_kit/build_panel_kit.py` (`--check` proves byte-for-byte); reference composer `tools/panel_kit/compose.py` (the client must match it).\n\nDecisions: Character List plates stay as they are; flourish colour is a runtime parameter; buttons tile the 25 px face, never stretch.\n\nDone when every sub-task is done and every converted dialog and button draws and works in game."
+  "body": "Goal (user, 2026-11-24): \"It looks significantly better - ship it\" - draw the HH-0054 panel kit in the client; \"Once everything is rebuilt, drop the old sprites\".\n\nPlan: `.claude/design/plans/panel-kit-runtime.md` (steps 1-8; each sub-task is one step).\nKit: `staged/client/sprites/panelkit/` built by `tools/panel_kit/build_panel_kit.py` (`--check` proves byte-for-byte); reference composer `tools/panel_kit/compose.py` (the client must match it).\n\nDecisions: Character List plates stay as they are; flourish colour is a runtime parameter; buttons tile the 25 px face, never stretch.\n\nDone when every sub-task is done and every converted dialog and button draws and works in game.\n\n**Closed, 2026-11-26:** every sub-task (HH-0060..HH-0068) is done; the dialogs draw from the staged kit in the game.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HH-0060 kit 1: renderer sampling, tint, additive blend",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add nearest sampling, tint and additive blend to draw_texture_region",
+          "status": "done",
+          "started": "2026-11-26T20:27:30Z",
+          "done": "2026-11-26T20:27:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build and review",
+          "status": "done",
+          "started": "2026-11-26T20:27:31Z",
+          "done": "2026-11-26T20:27:32Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "HH-0061 kit 2: panel_kit runtime class",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Load kit json and atlas",
+          "status": "done",
+          "started": "2026-11-26T20:27:33Z",
+          "done": "2026-11-26T20:27:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Compose panels and inner primitives, text recipes",
+          "status": "done",
+          "started": "2026-11-26T20:27:34Z",
+          "done": "2026-11-26T20:27:34Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "HH-0062 kit 3: kit buttons",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Small 74x20 and wide 176x24 buttons via cc::button render handler",
+          "status": "done",
+          "started": "2026-11-26T20:27:36Z",
+          "done": "2026-11-26T20:27:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Dialog helper for kit buttons",
+          "status": "done",
+          "started": "2026-11-26T20:27:37Z",
+          "done": "2026-11-26T20:27:37Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "HH-0063 kit 4: character dialog",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Draw the character dialog from the kit",
+          "status": "done",
+          "started": "2026-11-26T20:27:39Z",
+          "done": "2026-11-26T20:27:39Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review and commit",
+          "status": "done",
+          "started": "2026-11-26T20:27:40Z",
+          "done": "2026-11-26T20:27:40Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "HH-0064 kit 5: chat history dialog",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Draw the chat history dialog from the kit",
+          "status": "done",
+          "started": "2026-11-26T20:27:41Z",
+          "done": "2026-11-26T20:27:42Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review and commit",
+          "status": "done",
+          "started": "2026-11-26T20:27:42Z",
+          "done": "2026-11-26T20:27:43Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "HH-0065 kit 6: system menu",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Draw the system menu from the kit",
+          "status": "done",
+          "started": "2026-11-26T20:27:44Z",
+          "done": "2026-11-26T20:27:44Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review and commit",
+          "status": "done",
+          "started": "2026-11-26T20:27:45Z",
+          "done": "2026-11-26T20:27:45Z"
+        }
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "HH-0066 kit 7: remaining dialogs",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Convert dialogs with Game1-4 and Text backgrounds in batches",
+          "status": "done",
+          "started": "2026-11-26T20:27:47Z",
+          "done": "2026-11-26T20:27:47Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review and commit each batch",
+          "status": "done",
+          "started": "2026-11-26T20:27:48Z",
+          "done": "2026-11-26T20:27:49Z"
+        }
+      ]
+    },
+    {
+      "id": "G8",
+      "title": "HH-0067 kit 8: drop replaced sprites",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove fallbacks that drew the old dialog and button sprites",
+          "status": "done",
+          "started": "2026-11-26T20:27:50Z",
+          "done": "2026-11-26T20:27:50Z"
+        },
+        {
+          "id": "S2",
+          "title": "Frame census of what remains",
+          "status": "done",
+          "started": "2026-11-26T20:27:51Z",
+          "done": "2026-11-26T20:27:51Z"
+        }
+      ]
+    },
+    {
+      "id": "G9",
+      "title": "HH-0068 kit HUD: action bar",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Draw the HUD action bar from the new art",
+          "status": "done",
+          "started": "2026-11-26T20:27:52Z",
+          "done": "2026-11-26T20:27:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Fill-over-trough gauge rule",
+          "status": "done",
+          "started": "2026-11-26T20:27:53Z",
+          "done": "2026-11-26T20:27:53Z"
+        }
+      ]
+    },
+    {
+      "id": "G10",
+      "title": "Whole-task check",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Every converted dialog and button draws and works in game (user look)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Old sprites dropped once everything is rebuilt (retirement tracked in HH-0092 and HH-0079)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

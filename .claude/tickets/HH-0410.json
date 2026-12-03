@@ -1,0 +1,89 @@
+{
+  "id": "HH-0410",
+  "summary": "d-091 client wave F: long functions and switches in crusade, hall and NPC dialogs",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T11:45:23Z",
+  "updated": "2026-12-01T02:42:12Z",
+  "links": {
+    "commits": [
+      "954d89bf",
+      "18f44d6c",
+      "d7ab1ed0",
+      "2c4bb9f6",
+      "c4463492"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0346"
+    ]
+  },
+  "body": "Wave F of HH-0346's client half (14 functions, 19 switches, 2495 function lines, brace-scanner count by the client editor, 2026-11-30, at 40ffb739). The files and line ranges are in HH-0346's comment of 2026-11-30 under F. Each listed function becomes a short sequence of named functions in its subsystem (d-090, d-091), a pure move with a proof against HEAD; entries marked P touch packets and need same-bytes or same-reads proof. Data tables and pure dispatch listed under 'Need nothing' stay.\n\n**Done when:** no function or switch in the wave holds inline case logic over a few lines, built on both platforms, reviewed, and the wave's live check passes.\n\n**Committed, 2026-11-30 (pm):** 954d89bf, part 1 (commander, constructor). Review PASS, every merged site compared by hand; the reviewer built nothing and did not rerun the proof. Windows Debug and Release and Linux Debug by the editor; clean build and live checks pending. Into part 2: /// summary on map_view, one shared crusade-map header for the pair (and soldier if it has the same maths). Left: soldier, crusade_job, command_hall_menu, city_hall_menu, party, quest, npc_action_query.\n\n**Committed, 2026-11-30 (pm):** 18f44d6c, part 2. Review PASS, every merged site compared by hand. Windows Debug and Release (live tree) and Linux Debug (snapshot) by the editor; clean build and live checks pending. Into a later part (review lows): draw_map_readout, draw_structure, draw_button and open_help repeat across the three map dialogs; soldier draw_structure tests type 42 twice; city hall modes 1, 2, 4, 5, 8-11 spell out draw_line and the Yes/No pair; two identical draw_link branches in DrawMode0_MainMenu. Left: party, quest, npc_action_query.\n\n**Committed, 2026-11-30 (pm):** d7ab1ed0, part 3 (party, quest). Review PASS, every merged site compared by hand. Windows Debug and Release (live tree) and Linux Debug (snapshot) by the editor; clean build and live checks pending. Lows for a later layer: Allman braces in party's new functions, quest_giver's temp. Left: part 4 (review lows), npc_action_query.\n\n**Committed, 2026-11-30 (pm):** 2c4bb9f6, part 4 (review lows: crusade_dialog base, city hall, party and quest lows). Review PASS. Windows Debug and Release and Linux Debug (snapshot) by the editor; clean build and live checks pending. Left: part 5, npc_action_query.\n\n**Committed, 2026-11-30 (pm):** c4463492. Part 5. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot). Live check pending, HH-0496 follows.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T13:27:09Z",
+      "body": "First delivery (bak 989e373e): commander and constructor dialogs. on_draw and on_click only dispatch; one draw and one click function per mode, and the map in its parts. Merged where the same but for data: map marker maths (8 sites), war unit hover (8), button hover (16), constructor toolbar button (12), war unit request (8), building request (4), help button (8). Proof by inlining against HEAD: all four functions equal token for token, 10 of 10 mutants caught. Windows Debug and Release, Linux Debug on a snapshot of HEAD 372d121f: exit 0. Left: soldier, crusade_job, command_hall_menu, city_hall_menu, party, quest, and npc_action_query last."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T14:06:01Z",
+      "body": "Second delivery (bak 1a6b1093, plus the new crusade_map.h): soldier, crusade_job, command_hall_menu and city_hall_menu split. map_view, status_map_view and to_map moved from commander and constructor to crusade_map.h (namespace hb::client::crusade_map), used by soldier too: the three dialogs' bodies were token-identical, checked by script. Proof by inlining against HEAD (954d89bf's split inlined on both sides for commander and constructor): equal, 20 of 20 mutants caught. Windows Debug and Release, Linux Debug on a snapshot: exit 0. effect_body_height.h (HH-0438) listed in Client.vcxproj and .filters on request. Left: party and quest (with this would pass 1500 lines), then npc_action_query."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T14:39:21Z",
+      "body": "Third delivery (bak d86d639c): dialog_box_party.{cpp,h} and dialog_box_quest.{cpp,h} split, +397/-355. Proof by inlining against HEAD fa8fd6e3: equal, 13 of 13 mutants caught. Windows Debug and Release exit 0; Linux Debug on a snapshot of HEAD plus these four files exit 0. MaxPartyMembers untouched. Seen, not changed: the party member search, add and remove loops run to < MaxPartyMembers while the list has MaxPartyMembers + 1 entries and draw and clear use <=. Part 4 (the review's lows) follows under its own guard; then npc_action_query."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T15:44:45Z",
+      "body": "Fourth delivery (bak e5ae83d0 and 54cca6dd, plus the new crusade_dialog.h and .cpp): the review lows. Commander, constructor and soldier derive from crusade_dialog (draw_map_readout, draw_button, open_help, draw_mana_stone; the second test of type 42 is gone). City hall: 34 sites on draw_line, draw_yes_no (5), draw_ok (2), mouse_on_button and mouse_on_ok for the click pages, one draw_menu_link for the play mode link. Part 3's lows: Allman braces in party (20, whitespace only), quest_giver without temp. Proof by inlining against HEAD: 72 functions equal, 18 of 18 mutants caught, the play mode link's truth table equal in 8 rows; quest_giver checked by reading. Windows Debug and Release, Linux Debug on a snapshot of HEAD 93a8d245 plus these 12 sources: exit 0. Part 5 (npc_action_query) follows."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:11Z",
+          "done": "2026-12-01T02:42:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:12Z",
+          "done": "2026-12-01T02:42:12Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:12Z",
+          "done": "2026-12-01T02:42:12Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -7,8 +7,8 @@
 namespace hb {
 namespace net {
 
-	// Empty base for all sendable packet structs.
-	// Enables type-safe transport API without void* while preserving packed layout (EBO).
+	/// <summary>The empty base of every sendable packet struct: a type-safe send API without void*, and no layout cost (EBO).</summary>
+	/// <tags>packet, send, transport</tags>
 	struct packet_base {};
 
 	HB_PACK_BEGIN

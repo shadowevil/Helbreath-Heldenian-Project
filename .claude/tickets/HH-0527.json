@@ -1,0 +1,63 @@
+{
+  "id": "HH-0527",
+  "summary": "Item lookup by name compares 20 characters: a trade or split can create another item",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:51:51Z",
+  "updated": "2026-12-01T02:44:22Z",
+  "links": {
+    "commits": [
+      "ce6528c0"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0512"
+    ]
+  },
+  "body": "Item lookup by name compares only the first 20 characters with spaces removed. Nine name groups in the seed collide (among them 865/866, 707/725, 868-871). Exchange and stack splits look up by name, so a trade or a split can pick the wrong item (HH-0512 agent, by reading, 2026-11-30). Not reproduced; which of the nine groups are obtainable is not known.\n\n**Done when:** items are created by id, or the whole name is compared, on every path (exchange, split, shop, drop, craft, admin); a list of the nine groups and what each path did; both platforms, reviewed, seen live.\n\nSource: HH-0512 report, 2026-11-30.\n\n**Investigation and go, 2026-11-30:** see the agent reports; edits in progress (pm). HH-0526: attacks at a live hittable target in war mode reveal, also out of reach, without arrows and within 100 ms of the last action; nothing on the tile and peace mode stay hidden; safe zones as today; NPCs with HH-0516. HH-0527: the reachable case is stack 507 becoming 505 (drop, give, deposit, exchange), which doubles the sale price; 20 recipes make nothing (line 4293).\n\n**Review, 2026-11-30:** PASS; three small changes are going in. Applied after HH-0512 is committed.\n\n**Committed, 2026-11-30 (pm):** ce6528c0. Review PASS. Windows Debug exit 0 joined, incremental joint Linux server and client exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:20Z",
+          "done": "2026-12-01T02:44:21Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:21Z",
+          "done": "2026-12-01T02:44:22Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:22Z",
+          "done": "2026-12-01T02:44:22Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

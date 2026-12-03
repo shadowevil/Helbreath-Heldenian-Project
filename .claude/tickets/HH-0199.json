@@ -1,0 +1,23 @@
+{
+  "id": "HH-0199",
+  "summary": "Version text not anchored to the left edge of the screen",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T16:10:30Z",
+  "updated": "2026-11-27T16:21:42Z",
+  "links": {
+    "commits": [
+      "96b18b1e"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-11-27, with a screenshot of the front-end: \"Also make sure the version numbers are always floated to the left of screen resolution\". CGame::draw_version (sources/client/game.cpp:4069 as of 2026-11-27) drew at logical x=12, y=LOGICAL_HEIGHT-26, so on a window wider than the logical canvas it sat about 100 px in from the edge. Fix: anchor to renderer get_screen_extent() bottom-left (extent.x + 12, extent.y + extent.height - 26), as copyright_notice does.\n\n**Done when:** the version text sits 12 px from the left edge of the window at several resolutions and aspects, checked by screenshot; client builds.\n\nSource: user, 2026-11-27.\n\n**Done, 2026-11-27 (pm):** review PASS, committed 96b18b1e, deployed. Screenshots (agent client): version text left edge about 23 px from the window edge at 1920x1080 and about 18 px at 1280x800 (12 UI units times the UI scale plus glyph bearing; measured by eye on zoomed crops, +-1 px); bottom-left at both sizes.\n"
+}

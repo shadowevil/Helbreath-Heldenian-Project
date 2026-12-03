@@ -7,13 +7,14 @@ draw_text call per pass (colour + alpha), no blur and no shader:
     glyph_mask(text, style)                    the glyph run as an L mask (used to measure ink widths)
 
 style keys:
-  face             serif | tahoma (staged/client/fonts)
+  face             serif | tahoma, or either with _bold (staged/client/data/general/fonts)
   px               font size in px
   fill             (r, g, b); alpha = fill alpha 0..1 (default 1)
   tracking         extra px between letters (default 0)
-  embolden         faux bold: the run drawn again +dx in x (True = 1 px, or a float such as 0.5); every pass
-                   then costs 2 draws
-  embolden_passes  "all" (default) or "fill": faux-bold only the fill, shadow uses the plain run
+  semi_bold        True: the run and a half-opaque copy 1 px to its right, the letters 1 px further apart (the client's at 1:1)
+  smooth           True: rasterised 8 times larger, unhinted, box-filtered down
+  strong           True: the coverage raised to 1/2.2 (Photoshop's "Strong" antialiasing)
+  additive         True: the passes add to the canvas
   shadow           {"dx", "dy", "color", "alpha"}
 anchors: la (top-left of the ascent box), mm (ink centre), cap (x = ink centre, y = cap-height centre),
 rcap / lcap (x = right / left ink edge, y = cap-height centre), ink (top-left of the ink box).
@@ -25,8 +26,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-FONTS = os.path.join(ROOT, "staged", "client", "fonts")
-FACES = {"serif": "liberation_serif_regular.ttf", "tahoma": "wine_tahoma.ttf"}
+FONTS = os.path.join(ROOT, "staged", "client", "data", "general", "fonts")
+FACES = {"serif": "liberation_serif_regular.ttf", "tahoma": "wine_tahoma.ttf",
+		 "serif_bold": "liberation_serif_bold.ttf", "tahoma_bold": "wine_tahoma_bold.ttf"}
 PAD = 6
 
 
@@ -37,12 +39,21 @@ def font(face, px):
 def glyph_mask(text, style):
 	"""Render the glyph run once as an L mask (PAD px margin). Returns mask, pad, ascent."""
 	f = font(style.get("face", "serif"), style["px"])
-	tracking = style.get("tracking", 0)
+	tracking = style.get("tracking", 0) + (1 if style.get("semi_bold") else 0)
 	if tracking:
 		w = int(sum(f.getlength(c) + tracking for c in text)) + 2 * PAD
 	else:
 		w = int(f.getlength(text)) + 2 * PAD
 	asc, desc = f.getmetrics()
+	if style.get("smooth"):
+		n = 8
+		big = font(style.get("face", "serif"), style["px"] * n)
+		m = Image.new("L", ((w + 2) * n, (asc + desc + 2 * PAD) * n), 0)
+		d, x = ImageDraw.Draw(m), PAD * n
+		for c in text:
+			d.text((x, (PAD + asc) * n), c, font=big, fill=255, anchor="ls")
+			x += big.getlength(c) + tracking * n
+		return m.resize((w + 2, asc + desc + 2 * PAD), Image.BOX), PAD, asc
 	m = Image.new("L", (w, asc + desc + 2 * PAD), 0)
 	d = ImageDraw.Draw(m)
 	if tracking:
@@ -52,37 +63,26 @@ def glyph_mask(text, style):
 			x += f.getlength(c) + tracking
 	else:
 		d.text((PAD, PAD), text, font=f, fill=255)
-	if style.get("embolden"):
-		dx = 1.0 if style["embolden"] is True else float(style["embolden"])
-		a = np.asarray(m)
-		if dx == int(dx):
-			k = int(dx)
-			b = a.copy()
-			b[:, k:] = np.maximum(a[:, k:], a[:, :-k])
-		else:
-			s = np.asarray(Image.fromarray(a, "L").transform(m.size, Image.AFFINE, (1, 0, -dx, 0, 1, 0),
-															 resample=Image.BILINEAR))
-			b = np.maximum(a, s)
-		m = Image.fromarray(b.astype(np.uint8), "L")
+	if style.get("semi_bold"):
+		a = np.asarray(m).astype(np.float32) / 255.0
+		copy = np.roll(a, 1, 1) * 0.5
+		m = Image.fromarray(np.rint((1 - (1 - a) * (1 - copy)) * 255).astype(np.uint8), "L")
 	return m, PAD, asc
 
 
 def passes(style):
-	"""Ordered (dx, dy, rgb, alpha, kind) draws, back to front."""
+	"""Ordered (dx, dy, rgb, alpha) draws, back to front."""
 	out = []
 	s = style.get("shadow")
 	if s:
-		out.append((s["dx"], s["dy"], tuple(s["color"]), s.get("alpha", 1.0), "shadow"))
-	out.append((0, 0, tuple(style.get("fill", (255, 255, 255))), style.get("alpha", 1.0), "fill"))
+		out.append((s["dx"], s["dy"], tuple(s["color"]), s.get("alpha", 1.0)))
+	out.append((0, 0, tuple(style.get("fill", (255, 255, 255))), style.get("alpha", 1.0)))
 	return out
 
 
 def render(canvas, xy, text, style, anchor="la"):
 	"""Draw text with its passes onto canvas (RGBA). Returns the ink bbox of the fill pass on the canvas."""
 	m, pad, _ = glyph_mask(text, style)
-	m_effects = m
-	if style.get("embolden") and style.get("embolden_passes", "all") == "fill":
-		m_effects, _, _ = glyph_mask(text, dict(style, embolden=False))
 	mw, mh = m.size
 	ink = m.getbbox()
 	x, y = xy
@@ -102,10 +102,16 @@ def render(canvas, xy, text, style, anchor="la"):
 	else:
 		x, y = x - pad, y - pad
 	alpha_fill = np.asarray(m).astype(np.float32) / 255.0
-	alpha_fx = np.asarray(m_effects).astype(np.float32) / 255.0
-	for dx, dy, color, a, kind in passes(style):
-		malpha = alpha_fill if kind == "fill" else alpha_fx
+	if style.get("strong"):
+		alpha_fill = alpha_fill ** (1 / 2.2)
+	for dx, dy, color, a in passes(style):
 		rgb = np.broadcast_to(np.array(color, np.float32), (mh, mw, 3))
-		layer = np.dstack([rgb, malpha * a * 255]).astype(np.uint8)
+		layer = np.dstack([rgb, alpha_fill * a * 255]).astype(np.uint8)
+		if style.get("additive"):
+			box = (x + dx, y + dy, x + dx + mw, y + dy + mh)
+			under = np.asarray(canvas.crop(box)).astype(np.float32)
+			under[..., :3] += layer[..., :3] * (layer[..., 3:] / 255.0)
+			canvas.paste(Image.fromarray(np.clip(under, 0, 255).astype(np.uint8), "RGBA"), box)
+			continue
 		canvas.alpha_composite(Image.fromarray(layer, "RGBA"), (x + dx, y + dy))
 	return (x + ink[0], y + ink[1], x + ink[2], y + ink[3])

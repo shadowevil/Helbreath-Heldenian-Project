@@ -1,0 +1,30 @@
+{
+  "id": "HH-0213",
+  "summary": "NPC attack-interval subtraction can underflow",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T20:26:11Z",
+  "links": {
+    "commits": [
+      "2f193d3f"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Found by the HH-0207 planning researcher, 2026-11-27 (unverified): the attack-interval subtraction in sources/server/entity_manager.cpp:1119-1126 (as of 2026-11-27) can underflow.\n\n**Done when:** the arithmetic is checked; if it can underflow, fixed so it cannot, reviewed.\n\nSource: .claude/design/plans/hh-0207-entity-updates.md side findings.\n\n**Committed 2026-11-27 (pm):** 2f193d3f after review PASS (reviewer re-read the 3.82 lines via gh api). Live check pending the next server deploy.\n\n**Done, 2026-11-27 (pm):** reviewed and committed in 2f193d3f; the subtraction can no longer wrap (floor 600). Live: NPC attack bursts on the tester repeated at 4.55-4.78 s per source over 6 gaps (sources not told apart, small sample); no runaway attack rate seen. Evidence: .claude/scratch/tester/deploy_1127/.\n\n### 2.20 audit (d-055)\n\n- **Matches 2.20; no change.** 2.20 NpcProcess, attack behaviour: dice(1,7) subtracts 0/100/200/300/400/600/700 ms with a 600 ms floor (hg220 Game.cpp:10445-10454). 3.82 is identical (game382.cpp:9411-9420). Ours computes the same values. The one difference is when the base is smaller than the reduction: 2.20's DWORD subtraction wraps and stalls the NPC, while ours floors it at 600. That is a bug fix, not a behaviour choice.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T17:52:27Z",
+      "body": "Finding (server editor, checkpoint 82f1ed0c, derived): m_action_time is uint32_t (npc.h:78) and action_time is uint32_t (entity_manager.cpp process_entities). `m_action_time - reduction` wraps to ~4.29e9 whenever m_action_time < reduction (up to 550*15 = 8250 before, 700 now), e.g. Swift NPCs clamp action_time to 200 and fast configs sit at 100-600. A wrapped value is not < the floor, so the `if (action_time < floor)` clamp never fired and such an NPC would wait ~49 days to attack. The same latent bug exists in 3.82 (DWORD, Game.cpp 9412-9420) but is masked only by luck. Fix: compute `base > reduction + floor ? base - reduction : floor` (equivalent to the intended max(base - reduction, floor), no wrap). Values: reduction table {0,100,200,300,400,600,700} ms, floor 600 ms. Not built or run. Verify live: an NPC with action_time < 700 (e.g. a Swift-attribute monster) attacks at ~600 ms intervals instead of freezing in the Attack behavior."
+    }
+  ]
+}

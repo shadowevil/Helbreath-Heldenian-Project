@@ -2,8 +2,6 @@
 //
 // Cross-platform point and rectangle types with optional Windows conversion helpers.
 // Also includes shared geometry algorithms (Bresenham line).
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -38,8 +36,8 @@ struct GamePoint
 // Rectangle Type
 // ============================================================================
 
-// hb::shared::render::Renderer-agnostic rectangle for game use
-// Can be converted to platform-specific types (RECT, sf::IntRect) as needed
+/// <summary>hb::shared::render::Renderer-agnostic rectangle for game use Can be converted to platform-specific types (RECT,
+/// sf::IntRect) as needed.</summary>
 struct GameRectangle
 {
     int x = 0;
@@ -51,17 +49,17 @@ struct GameRectangle
     constexpr GameRectangle(int x_, int y_, int w, int h)
         : x(x_), y(y_), width(w), height(h) {}
 
-    // Edge accessors for compatibility
+    /// <summary>Edge accessors for compatibility.</summary>
     constexpr int Left() const { return x; }
     constexpr int Top() const { return y; }
     constexpr int Right() const { return x + width; }
     constexpr int Bottom() const { return y + height; }
 
 #ifdef _WINDEF_
-    // Convert to Windows RECT
+    /// <summary>Convert to Windows RECT.</summary>
     RECT ToRECT() const { return RECT{ x, y, x + width, y + height }; }
 
-    // Construct from Windows RECT
+    /// <summary>Construct from Windows RECT.</summary>
     static GameRectangle FromRECT(const RECT& r) {
         return GameRectangle(r.left, r.top, r.right - r.left, r.bottom - r.top);
     }
@@ -72,9 +70,10 @@ struct GameRectangle
 // Bresenham Line Algorithm
 // ============================================================================
 
-// Steps count pixels along the Bresenham line from (x0,y0) toward (x1,y1).
-// error_acc carries the accumulated error between calls for incremental stepping.
-// On return, *pX/*pY hold the resulting position.
+/// <summary>Steps count pixels along the Bresenham line from (x0,y0) toward (x1,y1). error_acc carries the accumulated error
+/// between calls for incremental stepping.</summary>
+/// <tags>bresenham, line, projectile path</tags>
+/// <remarks>On return, *pX/*pY hold the resulting position.</remarks>
 static inline void GetPoint2(int x0, int y0, int x1, int y1, int* pX, int* pY, int* error_acc, int count)
 {
     int dx, dy, x_inc, y_inc, error, index;

@@ -1,0 +1,4 @@
+AvQest, by GemFonts, licensed under the 1001Fonts Free For Commercial Use License: https://www.1001fonts.com/licenses/ffc.html
+Font page: https://www.1001fonts.com/avqest-font.html
+
+Shipped unmodified as avqest.ttf (sha256 5929a5fd6c16df17069ed7cf57b6ff61bbe3c959d9ef59b30120a3845d98fee6). The font file itself (GemFonts 98 / Imitation Warehouse, v1.3) carries no licence text; its OS/2 fsType is 1 (restricted-licence embedding), and it ships as a loose game asset, not embedded in documents. The project owner ruled to ship it as is (decision d-039, 2026-11-26).

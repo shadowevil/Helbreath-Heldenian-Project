@@ -1,0 +1,63 @@
+{
+  "id": "HH-0398",
+  "summary": "Server index tests one past the end, and a party client test that is never true",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T10:43:30Z",
+  "updated": "2026-12-01T02:41:59Z",
+  "links": {
+    "commits": [
+      "c99e8683"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0397"
+    ]
+  },
+  "body": "By reading, from the HH-0397 review (as of 2026-11-30): map.cpp:229 and combat_manager.cpp:2055 test > MaxClients, war_manager.cpp:1248 tests > MaxNpcTypes (each one past the end), and party_manager.cpp:396 tests (client_h < 0) && (client_h > MaxClients), which is never true. Whether each array holds MaxClients or MaxClients+1 entries is unknown.\n\n**Done when:** each bound matches its array and the never-true test is fixed, other bounds of this form are swept, built on both platforms, reviewed.\n\n**2026-11-30 (server editor, bak b1159a8e: map.cpp, combat_manager.cpp, war_manager.cpp, party_manager.cpp):** four one-line bounds.\n\n- map.cpp:229 get_owner, `>` to `>=`: m_client_list holds MaxClients (2000) entries, 0 to 1999. Every set_owner caller passes a live client or NPC index, so no wire or seed value reaches 2000; only a code fault could.\n- combat_manager.cpp:2055, `>` to `>=`: same array. The five callers (attack_wear_armor) pass the attack's own attacker; code only, and the attacker was already read by then.\n- war_manager.cpp:1248, `>` to `>=`: the value is an NPC type from the seed (map_heldenian_towers, 87 to 89; npc_type runs to 91) and is searched for, not used as an index, so the old test was not an out-of-bounds read. MaxNpcTypes (200) entries, so the bound now matches the type arrays. Type 200 itself is refused; no row has it.\n- party_manager.cpp:396, `(client_h < 0) || (client_h >= MaxClients)`: client_h is a uint16, 0 to 65535, read into m_client_list[2000]. Case 3 comes only from check_party_member, party operation 5, which has had no sender since HH-0370; not reachable from the wire. Slots 0 to 1999 pass as before (an empty slot returns on the next line).\n\nSweep of sources/server, not edited:\n- **medium** skill_manager.cpp:121: skill_num > 100 against m_skill_mastery[60]; 60 to 100 reads and writes past it. Seed only (StudySkill item effect value 1, item_manager.cpp:2022 and 2025; highest today 23).\n- **low** player_progression.cpp:425: index[i] is read up to total_members; the MaxPartyMembers (9) cap at 436 comes after the read and caps another count.\n- **low** war_manager.cpp:1270 and 1307: m_npc_list[x] is read before x is range-tested (get_owner and create_new_npc keep it in range).\n- **low** party_operation_result_create, _join and _info index m_client_list with the packet's client_h untested; all callers are code.\n- Checked and right: item_manager.cpp:974, 1537, 1580, 4166; map.cpp:356; game.cpp:595 (102 entries); war_manager.cpp:1044 (the wire unit type, tested with >=); map_data_compose.cpp loops (inclusive maxima).\n- Found on the way, not this form: m_total_strike_points is set only to 0 (map.cpp:148), never counted by load_map_strike_points, so every meteor strike stops at war_manager.cpp:612 and the strike loops never run.\n\nBuilds, 2026-11-30 (measured): Windows server Debug rc 0, 0 warnings, the four objects and Server.exe newer than the edits (compiled by a concurrent editor's build; this run found it up to date, tree unchanged during it). Linux server Debug rc 0, 0 warnings, the four files compiled in it; another editor changed other server files while it ran, so it proves the four files and a link, not one tree. Live check unverified (no server). /simplify not run (it spawns agents); diff read instead.\n\n**Committed, 2026-11-30 (pm):** c99e8683. Opus review PASS. Windows and Linux server Debug by the editor, the Linux run with another editor's sources changing under it; clean build pending. None of the four is reachable from the wire today.\n\n**Clean build, 2026-11-30 (pm):** HEAD 2f659c38 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:58Z",
+          "done": "2026-12-01T02:41:58Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:58Z",
+          "done": "2026-12-01T02:41:58Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:59Z",
+          "done": "2026-12-01T02:41:59Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

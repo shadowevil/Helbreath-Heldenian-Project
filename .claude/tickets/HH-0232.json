@@ -1,0 +1,30 @@
+{
+  "id": "HH-0232",
+  "summary": "Evaluate: monsters casting Blizzard / ice line (Wyvern), a 3.82 addition",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T20:30:15Z",
+  "updated": "2026-11-28T01:51:15Z",
+  "links": {
+    "commits": [
+      "d945fc68"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "New in the 3.82 bundle: NPCs can cast the ice line spell (type 26, Blizzard; game382.cpp 21024 'Added by Snoopy'). 2.20's NPC magic handler stops at Ice. Today our Wyvern still picks spell 91 (entity_manager.cpp ~700-702, magic level 12, itself 3.82-only): it pays the mana and shows the effect with no damage or freeze. Decide whether to add the NPC cast or remove the Wyvern's pick.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055).\n\n**User, 2026-11-27:** \"I would say add it and monster pays the mana and deals damage.\" (d-059). Port the 3.82 NPC ice line cast (type 26); the earlier port (e9c4822f, review-fixed to the 5-tile line) was removed in 56805842 and is the starting point.\n\n**Committed, 2026-11-27 (pm):** d945fc68. npc_magic_ice_linear restored from e9c4822f and checked against game382.cpp 21024-21315: 5-tile line steps 2-9 (values 7-9), area around the target (7-9), target tile (4-6 with exp); mana paid once in npc_magic_pay_and_show; general magic resist at m_magic_hit_ratio; freeze ratio hit/8 as 3.82 NPCs; nothing elemental (d-060); d-057/d-058 pieces stay out. Magic 91 'Blizzard' is type 26 (measured). Opus review PASS. Server build 0 errors. Live check (a Wyvern's Blizzard damages a player) pending the deploy.\n\n**Live, round 12, 2026-11-27 (tester):** a Wyvern (npc 46) at 5-8 tiles took Mg's HP down 190, 136, 376, 243, 101 and 255 per hit, with an icy burst on Mg's tile; a freeze (MagicEffectOn) followed about one cast in three. The journal has no spell id, so 'Blizzard' rests on the ice visual. Done.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T23:20:47Z",
+      "body": "Restored npc_magic_ice_linear (entity_manager.cpp and .h, checkpoint 55103a40) from e9c4822f. Server Debug build: 0 errors. Awaiting review and live test."
+    }
+  ]
+}

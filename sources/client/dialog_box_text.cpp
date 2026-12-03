@@ -1,13 +1,17 @@
 #include "dialog_box_text.h"
 #include "config_manager.h"
 #include "game.h"
+#include "panel_kit.h"
+#include "dialog_text_content.h"
+#include "localization.h"
 #include "input.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include <algorithm>
+#include <string_view>
 using namespace hb::client::sprite_id;
-// game_limits::max_text_dlg_lines is in game_constants.h (via game.h)
 
 DialogBox_Text::DialogBox_Text(CGame* game)
 	: IDialogBox(DialogBoxId::Text, game)
@@ -15,15 +19,20 @@ DialogBox_Text::DialogBox_Text(CGame* game)
 	set_default_rect(20 , 65 , 258, 339);
 }
 
-int DialogBox_Text::get_total_lines() const
+void DialogBox_Text::draw_row(int x1, int x2, int y, std::string_view row)
 {
-	int total_lines = 0;
-	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
+	using namespace hb::client::dialog_text;
+
+	// The first character may be a colour marker: '_' value, ';' body
+	role::type row_role = role::label;
+	if (row.starts_with('_') || row.starts_with(';'))
 	{
-		if (m_game->on_game()->m_msg_text_list[i] != nullptr)
-			total_lines++;
+		row_role = row.front() == '_' ? role::value : role::body;
+		row.remove_prefix(1);
 	}
-	return total_lines;
+	if (config_manager::get().is_dialog_transparency_enabled())
+		row_role = role::value;
+	put_aligned_string(x1, x2, y, row, row_role);
 }
 
 void DialogBox_Text::on_draw()
@@ -37,55 +46,26 @@ void DialogBox_Text::on_draw()
 
 	draw_tall_frame(tall_frame::stone, sX, sY, -1, tall_panel::scrollbar);
 
-	int total_lines = get_total_lines();
+	const int text_x1 = sX + 24;
+	const int text_x2 = sX + 236;
+	const auto [left, right] = visible_span(text_x1, text_x2);
+	m_rows.update(m_game->on_game()->m_msg_text_list, right - left, "_;");
+	const int total_lines = m_rows.count();
 
-	// Mouse wheel scrolling
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Text && z != 0)
 	{
 		m_scroll_view -= z / 60;
 
 	}
 
-	// clamp scroll view
-	if (m_scroll_view < 0)
-		m_scroll_view = 0;
-	if (total_lines > 17 && m_scroll_view > total_lines - 17)
-		m_scroll_view = total_lines - 17;
+	m_scroll_view = static_cast<short>(std::clamp<int>(m_scroll_view, 0, (std::max)(0, total_lines - 17)));
 
-	// draw scroll bar
 	if (total_lines > 17)
 		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_view) / static_cast<float>(total_lines - 17));
 
-	// draw text lines
-	short view = m_scroll_view;
 	for (int i = 0; i < 17; i++)
-	{
-		if ((i + view) < game_limits::max_text_dlg_lines && m_game->on_game()->m_msg_text_list[i + view] != nullptr)
-		{
-			char* pMsg = m_game->on_game()->m_msg_text_list[i + view]->m_pMsg;
-			if (config_manager::get().is_dialog_transparency_enabled() == false)
-			{
-				switch (pMsg[0])
-				{
-				case '_':
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg + 1, hb::shared::text::TextStyle::from_color(GameColors::UIWhite), hb::shared::text::Align::TopCenter);
-					break;
-				case ';':
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg + 1, hb::shared::text::TextStyle::from_color(GameColors::UIMagicBlue), hb::shared::text::Align::TopCenter);
-					break;
-				default:
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg, hb::shared::text::TextStyle::from_color(GameColors::UILabel), hb::shared::text::Align::TopCenter);
-					break;
-				}
-			}
-			else
-			{
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg, hb::shared::text::TextStyle::from_color(GameColors::UIBlack), hb::shared::text::Align::TopCenter);
-			}
-		}
-	}
+		draw_row(text_x1, text_x2, sY + 50 + i * 13, m_rows.row(i + m_scroll_view));
 
-	// Handle scroll bar dragging
 	if (lb != 0 && total_lines > 17)
 	{
 		if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Text)
@@ -107,16 +87,14 @@ void DialogBox_Text::on_draw()
 		m_is_scroll_selected = false;
 	}
 
-	// Close button hover highlight
 	if (mouse_in(btn_close))
-		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 	else
-		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 }
 
 bool DialogBox_Text::on_click()
 {
-	// Close button
 	if (mouse_in(btn_close))
 	{
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
@@ -129,23 +107,34 @@ bool DialogBox_Text::on_click()
 
 PressResult DialogBox_Text::on_press()
 {
-	// Scroll bar region
 	if (mouse_in(area_scroll))
 		return PressResult::ScrollClaimed;
 
 	return PressResult::Normal;
 }
 
-bool DialogBox_Text::on_enable(int type, int64_t v1, int v2, const char* string)
+void DialogBox_Text::set_news(std::string_view text)
 {
-	if (is_enabled()) return true;
+	m_news.emplace(text);
+}
+
+bool DialogBox_Text::on_enable(int type, int64_t v1, int v2, std::string_view string)
+{
+	// A typed request replaces the contents of an open dialog (crusade start text over the login text); type 0 keeps it
+	if (is_enabled() && type == 0) return true;
+	++m_content_generation;
 	switch (type) {
 	case 0:
 		m_mode = 0;
 		m_scroll_view = 0;
 		break;
+	case 1000:
+		hb::client::set_dialog_text(m_game, m_news ? *m_news : hb::client::tr("news.unavailable"));
+		m_mode = 0;
+		m_scroll_view = 0;
+		break;
 	default:
-		m_game->load_text_dlg_contents(type);
+		hb::client::load_text_dlg_contents(m_game, type);
 		m_mode = 0;
 		m_scroll_view = 0;
 		break;

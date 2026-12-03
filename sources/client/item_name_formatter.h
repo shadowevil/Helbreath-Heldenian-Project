@@ -5,6 +5,7 @@
 #include <array>
 #include <string>
 #include <vector>
+#include "item/item_enums.h"
 #include "item/item_instance_data.h"
 
 class CItem;
@@ -31,7 +32,7 @@ struct ItemNameInfo
 	std::vector<tooltip_effect> effects;
 	bool is_special = false;
 
-	// Backward compat: reconstruct combined effect/extra text for non-tooltip callers
+	/// <summary>Rebuilds the combined effect text (all effects but the last, concatenated) for callers that do not render the tooltip list.</summary>
 	std::string effect_text() const
 	{
 		if (effects.empty()) return "";
@@ -49,20 +50,30 @@ struct ItemNameInfo
 	}
 };
 
+namespace hb::client
+{
+	tooltip_effect magic_gem_effect(hb::shared::item::AddEffectType effect, int lowest, int highest);
+}
+
 class item_name_formatter
 {
 public:
 	static item_name_formatter& get();
 
-	// Inject item config list (address must remain stable)
+	/// <summary>Injects the item config list.</summary>
+	/// <remarks>The array's address must stay stable.</remarks>
 	void set_item_configs(const std::array<std::unique_ptr<CItem>, 5000>& configs);
 
-	// Inject multiplier lookup arrays (pointers must remain stable)
+	/// <summary>Injects the prefix and secondary multiplier lookup arrays.</summary>
+	/// <remarks>The pointers must stay stable.</remarks>
 	void set_multipliers(const uint8_t* prefix, const uint8_t* secondary);
 
-	// format item name, returning name + attribute strings + special flag
+	/// <summary>Formats an item name, returning the name, its attribute strings and the special flag.</summary>
+	/// <tags>item tooltip, enchant, special item</tags>
 	ItemNameInfo format(CItem* item);
 	ItemNameInfo format(short item_id);
+	/// <summary>The name of an item made with +N that has nothing else of its own.</summary>
+	ItemNameInfo format(short item_id, int made_plus);
 	ItemNameInfo format(short item_id, const hb::shared::item::item_instance_data& data);
 
 private:

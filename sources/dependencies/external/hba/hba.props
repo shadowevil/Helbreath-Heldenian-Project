@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opt-in: import this from a .vcxproj to read .hba archives with hba-lib (hb::hba). Include as #include <hba/archive.h>.
+
+     hba-lib is an EXTERNAL library (user, 2026-12-01: "hbalib is external so treat it as such"): its source lives in its
+     own repository, and only its prebuilt static libraries, public headers and licences are vendored here. refresh.md
+     beside this file records the commit, where each file came from and how to refresh it. Nothing here is edited by hand.
+
+     The libraries are hba-lib's own MSBuild builds: toolset v145 and the DLL runtime (/MD Release, /MDd Debug), so the
+     consuming project must be v145 (or newer) on /MD. hba.lib needs zstd.lib (vendored beside it) and bcrypt.lib
+     (Windows CNG, for encrypted archives). Each .lib has its .pdb beside it. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- hba-lib has no ReleaseWithDebugInfo build; that configuration links the Release libraries (as layout.props does). -->
+    <HbaLibConfig>$(Configuration)</HbaLibConfig>
+    <HbaLibConfig Condition="'$(Configuration)'=='ReleaseWithDebugInfo'">Release</HbaLibConfig>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(MSBuildThisFileDirectory)lib\x64\$(HbaLibConfig.ToLower());%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>hba.lib;zstd.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

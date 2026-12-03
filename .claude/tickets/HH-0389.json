@@ -1,0 +1,63 @@
+{
+  "id": "HH-0389",
+  "summary": "Client indexes bank, item and spell lists with unchecked values",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:33:45Z",
+  "updated": "2026-12-01T02:41:39Z",
+  "links": {
+    "commits": [
+      "91717750"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0351"
+    ]
+  },
+  "body": "Read in the HH-0351 review, older than the moves:\n\n- network_messages_items.cpp retrieve_item_handler: bank_item_index and item_index are wire values held in char and index m_bank_list and m_item_list with no bounds check.\n- use_shortcut (magic_casting_system.cpp) indexes m_magic_cfg_list[m_short_cut[num] - 100], and execute_cast (action/action_handlers.cpp) indexes m_magic_cfg_list[m_casting_magic_type]; both dereference without a range or null check.\n\n**Done when:** each index is checked before use; built on both platforms, reviewed.\n\n**Coded, 2026-11-30 (editor, bak d92228f5):** retrieve_item_handler checks both ends of both indexes; a bad one skips the move and still resets the bank dialog mode. use_shortcut checks the item index (both ends) and takes spells through magic_config. execute_cast draws no spell name when the config is missing. Built: Windows client Debug, 0 errors, no client or shared file changed during it (measured). Linux and live: unverified. Not deployed.\n\nFound, not fixed: the server's request_retrieve_item_handler and PacketResponseRetrieveItem.bank_index hold the slot in a signed char, so bank slots 128 and up (default cap 200) are dropped by the server without a reply and cannot be withdrawn (by reading).\n\n**Committed, 2026-11-30 (pm):** 91717750. Opus review PASS, low notes only (read against 2.20 for HH-0378). Windows client Debug built by the editor; Linux pending; the review's nine live checks are not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 99b44fd3 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:38Z",
+          "done": "2026-12-01T02:41:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:38Z",
+          "done": "2026-12-01T02:41:39Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:39Z",
+          "done": "2026-12-01T02:41:39Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

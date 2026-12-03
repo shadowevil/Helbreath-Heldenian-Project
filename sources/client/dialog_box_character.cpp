@@ -2,6 +2,11 @@
 #include "config_manager.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "number_format.h"
+#include "client_items.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
+#include "player.h"
 #include "game_fonts.h"
 #include "packet_send_helpers.h"
 #include "text_lib_ext.h"
@@ -9,11 +14,14 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include <algorithm>
+#include <cstddef>
 #include <format>
 #include <string>
+#include <iterator>
 #include "input.h"
 #include "audio_manager.h"
 
@@ -86,18 +94,19 @@ static constexpr EquipSlotLayout FemaleEquipSlots[] = {
 DialogBox_Character::DialogBox_Character(CGame* game)
 	: IDialogBox(DialogBoxId::CharacterInfo, game)
 {
-	set_default_rect(30 , 30 , 270, 376);
+	set_default_rect(30, 30, frame_width, frame_height);
 }
 
 void DialogBox_Character::draw_value(int x, int y, const hb::client::kit_rect& box, const std::string& text,
-	const hb::shared::render::Color& color)
+	hb::client::dialog_text::role::type role)
 {
 	hb::shared::text::draw_text_aligned(GameFont::Default, x + box.x, y + box.y, box.w, box.h, text.c_str(),
-		hb::shared::text::TextStyle::from_color(color), hb::shared::text::Align::Center);
+		hb::client::dialog_text::style(role), hb::shared::text::Align::Center);
 }
 
-// Find the topmost equipped slot colliding with the mouse, using the given table.
-// Returns the EquipPos of the topmost hit, or EquipPos::None if nothing collides.
+/// <summary>Finds the topmost equipped slot colliding with the mouse in the given slot table.</summary>
+/// <tags>character dialog, equipment, hover, collision</tags>
+/// <returns>The EquipPos of the topmost hit, or EquipPos::None when nothing collides.</returns>
 static EquipPos FindHoverSlot(CGame* game, const EquipSlotLayout* slots, int slotCount,
 	short sX, short sY, short mouse_x, short mouse_y, const char* equip_poi_status, int spriteOffset)
 {
@@ -108,10 +117,10 @@ static EquipPos FindHoverSlot(CGame* game, const EquipSlotLayout* slots, int slo
 		int itemIdx = equip_poi_status[ep];
 		if (itemIdx == -1) continue;
 
-		CItem* cfg = game->get_item_config(game->m_player->m_item_list[itemIdx]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[itemIdx]->m_id_num);
 		if (cfg == nullptr) continue;
 
-		auto draw = game->get_item_draw(cfg->m_display_id, item_atlas::equip, is_female);
+		auto draw = hb::client::get_item_draw(game, cfg->m_display_id, item_atlas::equip, is_female);
 		if (check_item_collision(draw.sprite,
 			sX + slots[i].offsetX, sY + slots[i].offsetY, draw.frame, mouse_x, mouse_y, item_hit_margin))
 		{
@@ -121,7 +130,6 @@ static EquipPos FindHoverSlot(CGame* game, const EquipSlotLayout* slots, int slo
 	return EquipPos::None;
 }
 
-// Helper: render equipped item with optional hover highlight
 void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos, int drawX, int drawY,
 	const char* equip_poi_status, bool highlight, int spriteOffset)
 {
@@ -129,103 +137,125 @@ void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos
 	if (itemIdx == -1) return;
 
 	CItem* item = player().m_item_list[itemIdx].get();
-	CItem* cfg = m_game->get_item_config(item->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr) return;
 
-	char item_color = item->m_instance.item_color;
+	const uint8_t item_color = item->m_instance.item_color;
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
 
-	// Unified color palette — index already encodes correct color for weapons and armor
-	const auto* palette = m_game->m_color_palette.data();
-
 	bool is_female = (spriteOffset == 40);
-	auto equip_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::equip, is_female);
+	auto equip_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::equip, is_female);
 	auto sprite = equip_draw.sprite;
 	int16_t frame = equip_draw.frame;
 
-	if (!disabled)
-	{
-		if (item_color == 0)
-			sprite->draw(drawX, drawY, frame);
-		else
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tint(palette[item_color].r, palette[item_color].g, palette[item_color].b));
-	}
-	else
-	{
-		if (item_color == 0)
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
-		else
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tinted_alpha(palette[item_color].r, palette[item_color].g, palette[item_color].b, 0.7f));
-	}
+	// A locked item is translucent: more so when it has no colour
+	const float alpha = !disabled ? 1.0f : (item_color == 0) ? 0.25f : 0.7f;
+	sprite->draw(drawX, drawY, frame, m_game->m_color_palette.tint(item_color, alpha));
 
 	if (highlight)
 		sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::additive(0.35f));
 }
 
-// Helper: draw hover button
 void DialogBox_Character::draw_hover_button(const hb::client::kit_dialog& kit, int sX, int sY, int btnX, int btnY,
-	short mouse_x, short mouse_y, const char* label)
+	short mouse_x, short mouse_y, std::string_view label)
 {
 	bool hover = (mouse_x >= sX + btnX) && (mouse_x <= sX + btnX + ui_layout::btn_size_x) &&
 	              (mouse_y >= sY + btnY) && (mouse_y <= sY + btnY + ui_layout::btn_size_y);
 	kit.button(hb::client::button_layout::small, label, {btnX, btnY}, hover);
 }
 
-namespace
-{
-	// This dialog's knots keep the warm additive look the user approved (2026-11-24: "Default is black.
-	// Some others will override such as the character dialog")
-	constexpr hb::client::flourish_style warm_knots{{196, 176, 126}, true, 0.5f};
+// This dialog's knots keep the warm additive look the user approved (2026-11-24: "Default is black.
+// Some others will override such as the character dialog")
+constexpr hb::client::flourish_style warm_knots{{196, 176, 126}, true, 0.5f};
 
-	// Label and value box rows, dialog-relative; on_draw centres each value in its box
-	struct row
-	{
-		const char* label;
-		hb::client::kit_rect box;
-	};
+namespace hb::client::character_dialog
+{
+	// Value boxes are dialog-relative and ordered by row_id.
 	namespace row_id
 	{
 		enum type : uint8_t { level, exp, next_exp, health, mana, stamina, max_load, ek_count, str, dex, intel, mag,
 			vit, chr };
 	}
-	constexpr row rows[] = {
-		{"Level", {176, 104, 77, 17}}, {"EXP", {176, 122, 77, 17}}, {"Next EXP", {176, 140, 77, 17}},
-		{"Health", {176, 170, 77, 17}}, {"Mana", {176, 187, 77, 17}}, {"Stamina", {176, 205, 77, 17}},
-		{"Max.Load", {176, 238, 77, 17}}, {"EK.Count", {176, 255, 77, 17}},
-		{"Str.", {51, 281, 35, 18}}, {"Dex.", {51, 300, 35, 18}}, {"Int.", {134, 281, 35, 18}},
-		{"Mag.", {134, 300, 35, 18}}, {"Vit.", {218, 281, 35, 18}}, {"Chr.", {218, 300, 35, 18}},
+}
+// The inner width: the insets keep 14 px margins; the value boxes keep their original 3 px gap to the group
+// inset's right edge and take the width the widening added (HH-0172)
+constexpr int frame_w = DialogBox_Character::frame_width;
+constexpr int inner_w = frame_w - 2 * 14;
+constexpr hb::client::kit_rect doll_box{18, 104, 102, 169};
+constexpr int label_w = 60;   // the widest label ("Next EXP") and 2 px clear of the doll's box
+constexpr int value_x = doll_box.x + doll_box.w + label_w + 4;
+constexpr int value_w = frame_w - 14 - 3 - value_x;
+constexpr hb::client::kit_rect name_panel{14, 49, inner_w, 34};       // name and status lines
+constexpr hb::client::kit_rect equip_panel{14, 100, inner_w, 178};    // equipment and characteristics group
+// The stat columns: the first keeps its place, the last keeps its gap to the right edge, the middle centres
+constexpr int stat_w = 35;
+constexpr int stat_x0 = 51;
+constexpr int stat_x2 = frame_w - 14 - 3 - stat_w;
+constexpr int stat_x1 = (stat_x0 + stat_x2) / 2;
+constexpr hb::client::kit_rect value_boxes[] = {
+	{value_x, 104, value_w, 17},
+	{value_x, 122, value_w, 17},
+	{value_x, 140, value_w, 17},
+	{value_x, 170, value_w, 17},
+	{value_x, 187, value_w, 17},
+	{value_x, 205, value_w, 17},
+	{value_x, 238, value_w, 17},
+	{value_x, 255, value_w, 17},
+	{stat_x0, 281, stat_w, 18},
+	{stat_x0, 300, stat_w, 18},
+	{stat_x1, 281, stat_w, 18},
+	{stat_x1, 300, stat_w, 18},
+	{stat_x2, 281, stat_w, 18},
+	{stat_x2, 300, stat_w, 18},
+};
+
+/// <summary>Draws the dialog's frame and fixed art from the panel kit at the original sprite's positions, in dialog coordinates.</summary>
+/// <tags>character dialog, panel kit, frame</tags>
+/// <remarks>Layout from the approved rebuild; values, the doll and the buttons are drawn by on_draw on top.</remarks>
+static void draw_kit_frame(const hb::client::kit_dialog& d)
+{
+	constexpr hb::shared::render::Color title_fill{140, 8, 8};
+	d.title(hb::client::tr("ui.character.title"), 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
+	d.heading(hb::client::tr("ui.character.name_status_heading"), 40, "divider_knot", 6, &warm_knots);
+	d.inset(name_panel);
+	d.heading(hb::client::tr("ui.character.equipment_heading"), 91);
+	d.inset(equip_panel, "");
+	d.inset(doll_box, "stone_doll");
+	d.slot_ring(37, 123);
+	d.slot_ring(101, 183);
+	d.slot_ring(34, 195);
+
+	const std::string_view labels[] = {
+		hb::client::tr("ui.character.field.level"),
+		hb::client::tr("ui.character.field.experience"),
+		hb::client::tr("ui.character.field.next_experience"),
+		hb::client::tr("ui.character.field.health"),
+		hb::client::tr("ui.character.field.mana"),
+		hb::client::tr("ui.character.field.stamina"),
+		hb::client::tr("ui.character.field.max_load"),
+		hb::client::tr("ui.character.field.enemy_kill_count"),
+		hb::client::tr("ui.character.field.strength"),
+		hb::client::tr("ui.character.field.dexterity"),
+		hb::client::tr("ui.character.field.intelligence"),
+		hb::client::tr("ui.character.field.magic"),
+		hb::client::tr("ui.character.field.vitality"),
+		hb::client::tr("ui.character.field.charisma"),
 	};
+	static_assert(std::size(labels) == std::size(value_boxes));
+	for (std::size_t i = 0; i < std::size(value_boxes); ++i)
+		d.field(labels[i], value_boxes[i]);
 
-	// The dialog's frame and fixed art from the panel kit, at the original sprite's positions (dialog
-	// coordinates; layout from the approved rebuild). Values, the doll and the buttons are drawn by on_draw on top.
-	void draw_kit_frame(const hb::client::kit_dialog& d)
-	{
-		constexpr hb::shared::render::Color title_fill{140, 8, 8};
-		d.title("Character Info.", 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
-		d.heading("Name & Status", 40, "divider_knot", 6, &warm_knots);
-		d.inset({14, 49, 242, 34});                       // name and status lines
-		d.heading("Equipment & Characteristics", 91);
-		d.inset({14, 100, 242, 178}, "");                 // equipment and characteristics group
-		d.inset({18, 104, 102, 169}, "stone_doll");       // doll box
-		d.slot_ring(37, 123);
-		d.slot_ring(101, 183);
-		d.slot_ring(34, 195);
-
-		for (const row& r : rows)
-			d.field(r.label, r.box, {});
-
-		d.rule(14, 322, 242);
-	}
+	d.rule(14, 322, inner_w);
 }
 
 void DialogBox_Character::build_equip_status_array(char (&equip_poi_status)[DEF_MAXITEMEQUIPPOS]) const
 {
-	std::memset(equip_poi_status, -1, sizeof(equip_poi_status));
+	std::ranges::fill(equip_poi_status, static_cast<char>(-1));
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		if (player().m_item_list[i] != nullptr && m_game->m_is_item_equipped[i])
 		{
-			CItem* cfg = m_game->get_item_config(player().m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[i]->m_id_num);
 			if (cfg != nullptr)
 				equip_poi_status[cfg->m_equip_pos] = i;
 		}
@@ -258,11 +288,11 @@ char DialogBox_Character::find_equip_item_at_point(short mouse_x, short mouse_y,
 		int itemIdx = equip_poi_status[ep];
 		if (itemIdx == -1) continue;
 
-		CItem* cfg = m_game->get_item_config(player().m_item_list[itemIdx]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[itemIdx]->m_id_num);
 		if (cfg == nullptr) continue;
 
 		bool is_female = (spriteOffset == 40);
-		auto draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::equip, is_female);
+		auto draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::equip, is_female);
 		if (check_item_collision(draw.sprite,
 			sX + slots[i].offsetX, sY + slots[i].offsetY, draw.frame, mouse_x, mouse_y, item_hit_margin))
 		{
@@ -277,57 +307,70 @@ void DialogBox_Character::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	char collison = -1;
 	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
 
-	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::dialog_size::character,
+	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{frame_width, frame_height},
 		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
 	draw_kit_frame(kit);
 
-	// Player name and PK/contribution
+	clip_content(sX, sY, name_panel);
 	std::string txt2;
-	std::string infoBuf = player().m_player_name + " : ";
+	std::string infoBuf = hb::client::tr("ui.character.name_prefix", {{"name", player().m_player_name}});
 
 	if (player().m_pk_count > 0) {
-		txt2 = std::format(DRAW_DIALOGBOX_CHARACTER1, player().m_pk_count);
+		txt2 = hb::client::tr("ui.character.criminal_status", {{"pk_count", std::format("{}", player().m_pk_count)}});
 		infoBuf += txt2;
 	}
-	txt2 = std::format(DRAW_DIALOGBOX_CHARACTER2, player().m_contribution);
+	txt2 = hb::client::tr("ui.character.contribution", {{"contribution", std::format("{}", player().m_contribution)}});
 	infoBuf += txt2;
-	put_aligned_string(sX + 24, sX + 252, sY + 52, infoBuf.c_str(), GameColors::UIDarkRed);
+	// 7 px wider each side than the original box, same centre: a criminal's line needs the room
+	const int info_x1 = sX + 17;
+	const int info_x2 = sX + frame_width - 11;
+	const auto [info_left, info_right] = visible_span(info_x1, info_x2);
+	const bool one_line = hb::shared::text::measure_drawn_width(GameFont::Default, infoBuf) <= info_right - info_left;
+	if (one_line)
+	{
+		put_aligned_string(info_x1, info_x2, sY + 52, infoBuf, hb::client::dialog_text::role::warning);
+	}
+	else
+	{
+		// Too wide: the contribution goes to a row of its own, and the three rows (the status too) share the panel
+		const std::string head = infoBuf.substr(0, infoBuf.size() - txt2.size());
+		put_aligned_string(info_x1, info_x2, sY + 47, head, hb::client::dialog_text::role::warning);
+		put_aligned_string(info_x1, info_x2, sY + 58, txt2, hb::client::dialog_text::role::warning);
+	}
 
-	// Citizenship status
 	std::string statusBuf;
 	if (!player().m_citizen)
 	{
-		statusBuf = DRAW_DIALOGBOX_CHARACTER7;
+		statusBuf = hb::client::tr("ui.citizenship.traveller");
 	}
 	else
 	{
 		statusBuf = player().m_hunter
-			? (player().m_aresden ? DEF_MSG_ARECIVIL : DEF_MSG_ELVCIVIL)
-			: (player().m_aresden ? DEF_MSG_ARESOLDIER : DEF_MSG_ELVSOLDIER);
+			? (player().m_aresden ? hb::client::tr("ui.citizenship.aresden_civilian") : hb::client::tr("ui.citizenship.elvine_civilian"))
+			: (player().m_aresden ? hb::client::tr("ui.citizenship.aresden_combatant") : hb::client::tr("ui.citizenship.elvine_combatant"));
 	}
-	put_aligned_string(sX, sX + 275, sY + 69, statusBuf.c_str(), GameColors::UILabel);
+	put_aligned_string(sX, sX + frame_width + 5, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
 
-	const auto put_value = [&](row_id::type id, const std::string& text) {
-		draw_value(sX, sY, rows[id].box, text, GameColors::UILabel);
+	clip_frame(sX, sY, {frame_width, frame_height});
+	const auto put_value = [&](hb::client::character_dialog::row_id::type id, const std::string& text) {
+		draw_value(sX, sY, value_boxes[id], text, hb::client::dialog_text::role::label);
 	};
 	// A stat boosted by an angelic is shown with the bonus, in the modified-stat colour
-	const auto put_stat = [&](row_id::type id, int base, int angelic_bonus) {
-		draw_value(sX, sY, rows[id].box, std::format("{}", base + angelic_bonus),
-			angelic_bonus == 0 ? GameColors::UILabel : GameColors::UIModifiedStat);
+	const auto put_stat = [&](hb::client::character_dialog::row_id::type id, int base, int angelic_bonus) {
+		draw_value(sX, sY, value_boxes[id], std::format("{}", base + angelic_bonus),
+			angelic_bonus == 0 ? hb::client::dialog_text::role::label : hb::client::dialog_text::role::positive);
 	};
 
-	// Level, Exp, Next Exp
-	put_value(row_id::level, std::format("{}", player().m_level));
-	put_value(row_id::exp, m_game->format_comma_number(player().m_exp));
-	put_value(row_id::next_exp, m_game->format_comma_number(m_game->get_level_exp(player().m_level + 1)));
+	put_value(hb::client::character_dialog::row_id::level, std::format("{}", player().m_level));
+	put_value(hb::client::character_dialog::row_id::exp, hb::client::format_comma_number(player().m_exp));
+	put_value(hb::client::character_dialog::row_id::next_exp, hb::client::format_comma_number(hb::client::get_level_exp(m_game, player().m_level + 1)));
 
-	// Calculate max stats
 	int max_hp = hb::shared::calc::max_hp(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)player().m_vit}, hb::shared::calc::level{(double)player().m_level},
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str});
@@ -342,29 +385,26 @@ void DialogBox_Character::on_draw()
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str},
 		hb::shared::calc::level{(double)player().m_level});
 
-	// HP, MP, SP
-	put_value(row_id::health, std::format("{}/{}", player().m_hp, max_hp));
-	put_value(row_id::mana, std::format("{}/{}", player().m_mp, max_mp));
-	put_value(row_id::stamina, std::format("{}/{}", player().m_sp, max_sp));
+	put_value(hb::client::character_dialog::row_id::health, std::format("{}/{}", player().m_hp, max_hp));
+	put_value(hb::client::character_dialog::row_id::mana, std::format("{}/{}", player().m_mp, max_mp));
+	put_value(hb::client::character_dialog::row_id::stamina, std::format("{}/{}", player().m_sp, max_sp));
 
-	// Max load, enemy kills
 	const int total_weight = inventory_manager::get().calc_total_weight();
-	put_value(row_id::max_load, std::format("{:.2f}/{}", CItem::weight_to_stones(total_weight), max_load));
-	put_value(row_id::ek_count, std::format("{}", player().m_enemy_kill_count));
+	put_value(hb::client::character_dialog::row_id::max_load, std::format("{:.2f}/{}", CItem::weight_to_stones(total_weight), max_load));
+	put_value(hb::client::character_dialog::row_id::ek_count, std::format("{}", player().m_enemy_kill_count));
 
 	// Stats with angelic bonuses; Vit and Chr have none
-	put_stat(row_id::str, player().m_str, player().m_angelic_str);
-	put_stat(row_id::dex, player().m_dex, player().m_angelic_dex);
-	put_stat(row_id::intel, player().m_int, player().m_angelic_int);
-	put_stat(row_id::mag, player().m_mag, player().m_angelic_mag);
-	put_stat(row_id::vit, player().m_vit, 0);
-	put_stat(row_id::chr, player().m_charisma, 0);
+	put_stat(hb::client::character_dialog::row_id::str, player().m_str, player().m_angelic_str);
+	put_stat(hb::client::character_dialog::row_id::dex, player().m_dex, player().m_angelic_dex);
+	put_stat(hb::client::character_dialog::row_id::intel, player().m_int, player().m_angelic_int);
+	put_stat(hb::client::character_dialog::row_id::mag, player().m_mag, player().m_angelic_mag);
+	put_stat(hb::client::character_dialog::row_id::vit, player().m_vit, 0);
+	put_stat(hb::client::character_dialog::row_id::chr, player().m_charisma, 0);
 
-	// Build equipment status array
 	char equip_poi_status[DEF_MAXITEMEQUIPPOS];
 	build_equip_status_array(equip_poi_status);
 
-	// draw character model based on gender
+	clip_content(sX, sY, equip_panel);
 	if (player().m_player_type >= 1 && player().m_player_type <= 3)
 	{
 		draw_male_character(sX, sY, mouse_x, mouse_y, equip_poi_status, collison);
@@ -374,35 +414,29 @@ void DialogBox_Character::on_draw()
 		draw_female_character(sX, sY, mouse_x, mouse_y, equip_poi_status, collison);
 	}
 
-	// draw buttons (Quest, Party, LevelUp)
-	draw_hover_button(kit, sX, sY, 15, 340, mouse_x, mouse_y, "Quest");
-	draw_hover_button(kit, sX, sY, 98, 340, mouse_x, mouse_y, "Party");
-	draw_hover_button(kit, sX, sY, 180, 340, mouse_x, mouse_y, "Level Set.");
+	clip_frame(sX, sY, {frame_width, frame_height});
+	draw_hover_button(kit, sX, sY, btn_quest.x, btn_quest.y, mouse_x, mouse_y, hb::client::tr("ui.button.quest"));
+	draw_hover_button(kit, sX, sY, btn_party.x, btn_party.y, mouse_x, mouse_y, hb::client::tr("ui.button.party"));
+	draw_hover_button(kit, sX, sY, btn_levelup.x, btn_levelup.y, mouse_x, mouse_y, hb::client::tr("ui.button.level_set"));
 }
 
 void DialogBox_Character::draw_male_character(short sX, short sY, short mouse_x, short mouse_y,
 	const char* equip_poi_status, char& collison)
 {
-	// Base body
 	m_game->m_sprite[ItemEquipPivotPoint + 0]->draw(sX + 171, sY + 290, player().m_player_type - 1);
 
-	// Hair (if no helmet)
 	if (equip_poi_status[to_int(EquipPos::Head)] == -1)
 	{
-		const auto& hc = m_game->m_color_palette[player().m_playerAppearance.hair_color];
-		m_game->m_sprite[ItemEquipPivotPoint + 18]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
+		m_game->m_sprite[ItemEquipPivotPoint + 18]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, m_game->m_color_palette.tint(player().m_playerAppearance.hair_color));
 	}
 
-	// Underwear
 	m_game->m_sprite[ItemEquipPivotPoint + 19]->draw(sX + 171, sY + 290, player().m_playerAppearance.underwear_type);
 
-	// Find topmost hovered slot (reverse scan) before drawing
 	EquipPos hoverSlot = FindHoverSlot(m_game, MaleEquipSlots, static_cast<int>(std::size(MaleEquipSlots)),
 		sX, sY, mouse_x, mouse_y, equip_poi_status, 0);
 	if (hoverSlot != EquipPos::None)
 		collison = static_cast<char>(hoverSlot);
 
-	// Equipment slots (draw order from table)
 	for (const auto& slot : MaleEquipSlots)
 	{
 		draw_equipped_item(slot.equipPos, sX + slot.offsetX, sY + slot.offsetY,
@@ -420,8 +454,7 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 	// Hair (if no helmet) - female hair is at +18+40 = +58
 	if (equip_poi_status[to_int(EquipPos::Head)] == -1)
 	{
-		const auto& hc = m_game->m_color_palette[player().m_playerAppearance.hair_color];
-		m_game->m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
+		m_game->m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, m_game->m_color_palette.tint(player().m_playerAppearance.hair_color));
 	}
 
 	// Underwear - female underwear is at +19+40 = +59
@@ -431,12 +464,11 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 	bool skirt = false;
 	if (equip_poi_status[to_int(EquipPos::Leggings)] != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[equip_poi_status[to_int(EquipPos::Leggings)]]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[equip_poi_status[to_int(EquipPos::Leggings)]]->m_id_num);
 		if (cfg != nullptr && player().m_item_list[equip_poi_status[to_int(EquipPos::Leggings)]]->m_id_num == 479) // Skirt (W)
 			skirt = true;
 	}
 
-	// Find topmost hovered slot (reverse scan) before drawing
 	EquipPos hoverSlot = FindHoverSlot(m_game, FemaleEquipSlots, static_cast<int>(std::size(FemaleEquipSlots)),
 		sX, sY, mouse_x, mouse_y, equip_poi_status, 40);
 	if (hoverSlot != EquipPos::None)
@@ -446,7 +478,6 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 	if (skirt)
 		draw_equipped_item(EquipPos::Boots, sX + 171, sY + 290, equip_poi_status, hoverSlot == EquipPos::Boots, 40);
 
-	// Equipment slots (draw order from table)
 	for (const auto& slot : FemaleEquipSlots)
 	{
 		if (skirt && slot.equipPos == EquipPos::Boots) continue; // already drawn
@@ -458,21 +489,18 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 
 bool DialogBox_Character::on_click()
 {
-	// Quest button
 	if (mouse_in(btn_quest)) {
 		enable_dialog_box(DialogBoxId::Quest, 1, 0, 0);
 		disable_this_dialog();
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
 	}
-	// Party button
 	if (mouse_in(btn_party)) {
 		enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 		disable_this_dialog();
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
 	}
-	// LevelUp button
 	if (mouse_in(btn_levelup)) {
 		enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
 		disable_this_dialog();
@@ -493,17 +521,15 @@ bool DialogBox_Character::on_double_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Build equipment position status array
 	char equip_poi_status[DEF_MAXITEMEQUIPPOS];
 	build_equip_status_array(equip_poi_status);
 
-	// Find clicked item
 	char item_id = find_equip_item_at_point(mouse_x, mouse_y, sX, sY, equip_poi_status);
 	if (item_id == -1 || player().m_item_list[item_id] == nullptr)
 		return false;
 
 	CItem* item = player().m_item_list[item_id].get();
-	CItem* cfg = m_game->get_item_config(item->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr)
 		return false;
 
@@ -513,18 +539,17 @@ bool DialogBox_Character::on_double_click()
 		item->m_instance.count > 1)
 		return false;
 
-	// Check if at repair shop
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SaleMenu) &&
 		!m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) &&
 		m_game->get_dialog_box_manager().m_give_item.action_type == 24)
 	{
+		if (inventory_manager::get().warn_if_locked(item_id)) return true;
 		{
-			auto pkt = hb::net::make_common_command_str(CommonType::ReqRepairItem, player().m_player_x, player().m_player_y);
-			pkt.v1 = item_id;
-			pkt.v2 = m_game->get_dialog_box_manager().m_give_item.action_type;
-			std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
-			pkt.v4 = m_game->get_dialog_box_manager().m_give_item.object_id;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestRepairQuote>(CommonType::ReqRepairItem);
+			pkt.item_index = static_cast<uint8_t>(item_id);
+			pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
 			send_game_packet(pkt);
+			inventory_manager::get().lock_for_reply(item_id);
 		}
 	}
 	else
@@ -532,27 +557,7 @@ bool DialogBox_Character::on_double_click()
 		// Release (unequip) the item — server will send Notify::ItemReleased with message + sound
 		if (m_game->m_is_item_equipped[item_id])
 		{
-			// Remove Angelic Stats
-			if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
-				cfg->get_item_type() == hb::shared::item::item_type::equipment)
-			{
-				if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
-					player().m_angelic_str = 0;
-				else if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
-					player().m_angelic_dex = 0;
-				else if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
-					player().m_angelic_int = 0;
-				else if (item->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
-					player().m_angelic_mag = 0;
-			}
-
-			{
-				auto pkt = hb::net::make_common_command(CommonType::ReleaseItem, player().m_player_x, player().m_player_y);
-				pkt.v1 = item_id;
-				send_game_packet(pkt);
-			}
-			m_game->m_is_item_equipped[item_id] = false;
-			m_game->m_item_equipment_status[cfg->m_equip_pos] = -1;
+			inventory_manager::get().take_off_item(item_id);
 			CursorTarget::clear_selection();
 		}
 	}

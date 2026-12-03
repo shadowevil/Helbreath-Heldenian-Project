@@ -1,0 +1,74 @@
+{
+  "id": "HH-0517",
+  "summary": "A slot locked by the amount dialog's Enter path is unlocked at once",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:36:52Z",
+  "updated": "2026-12-01T02:44:08Z",
+  "links": {
+    "commits": [
+      "0d79d97f",
+      "3540af4b"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0461"
+    ],
+    "blocks": [
+      "HH-0535"
+    ]
+  },
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): in screen_on_game.cpp's amount dialog, disable_dialog_box(ItemDropExternal) follows the lock after the switch and its on_disable unlocks m_item_index while the mode is input. Every lock taken there (sell list entry, NPC menu, drop) is undone at once, so a listed or sent stack can be used or moved again.\n\nAlso: the lock after a direct drop is released only by the server's reply, and drop_item_handler returns silently on some refusals (server change, not initialised, offered in an exchange), so the slot can stay locked.\n\n**Done when:** a locked stack stays locked until its reply, its dialog's end or a refusal, and every refusal releases it; built on both platforms, reviewed, tried in play.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Client half. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T23:54:35Z",
+      "body": "Accepted limits (review of 2026-11-30, Coordinator ruling):\n\n- `HandleSetItemCount` cannot tell a reply from another count of the same slot. A gold payment or gain, a bank withdrawal merged into the stack and the stack changes of a sale all send `set_item_count` with `notify` set, so a request still unanswered for that slot is released early. The server recounts every request, so nothing is doubled; a fix needs a wire change.\n- A count reply still unlocks a slot held by the drop question, the sell or repair confirm, upgrade, manufacture, slates or repair all, as before. The drop question, NPC menu, sell list and confirm are HH-0535."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:06Z",
+          "done": "2026-12-01T02:44:07Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:07Z",
+          "done": "2026-12-01T02:44:07Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:07Z",
+          "done": "2026-12-01T02:44:08Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

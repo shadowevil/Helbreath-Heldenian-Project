@@ -1,24 +1,22 @@
 // screen_create_new_character.h: Create New Character Screen Class
-//
 // Handles character creation UI including appearance customization and stat allocation.
-//
-// The art is the HD sheet (HH-0122): interface/front_end/character_create.png, a 1920x1080 backdrop cover-fit
-// like the other front-end screens, with the arrow and +/- buttons in a strip beside it. The original layout is
-// mapped onto the HD panels keeping every element's place; tools/front_end/make_create_backdrop.py bakes the
-// value-box recesses from the same numbers.
-//
-//////////////////////////////////////////////////////////////////////
+// The art (HH-0122): a 1920x1080 backdrop composed from screens.json "character_create" (HH-0612), fitted to the
+// window's height like the other front-end screens', and the arrow and +/- button pictures. The original layout is
+// mapped onto the HD panels keeping every element's place; the value-box insets are screens.json layers.
 
 #pragma once
 
 #include "game_screen.h"
 #include "control_collection.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "text_lib.h"
 #include "texture.h"
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 class Screen_CreateNewCharacter : public IGameScreen
 {
@@ -34,7 +32,7 @@ public:
     void on_uninitialize() override;
     void on_update() override;
     void on_render() override;
-    bool on_net_response(uint16_t response_type, char* data) override;
+    bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) override;
 
 #ifdef DEF_CLAUDE_TESTING
     cc::control_collection* agent_controls() override { return &m_controls; }
@@ -81,22 +79,21 @@ private:
     void update_layout();   // this frame's fit; places every control on the HD panels
     void render_help_text();
     // Text through this frame's fit: a box in art px, the text aligned in it
-    void draw_art_text(float x0, float y0, float x1, float y1, const char* text, const hb::shared::render::Color& color,
+    void draw_art_text(float x0, float y0, float x1, float y1, std::string_view text, const hb::shared::render::Color& color,
         int font_size, hb::shared::text::Align align) const;
 
-    // CControls
     cc::control_collection m_controls;
     int m_prev_focused = -1;
     int m_selected_class = -1;
     bool m_was_suppressed = false;
 
-    // Character creation state
     int m_iNewCharPoint;
     uint32_t m_dwNewCharMTime;
     bool m_bNewCharFlag;
 
-    // HD art and this frame's cover fit
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/character_create.png
+    // HD art and this frame's height fit
+    hb::client::composed_screen m_screen;   // screens.json "character_create"
+    std::array<std::unique_ptr<hb::shared::render::ITexture>, 8> m_strip;   // the row buttons, strip_pictures order
     hb::shared::render::art_fit m_fit;
 
     // Rows: 0-4 appearance (gender, skin, hair style, hair colour, underwear), 5-10 stats (str, vit, dex, int,
@@ -104,13 +101,11 @@ private:
     static constexpr int row_count = 11;
     static constexpr int appearance_rows = 5;
 
-    // Control IDs
     static constexpr int TXT_NAME = 1;
     static constexpr int BTN_ROW_LEFT = 100;    // + row: the row's left strip button
     static constexpr int BTN_ROW_RIGHT = 120;   // + row: the row's right strip button
     static constexpr int ZONE_NAME = 140;       // help-text hover zones (cc::panel, drawn by nothing)
     static constexpr int ZONE_ROW = 141;        // + row
-    // Action buttons
     static constexpr int BTN_CREATE = 30;
     static constexpr int BTN_CANCEL = 31;
     static constexpr int BTN_WARRIOR = 32;

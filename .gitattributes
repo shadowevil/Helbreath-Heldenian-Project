@@ -77,3 +77,5 @@ sources/database/**/*.sql -text
 .claude/skills/tickets/** text eol=lf
 .claude/hooks/tickets/** text eol=lf
 .claude/tickets/*.json text eol=lf
+# Client asset tree (HH-0609): stored byte for byte; manifests hash these bytes.
+staged/client/data/** -text

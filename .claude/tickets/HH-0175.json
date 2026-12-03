@@ -1,0 +1,33 @@
+{
+  "id": "HH-0175",
+  "summary": "Character save overwrites characters.created_at with the save time",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T08:56:10Z",
+  "updated": "2026-11-27T11:39:28Z",
+  "links": {
+    "commits": [
+      "b354e947"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0146"
+    ]
+  },
+  "body": "Every character save overwrites `characters.created_at` with the time of the save, so the column no longer records when a character was made. `SaveCharacterSnapshot` (`sources/server/account_sqlite_store.cpp`, as of 2026-11-27) upserts the characters row with the current time in `created_at`. The same upsert SQL was there before HH-0149 C2 and before the player.db move (HH-0146), so the old per-account files likely did the same (unverified).\n\n| item | value |\n|---|---|\n| live row after a save | created_at 02:28:01 on 2026-11-27 (measured, HH-0149 editor) |\n| scratch row after a save | created_at 02:50:12 (measured) |\n| original creation times | already lost for every character that has saved (derived) |\n\n**Done when:** a save leaves `created_at` unchanged (checked by reading the row before and after a save on a scratch server), and character creation still sets it.\n\nSource: HH-0149 C2 editor report, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (64 columns/slots/binds aligned; ?2 renumbering probed on SQLite 3.50.4; NOCASE match with the REPLACE key). Scratch server: created_at 2020-01-01 survived two save cycles. Commit b354e947. Pre-existing finding filed separately: REPLACE cascade-deletes the 7 child tables each save (harmless today, as the save rewrites them).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T11:36:24Z",
+      "body": "**Fixed, uncommitted, 2026-11-27** (client editor on server work; checkpoint 4cdb41e6). The change is in `sources/server/db/player_store.cpp`, `save_character_snapshot`, and only in the SQL text of its upsert.\n\n**Change:** the `created_at` value is now `COALESCE((SELECT created_at FROM characters WHERE character_name = ?2), ?)`.\n- A save keeps the row's creation time.\n- The save time is used only when no row exists yet. The column is `NOT NULL`, so an existing row always has one.\n- `?2` reuses the bound character name, so SQLite numbers the trailing `?` as 3 and every later binding index is unchanged. Measured: 64 columns, 64 value slots.\n- Creation (`insert_character_record` and the plain `INSERT` at line ~568) is unchanged and still sets `created_at`.\n\n**Measured:**\n- Windows Debug server: 0 errors. GCC: `db/player_store.cpp` recompiled with 0 warnings.\n- Scratch server (`.claude/scratch/editor/hh0175/srv`, ports 2513/9921, the fresh Debug Server.exe, read-only backups of the live databases):\n  - I set Tz4423's `created_at` to `2020-01-01 00:00:00` in the copy.\n  - I logged in, walked to (174,146) and logged out through the system menu.\n  - The row read `('2020-01-01 00:00:00', 174, 146)`: the save ran (the position changed) and `created_at` was kept.\n  - A second login and logout gave the same result.\n- The scratch server and client are stopped by PID and deleted. The live server was untouched.\n\n**Note:** `INSERT OR REPLACE` is otherwise unchanged (it still deletes and reinserts the row). Moving to `ON CONFLICT DO UPDATE` would be a larger rewrite, not needed for this ticket."
+    }
+  ]
+}

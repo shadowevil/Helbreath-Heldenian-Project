@@ -1,0 +1,26 @@
+{
+  "id": "HH-0255",
+  "summary": "Client: a pending entity that only attacks or idles stays invisible until it moves",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-28T08:38:21Z",
+  "updated": "2026-11-28T15:03:37Z",
+  "links": {
+    "commits": [
+      "547b64ce"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0252"
+    ]
+  },
+  "body": "Since HH-0252 (4ea0bb13), an entity that the client could not place is kept in `m_pending_owners` (`sources/client/map_data.cpp`, `hold_pending`), and is placed again only by its next update that names a tile. Attack, magic and damage entries name no tile, so they are dropped as `pending_no_tile`. A mob that was evicted and then keeps attacking, or an NPC that stands idle, stays invisible until it moves, dies or leaves the view (Opus review of C3, 2026-11-28, finding 1 and nit 2; from code reading, not yet seen live).\n\nPossible fix (review): for the two refusals onto the local player's tile, store the tile the server named and place the entity there on any update once that tile is free. For an eviction, the stale tile is the best guess.\n\n**Done when:** a pending entity that only attacks is visible within one update after its tile is free, shown by the journal (`owner_pending_placed`) and a screenshot.\n\nSource: HH-0252 C3 re-review, 2026-11-28.\n\n2026-11-28 client editor (bak b868cea9): sources/client/map_data.cpp/.h.\n- pending_owner now stores the tile the server named (x, y) and dir: the refused destination for both player_tile refusals, the evicted tile for an eviction.\n- An update for a pending id that names no tile places the entity on its stored tile when that tile is free (no live owner, not the local player), through the existing set_owner pending branch, then applies the update; otherwise still dropped as pending_no_tile.\n- The local player's own placement (set_owner success for its id) now calls place_pending_on_free_tiles(): each pending entry whose stored tile is free is placed through set_owner (Type::stop, same path, no second placement).\n- Debug journal owner_pending_placed gains reason: tile_update, no_tile_update, player_left_tile.\n- Builds: Windows Debug ok; Linux client build pending at time of note. Live test not yet run.\n\n**Committed, 2026-11-28 (pm):** 547b64ce.\n- Opus review PASS WITH FIXES (4), then a re-review PASS.\n- Each entry stores the tile the server named. `server_named` is true for player-tile refusals and false for evictions.\n- `no_tile_update` places an entry on its stored tile, offset for moves, when that tile is free.\n- `player_left_tile` (on an own step) places server-named entries only.\n- Windows Debug (with the journal code) and Linux client builds pass.\n- Known nit: an own-step placement journals `owner_pending_cleared reason=held` just before `owner_pending_placed`, so do not count `cleared` as losses.\n- Pending: the live test of the three triggers.\n\n**Done, 2026-11-28 (pm):** live crowd test (Sonnet tester, about 9.5 min, 35-53 entities in view on elvined1).\n- 0 `owner_pending`, 0 `owner_evicted`, 0 `entity_update_unheld`. The trigger was not reached: since HH-0248's known sets went in, the server has not placed an entity on the player's tile in any run.\n- The placement paths were Opus-reviewed twice (PASS).\n- Closed on review and on the absence of regressions; the trigger itself remains unobserved live.\n"
+}

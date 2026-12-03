@@ -1,7 +1,8 @@
 #pragma once
-#include "dialog_box.h"
+#include "crusade_dialog.h"
+#include "crusade_map.h"
 
-class DialogBox_Constructor : public IDialogBox
+class DialogBox_Constructor : public crusade_dialog
 {
 public:
 	DialogBox_Constructor(CGame* game);
@@ -21,6 +22,19 @@ public:
 	mode m_mode{mode::main};
 
 private:
+	void draw_main(short sX, short sY);
+	void draw_select_building(short sX, short sY);
+	void draw_teleport(short sX, short sY);
+	void draw_map(short sX, short sY);
+	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
+
+	void click_main();
+	void click_select_building();
+	void click_teleport();
+	/// <summary>Asks the server for the unit when the mouse is in its button, and closes the dialog.</summary>
+	/// <tags>crusade, war unit, summon request</tags>
+	void click_building(const ui_rect& area, int16_t unit_type);
+
 	// Mode 0 & 2: bottom toolbar buttons (y=340)
 	static constexpr ui_rect btn_construct{20, 340, 47, 53};
 	static constexpr ui_rect btn_set_tp{70, 340, 47, 53};
@@ -38,3 +52,10 @@ private:
 	// Map overlay area
 	static constexpr ui_rect area_map{15, 60, 279, 273};
 };
+
+namespace hb::client
+{
+	/// <summary>Says in the top message why the server refused a construction.</summary>
+	/// <tags>crusade, construction, refusal, top message</tags>
+	void cannot_construct(CGame* game, int code);
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0617",
+  "summary": "Talk on shopkeeper and blacksmith does nothing",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T07:17:56Z",
+  "updated": "2026-12-02T07:17:56Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0601"
+    ]
+  },
+  "body": "Talk on the shopkeeper and blacksmith does nothing: the Talk link highlights and the click closes the menu, but no packet is sent and no dialog opens.\n\n| Fact | Status |\n|---|---|\n| Seen on the deployed Debug client, 2026-12-02, Elvine shop and blacksmith | measured (live check, screenshots .claude/scratch/tester/hh0609_live/11_npc_talk_dialog.jpg, 34_shopkeeper_talk.jpg) |\n| `player_controller.cpp` passes the NPC config id (56, 62) as the owner type; `DialogBox_NpcActionQuery::talk_to_keeper` switches on 1 and 2 | read by the tester, unverified by the PM |\n| Pre-existing, unrelated to HH-0601/HH-0609 | unverified (older builds not checked) |\n\n**Done when:** Talk on a shopkeeper and a blacksmith opens their talk dialog with the server text.\n\nSource: HH-0609 live check, 2026-12-02.\n"
+}

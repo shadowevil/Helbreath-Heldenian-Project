@@ -4,8 +4,6 @@
 // Naming decisions:
 //   - Slot 5: Boots (Shoes, Long Boots)
 //   - Slot 13: FullBody (describes slot purpose, not behavior)
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -157,23 +155,26 @@ enum class ItemEffectType : int16_t
 //------------------------------------------------------------------------
 enum class AddEffectType : int16_t
 {
-    MagicResist     = 1,   // Additional magic resistance
+    MagicResist     = 1,   // Magic resistance
     ManaSave        = 2,   // Mana save percentage
-    PoisonResist    = 3,   // Poison resistance
-    CriticalHit     = 4,   // Critical hit chance
-    Poisoning       = 5,   // Poison attack
-    RepairItem      = 6,   // Repair item
-    FireAbsorb      = 7,   // Fire damage absorption
-    IceAbsorb       = 8,   // Ice damage absorption
-    LightAbsorb     = 9,   // Light damage absorption
-    ExpBonus        = 10,  // Experience bonus
-    GoldBonus       = 11,  // Gold drop bonus
-    // 12 unused
-    Summon          = 13,  // Summon creature
-    CancelBuff      = 14,  // Cancel buffs
-    // 15-17 unused
-    SpecialAbility  = 18,  // Special ability
-    ParalysisImmune = 19   // Paralysis immunity
+    PhysicalDamage  = 3,   // Physical damage
+    DefenseRatio    = 4,   // Defense ratio
+    Lucky           = 5,   // Lucky effect
+    MagicDamage     = 6,   // Magic damage
+    AirAbsorb       = 7,   // Air damage absorption
+    EarthAbsorb     = 8,   // Earth damage absorption
+    FireAbsorb      = 9,   // Fire damage absorption
+    WaterAbsorb     = 10,  // Water damage absorption
+    PoisonResist    = 11,  // Poison resistance
+    HitRatio        = 12,  // Physical hit ratio
+    HpRecovery      = 13,  // HP recovery, from the completion (Magic Ruby)
+    AttackRatio     = 14,  // Physical and magic hit ratio, from the completion (Magic Diamond)
+    MagicAbsorb     = 15,  // Magic absorption, from the completion (Magic Emerald)
+    AngelicStr      = 16,  // Angelic pendants
+    AngelicDex      = 17,
+    AngelicInt      = 18,
+    AngelicMag      = 19,
+    PhysicalAbsorb  = 30   // Armor absorption, from the completion (Magic Sapphire)
 };
 
 constexpr int16_t to_int(AddEffectType type) { return static_cast<int16_t>(type); }
@@ -193,29 +194,6 @@ enum class TouchEffectType : int16_t
 // Helper Functions
 //------------------------------------------------------------------------
 
-// Equipment slot display name
-constexpr const char* equip_pos_name(EquipPos pos)
-{
-    switch (pos)
-    {
-    case EquipPos::Head:        return "Head";
-    case EquipPos::Body:        return "Body";
-    case EquipPos::Arms:        return "Arms";
-    case EquipPos::Leggings:    return "Leggings";
-    case EquipPos::Boots:       return "Boots";
-    case EquipPos::Neck:        return "Neck";
-    case EquipPos::LeftHand:    return "Left Hand";
-    case EquipPos::RightHand:   return "Right Hand";
-    case EquipPos::TwoHand:     return "Two Hand";
-    case EquipPos::RightFinger: return "Ring";
-    case EquipPos::LeftFinger:  return "Ring";
-    case EquipPos::Back:        return "Back";
-    case EquipPos::FullBody:    return "Full Body";
-    default:                    return "";
-    }
-}
-
-// Check if equipment position is a weapon slot
 constexpr bool is_weapon_slot(EquipPos pos)
 {
     return pos == EquipPos::LeftHand ||
@@ -223,7 +201,6 @@ constexpr bool is_weapon_slot(EquipPos pos)
            pos == EquipPos::TwoHand;
 }
 
-// Check if equipment position is an armor slot
 constexpr bool is_armor_slot(EquipPos pos)
 {
     return pos == EquipPos::Head ||
@@ -235,7 +212,6 @@ constexpr bool is_armor_slot(EquipPos pos)
            pos == EquipPos::FullBody;
 }
 
-// Check if equipment position is an accessory slot
 constexpr bool is_accessory_slot(EquipPos pos)
 {
     return pos == EquipPos::Neck ||
@@ -243,7 +219,6 @@ constexpr bool is_accessory_slot(EquipPos pos)
            pos == EquipPos::LeftFinger;
 }
 
-// Check if item effect type is an attack type
 constexpr bool is_attack_effect_type(ItemEffectType type)
 {
     return type == ItemEffectType::Attack ||
@@ -254,7 +229,6 @@ constexpr bool is_attack_effect_type(ItemEffectType type)
            type == ItemEffectType::AttackSpecAbility;
 }
 
-// Check if item effect type is consumable (potion-like)
 constexpr bool is_consumable_effect_type(ItemEffectType type)
 {
     return type == ItemEffectType::HP ||
@@ -290,13 +264,15 @@ constexpr TouchEffectType to_touch_effect_type(int16_t val) { return static_cast
 namespace ItemId
 {
     constexpr short Excaliber = 20;
+    constexpr short Flameberge = 54;
+    constexpr short GoldenAxe = 74;
     constexpr short Arrow = 77;
     constexpr short PoisonArrow = 78;
     constexpr short GuildAdmissionTicket = 88;
     constexpr short GuildSecessionTicket = 89;
     constexpr short Gold = 90;
     constexpr short MagicWandMShield = 259;
-    constexpr short MagicWandMS30LLF = 291;
+    constexpr short MagicWandMS30 = 291;
     constexpr short MagicNecklaceRM10 = 300;
     constexpr short MagicNecklaceDMp1 = 305;
     constexpr short MagicNecklaceMS10 = 308;
@@ -308,11 +284,14 @@ namespace ItemId
     constexpr short ElvineHeroCape = 401;
     constexpr short AresdenHeroHelmM = 403;
     constexpr short ElvineHeroLeggingsW = 426;
-    constexpr short AresdenHeroCapePlus1 = 427;
-    constexpr short ElvineHeroCapePlus1 = 428;
+    constexpr short AresdenHeroCombatantCape = 427;
+    constexpr short ElvineHeroCombatantCape = 428;
     constexpr short BloodSword = 490;
     constexpr short BloodAxe = 491;
     constexpr short BloodRapier = 492;
+    constexpr short IronBar = 500;
+    constexpr short MithralBar = 506;
+    constexpr short BattleAxe = 560;
     constexpr short XelimaBlade = 610;
     constexpr short XelimaAxe = 611;
     constexpr short XelimaRapier = 612;
@@ -333,11 +312,11 @@ namespace ItemId
     constexpr short NecklaceOfLiche = 648;
     constexpr short StoneOfXelima = 656;
     constexpr short StoneOfMerien = 657;
-    constexpr short SwordofMedusa = 724;
-    constexpr short SwordofIceElemental = 725;
+    constexpr short SwordofMedusa = 613;
+    constexpr short SwordofIceElemental = 614;
     constexpr short RingofArcmage = 734;
     constexpr short RingofDragonpower = 735;
-    constexpr short ZemstoneofSacrifice = 753;
+    constexpr short ZemstoneofSacrifice = 650;
     constexpr short StormBringer = 845;
     constexpr short KlonessBlade = 849;
     constexpr short KlonessAxe = 850;
@@ -356,11 +335,20 @@ namespace ItemId
     constexpr short AcientTabletLD = 869;
     constexpr short AcientTabletRU = 870;
     constexpr short AcientTabletRD = 871;
-    constexpr short DarkExecutor = 879;
-    constexpr short TheDevastator = 880;
-    constexpr short LightingBlade = 881;
+    constexpr short DarkExecutor = 847;
+    constexpr short TheDevastator = 846;
+    constexpr short LightingBlade = 848;
     constexpr short MagicNecklaceDFp15 = 1086;
     constexpr short MagicNecklaceRM30 = 1101;
+    constexpr short MagicDiamond = 1081;
+    constexpr short MagicRuby = 1082;
+    constexpr short MagicEmerald = 1083;
+    constexpr short MagicSapphire = 1084;
+    constexpr short DiamondWare = 1102;
+    constexpr short RubyWare = 1103;
+    constexpr short SapphireWare = 1104;
+    constexpr short EmeraldWare = 1105;
+    constexpr short CrystalWare = 1106;
     constexpr short AngelicPendantSTR = 1108;
     constexpr short AngelicPendantDEX = 1109;
     constexpr short AngelicPendantINT = 1110;
@@ -371,12 +359,33 @@ namespace ItemId
     constexpr short DarkMageStaff = 746;     // Dark Mage Templar (appr_val was 37, glare 2)
 }
 
+/// <summary>True for the manufactured bars and coals (500-506), which a Merien stone can make 100% pure (d-114).</summary>
+inline bool is_purity_material(short item_id)
+{
+    return item_id >= ItemId::IronBar && item_id <= ItemId::MithralBar;
+}
+
+/// <summary>True for the four angelic pendants, whose stat bonus is raised with majestic points (d-123).</summary>
+inline bool is_angelic_pendant(short item_id)
+{
+    return item_id >= ItemId::AngelicPendantSTR && item_id <= ItemId::AngelicPendantMAG;
+}
+
+/// <summary>The level an angelic pendant cannot be raised above.</summary>
+constexpr int angelic_pendant_max_level = 10;
+
+/// <summary>The majestic points a step up from this level costs: 2 at +0, 20 at +9 (3.82, d-123).</summary>
+constexpr int angelic_pendant_upgrade_cost(int level)
+{
+    return 2 * (level + 1);
+}
+
 inline bool is_special_item(short i_dnum)
 {
     switch (i_dnum) {
     case ItemId::Excaliber:
     case ItemId::MagicWandMShield:
-    case ItemId::MagicWandMS30LLF:
+    case ItemId::MagicWandMS30:
     case ItemId::MagicNecklaceRM10:
     case ItemId::MagicNecklaceDMp1:
     case ItemId::MagicNecklaceMS10:
@@ -386,8 +395,8 @@ inline bool is_special_item(short i_dnum)
     case ItemId::RubyRing:
     case ItemId::AresdenHeroCape:
     case ItemId::ElvineHeroCape:
-    case ItemId::AresdenHeroCapePlus1:
-    case ItemId::ElvineHeroCapePlus1:
+    case ItemId::AresdenHeroCombatantCape:
+    case ItemId::ElvineHeroCombatantCape:
     case ItemId::BloodSword:
     case ItemId::BloodAxe:
     case ItemId::BloodRapier:

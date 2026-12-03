@@ -1,13 +1,74 @@
 ﻿#include "item_name_formatter.h"
+#include "client_items.h"
+#include "item/absorption.h"
+#include "item/magic_gem.h"
 #include "item/item.h"
-#include "lan_eng.h"
+#include "item/item_attributes.h"
+#include "localization.h"
 #include "game_constants.h"
-#include "owner_type.h"
+#include "server_text.h"
 
 #include <format>
 #include <string>
+#include <string_view>
 
+using hb::shared::item::AttributePrefixType;
 using hb::shared::item::EquipPos;
+using hb::shared::item::SecondaryEffectType;
+
+namespace hb::client
+{
+	/// <summary>Resolves the separately rendered label and value of an affix effect.</summary>
+	/// <tags>item tooltip, affix, localization</tags>
+	static tooltip_effect affix_label_and_value(std::string_view key, unsigned int amount,
+		effect_category category = effect_category::standalone)
+	{
+		return {
+			server_text::text(std::format("{}.effect_label", key)),
+			server_text::format(std::format("{}.effect_value", key), {{"value", std::to_string(amount)}}),
+			category
+		};
+	}
+
+	/// <summary>Adds the localized prefix title and its tooltip effect, when defined.</summary>
+	/// <tags>item tooltip, prefix, localization</tags>
+	static void apply_affix_prefix(ItemNameInfo& result, AttributePrefixType prefix, unsigned int amount)
+	{
+		const auto key = std::format("affix.prefix_{}", static_cast<unsigned int>(prefix));
+		result.name = tr("ui.item.affix.prefixed_name",
+			{{"prefix", server_text::text(key + ".name")}, {"item", result.name}});
+
+		switch (prefix)
+		{
+		case AttributePrefixType::Critical:
+		case AttributePrefixType::Poisoning:
+		case AttributePrefixType::Special:
+		case AttributePrefixType::CritChance:
+			result.effects.push_back(affix_label_and_value(key, amount));
+			break;
+		case AttributePrefixType::Strong:
+			result.effects.push_back(affix_label_and_value(key, amount, effect_category::inline_durability));
+			break;
+		case AttributePrefixType::Agile:
+			result.effects.push_back({server_text::text(key + ".effect_label"), {}});
+			break;
+		case AttributePrefixType::Light:
+			result.effects.push_back({server_text::format(key + ".effect_label", {{"value", std::to_string(amount)}}),
+				{}, effect_category::inline_weight});
+			break;
+		case AttributePrefixType::Sharp:
+		case AttributePrefixType::Ancient:
+			result.effects.push_back({server_text::format(key + ".effect_label", {{"value", std::to_string(amount)}}),
+				{}, effect_category::inline_damage});
+			break;
+		case AttributePrefixType::ManaConverting:
+			result.effects.push_back({server_text::format(key + ".effect_label", {{"value", std::to_string(amount)}}), {}});
+			break;
+		default:
+			break;
+		}
+	}
+}
 
 item_name_formatter& item_name_formatter::get()
 {
@@ -26,10 +87,55 @@ void item_name_formatter::set_multipliers(const uint8_t* prefix, const uint8_t* 
 	m_secondary_multiplier = secondary;
 }
 
+/// <summary>The tooltip line of a magic gem: what the server does with its completion, as a range when that is not known yet.</summary>
+/// <tags>item tooltip, magic gem, completion</tags>
+tooltip_effect hb::client::magic_gem_effect(hb::shared::item::AddEffectType effect, int lowest, int highest)
+{
+	using hb::shared::item::AddEffectType;
+	namespace absorption = hb::shared::item::absorption;
+	namespace magic_gem = hb::shared::item::magic_gem;
+	const int low = magic_gem::bonus(effect, lowest);
+	const int high = magic_gem::bonus(effect, highest);
+	const std::string amount = (low == high) ? std::to_string(low)
+		: tr("ui.item.tooltip.gem.amount_range", {{"minimum", std::to_string(low)}, {"maximum", std::to_string(high)}});
+	switch (effect)
+	{
+	case AddEffectType::AttackRatio:
+		return {
+			tr("ui.item.tooltip.gem.attack_ratio.label"),
+			tr("ui.item.tooltip.gem.attack_ratio.value", {{"amount", amount}})
+		};
+	case AddEffectType::HpRecovery:
+		return {
+			tr("ui.item.tooltip.gem.hp_recovery.label"),
+			tr("ui.item.tooltip.bonus_percent", {{"amount", amount}})
+		};
+	case AddEffectType::MagicAbsorb:
+		return {
+			tr("ui.item.tooltip.gem.magic_absorb.label"),
+			tr("ui.item.tooltip.gem.magic_absorb.value", {{"amount", amount}, {"cap", std::to_string(absorption::magic_cap)}})
+		};
+	case AddEffectType::PhysicalAbsorb:
+		return {
+			tr("ui.item.tooltip.gem.physical_absorb.label"),
+			tr("ui.item.tooltip.gem.physical_absorb.value", {{"amount", amount}, {"part_cap", std::to_string(absorption::part_cap)},
+					{"total_cap", std::to_string(absorption::physical_total_cap)}})
+		};
+	default:
+		return {};
+	}
+}
+
 CItem* item_name_formatter::get_config(int item_id) const
 {
 	if (!m_item_configs || item_id <= 0 || item_id >= 5000) return nullptr;
 	return (*m_item_configs)[item_id].get();
+}
+
+/// <summary>Formats the label for an item ID with no usable config.</summary>
+static std::string unknown_item_name(short item_id)
+{
+	return hb::client::tr("ui.item.unknown_name", {{"id", std::to_string(item_id)}});
 }
 
 ItemNameInfo item_name_formatter::format(CItem* item)
@@ -55,7 +161,10 @@ ItemNameInfo item_name_formatter::format(CItem* item)
 		if (mana_save_value > 0)
 		{
 			result.is_special = true;
-			result.effects.push_back({"Mana save ", std::format("+{}%", mana_save_value)});
+			result.effects.push_back({
+				hb::client::tr("ui.item.tooltip.mana_save"),
+				hb::client::tr("ui.item.tooltip.bonus_percent", {{"amount", std::to_string(mana_save_value)}})
+			});
 		}
 	}
 
@@ -66,29 +175,34 @@ ItemNameInfo item_name_formatter::format(short item_id)
 {
 	ItemNameInfo result;
 	CItem* cfg = get_config(item_id);
-	if (!cfg || cfg->m_name[0] == '\0')
+	if (!cfg || cfg->m_name_key.empty())
 	{
-		result.name = "Unknown Item";
+		result.name = unknown_item_name(item_id);
 		return result;
 	}
-	result.name = cfg->m_name;
+	result.name = hb::client::get_item_base_name(*cfg);
 	if (hb::shared::item::is_special_item(item_id)) result.is_special = true;
 	return result;
+}
+
+ItemNameInfo item_name_formatter::format(short item_id, int made_plus)
+{
+	hb::shared::item::item_instance_data made;
+	made.set_made_plus(made_plus);
+	return format(item_id, made);
 }
 
 ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::item_instance_data& data)
 {
 	ItemNameInfo result;
-	std::string txt;
-	uint32_t type1, type2, value1, value2, value3;
 
 	CItem* cfg = get_config(item_id);
-	if (!cfg || cfg->m_name[0] == '\0')
+	if (!cfg || cfg->m_name_key.empty())
 	{
-		result.name = "Unknown Item";
+		result.name = unknown_item_name(item_id);
 		return result;
 	}
-	const char* name = cfg->m_name;
+	const std::string name = hb::client::get_item_base_name(*cfg);
 
 	if (hb::shared::item::is_special_item(item_id)) result.is_special = true;
 
@@ -97,13 +211,17 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 		result.is_special = true;
 		result.name = name;
 		if (cfg->get_item_type() == hb::shared::item::item_type::material)
-			result.effects.push_back({"Purity: ", std::format("{}%", data.special_effect_value2)});
+			result.effects.push_back({
+				hb::client::tr("ui.item.tooltip.purity"),
+				hb::client::tr("ui.item.tooltip.craft_quality_percent", {{"percent", std::to_string(data.special_effect_value2)}})
+			});
 		else
 		{
-			if (cfg->get_equip_pos() == EquipPos::LeftFinger)
-				result.effects.push_back({"Completion: ", std::format("{}%", data.special_effect_value2)});
-			else
-				result.effects.push_back({"Completion: ", std::format("{}%", data.special_effect_value2 + 100)});
+			const int completion = data.special_effect_value2 + (cfg->get_equip_pos() == EquipPos::LeftFinger ? 0 : 100);
+			result.effects.push_back({
+				hb::client::tr("ui.item.tooltip.completion"),
+				hb::client::tr("ui.item.tooltip.craft_quality_percent", {{"percent", std::to_string(completion)}})
+			});
 		}
 	}
 	else
@@ -111,93 +229,39 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 		if (data.count <= 1)
 			result.name = name;
 		else
-			result.name = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM1, data.count, name);
+			result.name = hb::client::tr("ui.item.stack_name",
+				{{"count", std::to_string(data.count)}, {"item_name", name}});
 	}
 
-	type1 = data.prefix_type;
-	value1 = data.prefix_value;
-	type2 = data.secondary_type;
-	value2 = data.secondary_value;
-
-	if (type1 != 0 || type2 != 0)
+	const auto effect = static_cast<hb::shared::item::AddEffectType>(cfg->m_item_effect_value1);
+	if (cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::add_effect && hb::shared::item::magic_gem::is_effect(effect))
 	{
+		result.effects.push_back(hb::client::magic_gem_effect(effect, data.special_effect_value2, data.special_effect_value2));
+	}
+
+	const auto prefix = static_cast<AttributePrefixType>(data.prefix_type);
+	const auto secondary = static_cast<SecondaryEffectType>(data.secondary_type);
+	if (prefix != AttributePrefixType::None || secondary != SecondaryEffectType::None)
 		result.is_special = true;
-		if (type1 != 0)
-		{
-			switch (type1) {
-			case 1: txt = GET_ITEM_NAME3; break;
-			case 2: txt = GET_ITEM_NAME4; break;
-			case 3: txt = GET_ITEM_NAME5; break;
-			case 4: break;
-			case 5: txt = GET_ITEM_NAME6; break;
-			case 6: txt = GET_ITEM_NAME7; break;
-			case 7: txt = GET_ITEM_NAME8; break;
-			case 8: txt = GET_ITEM_NAME9; break;
-			case 9: txt = GET_ITEM_NAME10; break;
-			case hb::shared::owner::Slime: txt = GET_ITEM_NAME11; break;
-			case hb::shared::owner::Skeleton: txt = GET_ITEM_NAME12; break;
-			case hb::shared::owner::StoneGolem: txt = GET_ITEM_NAME13; break;
-			}
-			txt += result.name;
-			result.name = txt;
 
-			int pm = (m_prefix_multiplier && type1 < 16) ? m_prefix_multiplier[type1] : 1;
-
-			switch (type1) {
-			case 1: result.effects.push_back({"Critical Hit Damage", std::format("+{}", value1 * pm)}); break;
-			case 2: result.effects.push_back({"Poison Damage", std::format("+{}", value1 * pm)}); break;
-			case 3: break;
-			case 4: break;
-			case 5: result.effects.push_back({"Attack Speed -1", ""}); break;
-			case 6: result.effects.push_back({std::format("-{}%", value1 * pm), "", effect_category::inline_weight}); break;
-			case 7: result.effects.push_back({std::format("+{}", value1 * pm), "", effect_category::inline_damage}); break;
-			case 8: result.effects.push_back({"Durability", std::format("+{}%", value1 * pm), effect_category::inline_durability}); break;
-			case 9: result.effects.push_back({std::format("+{}", value1 * pm), "", effect_category::inline_damage}); break;
-			case hb::shared::owner::Slime: result.effects.push_back({"Magic Casting Probability ", std::format("+{}%", value1 * pm)}); break;
-			case hb::shared::owner::Skeleton: result.effects.push_back({std::format("Replace {}% damage to mana", value1 * pm), ""}); break;
-			case hb::shared::owner::StoneGolem: result.effects.push_back({"Crit Increase Chance ", std::format("{}%", value1 * pm)}); break;
-			}
-		}
-
-		if (type2 != 0)
-		{
-			int s = (m_secondary_multiplier && type2 < 16) ? m_secondary_multiplier[type2] : 1;
-			switch (type2) {
-			case 1:  result.effects.push_back({"Poison Resistance", std::format("+{}%", value2 * s)}); break;
-			case 2:  result.effects.push_back({"Hitting Probability", std::format("+{}", value2 * s)}); break;
-			case 3:  result.effects.push_back({"Defense Ratio", std::format("+{}", value2 * s)}); break;
-			case 4:  result.effects.push_back({"HP recovery ", std::format("{}%", value2 * s)}); break;
-			case 5:  result.effects.push_back({"SP recovery ", std::format("{}%", value2 * s)}); break;
-			case 6:  result.effects.push_back({"MP recovery ", std::format("{}%", value2 * s)}); break;
-			case 7:  result.effects.push_back({"Magic Resistance", std::format("+{}%", value2 * s)}); break;
-			case 8:  result.effects.push_back({"Physical Absorption", std::format("+{}%", value2 * s)}); break;
-			case 9:  result.effects.push_back({"Magic Absorption", std::format("+{}%", value2 * s)}); break;
-			case hb::shared::owner::Slime: result.effects.push_back({"Consecutive Attack Damage", std::format("+{}", value2 * s)}); break;
-			case hb::shared::owner::Skeleton: result.effects.push_back({"Experience", std::format("+{}%", value2 * s)}); break;
-			case hb::shared::owner::StoneGolem: result.effects.push_back({"Gold", std::format("+{}%", value2 * s)}); break;
-			}
-		}
-	}
-
-	value3 = data.enchant_bonus;
-	if (value3 > 0)
+	if (prefix != AttributePrefixType::None && prefix != AttributePrefixType::Reserved4
+		&& prefix <= AttributePrefixType::CritChance)
 	{
-		auto plusPos = result.name.rfind('+');
-		if (plusPos != std::string::npos && plusPos + 1 < result.name.size())
-		{
-			try {
-				int existingPlus = std::stoi(result.name.substr(plusPos + 1));
-				value3 += existingPlus;
-				result.name = std::format("{}+{}", result.name.substr(0, plusPos), value3);
-			} catch (...) {
-				result.name += std::format("+{}", value3);
-			}
-		}
-		else
-		{
-			result.name += std::format("+{}", value3);
-		}
+		const auto multiplier = m_prefix_multiplier ? m_prefix_multiplier[data.prefix_type] : 1;
+		hb::client::apply_affix_prefix(result, prefix, data.prefix_value * multiplier);
 	}
+
+	if (secondary != SecondaryEffectType::None && secondary <= SecondaryEffectType::GoldBonus)
+	{
+		const auto multiplier = m_secondary_multiplier ? m_secondary_multiplier[data.secondary_type] : 1;
+		result.effects.push_back(hb::client::affix_label_and_value(
+			std::format("affix.secondary_{}", static_cast<unsigned int>(secondary)), data.secondary_value * multiplier));
+	}
+
+	const int total_upgrade = data.plus_total();
+	if (total_upgrade > 0)
+		result.name = hb::client::tr("ui.item.affix.upgraded_name",
+			{{"item", result.name}, {"upgrade", std::to_string(total_upgrade)}});
 
 	return result;
 }

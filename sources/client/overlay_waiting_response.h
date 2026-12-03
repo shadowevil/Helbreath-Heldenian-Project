@@ -1,9 +1,6 @@
 // overlay_waiting_response.h: "Connected. Waiting for response..." progress overlay
-//
 // Displays waiting status after connection is established.
 // ESC key cancels and returns to main menu after 7 seconds delay.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

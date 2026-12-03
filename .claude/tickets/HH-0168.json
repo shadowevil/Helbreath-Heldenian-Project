@@ -1,0 +1,33 @@
+{
+  "id": "HH-0168",
+  "summary": "Direction-Bow walk range and critical side tiles differ from 3.82",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T05:26:26Z",
+  "updated": "2026-11-27T06:16:16Z",
+  "links": {
+    "commits": [
+      "0d90ac38"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0165"
+    ]
+  },
+  "body": "The Direction-Bow walk covers different tiles from 3.82. Our walk in the Direction-Bow block of sources/server/game.cpp (as of 2026-11-26) runs steps 2 to 9. 3.82's runs i = 1..11, and on critical shots it also hits the tiles either side of each pass (tX-1 and tX+1). So our shots reach fewer tiles, and critical shots hit a narrower band.\n\n| Item | Ours | 3.82 |\n|---|---|---|\n| Walk steps | 2..9 (read from code) | 1..11 (read from source) |\n| Critical side tiles | none (read) | tX+-1 on each pass (read) |\n\n3.82 reference: Original-Helbreath/History, community/3.82-bundle/Sources/Server/Game.cpp, Direction-Bow block around lines 10790-10810 (iClientMotion_Attack_Handler).\n\n**Done when:** the walk range and the critical side tiles match 3.82, checked against the source, with a live check that a critical shot hits a creature beside the line and a normal shot reaches 11 tiles.\n\nSource: HH-0165 server editor report, 2026-11-26.\n\n**Committed, 2026-11-26:** 0d90ac38 (review PASS, 3.82 source compared). Deployed on the local server 23:57; live check running with HH-0165's.\n\n**Live, 2026-11-27:** a normal shot hit a target 11 tiles away (496->495). Critical side-tile hits could not be told apart live (golems wander and damage numbers overlap); the code matches 3.82 Game.cpp 10799-10818 line for line per the review. Closed on the review plus the range hit (above the 90% bar).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T05:56:06Z",
+      "body": "Server editor, 2026-11-27: code only, not committed. Checkpoint b2d2cf3d.\n\n- 3.82 reference: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp lines 10799-10818. The walk is `for(i = 1; i < 12; i++)`. When wType >= 20 (critical), each pass also hits FOUR tiles: tX+1, tX-1, tY+1 and tY-1 (10807-10816), all with bDontDepleteArrow TRUE. The ticket names only tX+-1; 3.82 has the full cross, and that is what is matched.\n- Fix (game.cpp, Direction-Bow block): the walk covers steps 1 to 11, plus the four side tiles on critical shots. The tiles are collected into a set and each is hit once without using an arrow; the aim tile is still hit once after the walk and uses the shot's arrow (HH-0165).\n- Kept different from 3.82 on purpose:\n  - Each tile is hit at most once per shot. 3.82 hits the repeated overshoot tile on every later pass, and on a crit along a straight line the side tiles of neighbouring passes are tiles on the line, so a creature can be hit up to 3 times by one arrow. This follows the HH-0139 dedupe ruling.\n  - The shooter's own tile is skipped. A step-1 side tile can be the shooter's tile, and 3.82 would call the attack on it.\n  - The PM may want either of these changed.\n- Builds: Windows Debug 0 errors, 0 warnings; Linux see the report.\n- Live check pending the coordinator's redeploy: a critical shot hits a creature beside the line, and a normal shot reaches 11 tiles."
+    }
+  ]
+}

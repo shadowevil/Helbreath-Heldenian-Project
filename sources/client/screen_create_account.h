@@ -5,6 +5,7 @@
 #include "bake_debounce.h"
 #include "panel_kit.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "texture.h"
 #include <cstdint>
 #include <memory>
@@ -22,7 +23,7 @@ public:
     void on_uninitialize() override;
     void on_update() override;
     void on_render() override;
-    bool on_net_response(uint16_t response_type, char* data) override;
+    bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) override;
 
 #ifdef DEF_CLAUDE_TESTING
     cc::control_collection* agent_controls() override { return &m_controls; }
@@ -59,15 +60,14 @@ private:
     };
 
     cc::control_collection m_controls;
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/create_new_account.png
+    hb::client::composed_screen m_screen;   // screens.json "create_new_account"
     hb::shared::render::art_fit m_fit;
     int m_form_x = 0;   // the form's top-left in UI units
     int m_form_y = 0;
     std::unique_ptr<hb::shared::render::ITexture> m_title_glow;   // baked; redone when the UI scale changes
     float m_glow_scale = 0.0f;   // the UI scale it was baked for; 0 = not yet
     hb::client::bake_debounce m_glow_debounce;
-    float m_glow_x = 0.0f;       // its rect relative to the title's centre, in UI units
-    float m_glow_y = 0.0f;
+    float m_glow_pad = 0.0f;     // its margin round the title's ink, in UI units
     float m_glow_w = 0.0f;
     float m_glow_h = 0.0f;
 };

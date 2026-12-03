@@ -3,6 +3,7 @@
 #include "packet_common.h"
 #include "packet_headers.h"
 #include "net_constants.h"
+#include "game/localization_language.h"
 
 #include <cstdint>
 
@@ -11,47 +12,48 @@
 namespace hb {
 namespace net {
 	HB_PACK_BEGIN
-	struct HB_PACKED PacketRequestInitDataEx : packet_base {
+	/// <summary>MsgId::RequestInitData: the client's config cache hashes, on a connection RequestInitPlayer already bound.</summary>
+	/// <tags>init data, config cache, hash</tags>
+	struct HB_PACKED PacketRequestInitDataHashes : packet_base {
 		PacketHeader header;
-		char player[hb::shared::limits::CharNameLen];
-		char account[hb::shared::limits::AccountNameLen];
-		char password[hb::shared::limits::AccountPassLen];
-		uint8_t is_observer;
-		char server[20];
-		uint8_t padding;
-		// --- Cache extension ---
-		char itemConfigHash[65];
-		char magicConfigHash[65];
-		char skillConfigHash[65];
-		char npcConfigHash[65];
-		char mapConfigHash[65];
-		char balanceConfigHash[65];
-		char colorPaletteConfigHash[65];
-		char attributeTypeConfigHash[65];
+		char item_config_hash[65];
+		char magic_config_hash[65];
+		char skill_config_hash[65];
+		char npc_config_hash[65];
+		char balance_config_hash[65];
+		char color_palette_config_hash[65];
+		char attribute_type_config_hash[65];
+		char recipe_config_hash[65];
+		char localization_config_hash[65];
+		hb::shared::localization_language localization_language;
 	};
 
+	/// <summary>The server's answer to RequestInitData: per config set, whether the client's cached copy is current (1) or is sent now (0).</summary>
+	/// <tags>init data, config cache, hash</tags>
 	struct HB_PACKED PacketResponseConfigCacheStatus {
 		PacketHeader header;
-		uint8_t itemCacheValid;
-		uint8_t magicCacheValid;
-		uint8_t skillCacheValid;
-		uint8_t npcCacheValid;
-		uint8_t mapCacheValid;
-		uint8_t balanceCacheValid;
-		uint8_t colorPaletteCacheValid;
-		uint8_t attributeTypeCacheValid;
+		uint8_t item_cache_valid;
+		uint8_t magic_cache_valid;
+		uint8_t skill_cache_valid;
+		uint8_t npc_cache_valid;
+		uint8_t balance_cache_valid;
+		uint8_t color_palette_cache_valid;
+		uint8_t attribute_type_cache_valid;
+		uint8_t recipe_cache_valid;
+		uint8_t localization_cache_valid;
 	};
 
 	struct HB_PACKED PacketNotifyConfigReload {
 		PacketHeader header;
-		uint8_t reloadItems;
-		uint8_t reloadMagic;
-		uint8_t reloadSkills;
-		uint8_t reloadNpcs;
-		uint8_t reloadMaps;
-		uint8_t reloadBalance;
-		uint8_t reloadColorPalette;
-		uint8_t reloadAttributeTypes;
+		uint8_t reload_items;
+		uint8_t reload_magic;
+		uint8_t reload_skills;
+		uint8_t reload_npcs;
+		uint8_t reload_balance;
+		uint8_t reload_color_palette;
+		uint8_t reload_attribute_types;
+		uint8_t reload_recipes;
+		uint8_t reload_localization;
 	};
 
 	struct HB_PACKED PacketServerConfigUpdate {
@@ -66,27 +68,66 @@ namespace net {
 
 	struct HB_PACKED PacketRequestConfigData {
 		PacketHeader header;
-		uint8_t requestItems;
-		uint8_t requestMagic;
-		uint8_t requestSkills;
-		uint8_t requestNpcs;
-		uint8_t requestMaps;
-		uint8_t requestBalance;
-		uint8_t requestColorPalette;
-		uint8_t requestAttributeTypes;
+		uint8_t request_items;
+		uint8_t request_magic;
+		uint8_t request_skills;
+		uint8_t request_npcs;
+		uint8_t request_balance;
+		uint8_t request_color_palette;
+		uint8_t request_attribute_types;
+		uint8_t request_recipes;
+		uint8_t request_localization;
+		hb::shared::localization_language localization_language;
 	};
 
-	struct HB_PACKED PacketMapConfigHeader {
+	/// <summary>MsgId::RecipeConfigContents: one page of the manufacture recipes (builditem_configs as the server loaded them), followed by recipe_count PacketRecipeConfigEntry.</summary>
+	/// <tags>config cache, recipe, manufacture</tags>
+	struct HB_PACKED PacketRecipeConfigHeader {
 		PacketHeader header;
-		uint16_t mapCount;
-		uint16_t totalMaps;
-		uint16_t packetIndex;
+		uint16_t recipe_count;
+		uint16_t total_recipes;
+		uint16_t packet_index;
 	};
 
-	struct HB_PACKED PacketMapConfigEntry {
-		char map_name[hb::shared::limits::MapNameLen];
-		char display_name[hb::shared::limits::MapDisplayNameLen];
+	/// <summary>One manufacture recipe. The name is the key the build request names the recipe by; the product and ingredients are item ids, and an ingredient with count 0 is an empty slot.</summary>
+	/// <tags>config cache, recipe, manufacture</tags>
+	struct HB_PACKED PacketRecipeConfigEntry {
+		uint16_t build_id;
+		char name[hb::shared::limits::ItemNameLen];
+		int16_t item_id;
+		uint8_t made_plus;
+		int16_t skill_limit;
+		int16_t max_skill;
+		int16_t material_id[6];
+		int32_t material_count[6];
 	};
+
+	/// <summary>MsgId::LocalizationConfigContents: one page of the server's localization table, followed by entry_count entries, each a PacketLocalizationEntryHeader then key_size bytes of key and text_size bytes of UTF-8 text (no terminators).</summary>
+	/// <tags>config cache, localization, server text</tags>
+	struct HB_PACKED PacketLocalizationConfigHeader {
+		PacketHeader header;
+		uint16_t entry_count;
+		uint16_t total_entries;
+		uint16_t packet_index;
+		hb::shared::localization_language localization_language;
+	};
+
+	/// <summary>The sizes of one localization entry's key and text, which follow it.</summary>
+	/// <tags>config cache, localization, server text</tags>
+	struct HB_PACKED PacketLocalizationEntryHeader {
+		uint16_t key_size;
+		uint16_t text_size;
+	};
+
 	HB_PACK_END
+
+	static_assert(sizeof(PacketRequestInitDataHashes) == 592, "PacketRequestInitDataHashes wire size changed");
+	static_assert(sizeof(PacketResponseConfigCacheStatus) == sizeof(PacketHeader) + 9, "PacketResponseConfigCacheStatus wire size changed");
+	static_assert(sizeof(PacketNotifyConfigReload) == sizeof(PacketHeader) + 9, "PacketNotifyConfigReload wire size changed");
+	static_assert(sizeof(PacketRequestConfigData) == sizeof(PacketHeader) + 10, "PacketRequestConfigData wire size changed");
+	static_assert(sizeof(PacketRecipeConfigHeader) == sizeof(PacketHeader) + 6, "PacketRecipeConfigHeader wire size changed");
+	static_assert(sizeof(PacketRecipeConfigEntry) == 87, "PacketRecipeConfigEntry wire size changed");
+	static_assert(sizeof(PacketLocalizationConfigHeader) == sizeof(PacketHeader) + 7, "PacketLocalizationConfigHeader wire size changed");
+	static_assert(sizeof(PacketLocalizationEntryHeader) == 4, "PacketLocalizationEntryHeader wire size changed");
 }
 }

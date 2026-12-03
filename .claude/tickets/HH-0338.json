@@ -1,0 +1,70 @@
+{
+  "id": "HH-0338",
+  "summary": "d-089 W5: Remove the server G_cTxt global buffer (char[512], wmain.cpp:37)",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:37:46Z",
+  "updated": "2026-12-01T02:40:29Z",
+  "links": {
+    "commits": [
+      "8ce8dfe0"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0332"
+    ]
+  },
+  "body": "W5 of HH-0332 (d-089). 12 write sites in game.cpp, entity_manager.cpp, skill_manager.cpp, war_manager.cpp; about 10 of 14 extern lines are dead. Mode 1 for the 4 files; a Mode 2 script only for the identical extern lines.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** 8ce8dfe0. Review PASS (text, channel, level and arguments of every converted log). Editor reports Windows and Linux server builds pass (working tree). Not run live yet.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T02:28:19Z",
+      "body": "G_cTxt removed: definition (wmain.cpp) and all 14 extern lines deleted; 0 uses left in sources/server and sources/dependencies. game.cpp: 5 sprintf+log pairs became a single hb::logger call with std::format placeholders (same text). Dead writes (value never read) deleted: game.cpp \"empty player handle\" and the empty \"Unknown message received\" if/else, entity_manager.cpp tower-broken and mob-event, skill_manager.cpp commented-out block. Two sites logged a G_cTxt nobody had written (stale text): request_resurrect_player now logs its own \"(!!!) Player({}) Tried To Use Resurrection Hack\" message (it was built into a local buff and never logged), and war_manager.cpp's strike-point log of the stale buffer was deleted. bak 4df0f336. Windows build passes; Linux build see below.\nLinux server Debug build passes."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:28Z",
+          "done": "2026-12-01T02:40:28Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:29Z",
+          "done": "2026-12-01T02:40:29Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:29Z",
+          "done": "2026-12-01T02:40:29Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

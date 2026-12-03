@@ -1,0 +1,9 @@
+// Game formulas, loaded by the server at boot and on 'reload formulas' (HH-0144 G4, d-044).
+// Every *.json file in this folder is read; each key is a formula id, unique across the folder.
+//   "expression"  the formula (required)    "description"  what it is for (optional)
+// A file that does not parse or validate is refused: at boot the server does not start, on reload the
+// formulas already loaded stay in use.
+// Character progression: the experience a level costs.
+{
+	"level_exp": { "expression": "((100 + pow(level, 2))) - 8 + 0.5 * pow(level, 3)", "description": "XP cost for a single level" }
+}

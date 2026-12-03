@@ -1,17 +1,14 @@
 // screen_test.h: Text Rendering Test Screen
-//
 // Side-by-side comparison of legacy put_string* methods (left)
 // and new hb::shared::text::draw_text methods (right) for visual validation.
-//
 // Press ESC to exit the game.
 // Press UP/DOWN to scroll through test cases.
 // Press 1-9 to jump to specific test sections.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
 #include "game_screen.h"
+#include <string_view>
 
 class Screen_Test : public IGameScreen
 {
@@ -28,14 +25,11 @@ public:
 	void on_render() override;
 
 private:
-	// load bitmap fonts for testing (normally done in Screen_Loading)
 	void load_bitmap_fonts();
 
-	// render the header with instructions
 	void render_header();
 
-	// render a single test row with legacy on left, new on right
-	void render_test_row(int row, const char* testName,
+	void render_test_row(int row, std::string_view testName,
 	                   void (Screen_Test::*legacyFunc)(int x, int y),
 	                   void (Screen_Test::*newFunc)(int x, int y));
 

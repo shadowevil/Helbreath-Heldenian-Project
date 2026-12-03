@@ -1,5 +1,6 @@
 #include "dialog_box_resurrect.h"
 #include "game.h"
+#include "localization.h"
 #include "input.h"
 #include "packet/shared_packets.h"
 #include "screen_on_game.h"
@@ -19,16 +20,14 @@ void DialogBox_Resurrect::on_draw()
 
 	draw_kit_background(kit_frame::gold_box, sX, sY, 270, 104);   // the Game1 frame 2 box's size
 
-	put_string(sX + 50, sY + 20, "Someone intend to resurrect you.", GameColors::UIMagicBlue);
-	put_string(sX + 80, sY + 35, "Will you revive here?", GameColors::UIMagicBlue);
+	put_string(sX + 50, sY + 20, hb::client::tr("ui.resurrect.offer"), hb::client::dialog_text::role::body);
+	put_string(sX + 80, sY + 35, hb::client::tr("ui.resurrect.confirm"), hb::client::dialog_text::role::body);
 
-	// Yes button
 	if (mouse_in(btn_yes))
 		draw_text_button(sX + 30, sY + 55, 19);
 	else
 		draw_text_button(sX + 30, sY + 55, 18);
 
-	// No button
 	if (mouse_in(btn_no))
 		draw_text_button(sX + 170, sY + 55, 3);
 	else
@@ -37,26 +36,26 @@ void DialogBox_Resurrect::on_draw()
 
 bool DialogBox_Resurrect::on_click()
 {
-	// Yes button
 	if (mouse_in(btn_yes))
 	{
 		{
-			hb::net::PacketRequestHeaderOnly req{};
-			req.header.msg_id = MsgId::RequestResurrectYes;
+			hb::net::PacketRequestAnswer req{};
+			req.header.msg_id = MsgId::RequestResurrectAnswer;
 			req.header.msg_type = 0;
+			req.accept = 1;
 			send_game_packet(req);
 		}
 		disable_this_dialog();
 		return true;
 	}
 
-	// No button
 	if (mouse_in(btn_no))
 	{
 		{
-			hb::net::PacketRequestHeaderOnly req{};
-			req.header.msg_id = MsgId::RequestResurrectNo;
+			hb::net::PacketRequestAnswer req{};
+			req.header.msg_id = MsgId::RequestResurrectAnswer;
 			req.header.msg_type = 0;
+			req.accept = 0;
 			send_game_packet(req);
 		}
 		disable_this_dialog();
@@ -66,7 +65,7 @@ bool DialogBox_Resurrect::on_click()
 	return false;
 }
 
-bool DialogBox_Resurrect::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Resurrect::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_x = 185;

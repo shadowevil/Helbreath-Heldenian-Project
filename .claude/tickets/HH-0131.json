@@ -1,0 +1,26 @@
+{
+  "id": "HH-0131",
+  "summary": "P0: shared action table and one timing formula (no behaviour change)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:33Z",
+  "updated": "2026-11-26T15:37:03Z",
+  "links": {
+    "commits": [
+      "8a31ecb3"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "Add `shared/game/action/` with the action-definition table (duration, hit timing = instant, moves, range, cost, interruptible, blocking, post-action hold) and one duration/haste/frozen formula. Route the client `PlayerAnim`, `entity_motion.h` durations and the server swing checks through it with today's numbers.\n\n**Done when:** builds on both sides, every timing reads from the table, and a before/after timing dump matches exactly.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**Done, 2026-11-26:** committed 8a31ecb3. Opus review PASS twice (second pass after 7 fixes). Verified: Windows Debug build of client and server, 0 errors, no new warnings; static_asserts pin the 10 PlayerAnim rows, the 4 move durations and B==C for Attack. Unverified: Linux/GCC build, in-game play (zero change rests on exact copies + asserts). Left for P2: haste/frozen formula disagreement (A vs B), AttackMove 1014 ms vs growing animation, unused m_stFrame[1..6] player copy (GetItem 150 vs 75).\n"
+}

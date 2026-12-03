@@ -1,0 +1,94 @@
+{
+  "id": "HH-0136",
+  "summary": "Server time sync; General tab shows date/time and server time (task)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:34Z",
+  "updated": "2026-11-27T04:10:37Z",
+  "links": {
+    "commits": [
+      "710900db"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0137",
+      "HH-0138"
+    ]
+  },
+  "body": "The client keeps a running clock of the server's time and re-syncs periodically, like Helbreath-SDL (`server_time_request/response`); the System Menu General tab shows local date/time and server time with seconds (d-041).\n\n**Done when:** the General tab shows both clocks ticking each second, the server time stays within a second of the server across re-syncs, and both sides build.\n\nSource: user, 2026-11-26.\n\n**Verified live, 2026-11-26:** General tab shows Date/Time and Server Time ticking (10:10:23 PM / 04:10:23 UTC, then 10:10:26 PM / 04:10:26 UTC 3 s later), server time equal to the local clock to the second after many server restarts and re-syncs (build/screenshots/hh0136/general_1.jpg, general_2.jpg). Both sides build (every build today). Side note: the Ping row showed \"-\" on the second capture; filed separately if it recurs.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HH-0137 time sync message and client clock",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Server time request and response messages",
+          "status": "done",
+          "started": "2026-11-26T20:28:36Z",
+          "done": "2026-11-26T20:28:37Z"
+        },
+        {
+          "id": "S2",
+          "title": "Client running clock with periodic re-sync",
+          "status": "done",
+          "started": "2026-11-26T20:28:37Z",
+          "done": "2026-11-26T20:28:37Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "HH-0138 General tab clocks",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Show local date and time with seconds",
+          "status": "done",
+          "started": "2026-11-26T20:28:37Z",
+          "done": "2026-11-26T20:28:37Z"
+        },
+        {
+          "id": "S2",
+          "title": "Show server time with seconds",
+          "status": "done",
+          "started": "2026-11-26T20:28:38Z",
+          "done": "2026-11-26T20:28:38Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Whole-task check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Both clocks tick each second on the General tab",
+          "status": "done",
+          "started": "2026-11-27T04:10:36Z",
+          "done": "2026-11-27T04:10:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Server time stays within a second across re-syncs; both sides build",
+          "status": "done",
+          "started": "2026-11-27T04:10:36Z",
+          "done": "2026-11-27T04:10:36Z"
+        }
+      ]
+    }
+  ]
+}

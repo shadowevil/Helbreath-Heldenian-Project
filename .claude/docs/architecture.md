@@ -15,8 +15,8 @@ Contents: Solution Structure - Runtime Layout - Client - Server - Shared Protoco
 - `game/` — deployed game, assembled by deploy (gitignored); runtime state lives here.
 
 ## Runtime Layout
-- `game/client/` — Client exe, configs, sprites, sounds, maps, fonts (assembled by deploy from `bin/client/` and `staged/`).
-- `game/server/` — Server exe, SQLite DBs (`gamedata.db`, `mapinfo.db`, generated from `sources/database/`), `accounts/`.
+- `game/client/` — Client exe, configs, sounds, maps, fonts (assembled by deploy from `bin/client/` and `staged/`).
+- `game/server/` — Server exe, SQLite DBs in `db/` (`world.db`, built at start from the migrations deploy copies from `sources/database/`; `player.db`), `migrations/world/`, the legacy `accounts/` (imported into `player.db`).
 - Deploy and the full layout: `.claude/docs/build.md`.
 
 ---
@@ -39,7 +39,11 @@ Type-safe screen management with fade transitions. Screens: Splash, MainMenu, Lo
 Polling mode, two sockets (game `m_pGSock`, login `m_pLSock`). Handlers split across ~20 `network_messages_*.cpp` files.
 
 ### Rendering (SFMLEngine)
-Abstract interfaces (`IRenderer`, `IWindow`, `ISprite`, `IBitmapFont`) with SFML implementations. Render order: clear → tiles → lighting → entities (z-ordered) → dialogs → particles → present. Sprites load from per-asset folders (`sprites/index.json`, each folder's `manifest.json` and images) via `SFMLSpriteFactory` and `sprite_folder.h`; textures load lazily on first draw. A sprite record may carry `"art_scale": N` (image pixels per logical pixel, absent = 1) for a high-resolution sheet: its frames and pivots stay in image pixels in the manifest, `GetFrameRect` reports them divided by N, and the frame draws at that logical size with smooth, mipmapped sampling (HH-0083; first use `interface/sprite_fonts` sprite 2 at 4x).
+Abstract interfaces (`IRenderer`, `IWindow`, `ISprite`, `IBitmapFont`) with SFML implementations. Render order: clear → tiles → lighting → entities (z-ordered) → dialogs → particles → present. Every picture is read from the .hba asset archives (no loose `sprites/` tree): `sprite_builder` makes sprites over spritesheet entries and `sfml_sheet_cache` shares one texture per entry, created via `SFMLSpriteFactory`; textures load lazily on first draw. A sprite record may carry `"art_scale": N` (image pixels per logical pixel, absent = 1) for a high-resolution sheet: its frames and pivots stay in image pixels in the sheet metadata, `GetFrameRect` reports them divided by N, and the frame draws at that logical size with smooth, mipmapped sampling (HH-0083; first use the 4x magic numeral sheet, now `interface/magic_numerals` sprite 0, HH-0085).
+
+Frame pacing, tile batch and sub-pixel camera (HH-0239): `.claude/docs/architecture/frame-pacing-and-camera.md`; read before touching the main loop, frame cap, ground-tile drawing, the camera or the world composite.
+
+Adding or changing a player action (shared row, server and client handler rows, compile-time checks, wire op and `protocol_version`): `.claude/docs/architecture/adding-an-action.md`; read before touching `action_def.h` or the action handler tables.
 
 ### Entity System
 - `CPlayer` — Full player state. `CPlayerRenderer`/`CNpcRenderer` — separated rendering.
@@ -69,9 +73,9 @@ Grid-based. Tiles track: owner entity, 12 items, dynamic objects, movement/telep
 NPC lifecycle with active entity list optimization. Movement types (waypoint, random, follow, guard), behavior states, special abilities, AI levels, summon support.
 
 ### Database (SQLite)
-- `AccountSqliteStore` — Per-account `.db` in `accounts/`. Characters, items, bank, equips, mastery.
-- `GameConfigSqliteStore` — `gamedata.db` (config files in `gameconfigs/`). Items, NPCs, magic, skills, quests, drops, shops.
-- `MapInfoSqliteStore` — `mapinfo.db`. Dimensions, teleports, spawns, waypoints, generators.
+Schemata databases under `sources/server/db/` (the old per-file stores were retired in HH-0149):
+- `world.db` — world content (items, NPCs, magic, skills, quests, drops, shops, maps), loaded at start. Model `world_model.cpp`; read through `content_source` by `world_loaders` and `map_loaders`. Built at start from the seed migration generated from `sources/database/`.
+- `player.db` — accounts, characters (items, bank, equips, mastery), block lists and operator tables. Model `player_schema.cpp`; `player_database` and `player_store`.
 
 ### Commands
 Console: `ServerCommand` + `ServerCommandManager`. In-game: `GameChatCommand` with admin levels.

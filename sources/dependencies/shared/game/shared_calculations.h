@@ -25,7 +25,7 @@ struct angelic_mag      { double value; static constexpr const char* key() { ret
 struct angelic_int      { double value; static constexpr const char* key() { return "angelic_int"; } };
 struct angelic_dex      { double value; static constexpr const char* key() { return "angelic_dex"; } };
 
-// Fold variadic args into stat_map
+/// <summary>Fold variadic args into stat_map.</summary>
 template <typename Arg>
 void collect_arg(stat_map& m, const Arg& arg) { m[Arg::key()] = arg.value; }
 
@@ -154,7 +154,7 @@ inline int attack_delay(int weapon_spd, int player_str, int player_angelic_str)
 	return std::max(weapon_spd - (player_str + player_angelic_str) / balance::swing_str_divisor, 0);
 }
 
-inline int swing_time(int atk_delay_value)
+constexpr int swing_time(int atk_delay_value)
 {
 	return balance::swing_frames * (balance::base_frame_time + atk_delay_value * balance::delay_per_frame);
 }

@@ -60,19 +60,25 @@ namespace hb::client
 		agent_bridge(const agent_bridge&) = delete;
 		agent_bridge& operator=(const agent_bridge&) = delete;
 
-		// Binds 127.0.0.1:port (never another address, never SO_REUSEADDR). False, logged once, if the bind fails.
-		// None of the four entry points throws: a failure inside one logs once and disables the bridge.
+		/// <summary>Binds 127.0.0.1:port (never another address, never SO_REUSEADDR). False, logged once, if the
+		/// bind fails.</summary>
+		/// <tags>loopback, port</tags>
+		/// <remarks>None of the four entry points throws: a failure inside one logs once and disables the bridge.</remarks>
 		bool start(std::uint16_t port);
 
-		// Accepts, reads, dispatches, advances the input queue, settles waits and flushes; call once per update,
-		// before the game's own update
+		/// <summary>Accepts, reads, dispatches, advances the input queue, settles waits and flushes. Called once
+		/// per update, before the game's own update.</summary>
+		/// <tags>update loop, input queue</tags>
 		void poll(CGame& active_game);
 
-		// Called after the last draw and before the present: captures the screenshots requested since the last
-		// presented frame and answers their deferred replies
+		/// <summary>Called after the last draw and before the present: captures the screenshots requested since
+		/// the last presented frame and answers their deferred replies.</summary>
+		/// <tags>screenshot, present</tags>
 		void on_pre_present(hb::shared::render::IRenderer& renderer);
 
-		// Called after the present: lets the input queue take its next step, and answers a finished job
+		/// <summary>Called after the present: lets the input queue take its next step and answers a finished
+		/// job.</summary>
+		/// <tags>input queue, present</tags>
 		void frame_presented();
 
 	private:
@@ -169,7 +175,7 @@ namespace hb::client
 			bool is_dialog = false;
 			int dialog_id = 0;
 
-			// CControls: left/top edge in, right/bottom out; legacy dialogs hit-test strictly inside
+			/// <summary>True when the point is inside the row: CControls rows include the left and top edge and exclude the right and bottom; legacy dialogs hit-test strictly inside.</summary>
 			bool contains(int px, int py) const
 			{
 				return is_dialog ? (px > x && px < x + w && py > y && py < y + h)
@@ -219,15 +225,26 @@ namespace hb::client
 		bool run_walk_to(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_close_window(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_set_audio(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_frame_trace(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_anim_tune(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_manufacture_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_dialog_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_motion_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_entity_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_effect_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_weather_test(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_send_packet(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 
-		// world: a tile's centre, the tile under a point, the entities on a loaded map cell
+		/// <summary>World helpers: a tile's centre, the tile under a point, and the entities on a loaded map cell.</summary>
+		/// <tags>world, tile, entity</tags>
 		bool tile_point(CGame& active_game, int tile_x, int tile_y, json& point, bool& on_screen) const;
 		bool tile_at_ui(CGame& active_game, int ui_x, int ui_y, int& tile_x, int& tile_y) const;
 		void cell_rows(CGame& active_game, int cell_x, int cell_y, std::vector<std::pair<std::pair<int, int>, json>>& out) const;
 		void settle_walk(CGame& active_game);
-		void finish_walk(std::string_view status, const char* reason = nullptr);
+		void finish_walk(std::string_view status, std::string_view reason = {});
 
-		// journal commands: argument readers (false sets `error`) and reply builders
+		/// <summary>Journal command helpers: argument readers (false sets `error`) and reply builders.</summary>
+		/// <tags>journal, wait_for</tags>
 		static bool read_selector(const json& args, journal_selector& out, std::string& error);
 		static bool read_data_filter(const json& args, journal_data_filter& out, std::string& error);
 		static bool read_window(const json& args, journal_window& out, std::string& error);
@@ -236,7 +253,8 @@ namespace hb::client
 		static bool event_satisfies(const wait_condition& condition, const journal_event& recorded, const json& data);
 		void append_wait_trail(const deferred_reply& wait, json& result) const;
 
-		// the bodies of the entry points, which catch whatever escapes them and call disable
+		/// <summary>The bodies of the entry points, which catch whatever escapes them and call disable.</summary>
+		/// <tags>error handling</tags>
 		bool open_listener(std::uint16_t port);
 		void poll_client(CGame& active_game);
 		void capture_due(hb::shared::render::IRenderer& renderer);
@@ -254,7 +272,6 @@ namespace hb::client
 		json state_snapshot(CGame& active_game) const;
 		void settle_waits(CGame& active_game);
 
-		// input
 		bool resolve_xy(const json& args, CGame& active_game, int& x, int& y, std::string& error) const;
 		bool read_job_timeout(const json& args, std::chrono::milliseconds& timeout, std::string& error) const;
 		bool enqueue(const json& id, input_job job, std::string& error);
@@ -266,11 +283,15 @@ namespace hb::client
 		void advance_input(CGame& active_game);
 		void execute(const input_step& step);
 
-		// widgets: what takes input now is the overlay if one is up, else the screen; in the world, the dialogs
+		/// <summary>Widget rows for what takes input now: the overlay if one is up, else the screen; in the world,
+		/// the legacy dialogs.</summary>
+		/// <tags>widget, overlay, dialog</tags>
 		std::vector<widget_row> control_rows(IGameScreen* surface) const;
 		std::vector<widget_row> dialog_rows(CGame& active_game) const;
 		json widget_json(const widget_row& row) const;
-		// what a point reaches first: {kind, owner, name?}, mirroring the routing (overlay, transition, dialogs)
+		/// <summary>Returns what a point reaches first, as {kind, owner, name?}, mirroring the input routing (overlay,
+		/// transition, dialogs).</summary>
+		/// <tags>input routing, probe</tags>
 		json front_at(CGame& active_game, int x, int y) const;
 		void release_held();
 		void modifier_steps(bool shift, bool ctrl, bool alt, bool press, std::vector<input_step>& steps) const;
@@ -279,7 +300,7 @@ namespace hb::client
 			std::string& error);
 		void enforce_folder_cap(const std::filesystem::path& keep);
 
-		asio::io_context m_io; // private: never the game's m_io_pool
+		asio::io_context m_io; // private: never the game's network thread (net_service)
 		asio::ip::tcp::acceptor m_acceptor;
 		asio::ip::tcp::socket m_client;
 		bool m_listening = false;

@@ -1,14 +1,10 @@
-// sfml_bitmap_font.h: SFML implementation of IBitmapFont
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "bitmap_font.h"
 #include "bitmap_font_factory.h"
 #include "sprite.h"
 #include <vector>
+#include <string_view>
 #include <memory>
 
 namespace hb::shared::text {
@@ -20,13 +16,11 @@ public:
                    int frameOffset, const FontSpacing& spacing);
     ~SFMLBitmapFont() override = default;
 
-    // Text measurement
-    int measure_text(const char* text) const override;
+    int measure_text(std::string_view text) const override;
     int get_char_width(char c) const override;
 
-    // Drawing
-    void draw_text(int x, int y, const char* text, const BitmapTextParams& params) override;
-    void draw_text_centered(int x1, int x2, int y, const char* text, const BitmapTextParams& params) override;
+    void draw_text(int x, int y, std::string_view text, const BitmapTextParams& params) override;
+    void draw_text_centered(int x1, int x2, int y, std::string_view text, const BitmapTextParams& params) override;
 
 private:
     int GetFrameForChar(char c) const;

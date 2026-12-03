@@ -1,8 +1,8 @@
 """
 Exp Curve — Level XP Curve Visualizer & Formula Editor
 
-Reads the level_exp formula from gamedata.db and max_level from
-server_config.json, then serves a browser-based chart tool that lets
+Reads the level_exp formula from formulas/level.json, NPC XP from world.db (tools/world_db.py) and max_level from
+server.json (with server.local.json over it), then serves a browser-based chart tool that lets
 you visualize and experiment with XP curve formulas.
 
 Usage: python Tools/ExpCurve/app.py
@@ -10,35 +10,62 @@ Then open http://localhost:8082 in your browser.
 """
 
 import json
-import sqlite3
+import os
+import re
+import sys
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
+
 PORT = 8082
-BINARIES = Path(__file__).resolve().parent / "../../Binaries/Server"
-DB_PATH = BINARIES / "gamedata.db"
-CONFIG_PATH = BINARIES / "server_config.json"
+SERVER_DIR = Path(__file__).resolve().parent / "../../game/server"
+DB_PATH = required_world_db_path()
+FORMULA_PATH = SERVER_DIR / "formulas" / "level.json"
+
+
+def load_commented_json(path):
+    """A JSON file as the server reads it: // and /* */ comments and a UTF-8 BOM allowed; empty is {}."""
+    with open(path, 'r', encoding='utf-8-sig') as f:
+        text = f.read()
+    text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+    return json.loads(text) if text.strip() else {}
+
+
+def read_server_config(folder):
+    """server.json from folder with server.local.json laid over it, as the server reads them.
+
+    Objects merge key by key, lists replace whole.
+    """
+    load = load_commented_json
+
+    def merge(base, patch):
+        for key, value in patch.items():
+            if isinstance(value, dict) and isinstance(base.get(key), dict):
+                merge(base[key], value)
+            else:
+                base[key] = value
+
+    cfg = load(os.path.join(folder, 'server.json'))
+    local = os.path.join(folder, 'server.local.json')
+    if os.path.isfile(local):
+        merge(cfg, load(local))
+    return cfg
 
 
 def get_config():
-    """Read formula from DB and max_level from config."""
+    """Read the formula from its file and max_level from config."""
     formula = ""
     max_level = 180
 
     try:
-        conn = sqlite3.connect(str(DB_PATH))
-        cur = conn.cursor()
-        cur.execute("SELECT expression FROM formulas WHERE formula_id = 'level_exp'")
-        row = cur.fetchone()
-        if row:
-            formula = row[0]
-        conn.close()
+        formula = load_commented_json(FORMULA_PATH).get("level_exp", {}).get("expression", "")
     except Exception as e:
-        print(f"[expcurve] DB error: {e}")
+        print(f"[expcurve] Formula file error: {e}")
 
     try:
-        with open(str(CONFIG_PATH), "r") as f:
-            cfg = json.load(f)
+        cfg = read_server_config(str(SERVER_DIR))
         max_level = cfg.get("character", {}).get("max_level", 180)
     except Exception as e:
         print(f"[expcurve] Config error: {e}")
@@ -50,11 +77,15 @@ def get_npcs():
     """Read all monsters with exp > 0 from DB, sorted by avg XP ascending."""
     npcs = []
     try:
-        conn = sqlite3.connect(str(DB_PATH))
+        conn = open_world(DB_PATH, read_only=True)
         cur = conn.cursor()
         cur.execute(
-            "SELECT name, exp_min, exp_max, hp_min, hp_max FROM npc_configs "
-            "WHERE exp_min > 0 ORDER BY (exp_min + exp_max) / 2"
+            """
+            SELECT COALESCE(l."enUS", 'npc.' || n.unique_name || '.name'), n.exp_min, n.exp_max, n.hp_min, n.hp_max
+            FROM npc_configs AS n
+            LEFT JOIN localization AS l ON l."key" = 'npc.' || n.unique_name || '.name'
+            WHERE n.exp_min > 0 ORDER BY (n.exp_min + n.exp_max) / 2
+            """
         )
         for row in cur.fetchall():
             name, exp_min, exp_max, hp_min, hp_max = row

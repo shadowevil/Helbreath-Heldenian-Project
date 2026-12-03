@@ -1,0 +1,24 @@
+{
+  "id": "HH-0603",
+  "summary": "set_angel_flag publishes a player to neighbours before the login is complete",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T16:17:11Z",
+  "updated": "2026-12-01T16:17:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0594"
+    ]
+  },
+  "body": "`set_angel_flag` publishes on every item effect calculation, at login too (`player_persistence.cpp:590`), before `m_is_init_complete` is set (653). `publish_entity` does not check the subject's flag, so a neighbour can be told of a player who is not placed yet. By reading, by the HH-0594 editor, 2026-12-01; not seen in play. HH-0594's own broadcast waits for the flag.\n\n**Done when:** nothing about a player reaches neighbours before the login is complete; tested; reviewed.\n\nSource: HH-0594 report, 2026-12-01.\n"
+}

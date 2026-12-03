@@ -1,7 +1,4 @@
-// texture.h: Abstract interface for texture/surface objects
-//
 // This interface wraps platform-specific texture implementations (SFML, etc.)
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -17,22 +14,25 @@ public:
 	virtual uint16_t get_width() const = 0;
 	virtual uint16_t get_height() const = 0;
 
-	// Render-target operations (for off-screen rendering e.g. minimap)
+	/// <summary>Render-target operations (for off-screen rendering e.g. minimap).</summary>
+	/// <tags>minimap, off-screen rendering, render target</tags>
 	virtual void begin_render() = 0;
 	virtual void end_render() = 0;
 
-	// Set a world-space view that maps to the texture (for scaled rendering)
-	// origin_x/y is the top-left corner of the visible area
+	/// <summary>Set a world-space view that maps to the texture (for scaled rendering) origin_x/y is the top-left corner of the
+	/// visible area.</summary>
+	/// <tags>minimap, scaled rendering, world view</tags>
 	virtual void set_view(float origin_x, float origin_y, float width, float height) = 0;
 	virtual void reset_view() = 0;
 
-	// Get opaque handle for DrawToSurface() calls
+	/// <summary>Get opaque handle for DrawToSurface() calls.</summary>
+	/// <tags>legacy ddraw, surface handle</tags>
 	virtual void* get_render_surface() = 0;
 
-	// Clear to a color
 	virtual void clear(uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) = 0;
 
-	// Enable/disable bilinear filtering (smooth scaling)
+	/// <summary>Enable/disable bilinear filtering (smooth scaling).</summary>
+	/// <tags>bilinear filter, scaling</tags>
 	virtual void set_smooth(bool smooth) = 0;
 };
 

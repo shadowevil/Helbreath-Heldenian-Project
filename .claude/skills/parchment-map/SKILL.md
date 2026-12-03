@@ -62,9 +62,9 @@ wizard_tower, shop, warehouse, blacksmith, barrack, jail), `tile`, and for monst
 |---|---|---|
 | exit | Teleport cluster near the edge of the land; arrow pointing outward, pulled 6 px (x scale) inland. | .amd teleport flag (0x40) |
 | portal | Teleport to an outdoor map away from the edge; `faction` elvine / aresden. | DB `map_teleport_locations` + `maps.location_name` |
-| building | Teleport into a building; bottom at the door. By destination prefix: `cityhall_` city_hall, `cath_` cathedral, `cmdhall_` command_hall, `gldhall_` guild_hall, `wzdtwr_` wizard_tower, `gshop_` shop, `wrhus_`/`arewrhus`/`elvwrhus` warehouse, `bsmith_` blacksmith, `arebrk`/`elvbrk` barrack, `*jail` jail. | Destination name prefix, else DB `maps.display_name` words |
+| building | Teleport into a building; bottom at the door. By destination prefix: `cityhall_` city_hall, `cath_` cathedral, `cmdhall_` command_hall, `gldhall_` guild_hall, `wzdtwr_` wizard_tower, `gshop_` shop, `wrhus_`/`arewrhus`/`elvwrhus` warehouse, `bsmith_` blacksmith, `arebrk`/`elvbrk` barrack, `*jail` jail. | Destination map ID prefix |
 | stairs | Teleport from one barrack map to another (a floor change inside the barracks). | Source and destination both `arebrk*`/`elvbrk*` |
-| entrance | Destination named Dungeon / Mine / Tower of Hell. | DB, else name pattern |
+| entrance | The ID ends in `d1`, `d1n`, or `d1x`. It can also start with `dglv` or with `toh` followed by a digit, or contain `dungeon`. | Destination map ID |
 | monster_area | `map_spot_mob_generators` rects (not 1-tile spots, guard posts with max_mobs <= 2, or whole-map generators), merged within 25 px (x scale), at most 6. | DB only |
 
 Without DB rows: edge clusters -> exit; clusters in open ground -> portal (no faction); clusters hemmed in by

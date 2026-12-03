@@ -1,0 +1,21 @@
+{
+  "id": "HH-0574",
+  "summary": "Detect two sessions of one character when a stop blocks the accounts",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T04:57:16Z",
+  "updated": "2026-12-01T04:57:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Two sessions of one character at a stop are saved one after the other: the last slot wins, and the first good save lifts the block (by reading, HH-0505 C1 review, 2026-11-30, finding L2). As today; HH-0503 and HH-0465 should make twins impossible.\n\n**Done when:** twins are detected when the accounts are blocked, so neither save lifts the block of the other; tested; reviewed.\n\nSource: review of HH-0505 C1, 2026-11-30.\n"
+}

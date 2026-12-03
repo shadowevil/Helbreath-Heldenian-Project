@@ -1,0 +1,24 @@
+{
+  "id": "HH-0419",
+  "summary": "d-091 server wave W2: long functions and switches in combat",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:37:59Z",
+  "updated": "2026-11-30T12:37:59Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0346"
+    ]
+  },
+  "body": "Server wave W2 of HH-0346 (9 functions, 11 switches (8 with inline logic), brace-scanner count by the server editor, 2026-11-30). The files and line ranges are in HH-0346's server comment of 2026-11-30 under W2. Each listed function becomes a short sequence of named functions in its subsystem (d-090, d-091), a pure move with a proof against HEAD; packet code needs same-bytes proof. Data tables and pure dispatch stay.\n\n**Done when:** no function or switch in the wave holds inline case logic over a few lines, built on both platforms, reviewed, and the wave's live check passes.\n"
+}

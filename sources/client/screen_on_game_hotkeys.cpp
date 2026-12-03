@@ -1,9 +1,10 @@
 // screen_on_game_hotkeys.cpp: Hotkey dispatch and handlers for gameplay screen
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "client_items.h"
+#include "event_list_manager.h"
+#include "screenshot.h"
 #include "packet_send_helpers.h"
 
 #include "text_input_manager.h"
@@ -17,10 +18,13 @@
 #include "dialog_box_item_drop_amount.h"
 #include "inventory_manager.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "global_def.h"
 #include "input.h"
+#include "ui_edges.h"
 #include <format>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 namespace MouseButton = hb::shared::input::MouseButton;
@@ -34,7 +38,6 @@ void Screen_OnGame::register_hotkeys()
 
 	HotkeyManager::KeyCombo ctrlOnly{ KeyCode::Unknown, true, false, false };
 
-	// Complex Ctrl combos — delegate to named methods
 	hotkeys.register_hotkey({ KeyCode::A, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]() { hotkey_toggle_force_attack(); });
 	hotkeys.register_hotkey({ KeyCode::D, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
@@ -44,7 +47,19 @@ void Screen_OnGame::register_hotkeys()
 	hotkeys.register_hotkey({ KeyCode::T, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]() { hotkey_whisper_target(); });
 
-	// Trivial Ctrl combos — inlined in lambda
+#ifdef DEF_CLAUDE_TESTING
+	// Debug builds only: Ctrl+Shift+D opens the debug menu (HH-0204)
+	hotkeys.register_hotkey({ KeyCode::D, true, true, false }, HotkeyManager::Trigger::KeyUp,
+		[this]()
+		{
+			if (GameModeManager::get_mode() != GameMode::MainGame || text_input_manager::get().is_active())
+				return;
+			if (get_dialog_box_manager().is_enabled(DialogBoxId::DebugMenu) == false)
+				get_dialog_box_manager().enable_dialog_box(DialogBoxId::DebugMenu, 0, 0, 0);
+			else get_dialog_box_manager().disable_dialog_box(DialogBoxId::DebugMenu);
+		});
+#endif
+
 	hotkeys.register_hotkey({ KeyCode::H, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]()
 		{
@@ -81,7 +96,7 @@ void Screen_OnGame::register_hotkeys()
 			if (GameModeManager::get_mode() != GameMode::MainGame || !hb::shared::input::is_ctrl_down())
 				return;
 			if (get_dialog_box_manager().is_enabled(DialogBoxId::GuideMap) == true) get_dialog_box_manager().disable_dialog_box(DialogBoxId::GuideMap);
-			else get_dialog_box_manager().enable_dialog_box(DialogBoxId::GuideMap, 0, 0, 0, 0);
+			else get_dialog_box_manager().enable_dialog_box(DialogBoxId::GuideMap, 0, 0, 0);
 		});
 	hotkeys.register_hotkey({ KeyCode::R, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]()
@@ -92,12 +107,12 @@ void Screen_OnGame::register_hotkeys()
 			if (runningMode)
 			{
 				config_manager::get().set_running_mode_enabled(false);
-				m_game->add_event_list(NOTIFY_MSG_CONVERT_WALKING_MODE, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.hotkey.movement.walking"), 10);
 			}
 			else
 			{
 				config_manager::get().set_running_mode_enabled(true);
-				m_game->add_event_list(NOTIFY_MSG_CONVERT_RUNNING_MODE, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.hotkey.movement.running"), 10);
 			}
 		});
 }
@@ -106,6 +121,8 @@ void Screen_OnGame::register_hotkeys()
 
 bool Screen_OnGame::on_key_up(KeyCode key)
 {
+	if (!world_ready()) return false;
+
 	HotkeyManager::get().handle_key_up(key);
 	return true;
 }
@@ -114,6 +131,8 @@ bool Screen_OnGame::on_key_up(KeyCode key)
 
 bool Screen_OnGame::on_key_down(KeyCode key)
 {
+	if (!world_ready()) return false;
+
 	// Potions fire repeatedly while held — allow auto-repeat with 500ms cooldown
 	if (key == KeyCode::Insert || key == KeyCode::Delete)
 	{
@@ -147,7 +166,6 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		break;
 	}
 
-	// Action keys — fire on initial key press for responsive input
 	switch (key) {
 	case KeyCode::NumpadAdd:
 	case KeyCode::Equal:
@@ -173,17 +191,19 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		}
 		return true;
 	case KeyCode::F2:
-		m_game->use_shortcut(2);
+		hb::client::use_shortcut(m_game, 2);
 		return true;
 	case KeyCode::F3:
-		m_game->use_shortcut(3);
+		hb::client::use_shortcut(m_game, 3);
 		return true;
 	case KeyCode::F4:
 		if (hb::shared::input::is_alt_down())
 		{
 			// Alt+F4: trigger logout countdown (same as window close)
-			if ((GameModeManager::get_mode() == GameMode::MainGame) && (m_game->m_force_disconn == false))
+			if ((GameModeManager::get_mode() == GameMode::MainGame) && (m_game->m_force_disconn == false)
+				&& (!effect_refuses_window_close || logout_refusal().empty()))
 			{
+				if (m_logout_count == -1) m_logout_by_window = true;
 #ifdef _DEBUG
 				if (m_logout_count == -1 || m_logout_count > 2)
 				{
@@ -236,7 +256,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		else get_dialog_box_manager().disable_dialog_box(DialogBoxId::SystemMenu);
 		return true;
 	case KeyCode::F11:
-		m_game->create_screen_shot();
+		hb::client::create_screen_shot(m_game);
 		return true;
 	case KeyCode::F12:
 		if (text_input_manager::get().is_active()) return true;
@@ -264,7 +284,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		return true;
 	case KeyCode::Home:
 		if (GameModeManager::get_mode() == GameMode::MainGame)
-			m_game->send_game_packet(hb::net::make_common_command(CommonType::ToggleSafeAttackMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ToggleSafeAttackMode));
 		return true;
 	case KeyCode::Escape:
 		hotkey_escape();
@@ -298,7 +318,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		// Only Enter key activates chat input - not every key press
 		else if (key == KeyCode::Enter && (text_input_manager::get().is_active() == false) && (!hb::shared::input::is_alt_down()))
 		{
-			text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 			text_input_manager::get().clear_input();
 		}
@@ -314,24 +334,26 @@ void Screen_OnGame::hotkey_use_health_potion()
 	if (m_game->m_player->m_hp <= 0) return;
 	if (m_item_using_status == true)
 	{
-		m_game->add_event_list(USE_RED_POTION1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.red.item_in_use"), 10);
 		return;
 	}
+	if (!item_use_ready()) return; // within 100 ms of the last use's reply: the server would drop it (d-076)
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true)
 	{
-		m_game->add_event_list(USE_RED_POTION2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.red.exchange_active"), 10);
 		return;
 	}
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		if ((m_game->m_player->m_item_list[i] != 0) && (!inventory_manager::get().is_locked(i)))
 		{
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && cfg->get_item_type() == hb::shared::item::item_type::consumable && cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::HP)
 			{
 				{
-					auto pkt = hb::net::make_common_command(CommonType::ReqUseItem, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-					pkt.v1 = i;
+					auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
+					pkt.item_index = static_cast<uint8_t>(i);
+					pkt.dest_item_index = -1;
 					m_game->send_game_packet(pkt);
 				}
 				inventory_manager::get().lock_item(i);
@@ -347,24 +369,26 @@ void Screen_OnGame::hotkey_use_mana_potion()
 	if (m_game->m_player->m_hp <= 0) return;
 	if (m_item_using_status == true)
 	{
-		m_game->add_event_list(USE_BLUE_POTION1, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.blue.item_in_use"), 10);
 		return;
 	}
+	if (!item_use_ready()) return; // within 100 ms of the last use's reply: the server would drop it (d-076)
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true)
 	{
-		m_game->add_event_list(USE_BLUE_POTION2, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.potion.blue.exchange_active"), 10);
 		return;
 	}
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		if ((m_game->m_player->m_item_list[i] != 0) && (!inventory_manager::get().is_locked(i)))
 		{
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && cfg->get_item_type() == hb::shared::item::item_type::consumable && cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::MP)
 			{
 				{
-					auto pkt = hb::net::make_common_command(CommonType::ReqUseItem, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-					pkt.v1 = i;
+					auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
+					pkt.item_index = static_cast<uint8_t>(i);
+					pkt.dest_item_index = -1;
 					m_game->send_game_packet(pkt);
 				}
 				inventory_manager::get().lock_item(i);
@@ -389,7 +413,7 @@ void Screen_OnGame::hotkey_tab_toggle_combat()
 			m_game->m_cur_focus++;
 			if (m_game->m_cur_focus > m_game->m_max_focus) m_game->m_cur_focus = 1;
 		}
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::ToggleCombatMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ToggleCombatMode));
 	}
 }
 
@@ -405,20 +429,15 @@ void Screen_OnGame::hotkey_escape()
 			return;
 		}
 
-		if ((m_is_observer_mode == true) && (hb::shared::input::is_shift_down())) {
-			if (m_logout_count == -1) { m_logout_count = 1; m_logout_count_time = GameClock::get_time_ms(); }
-			get_dialog_box_manager().disable_dialog_box(DialogBoxId::SystemMenu);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		}
-		else if (m_logout_count != -1) {
+		if (m_logout_count != -1) {
 			if (m_game->m_force_disconn == false) {
 				m_logout_count = -1;
-				m_game->add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.logout.countdown_stopped"), 10);
 			}
 		}
 		if (m_is_get_pointing_mode == true) {
 			m_is_get_pointing_mode = false;
-			m_game->add_event_list(COMMAND_PROCESSOR1, 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.action.canceled"), 10);
 		}
 		m_is_f1_help_window_enabled = false;
 	}
@@ -433,17 +452,17 @@ void Screen_OnGame::hotkey_special_ability()
 	if (m_game->m_player->m_is_special_ability_enabled == true)
 	{
 		if (m_game->m_player->m_special_ability_type != 0) {
-			m_game->send_game_packet(hb::net::make_common_command(CommonType::RequestActivateSpecAbility, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestActivateSpecAbility));
 			m_game->m_player->m_is_special_ability_enabled = false;
 		}
-		else m_game->add_event_list(ON_KEY_UP26, 10);
+		else event_list_manager::get().add_event(hb::client::tr("notice.hotkey.ability.no_item_equipped"), 10);
 	}
 	else {
-		if (m_game->m_player->m_special_ability_type == 0) m_game->add_event_list(ON_KEY_UP26, 10);
+		if (m_game->m_player->m_special_ability_type == 0) event_list_manager::get().add_event(hb::client::tr("notice.hotkey.ability.no_item_equipped"), 10);
 		else {
 			std::string G_cTxt;
 			if (m_game->m_player->m_playerAppearance.effect_type != 0) {
-				m_game->add_event_list(ON_KEY_UP28, 10);
+				event_list_manager::get().add_event(hb::client::tr("notice.hotkey.ability.already_active"), 10);
 				return;
 			}
 
@@ -453,29 +472,29 @@ void Screen_OnGame::hotkey_special_ability()
 
 			if (i < 60) {
 				switch (m_game->m_player->m_special_ability_type) {
-				case 1: G_cTxt = std::format(ON_KEY_UP29, i); break;
-				case 2: G_cTxt = std::format(ON_KEY_UP30, i); break;
-				case 3: G_cTxt = std::format(ON_KEY_UP31, i); break;
-				case 4: G_cTxt = std::format(ON_KEY_UP32, i); break;
-				case 5: G_cTxt = std::format(ON_KEY_UP33, i); break;
-				case 50:G_cTxt = std::format(ON_KEY_UP34, i); break;
-				case 51:G_cTxt = std::format(ON_KEY_UP35, i); break;
-				case 52:G_cTxt = std::format(ON_KEY_UP36, i); break;
+				case 1: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.halve_enemy_hp.cooldown_seconds", i); break;
+				case 2: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.freeze_enemy.cooldown_seconds", i); break;
+				case 3: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.paralyze_enemy.cooldown_seconds", i); break;
+				case 4: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.instant_kill.cooldown_seconds", i); break;
+				case 5: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.steal_enemy_hp.cooldown_seconds", i); break;
+				case 50:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.exhaust_enemy_weapon.cooldown_seconds", i); break;
+				case 51:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.block_physical_attacks.cooldown_seconds", i); break;
+				case 52:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.untouchable.cooldown_seconds", i); break;
 				}
 			}
 			else {
 				switch (m_game->m_player->m_special_ability_type) {
-				case 1: G_cTxt = std::format(ON_KEY_UP37, i / 60); break;
-				case 2: G_cTxt = std::format(ON_KEY_UP38, i / 60); break;
-				case 3: G_cTxt = std::format(ON_KEY_UP39, i / 60); break;
-				case 4: G_cTxt = std::format(ON_KEY_UP40, i / 60); break;
-				case 5: G_cTxt = std::format(ON_KEY_UP41, i / 60); break;
-				case 50:G_cTxt = std::format(ON_KEY_UP42, i / 60); break;
-				case 51:G_cTxt = std::format(ON_KEY_UP43, i / 60); break;
-				case 52:G_cTxt = std::format(ON_KEY_UP44, i / 60); break;
+				case 1: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.halve_enemy_hp.cooldown_minutes", i / 60); break;
+				case 2: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.freeze_enemy.cooldown_minutes", i / 60); break;
+				case 3: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.paralyze_enemy.cooldown_minutes", i / 60); break;
+				case 4: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.instant_kill.cooldown_minutes", i / 60); break;
+				case 5: G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.steal_enemy_hp.cooldown_minutes", i / 60); break;
+				case 50:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.exhaust_enemy_weapon.cooldown_minutes", i / 60); break;
+				case 51:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.block_physical_attacks.cooldown_minutes", i / 60); break;
+				case 52:G_cTxt = hb::client::localization::get().count("notice.hotkey.ability.untouchable.cooldown_minutes", i / 60); break;
 				}
 			}
-			m_game->add_event_list(G_cTxt.c_str(), 10);
+			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 		}
 	}
 }
@@ -490,7 +509,7 @@ void Screen_OnGame::hotkey_load_backup_chat()
 		(m_game->m_backup_chat_msg[0] != '@'))
 	{
 		m_game->m_chat_msg = m_game->m_backup_chat_msg;
-		text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+		text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 		text_input_manager::get().set_chat_background(true);
 	}
 }
@@ -502,11 +521,11 @@ void Screen_OnGame::hotkey_whisper_cycle_up()
 	{
 		ChatManager::get().cycle_whisper_up();
 		int idx = ChatManager::get().get_whisper_index();
-		const char* name = ChatManager::get().get_whisper_target_name(idx);
+		const std::string* name = ChatManager::get().get_whisper_target_name(idx);
 		if (name != nullptr) {
 			text_input_manager::get().end_input();
-			m_game->m_chat_msg = std::format("/to {}", name);
-			text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+			m_game->m_chat_msg = std::format("/to {}", *name);
+			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 		}
 	}
@@ -519,11 +538,11 @@ void Screen_OnGame::hotkey_whisper_cycle_down()
 	{
 		ChatManager::get().cycle_whisper_down();
 		int idx = ChatManager::get().get_whisper_index();
-		const char* name = ChatManager::get().get_whisper_target_name(idx);
+		const std::string* name = ChatManager::get().get_whisper_target_name(idx);
 		if (name != nullptr) {
 			text_input_manager::get().end_input();
-			m_game->m_chat_msg = std::format("/to {}", name);
-			text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+			m_game->m_chat_msg = std::format("/to {}", *name);
+			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 		}
 	}
@@ -536,12 +555,12 @@ void Screen_OnGame::hotkey_toggle_force_attack()
 	if (m_game->m_player->m_force_attack)
 	{
 		m_game->m_player->m_force_attack = false;
-		m_game->add_event_list(DEF_MSG_FORCEATTACK_OFF, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.auto_attack.disabled"), 10);
 	}
 	else
 	{
 		m_game->m_player->m_force_attack = true;
-		m_game->add_event_list(DEF_MSG_FORCEATTACK_ON, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.auto_attack.enabled"), 10);
 	}
 }
 
@@ -555,13 +574,13 @@ void Screen_OnGame::hotkey_cycle_detail_level()
 	config_manager::get().set_detail_level(detailLevel);
 	switch (detailLevel) {
 	case 0:
-		m_game->add_event_list(NOTIFY_MSG_DETAIL_LEVEL_LOW, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.detail.low"), 10);
 		break;
 	case 1:
-		m_game->add_event_list(NOTIFY_MSG_DETAIL_LEVEL_MEDIUM, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.detail.medium"), 10);
 		break;
 	case 2:
-		m_game->add_event_list(NOTIFY_MSG_DETAIL_LEVEL_HIGH, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.detail.high"), 10);
 		break;
 	}
 }
@@ -575,7 +594,7 @@ void Screen_OnGame::hotkey_toggle_sound_and_music()
 		audio_manager::get().set_music_enabled(false);
 		config_manager::get().set_music_enabled(false);
 		audio_manager::get().stop_music();
-		m_game->add_event_list(NOTIFY_MSG_MUSIC_OFF, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.music.disabled"), 10);
 		return;
 	}
 	if (audio_manager::get().is_sound_enabled())
@@ -583,22 +602,22 @@ void Screen_OnGame::hotkey_toggle_sound_and_music()
 		audio_manager::get().stop_sound(sound_type::effect, 38);
 		audio_manager::get().set_sound_enabled(false);
 		config_manager::get().set_sound_enabled(false);
-		m_game->add_event_list(NOTIFY_MSG_SOUND_OFF, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.sound.disabled"), 10);
 		return;
 	}
 	if (audio_manager::get().is_sound_available())
 	{
 		audio_manager::get().set_music_enabled(true);
 		config_manager::get().set_music_enabled(true);
-		m_game->add_event_list(NOTIFY_MSG_MUSIC_ON, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.music.enabled"), 10);
 	}
 	if (audio_manager::get().is_sound_available())
 	{
 		audio_manager::get().set_sound_enabled(true);
 		config_manager::get().set_sound_enabled(true);
-		m_game->add_event_list(NOTIFY_MSG_SOUND_ON, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.hotkey.sound.enabled"), 10);
 	}
-	m_game->start_bgm();
+	hb::client::start_bgm(m_game);
 }
 
 void Screen_OnGame::hotkey_whisper_target()
@@ -618,30 +637,28 @@ void Screen_OnGame::hotkey_whisper_target()
 	rb = hb::shared::input::is_mouse_button_down(MouseButton::Right) ? 1 : 0;
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) == true && (mouse_x >= sX + 20) && (mouse_x <= sX + 360) && (mouse_y >= sY + 35) && (mouse_y <= sY + 139))
 	{
-		char buff[64];
 		int i = (139 - mouse_y + sY) / 13;
 		int msg_idx = i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position;
-		CMsg* chat_msg = ChatManager::get().get_message(msg_idx);
+		const hb::client::chat_line* chat_msg = ChatManager::get().get_message(msg_idx);
 		if (chat_msg == nullptr) return;
-		if (chat_msg->m_pMsg[0] == ' ') { i++; chat_msg = ChatManager::get().get_message(i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position); }
+		if (chat_msg->text.starts_with(' ')) { i++; chat_msg = ChatManager::get().get_message(i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position); }
 		if (chat_msg == nullptr) return;
-		std::snprintf(buff, sizeof(buff), "%s", chat_msg->m_pMsg);
-		char* sep = std::strchr(buff, ':');
-		if (sep) *sep = '\0';
-		tempid = std::format("/to {}", buff);
-		m_game->send_chat_message(tempid.c_str());
+		std::string_view sender = std::string_view(chat_msg->text).substr(0, 63);
+		sender = sender.substr(0, sender.find(':'));
+		tempid = std::format("/to {}", sender);
+		hb::client::send_chat_message(m_game, tempid.c_str());
 	}
-	else if (m_game->m_entity_state.is_player() && (m_game->m_entity_state.m_name[0] != '\0') && (m_ilusion_owner_h == 0)
+	else if (m_game->m_entity_state.is_player() && (!m_game->m_entity_state.m_name.empty()) && (m_ilusion_owner_h == 0)
 		&& ((m_is_crusade_mode == false) || !IsHostile(m_game->m_entity_state.m_status.relationship)))
 	{
-		tempid = std::format("/to {}", m_game->m_entity_state.m_name.data());
-		m_game->send_chat_message(tempid.c_str());
+		tempid = std::format("/to {}", m_game->m_entity_state.m_name);
+		hb::client::send_chat_message(m_game, tempid.c_str());
 	}
 	else
 	{
 		text_input_manager::get().end_input();
 		m_game->m_chat_msg = "/to ";
-		text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+		text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 		text_input_manager::get().set_chat_background(true);
 	}
 }

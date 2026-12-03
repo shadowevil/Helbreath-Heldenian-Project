@@ -4,7 +4,7 @@
 // Outputs to debug console window when allocated
 
 #include <cstdio>
-#include <cstring>
+#include <string_view>
 #include <chrono>
 
 #include "platform_headers.h"
@@ -24,6 +24,8 @@ private:
     static FILE* s_pErr;
 #ifdef _WIN32
     static SIZE_T s_lastWorkingSet;
+    static HANDLE s_hConsole;
+    static bool s_bAnsiColors;
 #endif
 
 public:
@@ -34,16 +36,32 @@ public:
 
         if (AllocConsole())
         {
+            // Open the new console's output buffer directly: a process started with redirected
+            // std handles keeps them after AllocConsole, so GetStdHandle may not be the console and
+            // enabling VT on it fails (HH-0078). VT is a property of the screen buffer, so the mode
+            // set here also covers the CONOUT$ streams reopened below.
+            s_hConsole = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                nullptr, OPEN_EXISTING, 0, nullptr);
+            if (s_hConsole != INVALID_HANDLE_VALUE)
+            {
+                // The std handles point at the console too, so child processes and Win32 writers match the streams
+                SetStdHandle(STD_OUTPUT_HANDLE, s_hConsole);
+                SetStdHandle(STD_ERROR_HANDLE, s_hConsole);
+
+                // enable ANSI colors (Windows 10+)
+                DWORD mode = 0;
+                if (GetConsoleMode(s_hConsole, &mode))
+                    s_bAnsiColors = SetConsoleMode(s_hConsole, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+            }
+            else
+            {
+                s_hConsole = nullptr;
+            }
+
             freopen_s(&s_pOut, "CONOUT$", "w", stdout);
             freopen_s(&s_pErr, "CONOUT$", "w", stderr);
 
             SetConsoleTitleA("Helbreath Debug Console");
-
-            // enable ANSI colors (Windows 10+)
-            HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
-            DWORD mode = 0;
-            GetConsoleMode(hOut, &mode);
-            SetConsoleMode(hOut, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 
             s_bAllocated = true;
             s_lastWorkingSet = 0;
@@ -62,12 +80,33 @@ public:
         s_pOut = nullptr;
         s_pErr = nullptr;
 
+        if (s_hConsole)
+        {
+            SetStdHandle(STD_OUTPUT_HANDLE, nullptr);
+            SetStdHandle(STD_ERROR_HANDLE, nullptr);
+            CloseHandle(s_hConsole);
+        }
+        s_hConsole = nullptr;
+        s_bAnsiColors = false;
+
         FreeConsole();
         s_bAllocated = false;
 #endif
     }
 
     static bool is_allocated() { return s_bAllocated; }
+
+    /// <summary>True when console output may carry ANSI colour codes: always off Windows (a terminal), and
+    /// on Windows only once virtual-terminal processing was switched on for the debug console.</summary>
+    /// <tags>debug console, ansi colour</tags>
+    static bool ansi_colors_enabled()
+    {
+#ifdef _WIN32
+        return s_bAnsiColors;
+#else
+        return true;
+#endif
+    }
 
     static void print_memory(const char* label)
     {
@@ -107,12 +146,13 @@ public:
     }
 };
 
-// Static member initialization
 inline bool DebugConsole::s_bAllocated = false;
 inline FILE* DebugConsole::s_pOut = nullptr;
 inline FILE* DebugConsole::s_pErr = nullptr;
 #ifdef _WIN32
 inline SIZE_T DebugConsole::s_lastWorkingSet = 0;
+inline HANDLE DebugConsole::s_hConsole = nullptr;
+inline bool DebugConsole::s_bAnsiColors = false;
 #endif
 
 // ============================================================================
@@ -141,7 +181,7 @@ private:
 
     int find_or_create_slot(const char* name) {
         for (int i = 0; i < s_iSlotCount; i++) {
-            if (strcmp(s_slots[i].m_name, name) == 0) {
+            if (std::string_view(s_slots[i].m_name) == name) {
                 return i;
             }
         }
@@ -196,7 +236,6 @@ public:
     }
 };
 
-// Static members initialization
 inline BenchmarkScope::BenchmarkSlot BenchmarkScope::s_slots[64];
 inline int BenchmarkScope::s_iSlotCount = 0;
 

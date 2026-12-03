@@ -10,7 +10,7 @@ namespace hb::shared::object_id {
 	constexpr uint16_t PlayerMax = 10000;    // IDs 0..9999 are players
 	constexpr uint16_t NpcMin = 10000;       // IDs 10000..29999 are NPCs
 	constexpr uint16_t NpcMax = 30000;
-	constexpr uint16_t NearbyOffset = 30000; // Motion events add this offset
+	constexpr uint16_t NearbyOffset = 30000; // client only: an update without a body is applied by id + this offset (never on the wire)
 
 	inline bool is_player_id(uint16_t id) { return id < PlayerMax; }
 	inline bool IsNpcID(uint16_t id) { return id >= NpcMin && id < NpcMax; }

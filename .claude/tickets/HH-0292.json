@@ -1,0 +1,23 @@
+{
+  "id": "HH-0292",
+  "summary": "Tester menu \"Add 1m gold\" reports success but adds nothing when over the weight limit",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T08:03:51Z",
+  "updated": "2026-11-29T16:01:10Z",
+  "links": {
+    "commits": [
+      "382bc435"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The tester action logs success, but no gold arrives when 1,000,000 gold is over the character's carry limit (about 145,000 for Mv2985). The tester menu is tester-only (d-073).\n\n**Done when:** the action either adds what fits or reports that the gold was refused, checked live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Cause, 2026-11-29 (PM):** the `TesterAction` case 4 (`sources/server/game.cpp` around 5887) logs \"added 1m gold\" whatever happens. When `add_client_item_list` refuses it over the weight limit, the only sign is a CannotCarryMoreItem notify. A second bug: when the gold merges into an existing stack (`del_req=1`), the handler never deletes `gold_item`, so it leaks. **Fix plan:** add the largest count that fits, using a binary search on `get_item_weight`. If none fits, refuse. Log the real count, and delete on `del_req`. This waits for the HH-0290 editor to leave server game.cpp.\n\n**Committed, 2026-11-28 (pm):** 382bc435. Review PASS (Sonnet, read-only). Builds verified on Windows and Linux. Live check pending.\n\n**Live round 3, 2026-11-29 (tester):** PASS. Mg0135 got 942,552 gold, the amount that fit (audit 929). A second click added 0 and showed \"You can't carry anymore items\" (audit 930). Mv2985 got 82,880 (audit 933), and the saved DB agrees. Closing.\n"
+}

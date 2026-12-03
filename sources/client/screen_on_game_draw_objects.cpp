@@ -1,11 +1,12 @@
 // screen_on_game_draw_objects.cpp: Screen_OnGame partial implementation — draw_objects coordinator + dispatchers
-//
-// Moved from Game.DrawObjects.cpp and game.cpp as part of Phase 5a render pipeline migration.
-//
-//////////////////////////////////////////////////////////////////////
 
+#include <random>
 #include "screen_on_game.h"
 #include "game.h"
+#include "client_items.h"
+#include "panel_kit.h"
+#include "client_npc_config.h"
+#include "action/action_handlers.h"
 #include "weather_manager.h"
 #include "item_name_formatter.h"
 #include "item_tooltip.h"
@@ -16,12 +17,21 @@
 #include "config_manager.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
-#include "lan_eng.h"
+#include "localization.h"
+#include "server_text.h"
 #include "teleport_manager.h"
 #include "dialog_box_party.h"
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "net_messages.h"
+#include "object_shadows.h"
+#include "world_art.h"
+#include "effect_sprites.h"
+#include <cmath>
+#include <cstdint>
+#include <format>
+#include <string>
+#include <string_view>
 
 
 
@@ -35,86 +45,35 @@ using namespace hb::shared::item;
 using namespace hb::client::config;
 using namespace hb::client::sprite_id;
 
-// --- DrawObject dispatcher functions ---
+// --- Sub-pixel entity draws (HH-0141) ---
 
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_stop(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
+void Screen_OnGame::place_entity_draws(int data_x, int data_y)
 {
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_stop(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_stop(indexX, indexY, sX, sY, trans, time);
+	// The world itself sits on whole pixels until the composite's shift; the followed player's fraction cancels
+	// that shift, to the target's resolution
+	float own_x = 0.0f;
+	float own_y = 0.0f;
+	if (data_x >= 0 && data_x < MapDataSizeX && data_y >= 0 && data_y < MapDataSizeY)
+	{
+		const EntityMotion& motion = m_game->m_map_data->m_data[data_x][data_y].m_motion;
+		own_x = motion.m_current_offset_x - std::trunc(motion.m_current_offset_x);
+		own_y = motion.m_current_offset_y - std::trunc(motion.m_current_offset_y);
+	}
+	m_game->m_Renderer->set_world_draw_offset(own_x, own_y);
+	// Names follow the offset as applied (snapped to the target's resolution), not as asked
+	m_world_overlay.follow(hb::client::world_overlay_queue::shift_now(m_game->m_Camera, m_game->m_Renderer));
 }
 
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_move(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_move(indexX, indexY, sX, sY, trans, time);
-}
+// --- DrawObject dispatchers: the action's row picks the renderer function (action/action_handlers.h) ---
 
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_run(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
+hb::shared::sprite::BoundRect Screen_OnGame::draw_object_for(const hb::client::action::action_handler& handler, int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
 {
+	if (handler.draw_player == nullptr || handler.draw_npc == nullptr)
+		return {0, -1, 0, 0};
 	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_run(indexX, indexY, sX, sY, trans, time);
+		return (m_player_renderer.*handler.draw_player)(indexX, indexY, sX, sY, trans, time);
 	else
-		return m_npc_renderer.draw_run(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_attack(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_attack(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_attack(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_attack_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_attack_move(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_attack_move(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_magic(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_magic(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_magic(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_get_item(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_get_item(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_get_item(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_damage(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_damage(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_damage(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_damage_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_damage_move(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_damage_move(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_dying(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_dying(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_dying(indexX, indexY, sX, sY, trans, time);
+		return (m_npc_renderer.*handler.draw_npc)(indexX, indexY, sX, sY, trans, time);
 }
 
 hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_dead(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
@@ -130,10 +89,10 @@ hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_dead(int indexX, int
 void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, short div_y, short mod_x, short mod_y, short mouse_x, short mouse_y)
 {
 	int ix, iy, indexX, indexY, dX, dY, dvalue;
-	char item_color;
+	uint8_t item_color;
 	bool is_player_drawed = false;
 	bool ret = false;
-	short obj_spr, obj_spr_frame, dynamic_object, dynamic_object_frame;
+	short dynamic_object, dynamic_object_frame;
 	char dynamic_object_data1, dynamic_object_data2, dynamic_object_data3, dynamic_object_data4;
 	// Xmas tree bulb positions — static arrays shared across all trees (same bulb pattern each frame).
 	// 100 entries matches the loop count at line ~725; indexed by j in [0..99].
@@ -142,7 +101,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	static int xmas_tree_bulb_delay = 76;
 	int idelay = 75;
 
-	// Item's desc on floor
 	int item_selectedx, item_selectedy;
 	short item_id;
 	short item_selected_id = 0;
@@ -155,18 +113,15 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	m_ground_item_tooltip.clear();
 	if (div_y < 0 || div_x < 0) return;
 
-	// initialize Picking system for this frame
-	CursorTarget::begin_frame();
+	CursorTarget::begin_frame(mouse_x, mouse_y);
 
 	uint32_t time = m_game->m_cur_time;
 
-	// Pre-calculate map data bounds for efficient boundary checking
 	const short mapMinX = m_game->m_map_data->m_pivot_x;
 	const short mapMaxX = m_game->m_map_data->m_pivot_x + MapDataSizeX;
 	const short mapMinY = m_game->m_map_data->m_pivot_y;
 	const short mapMaxY = m_game->m_map_data->m_pivot_y + MapDataSizeY;
 
-	// Tile-based loop bounds (much cleaner than pixel-based)
 	// Buffer: 7 tiles around visible area for smooth object sliding
 	// Extra 2 tiles on bottom for layering/depth sorting of tall objects
 	constexpr int TILE_SIZE = 32;
@@ -181,13 +136,24 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	const int startTileY = -BUFFER_TILES;
 	const int endTileY = visibleTilesY + BUFFER_TILES + EXTRA_BOTTOM_TILES;
 
-	// Visibility bounds in pixels (for culling non-visible tiles from detailed processing)
 	const int visMinX = -mod_x;
 	const int visMaxX = res_x + 16;
 	const int visMinY = -mod_y;
 	const int visMaxY = res_y + 32 + 16;
 
-	// Loop over tiles, calculate pixel positions when needed
+	// Dock shadows lie under every object, so they go down before any (object_shadows.json under_objects, HH-0609)
+	for (int tileY = startTileY; tileY <= endTileY; tileY++)
+	{
+		const int cell_y = div_y + pivot_y + tileY;
+		for (int tileX = startTileX; tileX <= endTileX; tileX++)
+		{
+			const int cell_x = div_x + pivot_x + tileX;
+			if (cell_x >= 0 && cell_x < 752 && cell_y >= 0 && cell_y < 752)
+				hb::client::draw_under_object_shadow(*m_game, m_game->m_map_data->m_tile[cell_x][cell_y].m_object,
+					tileX * TILE_SIZE - mod_x - 16, tileY * TILE_SIZE - mod_y - 16);
+		}
+	}
+
 	for (int tileY = startTileY; tileY <= endTileY; tileY++)
 	{
 		indexY = div_y + pivot_y + tileY;
@@ -206,9 +172,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				m_game->m_entity_state.m_appearance.clear();
 				m_game->m_entity_state.m_dir = direction{}; m_game->m_entity_state.m_frame = 0;
 				m_game->m_entity_state.m_effect_type = m_game->m_entity_state.m_effect_frame = m_game->m_entity_state.m_chat_index = 0;
-				m_game->m_entity_state.m_name.fill('\0');
-				if ((indexX < mapMinX) || (indexX > mapMaxX) ||
-					(indexY < mapMinY) || (indexY > mapMaxY))
+				m_game->m_entity_state.m_name.clear();
+				if ((indexX < mapMinX) || (indexX >= mapMaxX) ||
+					(indexY < mapMinY) || (indexY >= mapMaxY))
 				{
 					item_id = 0;
 					ret = false;
@@ -226,7 +192,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_frame = m_game->m_map_data->m_data[dX][dY].m_dead_owner_frame;
 					m_game->m_entity_state.m_chat_index = m_game->m_map_data->m_data[dX][dY].m_dead_chat_msg;
 					m_game->m_entity_state.m_status = m_game->m_map_data->m_data[dX][dY].m_deadStatus;
-					std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", m_game->m_map_data->m_data[dX][dY].m_dead_owner_name.c_str());
+					m_game->m_entity_state.set_name(m_game->m_map_data->m_data[dX][dY].m_dead_owner_name);
 					item_id = m_game->m_map_data->m_data[dX][dY].m_item_id;
 					item_color = m_game->m_map_data->m_data[dX][dY].m_item.item_color;
 					dynamic_object = m_game->m_map_data->m_data[dX][dY].m_dynamic_object_type;
@@ -239,28 +205,17 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					ret = true;
 				}
 
-				if ((ret == true) && (item_id != 0) && m_game->m_item_config_list[item_id] != 0)
+				if (const CItem* ground_config = ret ? hb::client::get_item_config(m_game, item_id) : nullptr)
 				{
-					auto ground_draw = m_game->get_item_draw(m_game->m_item_config_list[item_id]->m_display_id, item_atlas::ground, m_game->m_item_config_list[item_id]->sprite_is_female());
+					auto ground_draw = hb::client::get_item_draw(m_game, ground_config->m_display_id, item_atlas::ground, ground_config->sprite_is_female());
 
-					// Center ground item sprite on tile, offset by half-tile to align with tile center
 					auto rect = ground_draw.sprite->GetFrameRect(ground_draw.frame);
 					int cx = ix + (TILE_SIZE - rect.width) / 2 - (TILE_SIZE / 2);
 					int cy = iy + (TILE_SIZE - rect.height) / 2 - (TILE_SIZE / 2);
 
-					if (item_color == 0)
-					{
-						hb::shared::sprite::DrawParams params;
-						params.m_ignore_pivot = true;
-						ground_draw.sprite->draw(cx, cy, ground_draw.frame, params);
-					}
-					else
-					{
-						const auto& tint = m_game->m_color_palette[static_cast<uint8_t>(item_color)];
-						auto params = hb::shared::sprite::DrawParams::tint(tint.r, tint.g, tint.b);
-						params.m_ignore_pivot = true;
-						ground_draw.sprite->draw(cx, cy, ground_draw.frame, params);
-					}
+					auto params = m_game->m_color_palette.tint(item_color);
+					params.m_ignore_pivot = true;
+					ground_draw.sprite->draw(cx, cy, ground_draw.frame, params);
 
 					if (hb::shared::input::is_shift_down() && mouse_x >= ix - 16 && mouse_y >= iy - 16 && mouse_x <= ix + 16 && mouse_y <= iy + 16) {
 						item_selected_id = m_game->m_map_data->m_data[dX][dY].m_item_id;
@@ -269,7 +224,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						item_selectedy = iy;
 					}
 
-					// Test ground item with Picking system
 					CursorTarget::test_ground_item(ix, iy, res_msy);
 				}
 
@@ -277,7 +231,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				{
 					auto dead_bounds = draw_object_on_dead(indexX, indexY, ix, iy, false, time);
 
-					// Enable hover name for player corpses
 					if (m_game->m_entity_state.is_player())
 					{
 						TargetObjectInfo info = {};
@@ -293,7 +246,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						info.m_action = ObjectDead;
 						info.m_direction = m_game->m_entity_state.m_dir;
 						info.m_frame = m_game->m_entity_state.m_frame;
-						info.m_name = m_game->m_entity_state.m_name.data();
+						info.m_name = m_game->m_entity_state.m_name;
 						info.m_appearance = m_game->m_entity_state.m_appearance;
 						info.m_status = m_game->m_entity_state.m_status;
 						info.m_type = FocusedObjectType::DeadBody;
@@ -305,10 +258,10 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				m_game->m_entity_state.m_appearance.clear();
 				m_game->m_entity_state.m_frame = 0; m_game->m_entity_state.m_dir = direction{};
 				m_game->m_entity_state.m_effect_type = m_game->m_entity_state.m_effect_frame = m_game->m_entity_state.m_chat_index = 0;
-				m_game->m_entity_state.m_name.fill('\0');
+				m_game->m_entity_state.m_name.clear();
 
-				if ((indexX < mapMinX) || (indexX > mapMaxX) ||
-					(indexY < mapMinY) || (indexY > mapMaxY))
+				if ((indexX < mapMinX) || (indexX >= mapMaxX) ||
+					(indexY < mapMinY) || (indexY >= mapMaxY))
 				{
 					item_id = 0;
 					ret = false;
@@ -329,12 +282,12 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_effect_type = m_game->m_map_data->m_data[dX][dY].m_effect_type;
 					m_game->m_entity_state.m_effect_frame = m_game->m_map_data->m_data[dX][dY].m_effect_frame;
 
-					std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", m_game->m_map_data->m_data[dX][dY].m_owner_name.c_str());
+					m_game->m_entity_state.set_name(m_game->m_map_data->m_data[dX][dY].m_owner_name);
 					ret = true;
 
 					if (m_ilusion_owner_h != 0)
 					{
-						if ((strcmp(m_game->m_entity_state.m_name.data(), m_game->m_player->m_player_name.c_str()) != 0) && (!hb::shared::owner::is_npc(m_game->m_entity_state.m_owner_type)))
+						if ((m_game->m_entity_state.m_name != m_game->m_player->m_player_name) && (!hb::shared::owner::is_npc(m_game->m_entity_state.m_owner_type)))
 						{
 							m_game->m_entity_state.m_owner_type = m_ilusion_owner_type;
 							m_game->m_entity_state.m_status = m_game->m_player->m_illusionStatus;
@@ -343,54 +296,16 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					}
 				}
 
-				if ((ret == true) && (m_game->m_entity_state.m_name[0] != '\0'))
+				if ((ret == true) && (!m_game->m_entity_state.m_name.empty()))
 				{
 					m_game->m_entity_state.m_move_offset_x = 0;
 					m_game->m_entity_state.m_move_offset_y = 0;
 					hb::shared::sprite::BoundRect bounds = {0, -1, 0, 0};
-					switch (m_game->m_entity_state.m_action) {
-					case Type::stop:
-						bounds = draw_object_on_stop(indexX, indexY, ix, iy, false, time);
-						break;
+					place_entity_draws(dX, dY);
+					if (const auto* handler = hb::client::action::find_handler(m_game->m_entity_state.m_action))
+						bounds = draw_object_for(*handler, indexX, indexY, ix, iy, false, time);
+					place_entity_draws(-1, 0);
 
-					case Type::Move:
-						bounds = draw_object_on_move(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::DamageMove:
-						bounds = draw_object_on_damage_move(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Run:
-						bounds = draw_object_on_run(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Attack:
-						bounds = draw_object_on_attack(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::AttackMove:
-						bounds = draw_object_on_attack_move(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Magic:
-						bounds = draw_object_on_magic(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::GetItem:
-						bounds = draw_object_on_get_item(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Damage:
-						bounds = draw_object_on_damage(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Dying:
-						bounds = draw_object_on_dying(indexX, indexY, ix, iy, false, time);
-						break;
-					}
-
-					// Build picking info for living object
 					TargetObjectInfo info = {};
 					info.m_object_id = m_game->m_entity_state.m_object_id;
 					info.m_map_x = indexX;
@@ -404,10 +319,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					info.m_action = m_game->m_entity_state.m_action;
 					info.m_direction = m_game->m_entity_state.m_dir;
 					info.m_frame = m_game->m_entity_state.m_frame;
-					info.m_name = m_game->m_entity_state.m_name.data();
+					info.m_name = m_game->m_entity_state.m_name;
 					info.m_appearance = m_game->m_entity_state.m_appearance;
 					info.m_status = m_game->m_entity_state.m_status;
-					// Determine type based on owner type
 					info.m_type = (m_game->m_entity_state.is_player()) ?
 						FocusedObjectType::Player : FocusedObjectType::NPC;
 					CursorTarget::test_object(bounds, info, iy, res_msy);
@@ -422,63 +336,33 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				}
 			}
 
-			// CLEROTH - Object sprites on tiles
-			// Bounds check for tile array access (752x752)
-			if (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
+			// Bounds check for tile array access (752x752); the cell's object was translated when the map was read (HH-0609)
+			const std::uint16_t object_id = (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
+				? m_game->m_map_data->m_tile[indexX][indexY].m_object : 0;
+			if (const hb::client::world_object* object = hb::client::world_art::get().object(object_id))
 			{
-				obj_spr = m_game->m_map_data->m_tile[indexX][indexY].m_sObjectSprite;
-				obj_spr_frame = m_game->m_map_data->m_tile[indexX][indexY].m_sObjectSpriteFrame;
-			}
-			else
-			{
-				obj_spr = 0;
-				obj_spr_frame = 0;
-			}
-
-			if (obj_spr != 0)
-			{
-				if ((obj_spr < 100) || (obj_spr >= 200))
+				// The lights below still key on the map file's pair
+				const short obj_spr = object->map_sheet;
+				const short obj_spr_frame = object->map_frame;
+				hb::shared::sprite::ISprite& object_sprite = *m_game->m_tile_spr[object->slot];
+				const int detail_level = config_manager::get().get_detail_level();
+				if (!object->is_tree)
 				{
-					switch (obj_spr) {
-					case 200:
-					case 223:
-						m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame, hb::shared::sprite::DrawParams::shadow());
-						break;
-
-					case 224:
-						switch (obj_spr_frame) {
-						case hb::shared::owner::Tom:
-						case hb::shared::owner::Dummy:
-						case hb::shared::owner::EnergySphere:
-						case hb::shared::owner::ArrowGuardTower:
-						case hb::shared::owner::CannonGuardTower:
-						case hb::shared::owner::ManaCollector:
-							break;
-						default:
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame, hb::shared::sprite::DrawParams::shadow());
-							break;
-						}
-					}
-					if (config_manager::get().get_detail_level() == 0) // Special Grass & Flowers
-					{
-						if ((obj_spr != 6) && (obj_spr != 9))
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
-					}
-					else
-					{
-						m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
-					}
+					// Shadows come from object_shadows.json (d-141); grass and flowers wait for their detail level
+					hb::client::draw_object_shadow(*m_game, object_id, ix - 16, iy - 16, false);
+					if (detail_level >= object->min_detail)
+						object_sprite.draw(ix - 16, iy - 16, object->frame);
 
 					switch (obj_spr) {
 					case 223:
 						if (obj_spr_frame == 4)
 						{
-							if (weather_manager::get().is_night()) //nuit
+							if (weather_manager::get().is_night())
 							{
 								// Lamp fixture lights (the actual light sources on the lamp)
-								m_game->m_effect_sprites[0]->draw(ix + 2, iy - 147, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
-								m_game->m_effect_sprites[0]->draw(ix + 16, iy - 94, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
-								m_game->m_effect_sprites[0]->draw(ix - 19, iy - 126, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
+								m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix + 2, iy - 147, 0,hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
+								m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix + 16, iy - 94, 0,hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
+								m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix - 19, iy - 126, 0,hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
 							}
 						}
 						break;
@@ -517,35 +401,26 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						break;
 					}
 				}
-				else // sprites 100..199: Trees and tree shadows
+				else // trees: a stand-in at detail level 0; the shadow lighter and the tree averaged while it covers the player
 				{
-					m_game->m_tile_spr[obj_spr]->CalculateBounds(ix - 16, iy - 16, obj_spr_frame);
-					if (config_manager::get().get_detail_level() == 0)
+					object_sprite.CalculateBounds(ix - 16, iy - 16, object->frame);
+					const hb::client::world_object* stand_in = hb::client::world_art::get().object(object->low_detail);
+					if (detail_level == 0 && stand_in != nullptr)
 					{
-						if (obj_spr < 100 + 11) m_game->m_tile_spr[100 + 4]->draw(ix - 16, iy - 16, obj_spr_frame);
-						else if (obj_spr < 100 + 23) m_game->m_tile_spr[100 + 9]->draw(ix - 16, iy - 16, obj_spr_frame);
-						else if (obj_spr < 100 + 32) m_game->m_tile_spr[100 + 23]->draw(ix - 16, iy - 16, obj_spr_frame);
-						else m_game->m_tile_spr[100 + 32]->draw(ix - 16, iy - 16, obj_spr_frame);
+						m_game->m_tile_spr[stand_in->slot]->draw(ix - 16, iy - 16, stand_in->frame);
 					}
 					else
 					{
-						// obj_spr is [100..199] here; obj_spr+50 is the tree shadow sprite [150..249].
-						// SpriteCollection returns NullSprite for missing entries, so no crash if shadow is absent.
-						if ((is_player_drawed == true) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().top <= m_game->m_player_rect.Top()) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().bottom >= m_game->m_player_rect.Bottom()) &&
-							(config_manager::get().get_detail_level() >= 2) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().left <= m_game->m_player_rect.Left()) && (m_game->m_tile_spr[obj_spr]->GetBoundRect().right >= m_game->m_player_rect.Right()))
-						{
-							m_game->m_tile_spr[obj_spr + 50]->draw(ix, iy, obj_spr_frame, hb::shared::sprite::DrawParams::fade());
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame, hb::shared::sprite::DrawParams::average());
-						}
-						else
-						{
-							// Normal rendering - draw shadow and tree opaque (matches original PutSpriteFast)
-							m_game->m_tile_spr[obj_spr + 50]->draw(ix, iy, obj_spr_frame);
-							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
-						}
+						const hb::shared::sprite::BoundRect bounds = object_sprite.GetBoundRect();
+						const bool covers_player = object->fade_over_player && is_player_drawed && detail_level >= 2
+							&& bounds.top <= m_game->m_player_rect.Top() && bounds.bottom >= m_game->m_player_rect.Bottom()
+							&& bounds.left <= m_game->m_player_rect.Left() && bounds.right >= m_game->m_player_rect.Right();
+						hb::client::draw_object_shadow(*m_game, object_id, ix - 16, iy - 16, covers_player);
+						object_sprite.draw(ix - 16, iy - 16, object->frame,
+							covers_player ? hb::shared::sprite::DrawParams::average() : hb::shared::sprite::DrawParams{});
 						if (m_is_xmas == true)
 						{
-							if (weather_manager::get().is_night()) // nuit
+							if (weather_manager::get().is_night())
 							{
 								if (xmas_tree_bulb_delay < 0 || xmas_tree_bulb_delay > idelay + 1) xmas_tree_bulb_delay = 0;
 								if (xmas_tree_bulb_delay > idelay)
@@ -560,9 +435,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 
 								for (int j = 0; j < 100; j++)
 								{
-									if (m_game->m_tile_spr[obj_spr]->CheckCollision(ix - 16, iy - 16, obj_spr_frame, ix + ix1[j], iy + iy2[j]))
+									if (object_sprite.CheckCollision(ix - 16, iy - 16, object->frame, ix + ix1[j], iy + iy2[j]))
 									{
-										m_game->m_effect_sprites[66 + (j % 6)]->draw(ix + ix1[j], iy + iy2[j], (xmas_tree_bulb_delay >> 2), hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+										m_game->m_effect_sprites[hb::client::effect_sprite::christmas_bulbs[j % 6]]->draw(ix + ix1[j], iy + iy2[j], (xmas_tree_bulb_delay >> 2), hb::shared::sprite::DrawParams::additive());
 									}
 								}
 							}
@@ -571,44 +446,43 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				}
 			}
 
-			// Dynamic Object
 			if ((ret == true) && (dynamic_object != 0))
 			{
 				switch (dynamic_object) {
 				case dynamic_object::PCloudBegin:	// 10
 					if (dynamic_object_frame >= 0)
-						m_game->m_effect_sprites[23]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+						m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_begin]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f));
 					break;
 
 				case dynamic_object::PCloudLoop:		// 11
-					m_game->m_effect_sprites[23]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame + 8, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_loop]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f));
 					break;
 
 				case dynamic_object::PCloudEnd:		// 12
-					m_game->m_effect_sprites[23]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame + 16, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::poison_cloud_end]->draw(ix + (rand() % 2), iy + (rand() % 2), dynamic_object_frame,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f));
 					break;
 
 				case dynamic_object::IceStorm:		// 8
 					dvalue = (rand() % 5) * (-1);
-					m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams::tinted_alpha(192 + 2 * dvalue, 192 + 2 * dvalue, 192 + 2 * dvalue, 0.7f));
-					m_game->m_effect_sprites[13]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue));
+					m_game->m_effect_sprites[hb::client::effect_sprite::ice_storm_whirl]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams::additive_no_color_key(0.7f));
 					break;
 
 				case dynamic_object::Fire:			// 1
 				case dynamic_object::Fire3:			// 14
 					switch (rand() % 3) {
-					case 0: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
-					case 1: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
-					case 2: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
+					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f)); break;
+					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f)); break;
+					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.7f)); break;
 					}
-					m_game->m_effect_sprites[9]->draw(ix, iy, dynamic_object_frame / 3, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::fire_field]->draw(ix, iy, dynamic_object_frame / 3, hb::shared::sprite::DrawParams::additive_no_color_key(0.7f));
 					break;
 
 				case dynamic_object::Fire2:			// 13
 					switch (rand() % 3) {
-					case 0: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.25f, 0, 0, 0, false}); break;
-					case 1: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.5f, 0, 0, 0, false}); break;
-					case 2: m_game->m_effect_sprites[0]->draw(ix, iy, 1, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false}); break;
+					case 0: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.25f)); break;
+					case 1: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.5f)); break;
+					case 2: m_game->m_effect_sprites[hb::client::effect_sprite::ground_light]->draw(ix, iy, 0,hb::shared::sprite::DrawParams::additive_no_color_key(0.7f)); break;
 					}
 					break;
 
@@ -618,7 +492,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					char tmp_d_oframe;
 					tmp_d_odir = CMisc::calc_direction(dynamic_object_data1, dynamic_object_data2, dynamic_object_data1 + dynamic_object_data3, dynamic_object_data2 + dynamic_object_data4);
 					tmp_d_oframe = ((tmp_d_odir - 1) * 4) + (rand() % 4);
-					m_game->m_sprite[ItemDynamicPivotPoint + 0]->draw(ix + dynamic_object_data1, iy + dynamic_object_data2, tmp_d_oframe, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
+					m_game->m_sprite[ItemDynamicPivotPoint + 0]->draw(ix + dynamic_object_data1, iy + dynamic_object_data2, tmp_d_oframe, hb::shared::sprite::DrawParams::average());
 				}
 				break;
 
@@ -635,7 +509,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					break;
 
 				case dynamic_object::Spike:			// 9
-					m_game->m_effect_sprites[17]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams{0.7f, 0, 0, 0, false});
+					m_game->m_effect_sprites[hb::client::effect_sprite::spike_field]->draw(ix, iy, dynamic_object_frame, hb::shared::sprite::DrawParams::additive_no_color_key(0.7f));
 					break;
 
 				case dynamic_object::AresdenFlag1:  // 6
@@ -652,16 +526,13 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 
 	if ((time - m_env_effect_time) > 400) m_env_effect_time = time;
 
-	// Finalize Picking system - determines cursor type
 	EntityRelationship focusRelationship = CursorTarget::has_focused_object() ? CursorTarget::GetFocusStatus().relationship : EntityRelationship::Neutral;
 	CursorTarget::end_frame(focusRelationship, m_point_command_type, m_game->m_player->m_Controller.is_command_available(), m_is_get_pointing_mode);
 
-	// update legacy compatibility variables from Picking system
 	m_game->m_mcx = CursorTarget::get_focused_map_x();
 	m_game->m_mcy = CursorTarget::get_focused_map_y();
 	m_game->m_mc_name = CursorTarget::get_focused_name();
 
-	// draw focused object with highlight (transparency)
 	if (CursorTarget::has_focused_object())
 	{
 		short focusSX, focusSY;
@@ -677,7 +548,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 			focusNpcConfigId, focusAction, focusDir, focusFrame, focusAppearance,
 			focusStatus, focusDataX, focusDataY))
 		{
-			// Set up temporary vars for drawing
 			m_game->m_entity_state.m_object_id = focusObjID;
 			m_game->m_entity_state.m_owner_type = focusOwnerType;
 			m_game->m_entity_state.m_npc_config_id = focusNpcConfigId;
@@ -688,117 +558,87 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 			m_game->m_entity_state.m_status = focusStatus;
 			m_game->m_entity_state.m_data_x = focusDataX;
 			m_game->m_entity_state.m_data_y = focusDataY;
-			m_game->m_entity_state.m_name.fill('\0');
-			std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", CursorTarget::get_focused_name());
+			m_game->m_entity_state.set_name(CursorTarget::get_focused_name());
 
 			if ((focusAction != ObjectDead) && (focusFrame < 0)) {
-				// Skip drawing invalid frame
 			} else {
-				switch (focusAction) {
-				case Type::stop:
-					draw_object_on_stop(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-				case Type::Move:
-					switch (focusOwnerType) {
-					case 1:
-					case 2:
-					case 3: // Human M
-					case 4:
-					case 5:
-					case 6: // Human F
-
-					case hb::shared::owner::Troll: // Troll.
-					case hb::shared::owner::Ogre: // Ogre
-					case hb::shared::owner::Liche: // Liche
-					case hb::shared::owner::Demon: // DD
-					case hb::shared::owner::Unicorn: // Uni
-					case hb::shared::owner::WereWolf: // WW
-					case hb::shared::owner::LightWarBeetle: // LWB
-					case hb::shared::owner::GodsHandKnight: // GHK
-					case hb::shared::owner::GodsHandKnightCK: // GHKABS
-					case hb::shared::owner::TempleKnight: // TK
-					case hb::shared::owner::BattleGolem: // BG
-					case hb::shared::owner::Stalker: // SK
-					case hb::shared::owner::HellClaw: // HC
-					case hb::shared::owner::TigerWorm: // TW
-					case hb::shared::owner::Catapult: // CP
-					case hb::shared::owner::Gargoyle: // GG
-					case hb::shared::owner::Beholder: // BB
-					case hb::shared::owner::DarkElf: // DE
-					case hb::shared::owner::Bunny: // Rabbit
-					case hb::shared::owner::Cat: // Cat
-					case hb::shared::owner::GiantFrog: // Frog
-					case hb::shared::owner::MountainGiant: // MG
-					case hb::shared::owner::Ettin: // Ettin
-					case hb::shared::owner::CannibalPlant: // Plant
-					case hb::shared::owner::Rudolph: // Rudolph
-					case hb::shared::owner::DireBoar: // DireBoar
-					case hb::shared::owner::Frost: // Frost
-					case hb::shared::owner::IceGolem: // Ice-Golem
-					case hb::shared::owner::Wyvern: // Wyvern
-					case hb::shared::owner::Dragon: // Dragon..........Ajouts par Snoopy
-					case hb::shared::owner::Centaur: // Centaur
-					case hb::shared::owner::ClawTurtle: // ClawTurtle
-					case hb::shared::owner::FireWyvern: // FireWyvern
-					case hb::shared::owner::GiantCrayfish: // GiantCrayfish
-					case hb::shared::owner::GiLizard: // Gi Lizard
-					case hb::shared::owner::GiTree: // Gi Tree
-					case hb::shared::owner::MasterOrc: // Master Orc
-					case hb::shared::owner::Minaus: // Minaus
-					case hb::shared::owner::Nizie: // Nizie
-					case hb::shared::owner::Tentocle: // Tentocle
-					case hb::shared::owner::Abaddon: // Abaddon
-					case hb::shared::owner::Sorceress: // Sorceress
-					case hb::shared::owner::ATK: // ATK
-					case hb::shared::owner::MasterElf: // MasterElf
-					case hb::shared::owner::DSK: // DSK
-					case hb::shared::owner::HBT: // HBT
-					case hb::shared::owner::CT: // CT
-					case hb::shared::owner::Barbarian: // Barbarian
-					case hb::shared::owner::AGC: // AGC
-					case hb::shared::owner::Gate: // Gate
-						break;
-
-					default: // 10..27
-						m_game->m_entity_state.m_frame = m_game->m_entity_state.m_frame * 2;
-						break;
-					}
-
-					draw_object_on_move(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::DamageMove:
-					draw_object_on_damage_move(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Run:
-					draw_object_on_run(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Attack:
-					draw_object_on_attack(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::AttackMove:
-					draw_object_on_attack_move(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Magic:
-					draw_object_on_magic(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Damage:
-					draw_object_on_damage(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Dying:
-					draw_object_on_dying(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case ObjectDead:
+				// A corpse never moves: the tile's motion belongs to whoever stands on it
+				place_entity_draws((focusAction == ObjectDead) ? -1 : focusDataX, focusDataY);
+				const auto* handler = hb::client::action::find_handler(focusAction);
+				if (focusAction == ObjectDead) {
 					draw_object_on_dead(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
 				}
+				else if (handler != nullptr && handler->draws_focus) {
+					// A walking NPC other than these draws its focus walk from frame*2
+					if (focusAction == Type::Move) {
+						switch (focusOwnerType) {
+						case 1:
+						case 2:
+						case 3: // Human M
+						case 4:
+						case 5:
+						case 6: // Human F
+
+						case hb::shared::owner::Troll: // Troll.
+						case hb::shared::owner::Ogre: // Ogre
+						case hb::shared::owner::Liche: // Liche
+						case hb::shared::owner::Demon: // DD
+						case hb::shared::owner::Unicorn: // Uni
+						case hb::shared::owner::WereWolf: // WW
+						case hb::shared::owner::LightWarBeetle: // LWB
+						case hb::shared::owner::GodsHandKnight: // GHK
+						case hb::shared::owner::GodsHandKnightCK: // GHKABS
+						case hb::shared::owner::TempleKnight: // TK
+						case hb::shared::owner::BattleGolem: // BG
+						case hb::shared::owner::Stalker: // SK
+						case hb::shared::owner::HellClaw: // HC
+						case hb::shared::owner::TigerWorm: // TW
+						case hb::shared::owner::Catapult: // CP
+						case hb::shared::owner::Gargoyle: // GG
+						case hb::shared::owner::Beholder: // BB
+						case hb::shared::owner::DarkElf: // DE
+						case hb::shared::owner::Bunny: // Rabbit
+						case hb::shared::owner::Cat: // Cat
+						case hb::shared::owner::GiantFrog: // Frog
+						case hb::shared::owner::MountainGiant: // MG
+						case hb::shared::owner::Ettin: // Ettin
+						case hb::shared::owner::CannibalPlant: // Plant
+						case hb::shared::owner::Rudolph: // Rudolph
+						case hb::shared::owner::DireBoar: // DireBoar
+						case hb::shared::owner::Frost: // Frost
+						case hb::shared::owner::IceGolem: // Ice-Golem
+						case hb::shared::owner::Wyvern: // Wyvern
+						case hb::shared::owner::Dragon: // Dragon..........Ajouts par Snoopy
+						case hb::shared::owner::Centaur: // Centaur
+						case hb::shared::owner::ClawTurtle: // ClawTurtle
+						case hb::shared::owner::FireWyvern: // FireWyvern
+						case hb::shared::owner::GiantCrayfish: // GiantCrayfish
+						case hb::shared::owner::GiLizard: // Gi Lizard
+						case hb::shared::owner::GiTree: // Gi Tree
+						case hb::shared::owner::MasterOrc: // Master Orc
+						case hb::shared::owner::Minaus: // Minaus
+						case hb::shared::owner::Nizie: // Nizie
+						case hb::shared::owner::Tentocle: // Tentocle
+						case hb::shared::owner::Abaddon: // Abaddon
+						case hb::shared::owner::Sorceress: // Sorceress
+						case hb::shared::owner::ATK: // ATK
+						case hb::shared::owner::MasterElf: // MasterElf
+						case hb::shared::owner::DSK: // DSK
+						case hb::shared::owner::HBT: // HBT
+						case hb::shared::owner::CT: // CT
+						case hb::shared::owner::Barbarian: // Barbarian
+						case hb::shared::owner::AGC: // AGC
+						case hb::shared::owner::Gate: // Gate
+							break;
+
+						default: // 10..27
+							m_game->m_entity_state.m_frame = m_game->m_entity_state.m_frame * 2;
+							break;
+						}
+					}
+					draw_object_for(*handler, m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
+				}
+				place_entity_draws(-1, 0);
 			}
 		}
 	}
@@ -808,10 +648,10 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 		auto itemInfo = item_name_formatter::get().format(item_selected_id, item_selected);
 
 		bool has_prefix = item_selected.prefix_type != 0;
-		if (has_prefix && item_selected.item_color != 0)
+		const auto dye = m_game->m_color_palette.find(item_selected.item_color);
+		if (has_prefix && dye)
 		{
-			const auto& dye = m_game->m_color_palette[static_cast<uint8_t>(item_selected.item_color)];
-			m_ground_item_tooltip.add_line(itemInfo.name, {dye.r, dye.g, dye.b, 255});
+			m_ground_item_tooltip.add_line(itemInfo.name, {dye->r, dye->g, dye->b, 255});
 		}
 		else if (itemInfo.is_special)
 			m_ground_item_tooltip.add_line(itemInfo.name, GameColors::UIItemName_Special);
@@ -824,16 +664,17 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 {
 	if (div_x < 0 || div_y < 0) return;
 
-	// Tile-based loop constants
 	constexpr int TILE_SIZE = 32;
 	const int visibleTilesX = (LOGICAL_WIDTH() / TILE_SIZE) + 2;   // +2 for partial tiles on edges
 	const int visibleTilesY = (LOGICAL_HEIGHT() / TILE_SIZE) + 2;
 
-	// Map pivot for tile array access
 	const short pivotX = m_game->m_map_data->m_pivot_x;
 	const short pivotY = m_game->m_map_data->m_pivot_y;
 
-	// draw tiles directly to backbuffer (no caching)
+	// Queue every visible tile into the renderer's tile batch (one draw call per sheet), rebuilt each frame: the sheet
+	// is looked up per cell, so holiday swaps apply. Ground frames fill exactly their cell, so the batch's sheet
+	// order is safe (checked over every map's ground cells, HH-0239).
+	hb::shared::render::IRenderer& renderer = *m_game->m_Renderer;
 	for (int tileY = 0; tileY < visibleTilesY; tileY++)
 	{
 		int indexY = div_y + pivotY + tileY;
@@ -844,20 +685,34 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 			int indexX = div_x + pivotX + tileX;
 			int ix = tileX * TILE_SIZE - mod_x;
 
-			// Bounds check for tile array (752x752)
 			if (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
 			{
-				short spr = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSprite;
-				short spr_frame = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSpriteFrame;
-				m_game->m_tile_spr[spr]->draw(ix - 16, iy - 16, spr_frame, hb::shared::sprite::DrawParams::no_color_key());
+				const CTileSpr& cell = m_game->m_map_data->m_tile[indexX][indexY];
+				renderer.draw_tile(*m_game->m_tile_spr[cell.m_ground_slot], ix - 16, iy - 16, cell.m_ground_frame);
 			}
 		}
 	}
+	renderer.flush_tile_batch();
 
 	if (m_is_crusade_mode)
 	{
-		if (m_game->m_player->m_construct_loc_x != -1) m_game->draw_new_dialog_box(InterfaceNdCrusade, m_game->m_player->m_construct_loc_x * 32 - m_game->m_Camera.get_x(), m_game->m_player->m_construct_loc_y * 32 - m_game->m_Camera.get_y(), 41);
-		if (teleport_manager::get().get_loc_x() != -1) m_game->draw_new_dialog_box(InterfaceNdCrusade, teleport_manager::get().get_loc_x() * 32 - m_game->m_Camera.get_x(), teleport_manager::get().get_loc_y() * 32 - m_game->m_Camera.get_y(), 42);
+		if (m_game->m_player->m_construct_loc_x != -1) hb::client::draw_new_dialog_box(m_game, InterfaceNdCrusade, m_game->m_player->m_construct_loc_x * 32 - m_game->m_Camera.get_x(), m_game->m_player->m_construct_loc_y * 32 - m_game->m_Camera.get_y(), 41);
+		if (teleport_manager::get().get_loc_x() != -1) hb::client::draw_new_dialog_box(m_game, InterfaceNdCrusade, teleport_manager::get().get_loc_x() * 32 - m_game->m_Camera.get_x(), teleport_manager::get().get_loc_y() * 32 - m_game->m_Camera.get_y(), 42);
+	}
+}
+
+namespace hb::client
+{
+	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec,
+		std::optional<std::uint32_t> received_at)
+	{
+		auto* screen = game->on_game();
+		if (screen == nullptr) return;
+
+		screen->m_top_msg = string;
+		screen->m_top_msg_last_sec = last_sec;
+		screen->m_top_msg_time = received_at ? *received_at : GameClock::get_time_ms();
+		++screen->m_top_msg_generation;
 	}
 }
 
@@ -874,25 +729,20 @@ void Screen_OnGame::draw_top_msg()
 	}
 }
 
-// -----------------------------------------------------------------------
-// Phase 5b: Methods moved from CGame to Screen_OnGame
-// -----------------------------------------------------------------------
 
 void Screen_OnGame::draw_character_body(CGame& game, short sX, short sY, short type)
 {
 	if (type <= 3)
 	{
 		game.m_sprite[ItemEquipPivotPoint + 0]->draw(sX, sY, type - 1);
-		const auto& hcM = game.m_color_palette[game.m_entity_state.m_appearance.hair_color];
-		game.m_sprite[ItemEquipPivotPoint + 18]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, hb::shared::sprite::DrawParams::tint(hcM.r, hcM.g, hcM.b));
+		game.m_sprite[ItemEquipPivotPoint + 18]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, game.m_color_palette.tint(game.m_entity_state.m_appearance.hair_color));
 
 		game.m_sprite[ItemEquipPivotPoint + 19]->draw(sX, sY, game.m_entity_state.m_appearance.underwear_type);
 	}
 	else
 	{
 		game.m_sprite[ItemEquipPivotPoint + 40]->draw(sX, sY, type - 4);
-		const auto& hcF = game.m_color_palette[game.m_entity_state.m_appearance.hair_color];
-		game.m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, hb::shared::sprite::DrawParams::tint(hcF.r, hcF.g, hcF.b));
+		game.m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, game.m_color_palette.tint(game.m_entity_state.m_appearance.hair_color));
 		game.m_sprite[ItemEquipPivotPoint + 19 + 40]->draw(sX, sY, game.m_entity_state.m_appearance.underwear_type);
 	}
 }
@@ -901,7 +751,7 @@ void Screen_OnGame::draw_object_foe(int ix, int iy, int frame)
 {
 	if (IsHostile(m_game->m_entity_state.m_status.relationship)) // red crusade circle
 	{
-		if (frame <= 4) m_game->m_effect_sprites[38]->draw(ix, iy, frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
+		if (frame <= 4) m_game->m_effect_sprites[hb::client::effect_sprite::foe_circle]->draw(ix, iy, frame, hb::shared::sprite::DrawParams::additive());
 	}
 }
 
@@ -909,61 +759,64 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 {
 	std::string text, text2;
 
-	auto npcName = [&]() -> const char* {
-		if (npc_config_id >= 0)
-			return m_game->get_npc_config_name_by_id(npc_config_id);
-		return "Unknown";
-		};
+	const auto npc_name = [&] { return hb::client::get_npc_config_name_by_id(m_game, npc_config_id); };
 
 	// Crop subtypes override the base "Crop" name from config
 	if (owner_type == hb::shared::owner::Crops) {
-		static const char* cropNames[] = {
-			"Crop", "WaterMelon", "Pumpkin", "Garlic", "Barley", "Carrot",
-			"Radish", "Corn", "Chinese Bell Flower", "Melone", "Tomato",
-			"Grapes", "Blue Grape", "Mushroom", "Ginseng"
-		};
-		int sub = m_game->m_entity_state.m_appearance.sub_type;
-		if (sub >= 1 && sub <= 14)
-			text = cropNames[sub];
-		else
-			text = npcName();
+		const int subtype = m_game->m_entity_state.m_appearance.sub_type;
+		switch (subtype)
+		{
+		case 1: text = hb::client::tr("ui.nameplate.crop.watermelon"); break;
+		case 2: text = hb::client::tr("ui.nameplate.crop.pumpkin"); break;
+		case 3: text = hb::client::tr("ui.nameplate.crop.garlic"); break;
+		case 4: text = hb::client::tr("ui.nameplate.crop.barley"); break;
+		case 5: text = hb::client::tr("ui.nameplate.crop.carrot"); break;
+		case 6: text = hb::client::tr("ui.nameplate.crop.radish"); break;
+		case 7: text = hb::client::tr("ui.nameplate.crop.corn"); break;
+		case 8: text = hb::client::tr("ui.nameplate.crop.chinese_bell_flower"); break;
+		case 9: text = hb::client::tr("ui.nameplate.crop.melone"); break;
+		case 10: text = hb::client::tr("ui.nameplate.crop.tomato"); break;
+		case 11: text = hb::client::tr("ui.nameplate.crop.grapes"); break;
+		case 12: text = hb::client::tr("ui.nameplate.crop.blue_grape"); break;
+		case 13: text = hb::client::tr("ui.nameplate.crop.mushroom"); break;
+		case 14: text = hb::client::tr("ui.nameplate.crop.ginseng"); break;
+		default: text = npc_name(); break;
+		}
 	}
-	// Crusade structure kit suffix
 	else if ((owner_type == hb::shared::owner::ArrowGuardTower || owner_type == hb::shared::owner::CannonGuardTower ||
 		owner_type == hb::shared::owner::ManaCollector || owner_type == hb::shared::owner::Detector) &&
 		m_game->m_entity_state.m_appearance.HasNpcSpecialState()) {
-		text = std::format("{} Kit", npcName());
+		text = hb::client::tr("ui.nameplate.structure_kit", {{"name", npc_name()}});
 	}
 	else {
-		text = npcName();
+		text = npc_name();
 	}
-	if (status.berserk) text += DRAW_OBJECT_NAME50;//" Berserk"
-	if (status.frozen) text += DRAW_OBJECT_NAME51;//" Frozen"
+	if (status.berserk) text = hb::client::tr("ui.nameplate.berserked", {{"name", text}});
+	if (status.frozen) text = hb::client::tr("ui.nameplate.frozen", {{"name", text}});
 	queue_name_line(screen_x, screen_y, 0, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-	if (m_is_observer_mode == true) queue_name_line(screen_x, screen_y, 14, text, hb::shared::text::TextStyle::with_shadow(GameColors::NeutralNamePlate));
-	else if (m_game->m_player->m_is_confusion || (m_ilusion_owner_h != 0))
+	if (m_game->m_player->m_is_confusion || (m_ilusion_owner_h != 0))
 	{
-		queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME87, hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled)); // "(Unknown)" v2.171
+		queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.unknown"), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled));
 	}
 	else
 	{
 		if (IsHostile(status.relationship))
-			queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME90, hb::shared::text::TextStyle::with_shadow(GameColors::UIRed)); // "(Enemy)"
+			queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.enemy"), hb::shared::text::TextStyle::with_shadow(GameColors::UIRed));
 		else if (IsFriendly(status.relationship))
-			queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME89, hb::shared::text::TextStyle::with_shadow(GameColors::FriendlyNamePlate)); // "(Friendly)"
+			queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.friendly"), hb::shared::text::TextStyle::with_shadow(GameColors::FriendlyNamePlate));
 		else
-			queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME88, hb::shared::text::TextStyle::with_shadow(GameColors::NeutralNamePlate)); // "(Neutral)"
+			queue_name_line(screen_x, screen_y, 14, hb::client::tr("ui.nameplate.relationship.neutral"), hb::shared::text::TextStyle::with_shadow(GameColors::NeutralNamePlate));
 	}
 	switch (status.angel_percent) {
 	case 0: break;
-	case 1: text2 = DRAW_OBJECT_NAME52; break;//"Clairvoyant"
-	case 2: text2 = DRAW_OBJECT_NAME53; break;//"Destruction of Magic Protection"
-	case 3: text2 = DRAW_OBJECT_NAME54; break;//"Anti-Physical Damage"
-	case 4: text2 = DRAW_OBJECT_NAME55; break;//"Anti-Magic Damage"
-	case 5: text2 = DRAW_OBJECT_NAME56; break;//"Poisonous"
-	case 6: text2 = DRAW_OBJECT_NAME57; break;//"Critical Poisonous"
-	case 7: text2 = DRAW_OBJECT_NAME58; break;//"Explosive"
-	case 8: text2 = DRAW_OBJECT_NAME59; break;//"Critical Explosive"
+	case 1: text2 = hb::client::tr("ui.nameplate.effect.clairvoyant"); break;
+	case 2: text2 = hb::client::tr("ui.nameplate.effect.magic_protection_destruction"); break;
+	case 3: text2 = hb::client::tr("ui.nameplate.effect.anti_physical_damage"); break;
+	case 4: text2 = hb::client::tr("ui.nameplate.effect.anti_magic_damage"); break;
+	case 5: text2 = hb::client::tr("ui.nameplate.effect.poisonous"); break;
+	case 6: text2 = hb::client::tr("ui.nameplate.effect.critical_poisonous"); break;
+	case 7: text2 = hb::client::tr("ui.nameplate.effect.explosive"); break;
+	case 8: text2 = hb::client::tr("ui.nameplate.effect.critical_explosive"); break;
 	}
 	queue_name_line(screen_x, screen_y, 28, std::move(text2), hb::shared::text::TextStyle::with_shadow(GameColors::MonsterStatusEffect));
 
@@ -1009,7 +862,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 	}
 }
 
-void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char* name, const hb::shared::entity::PlayerStatus& status, uint16_t object_id)
+void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string_view name, const hb::shared::entity::PlayerStatus& status, uint16_t object_id)
 {
 	std::string text, text2;
 	uint8_t red = 0, green = 0, blue = 0;
@@ -1034,7 +887,7 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char*
 		if (m_is_crusade_mode == false) text = name;
 		else
 		{
-			if (!hb::shared::object_id::is_player_id(m_game->m_entity_state.m_object_id)) text = "Barbarian";
+			if (!hb::shared::object_id::is_player_id(m_game->m_entity_state.m_object_id)) text = hb::client::server_text::text("npc.barbarian.name");
 			else
 			{
 				if (relationship == EntityRelationship::Enemy) text = std::format("{}", m_game->m_entity_state.m_object_id);
@@ -1044,13 +897,13 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char*
 		if (m_party_status != 0)
 		{
 			if (get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->is_party_member(name))
-				text += BGET_NPC_NAME23; // ", Party Member"
+				text = hb::client::tr("ui.nameplate.party_member", {{"name", text}});
 		}
 	}
-	else text = "?????";
+	else text = hb::client::tr("ui.nameplate.illusion_mask");
 
-	if (status.berserk) text += DRAW_OBJECT_NAME50;//" Berserk"
-	if (status.frozen) text += DRAW_OBJECT_NAME51;//" Frozen"
+	if (status.berserk) text = hb::client::tr("ui.nameplate.berserked", {{"name", text}});
+	if (status.frozen) text = hb::client::tr("ui.nameplate.frozen", {{"name", text}});
 
 	queue_name_line(screen_x, screen_y, 0, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 
@@ -1071,7 +924,8 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char*
 		is_hunter = m_game->m_player->m_hunter;
 	}
 	else
-	{	// CLEROTH - CRASH BUG ( STATUS )
+	{
+		// CLEROTH crash fix (status): other entities read their own status, not the player's
 		is_pk = status.pk;
 		is_citizen = status.citizen;
 		is_aresden = status.aresden;
@@ -1080,7 +934,7 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char*
 
 	if (is_citizen == false)
 	{
-		text = DRAW_OBJECT_NAME60;// "Traveller"
+		text = hb::client::tr("ui.citizenship.traveller");
 		red = GameColors::NeutralNamePlate.r;
 		green = GameColors::NeutralNamePlate.g;
 		blue = GameColors::NeutralNamePlate.b;
@@ -1089,22 +943,22 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char*
 	{
 		if (is_aresden)
 		{
-			if (is_hunter == true) text = DEF_MSG_ARECIVIL; // "Aresden Civilian"
-			else text = DEF_MSG_ARESOLDIER; // "Aresden Combatant"
+			if (is_hunter == true) text = hb::client::tr("ui.citizenship.aresden_civilian");
+			else text = hb::client::tr("ui.citizenship.aresden_combatant");
 		}
 		else
 		{
-			if (is_hunter == true) text = DEF_MSG_ELVCIVIL;// "Elvine Civilian"
-			else text = DEF_MSG_ELVSOLDIER;	// "Elvine Combatant"
+			if (is_hunter == true) text = hb::client::tr("ui.citizenship.elvine_civilian");
+			else text = hb::client::tr("ui.citizenship.elvine_combatant");
 		}
 	}
 	if (is_pk == true)
 	{
-		if (is_citizen == false) text = DEF_MSG_PK;	//"Criminal"
+		if (is_citizen == false) text = hb::client::tr("ui.citizenship.criminal");
 		else
 		{
-			if (is_aresden) text = DEF_MSG_AREPK;// "Aresden Criminal"
-			else text = DEF_MSG_ELVPK;  // "Elvine Criminal"
+			if (is_aresden) text = hb::client::tr("ui.citizenship.aresden_criminal");
+			else text = hb::client::tr("ui.citizenship.elvine_criminal");
 		}
 	}
 	queue_name_line(screen_x, screen_y, 14 + y_offset, std::move(text), hb::shared::text::TextStyle::with_shadow(hb::shared::render::Color(red, green, blue)));
@@ -1156,39 +1010,34 @@ void Screen_OnGame::dk_glare(int weapon_color, int16_t weapon_item_id, int* weap
 	}
 }
 
-void Screen_OnGame::abaddon_corpse(int sX, int sY)
+void Screen_OnGame::abaddon_corpse(int sX, int sY, std::uint32_t seed)
 {
-	int ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 30, 0, sX + 30, sY - 10, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 30, 0, sX + 30, sY - 10, ir + 2, ir, 2);
-	weather_manager::get().draw_thunder_effect(sX + 30, 0, sX + 30, sY - 10, ir - 2, ir, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX - 20, 0, sX - 20, sY - 35, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX - 20, 0, sX - 20, sY - 35, ir + 2, ir, 2);
-	weather_manager::get().draw_thunder_effect(sX - 20, 0, sX - 20, sY - 35, ir - 2, ir, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX - 10, 0, sX - 10, sY + 30, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX - 10, 0, sX - 10, sY + 30, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX - 10, 0, sX - 10, sY + 30, ir - 2, ir + 2, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 50, 0, sX + 50, sY + 35, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 50, 0, sX + 50, sY + 35, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX + 50, 0, sX + 50, sY + 35, ir - 2, ir + 2, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 65, 0, sX + 65, sY - 5, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 65, 0, sX + 65, sY - 5, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX + 65, 0, sX + 65, sY - 5, ir - 2, ir + 2, 2);
-	ir = (rand() % 20) - 10;
-	weather_manager::get().draw_thunder_effect(sX + 45, 0, sX + 45, sY - 50, ir, ir, 1);
-	weather_manager::get().draw_thunder_effect(sX + 45, 0, sX + 45, sY - 50, ir + 2, ir + 2, 2);
-	weather_manager::get().draw_thunder_effect(sX + 45, 0, sX + 45, sY - 50, ir - 2, ir + 2, 2);
+	// Every roll comes from the corpse's own seed, so its lightning keeps its shape frame to frame instead of re-rolling
+	std::mt19937 rng(seed);
+	const auto roll = [&rng](int range) { return static_cast<int>(rng() % static_cast<std::uint32_t>(range)); };
+	auto& weather = weather_manager::get();
 
-	for (int x = sX - 50; x <= sX + 100; x += rand() % 35)
+	// The six main channels: their x offset and end y offset from the corpse; the side strands bend down past the first two
+	struct channel
 	{
-		for (int y = sY - 30; y <= sY + 50; y += rand() % 45)
+		int x, end_y, strand_y;
+	};
+	constexpr channel channels[] = {{30, -10, 0}, {-20, -35, 0}, {-10, 30, 2}, {50, 35, 2}, {65, -5, 2}, {45, -50, 2}};
+	for (const channel& c : channels)
+	{
+		const int ir = roll(20) - 10;
+		const int x = sX + c.x;
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir, ir, 1, seed, bolt_kind::lightning_bolt);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir + 2, ir + c.strand_y, 2, seed, bolt_kind::lightning_bolt);
+		weather.draw_thunder_effect(x, 0, x, sY + c.end_y, ir - 2, ir + c.strand_y, 2, seed, bolt_kind::lightning_bolt);
+	}
+
+	for (int x = sX - 50; x <= sX + 100; x += roll(35))
+	{
+		for (int y = sY - 30; y <= sY + 50; y += roll(45))
 		{
-			ir = (rand() % 20) - 10;
-			weather_manager::get().draw_thunder_effect(x, 0, x, y, ir, ir, 2);
+			const int ir = roll(20) - 10;
+			weather.draw_thunder_effect(x, 0, x, y, ir, ir, 2, seed, bolt_kind::lightning_bolt);
 		}
 	}
 }

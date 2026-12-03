@@ -1,8 +1,5 @@
 // screen_login.h: Login Screen Class
-//
 // Handles user login interaction, credential entry, and server connection request.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -10,6 +7,7 @@
 #include "bake_debounce.h"
 #include "ccontrols.h"
 #include "primitive_types.h"
+#include "screen_compositor.h"
 #include "small_caps_label.h"
 #include "texture.h"
 #include <array>
@@ -29,7 +27,7 @@ public:
     void on_uninitialize() override;
     void on_update() override;
     void on_render() override;
-    bool on_net_response(uint16_t response_type, char* data) override;
+    bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) override;
 #ifdef DEF_CLAUDE_TESTING
     cc::control_collection* agent_controls() override { return &m_controls; }
     std::span<const agent_control_name> agent_control_names() const override
@@ -60,7 +58,8 @@ private:
     };
 
     cc::control_collection m_controls;
-    std::unique_ptr<hb::shared::render::ITexture> m_art;   // staged interface/front_end/login_screen.png
+    hb::client::composed_screen m_screen;                    // screens.json "login_screen"
+    std::unique_ptr<hb::shared::render::ITexture> m_plate;   // user_interface/screens/login_panel.png
     hb::shared::render::art_fit m_fit;
     std::array<hb::client::small_caps_label, 5> m_labels;   // title, account, password, connect, cancel
     float m_plate_alpha = 0.0f;   // this frame's plate fade; the textbox text follows it

@@ -4,55 +4,29 @@
 #include "dialog_box_ids.h"
 #include "dialog_box_noticement.h"
 #include "audio_manager.h"
-#include <cstdio>
-#include <cstring>
-#include <string>
+#include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace NetworkMessageHandlers {
 
-void HandleCrashHandler(CGame* game, char* data)
+void HandleRewardGold(CGame* game, char* data, uint32_t msg_size)
 {
-	// 0x0BEF: Crash or closes the client? (Calls SE entry !)
-	// I'm not sure at all of this function's result, so let's quit game...
-	// empty handler - just acknowledge the message
-}
-
-void HandleIpAccountInfo(CGame* game, char* data)
-{
-	std::string temp;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyIpAccountInfo>(
-		data, sizeof(hb::net::PacketNotifyIpAccountInfo));
-	if (!pkt) return;
-	temp = pkt->text;
-	game->add_event_list(temp.c_str());
-}
-
-void HandleRewardGold(CGame* game, char* data)
-{
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRewardGold>(
-		data, sizeof(hb::net::PacketNotifyRewardGold));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRewardGold>(data, msg_size);
 	if (!pkt) return;
 	game->m_player->m_reward_gold = pkt->gold;
 }
 
-void HandleServerShutdown(CGame* game, char* data)
+/// <summary>Opens or updates the shutdown dialog as soon as a validated notice arrives.</summary>
+void display_shutdown_notice(CGame* game, std::uint8_t mode, std::uint16_t seconds, std::string_view title_key,
+	std::optional<std::int64_t> count, std::string_view default_body_key, std::string_view body)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyServerShutdown>(
-		data, sizeof(hb::net::PacketNotifyServerShutdown));
-	if (!pkt) return;
+	auto& dialogs = game->get_dialog_box_manager();
+	if (!dialogs.is_enabled(DialogBoxId::Noticement))
+		dialogs.enable_dialog_box(DialogBoxId::Noticement, mode, seconds, 0);
 
-	// Enable or update the noticement dialog
-	if (!game->get_dialog_box_manager().is_enabled(DialogBoxId::Noticement))
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Noticement, pkt->mode, pkt->seconds, 0);
-
-	// Pass shutdown info to the dialog (seconds + custom message)
-	auto* dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Noticement>(DialogBoxId::Noticement);
-	if (dlg != nullptr)
-	{
-		dlg->m_mode = pkt->mode;
-		dlg->m_countdown_seconds = pkt->seconds;
-		dlg->set_shutdown_info(pkt->seconds, pkt->message);
-	}
+	if (auto* dialog = dialogs.get_dialog_as<DialogBox_Noticement>(DialogBoxId::Noticement))
+		dialog->set_shutdown_info(mode, seconds, title_key, count, default_body_key, body);
 
 	audio_manager::get().play_game_sound(sound_type::effect, 27, 0);
 }

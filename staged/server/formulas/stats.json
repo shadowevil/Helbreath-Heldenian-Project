@@ -1,0 +1,12 @@
+// Game formulas, loaded by the server at boot and on 'reload formulas' (HH-0144 G4, d-044).
+// Every *.json file in this folder is read; each key is a formula id, unique across the folder.
+//   "expression"  the formula (required)    "description"  what it is for (optional)
+// A file that does not parse or validate is refused: at boot the server does not start, on reload the
+// formulas already loaded stay in use.
+// Character maximums: health, mana, stamina and carry weight.
+{
+	"max_hp":   { "expression": "vit * 3 + level * 2 + str * 0.5 + angelic_str * 0.5", "description": "Maximum health points" },
+	"max_load": { "expression": "str * 5 + angelic_str * 5 + level * 5", "description": "Maximum carry weight" },
+	"max_mp":   { "expression": "mag * 2 + angelic_mag * 2 + level * 2 + int * 0.5 + angelic_int * 0.5", "description": "Maximum mana points" },
+	"max_sp":   { "expression": "(str + angelic_str) + level * 2", "description": "Maximum stamina points" }
+}

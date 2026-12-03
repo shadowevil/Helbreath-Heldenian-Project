@@ -101,19 +101,22 @@ This script **DELETES** all current drops before restoring.
 
 ## 📊 Database
 
-Drops are stored in `Binaries/Server/GameConfigs.db`:
+Drops are stored in the server's `world.db` (default `game/server/db/world.db`; the tool finds it through
+`tools/world_db.py`: `HB_WORLD_DB`, else `paths.databases.world` in `server.json`). An edit made here reaches
+`sources/database/` only when `python sources/database/build_databases.py` writes it back (stop the server
+first). The tables:
 
 | Table | Content |
 |-------|---------|
 | `drop_tables` | Drop table definitions per NPC |
 | `drop_entries` | Items and weights per table/tier |
 | `npc_configs` | Link NPC → drop_table_id |
-| `settings` | `primary-drop-rate`, `secondary-drop-rate` |
+| (not a table) | rates are `drop_rates.primary` / `gold` / `secondary` (0 to 100) in `server.json`, overridden in `server.local.json` |
 
 ### Backup
 ```bash
 # Manually create backup
-copy Binaries\Server\GameConfigs.db Binaries\Server\GameConfigs.db.bak
+copy game\server\db\world.db game\server\db\world.db.bak
 ```
 
 ---

@@ -6,18 +6,19 @@
 
 Each call is its own process, so state that must outlive it lives in files under .claude/scratch/: the
 identity (account + password), the pid file (what this tooling launched), the client-file backup
-(client.json byte copy) and the logout proof (for a position write). Output is JSON on stdout, ASCII
+(settings.json byte copy). Output is JSON on stdout, ASCII
 only; a failure prints `ERROR: ...` on stderr and exits 1. A password is never printed.
 
 Typical run (scratch = .claude/scratch/<role>/<task>):
 	hb_flow.py identity-new   --file <scratch>/ident.json
-	hb_flow.py launch         --port 8892 --pid-file <scratch>/pids.txt --backup-dir <scratch>/client_files
+	hb_flow.py launch         --port 8892 --exe <scratch>/client/Game_x64_win.exe --work-dir <scratch>/client
+	                          --pid-file <scratch>/pids.txt --backup-dir <scratch>/client_files
 	hb_flow.py create-account --port 8892 --identity <scratch>/ident.json
 	hb_flow.py login          --port 8892 --identity <scratch>/ident.json
 	hb_flow.py create-character --port 8892 --identity <scratch>/ident.json --preset Warrior
 	hb_flow.py enter          --port 8892 --name <character>
 	hb_flow.py step           --port 8892 --dir e
-	hb_flow.py switch         --port 8892 --proof-file <scratch>/proof.json --name <character>
+	hb_flow.py switch         --port 8892
 	hb_flow.py stop           --pid-file <scratch>/pids.txt --backup-dir <scratch>/client_files
 """
 
@@ -35,7 +36,6 @@ from hb_driver import common  # noqa: E402
 from hb_driver import flows  # noqa: E402
 from hb_driver import identity  # noqa: E402
 from hb_driver import player_db  # noqa: E402
-from hb_driver import server_logs  # noqa: E402
 from hb_driver import world  # noqa: E402
 
 # The shared transport logs connects to stderr for the MCP server; a one-off CLI run does not want it.
@@ -52,26 +52,24 @@ def _session(args):
 	return bridge.session.connect(args.port, args.host, timeout_s=args.connect_timeout)
 
 
-def _proof_around(args, action):
-	"""Run `action(sess)` with a world-log watch marked first; when --proof-file is given, wait for the
-	character's logout save and write the proof there."""
-	def run():
-		with _session(args) as sess:
-			return action(sess)
-	return player_db.logout_proof_around(run, args.proof_file, args.name, args.save_timeout, args.db_config)
-
-
 # --- one function per flow -------------------------------------------------------------------------
 
 def run_launch(args):
-	# both checked BEFORE anything launches: a bad --pid-file used to fail only after the client was up
 	common.require_scratch_path(args.backup_dir, "--backup-dir")
 	common.require_scratch_path(args.pid_file, "--pid-file")
-	guard = client_files.client_files_guard(client_files.default_client_files(), args.backup_dir)
+	work_dir = args.work_dir
+	if work_dir is not None:
+		common.require_scratch_path(work_dir, "--work-dir")
+		work_dir = os.path.realpath(work_dir)
+		common.require_scratch_path(work_dir, "--work-dir")
+		if not os.path.isdir(work_dir):
+			raise common.flow_error("--work-dir must be an existing directory: {}".format(work_dir))
+
+	process = client_process.client_process(args.port, exe=args.exe, work_dir=work_dir,
+	                                        start_screen=args.start_screen, extra_args=args.extra or [],
+	                                        pid_file=args.pid_file)
+	guard = client_files.client_files_guard(client_files.default_client_files(process.work_dir), args.backup_dir)
 	hashes = guard.save()
-	process = client_process.client_process(args.port, exe=args.exe, start_screen=args.start_screen,
-	                                        extra_args=args.extra or [], pid_file=args.pid_file)
-	client_json = os.path.join(process.work_dir, common.client_json_name)
 	process.launch(detach=True)
 	try:
 		sess = process.wait_bridge()
@@ -197,15 +195,18 @@ def run_enter(args):
 
 
 def run_switch(args):
-	return _proof_around(args, flows.switch_character)
+	with _session(args) as sess:
+		return flows.switch_character(sess)
 
 
 def run_logout(args):
-	return _proof_around(args, lambda sess: flows.log_out(sess, to=args.to))
+	with _session(args) as sess:
+		return flows.log_out(sess, to=args.to)
 
 
 def run_quit(args):
-	return _proof_around(args, flows.quit_client)
+	with _session(args) as sess:
+		return flows.quit_client(sess)
 
 
 def run_delete_character(args):
@@ -222,13 +223,12 @@ def run_position_read(args):
 		name = listed[0]
 	if not name:
 		raise common.flow_error("position-read needs --name (or --identity with one character)")
-	return player_db.read_position(player_db.db_connection(args.db_config), name)
+	return player_db.read_position(player_db.db_connection(args.player_db), name)
 
 
 def run_position_write(args):
-	proof = common.read_json_file(args.proof_file)
-	return player_db.write_position(player_db.db_connection(args.db_config), identity.load_identity(args.identity),
-	                                args.name, args.map, args.x, args.y, args.direction, logout_proof=proof,
+	return player_db.write_position(player_db.db_connection(args.player_db), identity.load_identity(args.identity),
+	                                args.name, args.map, args.x, args.y,
 	                                snapshot_label=args.snapshot_label, snapshot_set=args.snapshot_set)
 
 
@@ -295,19 +295,15 @@ def build_parser():
 			sub.add_argument("--connect-timeout", type=float, default=10.0)
 		return sub
 
-	def add_proof(sub):
-		sub.add_argument("--proof-file", type=repo_path, help="write the logout-save proof here (under .claude/scratch/); needs --name")
-		sub.add_argument("--name", help="the character that is logging out (for --proof-file)")
-		sub.add_argument("--save-timeout", type=float, default=server_logs.logout_save_wait_s)
-		sub.add_argument("--db-config", default=None, help="json with the database block (default worldserver.json)")
-		return sub
-
 	sub = add("launch", run_launch, "launch a debug client (existing exe path), wait for its bridge, mute it")
 	sub.add_argument("--pid-file", required=True, type=repo_path,
 	                 help="append 'pid port' here (under .claude/scratch/; relative = from the repo root)")
 	sub.add_argument("--backup-dir", required=True, type=repo_path,
-	                 help="byte copies of client.json etc. (under .claude/scratch/; relative = from the repo root)")
+	                 help="byte copies of settings.json etc. (under .claude/scratch/; relative = from the repo root)")
 	sub.add_argument("--exe", help="client exe (default: the deployed game/client exe)")
+	sub.add_argument("--work-dir", type=repo_path,
+	                 help="existing scratch client directory for assets and settings (relative = from the repo root; "
+	                      "default: game/client)")
 	sub.add_argument("--start-screen", default=client_process.default_start_screen)
 	sub.add_argument("--mute", choices=("none",), default="none", help="launch muting is not ported: use hb_set_audio")
 	sub.add_argument("--extra", nargs=argparse.REMAINDER, help="extra client arguments (last)")
@@ -381,7 +377,7 @@ def build_parser():
 	for name, handler, text in (("switch", run_switch, "in-world -> character select"),
 	                            ("logout", run_logout, "-> main menu (--to login: on to the login screen)"),
 	                            ("quit", run_quit, "main menu > Exit")):
-		sub = add_proof(add(name, handler, text))
+		sub = add(name, handler, text)
 		if name == "logout":
 			sub.add_argument("--to", choices=flows.log_out_targets, default="main_menu",
 			                 help="where to end: main_menu (default) or login")
@@ -389,21 +385,19 @@ def build_parser():
 	sub.add_argument("--identity", required=True, type=repo_path)
 	sub.add_argument("--name", required=True)
 
-	sub = add("position-read", run_position_read, "hb_player character_position", bridge_port=False)
+	sub = add("position-read", run_position_read, "player.db character position (map_name, map_x, map_y)", bridge_port=False)
 	sub.add_argument("--name", help="the character; with --identity it defaults to that identity's only character")
 	sub.add_argument("--identity", type=repo_path, help="read the character named in this identity file")
-	sub.add_argument("--db-config", default=None)
-	sub = add("position-write", run_position_write, "guarded character_position write (test.md)", bridge_port=False)
+	sub.add_argument("--player-db", default=None, help="player.db path")
+	sub = add("position-write", run_position_write, "guarded characters position write (test.md; the server must be stopped)", bridge_port=False)
 	sub.add_argument("--identity", required=True, type=repo_path)
-	sub.add_argument("--proof-file", required=True, type=repo_path)
 	for flag in ("--name", "--map"):
 		sub.add_argument(flag, required=True)
 	sub.add_argument("--x", type=int, required=True)
 	sub.add_argument("--y", type=int, required=True)
-	sub.add_argument("--direction", type=int)
-	sub.add_argument("--snapshot-label", help="take a db_snapshot.py set of hb_player with this label first")
+	sub.add_argument("--snapshot-label", help="take a db_snapshot.py set of player.db with this label first")
 	sub.add_argument("--snapshot-set", help="or name an existing set")
-	sub.add_argument("--db-config", default=None)
+	sub.add_argument("--player-db", default=None, help="player.db path")
 
 	add("player-tile", run_player_tile, "the player's tile and the view calibration")
 	sub = add("step", run_step, "one tile: n ne e se s sw w nw")

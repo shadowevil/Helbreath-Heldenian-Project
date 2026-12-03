@@ -6,7 +6,6 @@
 
 void CmdHelp::execute(CGame* game, const char* args)
 {
-	// help <command> — show detailed help for a specific command
 	if (args != nullptr && args[0] != '\0')
 	{
 		for (const auto& cmd : m_commands)
@@ -15,7 +14,6 @@ void CmdHelp::execute(CGame* game, const char* args)
 			{
 				hb::console::info("{} - {}", cmd->get_name(), cmd->GetDescription());
 
-				// Print help text line by line (split on \n)
 				const char* help = cmd->GetHelp();
 				const char* p = help;
 				while (*p != '\0')
@@ -37,10 +35,8 @@ void CmdHelp::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// help — list all commands
 	hb::console::info("Available commands:");
 
-	// Find the longest command name for alignment
 	size_t max_name_len = 0;
 	for (const auto& cmd : m_commands)
 	{

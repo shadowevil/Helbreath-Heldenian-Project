@@ -1,0 +1,63 @@
+{
+  "id": "HH-0415",
+  "summary": "Crusade meteor strikes never land: strike points are never loaded",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:01:31Z",
+  "updated": "2026-12-01T02:42:19Z",
+  "links": {
+    "commits": [
+      "2656cba0"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0398"
+    ]
+  },
+  "body": "From HH-0398's sweep (by reading, 2026-11-30): m_total_strike_points (map.cpp:148) is only ever set to 0, so every crusade meteor strike stops at war_manager.cpp:612. What 2.20 loads the strike points from, and whether the data exists in the seed, is not known.\n\n**Done when:** strike points are loaded as in 2.20 (or the absence is shown to be as intended), built on both platforms, reviewed, a strike seen live.\n\n**Confirmed by reading, 2026-11-30 (HH-0398 review):** map.cpp:148 is the only write; map_loaders.cpp:525-563 fills the points without counting; 2.20 Game.cpp:26821 counts each. The count alone is not enough: the seed is 0-based (0001_seed_world_content.sql:4271-4278, indices 0-3 on aresden and elvine) while the loops run 1..total (war_manager.cpp:620, 752, 782), so point 0 (the city hall) would never be hit and empty slot 4 scanned; and link_strike_point_map_index (war_manager.cpp:843-858) is gated on the count, so the count must be set before it runs or :671 indexes m_map_list[-1].\n\nCoded, checkpoint 8e4b7239. The original files are 1-based (2.20 and 3.82, rows 1-4); our seed is 0-based (0-3), so the loops now run [0, total). load_map_strike_points counts the points (in CGame::init, before link_strike_point_map_index). Faults hidden while strikes never ran, fixed: init_hp was uninitialised; restore_strike_points was reversed (2.20 sets hp = init_hp), so a second crusade would start with destroyed points; m_map_list[-1] when a related map is not loaded; Protect 2 could give -1 damage (a heal); GMs took strike damage (2.20 and 3.82 spare admins).\n\nProposed, not changed (seed): the order is cityhall, gshop, bsmith, wrhus, and the originals use cityhall, wrhus, bsmith, gshop; the coordinates match neither 2.20 nor 3.82. The client prints the four HP values unlabelled in slot order. No server was run: behaviour is unverified at run time.\n\n**Committed, 2026-11-30 (pm):** 2656cba0. Opus review PASS by reading; a strike has not been seen live. GM rule: the originals spare admin level > 0 always; ours spares GM mode (the /gm toggle), like our other damage immunity (combat_manager.cpp:444, 905, 2525). pm: kept; the comment at war_manager.cpp:816 must say GM mode. Unverified: the map load running before the link on every path, on_damaged listeners during remove_crusade_structures, and 'our coordinates match neither original' (no original map file to hand): the seed is not changed on that claim. Open, as in the originals: a dead player adds a casualty on each of the two pulses.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:17Z",
+          "done": "2026-12-01T02:42:18Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:18Z",
+          "done": "2026-12-01T02:42:18Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:19Z",
+          "done": "2026-12-01T02:42:19Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

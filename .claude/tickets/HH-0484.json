@@ -1,0 +1,36 @@
+{
+  "id": "HH-0484",
+  "summary": "Recipe cache, and manufacture by id",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:24:05Z",
+  "updated": "2026-12-01T21:12:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ],
+    "blocked_by": [
+      "HH-0479"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): base data E3, caps 13. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\nWire change: lands in the one bump to protocol 7 (d-100).\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**User, 2026-12-01:** \"recipes.txt should be sent by the server as cache\". Confirms this ticket: bitemcfg.txt, its reader and gen_client_recipes.py go when the cache is in. The 97 recipes equal the official 3.0 client's (measured 2026-12-01).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T20:56:59Z",
+      "body": "From HH-0527 (seed measured, code by reading, 2026-11-30): 20 recipes cannot produce their item. `build_item_handler` (item_manager.cpp, about 4293) makes the item by the recipe's name, and the seed's item names differ: the five ingots, SexonAxe and +1/+2, BastadSword+1/+2, and ten (M)/(W) helms and leggings. It returns with no answer; nothing is charged. The client dialog stays in manufacture_in_progress, which has no button; only closing the dialog frees the slots (on_disable).\n\nHH-0527 changes that line: the item is made by the recipe's `m_item_id`, and a failure answers BuildItemFail. The loader (world_loaders.cpp, about 857) never keeps a recipe with a missing id: an id of 0 or less, or with no item config, falls back to the name and the recipe is skipped when that fails too; init_item_attr also refuses an id with no config.\n\nLeft for this ticket, both with no answer in the same handler: a recipe whose skill limit is above the player's skill, and a name that matches no recipe."
+    }
+  ]
+}

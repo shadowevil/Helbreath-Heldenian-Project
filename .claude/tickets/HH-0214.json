@@ -1,0 +1,48 @@
+{
+  "id": "HH-0214",
+  "summary": "Ice slow on NPCs applies once; 3.82 applies it twice at level 2+",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:53:26Z",
+  "updated": "2026-11-27T20:26:11Z",
+  "links": {
+    "commits": [
+      "6b2f7414"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0212"
+    ]
+  },
+  "body": "Found by the HH-0212 review, 2026-11-27: the 3.82 server applies the ice slow (x1.5 to the NPC action time) a second time when the ice effect level is >= 2; ours applies it once (sources/server/entity_manager.cpp ~1128-1129 as of 2026-11-27). Source: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp NpcProcess.\n\n**Done when:** compared with 3.82 by source and matched, reviewed, a frozen NPC measured live.\n\nSource: HH-0212 review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** 6b2f7414. Review passed; the reviewer's should-fix (Frost/Nizie end with break, no swing) applied. Live check pending the joint deploy.\n\n**Done, 2026-11-27 (pm), live partly verified:** /spawn Frost (config 32): 'You have been frozen!' with the ice effect, step time 317 -> 383 ms while frozen, a single Frost at range 2-3 never dealt melee damage in ~20 s. Ice Golem (19) swings (10-40 per hit); no freeze seen in ~13 hits (resist rolls, unconfirmed). Beholder (20): a freeze was released after death, so it applied, but melee vs spell could not be told apart. Code matches 3.82 by review. Evidence: .claude/scratch/tester/deploy_1127/.\n\n### 2.20 audit (d-055, refined rule)\n\n- **Case a, keep 3.82; no change.** 2.20 (hg220 Game.cpp:12163-12195): Frost (63) and Beholder (53) share one branch. It freezes at level 1 for 5 s, with resist ratio m_iMagicHitRatio and the NPC's direction, then a type-20 swing. 3.82 (game382.cpp:11625-11700) changed it:\n  - Frost and Nizie (79) cast Ice-Strike 57 one time in 3 and freeze at level 1 for 5 s with ratio /8. They do not swing.\n  - Beholder, Ice-Golem (65) and Ice Elemental (99) freeze at level 2 for 5 s with ratio /8, then swing.\n\n  Ours matches 3.82. The exception is Ice Elemental 99, which is a 3.82-only NPC and was not ported.\n- **NPC slow at ice level 2 (case a).** 2.20 NpcProcess (hg220 10459-10460) slows by x1.5 at any ice level. 3.82 (game382 9422-9426) compounds a second x1.5 at level 2. Ours matches 3.82.\n- **Dropped by 3.82, recorded for the user:** in 2.20, Ice-Golem (magic level 11) froze in melee by casting spell 75 on itself (hg220 11927-11931). 3.82 has no spell-75 path and puts Ice-Golem in the ranged freeze branch instead. Ours follows 3.82.\n- **Note:** Nizie (79) is not in hg220 Game.cpp. Its branch predates HH-0214, and it follows Frost here.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T17:54:15Z",
+      "body": "3.82 (Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp, CGame::NpcProcess, lines 9422-9426): after the behaviour action time is set (all behaviours, not only attack), `if (m_cMagicEffectStatus[ICE] >= 1) { dwActionTime += dwActionTime/2; if (m_cMagicEffectStatus[ICE] >= 2) dwActionTime += dwActionTime/2; }`.\nWhere the level is stored: NPC m_cMagicEffectStatus[DEF_MAGICTYPE_ICE]. Level 2 is set only by the NPC melee-ice attack group `case 53 Beholder / 65 IceGolem / 99 Ice Elemental` (Game.cpp ~11660-11695, NpcBehavior_Attack); Frost 63 / Nizie 79 and every player or magic path set 1.\nChange: sources/server/entity_manager.cpp process_entities now matches (>=1 once, >=2 twice, all behaviours).\nFINDING: our server never writes level 2 (case 53 sets 1; no case 65/99 exist in entity_manager.cpp), so the change is inert until the Beholder/IceGolem/IceElemental attack sets level 2 as in 3.82. That is a separate behaviour gap; file a ticket if wanted. Live check not run (no server control; level 2 unreachable)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:55:44Z",
+      "body": "Gap closed (checkpoint da4c251a). 3.82 Game.cpp ~11668-11705: case 53 Beholder / 65 IceGolem / 99 Ice Elemental set m_cMagicEffectStatus[ICE] = 2 (player and NPC targets), notify ON sends 1, release delay 5 s; Frost 63 / Nizie 79 set 1 (~11620-11660).\nOurs: sources/server/entity_manager.cpp npc melee ice block (case 53, now also case 65) sets melee_ice_level: 2 for 53/65, 1 for 63/79 (they fall through into this block, so they must stay at 1). Ice Elemental (99) is not added: no npc_configs row and no owner_type constant in our world data; only Beholder (id 20) and Ice Golem (id 19, type 65) exist.\nExpiry: delay_event_manager.cpp:113+ MagicRelease resets status to 0 and clears the frozen flag for any level (player: sends MagicEffectOff with the stored level; client HandleMagicEffectOff for Ice ignores the value, network_messages_skills.cpp:331). No stuck freeze. Note: Warm potion cure (item_manager.cpp:1907) tests == 1 only, same as 3.82 line 30686, so a level-2 freeze cannot be cured early (matches original).\nLive check: not run (no server control, no build by editor)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:56:28Z",
+      "body": "Resist-check args matched to 3.82 (same checkpoint da4c251a): all four NPC melee ice call sites in entity_manager.cpp (Frost/Nizie and Beholder/IceGolem, player and NPC target) now pass direction -1 and m_magic_hit_ratio / 8, as 3.82 Game.cpp NpcBehavior_Attack ~11630-11695 does (bCheckResistingIceSuccess(-1, target, type, m_iMagicHitRatio/8)).\nFINDING (scale): our CombatManager::check_resisting_ice_success (combat_manager.cpp:1474) IGNORES both attacker_dir and hit_ratio, so the /8 and -1 change nothing at runtime. 3.82 bCheckResistingIceSuccess (Game.cpp:33030) rolls dice(1, 100 + iHitRatio) against the resist and floors the resist at 10; ours rolls dice(1,100), floors at 1, and for NPCs uses resist_magic - resist_magic/3 (3.82: resist_magic/2); 3.82 also returns true for admin players. All spell ice paths share this function. Porting the function to 3.82 is a separate ticket (affects every ice cast); not done here.\nIce Elemental (99) has no NPC row in our world data (npc_configs has Beholder id 20 and Ice Golem id 19 type 65 only), so it was not added."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:58:30Z",
+      "body": "Frost/Nizie no longer fall through (checkpoint da4c251a). 3.82 Game.cpp NpcBehavior_Attack: case 63/79 at 11625, inner target switch closes ~11659 and `break;` at 11660; no swing, no second resist roll. Ours entity_manager.cpp: 63/79 now end with break after their level-1 freeze; the 53/65 block sets level 2 directly (melee_ice_level removed) and keeps its npc_swing(20). Frost/Nizie lose the melee swing they had here (as in 3.82). Not built or run."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0341",
+  "summary": "d-089 W8: Server name fields to std::string (m_char_name, m_name, m_map_name, account_name, item_name)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:37:47Z",
+  "updated": "2026-11-30T01:37:47Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0332"
+    ]
+  },
+  "body": "W8 of HH-0332 (d-089). Largest cascade: about 66 writer functions in 15 files (m_char_name alone 48). By class, Mode 1 cycles, not scripted.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n"
+}

@@ -22,6 +22,8 @@ namespace Type
 	};
 }
 
+// Server-side damage values for "no number" (immune, failed cast). They never reach the wire: EntityUpdates carries
+// them as damage_flag (game/action/action_result.h, HH-0207).
 namespace Sentinel
 {
 	enum : int32_t

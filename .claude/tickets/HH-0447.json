@@ -1,0 +1,70 @@
+{
+  "id": "HH-0447",
+  "summary": "Majestic stat change heals fully and runs while dead",
+  "status": "user_review",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:23:44Z",
+  "updated": "2026-12-01T13:08:11Z",
+  "links": {
+    "commits": [
+      "4227088e"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A11. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Review, 2026-12-01:** PASS (8f77d916). The reviewer found no reason for the 10 s damage lock of plan A11 besides the heal, which is gone. The user approved A11 with the lock (d-100), so its omission waits for the user before this ticket closes. Applied after HH-0505 C1 is committed.\n\n**Committed, 2026-11-30 (pm):** 4227088e. Review PASS, applied unchanged (guard 98817e2d). Windows Debug server and client exit 0 (local toolset v145), Linux server and client exit 0 (files equal). The three patches were tested alone (HH-0459 on HH-0452), not in combination. 79 checks, 0 failed, 17 of 17 mutants caught. Open: the user's word on leaving out the 10 s damage lock of plan A11. Live check pending.\n\n**What the open question means, in plain words:** you can spend a majestic point to take attribute points back. Before this ticket that refilled HP, MP and SP, even while dead. Plan A11 wanted three things: no refill, refused while dead, and refused for 10 s after being hit. The first two are built (4227088e). The third, the wait after a hit, is not: it was there to stop healing in a fight, and nothing heals any more. Question for the user: is a player who was just hit still to be refused? Recommended: no.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare with the originals and implement",
+          "status": "done",
+          "started": "2026-12-01T10:22:49Z",
+          "done": "2026-12-01T10:30:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-01T10:30:33Z",
+          "done": "2026-12-01T10:32:00Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T12:07:28Z",
+          "done": "2026-12-01T12:13:51Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T12:13:51Z",
+          "done": "2026-12-01T12:13:51Z"
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

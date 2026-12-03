@@ -1,13 +1,5 @@
-// npc.cpp: implementation of the CNpc class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #include "common_types.h"
 #include "npc.h"
-
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
 
 CNpc::CNpc(const char * name5)
 {
@@ -57,7 +49,6 @@ CNpc::CNpc(const char * name5)
 
 	std::memset(m_npc_name, 0, sizeof(m_npc_name));
 
-	// OPTIMIZATION FIX #3: initialize previous position for delta detection
 	m_prev_x = -1;
 	m_prev_y = -1;
 
@@ -67,33 +58,3 @@ CNpc::~CNpc()
 {
 
 }
-
-
-/*// .text:004BAFD0
-// xfers to: m_vNpcItem.at, bGetItemNameWhenDeleteNpc, sub_4BC360
-void CNpc::m_vNpcItem.size()
-{
- int ret;
- class CNpcItem * temp_npc_item;
-	
-	if (temp_npc_item->m_name == 0) {
-		ret = 0;
-	}
-	else {
-		ret = temp_npc_item->8 - (temp_npc_item->m_name >> 5);
-	}
-	return ret;
-
-}
-
-// .text:.text:004BB010
-// xfers to: bGetItemNameWhenDeleteNpc
-// xfers from: sub_4BB3D0, sub_4BB340, m_vNpcItem.size
-void CNpc::m_vNpcItem.at(int result)
-{ 
-	if (result < m_vNpcItem.size()) {
-		sub_4BB3D0();
-	}
-	sub_4BB340() += (result << 5);
-
-}*/

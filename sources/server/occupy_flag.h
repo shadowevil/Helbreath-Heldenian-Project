@@ -1,7 +1,3 @@
-// occupy_flag.h: interface for the COccupyFlag class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "common_types.h"

@@ -1,0 +1,21 @@
+{
+  "id": "HH-0626",
+  "summary": "Deploy: Release config plans stale loose contents and sprite files the Debug deploy no longer ships",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-02T17:38:10Z",
+  "updated": "2026-12-02T17:38:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "A dry run of `python sources/build_tools/deploy.py --target client --config Release` (2026-12-02) plans 34 new files the Debug deploy does not: contents/contents0..912.txt, contents/gamemsglist.txt and sprites/interface/game_dialogs/006.png, although the client now reads text and pictures from the archives (HH-0601, HH-0609) and game/client/contents does not exist. The Debug dry run plans none of them. Not deployed; the Release exe was run from bin/client/Release with cwd game/client instead.\n\n**Done when:** a Release deploy plans the same file set as Debug apart from the exe/pdb (or the difference is explained), verified by dry runs of both configs.\n\nSource: PM dry run, 2026-12-02.\n"
+}

@@ -629,22 +629,16 @@ class MapInfo:
 # ---------------------------------------------------------------- icons
 
 ICON_DIR = DATA / "icons"
-# building behind a door, by destination map name (checked against the SDL building art over each door);
-# the name prefix decides, the database display name only for a destination no prefix matches
+# Building behind a door, by destination map ID (checked against the SDL building art over each door).
 BUILDING_PREFIXES = [("bsmith", "blacksmith"), ("gshop", "shop"), ("wrhus", "warehouse"), ("arewrhus", "warehouse"),
                      ("elvwrhus", "warehouse"), ("cityhall", "city_hall"), ("cath", "cathedral"), ("gldhall", "guild_hall"),
                      ("cmdhall", "command_hall"), ("arebrk", "barrack"), ("elvbrk", "barrack"), ("wzdtwr", "wizard_tower"),
                      ("arejail", "jail"), ("elvjail", "jail")]
-BUILDING_WORDS = [("blacksmith", "blacksmith"), ("shop", "shop"), ("warehouse", "warehouse"), ("cityhall", "city_hall"),
-                  ("city hall", "city_hall"), ("cathedral", "cathedral"), ("church", "cathedral"), ("guildhall", "guild_hall"),
-                  ("guild hall", "guild_hall"), ("command hall", "command_hall"), ("barrack", "barrack"),
-                  ("magic tower", "wizard_tower"), ("wizard tower", "wizard_tower"), ("jail", "jail")]
 # the old cut-out drawn for each building with --icons (there are only six)
 OLD_BUILDING_ICON = {"blacksmith": "bld_blacksmith", "shop": "bld_shop", "warehouse": "bld_warehouse",
                      "city_hall": "bld_city_hall", "cathedral": "bld_city_hall", "guild_hall": "bld_guild_hall",
                      "command_hall": "bld_guild_hall", "barrack": "bld_guild_hall", "wizard_tower": "bld_wizard_tower",
                      "jail": "bld_warehouse"}
-DUNGEON_WORDS = ("dungeon", "mine", "tower of hell")
 DUNGEON_NAME = re.compile(r"(d1[nx]?$|^dglv|^toh\d|dungeon)")
 SWORD_MERGE_PX = 25      # spawn areas closer than this on the frame share one sword
 SWORD_MAX = 6
@@ -686,18 +680,12 @@ def teleport_clusters(m):
 	return out
 
 
-def classify_destination(dest, info):
-	"""(kind, detail) for a teleport destination map name: ('dungeon', 'dungeon'), ('building', <building>)
-	or ('outdoor', None). The name prefix decides the building; the database display name is the fallback."""
-	row = info.maps.get(dest, {}) if info else {}
-	label = str(row.get("display_name", "")).lower()
-	if any(w in label for w in DUNGEON_WORDS) or DUNGEON_NAME.search(dest):
+def classify_destination(dest):
+	"""Classify a teleport destination by its canonical map ID."""
+	if DUNGEON_NAME.search(dest):
 		return "dungeon", "dungeon"
-	for p, building in BUILDING_PREFIXES:
-		if dest.startswith(p):
-			return "building", building
-	for w, building in BUILDING_WORDS:
-		if w in label:
+	for prefix, building in BUILDING_PREFIXES:
+		if dest.startswith(prefix):
 			return "building", building
 	return "outdoor", None
 
@@ -728,7 +716,7 @@ def place_icons(m, rect, info):
 		dest = max(sorted(set(dests)), key=dests.count) if dests else None
 		near_edge = min(tx - wx0, wx1 - tx, ty - wy0, wy1 - ty) < edge_band
 		if dest:
-			kind, ic = classify_destination(dest, info)
+			kind, ic = classify_destination(dest)
 			faction = str(info.maps.get(dest, {}).get("location_name", dest)).lower() if info else dest
 		else:
 			# no database: an exit on the edge of the land is an arrow; a pad in open ground is a portal; a

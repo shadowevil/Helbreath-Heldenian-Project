@@ -1,0 +1,24 @@
+{
+  "id": "HH-0197",
+  "summary": "Hook S1 follow-ups: two false positives; split hooks RULES.md",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    8,
+    2
+  ],
+  "author": "pm",
+  "created": "2026-11-27T14:42:15Z",
+  "updated": "2026-11-27T16:17:39Z",
+  "links": {
+    "commits": [
+      "96b18b1e",
+      "d84a74c2"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Hook S1 (d-051, installed log-only 2026-11-27, commit 3cc5c88c) has two known false positives from its second review, plus a doc-size follow-up:\n\n- N1: a tickets.py/author.py argument that is only a server path (`tickets.py comment HH-1 game/server/Server.exe`) is MEDIUM script_arg (.claude/hooks/rules/execute/s1_one_server_coordinator.py:405-408). Fix: add tickets.py and author.py to EXEMPT_SCRIPTS (:34).\n- N2: a python -c whose spawn runs another program that merely names the server (git grep, tasklist, taskkill /IM Server.exe) is MEDIUM inline_spawn (:647-648). Fix: require the server name in the spawn's first argument. 0 replay hits so far.\n- .claude/hooks/RULES.md is 32.8 KB, over the 10 KB limit (d-026): split into a lean index plus per-rule sidecars.\n\n**Done when:** N1 and N2 have must-not-fire self-test cases and pass, the RULES.md split is done with every reference repaired, and the change has passed a separate read-only review before install (global hook rule).\n\nSource: S1 review rounds, 2026-11-27.\n\n**User, 2026-11-27:** \"Just keep logging for now - mostly it is an instruction for you to give to the agents\". S1 stays log-only; do the follow-ups (log-only).\n\n**2026-11-27, hooks agent: N1, N2 and the RULES.md split are staged, not installed.** Staged copy: `.claude/scratch/hooks/hh-0197/hooks/` (live hooks and settings.json untouched; S1 stays log-only).\n- N1: `TICKET_CLI_RE` in `s1_one_server_coordinator.py` exempts `tickets.py` and `tickets/author.py` by path (a scratch `author.py` still fires).\n- N2: `inline_spawns_server()` requires the server name in the spawn's first argument and skips a spawn whose first literal program only inspects or copies (git, grep, tasklist, taskkill ...). Variable first arguments and Start-Process-in-a-string keep the old rule.\n- Self-tests: server_guard 305/305 (285 + 20 new: 6 N1, 14 N2); archive 304/304, backend 60/60, doc_size 300/300, filter 56/56 (the first two and doc_size run S1's cases too); py_compile clean. The 8 new must-not-fire cases hit on the old module and are silent on the new one.\n- Replay (replay_s1.py): 144 fired calls / 126 distinct commands before, and the same distinct fired list after on the same transcripts, so no true launch lost and 0 hits for N1 or N2. (Transcripts grew mid-run; live and staged were compared on the same snapshot: identical.)\n- RULES.md (32.8 KB) is now a 2.1 KB index plus `hooks/hook-rules/` (layout, d1, n1, a1, b1, f1, s1; S1 is 12 KB and kept whole as one continuous rule). Section text is byte-identical except the S1 Medium and Exempt bullets, a Measured bullet and one Layout line. Entry-point docstrings now name their sidecar.\n- Open: `.claude/docs/decisions/graphics-protocol.md` line 8 cites `.claude/hooks/RULES.md` (still resolves to the index; could name `hook-rules/b1-backend-isolation.md`). Awaiting the separate read-only review, then install.\n\n**2026-11-27, hooks agent: review fixes staged.** inline_spawns_server now treats a computed first argument (+, name, f-string, conditional) as unjudgeable and fires on the old rule; the benign-head skip needs an all-literal first argument; `find` dropped from NON_LAUNCH_PROGS. 6 new must-fire cases. Self-tests: server_guard 311/311, archive 310/310, backend 60/60, doc_size 306/306, filter 56/56. Replay: distinct fired list identical to the live module on the same snapshot (127 distinct, 0 lost). Still staged only.\n\n**Done, 2026-11-27 (pm):** N1, N2 and the RULES.md index split installed after two review rounds (second PASS). Live self-tests: server_guard 311/311, archive_guard 310/310, backend_guard 60/60, doc_size_guard 306/306, filter_guard 56/56; replay fired list unchanged (127 distinct). S1 stays log-only (user, 2026-11-27). Backup of the replaced files: .claude/scratch/pm/hook_backup_hh0197/.\n\n**Correction, 2026-11-27 (pm):** the install commit is d84a74c2; the 96b18b1e link added at close is wrong (it is the HH-0199 commit).\n"
+}

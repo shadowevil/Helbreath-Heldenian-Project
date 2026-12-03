@@ -1,0 +1,69 @@
+{
+  "id": "HH-0439",
+  "summary": "Trades send each player the other's account name and plaintext password",
+  "status": "verified",
+  "severity": "critical",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T13:28:02Z",
+  "updated": "2026-12-01T02:42:40Z",
+  "links": {
+    "commits": [
+      "1f74f183",
+      "655f8989",
+      "1f8fc784",
+      "5525a614"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0432"
+    ],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "From the HH-0435 audit; checked again by pm in code on 2026-11-30, not captured live. Notify::GiveItemFinEraseItem (notify_sender.cpp) copies sizeof(pkt.name) = 42 bytes from the pointer it is given. The exchange passes the other trader's m_char_name[11] (item_manager.cpp, two sites); in client.h:64-66 it is followed by m_account_name[11] and m_account_password[11], so both go out, once per non-stackable item, each way. EnergySphereGoalIn leaks account names the same way, GiveItemFin*/CannotGiveItem leak 21 bytes of server stack, EventFishMode copies an NPC-length name from an item name (S2, S3, S5 in .claude/design/plans/hh-0432-base-data/security.md).\n\n**Done when:** send_notify_msg takes a string_view and every text copy is bounded and zero-filled, the server no longer keeps the plaintext password in CClient (or the reason it must is written), built on both platforms, an Opus review passed, and a captured trade packet shows no bytes after the name.\n\n**Committed, 2026-11-30 (pm):** 1f74f183, layer 1. Review PASS. Windows Debug (LNK4098), Windows Release and Linux Debug exit 0 on a snapshot of 42f7f052 plus the files; clean build, the trade packet capture and layer 2 (password out of CClient, string_view) pending.\n\n**Committed, 2026-11-30 (pm):** 655f8989. Second part, the width copies in seven files. Review PASS; Windows Debug and Release and Linux Debug exit 0 on a snapshot of bde5340b plus the files. Left: the held-file layer (reviewed, builds pending), war_manager, player_session, party_manager, and layer 2 (password out of CClient).\n\n**Committed, 2026-11-30 (pm):** 1f8fc784. Layer 2 and the held-file layers. All reviews PASS. Windows Debug (LNK4098) and Release exit 0, joint Linux server exit 0 with 0 warnings (ten files equal to the snapshot); clean build and live checks pending.\n\n**Committed, 2026-11-30 (pm):** 5525a614. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client and server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:42:39Z",
+          "done": "2026-12-01T02:42:39Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:42:39Z",
+          "done": "2026-12-01T02:42:40Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:42:40Z",
+          "done": "2026-12-01T02:42:40Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

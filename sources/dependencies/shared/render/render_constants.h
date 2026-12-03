@@ -5,8 +5,6 @@
 // be independent of client-specific definitions.
 //
 // Resolution-dependent values are now provided by hb::shared::render::ResolutionConfig singleton.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

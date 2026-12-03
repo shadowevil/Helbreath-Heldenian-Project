@@ -27,23 +27,25 @@
   <Import Project="$(MSBuildThisFileDirectory)..\build_tools\layout.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
     <WholeProgramOptimization>false</WholeProgramOptimization>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
     <WholeProgramOptimization>true</WholeProgramOptimization>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseWithDebugInfo|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
     <WholeProgramOptimization>true</WholeProgramOptimization>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <!-- hba-lib (external, prebuilt; HH-0616): include dir, lib dir by configuration, hba.lib zstd.lib bcrypt.lib. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\dependencies\external\hba\hba.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
@@ -94,7 +96,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <Optimization>Disabled</Optimization>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_VC80_UPGRADE=0x0600;SFML_STATIC;SFML_ENGINE;TESTER_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_VC80_UPGRADE=0x0600;SFML_STATIC;SFML_ENGINE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)</ProgramDataBaseFileName>
@@ -130,7 +132,7 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_VC80_UPGRADE=0x0600;SFML_STATIC;SFML_ENGINE;TESTER_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_VC80_UPGRADE=0x0600;SFML_STATIC;SFML_ENGINE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)</ProgramDataBaseFileName>
@@ -168,7 +170,7 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_VC80_UPGRADE=0x0600;SFML_STATIC;SFML_ENGINE;TESTER_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_VC80_UPGRADE=0x0600;SFML_STATIC;SFML_ENGINE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)</ProgramDataBaseFileName>
@@ -234,6 +236,7 @@
     <ClInclude Include="action_id_client.h" />
     <ClInclude Include="agent_bridge.h" />
     <ClInclude Include="agent_bridge_config.h" />
+    <ClInclude Include="server_address_flags.h" />
     <ClInclude Include="agent_journal.h" />
     <ClInclude Include="client_log_observer.h" />
     <ClInclude Include="benchmark.h" />
@@ -267,7 +270,10 @@
     <ClInclude Include="dialog_box_map.h" />
     <ClInclude Include="dialog_box_npc_action_query.h" />
     <ClInclude Include="dialog_box_sys_menu.h" />
+    <ClInclude Include="dialog_box_debug_menu.h" />
+    <ClInclude Include="menu_tab_kit.h" />
     <ClInclude Include="dialog_box_text.h" />
+    <ClInclude Include="dialog_text_content.h" />
     <ClInclude Include="dialog_box_magic_shop.h" />
     <ClInclude Include="dialog_box_npc_talk.h" />
     <ClInclude Include="dialog_box_chat_history.h" />
@@ -281,6 +287,9 @@
     <ClInclude Include="dialog_box_exchange.h" />
     <ClInclude Include="dialog_box_party.h" />
     <ClInclude Include="dialog_box_quest.h" />
+    <ClInclude Include="crusade_dialog.h" />
+    <ClInclude Include="item_slot_ref.h" />
+    <ClInclude Include="crusade_map.h" />
     <ClInclude Include="dialog_box_commander.h" />
     <ClInclude Include="dialog_box_constructor.h" />
     <ClInclude Include="dialog_box_soldier.h" />
@@ -291,24 +300,28 @@
     <ClInclude Include="dialog_box_command_hall_menu.h" />
     <ClInclude Include="dialog_box_sell_or_repair.h" />
     <ClInclude Include="dialog_box_manufacture.h" />
-    <ClInclude Include="animation_state.h" />
+    <ClInclude Include="effect_body_height.h" />
     <ClInclude Include="effect_manager.h" />
+    <ClInclude Include="effect_sprites.h" />
     <ClInclude Include="entity_motion.h" />
+    <ClInclude Include="net_link.h" />
     <ClInclude Include="network_message_manager.h" />
     <ClInclude Include="game.h" />
     <ClInclude Include="game_constants.h" />
     <ClInclude Include="game_timer.h" />
+    <ClInclude Include="server_clock.h" />
     <ClInclude Include="..\dependencies\shared\render\application.h" />
     <ClInclude Include="global_def.h" />
     <ClInclude Include="lan_eng.h" />
     <ClInclude Include="magic.h" />
     <ClInclude Include="map_data.h" />
+    <ClInclude Include="map_names.h" />
     <ClInclude Include="misc.h" />
-    <ClInclude Include="chat_msg.h" />
     <ClInclude Include="chat_manager.h" />
     <ClInclude Include="item_name_formatter.h" />
     <ClInclude Include="item_tooltip.h" />
     <ClInclude Include="world_overlay_queue.h" />
+    <ClInclude Include="ui_edges.h" />
     <ClInclude Include="item_sprite_metadata.h" />
     <ClInclude Include="cursor_art.h" />
     <ClInclude Include="creature_icons.h" />
@@ -316,11 +329,17 @@
     <ClInclude Include="parchment_kit.h" />
     <ClInclude Include="panel_kit.h" />
     <ClInclude Include="copyright_notice.h" />
+    <ClInclude Include="front_end_backdrop.h" />
     <ClInclude Include="button_frames.h" />
     <ClInclude Include="bake_debounce.h" />
     <ClInclude Include="small_caps_label.h" />
     <ClInclude Include="hud_kit.h" />
-    <ClInclude Include="client_messages.h" />
+    <ClInclude Include="kit_art.h" />
+    <ClInclude Include="kit_atlas.h" />
+    <ClInclude Include="color_palette.h" />
+    <ClInclude Include="item_durability.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="skill.h" />
     <ClInclude Include="sprite_id.h" />
@@ -328,6 +347,8 @@
     <ClInclude Include="tile_spr.h" />
     <ClInclude Include="config_manager.h" />
     <ClInclude Include="local_cache_manager.h" />
+    <ClInclude Include="asset_library.h" />
+    <ClInclude Include="localization.h" />
     <ClInclude Include="audio_manager.h" />
     <ClInclude Include="chat_command_manager.h" />
     <ClInclude Include="combat_system.h" />
@@ -351,10 +372,17 @@
     <ClInclude Include="cursor_target.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="player_controller.h" />
+    <ClInclude Include="action\intent_resolver.h" />
+    <ClInclude Include="action\action_controller.h" />
+    <ClInclude Include="action\action_handlers.h" />
+    <ClInclude Include="action\reconcile.h" />
+    <ClInclude Include="animation\animation_data.h" />
+    <ClInclude Include="animation\animator.h" />
     <ClInclude Include="entity_render_state.h" />
     <ClInclude Include="equipment_indices.h" />
     <ClInclude Include="render_helpers.h" />
     <ClInclude Include="player_renderer.h" />
+    <ClInclude Include="aura_renderer.h" />
     <ClInclude Include="npc_renderer.h" />
     <ClInclude Include="$(HbSourcesDir)dependencies\shared\entity\owner_type.h" />
     <ClInclude Include="$(HbSourcesDir)dependencies\shared\entity\object_id_range.h" />
@@ -372,18 +400,21 @@
     <ClInclude Include="screen_create_account.h" />
     <ClInclude Include="screen_quit.h" />
     <ClInclude Include="screen_loading.h" />
+    <ClInclude Include="loading_worker.h" />
+    <ClInclude Include="load_timing.h" />
     <ClInclude Include="screen_splash.h" />
+    <ClInclude Include="screen_compositor.h" />
     <ClInclude Include="screen_test.h" />
     <ClInclude Include="screen_test_primitives.h" />
     <ClInclude Include="overlay_connecting.h" />
     <ClInclude Include="overlay_waiting_response.h" />
+    <ClInclude Include="login_result.h" />
     <ClInclude Include="overlay_log_res_msg.h" />
-    <ClInclude Include="overlay_query_force_login.h" />
     <ClInclude Include="overlay_query_delete_character.h" />
+    <ClInclude Include="overlay_query_force_login.h" />
     <ClInclude Include="overlay_change_password.h" />
     <ClInclude Include="overlay_version_not_match.h" />
     <ClInclude Include="overlay_connection_lost.h" />
-    <ClInclude Include="overlay_msg.h" />
     <ClInclude Include="overlay_wait_init_data.h" />
     <ClInclude Include="..\dependencies\shared\net\asio_socket.h" />
     <ClInclude Include="..\dependencies\shared\entity\action_id.h" />
@@ -399,7 +430,6 @@
     <ClInclude Include="..\dependencies\shared\render\game_geometry.h" />
     <ClInclude Include="..\dependencies\shared\render\bitmap_font.h" />
     <ClInclude Include="..\dependencies\shared\render\input.h" />
-    <ClInclude Include="..\dependencies\shared\net\io_service_pool.h" />
     <ClInclude Include="..\dependencies\shared\render\renderer.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_factory.h" />
@@ -410,10 +440,12 @@
     <ClInclude Include="..\dependencies\shared\item\item.h" />
     <ClInclude Include="..\dependencies\shared\item\item_attributes.h" />
     <ClInclude Include="..\dependencies\shared\item\item_enums.h" />
+    <ClInclude Include="..\dependencies\shared\item\item_numbers.h" />
     <ClInclude Include="..\dependencies\shared\item\shared_item.h" />
     <ClInclude Include="..\dependencies\shared\game\magic_types.h" />
     <ClInclude Include="..\dependencies\shared\net\net_constants.h" />
     <ClInclude Include="..\dependencies\shared\net\net_messages.h" />
+    <ClInclude Include="..\dependencies\shared\game\credential_rules.h" />
     <ClInclude Include="..\dependencies\shared\render\null_sprite.h" />
     <ClInclude Include="..\dependencies\shared\packet\packet_calc_socket.h" />
     <ClInclude Include="..\dependencies\shared\packet\packet_common.h" />
@@ -439,9 +471,10 @@
     <ClInclude Include="..\dependencies\shared\render\renderer_factory.h" />
     <ClInclude Include="..\dependencies\shared\render\resolution_config.h" />
     <ClInclude Include="..\dependencies\shared\game\shared_calculations.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_def.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_timing.h" />
     <ClInclude Include="..\dependencies\shared\game\formula_engine.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h" />
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h" />
     <ClInclude Include="..\dependencies\shared\render\text_lib.h" />
     <ClInclude Include="..\dependencies\shared\log\log.h" />
@@ -449,6 +482,27 @@
     <ClInclude Include="..\dependencies\shared\log\log_backend.h" />
     <ClInclude Include="client_log_channels.h" />
     <ClInclude Include="game_events.h" />
+    <ClInclude Include="screenshot.h" />
+    <ClInclude Include="fixed_text.h" />
+    <ClInclude Include="window_state.h" />
+    <ClInclude Include="number_format.h" />
+    <ClInclude Include="client_items.h" />
+    <ClInclude Include="entity_updates.h" />
+    <ClInclude Include="client_magic.h" />
+    <ClInclude Include="client_npc_config.h" />
+    <ClInclude Include="login_session.h" />
+    <ClInclude Include="config_sync.h" />
+    <ClInclude Include="server_text.h" />
+    <ClInclude Include="client_skills.h" />
+    <ClInclude Include="menu_character_draw.h" />
+    <ClInclude Include="sprite_residency.h" />
+    <ClInclude Include="sprite_builder.h" />
+    <ClInclude Include="sprite_load_interface.h" />
+    <ClInclude Include="sprite_load_entities.h" />
+    <ClInclude Include="sprite_load_items.h" />
+    <ClInclude Include="world_art.h" />
+    <ClInclude Include="object_shadows.h" />
+    <ClInclude Include="shadow_mask.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="common_types.cpp" />
@@ -477,7 +531,10 @@
     <ClCompile Include="dialog_box_map.cpp" />
     <ClCompile Include="dialog_box_npc_action_query.cpp" />
     <ClCompile Include="dialog_box_sys_menu.cpp" />
+    <ClCompile Include="dialog_box_debug_menu.cpp" />
+    <ClCompile Include="menu_tab_kit.cpp" />
     <ClCompile Include="dialog_box_text.cpp" />
+    <ClCompile Include="dialog_text_content.cpp" />
     <ClCompile Include="dialog_box_magic_shop.cpp" />
     <ClCompile Include="dialog_box_npc_talk.cpp" />
     <ClCompile Include="dialog_box_chat_history.cpp" />
@@ -491,6 +548,7 @@
     <ClCompile Include="dialog_box_exchange.cpp" />
     <ClCompile Include="dialog_box_party.cpp" />
     <ClCompile Include="dialog_box_quest.cpp" />
+    <ClCompile Include="crusade_dialog.cpp" />
     <ClCompile Include="dialog_box_commander.cpp" />
     <ClCompile Include="dialog_box_constructor.cpp" />
     <ClCompile Include="dialog_box_soldier.cpp" />
@@ -508,10 +566,12 @@
     <ClCompile Include="equipment_indices.cpp" />
     <ClCompile Include="render_helpers.cpp" />
     <ClCompile Include="player_renderer.cpp" />
+    <ClCompile Include="aura_renderer.cpp" />
     <ClCompile Include="npc_renderer.cpp" />
     <ClCompile Include="agent_bridge.cpp" />
     <ClCompile Include="agent_journal.cpp" />
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="server_clock.cpp" />
     <ClCompile Include="game_mode_manager.cpp" />
     <ClCompile Include="game_screen.cpp" />
     <ClCompile Include="screen_on_game.cpp" />
@@ -524,26 +584,28 @@
     <ClCompile Include="screen_create_account.cpp" />
     <ClCompile Include="screen_quit.cpp" />
     <ClCompile Include="screen_loading.cpp" />
+    <ClCompile Include="loading_worker.cpp" />
     <ClCompile Include="screen_splash.cpp" />
+    <ClCompile Include="screen_compositor.cpp" />
     <ClCompile Include="screen_test.cpp" />
     <ClCompile Include="screen_test_primitives.cpp" />
     <ClCompile Include="overlay_connecting.cpp" />
     <ClCompile Include="overlay_waiting_response.cpp" />
     <ClCompile Include="overlay_log_res_msg.cpp" />
-    <ClCompile Include="overlay_query_force_login.cpp" />
     <ClCompile Include="overlay_query_delete_character.cpp" />
+    <ClCompile Include="overlay_query_force_login.cpp" />
     <ClCompile Include="overlay_change_password.cpp" />
     <ClCompile Include="overlay_version_not_match.cpp" />
     <ClCompile Include="overlay_connection_lost.cpp" />
-    <ClCompile Include="overlay_msg.cpp" />
     <ClCompile Include="overlay_wait_init_data.cpp" />
-    <ClCompile Include="animation_state.cpp" />
     <ClCompile Include="effect_manager.cpp" />
     <ClCompile Include="entity_motion.cpp" />
     <ClCompile Include="effect_add.cpp" />
     <ClCompile Include="effect_update.cpp" />
     <ClCompile Include="effect_draw.cpp" />
     <ClCompile Include="effect_lights.cpp" />
+    <ClCompile Include="effect_sprites.cpp" />
+    <ClCompile Include="net_link.cpp" />
     <ClCompile Include="network_message_manager.cpp" />
     <ClCompile Include="network_messages_admin.cpp" />
     <ClCompile Include="network_messages_agriculture.cpp" />
@@ -572,8 +634,11 @@
     <ClCompile Include="network_messages_stats.cpp" />
     <ClCompile Include="network_messages_system.cpp" />
     <ClCompile Include="map_data.cpp" />
+    <ClCompile Include="map_names.cpp" />
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="..\dependencies\shared\render\application.cpp" />
+    <ClCompile Include="asset_library.cpp" />
+    <ClCompile Include="localization.cpp" />
     <ClCompile Include="audio_manager.cpp" />
     <ClCompile Include="chat_command_manager.cpp" />
     <ClCompile Include="combat_system.cpp" />
@@ -596,17 +661,26 @@
     <ClCompile Include="parchment_kit.cpp" />
     <ClCompile Include="panel_kit.cpp" />
     <ClCompile Include="copyright_notice.cpp" />
+    <ClCompile Include="front_end_backdrop.cpp" />
     <ClCompile Include="small_caps_label.cpp" />
     <ClCompile Include="hud_kit.cpp" />
+    <ClCompile Include="kit_art.cpp" />
+    <ClCompile Include="kit_atlas.cpp" />
     <ClCompile Include="miniaudio_impl.cpp" />
     <ClCompile Include="weather_manager.cpp" />
     <ClCompile Include="floating_text_manager.cpp" />
     <ClCompile Include="cursor_target.cpp" />
     <ClCompile Include="player.cpp" />
     <ClCompile Include="player_controller.cpp" />
+    <ClCompile Include="action\intent_resolver.cpp" />
+    <ClCompile Include="action\action_controller.cpp" />
+    <ClCompile Include="action\action_handlers.cpp" />
+    <ClCompile Include="action\reconcile.cpp" />
+    <ClCompile Include="animation\animation_data.cpp" />
+    <ClCompile Include="animation\legacy_frame_table.cpp" />
+    <ClCompile Include="animation\animator.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp" />
-    <ClCompile Include="..\dependencies\shared\net\io_service_pool.cpp" />
     <ClCompile Include="..\dependencies\shared\render\event.cpp" />
     <ClCompile Include="..\dependencies\shared\render\resolution_config.cpp" />
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />
@@ -615,6 +689,26 @@
     <ClCompile Include="..\dependencies\shared\version.cpp" />
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="client_log.cpp" />
+    <ClCompile Include="screenshot.cpp" />
+    <ClCompile Include="window_state.cpp" />
+    <ClCompile Include="number_format.cpp" />
+    <ClCompile Include="client_items.cpp" />
+    <ClCompile Include="entity_updates.cpp" />
+    <ClCompile Include="client_magic.cpp" />
+    <ClCompile Include="client_npc_config.cpp" />
+    <ClCompile Include="login_session.cpp" />
+    <ClCompile Include="config_sync.cpp" />
+    <ClCompile Include="server_text.cpp" />
+    <ClCompile Include="client_skills.cpp" />
+    <ClCompile Include="menu_character_draw.cpp" />
+    <ClCompile Include="sprite_residency.cpp" />
+    <ClCompile Include="sprite_builder.cpp" />
+    <ClCompile Include="sprite_load_interface.cpp" />
+    <ClCompile Include="sprite_load_entities.cpp" />
+    <ClCompile Include="sprite_load_items.cpp" />
+    <ClCompile Include="world_art.cpp" />
+    <ClCompile Include="object_shadows.cpp" />
+    <ClCompile Include="shadow_mask.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="game.rc" />

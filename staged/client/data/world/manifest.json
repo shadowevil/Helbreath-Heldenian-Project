@@ -1,0 +1,582 @@
+{
+	"format": 2,
+	"pack": "world",
+	"files": {
+		"dynamic_objects/fish.frames.json": {
+			"size": 980,
+			"sha256": "4aa00857630973566df61b9ab470b0300132298d1ac4a1a3afec6972990e78f0"
+		},
+		"dynamic_objects/fish.png": {
+			"size": 15449,
+			"sha256": "464d414967421fbe10a59ba0b6aefe8557da429cf9b9be921e4854e962ff8e72"
+		},
+		"dynamic_objects/flag.frames.json": {
+			"size": 322,
+			"sha256": "d258bf3218ebcc41e5f34c2fc75400fe3e1eb1045e76fad02ea66dc3f3d187ff"
+		},
+		"dynamic_objects/flag.png": {
+			"size": 11563,
+			"sha256": "5932da4fba42fec37d05567700da2f78da42d4a57ea904492ec7ba8d4e4cd7e1"
+		},
+		"dynamic_objects/mineral.frames.json": {
+			"size": 145,
+			"sha256": "502282fa1a6fb7866b5d4537753b8cb99978ad3479621284638aab92a7cced5b"
+		},
+		"dynamic_objects/mineral.png": {
+			"size": 10437,
+			"sha256": "d0c36aaaa0d1348b6cea2a00e0c7194f2ff81d827d870cdefe7502abae9822a1"
+		},
+		"minimaps/2ndmiddle_near.jpg": {
+			"size": 143838,
+			"sha256": "745d95c3a85b7188bffa2e425430e5aa5476753f57ed1e7631e949597833185e"
+		},
+		"minimaps/2ndmiddle_whole.jpg": {
+			"size": 16365,
+			"sha256": "4fe5c74c058e2b8a19651cf6154ec8acaefa40a3321b1326842222bd262594a5"
+		},
+		"minimaps/abaddon_near.jpg": {
+			"size": 122379,
+			"sha256": "8950257617933335e825401a8d635f2c947e80fb6de6b857163c46fd5bb1e8ca"
+		},
+		"minimaps/abaddon_whole.jpg": {
+			"size": 11852,
+			"sha256": "fedbb3da2ec5f70bfbc337bd4a5acd1d00c21cc79a2460f02bb6fa153d2df162"
+		},
+		"minimaps/arebrk11_near.jpg": {
+			"size": 90010,
+			"sha256": "39d3206deb8e3434bda3b84ded8577dae2ef752076c10ab12ddf2acc8c338586"
+		},
+		"minimaps/arebrk11_whole.jpg": {
+			"size": 8215,
+			"sha256": "e85e9526a53625822f62801e50eb3c943bd58caa8fe3344a86deb711b0a8d637"
+		},
+		"minimaps/arebrk12_near.jpg": {
+			"size": 90659,
+			"sha256": "879a1c29fbd422af3311c5e4d35ca896ac0dceeb840fc203cbf8118dd3f9bc62"
+		},
+		"minimaps/arebrk12_whole.jpg": {
+			"size": 8326,
+			"sha256": "2de981ae52eba369738c077134fb0b6748db98c032d39394ec77f73f07401342"
+		},
+		"minimaps/arebrk21_near.jpg": {
+			"size": 91738,
+			"sha256": "5c69b412af875b4555b0d72475e4ad55e1b043eeefd427780eeedbf82777c6ce"
+		},
+		"minimaps/arebrk21_whole.jpg": {
+			"size": 8508,
+			"sha256": "ddb022495b957e2217c0dacfe818e43ff7fd247d7d2cd44185f6eddef014be14"
+		},
+		"minimaps/arebrk22_near.jpg": {
+			"size": 91322,
+			"sha256": "d4a834ef109c7194ab04112cb733d88cd6b45245efa5a154fad919a0d7a11027"
+		},
+		"minimaps/arebrk22_whole.jpg": {
+			"size": 8307,
+			"sha256": "d21d72ce4e33c065499e838911292d18a9fbc6b6f311d754b9c65e56f9d9c129"
+		},
+		"minimaps/arefarm_near.jpg": {
+			"size": 137136,
+			"sha256": "b3a1c5cc2fb7c7c9386d402b2c55f165f56f44e0d506a791b493403919be2cff"
+		},
+		"minimaps/arefarm_whole.jpg": {
+			"size": 15238,
+			"sha256": "370a2fe0bf9b775a742b93201cd1b281be785faa1641c625a2fca8541f5aa03f"
+		},
+		"minimaps/aresden_near.jpg": {
+			"size": 145556,
+			"sha256": "d12a0ceb82c193176931796b901c3865175974a3e8479e2e1be9da2df0143539"
+		},
+		"minimaps/aresden_whole.jpg": {
+			"size": 17942,
+			"sha256": "6533fe04fad11105efdec9e945e66a9869d8a9088a72ead9b1f74cab0133b1a6"
+		},
+		"minimaps/aresdend1_near.jpg": {
+			"size": 75508,
+			"sha256": "292be0568a5bf2a9e720ec0c8bf3e668668219fafd9828068fb053b5e6c495bb"
+		},
+		"minimaps/aresdend1_whole.jpg": {
+			"size": 8533,
+			"sha256": "952c1c9251b07434cd564a5a4d1206469f6de6ffdca9577244dd0a8762c4149d"
+		},
+		"minimaps/areuni_near.jpg": {
+			"size": 125033,
+			"sha256": "dec11bd443f1b022c512cc8301f11aa47f794cc85d7b62aa24f48ff8cca6dc34"
+		},
+		"minimaps/areuni_whole.jpg": {
+			"size": 12491,
+			"sha256": "b3d089e3b33a1bb25591fd5d7f49d81a7015963f5e707eff3e19bbdeef0a023a"
+		},
+		"minimaps/bisle_near.jpg": {
+			"size": 118647,
+			"sha256": "356c46bd1cf10f3a6fc270196f4685aaa1f092dd5272f1fd017a9ced77cca70d"
+		},
+		"minimaps/bisle_whole.jpg": {
+			"size": 11342,
+			"sha256": "f491c786ad3bf56405bdbab5f9fc0481fd534edcdd529cba3fb6baeda8ae3b58"
+		},
+		"minimaps/btfield_near.jpg": {
+			"size": 138351,
+			"sha256": "7babbc1df51c780c268e71b611e9d13d7e04771b17dfad43f95768e54a5ba14f"
+		},
+		"minimaps/btfield_whole.jpg": {
+			"size": 15432,
+			"sha256": "2117398b07f9a959b38da5f62440440d88f2a255dc615a56291a6b8103a1e7b2"
+		},
+		"minimaps/default_near.jpg": {
+			"size": 144001,
+			"sha256": "d176b91f10455af9c6ae4fa33d2c9af0031c84296fbee4d622394f23da6f9aec"
+		},
+		"minimaps/default_whole.jpg": {
+			"size": 15115,
+			"sha256": "c821e03bc6b9751f9f502e26916a49b74e175e96a9013081c15ebbf91b63dae9"
+		},
+		"minimaps/dglv2_near.jpg": {
+			"size": 88883,
+			"sha256": "707ccf294733669cd70e067acc5bb0f8a2681b0bfb4a372f5324b49d57dbded8"
+		},
+		"minimaps/dglv2_whole.jpg": {
+			"size": 12186,
+			"sha256": "ceda6b1f9f27a2ab76f66288a7847c6037ab1eb9e25bbbe366563a7413e380c0"
+		},
+		"minimaps/dglv3_near.jpg": {
+			"size": 120514,
+			"sha256": "0b3777125613cde0923ce14922c6a4012440ef8e111849f98b2fff0ed0968390"
+		},
+		"minimaps/dglv3_whole.jpg": {
+			"size": 13487,
+			"sha256": "f741e1d29fe05235c3dabd96d7a4779c699bc7cf1b4e0bb98aa8e1a2a96bfdf7"
+		},
+		"minimaps/dglv4_near.jpg": {
+			"size": 107793,
+			"sha256": "a3d37397d4fd90a3a0e835b116621614ac037038bf7b41ec4462b95d291356a5"
+		},
+		"minimaps/dglv4_whole.jpg": {
+			"size": 13039,
+			"sha256": "f0994ffbe2f92752243ad72ffdbdc261a09a918141a911d8a8910a3d6192b788"
+		},
+		"minimaps/druncncity_near.jpg": {
+			"size": 135179,
+			"sha256": "80c9f11c790f6430876defec74048631bb98d87d14a973f27468367994b54fde"
+		},
+		"minimaps/druncncity_whole.jpg": {
+			"size": 15945,
+			"sha256": "d270d99b31da904fd19a4dfcd989077d48575b62073dc581163846705fb12056"
+		},
+		"minimaps/elvfarm_near.jpg": {
+			"size": 137867,
+			"sha256": "fb6084b5288e31973dce56f38f39e44aacac417da2ea9ae37a693826e0838499"
+		},
+		"minimaps/elvfarm_whole.jpg": {
+			"size": 15199,
+			"sha256": "f0c3bf7352f74404660ef868a25a3c8705e9326f258070775da0d337ef684d43"
+		},
+		"minimaps/elvine_near.jpg": {
+			"size": 148421,
+			"sha256": "af1fe125a8a0d53ba73288031b1c4bfbf681e080a24b253d6aa6af21439f9ecd"
+		},
+		"minimaps/elvine_whole.jpg": {
+			"size": 18352,
+			"sha256": "609b140adb3893885e2ad6f27d38e81ca16fa50ec8de794814fc8f206efa50fb"
+		},
+		"minimaps/elvined1_near.jpg": {
+			"size": 80876,
+			"sha256": "7ac07c03533c5236692be67fac38c947a39c1a5be84719eaee5d7e5bd1dd56e6"
+		},
+		"minimaps/elvined1_whole.jpg": {
+			"size": 8933,
+			"sha256": "0b58e03e07f12371cc9f6942e87ee22f73e87d5970b311e916474be8881fd717"
+		},
+		"minimaps/elvuni_near.jpg": {
+			"size": 147678,
+			"sha256": "e51c555d0d7ad47f1608286d289056f3a58550651b639c15c14e089c7ee75dec"
+		},
+		"minimaps/elvuni_whole.jpg": {
+			"size": 15612,
+			"sha256": "671b6473cdf11e5af506b84965c8b73868c3719b38634c419b0a09a5b248bf66"
+		},
+		"minimaps/fightzone6_near.jpg": {
+			"size": 97544,
+			"sha256": "b4f6749cd6cd92cd8a1acfdb848f63535adc985e4446c51178e041c960c00f05"
+		},
+		"minimaps/fightzone6_whole.jpg": {
+			"size": 10398,
+			"sha256": "eebb922674ed13d9a7c6c9a56447940cfe369d55c7fe7ba48168e39c102f2156"
+		},
+		"minimaps/fightzone7_near.jpg": {
+			"size": 99349,
+			"sha256": "289cd36e3b9c683cea4e9417066c161ea409da2bf43f6bb69d116662e97eaa12"
+		},
+		"minimaps/fightzone7_whole.jpg": {
+			"size": 10205,
+			"sha256": "882f1990c256ea5cbef1431f9546e4b1aef0c947d9f96b80318472fbff4afca7"
+		},
+		"minimaps/fightzone8_near.jpg": {
+			"size": 100132,
+			"sha256": "23047970e9c8bb70822609eafe9150b8da9d17e3cdab15f515416ad0db431640"
+		},
+		"minimaps/fightzone8_whole.jpg": {
+			"size": 10406,
+			"sha256": "9c198ead52ef222987257ebea6c273e823577396f0ae04fa5cb6a6dae0138720"
+		},
+		"minimaps/godh_near.jpg": {
+			"size": 108570,
+			"sha256": "985195ae90b28f35446169d6b1b5666aecc54e1463aca5b54c3d1a307ee20578"
+		},
+		"minimaps/godh_whole.jpg": {
+			"size": 11887,
+			"sha256": "a7a73cf77efaeb2d2d1031ea01ad2e3c826f9ce211da8c18bdde90086fd5b4cd"
+		},
+		"minimaps/hrampart_near.jpg": {
+			"size": 148213,
+			"sha256": "6121e9badfbd3b7a580416de5774504e6cce90c585b1fdebdcc9370ecd3c2b59"
+		},
+		"minimaps/hrampart_whole.jpg": {
+			"size": 18570,
+			"sha256": "84bcd96a27f8d44793218122e639d902edbb04be43baf00e4382a6b34517e1c9"
+		},
+		"minimaps/huntzone1_near.jpg": {
+			"size": 139683,
+			"sha256": "3378ad5ea88357669c84e879ca116e2da6ffd4dbe3b6226aa784ee9f930de0b8"
+		},
+		"minimaps/huntzone1_whole.jpg": {
+			"size": 15506,
+			"sha256": "6a18313d23ff2eb22bee1146f8b7ed56a33be0394c2a3ac6cd401a9df71ed3a1"
+		},
+		"minimaps/huntzone2_near.jpg": {
+			"size": 134914,
+			"sha256": "199fe0304d648cf2c0e76fdb33672e06beb4c3a5efec81320f0ea204764030b4"
+		},
+		"minimaps/huntzone2_whole.jpg": {
+			"size": 14165,
+			"sha256": "1be0ac77382161343ffc45478d36cfaf109c410e63052511cc002b23a4255cd7"
+		},
+		"minimaps/huntzone3_near.jpg": {
+			"size": 139944,
+			"sha256": "a5df248e40d662f11e88f76c32f439436a915090035c1c1a117110e5eb3a32d4"
+		},
+		"minimaps/huntzone3_whole.jpg": {
+			"size": 15342,
+			"sha256": "bb9463bb259b0602bb4bee35e2ece029569ad0234367abc94045db566958000b"
+		},
+		"minimaps/huntzone4_near.jpg": {
+			"size": 138347,
+			"sha256": "36922dd091f3bcb327ef79a8a42abe11d40b24d11ef21b01da66f0d2f74d6420"
+		},
+		"minimaps/huntzone4_whole.jpg": {
+			"size": 14743,
+			"sha256": "14d8609bed5e490235490b929f0d1fef1d8564bcb7a558646ad7d91a4396156f"
+		},
+		"minimaps/icebound_near.jpg": {
+			"size": 162099,
+			"sha256": "d105f1314a764e15ab6aa6cb6797c9ebd0e4788dc0458fb0861ce92eb4c77ba6"
+		},
+		"minimaps/icebound_whole.jpg": {
+			"size": 19721,
+			"sha256": "6f3ae2817aa79c471fa39f6257a3e45c77637e693166eb0ec2862d76ca84a314"
+		},
+		"minimaps/inferniaa_near.jpg": {
+			"size": 170544,
+			"sha256": "966c6ed0eb89d0c5109514210e691cc01ff73e85e1c7fb80477715fc58f1ac53"
+		},
+		"minimaps/inferniaa_whole.jpg": {
+			"size": 18036,
+			"sha256": "38b132e341019218e8c4a3c67d743f9fa74d722364cf3da7c0404cb44401d962"
+		},
+		"minimaps/inferniab_near.jpg": {
+			"size": 194588,
+			"sha256": "f31b417a1f1932bb4719b43cacedd8c85f91728d2060db59a5283424778f1cd0"
+		},
+		"minimaps/inferniab_whole.jpg": {
+			"size": 20430,
+			"sha256": "16e3829e703f0f257db35a4e26a57644ea726b61ec87121aaf1589bfad62843e"
+		},
+		"minimaps/maze_near.jpg": {
+			"size": 163012,
+			"sha256": "1cac46b2d2e5e59cb7b97c30d139d7ab474f5ed34a6455a0b215f64c7c13cf7c"
+		},
+		"minimaps/maze_whole.jpg": {
+			"size": 16701,
+			"sha256": "1d3d2760fb9ec7829f2babe6e9dd66ec5dc73dba3641ca46928e8f38276e1f94"
+		},
+		"minimaps/middled1n_near.jpg": {
+			"size": 89444,
+			"sha256": "0754291415d86cb50534e33d871de0ebacf36db1851394a6dfb2f16e918375da"
+		},
+		"minimaps/middled1n_whole.jpg": {
+			"size": 11336,
+			"sha256": "2fb557a0f08e1d26f97e5453aab5611d0747906c00f7cae51492ce29920d229d"
+		},
+		"minimaps/middled1x_near.jpg": {
+			"size": 79617,
+			"sha256": "92437d6d73943ec8968d43673bbe4e88b8d85a4e3bbeecb465180884d8698e87"
+		},
+		"minimaps/middled1x_whole.jpg": {
+			"size": 9029,
+			"sha256": "67abc5f38103fa8a43c57df2caa0770cc37ad7d3c81c9610bfbe37551f09aad8"
+		},
+		"minimaps/middleland_near.jpg": {
+			"size": 141113,
+			"sha256": "aeab3a798fa74a0fb04c1cc68d6be16dbfe48db699ebf6822100ee87926fc306"
+		},
+		"minimaps/middleland_whole.jpg": {
+			"size": 16814,
+			"sha256": "afefea31de2f5fa9c9d787bf8110157d3351b851c3318f48739dba2558064361"
+		},
+		"minimaps/procella_near.jpg": {
+			"size": 143575,
+			"sha256": "b11649000b653abd92fadf68dad2524b2bf989593c5e1c817799e9343568113e"
+		},
+		"minimaps/procella_whole.jpg": {
+			"size": 16434,
+			"sha256": "fcd551c74bf75740050effa3715c9bb3f2df2da0f8810635fd8ccc010e57fc68"
+		},
+		"minimaps/resurr1_near.jpg": {
+			"size": 158758,
+			"sha256": "dda9fab6201a546485b27c98bbfa20c0e680ac6868b1151713fee1d25bdb7d9a"
+		},
+		"minimaps/resurr1_whole.jpg": {
+			"size": 13287,
+			"sha256": "76dd9425e1536a1d828828a81ddc0996aac625dddaafb4dfd151bde76553dc25"
+		},
+		"minimaps/toh1_near.jpg": {
+			"size": 109705,
+			"sha256": "17f3e10e4fad9f449aebca60626d9978239a48bde809850dce208a85a0629fe7"
+		},
+		"minimaps/toh1_whole.jpg": {
+			"size": 13329,
+			"sha256": "04f5e3168c1f523fdad99b8d993f7b58af3bc9443ded3902c398751080fb0fc4"
+		},
+		"minimaps/toh2_near.jpg": {
+			"size": 96586,
+			"sha256": "c5c7439fa7c429a3bfcaa95ad57315508be867743bc7da1e46e0cf34972f8e7d"
+		},
+		"minimaps/toh2_whole.jpg": {
+			"size": 12392,
+			"sha256": "eade2436cc890b98d33b47e56b917214b163abefea4027e52670babc6104aa9f"
+		},
+		"minimaps/toh3_near.jpg": {
+			"size": 115132,
+			"sha256": "bf11bed1d702bab847ee7761845d2c091e24e22bf53e1122a238de9fd58ca5c9"
+		},
+		"minimaps/toh3_whole.jpg": {
+			"size": 14181,
+			"sha256": "66f1d7cb11df894c24dd08519e5e9e875ad6ef4b380da7dceb7b62e6510c274d"
+		},
+		"objects/objects_00.frames.json": {
+			"size": 4785,
+			"sha256": "a3ef3648975cfb501cd4b7420eee31e41b95f7430efc9f2e9f9a022e35e9c30b"
+		},
+		"objects/objects_00.png": {
+			"size": 6072060,
+			"sha256": "6ff808292a60424f2364fe6f2363c258e60bdf4483621d59e314ae50bd3674f1"
+		},
+		"objects/objects_01.frames.json": {
+			"size": 7260,
+			"sha256": "78f8e394c37b7668bfc92f37b51f070a03b880a8020cbf61811b8214ccd4b6f2"
+		},
+		"objects/objects_01.png": {
+			"size": 6665345,
+			"sha256": "b1a019aaabf9c75e1f12895f931d8f555c4e05c052570d528edc89d88f92c1da"
+		},
+		"objects/objects_02.frames.json": {
+			"size": 30354,
+			"sha256": "54b75b85e4ef2bff30087d06b4243529303359a3d4bc89b31e73894c93e110f2"
+		},
+		"objects/objects_02.png": {
+			"size": 6316370,
+			"sha256": "276890b1998ba35bf11477e62c087043a22338a68b94b3c91ad2a8fb1cd7acb5"
+		},
+		"objects/objects_03.frames.json": {
+			"size": 4253,
+			"sha256": "2ea578ee4930d1d917533ddd4dc3274b5dadef58e73157548c54ea228ce435a6"
+		},
+		"objects/objects_03.png": {
+			"size": 216186,
+			"sha256": "b46e739af934dccad6f8d5d4b5daa9fc29d4a149c2132b81fa5d8f1fb92d2cf3"
+		},
+		"rooms/arena.frames.json": {
+			"size": 53832,
+			"sha256": "508cf4b9e54790f1fe91ea8fdd506f6653cea459af5f3f1bdab09c805d16a389"
+		},
+		"rooms/arena.png": {
+			"size": 4887003,
+			"sha256": "839e010ed77e7e1c23a68f5ff8f058b100f01a50d7dc5d0e349e0e57374db39c"
+		},
+		"rooms/blacksmith.frames.json": {
+			"size": 11974,
+			"sha256": "eb3542887e6146ced2935c74a3475648200e8ef684e07260da3f70d538ae4ecc"
+		},
+		"rooms/blacksmith.png": {
+			"size": 579474,
+			"sha256": "2b810a98afa3dc5ef337682304c781123471e9ecb2cfda75445c7a2391f31651"
+		},
+		"rooms/blacksmith_holiday.frames.json": {
+			"size": 11974,
+			"sha256": "eb3542887e6146ced2935c74a3475648200e8ef684e07260da3f70d538ae4ecc"
+		},
+		"rooms/blacksmith_holiday.png": {
+			"size": 567117,
+			"sha256": "6b4ceffc491a17882cd3d81818081c8a1680a1a92b5896a1dfacd03e90b79279"
+		},
+		"rooms/cathedral.frames.json": {
+			"size": 38593,
+			"sha256": "eca0b07cdfdac9ccd0bf7ab1e13025dada574d1b72f51c8e16117ac5c823ac70"
+		},
+		"rooms/cathedral.png": {
+			"size": 1869949,
+			"sha256": "03bccc589687cccdb5c40026d6b2153c0586d30c299fb8d95cf5a0ca2eeaba77"
+		},
+		"rooms/city_hall.frames.json": {
+			"size": 45564,
+			"sha256": "d4133d7283af19cdd4696a0f0490897c60293ea6288fec0277b5f4b4099d9139"
+		},
+		"rooms/city_hall.png": {
+			"size": 2043746,
+			"sha256": "61a3f19cf4cee426539ab568266aad263d8e5e0ac7ed3b19a40a7b5db7e38aba"
+		},
+		"rooms/general_shop.frames.json": {
+			"size": 22923,
+			"sha256": "790d9e4a029913dbe075a3b97db1fe8233989c1d5e7e83a39805580b04e731e4"
+		},
+		"rooms/general_shop.png": {
+			"size": 1046559,
+			"sha256": "6572a3f703eb5cfaf332cfa60843a53816fb5c00a92c4cf8c1a63b062263dff2"
+		},
+		"rooms/general_shop_holiday.frames.json": {
+			"size": 22923,
+			"sha256": "790d9e4a029913dbe075a3b97db1fe8233989c1d5e7e83a39805580b04e731e4"
+		},
+		"rooms/general_shop_holiday.png": {
+			"size": 1026328,
+			"sha256": "ef27f86a31c5ba60d5d8a5f14f2ea3b955b217de2c96003722b38baf9502a825"
+		},
+		"rooms/guild_hall.frames.json": {
+			"size": 41362,
+			"sha256": "333b85ed8f9c1317b6411a4482ea13b01c66564914fc6f37fc4b86c98166ee99"
+		},
+		"rooms/guild_hall.png": {
+			"size": 2036072,
+			"sha256": "151a2bedb39e229c831ebb2a99238268ba1d6fb12f0b9cc30b181ef16e9cbb1c"
+		},
+		"rooms/warehouse.frames.json": {
+			"size": 25803,
+			"sha256": "fcaffee4a879322f3336963c0eb9abc2f4164c65ef8379caeba3be44df87a6df"
+		},
+		"rooms/warehouse.png": {
+			"size": 1234187,
+			"sha256": "5d14fbf836995a76df1b057917cd22d1611f9890ec6b5add2155898c2ca93fd1"
+		},
+		"rooms/warehouse_holiday.frames.json": {
+			"size": 25803,
+			"sha256": "fcaffee4a879322f3336963c0eb9abc2f4164c65ef8379caeba3be44df87a6df"
+		},
+		"rooms/warehouse_holiday.png": {
+			"size": 1286661,
+			"sha256": "0ef563015aeda32c1cc44686da0950456bacc54345025bb1255a45020f657948"
+		},
+		"rooms/wizard_tower.frames.json": {
+			"size": 7758,
+			"sha256": "95cb235cc031d010939472f70c43c491c20ee1884eebd167fd62f0922b9c3264"
+		},
+		"rooms/wizard_tower.png": {
+			"size": 394404,
+			"sha256": "290d954f601ef20d2457f3dd03b2ab30921f69396d4a0f095b061426feaa9c9f"
+		},
+		"rooms/wizard_tower_holiday.frames.json": {
+			"size": 7758,
+			"sha256": "95cb235cc031d010939472f70c43c491c20ee1884eebd167fd62f0922b9c3264"
+		},
+		"rooms/wizard_tower_holiday.png": {
+			"size": 394284,
+			"sha256": "0a65f4cc89b042a4a6998eb9ce7208ffc9ac61781cb23ed36d05c978977bc4cc"
+		},
+		"tiles/tiles_00.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_00.png": {
+			"size": 9543765,
+			"sha256": "c218c13b5e4b4a27a3aa0ba3ab23b1f73845022ba65bfe77f699b8133a66350d"
+		},
+		"tiles/tiles_01.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_01.png": {
+			"size": 9454182,
+			"sha256": "6e4e8fa080dd37a4f42d440056d1a157e339ea8b2778555605958e032f4c5a13"
+		},
+		"tiles/tiles_02.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_02.png": {
+			"size": 9095761,
+			"sha256": "01196ae5178316251662df997e019a3b4abeab522b0e817e519180b1c5018665"
+		},
+		"tiles/tiles_03.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_03.png": {
+			"size": 8463842,
+			"sha256": "8b6e00fd18b5edda1921a07583b4f85ca08961bdb090774bb529a09f81aaf3a4"
+		},
+		"tiles/tiles_04.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_04.png": {
+			"size": 8310754,
+			"sha256": "b0a0a224d8f9b5933d52e6a09f1e20c93ff78817e663c7063cbe1d3b6e859860"
+		},
+		"tiles/tiles_05.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_05.png": {
+			"size": 9061914,
+			"sha256": "7f1742d6ecc7a399b23644347c697310746a99c03c36561d176db16726d490b0"
+		},
+		"tiles/tiles_06.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_06.png": {
+			"size": 8967008,
+			"sha256": "a108b300677ab165588e2368a27b2a90cda594b71aa01523df0c6ec55e75f3e2"
+		},
+		"tiles/tiles_07.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_07.png": {
+			"size": 9638863,
+			"sha256": "15454520fea5bcbb0b87813e75c6a0298fe461af33b643df68c36d23cb80c37f"
+		},
+		"tiles/tiles_08.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_08.png": {
+			"size": 9780068,
+			"sha256": "a20aca2e5a5dfbaea1c854ab8918e65ae8355daf560df3ca3dd3a7df1f3077ec"
+		},
+		"tiles/tiles_09.frames.json": {
+			"size": 104008,
+			"sha256": "8516dcbd83cfdc7135ee3a501c5d2f3417049dc5468953a410087a859cfe8e71"
+		},
+		"tiles/tiles_09.png": {
+			"size": 8974600,
+			"sha256": "6b3ec4bdb21b8c221e929a8ad6327985716ec9aee6528ebce99a9d15d032c7b6"
+		},
+		"tiles/tiles_10.frames.json": {
+			"size": 5802,
+			"sha256": "4f1c2ccf596944ce08acbd1974b723086a0f6dc25c467c724bcbeb658e477819"
+		},
+		"tiles/tiles_10.png": {
+			"size": 563749,
+			"sha256": "6984eab3631c693bdc15ea023ed0315879870d3200db5656c6f577d028a0b1ac"
+		}
+	}
+}

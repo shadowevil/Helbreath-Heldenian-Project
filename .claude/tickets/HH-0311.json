@@ -1,0 +1,26 @@
+{
+  "id": "HH-0311",
+  "summary": "Stray spaces in gamemsglist.txt shift every game message from index 37",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-29T23:36:52Z",
+  "updated": "2026-11-30T00:05:28Z",
+  "links": {
+    "commits": [
+      "75a6a25b"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0288"
+    ]
+  },
+  "body": "staged/client/contents/gamemsglist.txt lines 37, 56 and 83 ended with '; ' (a space before the line break). The client loader (CGame game msg load, client game.cpp ~2825) splits on ';' and newline and keeps the lone space as its own message, so every message from index 37 on was shifted by 1 to 3: the crusade end text lost its last line ('battle'), the login text gained a stray line. Present since dd0ca011. Fix: remove the three trailing spaces; indices then match the client's comments ([36] 'There was a draw in the', [37] 'battle', [56] 'the prize').\n\n**Done when:** the crusade end text shows all three lines, checked live.\n\nSource: live round 28, 2026-11-29.\n\n**Committed, 2026-11-29:** 75a6a25b. Token indices checked against the client's uses (36/37/56). Live check pending.\n\n**Live round 29, 2026-11-29: PASS.** End Text shows 'All out war finished!' / 'There was a draw in the' / 'battle'.\n"
+}

@@ -1,13 +1,18 @@
 #include "dialog_box_status_overlay.h"
+#include "build_flags.h"
+#include "bitmap1_text_styles.h"
 #include "game.h"
 #include "global_def.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
+#include "ui_edges.h"
 #include <algorithm>
+#include <cmath>
 #include <format>
+#include <numbers>
 #include <string>
 
 DialogBox_StatusOverlay::DialogBox_StatusOverlay(CGame* game)
@@ -17,165 +22,135 @@ DialogBox_StatusOverlay::DialogBox_StatusOverlay(CGame* game)
 	set_default_rect(0, 0, 0, 0);
 }
 
-const char* DialogBox_StatusOverlay::get_primary_text() const
+std::string_view DialogBox_StatusOverlay::label(entry kind)
 {
-	if (m_show_levelup) return "Level Up!";
-	if (m_show_restart) return "Restart";
-	return nullptr;
+	switch (kind)
+	{
+	case entry::level_up: return hb::client::tr("ui.status_overlay.level_up");
+	case entry::restart: return hb::client::tr("ui.button.restart");
+	case entry::tester: return hb::client::tr("ui.status_overlay.tester");
+	}
+	return "";
+}
+
+bool DialogBox_StatusOverlay::is_active(entry kind) const
+{
+	const bool level_up = (m_game->m_player->m_hp > 0) && (m_game->m_player->m_lu_point > 0)
+		&& !m_game->get_dialog_box_manager().is_enabled(DialogBoxId::LevelUpSetting);
+	switch (kind)
+	{
+	case entry::level_up:
+		return level_up;
+	case entry::restart:
+		return !level_up && (m_game->m_player->m_hp <= 0) && (m_game->m_restart_count == -1);
+	case entry::tester:
+#ifdef TESTER_ONLY
+		return !m_game->get_dialog_box_manager().is_enabled(DialogBoxId::TesterMenu);
+#else
+		return false;
+#endif
+	}
+	return false;
 }
 
 void DialogBox_StatusOverlay::on_update()
 {
-	m_show_levelup = (m_game->m_player->m_hp > 0) &&
-		(m_game->m_player->m_lu_point > 0) &&
-		!m_game->get_dialog_box_manager().is_enabled(DialogBoxId::LevelUpSetting);
+	// Keep the rows in arrival order: drop the ones that ended, append the ones that just started
+	std::erase_if(m_rows, [this](const row& r) { return !is_active(r.kind); });
+	for (entry kind : { entry::level_up, entry::restart, entry::tester })
+	{
+		const bool listed = std::ranges::any_of(m_rows, [kind](const row& r) { return r.kind == kind; });
+		if (!listed && is_active(kind))
+		{
+			m_rows.push_back({ kind, {} });
+		}
+	}
 
-	m_show_restart = !m_show_levelup &&
-		(m_game->m_player->m_hp <= 0) &&
-		(m_game->m_restart_count == -1);
-
-	bool has_primary = m_show_levelup || m_show_restart;
-
-#ifdef TESTER_ONLY
-	m_show_tester = !m_game->get_dialog_box_manager().is_enabled(DialogBoxId::TesterMenu);
-	bool has_tester = m_show_tester;
-#else
-	bool has_tester = false;
-#endif
-
-	if (!has_primary && !has_tester)
+	if (m_rows.empty())
 	{
 		m_size_x = 0;
 		m_size_y = 0;
 		return;
 	}
 
-	// Measure text
-	int primary_w = 0, primary_h = 0;
-	if (has_primary)
-	{
-		auto m = hb::shared::text::measure_text(GameFont::Bitmap1, get_primary_text());
-		primary_w = m.width;
-		primary_h = m.height;
-	}
-
-#ifdef TESTER_ONLY
-	int tester_w = 0, tester_h = 0;
-	if (m_show_tester)
-	{
-		auto m = hb::shared::text::measure_text(GameFont::Bitmap1, "Tester");
-		tester_w = m.width;
-		tester_h = m.height;
-	}
-#endif
-
-	// Compute dialog content size and button rects (relative to dialog origin)
+	// Stack top to bottom (oldest first), each row right-aligned in the dialog
 	int content_w = 0;
-	int content_h = 0;
+	for (row& r : m_rows)
+	{
+		const auto m = hb::shared::text::measure_text(GameFont::Bitmap1, label(r.kind));
+		r.rect.w = m.width;
+		r.rect.h = m.height;
+		content_w = std::max(content_w, m.width);
+	}
+	const int dlg_w = content_w + padding * 2;
+	int y = padding;
+	for (row& r : m_rows)
+	{
+		r.rect.x = dlg_w - padding - r.rect.w;
+		r.rect.y = y;
+		y += r.rect.h + gap;
+	}
 
-#ifdef TESTER_ONLY
-	if (has_primary && m_show_tester)
-	{
-		content_w = std::max(primary_w, tester_w);
-		content_h = tester_h + gap + primary_h;
-		int dlg_w = content_w + padding * 2;
-		m_tester_btn = { (dlg_w - tester_w) / 2, padding, tester_w, tester_h };
-		m_primary_btn = { (dlg_w - primary_w) / 2, padding + tester_h + gap, primary_w, primary_h };
-	}
-	else if (has_primary)
-	{
-		content_w = primary_w;
-		content_h = primary_h;
-		int dlg_w = content_w + padding * 2;
-		m_primary_btn = { (dlg_w - primary_w) / 2, padding, primary_w, primary_h };
-	}
-	else
-	{
-		content_w = tester_w;
-		content_h = tester_h;
-		int dlg_w = content_w + padding * 2;
-		m_tester_btn = { (dlg_w - tester_w) / 2, padding, tester_w, tester_h };
-	}
-#else
-	content_w = primary_w;
-	content_h = primary_h;
-	{
-		int dlg_w = content_w + padding * 2;
-		m_primary_btn = { (dlg_w - primary_w) / 2, padding, primary_w, primary_h };
-	}
-#endif
+	m_size_x = static_cast<short>(dlg_w);
+	m_size_y = static_cast<short>(y - gap + padding);
 
-	m_size_x = static_cast<short>(content_w + padding * 2);
-	m_size_y = static_cast<short>(content_h + padding * 2);
-
-	int hud_top = LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT();
-	m_x = static_cast<short>(LOGICAL_WIDTH() - m_size_x - margin_right);
+	const int hud_top = LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT();
+	m_x = static_cast<short>(hb::client::ui_edges().right - m_size_x - margin_right);
 	m_y = static_cast<short>(hud_top - above_hud - m_size_y);
 }
 
 void DialogBox_StatusOverlay::on_draw()
 {
-	bool has_primary = m_show_levelup || m_show_restart;
+	if (m_rows.empty()) return;
 
-#ifdef TESTER_ONLY
-	if (!has_primary && !m_show_tester) return;
-#else
-	if (!has_primary) return;
-#endif
+	// A pulse: brightness rises and falls smoothly (raised cosine) instead of snapping back to dark
+	const double phase = static_cast<double>(GameClock::get_time_ms() % pulse_period_ms) / pulse_period_ms;
+	// The pulse is ours; its peak is 3.82's "Level Up" (PutString_SprFont tint 250,250,0, which saturates red and
+	// green, d-048), the tint rising to the channels' full 31 / 63 and back, drawn as 3.82 drew the face
+	const double rise = 0.5 * (1.0 - std::cos(2.0 * std::numbers::pi * phase));
+	const auto style = hb::client::bitmap1_text::style(hb::client::bitmap1_text::from_tint(
+		static_cast<int>(std::lround(31.0 * rise)), static_cast<int>(std::lround(63.0 * rise)), 0));
 
-	int flash = (GameClock::get_time_ms() / 3) % 255;
-	auto style = hb::shared::text::TextStyle::with_integrated_shadow(
-		hb::shared::render::Color(flash, flash, 0));
-
-	if (has_primary)
+	for (const row& r : m_rows)
 	{
-		hb::shared::text::draw_text_aligned(GameFont::Bitmap1,
-			m_x + m_primary_btn.x, m_y + m_primary_btn.y,
-			m_primary_btn.w, m_primary_btn.h,
-			get_primary_text(), style, hb::shared::text::Align::Center);
+		hb::shared::text::draw_text_aligned(GameFont::Bitmap1, m_x + r.rect.x, m_y + r.rect.y, r.rect.w, r.rect.h,
+			label(r.kind), style, hb::shared::text::Align::Right);
 	}
+}
 
-#ifdef TESTER_ONLY
-	if (m_show_tester)
+void DialogBox_StatusOverlay::handle_click(entry kind)
+{
+	switch (kind)
 	{
-		hb::shared::text::draw_text_aligned(GameFont::Bitmap1,
-			m_x + m_tester_btn.x, m_y + m_tester_btn.y,
-			m_tester_btn.w, m_tester_btn.h,
-			"Tester", style, hb::shared::text::Align::Center);
+	case entry::level_up:
+		enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
+		break;
+	case entry::restart:
+	{
+		m_game->m_restart_count = 5;
+		m_game->m_restart_count_time = GameClock::get_time_ms();
+		const std::string txt = hb::client::tr("ui.restart.countdown", {{"seconds", std::format("{}", m_game->m_restart_count)}});
+		add_event_list(txt.c_str(), 10);
+		break;
 	}
+	case entry::tester:
+#ifdef TESTER_ONLY
+		enable_dialog_box(DialogBoxId::TesterMenu, 0, 0, 0);
 #endif
+		break;
+	}
+	audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 }
 
 bool DialogBox_StatusOverlay::on_click()
 {
-	bool has_primary = m_show_levelup || m_show_restart;
-
-#ifdef TESTER_ONLY
-	if (m_show_tester && mouse_in(m_tester_btn))
+	for (const row& r : m_rows)
 	{
-		enable_dialog_box(DialogBoxId::TesterMenu, 0, 0, 0);
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		return true;
-	}
-#endif
-
-	if (has_primary && mouse_in(m_primary_btn))
-	{
-		if (m_show_levelup)
+		if (mouse_in(r.rect))
 		{
-			enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+			handle_click(r.kind);
+			return true;
 		}
-		else if (m_show_restart)
-		{
-			m_game->m_restart_count = 5;
-			m_game->m_restart_count_time = GameClock::get_time_ms();
-			std::string txt = std::format(DLGBOX_CLICK_SYSMENU1, m_game->m_restart_count);
-			add_event_list(txt.c_str(), 10);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		}
-		return true;
 	}
-
 	return true;
 }

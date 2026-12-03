@@ -1,0 +1,152 @@
+// Helbreath server configuration: the tracked template (staged/server/server.json), replaced on deploy.
+// Do not edit it on a server. Put changes in server.local.json beside it: its keys lie over these.
+// Comments like these are allowed. A wrong type or an out-of-range value refuses the whole file.
+// [live] keys change with the console command 'reload config'; [needs a restart] keys at the next start.
+{
+	"drop_rates": {
+		// Primary item drop rate multiplier (1.0 = normal). Range: 0 to 100. [live]
+		"primary": 1.0,
+		// Gold drop rate multiplier (1.0 = normal). Range: 0 to 100. [live]
+		"gold": 1.0,
+		// Secondary item drop rate multiplier (1.0 = normal). Range: 0 to 100. [live]
+		"secondary": 1.0,
+		// Reputation drop modifier. Range: 0 to 127. [live]
+		"rep_modifier": 5
+	},
+	"timing": {
+		// A silent client is dropped after this long. Unit: ms. Range: 1000 to 3600000. [live]
+		"client_timeout_ms": 30000,
+		// Stamina regeneration interval. Unit: ms. Range: 100 to 3600000. [live]
+		"stamina_regen_ms": 10000,
+		// Poison damage interval. Unit: ms. Range: 100 to 3600000. [live]
+		"poison_damage_ms": 8000,
+		// Health regeneration interval. Unit: ms. Range: 100 to 3600000. [live]
+		"health_regen_ms": 15000,
+		// Mana regeneration interval. Unit: ms. Range: 100 to 3600000. [live]
+		"mana_regen_ms": 15000,
+		// Hunger interval. Unit: ms. Range: 1000 to 3600000. [live]
+		"hunger_consume_ms": 60000,
+		// How long a summoned creature lasts. Unit: ms. Range: 1000 to 86400000. [live]
+		"summon_duration_ms": 300000,
+		// Character autosave interval. Unit: ms. Range: 10000 to 86400000. [live]
+		"autosave_ms": 600000
+	},
+	"combat": {
+		// Enemy kill counting rule. One of: "deathmatch", "classic". [live]
+		"enemy_kill_mode": "deathmatch",
+		// Enemy kill count adjustment. Range: 0 to 1000. [live]
+		"enemy_kill_adjust": 1,
+		// Slate success chance. Unit: percent. Range: 0 to 100. [live]
+		"slate_success_rate": 25,
+		// Lowest hit chance; at most max_hit_ratio. Unit: percent. Range: 0 to 100. [live]
+		"min_hit_ratio": 15,
+		// Highest hit chance. Unit: percent. Range: 0 to 100. [live]
+		"max_hit_ratio": 99
+	},
+	"character": {
+		// Every stat's starting value; at most max_stat_value, and with max_creation_stat_value at most 127. Range: 1 to 127. [live]
+		"base_stat_value": 10,
+		// Most points one stat takes at creation; base_stat_value plus this is at most 127. Range: 0 to 127. [live]
+		"max_creation_stat_value": 4,
+		// Points to spend at character creation; at most six times max_creation_stat_value. Range: 0 to 1000. [live]
+		"creation_stat_points": 10,
+		// Stat points gained per level (a majestic reduction divides by it). Range: 1 to 100. [live]
+		"levelup_stat_gain": 3,
+		// Highest level (the experience table's limit). Range: 1 to 998. [live]
+		"max_level": 180,
+		// Highest value of one stat; a stored stat above 1000 disconnects the player. Range: 1 to 1000. [live]
+		"max_stat_value": 200,
+		// Luck of a new character (applies to characters created after a reload). Range: 0 to 1000. [live]
+		"starting_luck": 10
+	},
+	"gameplay": {
+		// Night falls at this minute of each hour. Unit: minutes past the hour. Range: 0 to 60. [live]
+		"nighttime_duration": 30,
+		// Mana a grand magic costs. Range: 0 to 100000. [live]
+		"grand_magic_mana_cost": 15,
+		// Construction point cap. Range: 0 to 100000000. [live]
+		"max_construction_points": 30000,
+		// Summon point cap. Range: 0 to 100000000. [live]
+		"max_summon_points": 30000,
+		// War contribution cap. Range: 0 to 2000000000. [live]
+		"max_war_contribution": 200000,
+		// Bank slots per character (capacity 2000). Range: 1 to 2000. [live]
+		"max_bank_items": 120
+	},
+	// Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here).
+	"events": {
+		"raid_schedule": {
+			// Force-recall time on Monday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"monday": 3,
+			// Force-recall time on Tuesday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"tuesday": 3,
+			// Force-recall time on Wednesday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"wednesday": 3,
+			// Force-recall time on Thursday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"thursday": 3,
+			// Force-recall time on Friday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"friday": 30,
+			// Force-recall time on Saturday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"saturday": 45,
+			// Force-recall time on Sunday (-1 = none). Unit: minutes. Range: -1 to 1440. [live]
+			"sunday": 60
+		},
+		// Crusade starts, server local time; day 0 = Sunday. Each entry: day (0 to 6), hour (0 to 23), minute (0 to 59). At most 10 entries. [live]
+		"crusade": [
+			{"day": 1, "hour": 1, "minute": 1}
+		],
+		// Apocalypse windows, server local time; day 0 = Sunday, closing the same day. Each entry: day (0 to 6), start_hour (0 to 23), start_minute (0 to 59), end_hour (0 to 23), end_minute (0 to 59). At most 7 entries. [live]
+		"apocalypse": [
+			{"day": 6, "start_hour": 1, "start_minute": 1, "end_hour": 23, "end_minute": 1}
+		]
+	},
+	// Shop stock sold only in some months (d-088).
+	"shops": {
+		// Items the shops sell only in these months, server local date; 1 = January, a window may wrap past December. An item not listed is sold all year. Each entry: item_id (1 to 4999), first_month (1 to 12), last_month (1 to 12). At most 64 entries. [live]
+		"seasonal_stock": [
+			{"item_id": 770, "first_month": 12, "last_month": 12},
+			{"item_id": 771, "first_month": 12, "last_month": 12},
+			{"item_id": 1107, "first_month": 12, "last_month": 12}
+		]
+	},
+	// The chat and audit logs in logistics.db (HH-0148).
+	"logistics": {
+		// Chat and audit rows in logistics.db older than this are purged (at boot, then hourly). Unit: days. Range: 1 to 3650. [live]
+		"retention_days": 7
+	},
+	// Notice texts stay files; paths are relative to the server folder.
+	"notices": {
+		// Time between rotating notices. Unit: ms. Range: 1000 to 86400000. [live]
+		"interval_ms": 80000,
+		// Rotating notices: one 'notify_msg = text' line each; two or more are needed to rotate. [needs a restart]
+		"rotating_file": "notices/notice.txt",
+		// Text sent to each player at login; no file, no announcement. [live]
+		"login_announcement_file": "notices/noticement.txt"
+	},
+	// The realm's name and sockets: read once at boot.
+	"realm": {
+		// Realm name. At most 31 characters. [needs a restart]
+		"name": "Apocalypse",
+		// Address the login server listens on. At most 15 characters. [needs a restart]
+		"login_listen_ip": "0.0.0.0",
+		// Port the login server listens on. Range: 1 to 65535. [needs a restart]
+		"login_listen_port": 2500,
+		// Address the game server listens on. At most 15 characters. [needs a restart]
+		"game_listen_ip": "0.0.0.0",
+		// Port the game server listens on. Range: 1 to 65535. [needs a restart]
+		"game_listen_port": 9907
+	},
+	// Files the server opens at boot.
+	"paths": {
+		"databases": {
+			// The gamedata database file (Schemata, HH-0143). [needs a restart]
+			"gamedata": "db/gamedata.db",
+			// The player database file (Schemata, HH-0143). [needs a restart]
+			"player": "db/player.db",
+			// The world database file (Schemata, HH-0143). [needs a restart]
+			"world": "db/world.db",
+			// The logistics database file (Schemata, HH-0143). [needs a restart]
+			"logistics": "db/logistics.db"
+		}
+	}
+}

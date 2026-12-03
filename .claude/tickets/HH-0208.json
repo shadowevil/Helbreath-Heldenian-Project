@@ -1,0 +1,63 @@
+{
+  "id": "HH-0208",
+  "summary": "Debug Menu: left-hand tab column like the System Menu",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:36:42Z",
+  "updated": "2026-11-27T18:35:48Z",
+  "links": {
+    "commits": [
+      "88d899fc"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0204"
+    ]
+  },
+  "body": "User, 2026-11-27: \"The debug menu should behave like the system menu allowing for endless left hand side tabs\". The Debug Menu (HH-0204, dialog_box_debug_menu.cpp) is a single page; give it the System Menu's left-hand tab column, able to hold any number of tabs, with Animation Tuning as the first tab. The reviewer of HH-0204 noted the row helpers are duplicated from dialog_box_sys_menu.cpp: share the tab column and row helpers between the two menus instead of copying them.\n\n**Done when:** the Debug Menu has a left tab column like the System Menu, adding a tab is one registration, Animation is a tab, the System Menu is unchanged, Debug-only still, client builds Debug and Release, reviewed, screenshot.\n\nSource: user, 2026-11-27.\n\n**Done, 2026-11-27 (pm):** 88d899fc. Review PASS WITH FIXES (Sonnet), fixes applied (0-tab guard, add_tab after finish, marks drawn over the buttons, namespace nit). Client Debug build 0 errors. Live check (tester, 1920x1080): 11 tabs with 10 placeholders, v mark at start, ^ after tab 8, marks not covered, wheel wraps, long page scrolls, Animation Loop toggles; System Menu tabs General/Graphics/Audio/Gameplay look normal, page and column wheel work. Screenshots in .claude/scratch/tester/deploy_1127/ (dbg_col_*.png, sys_*.png). Placeholder count set back to 0.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Shared tab-menu kit (menu_tab_kit.h/.cpp): tab column with overflow window, pages with scroll, row helpers",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Kit written",
+          "status": "done",
+          "started": "2026-11-27T18:18:57Z",
+          "done": "2026-11-27T18:18:57Z"
+        },
+        {
+          "id": "S2",
+          "title": "System Menu moved onto the kit",
+          "status": "done",
+          "started": "2026-11-27T18:18:57Z",
+          "done": "2026-11-27T18:18:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Debug Menu moved onto the kit, Animation as first tab",
+          "status": "done",
+          "started": "2026-11-27T18:18:58Z",
+          "done": "2026-11-27T18:18:58Z"
+        },
+        {
+          "id": "S4",
+          "title": "Client.vcxproj and filters list the new files",
+          "status": "done",
+          "started": "2026-11-27T18:18:58Z",
+          "done": "2026-11-27T18:18:58Z"
+        }
+      ]
+    }
+  ]
+}

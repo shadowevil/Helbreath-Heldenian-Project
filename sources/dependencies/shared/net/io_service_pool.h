@@ -1,9 +1,5 @@
-// io_service_pool.h: Shared io_context + optional thread pool
-//
-// Server uses threadCount=4 for async I/O on multiple threads.
-// Client uses threadCount=0 for manual poll mode (same as today).
-//
-//////////////////////////////////////////////////////////////////////
+// A shared io_context with an optional thread pool: the server runs threadCount 4 for async I/O, threadCount 0 polls
+// by hand.
 
 #pragma once
 
@@ -26,16 +22,17 @@ public:
 	explicit IOServicePool(int threadCount);
 	~IOServicePool();
 
-	// Non-copyable
 	IOServicePool(const IOServicePool&) = delete;
 	IOServicePool& operator=(const IOServicePool&) = delete;
 
 	asio::io_context& get_context() { return m_ioContext; }
 
-	// start background threads (no-op if threadCount == 0)
+	/// <summary>Starts the background threads (none when threadCount is 0).</summary>
+	/// <tags>asio, worker threads</tags>
 	void start();
 
-	// stop context, join all threads
+	/// <summary>Stops the context and joins every thread.</summary>
+	/// <tags>asio, worker threads</tags>
 	void stop();
 
 private:

@@ -30,13 +30,6 @@ namespace net {
 		std::int32_t total_chars;
 	};
 
-	struct HB_PACKED PacketLogResponseReject {
-		PacketHeader header;
-		std::int32_t block_year;
-		std::int32_t block_month;
-		std::int32_t block_day;
-	};
-
 	struct HB_PACKED PacketLogEnterGameConfirm {
 		PacketHeader header;
 		char game_server_addr[16];
@@ -44,18 +37,23 @@ namespace net {
 		char game_server_name[20];
 	};
 
-	struct HB_PACKED PacketLogResponseCode {
-		PacketHeader header;
-		std::uint8_t code;
-	};
-
-	// LogResMsg::ClockSkew (msg_id and msg_type both): the login server refused a build token for its clock
-	// window and sends its own current window. The client takes the offset with
-	// hb::shared::version::learn_window_offset(server_window) and re-signs once on a new connection.
+	/// <summary>LogResMsg::ClockSkew (msg_id and msg_type both): the login server refused a build token for its clock window and sends its own current window.</summary>
+	/// <tags>login, clock skew, build token</tags>
+	/// <remarks>The client takes the offset with hb::shared::version::learn_window_offset(server_window) and re-signs once on a new connection.</remarks>
 	struct HB_PACKED PacketLogClockSkew {
 		PacketHeader header;
 		std::uint32_t server_window;
 	};
+
+	/// <summary>A login-server reply with no other payload: msg_id MsgId::ResponseLog, msg_type the LogResMsg or EnterGameRes code, and a login_fail_reason (none on success).</summary>
+	/// <tags>login, reply, reason</tags>
+	/// <remarks>Replies with a payload (the character lists, the enter-game address) keep their structs, framed the same way.</remarks>
+	struct HB_PACKED PacketLogResult {
+		PacketHeader header;
+		std::uint8_t reason;
+	};
 	HB_PACK_END
+
+	static_assert(sizeof(PacketLogResult) == 7, "PacketLogResult wire size changed");
 }
 }

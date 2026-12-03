@@ -1,0 +1,33 @@
+{
+  "id": "HH-0237",
+  "summary": "Entity stays invisible when its full-data reply lands off the map window",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T22:46:13Z",
+  "updated": "2026-11-28T05:43:22Z",
+  "links": {
+    "commits": [
+      "da80e426"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0207"
+    ]
+  },
+  "body": "Pre-existing, made visible by the HH-0207 E5 client review (2026-11-27, verified by reading): when the full-object reply arrives while its tile is outside the client's map window (e.g. the pivot lags during the player's own run), the placement branch (map_data.cpp ~443) drops it; further body-less entries within 2 s send no new request (should_request_full_data, map_data.cpp ~46-56, ~896), so an idle creature stays invisible until its next action. Not permanent.\n\n**Done when:** a suppressed id is retried once its 2 s window ends (a per-frame retry pass), reviewed, and a live check shows the entity appears without acting.\n\nSource: HH-0207 E5 client review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** da80e426. Every throttled request queues a check for when its 2 s window ends; if the id is still not placed, it asks again, at most 3 requests per id, 32-slot table, never id 0, cancelled on leave, cleared on init. Sonnet review PASS after one round (v1 only queued on a suppressed update, missing the idle case). Client build 0 errors. Live check (an idle entity appears without acting) pending the deploy.\n\n**Live, round 12, 2026-11-27 (tester):** unverified - GM /spawn places on the GM's own tile, so the off-window reply case could not be forced; 5/5 new Crops appeared within 0.7 s in two runs, none late.\n\n**Live, round 14, 2026-11-27 (tester):** off-window case still not forced; no missed entity: `/come` into 25 entities, all listed in 0.18 s; six legs past a roaming crowd polled at 0.1 s, slowest 0.96 s at the window edge, none left pending (measured). Forcing it needs a Debug hook that delays the full-data reply (bridge) or a packet-delay proxy.\n\n**Live, round 17, 2026-11-27 (tester, entity_test hooks):**\n- The retry is measured: after a release, entity_updates_fallback for id 15788 fired at +0, +2.01 s and +4.01 s, then stopped at 3 requests.\n- When Mg walked back, the entity was present and on screen, not invisible.\n- The off-window landing could not be produced. The server replies only within its view plus 3 tiles, which is well inside the client's 60x55 window, so a reply lands off-window only under pivot lag.\n- The fix (retry up to 3 times, 2 s apart, then appear on re-entry) is verified. Done.\n- Side finding filed separately: idle Skeletons cycling fallbacks every 2 s.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T23:06:31Z",
+      "body": "Client retry implemented (checkpoint c8799ac3, uncommitted): suppressed ids queue in a fixed 32-entry table (one per id); object_frame_counter retries each once its 2 s window ends through request_full_object_data. Cancelled on leave (apply_entity_event), when a body is held on a tile at retry time, and on map init. Debug client build: 0 errors. Awaiting review and live check."
+    }
+  ]
+}

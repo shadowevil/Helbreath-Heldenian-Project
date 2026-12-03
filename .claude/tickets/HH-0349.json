@@ -1,0 +1,75 @@
+{
+  "id": "HH-0349",
+  "summary": "d-090 client waves C12-C20: move client game.cpp functions to their subsystems",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "client",
+  "created": "2026-11-30T01:57:09Z",
+  "updated": "2026-12-01T02:40:35Z",
+  "links": {
+    "commits": [
+      "d9cf0550"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0333"
+    ]
+  },
+  "body": "HH-0333 waves C12-C20 (client game.cpp, d-090; folded d-091/d-092 work per the table): quest, cursor, screenshot, skills, player handlers, menu character, sprite residency, system handlers, chat.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** d9cf0550. Opus review PASS after fixes. Measured count: 18 functions and one struct moved, check_local_chat_command dropped; the 22 above was a miscount. Windows Debug built with no file changed during it; Linux is unbuilt until the next clean HEAD build. The review's nine live checks are pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD c3034845 exported and built on Linux Debug, server and client: 0 errors, 0 warnings. Windows and Release of a clean HEAD are unproven.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T03:41:55Z",
+      "body": "2026-11-29 (client editor), uncommitted. All of C12-C20 moved: 22 functions (proof script PASS for all 22: HEAD body vs new body, whitespace stripped, declared qualifier/member-access changes only; struct MenuCharEquipment moved verbatim with CalcHumanEquipment). game.cpp 6534 -> 5616 lines (measured). Windows Debug client and Linux client builds verified.\n- C12 npc_talk_handler -> NetworkMessageHandlers (network_messages_quest.cpp).\n- C13 draw_cursor -> hb::client::draw_cursor(CGame*) in cursor_art.cpp.\n- C14 create_screen_shot, save_screen_shot -> new screenshot.h/.cpp (hb::client).\n- C15 cache_process_skill_config, clear_skill_using_status -> new client_skills.h/.cpp (hb::client).\n- C16 init_player_response_handler, civil_right_admission_handler -> network_messages_player.cpp.\n- C17 CalcHumanEquipment, draw_object_on_move_for_menu (+ MenuCharEquipment) -> new menu_character_draw.h/.cpp.\n- C18 update_holiday_tiles, release_unused_sprites, pin_map_tile_sprites -> new sprite_residency.h/.cpp.\n- C19 connection_establish_handler, noticement_handler -> network_messages_system.cpp.\n- C20 send_chat_message, chat_msg_handler, check_ex_id -> chat_manager.cpp; check_local_chat_command -> chat_command_manager.cpp (hb::client).\nFree functions take CGame* game and reach CGame members as game->member. New files added to Client.vcxproj/.filters (filter Core); Linux CMake globs. Doc comments live in the headers only. Also done as asked: double blank in inventory_manager.h removed, duplicate doc comment removed from teleport_manager.cpp; `using namespace hb::shared::net;` in network_messages_events.cpp kept because CommonEvent is declared in hb::shared::net.\nReview note: the new homes are free functions in hb::client / NetworkMessageHandlers, a choice the plan left open."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T04:31:36Z",
+      "body": "2026-11-29 (client editor), after the review (PASS WITH FIXES), bak 6ba34aed, uncommitted.\nFixed: (1,7) check_local_chat_command dropped, send_chat_message calls ChatCommandManager::get().process_command directly, so chat_command_manager.h/.cpp are back to HEAD; (2,3) docs of send_chat_message and check_ex_id rewritten to what the code does; (4) three comments restored to HEAD text (client_skills.cpp, menu_character_draw.cpp, sprite_residency.cpp); (5) deploy.py comment; (6) network_messages_quest.cpp includes network_message_manager.h; (8) dialog_box_city_hall_menu.h and dialog_box_npc_talk.h dropped from game.cpp (overlay_log_res_msg.h stays: Overlay_LogResMsg is used there). A comment-by-comment script over all 19 definitions now finds no comment difference to HEAD.\nCORRECTION of my earlier count: \"22 functions\" was wrong. Measured by script (definitions in HEAD game.cpp that are gone now): 19 = 18 CGame members + the static CalcHumanEquipment; with check_local_chat_command dropped (not moved) that is 17 CGame members + CalcHumanEquipment = 18 moved functions, plus the struct MenuCharEquipment. What my earlier \"PASS\" lines were: a whitespace-stripped comparison of each function's HEAD text against its new text after applying the same declared substitutions to the HEAD text; it listed 19 functions (I mis-added). It was partly circular for comments, because the prefix substitution was applied to both sides, which is how three edited comments passed; the comment-by-comment check above closes that gap.\nCORRECTION of my build claim: I said no other client build ran during my final builds. I had only checked the process list at the start of a build, not during it. A client Linux build of another editor was running when I started one Windows build; that result is not used. Current state: Windows Debug client verified (no client build running before or after, 0 source files changed during it, 0 errors). Linux client: unverified under the rule: two attempts, and in both the dialog_box*, ccontrols and shared files changed during the build (21 and 30 files; first attempt also failed to link on another editor's IDialogBox::draw_mouse_hint). In the second attempt every object of my files compiled and linked with 0 errors, but it does not count."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:34Z",
+          "done": "2026-12-01T02:40:34Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:34Z",
+          "done": "2026-12-01T02:40:35Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:35Z",
+          "done": "2026-12-01T02:40:35Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

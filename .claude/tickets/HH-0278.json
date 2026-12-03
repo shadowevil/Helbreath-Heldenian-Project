@@ -1,0 +1,26 @@
+{
+  "id": "HH-0278",
+  "summary": "d-073 tester menu behind one compile-time flag; live stats not fenced by it",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:39Z",
+  "updated": "2026-11-29T07:08:43Z",
+  "links": {
+    "commits": [
+      "4e830d54"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "User ruling d-073: \"That is fine. However it should be set behind a compile time flag so whenever we decide to remove it, it's a definition change\".\n\nToday `TESTER_ONLY` is defined in 6 project-file entries (3 per side). Contribution, a live stat, is fenced by it.\n\n**Done when:**\n- one definition controls the flag;\n- builds with the flag off still compile and play;\n- nothing non-tester sits behind the flag.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 4e830d54. Sonnet review PASS. One switch in sources/dependencies/shared/build_flags.h, included by all 13 files that test it; the 7 project-file defines are removed; Contribution's enum and send_notify case are unfenced. Built verified with the flag on and off on Windows and Linux (editor). The tester flag also turns off the skill-point cheat check (game.cpp:4386), which comes back when the flag is removed. Left: a live check that the tester menu still works.\n\n**Live battery, 2026-11-28 (tester, honest client):** the tester menu opens from the status overlay. Add 100 contribution took it from 0 to 100, and teleport worked. Note: Add 1m gold showed no visible gold; that needs a separate look.\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** the tester menu worked live as well (TesterAction used for setup). Closing.\n"
+}

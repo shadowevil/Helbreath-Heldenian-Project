@@ -1,0 +1,65 @@
+{
+  "id": "HH-0552",
+  "summary": "A map that reaches 200 crops accepts no planting until the server restarts",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-12-01T00:33:32Z",
+  "updated": "2026-12-01T02:45:11Z",
+  "links": {
+    "commits": [
+      "0d79d97f"
+    ],
+    "files": [
+      "sources/server/map.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0549"
+    ]
+  },
+  "body": "`CMap::remove_crops_total_sum` takes one off only while the count is below MaxAgriculture (200), and planting is refused at 200 (item_manager.cpp:6087). At exactly 200 nothing can lower the count again, so no crop can be planted on that map until the server restarts. 2.20 has the same test (Map.cpp, bRemoveCropsTotalSum). Until HH-0549 a killed crop was taken off twice, at its death and at its removal, which kept the count low; it is now taken off once (guard 80430423), so a full map is easier to reach.\n\n**Plan (map.cpp, not edited):** take one off whenever the count is above 0.\n\n**Done when:** a map at 200 crops accepts planting again after a harvest; built on both platforms, reviewed.\n\nSource: server editor, by reading, 2026-11-30.\n\n**Edited 2026-11-30 (guard 51fbb05c over 33a05afc):** the count is lowered whenever it is above 0. Windows Debug only.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:45:09Z",
+          "done": "2026-12-01T02:45:09Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:45:10Z",
+          "done": "2026-12-01T02:45:10Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:45:11Z",
+          "done": "2026-12-01T02:45:11Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

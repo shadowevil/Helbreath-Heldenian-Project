@@ -1,16 +1,13 @@
 // overlay_wait_init_data.cpp: Waiting for server init data overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_wait_init_data.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
-#include <format>
 using namespace hb::client::sprite_id;
 
 Overlay_WaitInitData::Overlay_WaitInitData(CGame* game)
@@ -36,17 +33,10 @@ void Overlay_WaitInitData::on_update()
     {
         if (elapsed > 7000)
         {
-            // Close sockets
-            if (m_game->m_l_sock != nullptr)
-            {
-                m_game->m_l_sock.reset();
-            }
-            if (m_game->m_g_sock != nullptr)
-            {
-                m_game->m_g_sock.reset();
-            }
+            m_game->login_link().close();
+            m_game->game_link().close();
 
-            m_game->change_game_mode(GameMode::MainMenu);
+            hb::client::change_game_mode(m_game, GameMode::MainMenu);
             return;
         }
     }
@@ -54,24 +44,23 @@ void Overlay_WaitInitData::on_update()
 
 void Overlay_WaitInitData::on_render()
 {
-    std::string G_cTxt;
     uint32_t time = GameClock::get_time_ms();
     uint32_t elapsed = time - m_dwStartTime;
 
     if (elapsed >= 3000)
     {
         int dlgX, dlgY;
-        G_cTxt = std::format("Waiting for response... {}sec", elapsed / 1000);
-        draw_centered_notice_frame(dlgX, dlgY, G_cTxt, 72);
+        const auto title = hb::client::localization::get().count("ui.connect.wait_init.elapsed", elapsed / 1000);
+        draw_centered_notice_frame(dlgX, dlgY, title, 72);
 
         if (elapsed > 7000)
         {
-            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 95, UPDATE_SCREEN_ON_WAIT_INIT_DATA1);
-            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 110, UPDATE_SCREEN_ON_WAIT_INIT_DATA2);
+            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 95, hb::client::tr("ui.connect.wait_init.escape_instructions.line_1"));
+            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 110, hb::client::tr("ui.connect.wait_init.escape_instructions.line_2"));
         }
         else
         {
-            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 100, UPDATE_SCREEN_ON_WAIT_INIT_DATA3);
+            put_aligned_string(dlgX + 12, dlgX + 305, dlgY + 100, hb::client::tr("ui.connect.wait_init.connection_pending"));
         }
 
         draw_version();

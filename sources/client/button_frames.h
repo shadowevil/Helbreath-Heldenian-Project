@@ -1,9 +1,8 @@
 // button_frames.h: The size and placement offset of each frame of the old Button sheet (game_dialogs sprite 10)
 //
-// Text buttons now draw from the panel kit (CGame::draw_text_button); this table keeps the geometry the sheet's
+// Text buttons now draw from the panel kit (hb::client::draw_text_button); this table keeps the geometry the sheet's
 // frames had, so every button draws at the same place and size and every hit area is unchanged. A frame is drawn
 // at its caller's (x, y) plus (pivot_x, pivot_y). Generated from the sheet's manifest (HH-0097).
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -79,16 +78,16 @@ namespace hb::client::button_frame
 	{74, 20, 0, 0},   // 48
 	{74, 20, 0, 0},   // 49
 	{171, 30, 230, 7},   // 50
-	{176, 24, 364, 288},   // 51
-	{176, 24, 364, 318},   // 52
-	{176, 24, 364, 348},   // 53
-	{176, 24, 364, 378},   // 54
-	{176, 24, 364, 408},   // 55
-	{176, 24, 364, 288},   // 56
-	{176, 24, 364, 318},   // 57
-	{176, 24, 364, 348},   // 58
-	{176, 24, 364, 378},   // 59
-	{176, 24, 364, 408},   // 60
+	{207, 28, 364, 288},   // 51
+	{207, 28, 364, 318},   // 52
+	{207, 28, 364, 348},   // 53
+	{207, 28, 364, 378},   // 54
+	{207, 28, 364, 408},   // 55
+	{207, 28, 364, 288},   // 56
+	{207, 28, 364, 318},   // 57
+	{207, 28, 364, 348},   // 58
+	{207, 28, 364, 378},   // 59
+	{207, 28, 364, 408},   // 60
 	{107, 187, 0, 0},   // 61
 	{107, 187, 0, 0},   // 62
 	{74, 20, 0, 0},   // 63
@@ -113,6 +112,8 @@ namespace hb::client::button_frame
 	{117, 63, 0, 0},   // 82
 	}};
 
+	/// <summary>Returns the size and pivot of a button sheet frame; a zero rect for an out-of-range frame.</summary>
+	/// <tags>button sheet, frame geometry, hit area</tags>
 	constexpr rect rect_of(int frame)
 	{
 		return (frame >= 0 && static_cast<std::size_t>(frame) < rects.size()) ? rects[static_cast<std::size_t>(frame)] : rect{0, 0, 0, 0};

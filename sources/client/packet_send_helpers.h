@@ -1,81 +1,84 @@
 #pragma once
 
 #include "packet/packet_request.h"
+#include "action_id.h"
 #include "common_types.h"
 #include "net_messages.h"
 
 namespace hb::net {
 
-// Build a CommandCommon packet (no text). Fills header, player pos, timestamp.
-inline PacketCommandCommonWithTime make_common_command(
-	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir = 0)
+/// <summary>Builds a CommandCommon request of any request struct with its header filled; the caller sets the fields.</summary>
+/// <tags>command common, request, header</tags>
+/// <remarks>request_type is one of the packet_request.h structs whose first member is the PacketHeader. The header-only sub-types use PacketRequestHeaderOnly.</remarks>
+template <typename request_type>
+inline request_type make_common_request(uint16_t command)
 {
-	PacketCommandCommonWithTime pkt{};
-	pkt.base.header.msg_id = hb::shared::net::MsgId::CommandCommon;
-	pkt.base.header.msg_type = command;
-	pkt.base.x = player_x;
-	pkt.base.y = player_y;
-	pkt.base.dir = dir;
-	pkt.time_ms = GameClock::get_time_ms();
+	request_type pkt{};
+	pkt.header.msg_id = hb::shared::net::MsgId::CommandCommon;
+	pkt.header.msg_type = command;
 	return pkt;
 }
 
-// Build a CommandCommon packet (with text). Fills header, player pos.
-inline PacketCommandCommonWithString make_common_command_str(
-	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir = 0)
+/// <summary>Fills the part every CommandMotion request shares: the action, the request's seq, the player's tile and the timestamp.</summary>
+inline PacketCommandMotionBase make_motion_base(
+	uint16_t command, uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir)
 {
-	PacketCommandCommonWithString pkt{};
-	pkt.base.header.msg_id = hb::shared::net::MsgId::CommandCommon;
-	pkt.base.header.msg_type = command;
-	pkt.base.x = player_x;
-	pkt.base.y = player_y;
-	pkt.base.dir = dir;
+	PacketCommandMotionBase base{};
+	base.header.msg_id = hb::shared::net::MsgId::CommandMotion;
+	base.header.msg_type = command;
+	base.seq = seq;
+	base.x = player_x;
+	base.y = player_y;
+	base.dir = dir;
+	base.time_ms = GameClock::get_time_ms();
+	return base;
+}
+
+/// <summary>Builds a motion packet without a payload (stop, move, run, damagemove, getitem).</summary>
+inline PacketCommandMotion make_motion(
+	uint16_t command, uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir)
+{
+	PacketCommandMotion pkt{};
+	pkt.base = make_motion_base(command, seq, player_x, player_y, dir);
 	return pkt;
 }
 
-// Build a simple motion packet (stop, move, run, getitem, magic). Fills header, player pos, timestamp.
-inline PacketCommandMotionSimple make_motion(
-	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir,
-	int16_t dx = 0, int16_t dy = 0, int16_t type = 0)
-{
-	PacketCommandMotionSimple pkt{};
-	pkt.base.header.msg_id = hb::shared::net::MsgId::CommandMotion;
-	pkt.base.header.msg_type = command;
-	pkt.base.x = player_x;
-	pkt.base.y = player_y;
-	pkt.base.dir = dir;
-	pkt.base.dx = dx;
-	pkt.base.dy = dy;
-	pkt.base.type = type;
-	pkt.time_ms = GameClock::get_time_ms();
-	return pkt;
-}
-
-// Build an attack/attackmove motion packet. Fills header, player pos, target, timestamp.
+/// <summary>Builds an attack or attackmove motion packet: the target tile, the attack type and the target's object id.</summary>
+/// <tags>combat, attack</tags>
 inline PacketCommandMotionAttack make_motion_attack(
-	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir,
-	int16_t dx, int16_t dy, int16_t type, uint16_t target_id)
+	uint16_t command, uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir,
+	int16_t target_x, int16_t target_y, int16_t attack_type, uint16_t target_id)
 {
 	PacketCommandMotionAttack pkt{};
-	pkt.base.header.msg_id = hb::shared::net::MsgId::CommandMotion;
-	pkt.base.header.msg_type = command;
-	pkt.base.x = player_x;
-	pkt.base.y = player_y;
-	pkt.base.dir = dir;
-	pkt.base.dx = dx;
-	pkt.base.dy = dy;
-	pkt.base.type = type;
+	pkt.base = make_motion_base(command, seq, player_x, player_y, dir);
+	pkt.target_x = target_x;
+	pkt.target_y = target_y;
+	pkt.attack_type = attack_type;
 	pkt.target_id = target_id;
-	pkt.time_ms = GameClock::get_time_ms();
 	return pkt;
 }
 
-// Build a panning request packet.
-inline PacketRequestPanning make_panning_request(uint8_t dir)
+/// <summary>Builds the cast motion packet: the spell id.</summary>
+/// <tags>magic, spell cast</tags>
+inline PacketCommandMotionMagic make_motion_magic(
+	uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir, int16_t magic_type)
 {
-	PacketRequestPanning pkt{};
-	pkt.header.msg_id = hb::shared::net::MsgId::RequestPanning;
-	pkt.dir = dir;
+	PacketCommandMotionMagic pkt{};
+	pkt.base = make_motion_base(hb::shared::action::Type::Magic, seq, player_x, player_y, dir);
+	pkt.magic_type = magic_type;
+	return pkt;
+}
+
+/// <summary>Builds the spell release packet: the tile aimed at, the raw spell id and the object under the cursor (0 = none).</summary>
+/// <tags>magic, spell cast</tags>
+inline PacketRequestCastMagic make_cast_magic(
+	int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
+{
+	auto pkt = make_common_request<PacketRequestCastMagic>(hb::shared::net::CommonType::Magic);
+	pkt.target_x = target_x;
+	pkt.target_y = target_y;
+	pkt.magic_type = magic_type;
+	pkt.target_object_id = target_object_id;
 	return pkt;
 }
 

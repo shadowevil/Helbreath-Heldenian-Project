@@ -2,7 +2,6 @@
 //
 // All type definitions now live in platform_headers.h (hb::shared::types namespace).
 // This header exists for backward compatibility — include either one.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

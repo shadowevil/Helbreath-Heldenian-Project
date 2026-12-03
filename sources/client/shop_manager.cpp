@@ -1,9 +1,14 @@
 ﻿#include "shop_manager.h"
 #include "game.h"
+#include "net_link.h"
+#include "event_list_manager.h"
+#include "localization.h"
 #include "packet/packet_shop.h"
 #include "packet/packet_helpers.h"
 #include "log.h"
 #include "agent_journal.h"
+#include <cstddef>
+#include <memory>
 
 using namespace hb::shared::net;
 
@@ -26,6 +31,12 @@ void shop_manager::clear_items()
 	for (auto& item : m_item_list) item.reset();
 }
 
+void shop_manager::reset_session()
+{
+	clear_items();
+	m_pending_npc_config_id = 0;
+}
+
 bool shop_manager::has_items() const
 {
 	return m_item_list[0] != nullptr;
@@ -33,18 +44,15 @@ bool shop_manager::has_items() const
 
 void shop_manager::request_shop_menu(int16_t npc_config_id)
 {
-	// Request shop contents from server using NPC config ID
 	send_request(npc_config_id);
 }
 
 void shop_manager::send_request(int16_t npc_config_id)
 {
-	// clear existing shop items
 	for (int i = 0; i < game_limits::max_menu_items; i++) {
 		m_item_list[i].reset();
 	}
 
-	// Build and send shop request packet
 	char data[sizeof(hb::net::PacketShopRequest)]{};
 
 	auto* req = reinterpret_cast<hb::net::PacketShopRequest*>(data);
@@ -52,40 +60,42 @@ void shop_manager::send_request(int16_t npc_config_id)
 	req->header.msg_type = MsgType::Confirm;
 	req->npcConfigId = npc_config_id;
 
-	m_game->m_g_sock->send_msg(data, sizeof(hb::net::PacketShopRequest));
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_out", "game", data, sizeof(hb::net::PacketShopRequest));
-#endif
+	hb::client::send_game_packet_raw(m_game, data, sizeof(hb::net::PacketShopRequest), false);
 }
 
-void shop_manager::handle_response(char* data)
+void shop_manager::handle_response(char* data, uint32_t msg_size)
 {
-	const auto* resp = hb::net::PacketCast<hb::net::PacketShopResponseHeader>(
-		data, sizeof(hb::net::PacketShopResponseHeader));
+	const auto* resp = hb::net::PacketCast<hb::net::PacketShopResponseHeader>(data, msg_size);
 	if (!resp) {
 		return;
 	}
 
+	// Only the pending shop's reply: another's would replace the items of the shop on screen, or close it
+	if (m_pending_npc_config_id == 0 || resp->npcConfigId != m_pending_npc_config_id) {
+		return;
+	}
+
 	uint16_t itemCount = resp->itemCount;
+	// itemCount PacketShopItem follow the header: a message too short for them is ignored (HH-0211).
+	if (msg_size < sizeof(hb::net::PacketShopResponseHeader) + std::size_t{itemCount} * sizeof(hb::net::PacketShopItem)) {
+		return;
+	}
 
 	if (itemCount > game_limits::max_menu_items) {
 		itemCount = game_limits::max_menu_items;
 	}
 
-	// clear existing shop items
 	for (int i = 0; i < game_limits::max_menu_items; i++) {
 		m_item_list[i].reset();
 	}
 
-	// get item IDs from packet (they follow the header)
-	const int16_t* itemIds = reinterpret_cast<const int16_t*>(data + sizeof(hb::net::PacketShopResponseHeader));
+	const auto* sold = reinterpret_cast<const hb::net::PacketShopItem*>(data + sizeof(hb::net::PacketShopResponseHeader));
 
-	// Populate shop list from item configs
 	int shopIndex = 0;
 	int skippedCount = 0;
 	int notFoundCount = 0;
 	for (uint16_t i = 0; i < itemCount && shopIndex < game_limits::max_menu_items; i++) {
-		int16_t itemId = itemIds[i];
+		int16_t itemId = sold[i].item_id;
 		if (itemId <= 0 || itemId >= 5000) {
 			skippedCount++;
 			continue;
@@ -96,14 +106,11 @@ void shop_manager::handle_response(char* data)
 			continue;
 		}
 
-		// Create new item for shop based on config
 		m_item_list[shopIndex] = std::make_unique<CItem>();
 		CItem* item = m_item_list[shopIndex].get();
 		CItem* config = m_game->m_item_config_list[itemId].get();
 
-		// Copy item data from config
 		item->m_id_num = itemId;
-		std::memcpy(item->m_name, config->m_name, sizeof(item->m_name));
 		item->m_item_type = config->m_item_type;
 		item->m_equip_pos = config->m_equip_pos;
 		item->m_sell_price = config->m_sell_price;
@@ -120,19 +127,20 @@ void shop_manager::handle_response(char* data)
 		item->m_special_effect = config->m_special_effect;
 		item->m_swing_speed = config->m_swing_speed;
 		item->m_display_id = config->m_display_id;
+		item->m_instance.set_made_plus(sold[i].made_plus);
+		item->take_numbers(*config);
 
 		shopIndex++;
 	}
 
-	// Only show shop dialog if we have items and there was a pending request
-	if (shopIndex > 0 && m_pending_npc_config_id != 0) {
-		// enable the SaleMenu dialog - this will call enable_dialog_box which sets up the dialog
-		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0, nullptr);
+	if (shopIndex > 0) {
+		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0);
 		m_pending_npc_config_id = 0;  // clear pending request
-	} else if (m_pending_npc_config_id != 0) {
-		// No items available - show message to user
-		m_game->add_event_list("This shop has no items available.", 10);
+	} else {
+		event_list_manager::get().add_event(hb::client::tr("notice.shop.empty"), 10);
 		m_pending_npc_config_id = 0;
+		// The dialog opened empty when it asked for the items
+		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SaleMenu);
 	}
 }
 

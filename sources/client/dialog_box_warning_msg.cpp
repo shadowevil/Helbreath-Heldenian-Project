@@ -2,6 +2,7 @@
 #include "game.h"
 #include "inventory_manager.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
@@ -18,13 +19,12 @@ void DialogBox_WarningMsg::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 
-	draw_kit_notice_frame(m_game->get_panel_kit(), sX, sY, DEF_MSG_WARNING1, 40);
-	put_string(sX + 30, sY + 57, DEF_MSG_WARNING2, GameColors::UIOrange);
-	put_string(sX + 30, sY + 74, DEF_MSG_WARNING3, GameColors::UIOrange);
-	put_string(sX + 30, sY + 92, DEF_MSG_WARNING4, GameColors::UIOrange);
-	put_string(sX + 30, sY + 110, DEF_MSG_WARNING5, GameColors::UIOrange);
+	draw_notice_frame(sX, sY, hb::client::tr("ui.battle_area.title"), 40);
+	put_string(sX + 30, sY + 57, hb::client::tr("ui.battle_area.warning.line_1"), hb::client::dialog_text::role::warning);
+	put_string(sX + 30, sY + 74, hb::client::tr("ui.battle_area.warning.line_2"), hb::client::dialog_text::role::warning);
+	put_string(sX + 30, sY + 92, hb::client::tr("ui.battle_area.civilian_instructions.line_1"), hb::client::dialog_text::role::warning);
+	put_string(sX + 30, sY + 110, hb::client::tr("ui.battle_area.civilian_instructions.line_2"), hb::client::dialog_text::role::warning);
 
-	// OK button
 	if (mouse_in(btn_ok))
 		draw_text_button(sX + 122, sY + 127, 1);
 	else
@@ -33,7 +33,6 @@ void DialogBox_WarningMsg::on_draw()
 
 bool DialogBox_WarningMsg::on_click()
 {
-	// OK button click
 	if (mouse_in(btn_ok))
 	{
 		disable_this_dialog();
@@ -43,7 +42,7 @@ bool DialogBox_WarningMsg::on_click()
 	return false;
 }
 
-bool DialogBox_WarningMsg::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_WarningMsg::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_item_index = type;

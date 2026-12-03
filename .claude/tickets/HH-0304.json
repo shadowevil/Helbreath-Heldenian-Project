@@ -1,0 +1,23 @@
+{
+  "id": "HH-0304",
+  "summary": "Majestic points silently zeroed below max level; the client keeps showing them",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T21:58:10Z",
+  "updated": "2026-11-29T22:39:53Z",
+  "links": {
+    "commits": [
+      "d07ed60c"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "force_recall_process() (server game.cpp:12276-12279) sets m_gizon_item_upgrade_left = 0 every tick for any character below max level, without telling the client. The tester menu's +100 majestics (game.cpp:5801-5807) on a level 80 character were zeroed on the next tick, the client kept showing 100, and the majestic spend then got no reply (state_change_handler returns silently at ~8435 when no points are left). 2.20 earns majestics only at max level; 3.82 has no below-max zeroing. Pre-existing (dd0ca011), not protocol 5.\n\n**Done when:** the tester majestic add refuses below max level with a notice, the client is told when points are zeroed (Notify::GizonItemUpgradeLeft), and a max-level character spends majestics live.\n\nSource: round 26, 2026-11-29.\n\n**Committed, 2026-11-29:** d07ed60c (with HH-0303): force_recall_process sends GizonItemUpgradeLeft 0 once when it zeroes a non-zero count; tester +100 majestics refused below max level with a notice. Review PASS. Live check pending.\n\n**Live round 27, 2026-11-29: PASS.** Mg0135 +100 majestics (audit 1159), spent on stats (DB str 39, mag 98, 297 left); Fx5127 refused with the notice, DB 0.\n"
+}

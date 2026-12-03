@@ -1,12 +1,13 @@
-// regen_manager.cpp: Player HP/MP/SP regen, hunger consumption, and poison ticks.
-
 #include "regen_manager.h"
 #include "game.h"
 #include "client.h"
 #include "combat_manager.h"
 #include "shared_calculations.h"
+#include "action/health.h"
 #include "log.h"
 #include <algorithm>
+#include "random_util.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 
@@ -54,15 +55,12 @@ void RegenManager::tick_hp(int client_h, uint32_t time, int hunger_delay_ms)
 	{
 		if (!is_regen_suppressed(client_h))
 		{
-			int max_hp = m_game->get_max_hp(client_h);
+			int max_hp = hb::server::player_stats::get_max_hp(*m_game, client_h);
 			if (m_game->m_client_list[client_h]->m_hp < max_hp)
 			{
 				int amount = calc_hp_regen(client_h);
-				m_game->m_client_list[client_h]->m_hp += amount;
-				if (m_game->m_client_list[client_h]->m_hp > max_hp)
-					m_game->m_client_list[client_h]->m_hp = max_hp;
-				if (m_game->m_client_list[client_h]->m_hp <= 0)
-					m_game->m_client_list[client_h]->m_hp = 0;
+				hb::server::action::health::apply_delta(*m_game, hb::server::action::health::player(client_h), amount, {},
+					hb::server::action::hp_cause::regen, {.max = max_hp, .floor = 0});
 				m_game->send_notify_msg(0, client_h, Notify::Hp, 0, 0, 0, 0);
 			}
 		}
@@ -77,7 +75,7 @@ void RegenManager::tick_mp(int client_h, uint32_t time, int hunger_delay_ms)
 	{
 		if (!is_regen_suppressed(client_h))
 		{
-			int max_mp = m_game->get_max_mp(client_h);
+			int max_mp = hb::server::player_stats::get_max_mp(*m_game, client_h);
 			if (m_game->m_client_list[client_h]->m_mp < max_mp)
 			{
 				int amount = calc_mp_regen(client_h);
@@ -97,7 +95,7 @@ void RegenManager::tick_sp(int client_h, uint32_t time, int hunger_delay_ms)
 	{
 		if (!is_regen_suppressed(client_h))
 		{
-			int max_sp = m_game->get_max_sp(client_h);
+			int max_sp = hb::server::player_stats::get_max_sp(*m_game, client_h);
 			if (m_game->m_client_list[client_h]->m_sp < max_sp)
 			{
 				int amount = calc_sp_regen(client_h);
@@ -125,7 +123,6 @@ int RegenManager::calc_hp_regen(int client_h) const
 {
 	auto* p = m_game->m_client_list[client_h];
 
-	// Evaluate formulas from engine
 	int ceiling = hb::shared::calc::hp_regen_max_roll(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)p->m_vit});
 	int base_floor = hb::shared::calc::hp_regen_min_roll(m_game->m_formula_engine,
@@ -135,14 +132,12 @@ int RegenManager::calc_hp_regen(int client_h) const
 
 	if (ceiling <= 0) return 0;
 
-	// Pick outcome type first: 1=low, 2=high, 3=average
-	int pick = m_game->dice(1, 3);
+	int pick = hb::server::random_util::dice(1, 3);
 
-	// Roll 3 times for the selected outcome
 	int rolls[3];
 	for (int i = 0; i < 3; i++)
 	{
-		int roll = m_game->dice(1, ceiling);
+		int roll = hb::server::random_util::dice(1, ceiling);
 		rolls[i] = std::max(base_floor, roll);
 	}
 
@@ -154,11 +149,9 @@ int RegenManager::calc_hp_regen(int client_h) const
 	else
 		base = (rolls[0] + rolls[1] + rolls[2]) / 3;
 
-	// Add variance bonus: [0, variance]
 	if (variance > 0)
-		base += m_game->dice(1, variance + 1) - 1;
+		base += hb::server::random_util::dice(1, variance + 1) - 1;
 
-	// Existing modifiers
 	if (p->m_side_effect_max_hp_down != 0)
 		base -= (base / p->m_side_effect_max_hp_down);
 	int total = base + p->m_hp_stock;
@@ -170,7 +163,6 @@ int RegenManager::calc_mp_regen(int client_h) const
 {
 	auto* p = m_game->m_client_list[client_h];
 
-	// Evaluate formulas from engine
 	int ceiling = hb::shared::calc::mp_regen_max_roll(m_game->m_formula_engine,
 		hb::shared::calc::mag{(double)p->m_mag},
 		hb::shared::calc::angelic_mag{(double)p->m_angelic_mag});
@@ -183,14 +175,12 @@ int RegenManager::calc_mp_regen(int client_h) const
 
 	if (ceiling <= 0) return 0;
 
-	// Pick outcome type first: 1=low, 2=high, 3=average
-	int pick = m_game->dice(1, 3);
+	int pick = hb::server::random_util::dice(1, 3);
 
-	// Roll 3 times for the selected outcome
 	int rolls[3];
 	for (int i = 0; i < 3; i++)
 	{
-		int roll = m_game->dice(1, ceiling);
+		int roll = hb::server::random_util::dice(1, ceiling);
 		rolls[i] = std::max(base_floor, roll);
 	}
 
@@ -202,9 +192,8 @@ int RegenManager::calc_mp_regen(int client_h) const
 	else
 		base = (rolls[0] + rolls[1] + rolls[2]) / 3;
 
-	// Add variance bonus: [0, variance]
 	if (variance > 0)
-		base += m_game->dice(1, variance + 1) - 1;
+		base += hb::server::random_util::dice(1, variance + 1) - 1;
 
 	int total = apply_percent_bonus(base, p->m_add_mp);
 	return total;
@@ -214,7 +203,6 @@ int RegenManager::calc_sp_regen(int client_h) const
 {
 	auto* p = m_game->m_client_list[client_h];
 
-	// Evaluate formulas from engine
 	int ceiling = hb::shared::calc::sp_regen_max_roll(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)p->m_vit});
 	int base_floor = hb::shared::calc::sp_regen_min_roll(m_game->m_formula_engine,
@@ -224,14 +212,12 @@ int RegenManager::calc_sp_regen(int client_h) const
 
 	if (ceiling <= 0) return 0;
 
-	// Pick outcome type first: 1=low, 2=high, 3=average
-	int pick = m_game->dice(1, 3);
+	int pick = hb::server::random_util::dice(1, 3);
 
-	// Roll 3 times for the selected outcome
 	int rolls[3];
 	for (int i = 0; i < 3; i++)
 	{
-		int roll = m_game->dice(1, ceiling);
+		int roll = hb::server::random_util::dice(1, ceiling);
 		rolls[i] = std::max(base_floor, roll);
 	}
 
@@ -243,9 +229,8 @@ int RegenManager::calc_sp_regen(int client_h) const
 	else
 		base = (rolls[0] + rolls[1] + rolls[2]) / 3;
 
-	// Add variance bonus: [0, variance]
 	if (variance > 0)
-		base += m_game->dice(1, variance + 1) - 1;
+		base += hb::server::random_util::dice(1, variance + 1) - 1;
 
 	int total = apply_percent_bonus(base, p->m_add_sp);
 

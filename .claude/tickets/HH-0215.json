@@ -1,0 +1,39 @@
+{
+  "id": "HH-0215",
+  "summary": "Ice resist check differs from 3.82 (hit ratio, floor, NPC resist, admin immunity)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:56:46Z",
+  "updated": "2026-11-27T21:26:50Z",
+  "links": {
+    "commits": [
+      "0239d150",
+      "56805842"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0214"
+    ]
+  },
+  "body": "Found by the HH-0214 editor, 2026-11-27: CombatManager::check_resisting_ice_success (sources/server/combat_manager.cpp:1474 as of 2026-11-27) differs from 3.82 bCheckResistingIceSuccess (Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp ~33030): ours ignores attacker_dir and hit_ratio, rolls dice(1,100) and floors the resist at 1; 3.82 rolls dice(1, 100 + iHitRatio), floors the resist at 10, uses resist_magic/2 for NPC targets (ours resist_magic - resist_magic/3), and makes admin players immune. Every ice spell path and the NPC melee ice attacks share it.\n\n**Done when:** the function matches 3.82 by source (or each difference is justified), callers pass the 3.82 arguments, reviewed, an ice cast measured live against a target.\n\nSource: HH-0214 editor report, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** 0239d150. Sonnet review PASS WITH FIXES against the org 3.82-bundle Game.cpp:33030-33055 (admin level only, no GM-mode check; NPC resist/2; floor 10; dice(1,100+ratio)); callers verified (NPC melee 11635-11688, ice storm 33837/33875, player spells 18272). Fix applied: the player-target ice weapon freeze (special ability 2, combat_manager.cpp attack_attacker_ability case 2) now gated with dir 0 / ratio 50 as 3.82 Game.cpp:62096. Not ported at all in ours: the ice GBH (item 766) freezes 61931/61941 and the ice weapon vs NPC freeze 62457 (filed separately), NPC ice spells (HH-0225), water damage bonus (HH-0224). Server build 0 errors. Live ice cast vs a target pending the next deploy.\n\n**Re-check against 2.20, 2026-11-27 (pm):** this port used the community 3.82 bundle, which d-055 rules out. Being re-checked against the official 2.20-Game-Server-Source; community-only parts will be reverted.\n\n### 2.20 audit (d-055, refined rule: 2.20 mechanism changed by 3.82 -> use 3.82; new in 3.82 -> evaluate first)\n\n- **Resist formula (case a, keep 3.82).** 2.20 `bCheckResistingIceSuccess` (hg220 Game.cpp:32370-32406): admin immune, player m_iAddAbsWater*2 + 30 s warm effect, NPC resist_magic - resist_magic/3, floor 1, dice(1,100), hit ratio unused. 3.82 (game382.cpp:33030-33050) changed it: NPC resist_magic/2, floor 10, dice(1, 100 + ratio). Ours matches 3.82. No change.\n- **Dropped by 3.82, recorded for the user:** 2.20 makes NPCs with DEF_ATTRIBUTE_WATER immune (hg220 32396); 3.82 removed it, so ours has no water-NPC immunity.\n- **Player spell callers (fixed).** 2.20 passes the spell hit ratio iResult (hg220 21290-21826, 22734-22772). 3.82 passes iIceAtkRatio = m_iAddDamageWater*4 (game382 18272), which comes from the elemental damage system: new in 3.82, reverted under HH-0224 and waiting for the user. 2.20's iResult cannot go into 3.82's dice(1, 100 + ratio): spells 80+ add 10000, so the target could almost never resist, which neither version does. The ratio is therefore 0. Removed the always-0 `ice_atk_ratio` member from `player_cast_context` and pass a literal 0 at every caller (magic_manager.cpp).\n- **Dynamic object callers.** 2.20 passes dir 1 (hg220 33447/33504) and 3.82 dir 0 (game382 33837/33875). The direction is unused in both, so there is no behaviour difference. No change.\n- **Ice weapon (special ability 2) vs a player (case a, keep 3.82).** 2.20 (hg220 13275-13285): freeze 30 s with no resist roll. 3.82 (game382 62096-62104) adds the resist gate (dir 0, ratio 50). Ours matches 3.82. No change.\n\n**2.20 audit committed, 2026-11-27 (pm):** 56805842. 3.82 resist formula kept (an update of 2.20 32370-32406); player_cast_context.ice_atk_ratio removed, spells pass spell_ice_attack_ratio = 0 (3.82's argument is the elemental bonus, a new feature in user_review as HH-0224). Note: with 0, player ice is resisted less often than 2.20, where the spell hit ratio was passed. Sonnet review PASS against both sources; server build 0 errors. Live ice cast pending the deploy.\n\n**Live, round 6, 2026-11-27 (tester):** non-admin Mg0135 frozen by a spawned Frost (\"You have been frozen!\" then released) - verified once. Admin immunity not exercised: in resurr2 nothing attacked Mv2985 for 60 s. Unverified.\n\n**Live, 2026-11-27 (round 7 tester):** non-admin Mg0135 frozen by a Frost again; admin Mv2985 hit by Frosts 6 times over two runs with no MagicEffectOn (0x0B27). Done on that evidence (6 hits, not the planned 30 s: he died first).\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-11-27T19:57:21Z",
+      "body": "Editor, 2026-11-27: function matched to the org's 3.82-bundle Game.cpp:33030 (admin immune, NPC resist/2, floor 10, dice(1,100+hit_ratio)); the local classic copy is an older build and differs. Callers: NPC melee unchanged (already 3.82), ice storm passes 0/m_v1, 31 player-spell sites pass the new ice_atk_ratio (0 here, no water bonus). Checkpoints 455d352a, e9a421be. Server build 0 errors; review running."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T19:59:09Z",
+      "body": "Editor progress (HH-0215), unbuilt/uncommitted when written.\n- check_resisting_ice_success matched to 3.82 (admin immune, NPC resist/2, floor 10, dice(1,100+hit_ratio)).\n- Player spell callers pass ice_atk_ratio (3.82 m_iAddDamageWater*4; 0 here, field not ported); ice-storm callers pass dir 0.\n- Ice weapon: attack_attacker_ability case 2 (player target) now gated by the check with dir 0, ratio 50 (3.82 Game.cpp:62096).\n- Not ported in ours: ice GBH item 766 freeze (3.82:61931, 61941) and ability-2 ice freeze vs an NPC target (3.82:62457). NPC ice spells also missing from npc_magic_handler. Separate gaps."
+    }
+  ]
+}

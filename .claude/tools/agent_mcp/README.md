@@ -94,6 +94,7 @@ batch/injection harnesses; any new testing capability hangs off the bridge rathe
 | `hb_press_bench` `{display_id?,repeats?,live_path?,raw?}` | time the grass press field of every creature's last death frame, 8 directions: the shipped distance transform against the old brute force, with the max strength / push difference between the two fields and the cells differing; one row per creature, largest silhouette first (no `display_id` = every registered creature, one bridge request each). `live_path` `old` / `new` instead switches what the world presses with (`old` = every death frame its own brute-force shape, the pre-HB-0748 path, for an A/B). CLI: `hb_flow.py press-bench [--display-id N] [--repeats N] [--live-path old\|new]` (HB-0748). Debug only; holds the client's frame while a creature is benched; not batchable (a whole-registry bench outruns the 180 s batch budget) |
 | `hb_inject` `{type,...}` | dispatch server messages built by the client's serializers as if the world socket read them (HB-0395): `script_strings {rows}`, `entity_subtitle_changed {object_id,slot,subtitle_id,colour?}`, `script_text {string_id,audience}`, `raw {id,payload?}` (a u16 message id, then the body as hex bytes exactly as given - malformed on purpose if you like; `id` 512 is `entity_motion_bundle`); replies `{type, queued}` |
 | `hb_set_audio` `{master_muted?,master?,music?,effects?,persist?}` | set the client's audio live on ANY screen, in the world included: `master_muted` (bool), volumes as whole numbers 0..100, `persist:true` also saves them to `client.json` (default: lasts until exit). No arguments reads back. Replies with what is now set; `hb_get_state` carries the same as `audio:`. Batchable. This is the in-world mute (`hb_flow` `mute` / `unmute` use it when the client is logged in) |
+| `hb_frame_trace` `{action:arm\|read\|clear,capacity?,max?}` | frame pacing trace (HH-0141): one row per drawn frame in a ring (`capacity`, default 600). `read` returns a summary of all held rows (present-to-present percentiles, hitches, work vs present-call ms, updates per frame, unlock-path counts, texture loads/ms, draw_objects ms, `still_while_moving`) and the most recent `max` rows as arrays under `columns`; reading does not disarm; `clear` stops. Batchable |
 | `hb_clients` `{action?,client?,port?,host?,ports?}` | list / discover / register / forget clients, or set which one an omitted selector means. Forgetting or discovering the last client leaves nothing registered; `register` names who holds a port that does not answer; a client whose port has NO listener (process gone) is dropped automatically by `list` or by a failed call |
 | `hb_parallel` `{groups}` or `{clients,steps}` | release several clients from one barrier so they act at the same moment |
 | `hb_flow` `{flow, identity_file?, name?, preset?, direction?, x?, y?, screen?, ...}` | run one whole `hb_driver` flow (log in, create a character, enter, step, switch, time an entry, ...) over this server's own connection - see "Reusable flows" below. Top-level arguments only, checked per flow; names take `_` or `-` |
@@ -117,8 +118,7 @@ tool runs the in-session flows through the MCP server.
 | `identity` | `new_identity(path)` / `load_identity` / `delete_identity`: a throwaway account, password and characters in a JSON file under `working/`. Only `public()` output is ever printed (the password masked) |
 | `flows` | `go_to_main_menu`, `set_master_mute`, `create_account`, `log_in`, `create_character`, `select_character`, `delete_character`, `enter_world`, `switch_character`, `log_out`, `quit_client` |
 | `world` | `player_tile`, `calibrate`, `aim_tile`, `click_tile`, `step`, `time_entry` |
-| `server_logs` | `log_watch`, `wait_logout_saved` (save queued, then session closed, then persistence batch) |
-| `player_db` | `read_position`, and `write_position` under every `test.md` guard |
+| `player_db` | SQLite `read_position`, and `write_position` under every `test.md` guard: the server must be stopped (no `-wal`/`-shm`, `BEGIN EXCLUSIVE`), the write is a compare-and-swap, and a `db_snapshot.py` set of the file comes first |
 | `running` | `launch_client(port)`: a context manager that saves the files, mutes through `client.json`, launches, and on ANY exit stops that PID and then restores the files |
 
 ```python
@@ -134,13 +134,9 @@ with running.launch_client(port=8892, exe=r"<repo>\game\client\Game_x64_win.exe"
 ```
 
 `python .claude/tools/agent_mcp/hb_flow.py --help` lists the CLI flows. Every state that must outlive one
-CLI call lives in a file under `working/`: the identity, the pid file, the client-file backup and the
-logout proof. Path arguments (`--backup-dir`, `--pid-file`, `--proof-file`, `--identity`, `--file`) may be
+CLI call lives in a file under `working/`: the identity, the pid file, the client-file backup. Path arguments (`--backup-dir`, `--pid-file`, `--identity`, `--file`) may be
 relative: they resolve against the repo root, not the cwd; so does the MCP `identity_file`. `logout` ends on the
-main menu, or with `to:"login"` (CLI `--to login`) on the login screen. Over MCP, the `switch` and `logout` flows take
-`proof_file` (a path under `working/`, relative = from the repo root), `name` (default: the character being played)
-and `save_timeout` to write the same logout-save proof - the world-log lines proving the save committed - and return
-it as `logout_proof` / `logout_proof_file`; a bad path is refused before the logout runs. Over MCP, `hb_flow` takes its arguments
+main menu, or with `to:"login"` (CLI `--to login`) on the login screen. Over MCP, `hb_flow` takes its arguments
 top-level and refuses a key the flow does not take (an `args:{...}` wrapper, a stray `x` on `step`) with the
 list of keys it does take. Tests:
 - `python -I .claude/tools/agent_mcp/hb_driver_selftest.py` runs the library against an in-process fake client;

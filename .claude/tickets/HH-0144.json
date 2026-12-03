@@ -1,0 +1,183 @@
+{
+  "id": "HH-0144",
+  "summary": "DB phase 1: world database (model, seed migration, stores moved)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:42Z",
+  "updated": "2026-11-27T05:57:35Z",
+  "links": {
+    "commits": [
+      "d0c4eb84"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "`world_model` from today's gamedata.db and mapinfo.db tables (incl. formulas, scaling_profiles per d-044); seed migration 0001 generated from `sources/database/{gamedata,mapinfo}`; game config and map info stores read through the facade.\n\n**Done when:** the server loads identical content from world.db as from the old files (compared).\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Open, 2026-11-26:** user on d-044's formulas -> world: \"formulas may warrant their own database or external file system\". Not settled; formulas (and scaling_profiles) stay out of the world model until the user picks own database vs external files.\n\n**Settled, 2026-11-26:** user: \"External files for formulas\" (d-044 amendment). Formulas move to external files under staged/server/formulas/ loaded by the server (with reload; a bad file is refused and the old formula kept); not part of the world model. scaling_profiles stays in world.\n\n**Plan (server editor, 2026-11-26):**\n- **Model:** `sources/server/db/world_model.{h,cpp}` - one `schemata::Model` with the 42 world tables, same names and columns as today: gamedata.db minus `formulas` (external files, d-044 amendment), the operator tables `admins`, `admin_command_permissions`, `banned_list` (player, HH-0146) and `event_schedule` (server.json, HH-0145; read only for a \"differs\" warning), plus all of mapinfo.db; no `meta` (Schemata's `__schemata_meta` holds the fingerprint) and a one-row `database_environment` channel stamp, refused on a channel mismatch. `scaling_profiles` included. The C++ is generated once from the CREATE TABLEs by a scratch script, then hand-kept.\n- **Seed 0001:** `sources/database/build_world_seed.py` writes `sources/database/world/data/0001_seed_world_content.sql` (tracked, d-044 item 1) from the `<t>.data.sql` files of those tables, byte-preserving (embedded CR kept, file marked `-text`), deterministic, `--check` to prove it is current. Until HH-0149 the per-table `.data.sql` files stay the edit point and 0001 is regenerated; a changed 0001 is refused by Schemata on an existing world.db (hash recorded), so in DEV the operator deletes world.db (static content, rebuilt at boot).\n- **Ensure:** the existing `database_set` ensure hook runs `migrate_and_ensure(world_model, migrations/world/)` for world only (fixed path relative to the server folder; deploy copies it later, not wired here).\n- **Stores:** content loaders get their own handle (world.db or legacy gamedata.db/mapinfo.db by a compile-time switch); operator tables and formulas stay on legacy gamedata.db. Port of the loaders onto `schemata::driver::Statement` vs a raw read handle on world.db is put to the Coordinator.\n- **Comparison:** `sources/database/compare_world.py` opens old and new read-only and compares per table `PRAGMA table_info`, row count and a digest of ordered rows with `typeof()` per column (ignoring `__schemata_*`), against an old pair built into scratch; plus the boot \"Config hashes computed\" lines old vs new.\n\n**Findings (server editor, 2026-11-26):** model, seed, ensure and the comparison have landed; the content switch exists and defaults to the legacy path.\n- world_model (sources/server/db/world_model.{h,cpp}): 41 tables (22 gamedata + 19 mapinfo) plus database_environment; summon_thresholds' dead key to npc_configs_old is dropped.\n- Seed: sources/database/build_world_seed.py writes world/data/0001_seed_world_content.sql (1,316,144 bytes, measured; --check passes). db/world_schema.cpp runs migrate_and_ensure from migrations/world/ and stamps the channel. Measured on a scratch copy: first boot 58 statements and 1 migration applied; second boot unchanged, 0 applied; a changed 0001 is refused.\n- Comparison (measured): compare_world.py finds 41 tables and 5,833 rows identical (columns, keys, indexes, rows with typeof, sqlite_sequence), and a mutation is detected. All 8 boot config hashes are identical, legacy vs world; the full boot logs differ only in the build id and the content file name.\n- Switch: db/world_content.h content_from_world (compile-time, false). When on, the loaders read world.db through a raw read-only handle. Formulas and the operator tables stay in gamedata.db; LoadScalingProfiles is split out of LoadFormulas.\n- Remaining:\n  - Flip the switch after deploy ships migrations/world/.\n  - Optional Statement-API port of the loaders.\n  - G4: formulas as files.\n  - HH-0149: retirement.\n- Unverified: the reload paths with the switch on.\n\n**Correction, 2026-11-26:** the first line's \"incl. formulas\" is stale; formulas, operator tables, event_schedule and meta stay in gamedata.db (d-044). Review a372 passed with fixes (missing migrations/world closed all Schemata DBs; world.db log path; compare_world CHECKs and missing-column crash; comments; snake_case locals); fixes in progress.\n\n**Committed, 2026-11-26:** review passed (round 2, after fixes). Deployed and booted locally: world schema ensured, migration 0001 applied, all four databases open, server activated. Not verified: Linux build after the fixes, reload paths with the switch on. Remaining: flip content_from_world (G3), formulas as external files (G4). A/B handle question: proceeding with B (raw read handle, port in HH-0149) unless the user says otherwise.\n\n**G5 done, 2026-11-26:** review passed; two hardening fixes applied (Schemata column getters catch exceptions, prepare clears the last error). Deployed and booted locally with the switch off: all eight config hashes match cb7a4d20. Switch-on boot and reload were verified by the editor on Linux; switch-on reload on Windows is unverified.\n\n**G6 done, 2026-11-26 (d-049):** cut over completely; switch, legacy content path and raw content backend removed; mapinfo.db never opened; missing or empty migrations/world refuses start (exit 1). Review passed; its two fixes applied (column reads catch driver exceptions, an empty folder gets its own refusal). Live server redeployed: loads from world.db, all eight config hashes match e616cd1d. Not verified: refusal on a changed seed, reload on Windows. Left for HH-0149: unused Save* content writers, GetMapNamesFromDatabase, mapinfo_fingerprint, deploy/database build of mapinfo.db and the duplicate gamedata tables, server_config legacy_stores, mapinfo comments. Remaining here: G4 formulas as external files.\n\n**Committed, 2026-11-26:** d0c4eb84 (G4 formula files; review PASS with fixes, fixes applied: formulas table dropped, listing refuses cleanly). Scratch boot: 14 formulas, Balance 957118171cd4... Live game/server still runs the old build; closes after the live redeploy with gamedata.db rebuilt.\n\n**Live, 2026-11-26 23:57:** local server redeployed with gamedata.db rebuilt (fingerprint 6c12d6aa, operator rows carried: 12 permissions, 1 admin, 1 ban) and formulas/ deployed. Boot: 14 formulas validated, Items 01f0988d..., Balance 957118171cd4..., Game server activated.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T01:22:33Z",
+      "body": "G5 S1, options before a large rewrite (server editor, 2026-11-27): Schemata exposes no sqlite3 handle (driver::Connection has prepare/execute only; no native accessor in any vendored header). The content loaders use raw sqlite3 (game_config_sqlite_store.cpp: about 30 content prepares and most of its 185 column reads; map_info_sqlite_store.cpp: 20 prepares, 116 column reads; plus game.cpp spawn_map_npcs_from_database). A1 (recommended): a small reader interface in server/db with a raw-sqlite3 backend (legacy files) and a schemata::driver::Statement backend (world), and the content loaders ported to it once; one loader body, and the legacy backend calls the same sqlite3_* functions as today. A3: Statement only, legacy files opened through Schemata too (changes the legacy open and journal mode, so not byte-identical). A4: a native-handle accessor upstream in Schemata, re-vendored (outside this repo, d-045; the user's call). Waiting on the Coordinator's pick."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "World model",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Model tables from today's gamedata.db and mapinfo.db (scaling_profiles included)",
+          "status": "done",
+          "started": "2026-11-27T00:42:42Z",
+          "done": "2026-11-27T00:50:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Keep formulas out of the model (external files, d-044 amendment)",
+          "status": "done",
+          "started": "2026-11-27T00:50:38Z",
+          "done": "2026-11-27T00:50:38Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Seed migration 0001",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Generate migration 0001 from sources/database/{gamedata,mapinfo}",
+          "status": "done",
+          "started": "2026-11-27T00:50:38Z",
+          "done": "2026-11-27T00:50:39Z"
+        },
+        {
+          "id": "S2",
+          "title": "Run it against an empty world.db",
+          "status": "done",
+          "started": "2026-11-27T00:50:39Z",
+          "done": "2026-11-27T00:50:39Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Stores through the facade",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Game config and map info stores read through the facade",
+          "status": "done",
+          "started": "2026-11-27T01:00:24Z",
+          "done": "2026-11-27T01:00:24Z"
+        },
+        {
+          "id": "S2",
+          "title": "Compare loaded content against the old files: identical",
+          "status": "done",
+          "started": "2026-11-27T01:00:24Z",
+          "done": "2026-11-27T01:00:24Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Formulas as external files",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User ruling: external files for formulas",
+          "status": "done",
+          "started": "2026-11-26T20:28:46Z",
+          "done": "2026-11-26T20:28:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Move formulas to staged/server/formulas/ loaded by the server",
+          "status": "done",
+          "started": "2026-11-27T04:12:51Z",
+          "done": "2026-11-27T04:28:02Z"
+        },
+        {
+          "id": "S3",
+          "title": "Reload, and refuse a bad file keeping the old formula",
+          "status": "done",
+          "started": "2026-11-27T04:28:02Z",
+          "done": "2026-11-27T04:28:02Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "World reads through the Schemata connection (user chose A, 2026-11-26)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Replace the raw read-only sqlite3 handle with reads through database_set's world connection",
+          "status": "done",
+          "started": "2026-11-27T01:21:41Z",
+          "done": "2026-11-27T01:29:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Switch-on boot and reload give the same content hashes as the legacy path",
+          "status": "done",
+          "started": "2026-11-27T01:29:38Z",
+          "done": "2026-11-27T01:45:39Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review, commit",
+          "status": "done",
+          "started": "2026-11-27T01:53:59Z",
+          "done": "2026-11-27T01:53:59Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "Cut over completely to world.db (d-049)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove content_from_world, the legacy content read path and the raw content backend",
+          "status": "done",
+          "started": "2026-11-27T01:55:44Z",
+          "done": "2026-11-27T02:02:41Z"
+        },
+        {
+          "id": "S2",
+          "title": "mapinfo.db no longer opened; missing world migrations refuse boot",
+          "status": "done",
+          "started": "2026-11-27T02:02:41Z",
+          "done": "2026-11-27T02:10:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Deploy, boot, hashes match; review; commit",
+          "status": "done",
+          "started": "2026-11-27T02:21:20Z",
+          "done": "2026-11-27T02:21:20Z"
+        }
+      ]
+    }
+  ]
+}

@@ -3,7 +3,6 @@
 // This is the single entry point for all text rendering in the game.
 // The game should only use hb::shared::text:: functions for text rendering.
 // Engines provide ITextRenderer (TTF) and IBitmapFont implementations.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -12,6 +11,7 @@
 #include "bitmap_font_factory.h"
 #include "primitive_types.h"
 #include <algorithm>
+#include <string_view>
 
 namespace hb::shared::text {
 
@@ -42,154 +42,169 @@ struct TextStyle
 	float alpha = 1.0f;
 	ShadowStyle shadow = ShadowStyle::None;
 	int fontSize = 0;  // 0 = use default size, ignored for bitmap fonts
-	bool bold = false;  // Bold style (TTF only, ignored for bitmap fonts)
+	font_weight::type weight = font_weight::regular;  // TTF only, ignored for bitmap fonts
 	bool useAdditive = false;  // Use additive blending for bright text on dark sprites
+	bool solid_edge = false;   // a left-aligned TTF text's first solid column is at its box's edge when scaled
 
-	// Default constructor
 	constexpr TextStyle() = default;
 
-	// hb::shared::render::Color constructor
 	constexpr TextStyle(const hb::shared::render::Color& c)
 		: color(c) {}
 
-	// hb::shared::render::Color + shadow constructor
 	constexpr TextStyle(const hb::shared::render::Color& c, ShadowStyle s)
 		: color(c), shadow(s) {}
 
-	// hb::shared::render::Color + alpha constructor
 	constexpr TextStyle(const hb::shared::render::Color& c, float a)
 		: color(c), alpha(a) {}
 
-	// Full constructor
 	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s)
 		: color(c), alpha(a), shadow(s) {}
 
-	// Full constructor with size
 	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s, int size)
 		: color(c), alpha(a), shadow(s), fontSize(size) {}
 
-	// Full constructor with additive
-	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s, int size, bool additive, bool b = false)
-		: color(c), alpha(a), shadow(s), fontSize(size), bold(b), useAdditive(additive) {}
+	constexpr TextStyle(const hb::shared::render::Color& c, float a, ShadowStyle s, int size, bool additive, font_weight::type w = font_weight::regular)
+		: color(c), alpha(a), shadow(s), fontSize(size), weight(w), useAdditive(additive) {}
 
 	// ============== Factory Methods ==============
 
-	// Simple color
 	static constexpr TextStyle from_color(const hb::shared::render::Color& c) {
 		return TextStyle(c);
 	}
 
-	// hb::shared::render::Color with 3-point shadow (like PutString2)
+	/// <summary>hb::shared::render::Color with 3-point shadow (like PutString2).</summary>
+	/// <tags>text shadow, original fidelity, putstring2</tags>
 	static constexpr TextStyle with_shadow(const hb::shared::render::Color& c) {
 		return TextStyle(c, ShadowStyle::ThreePoint);
 	}
 
-	// hb::shared::render::Color with 2-point shadow (0,+1 and +1,+1) (like PutString_SprFont3)
+	/// <summary>hb::shared::render::Color with 2-point shadow (0,+1 and +1,+1) (like PutString_SprFont3).</summary>
+	/// <tags>text shadow, putstring_sprfont3</tags>
 	static constexpr TextStyle with_two_point_shadow(const hb::shared::render::Color& c) {
 		return TextStyle(c, ShadowStyle::TwoPoint);
 	}
 
-	// hb::shared::render::Color with drop shadow (+1,+1)
 	static constexpr TextStyle with_drop_shadow(const hb::shared::render::Color& c) {
 		return TextStyle(c, ShadowStyle::DropShadow);
 	}
 
-	// hb::shared::render::Color with highlight effect (like PutString_SprFont)
+	/// <summary>hb::shared::render::Color with highlight effect (like PutString_SprFont).</summary>
+	/// <tags>text highlight, putstring_sprfont</tags>
 	static constexpr TextStyle with_highlight(const hb::shared::render::Color& c) {
 		return TextStyle(c, ShadowStyle::Highlight);
 	}
 
-	// hb::shared::render::Color with integrated shadow (like PutString_SprFont2)
+	/// <summary>hb::shared::render::Color with integrated shadow (like PutString_SprFont2).</summary>
+	/// <tags>text shadow, putstring_sprfont2</tags>
 	static constexpr TextStyle with_integrated_shadow(const hb::shared::render::Color& c) {
 		return TextStyle(c, ShadowStyle::Integrated);
 	}
 
-	// hb::shared::render::Color with alpha transparency
 	static constexpr TextStyle transparent(const hb::shared::render::Color& c, float alpha) {
 		return TextStyle(c, alpha);
 	}
 
 	// ============== Modifier Methods ==============
 
-	// Create a copy with different shadow style
 	constexpr TextStyle with_shadow_style(ShadowStyle s) const {
-		return TextStyle(color, alpha, s, fontSize, useAdditive, bold);
+		return TextStyle(color, alpha, s, fontSize, useAdditive, weight);
 	}
 
-	// Create a copy with different alpha
 	constexpr TextStyle with_alpha(float a) const {
-		return TextStyle(color, a, shadow, fontSize, useAdditive, bold);
+		return TextStyle(color, a, shadow, fontSize, useAdditive, weight);
 	}
 
-	// Create a copy with different font size (ignored for bitmap fonts)
 	constexpr TextStyle with_font_size(int size) const {
-		return TextStyle(color, alpha, shadow, size, useAdditive, bold);
+		return TextStyle(color, alpha, shadow, size, useAdditive, weight);
 	}
 
-	// Create a copy with additive blending enabled
-	// Use this for bright text (damage numbers) that needs DDraw-like brightness
+	/// <summary>Create a copy with additive blending enabled Use this for bright text (damage numbers) that needs DDraw-like
+	/// brightness.</summary>
+	/// <tags>damage numbers, additive text, brightness</tags>
 	constexpr TextStyle with_additive() const {
-		return TextStyle(color, alpha, shadow, fontSize, true, bold);
+		return TextStyle(color, alpha, shadow, fontSize, true, weight);
 	}
 
-	// Create a copy with bold enabled (TTF only)
-	constexpr TextStyle with_bold() const {
-		return TextStyle(color, alpha, shadow, fontSize, useAdditive, true);
+	constexpr TextStyle with_weight(font_weight::type w) const {
+		return TextStyle(color, alpha, shadow, fontSize, useAdditive, w);
+	}
+
+	/// <summary>Returns the style for a column of values; the other with_ functions drop it, so it comes last.</summary>
+	constexpr TextStyle with_solid_edge() const {
+		TextStyle style = *this;
+		style.solid_edge = true;
+		return style;
 	}
 };
 
 // ============== Bitmap Font Management ==============
 
-// Load and register a bitmap font with explicit character widths
-// TextLib takes ownership of the font - no need to store it elsewhere
+/// <summary>Load and register a bitmap font with explicit character widths TextLib takes ownership of the font - no need to
+/// store it elsewhere.</summary>
+/// <tags>bitmap font, glyph widths, text rendering</tags>
 void load_bitmap_font(int fontId, hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                     int frameOffset, const FontSpacing& spacing);
 
-// Load and register a bitmap font with dynamic spacing (width from sprite frames)
+/// <summary>Load and register a bitmap font with dynamic spacing (width from sprite frames).</summary>
+/// <tags>bitmap font, variable spacing, sprite frames</tags>
 void load_bitmap_font_dynamic(int fontId, hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                            int frameOffset);
 
-// Load and register a pixel font: a TTF recreation of a bitmap font (ITextRenderer::load_pixel_face) that
-// draws, measures and wraps like the bitmap font it replaces, under the same id range. pixel_size is the
-// face's design grid, baseline the px from the draw position to the baseline, space_advance the bitmap
-// font's width for a space. False when the renderer cannot load the face.
+/// <summary>Load and register a pixel font: a TTF recreation of a bitmap font (ITextRenderer::load_pixel_face) that draws,
+/// measures and wraps like the bitmap font it replaces, under the same id range. pixel_size is the face's design
+/// grid, baseline the px from the draw position to the baseline, space_advance the bitmap font's width for a space.
+/// False when the renderer cannot load the face.</summary>
+/// <tags>pixel font, ttf, bitmap font recreation</tags>
 bool load_pixel_font(int fontId, const char* path, int pixel_size, int baseline, int space_advance);
 
-// Check if a bitmap font is loaded
 bool is_bitmap_font_loaded(int fontId);
 
-// get a registered bitmap font (for internal use)
+/// <summary>get a registered bitmap font (for internal use).</summary>
 IBitmapFont* get_bitmap_font(int fontId);
 
 // ============== Text Rendering API ==============
 
-// draw text at position (x, y)
-// fontId: FONT_ID_DEFAULT for TTF, or game-defined bitmap font ID
-void draw_text(int fontId, int x, int y, const char* text, const TextStyle& style);
+/// <summary>fontId: FONT_ID_DEFAULT for TTF, or game-defined bitmap font ID.</summary>
+/// <tags>text drawing, font selection, default font</tags>
+void draw_text(int fontId, int x, int y, std::string_view text, const TextStyle& style);
 
-// draw text aligned within a rectangle (x, y, width, height) — single line, no wrapping
-// Use Align flags: Align::Left, Align::HCenter, Align::Right, Align::Top, Align::VCenter, Align::Bottom
-// Combine with bitwise OR: Align::HCenter | Align::VCenter, or use presets: Align::Center
-void draw_text_aligned(int fontId, int x, int y, int width, int height, const char* text,
+/// <summary>draw text aligned within a rectangle (x, y, width, height) — single line, no wrapping Use Align flags:
+/// Align::Left, Align::HCenter, Align::Right, Align::Top, Align::VCenter, Align::Bottom Combine with bitwise OR:
+/// Align::HCenter | Align::VCenter, or use presets: Align::Center.</summary>
+/// <tags>text alignment, centre, right align, single line</tags>
+void draw_text_aligned(int fontId, int x, int y, int width, int height, std::string_view text,
                      const TextStyle& style, Align alignment = Align::TopLeft);
 
-// draw text with word-wrapping within a rectangle — splits long text into multiple lines
-void draw_text_wrapped(int fontId, int x, int y, int width, int height, const char* text,
+/// <summary>draw text with word-wrapping within a rectangle — splits long text into multiple lines.</summary>
+/// <tags>word wrap, multi-line text, text box</tags>
+void draw_text_wrapped(int fontId, int x, int y, int width, int height, std::string_view text,
                      const TextStyle& style, Align alignment = Align::TopLeft);
 
 // ============== Text Measurement ==============
 
-// Measure text dimensions
-TextMetrics measure_text(int fontId, const char* text);
+TextMetrics measure_text(int fontId, std::string_view text);
 
-// get number of characters that fit within maxWidth pixels
-int get_fitting_char_count(int fontId, const char* text, int maxWidth);
+/// <summary>Measures text as a draw with style lays it out: a TTF font at the style's fontSize (0 = the font's own).</summary>
+/// <tags>text measurement, font size, text fit</tags>
+/// <remarks>The width is truncated; it counts the style's weight, not the shadow. Pixel and bitmap fonts have one size, so for those this is
+/// measure_text(fontId, text).</remarks>
+TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& style);
 
-// get line height for a font
+/// <summary>The width a draw with style gives the text at the UI scale in force (ITextRenderer::measure_drawn_width). Pixel
+/// and bitmap fonts draw as wide as they measure.</summary>
+/// <tags>text measurement, ui scale, text fit</tags>
+int measure_drawn_width(int fontId, std::string_view text, const TextStyle& style = {});
+
+/// <summary>A pixel font's text at x, centred vertically on its glyphs' ink (not its line box) in the band top..top + height,
+/// logical px; nothing for any other font.</summary>
+/// <tags>pixel font, vertical centring, ink bounds, labels</tags>
+void draw_pixel_text_centred(int fontId, int x, int top, int height, std::string_view text, const TextStyle& style);
+
+int get_fitting_char_count(int fontId, std::string_view text, int maxWidth, font_weight::type weight = font_weight::regular);
+
 int get_line_height(int fontId);
 
-// get pixel height of text after word-wrapping within maxWidth
-int measure_wrapped_text_height(int fontId, const char* text, int maxWidth);
+int measure_wrapped_text_height(int fontId, std::string_view text, int maxWidth, font_weight::type weight = font_weight::regular);
 
 // ============== Batching ==============
 // For DDraw, text rendering requires DC acquisition. Wrap multiple text calls
@@ -198,14 +213,12 @@ int measure_wrapped_text_height(int fontId, const char* text, int maxWidth);
 void begin_batch();
 void end_batch();
 
-// RAII helper for automatic batch management
 class ScopedBatch
 {
 public:
 	ScopedBatch() { begin_batch(); }
 	~ScopedBatch() { end_batch(); }
 
-	// Non-copyable
 	ScopedBatch(const ScopedBatch&) = delete;
 	ScopedBatch& operator=(const ScopedBatch&) = delete;
 };

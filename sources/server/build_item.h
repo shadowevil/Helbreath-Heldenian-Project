@@ -1,5 +1,3 @@
-// build_item.h: interface for the CBuildItem class.
-
 #pragma once
 
 
@@ -29,6 +27,13 @@ public:
 		m_average_value = 0;
 		m_max_skill     = 0;
 		m_attribute    = 0;
+	}
+
+	/// <summary>The +N the recipe's product is made with: the attribute's top 4 bits.</summary>
+	/// <tags>manufacture, made with</tags>
+	int made_plus() const
+	{
+		return (m_attribute >> 12) & 0x0F;
 	}
 
 	inline virtual ~CBuildItem()

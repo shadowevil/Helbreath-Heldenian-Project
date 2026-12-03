@@ -1,0 +1,21 @@
+{
+  "id": "HH-0623",
+  "summary": "Enforce live check before verified (d-145): hook T2 and the verified backlog",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    2,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-02T15:36:15Z",
+  "updated": "2026-12-02T15:36:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Deferred, 2026-12-02 (user): \"We can defer the verified check for now - as we are close to end of usage - but get the rest of the performance fixes out of th eway\". d-145 is recorded (ticket-workflow.md, decisions) but the hook (T2) is not built: the hooks agent was stopped; any partial stage is in .claude/scratch/hooks/d145/ (not installed). Resume after the weekly usage reset.\n\n**Done when:** a hook refuses tickets.py set <id> --status verified while a live-check step is open, reviewed and installed; the verified backlog (154 tickets) has its live checks batched.\n\nSource: user, 2026-12-02 (d-145).\n"
+}

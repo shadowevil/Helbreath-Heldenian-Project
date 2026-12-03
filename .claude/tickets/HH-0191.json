@@ -1,0 +1,33 @@
+{
+  "id": "HH-0191",
+  "summary": "Login clients are never freed after close (_lclients_disconn never drained)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:46:18Z",
+  "updated": "2026-11-27T12:59:38Z",
+  "links": {
+    "commits": [
+      "bc46ef83"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0190"
+    ]
+  },
+  "body": "delete_login_client (sources/server/game.cpp:10854-10857, as of 2026-11-27) moves the LoginClient into _lclients_disconn, but nothing ever drains that vector (only that push and the declaration at game.h:600 exist in sources/). Every login connection that closes through this path leaks its LoginClient and its socket for the server's lifetime. A commented-out delete at :10856 suggests a reaper was planned.\n\nAlso found in the same review: wmain.cpp:105-109 deletes a login slot on a socket error event with no connection-id check; probably not live (accept_login_from_async sets no socket callbacks) - unverified.\n\n**Done when:** closed login clients are freed (safely, after their socket's async work ends), a scratch server shows the count of live LoginClient objects returning to zero after N login/close cycles, and the wmain error path is either id-checked or shown unreachable.\n\nSource: HH-0190 Opus review, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (login sockets never enter async mode or get callbacks, so no handler outlives the delete; no double delete with login_server.cpp:885 or ~CGame; the wmain.cpp:105-109 branch is unreachable). Scratch server: 100 login connect/close cycles -> live LoginClient count 0; real login and world entry fine. Commit bc46ef83. Silent closes are HH-0192.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T12:57:49Z",
+      "body": "**2026-11-27 (server-editor): fix ready for review, checkpoint 3695fcea, not committed.**\n\nFix: `delete_login_client` deletes the `LoginClient` at once and nulls the slot; `_lclients_disconn` and the unused `timeout_tm` are removed. Diff: `game.cpp` +3/-3, `game.h` +0/-4 (measured).\n\nWhy deleting at once is safe (code, measured): `LoginClient::sock` is a raw `ASIOSocket` polled only on the main thread (`wmain.cpp:114-123` -> `on_login_client_socket_event` -> `Poll()`), sends go through the synchronous `send_msg` path, and login sockets never enter async mode: `m_async_mode` is set only by `start_async_read` (`asio_socket.cpp:797`) and `start_async_accept` (`:893`), neither called for a login socket; `set_callbacks` is called only at `game.cpp:715` (game clients). No asio handler ever holds a login socket. `login_server.cpp:885` and `~CGame` already delete a `LoginClient` directly.\n\nwmain error path (`wmain.cpp:105-109`): unreachable, left unchanged. `m_onError` is invoked only inside async handlers (`asio_socket.cpp:601, 640, 818, 841, 866`); the only `G_errorQueue.push` is `game.cpp:755`, whose index is a game slot set at `:709` (always >= 1). Caution for later: `ASIOSocket::m_socket_index` defaults to -1 (`asio_socket.h:273`), which this branch would map to login slot 0 if login sockets were ever given callbacks.\n\n| check | status |\n|---|---|\n| Windows Debug server build | verified, 0 errors |\n| Linux GCC server build (final source) | verified, 0 warnings/errors, game.cpp recompiled |\n| 50 cycles x (header-only request_login -> 9-byte refusal reply then server close; unknown login message -> server close), temporary live-count probe | verified: 100 accepted, 100 freed, last line live=0; every reply complete, every end a clean EOF (no reset) |\n| real client: login (configs + character list), enter game, walk | verified: both login connections freed (live=0), Bd5686 in world, no overlay |\n| probe removed, rebuilt, exe free of the probe string | verified |\n\n**New finding (not fixed, needs a decision):** a login connection that closes without sending anything is never detected and holds its slot forever. 21 of 21 silent connect-and-close cycles stayed live (measured, fixed build). Cause: `Poll()` sees EOF only inside `on_read`, which runs only when `available()` > 0 (`asio_socket.cpp:110-128`); `available()` reports 0 with no error after a peer FIN. Predates this change (derived: `Poll` untouched). With `MaxClientLoginSock` = 2000 (`game.h:66`), 2000 silent connections exhaust the login port. A connection that never sends and never closes has the same effect. Options: (a) Shared `Poll()` probes for EOF when `available()` is 0 (a non-blocking `read_some` returns would_block or eof); (b) a login idle timeout in `game.cpp` (new behaviour, a number to choose). Coordinator's call.\n\nNote: `bin\\server\\Debug\\Server.exe` was the probe build from about 06:50:00 to 06:50:42."
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "HH-0387",
+  "summary": "Delete and enter-game refusals have no truthful text",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:10:36Z",
+  "updated": "2026-12-01T02:41:37Z",
+  "links": {
+    "commits": [
+      "39c2c920"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0380"
+    ]
+  },
+  "body": "Since 55f67fb0 every delete and enter-game refusal says Password is not correct!, also for an unowned character, a wrong world name and a database failure; delete_character's two database failures still answer nothing because the select screen handles no true reply. Needs a client change (a reason byte, as too_many_attempts in HH-0372's plan; no protocol bump if older clients ignore it). Not an account oracle: the codes stay alike to the peer unless the password was right.\n\n**Done when:** each cause shows its own true line on the select screen or on the main menu; built on both platforms, reviewed, seen live.\n\nSource: HH-0380 editor and review, 2026-11-30.\n\n**Coded, 2026-11-30 (editor, bak 593abe04):** PasswordMismatch on the select screen (delete, enter game, force login) shows \"Request refused!\", \"The server refused this request.\" and, when the server gives no reason, \"Your password may not be correct.\"; the server's reason line replaces that last line when there is one. The login screen is unchanged. Causes still share one text until the proposed reason values (comment) exist, and delete's two database failures still get no reply. Windows and Linux client Debug: exit 0 (measured), with another editor's unrelated client edits in the tree. Live and text fit: unverified.\n\n**Committed, 2026-11-30 (pm):** 39c2c920, client part. Opus review PASS as scoped. The done-when's 'each cause shows its own true line' is NOT met: the server sends one code for every cause, so that part is split to HH-0399 (server reasons; the client texts for them go first or with it) and HH-0400. Windows and Linux client Debug built by the editor with another editor's uncommitted files in the tree; clean build and live checks pending (text fit in the box by length only).\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T11:03:05Z",
+      "body": "**Proposed wire values (editor, 2026-11-30; not made):** `login_fail_reason` gets `no_such_character` = 9 (the account does not own the character) and `wrong_world` = 10. The byte already exists in `PacketLogResult`, and a client without the values shows no reason line for them, so no protocol bump is needed. Server: send `no_such_character` for an unowned character and `server_error` for delete_character's two silent database failures, all after the password check; move the world check after the password check before sending `wrong_world`. Wrong password and unknown account stay alike with reason none, so there is no account oracle. Client: one line per value in `reason_text`; with a reason shown, the password line is left out.\n\n**Also found, by reading:** on a server change (network_messages_system.cpp:120) the enter-game request is resent with Screen_OnGame active, which has no on_net_response. A refusal there is logged as unhandled and the link closed, with no message to the player."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:36Z",
+          "done": "2026-12-01T02:41:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:37Z",
+          "done": "2026-12-01T02:41:37Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:37Z",
+          "done": "2026-12-01T02:41:37Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

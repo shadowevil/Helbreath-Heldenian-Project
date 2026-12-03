@@ -1,0 +1,2577 @@
+{
+	"size": 1200,
+	"paper": "user_interface/map_kit/paper.png",
+	"icons": [
+		"sword",
+		"portal_blue",
+		"portal_red",
+		"city_hall",
+		"cathedral",
+		"command_hall",
+		"guild_hall",
+		"wizard_tower",
+		"shop",
+		"warehouse",
+		"blacksmith",
+		"barrack",
+		"stairs_down",
+		"stairs_spiral",
+		"exit_arrow",
+		"arrow_0",
+		"arrow_45",
+		"arrow_90",
+		"arrow_135",
+		"arrow_180",
+		"arrow_225",
+		"arrow_270",
+		"arrow_315"
+	],
+	"creatures": {
+		"slime": {
+			"npc_type": 10,
+			"npc_ids": [0]
+		},
+		"skeleton": {
+			"npc_type": 11,
+			"npc_ids": [10]
+		},
+		"stone_golem": {
+			"npc_type": 12,
+			"npc_ids": [13]
+		},
+		"cyclops": {
+			"npc_type": 13,
+			"npc_ids": [18]
+		},
+		"orc_mage": {
+			"npc_type": 14,
+			"npc_ids": [5, 11]
+		},
+		"giant_ant": {
+			"npc_type": 16,
+			"npc_ids": [3]
+		},
+		"scorpion": {
+			"npc_type": 17,
+			"npc_ids": [9]
+		},
+		"zombie": {
+			"npc_type": 18,
+			"npc_ids": [8]
+		},
+		"guard": {
+			"npc_type": 21,
+			"npc_ids": [59, 60, 61]
+		},
+		"amphis": {
+			"npc_type": 22,
+			"npc_ids": [4]
+		},
+		"clay_golem": {
+			"npc_type": 23,
+			"npc_ids": [12]
+		},
+		"hellhound": {
+			"npc_type": 27,
+			"npc_ids": [14]
+		},
+		"troll": {
+			"npc_type": 28,
+			"npc_ids": [17]
+		},
+		"ogre": {
+			"npc_type": 29,
+			"npc_ids": [22]
+		},
+		"liche": {
+			"npc_type": 30,
+			"npc_ids": [28]
+		},
+		"demon": {
+			"npc_type": 31,
+			"npc_ids": [36]
+		},
+		"unicorn": {
+			"npc_type": 32,
+			"npc_ids": [37]
+		},
+		"werewolf": {
+			"npc_type": 33,
+			"npc_ids": [30]
+		},
+		"stalker": {
+			"npc_type": 48,
+			"npc_ids": [29]
+		},
+		"hell_claw": {
+			"npc_type": 49,
+			"npc_ids": [44]
+		},
+		"tiger_worm": {
+			"npc_type": 50,
+			"npc_ids": [45]
+		},
+		"gargoyle": {
+			"npc_type": 52,
+			"npc_ids": [38]
+		},
+		"beholder": {
+			"npc_type": 53,
+			"npc_ids": [20]
+		},
+		"dark_elf": {
+			"npc_type": 54,
+			"npc_ids": [31]
+		},
+		"bunny": {
+			"npc_type": 55,
+			"npc_ids": [1]
+		},
+		"cat": {
+			"npc_type": 56,
+			"npc_ids": [2]
+		},
+		"giant_frog": {
+			"npc_type": 57,
+			"npc_ids": [15]
+		},
+		"mountain_giant": {
+			"npc_type": 58,
+			"npc_ids": [23]
+		},
+		"ettin": {
+			"npc_type": 59,
+			"npc_ids": [35]
+		},
+		"cannibal_plant": {
+			"npc_type": 60,
+			"npc_ids": [21]
+		},
+		"rudolph": {
+			"npc_type": 61,
+			"npc_ids": [16]
+		},
+		"dire_boar": {
+			"npc_type": 62,
+			"npc_ids": [24]
+		},
+		"frost": {
+			"npc_type": 63,
+			"npc_ids": [32]
+		},
+		"crops": {
+			"npc_type": 64,
+			"npc_ids": [49]
+		},
+		"ice_golem": {
+			"npc_type": 65,
+			"npc_ids": [19]
+		},
+		"wyvern": {
+			"npc_type": 66,
+			"npc_ids": [46]
+		},
+		"barlog": {
+			"npc_type": 70,
+			"npc_ids": [34]
+		},
+		"centaur": {
+			"npc_type": 71,
+			"npc_ids": [39]
+		},
+		"claw_turtle": {
+			"npc_type": 72,
+			"npc_ids": [33]
+		},
+		"fire_wyvern": {
+			"npc_type": 73,
+			"npc_ids": [47]
+		},
+		"giant_crayfish": {
+			"npc_type": 74,
+			"npc_ids": [26]
+		},
+		"giant_lizard": {
+			"npc_type": 75,
+			"npc_ids": [40]
+		},
+		"giant_plant": {
+			"npc_type": 76,
+			"npc_ids": [27]
+		},
+		"master_mage_orc": {
+			"npc_type": 77,
+			"npc_ids": [41]
+		},
+		"minotaur": {
+			"npc_type": 78,
+			"npc_ids": [42]
+		},
+		"nizie": {
+			"npc_type": 79,
+			"npc_ids": [43]
+		},
+		"tentacle": {
+			"npc_type": 80,
+			"npc_ids": [25]
+		},
+		"barbarian": {
+			"npc_type": 88,
+			"npc_ids": [111, 112]
+		}
+	},
+	"maps": {
+		"2ndmiddle": {
+			"tiles": [250, 250],
+			"px_per_tile": 3.92,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_zombie",
+					"x": 590.0,
+					"y": 370.2,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 18,
+					"npc_ids": [8],
+					"area_npc_ids": [8],
+					"area_npc_types": [18]
+				},
+				{
+					"icon": "creature_cyclops",
+					"x": 565.2,
+					"y": 554.4,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 13,
+					"npc_ids": [18],
+					"area_npc_ids": [17, 18],
+					"area_npc_types": [13, 28]
+				},
+				{
+					"icon": "creature_troll",
+					"x": 605.2,
+					"y": 568.4,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 28,
+					"npc_ids": [17]
+				},
+				{
+					"icon": "creature_stone_golem",
+					"x": 896.5,
+					"y": 677.8,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 12,
+					"npc_ids": [13],
+					"area_npc_ids": [13],
+					"area_npc_types": [12]
+				},
+				{
+					"icon": "creature_scorpion",
+					"x": 304.5,
+					"y": 730.0,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 17,
+					"npc_ids": [9],
+					"area_npc_ids": [9],
+					"area_npc_types": [17]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 786.2,
+					"y": 826.8,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_zombie",
+					"x": 641.0,
+					"y": 873.9,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 18,
+					"npc_ids": [8],
+					"area_npc_ids": [8],
+					"area_npc_types": [18]
+				},
+				{"icon": "arrow_0", "x": 581.8, "y": 178.3, "kind": "exit", "dest": "elvfarm", "direction_deg": 0},
+				{"icon": "arrow_180", "x": 638.6, "y": 941.7, "kind": "exit", "dest": "arefarm", "direction_deg": 180}
+			]
+		},
+		"abaddon": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_gargoyle",
+					"x": 596.9,
+					"y": 239.3,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 52,
+					"npc_ids": [38],
+					"area_npc_ids": [38],
+					"area_npc_types": [52]
+				},
+				{
+					"icon": "creature_barlog",
+					"x": 387.9,
+					"y": 352.8,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 70,
+					"npc_ids": [34],
+					"area_npc_ids": [34],
+					"area_npc_types": [70]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 319.2,
+					"y": 544.6,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_claw_turtle",
+					"x": 548.5,
+					"y": 496.0,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 72,
+					"npc_ids": [33],
+					"area_npc_ids": [27, 33, 47],
+					"area_npc_types": [72, 73, 76]
+				},
+				{
+					"icon": "creature_fire_wyvern",
+					"x": 594.7,
+					"y": 481.2,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 73,
+					"npc_ids": [47]
+				},
+				{
+					"icon": "creature_giant_plant",
+					"x": 676.0,
+					"y": 496.7,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 76,
+					"npc_ids": [27]
+				},
+				{
+					"icon": "creature_gargoyle",
+					"x": 361.7,
+					"y": 695.1,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 52,
+					"npc_ids": [38],
+					"area_npc_ids": [38],
+					"area_npc_types": [52]
+				},
+				{
+					"icon": "creature_centaur",
+					"x": 594.1,
+					"y": 810.9,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 71,
+					"npc_ids": [39],
+					"area_npc_ids": [39],
+					"area_npc_types": [71]
+				}
+			]
+		},
+		"arebrk11": {
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 764.7, "y": 318.6, "kind": "stairs", "dest": "arebrk12"},
+				{"icon": "stairs_spiral", "x": 523.0, "y": 540.8, "kind": "stairs", "dest": "arebrk21"},
+				{"icon": "arrow_315", "x": 259.7, "y": 353.6, "kind": "exit", "dest": "arefarm", "direction_deg": 315}
+			]
+		},
+		"arebrk12": {
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 292.1, "y": 299.0, "kind": "stairs", "dest": "arebrk11"}
+			]
+		},
+		"arebrk21": {
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6, 7],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 764.7, "y": 318.6, "kind": "stairs", "dest": "arebrk22"},
+				{"icon": "stairs_spiral", "x": 520.8, "y": 536.4, "kind": "stairs", "dest": "arebrk11"},
+				{"icon": "arrow_315", "x": 259.7, "y": 353.6, "kind": "exit", "direction_deg": 315}
+			]
+		},
+		"arebrk22": {
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6, 7],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 331.3, "y": 272.9, "kind": "stairs", "dest": "arebrk21"}
+			]
+		},
+		"arefarm": {
+			"tiles": [250, 250],
+			"px_per_tile": 3.92,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_giant_ant",
+					"x": 730.2,
+					"y": 225.1,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3],
+					"area_npc_types": [16]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 585.2,
+					"y": 266.3,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_giant_ant",
+					"x": 726.3,
+					"y": 483.8,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3],
+					"area_npc_types": [16]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 850.8,
+					"y": 492.2,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0, 13],
+					"area_npc_types": [10, 12]
+				},
+				{
+					"icon": "creature_stone_golem",
+					"x": 927.3,
+					"y": 465.6,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 12,
+					"npc_ids": [13]
+				},
+				{
+					"icon": "creature_giant_ant",
+					"x": 459.7,
+					"y": 719.0,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3],
+					"area_npc_types": [16]
+				},
+				{
+					"icon": "creature_scorpion",
+					"x": 378.9,
+					"y": 841.8,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 17,
+					"npc_ids": [9],
+					"area_npc_ids": [9],
+					"area_npc_types": [17]
+				},
+				{"icon": "shop", "x": 313.0, "y": 322.2, "kind": "building", "dest": "gshop_1f"},
+				{"icon": "warehouse", "x": 175.3, "y": 381.4, "kind": "building", "dest": "wrhus_1f"},
+				{"icon": "blacksmith", "x": 344.5, "y": 407.7, "kind": "building", "dest": "bsmith_1f"},
+				{"icon": "barrack", "x": 269.7, "y": 532.0, "kind": "building", "dest": "arebrk11"},
+				{"icon": "portal_red", "x": 545.9, "y": 110.1, "kind": "portal", "dest": "2ndmiddle"},
+				{
+					"icon": "portal_red",
+					"x": 251.9,
+					"y": 417.8,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{"icon": "stairs_down", "x": 392.3, "y": 360.6, "kind": "entrance", "dest": "middled1n"},
+				{"icon": "arrow_315", "x": 164.7, "y": 184.2, "kind": "exit", "dest": "aresden", "direction_deg": 315}
+			]
+		},
+		"arejail": {
+			"tiles": [200, 120],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 302.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"aresden": {
+			"tiles": [300, 300],
+			"px_per_tile": 3.2667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_slime",
+					"x": 396.6,
+					"y": 226.6,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0, 9],
+					"area_npc_types": [10, 17]
+				},
+				{
+					"icon": "creature_scorpion",
+					"x": 471.8,
+					"y": 214.8,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 17,
+					"npc_ids": [9]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 206.6,
+					"y": 685.7,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 877.8,
+					"y": 735.7,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_amphis",
+					"x": 743.8,
+					"y": 862.9,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 22,
+					"npc_ids": [4],
+					"area_npc_ids": [4],
+					"area_npc_types": [22]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 527.0,
+					"y": 879.4,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{"icon": "cathedral", "x": 646.8, "y": 275.7, "kind": "building", "dest": "cath_1"},
+				{"icon": "guild_hall", "x": 440.9, "y": 328.1, "kind": "building", "dest": "gldhall_1"},
+				{"icon": "wizard_tower", "x": 260.0, "y": 411.1, "kind": "building", "dest": "wzdtwr_1"},
+				{"icon": "city_hall", "x": 527.9, "y": 392.3, "kind": "building", "dest": "cityhall_1"},
+				{"icon": "warehouse", "x": 796.2, "y": 466.4, "kind": "building", "dest": "arewrhus"},
+				{"icon": "command_hall", "x": 379.7, "y": 508.2, "kind": "building", "dest": "cmdhall_1"},
+				{"icon": "shop", "x": 495.4, "y": 593.3, "kind": "building", "dest": "gshop_1"},
+				{"icon": "warehouse", "x": 417.3, "y": 645.0, "kind": "building", "dest": "wrhus_1"},
+				{"icon": "blacksmith", "x": 606.3, "y": 693.6, "kind": "building", "dest": "bsmith_1"},
+				{"icon": "stairs_down", "x": 340.4, "y": 772.0, "kind": "entrance", "dest": "aresdend1"},
+				{
+					"icon": "arrow_315",
+					"x": 187.3,
+					"y": 147.2,
+					"kind": "exit",
+					"dest": "middleland",
+					"direction_deg": 315
+				},
+				{"icon": "arrow_45", "x": 907.9, "y": 147.2, "kind": "exit", "dest": "middleland", "direction_deg": 45},
+				{"icon": "arrow_135", "x": 963.5, "y": 722.5, "kind": "exit", "dest": "arefarm", "direction_deg": 135},
+				{"icon": "arrow_225", "x": 192.2, "y": 959.4, "kind": "exit", "dest": "huntzone2", "direction_deg": 225}
+			]
+		},
+		"aresdend1": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 566.3,
+					"y": 208.3,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 556.9,
+					"y": 438.2,
+					"kind": "portal",
+					"dest": "huntzone2",
+					"faction": "aresden"
+				},
+				{"icon": "stairs_down", "x": 268.8, "y": 250.4, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 439.9, "y": 637.9, "kind": "entrance"},
+				{"icon": "stairs_down", "x": 557.5, "y": 716.3, "kind": "entrance"}
+			]
+		},
+		"areuni": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "arrow_0", "x": 512.2, "y": 194.4, "kind": "exit", "dest": "huntzone2", "direction_deg": 0}
+			]
+		},
+		"arewrhus": {
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -655.8824,
+			"origin_y": -237.8235,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 431.7,
+					"y": 379.3,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 575.8,
+					"y": 394.8,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"bisle": {
+			"tiles": [274, 250],
+			"px_per_tile": 3.5766,
+			"origin_x": 110.0,
+			"origin_y": 148.9197,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"bsmith_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 35.0,
+			"origin_x": -800.0,
+			"origin_y": -611.5,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "arrow_45", "x": 686.3, "y": 418.6, "kind": "exit", "dest": "aresden", "direction_deg": 45},
+				{"icon": "arrow_270", "x": 348.8, "y": 595.2, "kind": "exit", "dest": "aresden", "direction_deg": 270}
+			]
+		},
+		"bsmith_1f": {
+			"file": "bsmith_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 35.0,
+			"origin_x": -800.0,
+			"origin_y": -611.5,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "arrow_45", "x": 686.3, "y": 418.6, "kind": "exit", "dest": "arefarm", "direction_deg": 45},
+				{"icon": "arrow_270", "x": 348.8, "y": 595.2, "kind": "exit", "dest": "arefarm", "direction_deg": 270}
+			]
+		},
+		"bsmith_2": {
+			"file": "bsmith_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 35.0,
+			"origin_x": -800.0,
+			"origin_y": -611.5,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "arrow_45", "x": 686.3, "y": 418.6, "kind": "exit", "dest": "elvine", "direction_deg": 45},
+				{"icon": "arrow_270", "x": 348.8, "y": 595.2, "kind": "exit", "dest": "elvine", "direction_deg": 270}
+			]
+		},
+		"bsmith_2f": {
+			"file": "bsmith_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 35.0,
+			"origin_x": -800.0,
+			"origin_y": -611.5,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "arrow_45", "x": 686.3, "y": 418.6, "kind": "exit", "dest": "elvfarm", "direction_deg": 45},
+				{"icon": "arrow_270", "x": 348.8, "y": 595.2, "kind": "exit", "dest": "elvfarm", "direction_deg": 270}
+			]
+		},
+		"btfield": {
+			"tiles": [300, 300],
+			"px_per_tile": 3.2667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"cath_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 17.9487,
+			"origin_x": -342.3077,
+			"origin_y": -229.641,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 296.3,
+					"y": 394.9,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"cath_2": {
+			"file": "cath_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 17.9487,
+			"origin_x": -342.3077,
+			"origin_y": -229.641,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 298.7, "y": 394.9, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"cityhall_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 16.6667,
+			"origin_x": -200.0,
+			"origin_y": -179.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 751.6,
+					"y": 435.8,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"cityhall_2": {
+			"file": "cityhall_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 16.6667,
+			"origin_x": -200.0,
+			"origin_y": -179.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 754.0, "y": 435.8, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"cmdhall_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 25.9259,
+			"origin_x": -683.3333,
+			"origin_y": -648.4444,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 591.4,
+					"y": 508.0,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{"icon": "arrow_270", "x": 328.7, "y": 623.8, "kind": "exit", "dest": "aresden", "direction_deg": 270}
+			]
+		},
+		"cmdhall_2": {
+			"file": "cmdhall_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 25.9259,
+			"origin_x": -683.3333,
+			"origin_y": -648.4444,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 593.8, "y": 508.0, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "arrow_270", "x": 328.7, "y": 623.8, "kind": "exit", "dest": "elvine", "direction_deg": 270}
+			]
+		},
+		"default": {
+			"tiles": [170, 170],
+			"px_per_tile": 5.7647,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_slime",
+					"x": 630.9,
+					"y": 593.9,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 466.7,
+					"y": 623.3,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 755.6,
+					"y": 784.7,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "portal_red",
+					"x": 545.3,
+					"y": 456.1,
+					"kind": "portal",
+					"dest": "arefarm",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_blue",
+					"x": 818.7,
+					"y": 473.4,
+					"kind": "portal",
+					"dest": "elvfarm",
+					"faction": "elvine"
+				}
+			]
+		},
+		"dglv2": {
+			"tiles": [500, 500],
+			"px_per_tile": 1.96,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_orc_mage",
+					"x": 281.6,
+					"y": 268.1,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 845.6,
+					"y": 373.8,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 659.1,
+					"y": 719.2,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_cyclops",
+					"x": 224.3,
+					"y": 804.0,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 13,
+					"npc_ids": [18],
+					"area_npc_ids": [5, 18],
+					"area_npc_types": [13, 14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 265.2,
+					"y": 831.3,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 14,
+					"npc_ids": [5]
+				},
+				{
+					"icon": "creature_skeleton",
+					"x": 908.5,
+					"y": 844.6,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 11,
+					"npc_ids": [10],
+					"area_npc_ids": [5, 10],
+					"area_npc_types": [11, 14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 929.4,
+					"y": 862.8,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 14,
+					"npc_ids": [5]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 279.9,
+					"y": 962.8,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{"icon": "stairs_down", "x": 144.6, "y": 159.0, "kind": "entrance", "dest": "elvined1"},
+				{"icon": "stairs_down", "x": 413.3, "y": 209.2, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 495.3, "y": 298.3, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 198.2, "y": 448.2, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 321.5, "y": 462.3, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 608.0, "y": 558.0, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 530.6, "y": 568.4, "kind": "entrance", "dest": "dglv3"},
+				{"icon": "stairs_down", "x": 802.7, "y": 581.9, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 496.3, "y": 616.8, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 941.5, "y": 757.0, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 541.7, "y": 866.7, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 995.1, "y": 984.3, "kind": "entrance", "dest": "aresdend1"}
+			]
+		},
+		"dglv3": {
+			"tiles": [400, 400],
+			"px_per_tile": 2.45,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "stairs_down", "x": 554.7, "y": 301.0, "kind": "entrance", "dest": "dglv4"},
+				{"icon": "stairs_down", "x": 922.2, "y": 555.8, "kind": "entrance", "dest": "dglv4"},
+				{"icon": "stairs_down", "x": 547.3, "y": 601.5, "kind": "entrance", "dest": "dglv2"},
+				{"icon": "stairs_down", "x": 231.3, "y": 683.2, "kind": "entrance", "dest": "dglv4"}
+			]
+		},
+		"dglv4": {
+			"tiles": [400, 400],
+			"px_per_tile": 2.45,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_skeleton",
+					"x": 559.8,
+					"y": 581.6,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 11,
+					"npc_ids": [10],
+					"area_npc_ids": [10, 36],
+					"area_npc_types": [11, 31]
+				},
+				{
+					"icon": "creature_demon",
+					"x": 580.7,
+					"y": 551.5,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 31,
+					"npc_ids": [36]
+				},
+				{"icon": "stairs_down", "x": 591.4, "y": 315.7, "kind": "entrance", "dest": "dglv3"},
+				{"icon": "stairs_down", "x": 914.8, "y": 648.9, "kind": "entrance", "dest": "dglv3"},
+				{"icon": "stairs_down", "x": 238.6, "y": 668.5, "kind": "entrance", "dest": "dglv3"}
+			]
+		},
+		"druncncity": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_orc_mage",
+					"x": 299.7,
+					"y": 260.3,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 880.6,
+					"y": 331.3,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 322.8,
+					"y": 483.2,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 890.1,
+					"y": 821.5,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5],
+					"area_npc_types": [14]
+				},
+				{"icon": "portal_red", "x": 807.2, "y": 327.5, "kind": "portal", "dest": "inferniab"},
+				{"icon": "portal_red", "x": 248.6, "y": 425.5, "kind": "portal", "dest": "inferniaa"}
+			]
+		},
+		"elvbrk11": {
+			"file": "arebrk11.png",
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 764.7, "y": 318.6, "kind": "stairs", "dest": "elvbrk12"},
+				{"icon": "stairs_spiral", "x": 523.0, "y": 540.8, "kind": "stairs", "dest": "elvbrk21"},
+				{"icon": "arrow_315", "x": 259.7, "y": 353.6, "kind": "exit", "dest": "elvfarm", "direction_deg": 315}
+			]
+		},
+		"elvbrk12": {
+			"file": "arebrk12.png",
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 292.1, "y": 299.0, "kind": "stairs", "dest": "elvbrk11"}
+			]
+		},
+		"elvbrk21": {
+			"file": "arebrk21.png",
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6, 7],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 764.7, "y": 318.6, "kind": "stairs", "dest": "elvbrk22"},
+				{"icon": "stairs_spiral", "x": 520.8, "y": 536.4, "kind": "stairs", "dest": "elvbrk11"},
+				{"icon": "arrow_315", "x": 259.7, "y": 353.6, "kind": "exit", "direction_deg": 315}
+			]
+		},
+		"elvbrk22": {
+			"file": "arebrk22.png",
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "sword",
+					"x": 616.6,
+					"y": 531.9,
+					"kind": "monster_area",
+					"npc_ids": [6, 7],
+					"npc_types": [34],
+					"creatures": []
+				},
+				{"icon": "stairs_spiral", "x": 331.3, "y": 272.9, "kind": "stairs", "dest": "elvbrk21"}
+			]
+		},
+		"elvfarm": {
+			"tiles": [250, 250],
+			"px_per_tile": 3.92,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_amphis",
+					"x": 403.4,
+					"y": 254.5,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 22,
+					"npc_ids": [4],
+					"area_npc_ids": [4],
+					"area_npc_types": [22]
+				},
+				{
+					"icon": "creature_giant_ant",
+					"x": 769.4,
+					"y": 317.2,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3],
+					"area_npc_types": [16]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 630.3,
+					"y": 366.2,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 610.7,
+					"y": 593.6,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_giant_ant",
+					"x": 302.9,
+					"y": 742.6,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3],
+					"area_npc_types": [16]
+				},
+				{
+					"icon": "creature_amphis",
+					"x": 932.6,
+					"y": 909.2,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 22,
+					"npc_ids": [4],
+					"area_npc_ids": [4],
+					"area_npc_types": [22]
+				},
+				{"icon": "barrack", "x": 421.4, "y": 593.8, "kind": "building", "dest": "elvbrk11"},
+				{"icon": "shop", "x": 430.7, "y": 749.5, "kind": "building", "dest": "gshop_2f"},
+				{"icon": "blacksmith", "x": 532.7, "y": 791.7, "kind": "building", "dest": "bsmith_2f"},
+				{"icon": "warehouse", "x": 348.7, "y": 800.9, "kind": "building", "dest": "wrhus_2f"},
+				{"icon": "portal_blue", "x": 536.5, "y": 637.4, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "stairs_down", "x": 627.5, "y": 893.7, "kind": "entrance", "dest": "middled1n"},
+				{"icon": "arrow_270", "x": 178.4, "y": 675.8, "kind": "exit", "dest": "elvine", "direction_deg": 270},
+				{"icon": "arrow_180", "x": 715.1, "y": 945.6, "kind": "exit", "dest": "2ndmiddle", "direction_deg": 180}
+			]
+		},
+		"elvine": {
+			"tiles": [300, 300],
+			"px_per_tile": 3.2667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_slime",
+					"x": 510.1,
+					"y": 173.6,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0, 9],
+					"area_npc_types": [10, 17]
+				},
+				{
+					"icon": "creature_scorpion",
+					"x": 585.3,
+					"y": 161.8,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 17,
+					"npc_ids": [9]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 224.9,
+					"y": 291.4,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 920.7,
+					"y": 672.2,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_amphis",
+					"x": 239.0,
+					"y": 734.2,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 22,
+					"npc_ids": [4],
+					"area_npc_ids": [4],
+					"area_npc_types": [22]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 860.2,
+					"y": 791.2,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{
+					"icon": "creature_slime",
+					"x": 507.4,
+					"y": 892.5,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 10,
+					"npc_ids": [0],
+					"area_npc_ids": [0],
+					"area_npc_types": [10]
+				},
+				{"icon": "cathedral", "x": 470.3, "y": 223.4, "kind": "building", "dest": "cath_2"},
+				{"icon": "wizard_tower", "x": 667.1, "y": 277.2, "kind": "building", "dest": "wzdtwr_2"},
+				{"icon": "command_hall", "x": 768.4, "y": 273.1, "kind": "building", "dest": "cmdhall_2"},
+				{"icon": "blacksmith", "x": 841.5, "y": 410.1, "kind": "building", "dest": "bsmith_2"},
+				{"icon": "warehouse", "x": 730.9, "y": 450.0, "kind": "building", "dest": "wrhus_2"},
+				{"icon": "city_hall", "x": 519.9, "y": 405.4, "kind": "building", "dest": "cityhall_2"},
+				{"icon": "guild_hall", "x": 323.3, "y": 471.8, "kind": "building", "dest": "gldhall_2"},
+				{"icon": "shop", "x": 818.8, "y": 544.3, "kind": "building", "dest": "gshop_2"},
+				{"icon": "warehouse", "x": 371.6, "y": 603.6, "kind": "building", "dest": "elvwrhus"},
+				{"icon": "stairs_down", "x": 928.4, "y": 353.8, "kind": "entrance", "dest": "elvined1"},
+				{"icon": "arrow_45", "x": 783.8, "y": 147.2, "kind": "exit", "dest": "huntzone1", "direction_deg": 45},
+				{"icon": "arrow_90", "x": 956.5, "y": 722.2, "kind": "exit", "dest": "elvfarm", "direction_deg": 90},
+				{
+					"icon": "arrow_135",
+					"x": 880.2,
+					"y": 943.0,
+					"kind": "exit",
+					"dest": "middleland",
+					"direction_deg": 135
+				},
+				{
+					"icon": "arrow_225",
+					"x": 162.8,
+					"y": 952.8,
+					"kind": "exit",
+					"dest": "middleland",
+					"direction_deg": 225
+				}
+			]
+		},
+		"elvined1": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_blue",
+					"x": 500.5,
+					"y": 477.4,
+					"kind": "portal",
+					"dest": "huntzone1",
+					"faction": "elvine"
+				},
+				{"icon": "portal_blue", "x": 588.7, "y": 791.0, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "stairs_down", "x": 557.5, "y": 285.1, "kind": "entrance", "dest": "dglv2"}
+			]
+		},
+		"elvjail": {
+			"file": "arejail.png",
+			"tiles": [200, 120],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 302.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"elvuni": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "arrow_45", "x": 915.3, "y": 200.3, "kind": "exit", "dest": "huntzone1", "direction_deg": 45}
+			]
+		},
+		"elvwrhus": {
+			"file": "arewrhus.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -655.8824,
+			"origin_y": -237.8235,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 434.1, "y": 379.3, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "portal_blue", "x": 578.2, "y": 394.8, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"fightzone1": {
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -450.0,
+			"origin_y": -556.9412,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone2": {
+			"file": "fightzone1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -450.0,
+			"origin_y": -556.9412,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone3": {
+			"file": "fightzone1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -450.0,
+			"origin_y": -556.9412,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone4": {
+			"tiles": [80, 80],
+			"px_per_tile": 25.9259,
+			"origin_x": -475.9259,
+			"origin_y": -363.2593,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone5": {
+			"tiles": [120, 120],
+			"px_per_tile": 8.1667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone6": {
+			"tiles": [120, 120],
+			"px_per_tile": 8.1667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone7": {
+			"tiles": [120, 120],
+			"px_per_tile": 8.1667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone8": {
+			"tiles": [120, 120],
+			"px_per_tile": 8.1667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"fightzone9": {
+			"file": "fightzone1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -450.0,
+			"origin_y": -556.9412,
+			"box": [110.0, 1090.0],
+			"icons": []
+		},
+		"gldhall_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 18.4211,
+			"origin_x": -302.6316,
+			"origin_y": -269.7895,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 771.2,
+					"y": 412.8,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"gldhall_2": {
+			"file": "gldhall_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 18.4211,
+			"origin_x": -302.6316,
+			"origin_y": -269.7895,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 773.6, "y": 412.8, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"godh": {
+			"tiles": [250, 250],
+			"px_per_tile": 3.92,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_red", "x": 916.3, "y": 721.6, "kind": "portal", "dest": "hrampart"}
+			]
+		},
+		"gshop_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 29.1667,
+			"origin_x": -945.8333,
+			"origin_y": -614.4167,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 486.7,
+					"y": 379.7,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"gshop_1f": {
+			"file": "gshop_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 29.1667,
+			"origin_x": -945.8333,
+			"origin_y": -614.4167,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 486.7,
+					"y": 379.7,
+					"kind": "portal",
+					"dest": "arefarm",
+					"faction": "aresden"
+				}
+			]
+		},
+		"gshop_2": {
+			"file": "gshop_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 29.1667,
+			"origin_x": -945.8333,
+			"origin_y": -614.4167,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 489.1, "y": 379.7, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"gshop_2f": {
+			"file": "gshop_1.png",
+			"tiles": [100, 100],
+			"px_per_tile": 29.1667,
+			"origin_x": -945.8333,
+			"origin_y": -614.4167,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_blue",
+					"x": 489.1,
+					"y": 379.7,
+					"kind": "portal",
+					"dest": "elvfarm",
+					"faction": "elvine"
+				}
+			]
+		},
+		"hrampart": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_red", "x": 296.8, "y": 207.5, "kind": "portal", "dest": "godh"}
+			]
+		},
+		"huntzone1": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "stairs_down", "x": 650.6, "y": 649.3, "kind": "entrance", "dest": "elvined1"},
+				{"icon": "arrow_45", "x": 903.0, "y": 180.7, "kind": "exit", "dest": "huntzone3", "direction_deg": 45},
+				{"icon": "arrow_315", "x": 184.8, "y": 337.5, "kind": "exit", "dest": "elvuni", "direction_deg": 315},
+				{"icon": "arrow_225", "x": 336.7, "y": 925.9, "kind": "exit", "dest": "elvine", "direction_deg": 225}
+			]
+		},
+		"huntzone2": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "stairs_down", "x": 591.8, "y": 610.1, "kind": "entrance", "dest": "aresdend1"},
+				{"icon": "arrow_0", "x": 431.3, "y": 194.4, "kind": "exit", "dest": "aresden", "direction_deg": 0},
+				{"icon": "arrow_90", "x": 929.5, "y": 584.1, "kind": "exit", "dest": "huntzone4", "direction_deg": 90},
+				{"icon": "arrow_180", "x": 656.7, "y": 925.5, "kind": "exit", "dest": "areuni", "direction_deg": 180}
+			]
+		},
+		"huntzone3": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_blue",
+					"x": 313.1,
+					"y": 843.7,
+					"kind": "portal",
+					"dest": "huntzone1",
+					"faction": "elvine"
+				}
+			]
+		},
+		"huntzone4": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 175.9,
+					"y": 486.0,
+					"kind": "portal",
+					"dest": "huntzone2",
+					"faction": "aresden"
+				}
+			]
+		},
+		"icebound": {
+			"tiles": [300, 300],
+			"px_per_tile": 3.2667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_beholder",
+					"x": 760.1,
+					"y": 249.0,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 53,
+					"npc_ids": [20],
+					"area_npc_ids": [20],
+					"area_npc_types": [53]
+				},
+				{
+					"icon": "creature_stone_golem",
+					"x": 494.7,
+					"y": 326.3,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 12,
+					"npc_ids": [13],
+					"area_npc_ids": [13],
+					"area_npc_types": [12]
+				},
+				{
+					"icon": "creature_stone_golem",
+					"x": 316.2,
+					"y": 425.8,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 12,
+					"npc_ids": [13],
+					"area_npc_ids": [13, 28],
+					"area_npc_types": [12, 30]
+				},
+				{
+					"icon": "creature_liche",
+					"x": 346.3,
+					"y": 423.0,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 30,
+					"npc_ids": [28]
+				},
+				{
+					"icon": "creature_liche",
+					"x": 643.5,
+					"y": 500.1,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 30,
+					"npc_ids": [28],
+					"area_npc_ids": [28, 31],
+					"area_npc_types": [30, 54]
+				},
+				{
+					"icon": "creature_dark_elf",
+					"x": 677.0,
+					"y": 505.7,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 54,
+					"npc_ids": [31]
+				},
+				{
+					"icon": "creature_skeleton",
+					"x": 269.2,
+					"y": 747.9,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 11,
+					"npc_ids": [10],
+					"area_npc_ids": [10, 31],
+					"area_npc_types": [11, 54]
+				},
+				{
+					"icon": "creature_dark_elf",
+					"x": 290.1,
+					"y": 752.1,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 54,
+					"npc_ids": [31]
+				},
+				{
+					"icon": "creature_skeleton",
+					"x": 517.2,
+					"y": 897.9,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 11,
+					"npc_ids": [10],
+					"area_npc_ids": [10, 20],
+					"area_npc_types": [11, 53]
+				},
+				{
+					"icon": "creature_beholder",
+					"x": 538.2,
+					"y": 881.1,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 53,
+					"npc_ids": [20]
+				},
+				{
+					"icon": "arrow_135",
+					"x": 916.1,
+					"y": 910.4,
+					"kind": "exit",
+					"dest": "middleland",
+					"direction_deg": 135
+				}
+			]
+		},
+		"inferniaa": {
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_zombie",
+					"x": 380.9,
+					"y": 296.3,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 18,
+					"npc_ids": [8],
+					"area_npc_ids": [8],
+					"area_npc_types": [18]
+				},
+				{
+					"icon": "creature_cyclops",
+					"x": 738.1,
+					"y": 316.0,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 13,
+					"npc_ids": [18],
+					"area_npc_ids": [18],
+					"area_npc_types": [13]
+				},
+				{
+					"icon": "creature_fire_wyvern",
+					"x": 501.2,
+					"y": 442.0,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 73,
+					"npc_ids": [47],
+					"area_npc_ids": [47],
+					"area_npc_types": [73]
+				},
+				{
+					"icon": "creature_demon",
+					"x": 818.5,
+					"y": 545.0,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 31,
+					"npc_ids": [36],
+					"area_npc_ids": [36],
+					"area_npc_types": [31]
+				},
+				{
+					"icon": "creature_claw_turtle",
+					"x": 694.6,
+					"y": 561.5,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 72,
+					"npc_ids": [33],
+					"area_npc_ids": [33],
+					"area_npc_types": [72]
+				},
+				{
+					"icon": "creature_fire_wyvern",
+					"x": 383.6,
+					"y": 719.7,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 73,
+					"npc_ids": [47],
+					"area_npc_ids": [47],
+					"area_npc_types": [73]
+				},
+				{"icon": "portal_red", "x": 856.2, "y": 210.7, "kind": "portal", "dest": "inferniab"}
+			]
+		},
+		"inferniab": {
+			"tiles": [150, 150],
+			"px_per_tile": 6.5333,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_fire_wyvern",
+					"x": 615.5,
+					"y": 265.6,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 73,
+					"npc_ids": [47],
+					"area_npc_ids": [47],
+					"area_npc_types": [73]
+				},
+				{
+					"icon": "creature_zombie",
+					"x": 331.9,
+					"y": 357.3,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 18,
+					"npc_ids": [8],
+					"area_npc_ids": [8],
+					"area_npc_types": [18]
+				},
+				{
+					"icon": "creature_cyclops",
+					"x": 689.1,
+					"y": 433.6,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 13,
+					"npc_ids": [18],
+					"area_npc_ids": [18],
+					"area_npc_types": [13]
+				},
+				{
+					"icon": "creature_claw_turtle",
+					"x": 430.1,
+					"y": 512.5,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 72,
+					"npc_ids": [33],
+					"area_npc_ids": [33],
+					"area_npc_types": [72]
+				},
+				{
+					"icon": "creature_demon",
+					"x": 769.5,
+					"y": 571.1,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 31,
+					"npc_ids": [36],
+					"area_npc_ids": [36],
+					"area_npc_types": [31]
+				},
+				{
+					"icon": "creature_liche",
+					"x": 427.4,
+					"y": 794.5,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 30,
+					"npc_ids": [28],
+					"area_npc_ids": [28, 39],
+					"area_npc_types": [30, 71]
+				},
+				{
+					"icon": "creature_centaur",
+					"x": 460.1,
+					"y": 774.9,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 71,
+					"npc_ids": [39]
+				},
+				{"icon": "arrow_315", "x": 290.2, "y": 266.5, "kind": "exit", "dest": "inferniaa", "direction_deg": 315}
+			]
+		},
+		"maze": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_bunny",
+					"x": 581.4,
+					"y": 404.9,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 55,
+					"npc_ids": [1],
+					"area_npc_ids": [1],
+					"area_npc_types": [55]
+				},
+				{
+					"icon": "creature_giant_crayfish",
+					"x": 575.5,
+					"y": 628.6,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 74,
+					"npc_ids": [26],
+					"area_npc_ids": [26],
+					"area_npc_types": [74]
+				},
+				{
+					"icon": "creature_giant_plant",
+					"x": 365.3,
+					"y": 860.2,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 76,
+					"npc_ids": [27],
+					"area_npc_ids": [27],
+					"area_npc_types": [76]
+				},
+				{"icon": "arrow_225", "x": 273.0, "y": 852.4, "kind": "exit", "dest": "procella", "direction_deg": 225},
+				{"icon": "arrow_135", "x": 871.2, "y": 886.7, "kind": "exit", "direction_deg": 135}
+			]
+		},
+		"middled1n": {
+			"tiles": [220, 220],
+			"px_per_tile": 4.4545,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 897.4,
+					"y": 565.9,
+					"kind": "portal",
+					"dest": "arefarm",
+					"faction": "aresden"
+				},
+				{"icon": "arrow_315", "x": 229.1, "y": 231.7, "kind": "exit", "dest": "elvfarm", "direction_deg": 315}
+			]
+		},
+		"middled1x": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_red", "x": 411.1, "y": 537.4, "kind": "portal", "dest": "middleland"}
+			]
+		},
+		"middleland": {
+			"tiles": [524, 524],
+			"px_per_tile": 1.8702,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_ogre",
+					"x": 885.4,
+					"y": 460.4,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 29,
+					"npc_ids": [22],
+					"area_npc_ids": [22],
+					"area_npc_types": [29]
+				},
+				{
+					"icon": "creature_giant_ant",
+					"x": 361.5,
+					"y": 536.3,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3, 35],
+					"area_npc_types": [16, 59]
+				},
+				{
+					"icon": "creature_ettin",
+					"x": 409.7,
+					"y": 491.1,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 59,
+					"npc_ids": [35]
+				},
+				{
+					"icon": "creature_giant_ant",
+					"x": 550.2,
+					"y": 565.4,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 16,
+					"npc_ids": [3],
+					"area_npc_ids": [3, 29],
+					"area_npc_types": [16, 48]
+				},
+				{
+					"icon": "creature_stalker",
+					"x": 597.1,
+					"y": 548.2,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 48,
+					"npc_ids": [29]
+				},
+				{
+					"icon": "creature_mountain_giant",
+					"x": 729.0,
+					"y": 723.1,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 58,
+					"npc_ids": [23],
+					"area_npc_ids": [23],
+					"area_npc_types": [58]
+				},
+				{
+					"icon": "creature_orc_mage",
+					"x": 854.9,
+					"y": 742.7,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 14,
+					"npc_ids": [5],
+					"area_npc_ids": [5, 22, 36],
+					"area_npc_types": [14, 29, 31]
+				},
+				{
+					"icon": "creature_ogre",
+					"x": 878.9,
+					"y": 711.9,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 29,
+					"npc_ids": [22]
+				},
+				{
+					"icon": "creature_demon",
+					"x": 942.4,
+					"y": 694.4,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 31,
+					"npc_ids": [36]
+				},
+				{
+					"icon": "creature_cyclops",
+					"x": 210.6,
+					"y": 786.4,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 13,
+					"npc_ids": [18],
+					"area_npc_ids": [18, 22],
+					"area_npc_types": [13, 29]
+				},
+				{
+					"icon": "creature_ogre",
+					"x": 249.5,
+					"y": 782.9,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 29,
+					"npc_ids": [22]
+				},
+				{"icon": "portal_red", "x": 922.7, "y": 545.4, "kind": "portal", "dest": "icebound"},
+				{"icon": "stairs_down", "x": 455.8, "y": 524.8, "kind": "entrance", "dest": "middled1x"},
+				{"icon": "stairs_down", "x": 796.8, "y": 617.1, "kind": "entrance", "dest": "toh1"},
+				{"icon": "arrow_315", "x": 277.9, "y": 118.6, "kind": "exit", "dest": "elvine", "direction_deg": 315},
+				{"icon": "arrow_0", "x": 675.0, "y": 132.3, "kind": "exit", "dest": "elvine", "direction_deg": 0},
+				{"icon": "arrow_180", "x": 741.4, "y": 987.7, "kind": "exit", "dest": "aresden", "direction_deg": 180},
+				{"icon": "arrow_225", "x": 370.5, "y": 988.0, "kind": "exit", "dest": "aresden", "direction_deg": 225}
+			]
+		},
+		"procella": {
+			"tiles": [250, 250],
+			"px_per_tile": 3.92,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_stalker",
+					"x": 562.6,
+					"y": 209.6,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 48,
+					"npc_ids": [29],
+					"area_npc_ids": [29],
+					"area_npc_types": [48]
+				},
+				{
+					"icon": "creature_tentacle",
+					"x": 845.5,
+					"y": 354.5,
+					"kind": "creature",
+					"area": 6,
+					"npc_type": 80,
+					"npc_ids": [25],
+					"area_npc_ids": [25],
+					"area_npc_types": [80]
+				},
+				{
+					"icon": "creature_giant_crayfish",
+					"x": 368.4,
+					"y": 537.6,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 74,
+					"npc_ids": [26],
+					"area_npc_ids": [26, 48],
+					"area_npc_types": [74, 81]
+				},
+				{
+					"icon": "creature_cannibal_plant",
+					"x": 738.8,
+					"y": 578.5,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 60,
+					"npc_ids": [21],
+					"area_npc_ids": [21, 27, 40],
+					"area_npc_types": [60, 75, 76]
+				},
+				{
+					"icon": "creature_giant_lizard",
+					"x": 773.9,
+					"y": 557.5,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 75,
+					"npc_ids": [40]
+				},
+				{
+					"icon": "creature_giant_plant",
+					"x": 829.5,
+					"y": 548.4,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 76,
+					"npc_ids": [27]
+				},
+				{
+					"icon": "creature_tentacle",
+					"x": 357.4,
+					"y": 740.6,
+					"kind": "creature",
+					"area": 5,
+					"npc_type": 80,
+					"npc_ids": [25],
+					"area_npc_ids": [25],
+					"area_npc_types": [80]
+				},
+				{
+					"icon": "creature_stalker",
+					"x": 588.1,
+					"y": 915.1,
+					"kind": "creature",
+					"area": 4,
+					"npc_type": 48,
+					"npc_ids": [29],
+					"area_npc_ids": [29],
+					"area_npc_types": [48]
+				}
+			]
+		},
+		"resurr1": {
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 266.6,
+					"y": 184.6,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 854.6,
+					"y": 184.6,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 266.6,
+					"y": 576.6,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 854.6,
+					"y": 576.6,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"resurr2": {
+			"file": "resurr1.png",
+			"tiles": [200, 200],
+			"px_per_tile": 4.9,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 269.0, "y": 184.6, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "portal_blue", "x": 857.0, "y": 184.6, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "portal_blue", "x": 269.0, "y": 576.6, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "portal_blue", "x": 857.0, "y": 576.6, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"toh1": {
+			"tiles": [250, 250],
+			"px_per_tile": 3.92,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "stairs_down", "x": 940.5, "y": 923.2, "kind": "entrance", "dest": "toh2"},
+				{"icon": "stairs_down", "x": 229.7, "y": 944.1, "kind": "entrance", "dest": "toh2"},
+				{"icon": "arrow_0", "x": 662.8, "y": 210.9, "kind": "exit", "dest": "middleland", "direction_deg": 0}
+			]
+		},
+		"toh2": {
+			"tiles": [300, 300],
+			"px_per_tile": 3.2667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "stairs_down", "x": 977.0, "y": 172.7, "kind": "entrance", "dest": "toh1"},
+				{"icon": "stairs_down", "x": 215.9, "y": 205.3, "kind": "entrance", "dest": "toh1"},
+				{"icon": "stairs_down", "x": 908.4, "y": 871.7, "kind": "entrance", "dest": "toh3"},
+				{"icon": "stairs_down", "x": 418.4, "y": 963.2, "kind": "entrance", "dest": "toh3"}
+			]
+		},
+		"toh3": {
+			"tiles": [300, 300],
+			"px_per_tile": 3.2667,
+			"origin_x": 110.0,
+			"origin_y": 106.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "creature_dark_elf",
+					"x": 368.1,
+					"y": 731.1,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 54,
+					"npc_ids": [31],
+					"area_npc_ids": [1, 31],
+					"area_npc_types": [54, 55]
+				},
+				{
+					"icon": "creature_bunny",
+					"x": 394.6,
+					"y": 743.5,
+					"kind": "creature",
+					"area": 1,
+					"npc_type": 55,
+					"npc_ids": [1]
+				},
+				{
+					"icon": "creature_beholder",
+					"x": 827.5,
+					"y": 892.1,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 53,
+					"npc_ids": [20],
+					"area_npc_ids": [1, 20],
+					"area_npc_types": [53, 55]
+				},
+				{
+					"icon": "creature_bunny",
+					"x": 862.8,
+					"y": 925.5,
+					"kind": "creature",
+					"area": 3,
+					"npc_type": 55,
+					"npc_ids": [1]
+				},
+				{
+					"icon": "creature_beholder",
+					"x": 206.9,
+					"y": 949.3,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 53,
+					"npc_ids": [20],
+					"area_npc_ids": [1, 20],
+					"area_npc_types": [53, 55]
+				},
+				{
+					"icon": "creature_bunny",
+					"x": 242.2,
+					"y": 982.7,
+					"kind": "creature",
+					"area": 2,
+					"npc_type": 55,
+					"npc_ids": [1]
+				},
+				{"icon": "stairs_down", "x": 565.4, "y": 185.7, "kind": "entrance", "dest": "toh2"},
+				{"icon": "stairs_down", "x": 389.0, "y": 211.9, "kind": "entrance", "dest": "toh2"},
+				{"icon": "arrow_225", "x": 218.3, "y": 859.7, "kind": "exit", "direction_deg": 225}
+			]
+		},
+		"wrhus_1": {
+			"file": "arewrhus.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -655.8824,
+			"origin_y": -237.8235,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 431.7,
+					"y": 379.3,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 575.8,
+					"y": 394.8,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"wrhus_1f": {
+			"file": "arewrhus.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -655.8824,
+			"origin_y": -237.8235,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 431.7,
+					"y": 379.3,
+					"kind": "portal",
+					"dest": "arefarm",
+					"faction": "aresden"
+				},
+				{
+					"icon": "portal_red",
+					"x": 575.8,
+					"y": 394.8,
+					"kind": "portal",
+					"dest": "arefarm",
+					"faction": "aresden"
+				}
+			]
+		},
+		"wrhus_2": {
+			"file": "arewrhus.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -655.8824,
+			"origin_y": -237.8235,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 434.1, "y": 379.3, "kind": "portal", "dest": "elvine", "faction": "elvine"},
+				{"icon": "portal_blue", "x": 578.2, "y": 394.8, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		},
+		"wrhus_2f": {
+			"file": "arewrhus.png",
+			"tiles": [100, 100],
+			"px_per_tile": 20.5882,
+			"origin_x": -655.8824,
+			"origin_y": -237.8235,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_blue",
+					"x": 434.1,
+					"y": 379.3,
+					"kind": "portal",
+					"dest": "elvfarm",
+					"faction": "elvine"
+				},
+				{
+					"icon": "portal_blue",
+					"x": 578.2,
+					"y": 394.8,
+					"kind": "portal",
+					"dest": "elvfarm",
+					"faction": "elvine"
+				}
+			]
+		},
+		"wzdtwr_1": {
+			"tiles": [100, 100],
+			"px_per_tile": 35.0,
+			"origin_x": -1080.0,
+			"origin_y": -664.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{
+					"icon": "portal_red",
+					"x": 314.7,
+					"y": 397.2,
+					"kind": "portal",
+					"dest": "aresden",
+					"faction": "aresden"
+				}
+			]
+		},
+		"wzdtwr_2": {
+			"tiles": [100, 100],
+			"px_per_tile": 35.0,
+			"origin_x": -1080.0,
+			"origin_y": -664.0,
+			"box": [110.0, 1090.0],
+			"icons": [
+				{"icon": "portal_blue", "x": 317.1, "y": 397.2, "kind": "portal", "dest": "elvine", "faction": "elvine"}
+			]
+		}
+	}
+}

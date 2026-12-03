@@ -1,6 +1,7 @@
 """
-Creation Item Manager Tool for Helbreath GameConfigs.db
+Creation Item Manager Tool for the Helbreath world database (world.db, tools/world_db.py)
 Hosts a web interface to manage character creation starting items per class.
+Edits land in world.db; write them back with sources/database/build_databases.py.
 
 Usage: python app.py
 Then open http://localhost:8084 in your browser.
@@ -8,37 +9,22 @@ Then open http://localhost:8084 in your browser.
 
 import sqlite3
 import os
+import sys
 import json
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "Binaries", "Server", "gamedata.db")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
+
+DB_PATH = required_world_db_path()
 
 CLASS_NAMES = {0: "All Classes", 1: "Warrior", 2: "Mage", 3: "Master"}
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
-
-def ensure_table():
-    """Create the character_creation_items table if it doesn't exist."""
-    conn = get_db()
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS character_creation_items ("
-        " class_type INTEGER NOT NULL,"
-        " item_id INTEGER NOT NULL,"
-        " count INTEGER NOT NULL DEFAULT 1,"
-        " item_color INTEGER NOT NULL DEFAULT 0,"
-        " lifespan INTEGER NOT NULL DEFAULT 0,"
-        " is_equipped INTEGER NOT NULL DEFAULT 0,"
-        " gender_limit INTEGER NOT NULL DEFAULT 0,"
-        " sort_order INTEGER NOT NULL DEFAULT 0,"
-        " PRIMARY KEY (class_type, item_id, gender_limit)"
-        ")"
-    )
-    conn.commit()
-    conn.close()
 
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="en">
@@ -464,8 +450,8 @@ function renderItems() {
                 onchange="updateField('${key}','count',this.value)"></td>
             <td class="col-color"><input type="number" class="inline-input" value="${entry.item_color}" min="0"
                 onchange="updateField('${key}','item_color',this.value)"></td>
-            <td class="col-lifespan"><input type="number" class="inline-input" value="${entry.lifespan}" min="0"
-                onchange="updateField('${key}','lifespan',this.value)" title="0 = use item max lifespan"></td>
+            <td class="col-lifespan"><input type="number" class="inline-input" value="${entry.durability}" min="0"
+                onchange="updateField('${key}','durability',this.value)" title="0 = use item max lifespan"></td>
             <td class="col-equip"><input type="checkbox" class="inline-checkbox" ${entry.is_equipped?'checked':''}
                 onchange="updateField('${key}','is_equipped',this.checked?1:0)"></td>
             <td class="col-gender">${genderSelect}</td>
@@ -744,7 +730,12 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # All items for catalog
         all_items_rows = conn.execute(
-            "SELECT item_id, name FROM items ORDER BY name"
+            """
+            SELECT i.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name
+            FROM items AS i
+            LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+            ORDER BY name, i.item_id
+            """
         ).fetchall()
         all_items = [{"item_id": r["item_id"], "name": r["name"]} for r in all_items_rows]
 
@@ -753,7 +744,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Creation items
         rows = conn.execute(
-            "SELECT class_type, item_id, count, item_color, lifespan,"
+            "SELECT class_type, item_id, count, item_color, durability,"
             " is_equipped, gender_limit, sort_order"
             " FROM character_creation_items"
             " ORDER BY class_type, sort_order, item_id"
@@ -768,7 +759,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 "item_name": item_names.get(r["item_id"], f"Unknown({r['item_id']})"),
                 "count": r["count"],
                 "item_color": r["item_color"],
-                "lifespan": r["lifespan"],
+                "durability": r["durability"],
                 "is_equipped": r["is_equipped"],
                 "gender_limit": r["gender_limit"],
                 "sort_order": r["sort_order"],
@@ -820,7 +811,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             # Insert the new row
             conn.execute(
                 "INSERT INTO character_creation_items"
-                " (class_type, item_id, count, item_color, lifespan, is_equipped, gender_limit, sort_order)"
+                " (class_type, item_id, count, item_color, durability, is_equipped, gender_limit, sort_order)"
                 " VALUES (?, ?, 1, 0, 0, 0, ?, 0)",
                 (class_type, item_id, gender_limit)
             )
@@ -880,7 +871,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             field = body["field"]
             value = int(body["value"])
 
-            allowed_fields = {"count", "item_color", "lifespan", "is_equipped", "gender_limit"}
+            allowed_fields = {"count", "item_color", "durability", "is_equipped", "gender_limit"}
             if field not in allowed_fields:
                 self._send_json({"ok": False, "error": f"Cannot update field: {field}"})
                 return
@@ -914,10 +905,10 @@ class RequestHandler(BaseHTTPRequestHandler):
                     )
                     conn.execute(
                         "INSERT INTO character_creation_items"
-                        " (class_type, item_id, count, item_color, lifespan, is_equipped, gender_limit, sort_order)"
+                        " (class_type, item_id, count, item_color, durability, is_equipped, gender_limit, sort_order)"
                         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (class_type, item_id, row["count"], row["item_color"],
-                         row["lifespan"], row["is_equipped"], value, row["sort_order"])
+                         row["durability"], row["is_equipped"], value, row["sort_order"])
                     )
             else:
                 conn.execute(
@@ -987,8 +978,6 @@ def main():
     port = 8084
     print(f"Creation Item Manager")
     print(f"Database: {os.path.abspath(DB_PATH)}")
-
-    ensure_table()
 
     print(f"Serving on http://localhost:{port}")
     server = HTTPServer(("127.0.0.1", port), RequestHandler)

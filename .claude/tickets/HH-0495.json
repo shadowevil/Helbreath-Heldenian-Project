@@ -1,0 +1,73 @@
+{
+  "id": "HH-0495",
+  "summary": "Bank leftovers: silent refusals, split deposit order, dropped rows, list mismatch",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T15:42:53Z",
+  "updated": "2026-12-01T02:43:33Z",
+  "links": {
+    "commits": [
+      "50716c6b",
+      "c4463492",
+      "8b136329"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0390"
+    ]
+  },
+  "body": "From the HH-0390 review (by reading, 2026-11-30): give_item_handler (item_manager.cpp:1141-1149) returns silently for several refusals, so 'every refusal answered' is not fully met; a split deposit (:1201) reduces the stack before banking, so a client deleted in that send loses the amount; player_persistence.cpp:264 drops rows with slot 2000 and up, and unknown item ids, without a log, and the next save deletes them; a withdrawal merges into a stack offered in an exchange (:1517, only raises the count); after a list mismatch the client keeps accepting clicks by index, so a click can withdraw another item than shown; HandleItemToBank ignores an occupied slot without a log. Also docs: versioning/standards.md:36 states a protocol number.\n\n**Done when:** each is fixed or its reason written, built on both platforms, reviewed, seen live where a player can.\n\n**Review, 2026-11-30: PASS with one fix recommended:** the withdrawal hunk (item_manager.cpp:1526-1529) leaves a second gold stack beside an offered one. To be taken back (or refused with reject_retrieve when the only stack to join is offered) in the next layer; the list-mismatch click and versioning/standards.md:36 are still open.\n\n**PM, 2026-11-30:** versioning/standards.md no longer states the protocol number, so it cannot go stale.\n\n**Committed, 2026-11-30 (pm):** 50716c6b. Server half; network_messages_bank.cpp (a warning) follows with the client build, then the next layer.\n\n**Committed, 2026-11-30 (pm):** c4463492. network_messages_bank.cpp. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot).\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T17:25:44Z",
+      "body": "Two points, agreed with the PM; the code for (1) is prepared and goes in after the current layers are committed.\n\n1. A withdrawal joins a stack offered in an exchange, as 2.20 (Game.cpp:27686-27695 joins any matching stack). The hunk that skipped offered stacks is dropped: it left a second gold stack beside the offered one, which `get_item_count_by_id` and `set_item_count_by_id` do not see. Joining is safe by reading: the offered amount is recorded at the offer, `exchange_offers_intact` needs at least that count, and `exchange_vacates_slot` reads the current one. The server-change refusal stays.\n2. The list-mismatch click is not fixed. No message re-sends the item lists to a playing client, so the client cannot repair its list. A wrong click withdraws the player's own item: nothing is lost or doubled. The mismatch is logged (bank retrieve and bank deposit), and the next item list (login or map change) clears it. A fix would need a resync message.\n\nNoted, not changed: `network_messages_items.cpp` `bank_item_index >= 0` is always true (file held by another set)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:31Z",
+          "done": "2026-12-01T02:43:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:32Z",
+          "done": "2026-12-01T02:43:32Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:33Z",
+          "done": "2026-12-01T02:43:33Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

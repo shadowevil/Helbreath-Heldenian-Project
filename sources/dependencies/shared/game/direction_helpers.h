@@ -24,7 +24,8 @@ namespace hb::shared::direction {
 	constexpr int OffsetX[] = { 0,  0, 1, 1, 1, 0, -1, -1, -1 };
 	constexpr int OffsetY[] = { 0, -1, -1, 0, 1, 1,  1,  0, -1 };
 
-	// Apply directional offset to coordinates.
+	/// <summary>Apply directional offset to coordinates.</summary>
+	/// <tags>tile step, movement</tags>
 	inline void ApplyOffset(direction dir, int& x, int& y)
 	{
 		if (dir >= 1 && dir <= 8)

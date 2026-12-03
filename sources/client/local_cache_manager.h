@@ -6,15 +6,16 @@
 
 enum class ConfigCacheType : uint8_t
 {
-	Items         = 0,
-	Magic         = 1,
-	Skills        = 2,
-	Npcs          = 3,
-	Maps          = 4,
-	BalanceConfig  = 5,
-	ColorPalette   = 6,
-	AttributeTypes = 7,
-	COUNT          = 8
+	Items          = 0,
+	Magic          = 1,
+	Skills         = 2,
+	Npcs           = 3,
+	BalanceConfig  = 4,
+	ColorPalette   = 5,
+	AttributeTypes = 6,
+	Recipes        = 7,
+	Localization   = 8,
+	COUNT          = 9
 };
 
 class LocalCacheManager
@@ -63,8 +64,8 @@ private:
 		bool active;
 	};
 
-	CacheState  m_state[8]{};
-	Accumulator m_accum[8]{};
+	CacheState  m_state[static_cast<int>(ConfigCacheType::COUNT)]{};
+	Accumulator m_accum[static_cast<int>(ConfigCacheType::COUNT)]{};
 	bool m_bIsReplaying = false;
 
 	const char* _GetFilename(ConfigCacheType type) const;

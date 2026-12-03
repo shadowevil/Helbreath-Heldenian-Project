@@ -1,16 +1,13 @@
 // overlay_connecting.cpp: "Connecting to Server..." progress overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_connecting.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
-#include <format>
 #include <string>
 using namespace hb::client::sprite_id;
 
@@ -34,25 +31,20 @@ void Overlay_Connecting::on_update()
     {
         if (elapsed > 7000)
         {
-            // Close sockets
-            if (m_game->m_l_sock != nullptr)
-            {
-                m_game->m_l_sock.reset();
-            }
-            if (m_game->m_g_sock != nullptr)
-            {
-                m_game->m_g_sock.reset();
-            }
+            m_game->login_link().close();
+            m_game->game_link().close();
 
             m_game->m_is_server_changing = false;
 
-            // clear overlay - base screen (Login, SelectCharacter, etc.) will be revealed
-            clear_overlay();
+            // With the links closed the world has no session: it goes to the main menu, as Overlay_WaitInitData does
+            if (m_game->on_game() != nullptr)
+                hb::client::change_game_mode(m_game, GameMode::MainMenu);
+            else
+                clear_overlay();
             return;
         }
     }
 
-    // Animation frame updates (for cursor/menu animations)
     if ((time - m_dwAnimTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -77,20 +69,16 @@ void Overlay_Connecting::on_render()
     uint32_t elapsed = time - m_dwStartTime;
 
     int dlgX, dlgY;
-    // countdown heading
-    const std::string txt = std::format("Connecting to Server... {:3}Sec", elapsed / 1000);
+    const std::string txt = hb::client::tr("overlay.connecting.title", {{"seconds", std::to_string(elapsed / 1000)}});
     draw_centered_notice_frame(dlgX, dlgY, txt, 72);
 
-    // Show appropriate message based on elapsed time
     if (elapsed > 7000)
     {
-        // Show ESC hint after 7 seconds
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_CONNECTING1);
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 115, UPDATE_SCREEN_ON_CONNECTING2);
+        put_aligned_lines(dlgX + 18, dlgX + 301, dlgY + 100, hb::client::tr("overlay.connecting.escape_hint"));
     }
     else
     {
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_CONNECTING3);
+        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, hb::client::tr("overlay.connecting.wait"));
     }
 
     draw_version();

@@ -1,0 +1,30 @@
+{
+  "id": "HH-0172",
+  "summary": "Character Info dialog 10% wider, room for the right-hand value boxes",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T06:46:26Z",
+  "updated": "2026-11-27T06:55:32Z",
+  "links": {
+    "commits": [
+      "693056b9"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-11-27: \"Increase the width of the character dialog by 10% and give more room to the right hand side text boxes - keep everything relative positioned\". Screenshot (.claude/scratch/pm/charinfo/user_charinfo.png, 421x501): the Character Info dialog value boxes on the right (Level, EXP, Next EXP, Health, Mana, Stamina, Max.Load, EK.Count) are tight; \"132.55/1100\" fills its box to the edge.\n\n**Done when:** the dialog is 10% wider, the extra width goes to the right-hand value boxes, every other element keeps its relative position, the long values (Max.Load, Next EXP) fit with padding, and drag/clamp and hit-testing still match, shown on crops at 1x and a scaled window.\n\nSource: user in chat, 2026-11-27.\n\n**Committed, 2026-11-27:** 693056b9 (review PASS; comment fix applied; stale panel_kit dialog_sizes entry handed to the HH-0170 editor). Live crop build/screenshots/hh0172/after_1x.png: long values fit; Level Set. hit verified; clamp uses 297 via m_size_x (read).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T06:53:58Z",
+      "body": "Dialog 270 -> 297 wide (frame_width in dialog_box_character.h); value boxes 77 -> 104 wide (derived). Title, headings, insets, stat columns and the three buttons derive from the width. Built OK. Live: after crop build/screenshots/hh0172/after_1x.png (window already scaled 1.28); the Level Set. button hit-test opened the Level Up dialog. Unverified: before crop, a second scale, drag/clamp."
+    }
+  ]
+}

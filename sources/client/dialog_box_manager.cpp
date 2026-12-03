@@ -1,6 +1,8 @@
 #include "dialog_box_manager.h"
+#include "build_flags.h"
 #include "dialog_box.h"
 #include "agent_journal.h"
+#include <algorithm>
 #include <format>
 #include "dialog_box_warning_msg.h"
 #include "dialog_box_resurrect.h"
@@ -22,6 +24,7 @@
 #include "dialog_box_map.h"
 #include "dialog_box_npc_action_query.h"
 #include "dialog_box_sys_menu.h"
+#include "dialog_box_debug_menu.h"
 #include "dialog_box_text.h"
 #include "dialog_box_magic_shop.h"
 #include "dialog_box_npc_talk.h"
@@ -46,7 +49,6 @@
 #include "dialog_box_manufacture.h"
 #include "dialog_box_status_overlay.h"
 #ifdef TESTER_ONLY
-// TESTER MENU — includes (tester builds only)
 #include "dialog_box_tester_menu.h"
 #include "dialog_box_item_creator.h"
 #endif // TESTER_ONLY
@@ -72,6 +74,9 @@ void DialogBoxManager::initialize_dialog_boxes()
 	register_dialog_box(std::make_unique<DialogBox_Resurrect>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Noticement>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_RepairAll>(&m_game));
+#ifdef DEF_CLAUDE_TESTING
+	register_dialog_box(std::make_unique<DialogBox_DebugMenu>(&m_game));
+#endif
 	register_dialog_box(std::make_unique<DialogBox_ConfirmExchange>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Help>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ItemDrop>(&m_game));
@@ -111,7 +116,6 @@ void DialogBoxManager::initialize_dialog_boxes()
 	register_dialog_box(std::make_unique<DialogBox_SellOrRepair>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Manufacture>(&m_game));
 #ifdef TESTER_ONLY
-	// TESTER MENU — dialog registration (tester builds only)
 	register_dialog_box(std::make_unique<DialogBox_TesterMenu>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ItemCreator>(&m_game));
 #endif // TESTER_ONLY
@@ -169,7 +173,6 @@ void DialogBoxManager::bring_to_front(int id)
 	            : (layer == z_layer::underlay) ? m_underlay_order
 	            : m_normal_order;
 
-	// Remove if already present
 	for (auto it = order.begin(); it != order.end(); ++it)
 	{
 		if (*it == static_cast<uint8_t>(id))
@@ -178,7 +181,6 @@ void DialogBoxManager::bring_to_front(int id)
 			break;
 		}
 	}
-	// Add to back (topmost in draw order)
 	order.push_back(static_cast<uint8_t>(id));
 }
 
@@ -202,12 +204,18 @@ void DialogBoxManager::remove_from_order(int id)
 void DialogBoxManager::clamp_position(IDialogBox* dlg)
 {
 	if (!dlg) return;
-	int maxX = LOGICAL_WIDTH() - 20;
-	int maxY = LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT() - 20;
-	if (dlg->m_y > maxY) dlg->m_y = static_cast<short>(maxY);
-	if (dlg->m_x > maxX) dlg->m_x = static_cast<short>(maxX);
-	if ((dlg->m_x + dlg->m_size_x) < 10) dlg->m_x += 20;
-	if ((dlg->m_y + dlg->m_size_y) < 10) dlg->m_y += 20;
+	// Bounded by the window, not the 800x600 UI rect, so a dialog moves freely into a widescreen window's sides.
+	// Up to 75% of it may go past any edge; past that it stops with a quarter of its width or height showing
+	// (user, 2026-11-26). The bottom edge is the HUD's top
+	const hb::client::window_edges edges = hb::client::ui_edges();
+	const int keep_x = (dlg->m_size_x + 3) / 4;
+	const int keep_y = (dlg->m_size_y + 3) / 4;
+	const int min_x = edges.left - dlg->m_size_x + keep_x;
+	const int max_x = edges.right - keep_x;
+	const int min_y = edges.top - dlg->m_size_y + keep_y;
+	const int max_y = edges.bottom - ICON_PANEL_HEIGHT() - keep_y;
+	dlg->m_x = static_cast<short>(std::clamp<int>(dlg->m_x, min_x, max_x));
+	dlg->m_y = static_cast<short>(std::clamp<int>(dlg->m_y, min_y, max_y));
 }
 
 template<typename Func>
@@ -265,7 +273,7 @@ std::string DialogBoxManager::agent_dialog_name(DialogBoxId::Type id)
 		{CrusadeSoldier, "crusade_soldier"}, {GiveItem, "give_item"}, {Slates, "slates"},
 		{ConfirmExchange, "confirm_exchange"}, {ChangeStatsMajestic, "change_stats_majestic"},
 		{StatusOverlay, "status_overlay"}, {Resurrect, "resurrect"}, {CommandHallMenu, "command_hall_menu"},
-		{RepairAll, "repair_all"},
+		{RepairAll, "repair_all"}, {DebugMenu, "debug_menu"},
 #ifdef TESTER_ONLY
 		{TesterMenu, "tester_menu"}, {ItemCreator, "item_creator"},
 #endif
@@ -293,7 +301,6 @@ std::vector<const IDialogBox*> DialogBoxManager::agent_dialogs_top_to_bottom() c
 
 int DialogBoxManager::get_top_id() const
 {
-	// Return topmost normal-layer dialog (topmost layer excluded)
 	for (int i = static_cast<int>(m_normal_order.size()) - 1; i >= 0; i--)
 	{
 		auto it = m_dialogs.find(m_normal_order[i]);
@@ -309,6 +316,20 @@ int DialogBoxManager::get_top_id() const
 
 void DialogBoxManager::update_all()
 {
+	// When the window's edges change (a resize, a display-mode switch), open normal dialogs are clamped again, so
+	// one left in a widescreen side stays reachable in letterbox. Only on a change, so a drag is never fought
+	const hb::client::window_edges edges = hb::client::ui_edges();
+	if (edges != m_clamp_edges)
+	{
+		m_clamp_edges = edges;
+		for (uint8_t id : m_normal_order)
+		{
+			auto it = m_dialogs.find(id);
+			if (it != m_dialogs.end() && it->second->is_enabled())
+				clamp_position(it->second.get());
+		}
+	}
+
 	for (auto& [id, dlg] : m_dialogs)
 	{
 		if (dlg && dlg->is_enabled())
@@ -318,30 +339,24 @@ void DialogBoxManager::update_all()
 
 void DialogBoxManager::draw_all()
 {
-	if (m_game.on_game() && m_game.on_game()->m_is_observer_mode) return;
-
-	// Underlay layer: drawn first (underneath everything)
-	for (uint8_t id : m_underlay_order)
+	// IDialogBox::draw_scoped scopes each dialog's clip (d-082): its content area while it draws, the previous clip after
+	for (const auto* order : {&m_underlay_order, &m_normal_order, &m_topmost_order})
 	{
-		auto it = m_dialogs.find(id);
-		if (it != m_dialogs.end() && it->second->is_enabled())
-			it->second->on_draw();
+		for (uint8_t id : *order)
+		{
+			auto it = m_dialogs.find(id);
+			if (it != m_dialogs.end() && it->second->is_enabled())
+				it->second->draw_scoped();
+		}
 	}
-
-	// Normal layer: drawn bottom to top
-	for (uint8_t id : m_normal_order)
+	for (const auto* order : {&m_underlay_order, &m_normal_order, &m_topmost_order})
 	{
-		auto it = m_dialogs.find(id);
-		if (it != m_dialogs.end() && it->second->is_enabled())
-			it->second->on_draw();
-	}
-
-	// Topmost layer: drawn after all normal dialogs
-	for (uint8_t id : m_topmost_order)
-	{
-		auto it = m_dialogs.find(id);
-		if (it != m_dialogs.end() && it->second->is_enabled())
-			it->second->on_draw();
+		for (uint8_t id : *order)
+		{
+			auto it = m_dialogs.find(id);
+			if (it != m_dialogs.end() && it->second->is_enabled())
+				it->second->draw_hint();
+		}
 	}
 }
 
@@ -349,7 +364,7 @@ void DialogBoxManager::draw_all()
 // Enable / Disable / Toggle
 // ============================================================
 
-void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v2, std::string_view string)
 {
 	auto* dlg = get_dialog_box(box_id);
 	if (!dlg) return;
@@ -374,17 +389,14 @@ void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v
 
 	bring_to_front(box_id);
 #ifdef DEF_CLAUDE_TESTING
-	if (agent_opened)
+	hb::client::journal_record(hb::client::journal_channel::ui_window, agent_opened ? "window_opened" : "window_updated", [&](hb::client::journal_fields& fields)
 	{
-		hb::client::journal_record(hb::client::journal_channel::ui_window, "window_opened", [&](hb::client::journal_fields& fields)
-		{
-			fields.add("name", agent_dialog_name(dlg->get_id())).add("dialog_id", box_id);
-		});
-	}
+		fields.add("name", agent_dialog_name(dlg->get_id())).add("dialog_id", box_id);
+	});
 #endif
 }
 
-void DialogBoxManager::enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	enable_dialog_box(static_cast<int>(id), type, v1, v2, string);
 }
@@ -411,7 +423,7 @@ void DialogBoxManager::disable_dialog_box(DialogBoxId::Type id)
 	disable_dialog_box(static_cast<int>(id));
 }
 
-void DialogBoxManager::toggle_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::toggle_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled(id))
 		disable_dialog_box(id);
@@ -423,12 +435,12 @@ void DialogBoxManager::toggle_dialog_box(DialogBoxId::Type id, int type, int64_t
 // Short aliases
 // ============================================================
 
-void DialogBoxManager::enable(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	enable_dialog_box(id, type, v1, v2, string);
 }
 
-void DialogBoxManager::enable(int id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable(int id, int type, int64_t v1, int v2, std::string_view string)
 {
 	enable_dialog_box(id, type, v1, v2, string);
 }
@@ -443,7 +455,7 @@ void DialogBoxManager::disable(int id)
 	disable_dialog_box(id);
 }
 
-void DialogBoxManager::toggle(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::toggle(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	toggle_dialog_box(id, type, v1, v2, string);
 }
@@ -460,6 +472,15 @@ void DialogBoxManager::reset_all_for_map_change()
 	for (auto& [id, dlg] : m_dialogs)
 	{
 		if (!dlg) continue;
+#ifdef DEF_CLAUDE_TESTING
+		if (dlg->is_enabled())
+		{
+			hb::client::journal_record(hb::client::journal_channel::ui_window, "window_closed", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("name", agent_dialog_name(dlg->get_id())).add("dialog_id", static_cast<int>(id));
+			});
+		}
+#endif
 		dlg->set_enabled(false);
 		dlg->m_is_scroll_selected = false;
 	}
@@ -547,27 +568,21 @@ void DialogBoxManager::set_enabled(int box_id, bool enabled)
 // Input handlers (no mouse params — read from hb::shared::input)
 // ============================================================
 
-namespace {
-
-// Is the mouse over dlg, in the units dlg is drawn in: the HUD panel draws in the world rect, every
-// other dialog in the UI rect. inclusive: edges count (mouse down), else strictly inside.
-bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
+/// <summary>True when the mouse is over the dialog, in UI units; inclusive counts the edges (mouse down), else strictly inside.</summary>
+/// <tags>dialog manager, mouse, hit test</tags>
+/// <remarks>Every dialog draws in UI units; the HUD panel's rect spans the window's width.</remarks>
+static bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
 {
 	if (!dlg->is_hit_testable())
 		return false;
-	const hb::shared::geometry::GamePoint mouse = (dlg->get_id() == DialogBoxId::HudPanel)
-		? DialogBox_HudPanel::hud_mouse()
-		: hb::shared::geometry::GamePoint(hb::shared::input::get_mouse_x(), hb::shared::input::get_mouse_y());
-	const short mouse_x = static_cast<short>(mouse.x);
-	const short mouse_y = static_cast<short>(mouse.y);
+	const short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
+	const short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (inclusive)
 		return mouse_x >= dlg->m_x && mouse_x <= dlg->m_x + dlg->m_size_x &&
 			mouse_y >= dlg->m_y && mouse_y <= dlg->m_y + dlg->m_size_y;
 	return mouse_x > dlg->m_x && mouse_x < dlg->m_x + dlg->m_size_x &&
 		mouse_y > dlg->m_y && mouse_y < dlg->m_y + dlg->m_size_y;
 }
-
-} // namespace
 
 int DialogBoxManager::dialog_at_mouse() const
 {
@@ -652,12 +667,10 @@ int DialogBoxManager::handle_mouse_down()
 			// Bring dialog to front (don't re-trigger on_enable which resets dialog state)
 			bring_to_front(id);
 
-			// Set up drag tracking
 			CursorTarget::set_prev_position(mouse_x, mouse_y);
 			short dragDistX = mouse_x - dlg->m_x;
 			short dragDistY = mouse_y - dlg->m_y;
 
-			// Let the dialog handle the press
 			PressResult press_result = handle_press(id);
 
 			if (press_result == PressResult::ScrollClaimed)
@@ -692,7 +705,6 @@ bool DialogBoxManager::handle_right_click(uint32_t time)
 			bool can_close = dlg->m_can_close_on_right_click;
 			int id = static_cast<int>(dlg->get_id());
 
-			// Special mode-dependent cases
 			switch (id)
 			{
 			case DialogBoxId::SellOrRepair:

@@ -1,5 +1,5 @@
 """PostToolUse entry point for Bash|PowerShell|Write|Edit|MultiEdit: rule A1, archive before replace
-(see rules/execute/a1_archive_before_replace.py, hooklib/gitstate.py and RULES.md).
+(see rules/execute/a1_archive_before_replace.py, hooklib/gitstate.py and hook-rules/a1-archive-before-replace.md).
 
 Never blocks (PostToolUse cannot deny) and fails open: any error exits 0 silently.
   default         LOG-ONLY: a hit appends one row to <root>/.claude/hooks/log/archive_hits.jsonl.

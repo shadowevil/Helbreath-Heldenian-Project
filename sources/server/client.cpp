@@ -1,7 +1,6 @@
-// client.cpp: implementation of the CClient class.
-
 #include "common_types.h"
 #include "client.h"
+#include "random_util.h"
 #ifdef _WIN32
 #endif
 
@@ -9,16 +8,11 @@ using namespace hb::shared::item;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
 
-extern char G_cTxt[512];
 
-// Construction/Destruction
 
-CClient::CClient(asio::io_context& ctx)
+void CClient::init_socket_and_names(asio::io_context& ctx)
 {
- 
-
-	m_socket = 0;
-	m_socket = new class hb::shared::net::ASIOSocket(ctx, hb::server::config::ClientSocketBlockLimit);
+	m_socket = std::make_shared<hb::shared::net::ASIOSocket>(ctx, hb::server::config::ClientSocketBlockLimit);
 	m_socket->init_buffer_size(hb::shared::limits::MsgBufferSize);
 
 	std::memset(m_profile, 0, sizeof(m_profile));
@@ -26,42 +20,40 @@ CClient::CClient(asio::io_context& ctx)
 
 	std::memset(m_char_name, 0, sizeof(m_char_name));
 	std::memset(m_account_name, 0, sizeof(m_account_name));
-	std::memset(m_account_password, 0, sizeof(m_account_password));
 
 	std::memset(m_location, 0, sizeof(m_location));
 	strcpy(m_location, "NONE");
+}
 
+void CClient::init_connection_state()
+{
 	m_is_init_complete = false;
+	m_is_init_data_sent = false;
 	m_is_client_connected = false;
 	m_last_msg_id = 0;
 	m_last_msg_time = 0;
 	m_last_msg_size = 0;
-	m_last_full_object_id = 0;
-	m_last_full_object_time = 0;
 	m_afk_activity_time = 0;
 
 	m_angelic_str = m_angelic_int = m_angelic_dex = m_angelic_mag = 0;
 
-	//m_cLU_Str = m_cLU_Int = m_cLU_Vit = m_cLU_Dex = m_cLU_Mag = m_cLU_Char = 0;
 	m_levelup_pool = 0;
 	m_aura = 0;
 
-	//m_iHitRatio_ItemEffect_SM = 0;
-	//m_iHitRatio_ItemEffect_L  = 0;
 	m_var = 0;
 	m_enemy_kill_count = 0;
 	m_player_kill_count = 0;
 	m_reward_gold = 0;
 	m_cur_weight_load = 0;
-	m_logout_hack_check = 0;
 
-	// Charges
 	m_add_trans_mana = 0;
 	m_add_charge_critical = 0;
 
 	m_is_safe_attack_mode  = false;
+}
 
-	//50Cent - Repair All
+void CClient::init_items()
+{
 	total_item_repair = 0;
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++) {
 		m_repair_all[i].index = 0;
@@ -71,7 +63,6 @@ CClient::CClient(asio::io_context& ctx)
 	for(int i = 0; i < DEF_MAXITEMEQUIPPOS; i++) 
 		m_item_equipment_status[i] = -1;
 	
-	// initialize item list 
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++) {
 		m_item_list[i]       = 0;
 		m_item_pos_list[i].x   = 40;
@@ -80,12 +71,13 @@ CClient::CClient(asio::io_context& ctx)
 	}
 	m_arrow_index = -1;
 
-	// initialize item list.
 	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++) {
 		m_item_in_bank_list[i] = 0;
 	}
+}
 
-	// Magic - Skill
+void CClient::init_masteries()
+{
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
 		m_magic_mastery[i] = 0;
 	
@@ -96,8 +88,10 @@ CClient::CClient(asio::io_context& ctx)
 		m_skill_using_status[i] = false;
 		m_skill_using_time_id[i] = 0;
 	}
+}
 
-	// testcode
+void CClient::init_position_and_appearance()
+{
 	m_map_index = -1;
 	m_x = -1;
 	m_y = -1;
@@ -112,7 +106,10 @@ CClient::CClient(asio::io_context& ctx)
 	m_hair_style  = 0;
 	m_hair_color  = 0;
 	m_underwear  = 0;
+}
 
+void CClient::init_combat_and_whisper()
+{
 	m_attack_dice_throw_sm = 0;	// @@@@@@@@@@@@@
 	m_attack_dice_range_sm = 0;
 	m_attack_dice_throw_l = 0;	// @@@@@@@@@@@@@
@@ -120,7 +117,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_attack_bonus_sm    = 0;
 	m_attack_bonus_l     = 0;
 	
-	// NPC   .
 	m_side = 0;
 
 	m_hit_ratio = 0;
@@ -139,7 +135,10 @@ CClient::CClient(asio::io_context& ctx)
 	std::memset(m_whisper_player_name, 0, sizeof(m_whisper_player_name));
 
 	m_hunger_status  = 100;  // Maximum value is 100
-	
+}
+
+void CClient::init_war_poison_and_fish()
+{
 	m_is_war_location = false;
 
 	m_is_poisoned    = false;
@@ -150,8 +149,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_time_left_force_recall  = 0;
 	m_time_left_firm_stamina = 0;
 	
-	m_recent_walk_time  = 0;
-	m_recent_run_time   = 0;
 	m_v1			   = 0;
 
 	m_is_on_server_change  = false;
@@ -187,28 +184,20 @@ CClient::CClient(asio::io_context& ctx)
 	m_in_recall_impossible_map = 0;
 
 	m_magic_damage_save_item_index = -1;
+}
 
+void CClient::init_party_exchange_and_quest()
+{
 	m_char_id_num1 = m_char_id_num2 = m_char_id_num3 = 0;
 
-	// New 06/05/2004
 	m_party_id = 0;
 	m_party_status = 0;
 	m_req_join_party_client_h = 0;
 	std::memset(m_req_join_party_name, 0, sizeof(m_req_join_party_name));
 
-	/*m_party_rank = -1; // v1.42
-	m_party_member_count = 0;
-	m_party_guid        = 0;
-
-	for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++) {
-		m_party_member_name[i].index = 0;
-		std::memset(m_party_member_name[i].name, 0, sizeof(m_party_member_name[i].name));
-	}*/
-
 	m_abuse_count     = 0;
 	m_is_exchange_mode = false;
 
-	//hbest
 	is_force_set = false;
 
 	m_penalty_block_year = m_penalty_block_month = m_penalty_block_day = 0; // v1.4
@@ -226,6 +215,7 @@ CClient::CClient(asio::io_context& ctx)
 	m_quest		 = 0; // Currently assigned Quest 
 	m_quest_id       = 0; // QuestID
 	m_asked_quest	 = 0;
+	m_asked_quest_map_index = -1;
 	m_cur_quest_count = 0;
 
 	m_quest_reward_type	 = 0;
@@ -234,13 +224,14 @@ CClient::CClient(asio::io_context& ctx)
 	m_contribution = 0;			// Contribution 
 	m_quest_match_flag_loc = false;  // Quest location verification flag.
 	m_is_quest_completed   = false;
+}
 
+void CClient::init_special_abilities_and_lock()
+{
 	m_hero_armour_bonus = 0;
 
 	m_is_neutral      = false;
-	m_is_observer_mode = false;
 
-	// 2000.8.1
 	m_special_event_id = 200081;
 
 	m_special_weapon_effect_type  = 0;	// : 0-None 1- 2- 3- 4-
@@ -258,9 +249,6 @@ CClient::CClient(asio::io_context& ctx)
 
 	m_special_ability_equip_pos  = 0;
 
-	m_move_msg_recv_count   = 0;
-	m_attack_msg_recv_count = 0;
-	m_run_msg_recv_count    = 0;
 	m_skill_msg_recv_count  = 0;
 
 	m_alter_item_drop_index = -1;
@@ -268,15 +256,16 @@ CClient::CClient(asio::io_context& ctx)
 	m_auto_exp_amount = 0;
 	m_war_contribution = 0;
 
-	m_move_last_action_time = m_run_last_action_time = m_attack_last_action_time = 0;
-
 	m_initial_check_time_received = 0;
 	m_initial_check_time = 0;
 
 	std::memset(m_locked_map_name, 0, sizeof(m_locked_map_name));
 	strcpy(m_locked_map_name, "NONE");
 	m_locked_map_time = 0;
+}
 
+void CClient::init_crusade_and_flags()
+{
 	m_crusade_duty  = 0;
 	m_crusade_guid = 0;
 	m_heldenian_guid = 0;
@@ -305,17 +294,30 @@ CClient::CClient(asio::io_context& ctx)
 	m_hero_armor_bonus = 0;
 
 	m_is_being_resurrected = false;
-	m_magic_confirm = false;
+	m_resurrect_offer_time = 0;
 	m_magic_item = false;
 	m_spell_count = 0;
 	m_magic_pause_time = false;
+}
 
+CClient::CClient(asio::io_context& ctx)
+{
+	init_socket_and_names(ctx);
+	init_connection_state();
+	init_items();
+	init_masteries();
+	init_position_and_appearance();
+	init_combat_and_whisper();
+	init_war_poison_and_fish();
+	init_party_exchange_and_quest();
+	init_special_abilities_and_lock();
+	init_crusade_and_flags();
 }
 
 CClient::~CClient()
 {
-	if (m_socket != 0)
-		delete m_socket;
+	if (m_socket != nullptr)
+		m_socket->close_async();
 
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
@@ -342,7 +344,7 @@ bool CClient::create_new_party()
 
 	m_party_rank = 0;
 	m_party_member_count = 0;
-	m_party_guid = (rand() % 999999) + GameClock::GetTimeMS();
+	m_party_guid = hb::server::random_util::below(999999) + GameClock::GetTimeMS();
 
 	for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++) {
 		m_party_member_name[i].index = 0;

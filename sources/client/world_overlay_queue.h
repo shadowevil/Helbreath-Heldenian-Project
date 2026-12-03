@@ -4,7 +4,6 @@
 // belong to screen space so their text rasterises at window resolution. They are queued with an
 // anchor in world-target pixels and replayed after end_world(), in queue order, as the world_overlay
 // layer (above the world, below chat input and dialogs).
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -12,6 +11,8 @@
 #include "floating_text_manager.h"
 #include "global_def.h"  // before renderer.h: it owns the LOGICAL_* functions render_constants.h would redefine
 #include "renderer.h"
+#include "camera.h"
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <type_traits>
@@ -30,8 +31,8 @@ public:
 		int y = 0;
 	};
 
-	// World-target pixels -> UI units through the world rect and the UI rect. Every replayed anchor
-	// goes through here. Identity when the rects coincide (letterbox, or a window with the logical aspect).
+	/// <summary>Converts world-target pixels to UI units through the world rect and the UI rect; every replayed anchor goes through here.</summary>
+	/// <remarks>Identity when the rects coincide (letterbox, or a window with the logical aspect).</remarks>
 	static point world_to_ui(point world, const hb::shared::render::IRenderer* renderer)
 	{
 		if (!renderer)
@@ -40,19 +41,40 @@ public:
 		return {ui.x, ui.y};
 	}
 
-	// A text line anchored at world-target pixels, shifted by offset in UI units
+	/// <summary>Returns how far left/up of its whole world-target pixel an anchor taken now shows on screen.</summary>
+	/// <tags>sub-pixel camera, world overlay</tags>
+	/// <remarks>The composite shifts the world back by the camera's sub-pixel remainder, and draws made now land the renderer's draw offset (an entity's own motion fraction, as applied) past theirs (HH-0141, HH-0239 C3).</remarks>
+	static hb::shared::render::world_offset shift_now(const CCamera& camera, const hb::shared::render::IRenderer* renderer)
+	{
+		const hb::shared::render::world_offset placed = renderer ? renderer->get_world_draw_offset() : hb::shared::render::world_offset{};
+		return {static_cast<float>(camera.subpixel_x()) - placed.x, static_cast<float>(camera.subpixel_y()) - placed.y};
+	}
+
+	/// <summary>Sets the shift that names queued from now on take (see shift_now), so a name lands where its entity is drawn, to the nearest unit.</summary>
+	/// <remarks>Call after each set_world_draw_offset.</remarks>
+	void follow(hb::shared::render::world_offset shift)
+	{
+		m_shift_x = shift.x;
+		m_shift_y = shift.y;
+	}
+
+	/// <summary>Queues a text line anchored at world-target pixels, shifted by offset in UI units.</summary>
+	/// <tags>world overlay</tags>
 	void add_text(int font_id, point anchor, point offset, std::string text, const hb::shared::text::TextStyle& style)
 	{
-		m_items.emplace_back(text_item{anchor, offset, font_id, std::move(text), style});
+		m_items.emplace_back(text_item{shifted(anchor, m_shift_x, m_shift_y), offset, font_id, std::move(text), style});
 	}
 
-	// A floating_text_manager message (chat bubble, damage number) by slot, anchored at world-target pixels
-	void add_floating_text(int message_index, point anchor)
+	/// <summary>Queues a floating_text_manager message (chat bubble, damage number) by slot, anchored at world-target pixels.</summary>
+	/// <tags>world overlay, chat bubble, damage numbers</tags>
+	/// <remarks>Queued after the entities draw, so it brings the shift its anchor was taken under.</remarks>
+	void add_floating_text(int message_index, point anchor, float shift_x, float shift_y)
 	{
-		m_items.emplace_back(floating_text_item{anchor, message_index});
+		m_items.emplace_back(floating_text_item{shifted(anchor, shift_x, shift_y), message_index});
 	}
 
-	// Draw every queued item in queue order (screen space), then empty the queue
+	/// <summary>Draws every queued item in queue order in screen space, then empties the queue.</summary>
+	/// <tags>world overlay</tags>
 	void flush(floating_text_manager& floating_text, uint32_t cur_time, hb::shared::render::IRenderer* renderer)
 	{
 		for (const auto& item : m_items)
@@ -70,6 +92,16 @@ public:
 	}
 
 private:
+	/// <summary>Rounds an anchor once for every item, so the names and bubbles of one entity land on the same unit.</summary>
+	static point shifted(point anchor, float shift_x, float shift_y)
+	{
+		return {static_cast<int>(std::lround(static_cast<float>(anchor.x) - shift_x)),
+		        static_cast<int>(std::lround(static_cast<float>(anchor.y) - shift_y))};
+	}
+
+	float m_shift_x = 0.0f;
+	float m_shift_y = 0.0f;
+
 	struct text_item
 	{
 		point anchor;

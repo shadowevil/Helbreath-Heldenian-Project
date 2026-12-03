@@ -24,6 +24,7 @@ set(SFMLENGINE_SOURCES
     ../sfml_engine/sfml_bitmap_font.cpp
     ../sfml_engine/sfml_input.cpp
     ../sfml_engine/sfml_renderer.cpp
+    ../sfml_engine/sfml_sheet_cache.cpp
     ../sfml_engine/sfml_sprite.cpp
     ../sfml_engine/sfml_sprite_factory.cpp
     ../sfml_engine/sfml_text_renderer.cpp
@@ -67,11 +68,9 @@ target_link_libraries(AutoUpdater PRIVATE X11::X11)
 set(SHARED_SOURCES
     ../dependencies/shared/log/log_backend.cpp
     ../dependencies/shared/net/asio_socket.cpp
-    ../dependencies/shared/net/io_service_pool.cpp
     ../dependencies/shared/render/application.cpp
     ../dependencies/shared/render/event.cpp
     ../dependencies/shared/render/sprite_factory.cpp
-    ../dependencies/shared/render/sprite_folder.cpp
     ../dependencies/shared/render/resolution_config.cpp
     ../dependencies/shared/render/text_lib.cpp
     ../dependencies/shared/util/sha256.cpp
@@ -83,7 +82,7 @@ set(SHARED_SOURCES
 # ---------------------------------------------------------------------------
 # Client sources (all .cpp in sources/client/)
 # ---------------------------------------------------------------------------
-file(GLOB CLIENT_SOURCES CONFIGURE_DEPENDS "*.cpp") # re-globbed each build, so a new .cpp is picked up
+file(GLOB CLIENT_SOURCES CONFIGURE_DEPENDS "*.cpp" "action/*.cpp" "animation/*.cpp") # re-globbed each build, so a new .cpp is picked up
 
 # ---------------------------------------------------------------------------
 # Executable
@@ -135,7 +134,6 @@ hb_add_versioning(HelbreathClient)
 # ---------------------------------------------------------------------------
 target_compile_definitions(SFMLEngine PRIVATE SFML_STATIC SFML_ENGINE)
 target_compile_definitions(HelbreathClient PRIVATE SFML_STATIC SFML_ENGINE)
-target_compile_definitions(HelbreathClient PRIVATE TESTER_ONLY)
 # _DEBUG in Debug, as the Windows projects define it (Client.vcxproj, SFMLEngine.vcxproj); GCC does not
 # add it. The debug-only client code and DEF_CLAUDE_TESTING key off it (d-027, HH-0036).
 target_compile_definitions(SFMLEngine PRIVATE $<$<CONFIG:Debug>:_DEBUG>)
@@ -163,6 +161,13 @@ endif()
 
 # SFMLEngine needs SFML headers
 target_link_libraries(SFMLEngine PRIVATE SFML::Graphics SFML::Window SFML::System)
+# The pixel faces rasterise through FreeType directly (HH-0621): the system's. SFML 3 builds with SFML_USE_SYSTEM_DEPS on
+# Linux, so it links this same libfreetype, whether SFML is installed or fetched
+find_package(Freetype REQUIRED)
+target_link_libraries(SFMLEngine PRIVATE Freetype::Freetype)
+# The vsync wait syncs on glFinish directly (SFMLRenderer::wait_for_refresh, HH-0628)
+find_package(OpenGL REQUIRED)
+target_link_libraries(SFMLEngine PRIVATE OpenGL::GL)
 
 # ---------------------------------------------------------------------------
 # Link libraries
@@ -180,3 +185,14 @@ target_link_libraries(HelbreathClient PRIVATE
     X11::X11
     ${CMAKE_DL_LIBS}
 )
+
+# hba-lib (external, prebuilt; HH-0616): archives of the client's assets. libhba then libzstd, then OpenSSL's
+# libcrypto (AES-256-GCM for encrypted archives).
+set(HB_HBA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/external/hba)
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
+target_include_directories(HelbreathClient PRIVATE ${HB_HBA_DIR}/include)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_link_libraries(HelbreathClient PRIVATE ${HB_HBA_DIR}/lib/linux/x64/libhbad.a ${HB_HBA_DIR}/lib/linux/x64/libzstdd.a OpenSSL::Crypto)
+else()
+    target_link_libraries(HelbreathClient PRIVATE ${HB_HBA_DIR}/lib/linux/x64/libhba.a ${HB_HBA_DIR}/lib/linux/x64/libzstd.a OpenSSL::Crypto)
+endif()

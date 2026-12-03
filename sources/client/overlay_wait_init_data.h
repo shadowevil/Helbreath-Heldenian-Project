@@ -1,8 +1,5 @@
 // overlay_wait_init_data.h: Waiting for server init data overlay
-//
 // Displays waiting message with countdown. ESC after 7 seconds returns to MainMenu.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

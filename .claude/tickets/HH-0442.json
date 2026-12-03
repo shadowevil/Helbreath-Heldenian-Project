@@ -1,0 +1,31 @@
+{
+  "id": "HH-0442",
+  "summary": "Command hall: the hire link only plays a sound, and the flag page says 10 EK while taking one needs 3",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:06:25Z",
+  "updated": "2026-11-30T23:54:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0410"
+    ]
+  },
+  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T23:50:00Z",
+      "body": "Compared with 2.20 and 3.82, by reading; nothing edited.\n\n- Hire links: not found in the 2.20 client. In 3.82 they send MSGID_REQUEST_HELDENIAN_SCROLL with item ids 875-880 (construction points 2000/3000/1500/3000/4000/3000); the server's RequestHeldenianScroll gives an owner-bound summon scroll during Heldenian. Ours only plays the sound. That is a new 3.82 feature: the user's call (d-055). The teleport rows are the same case: 3.82 sends MSGID_REQUEST_HELDENIAN_TP, ours only closes the dialog.\n- Flag page: text \"Price is 10 EK per Flag.\" and the click test of 3 both equal 3.82's client, and the server's minimum is 3 in 2.20, 3.82 and ours. So text and click match the original, but contradict each other there too. How many it takes differs: 2.20 up to 12, 3.82 up to 10; ours follows 2.20 (d-055: whether 3.82 updates the mechanism here is the user's call, and so is the wording).\n- Server side, separate: get_occupy_flag_handler (war_manager.cpp, dirty by another agent) looks the flag items up by mojibake Korean names; a search of the world data found no Aresden or Elvine flag item by name (whether one exists under another name is unverified). Taking a flag may therefore fail whatever the client says."
+    }
+  ]
+}

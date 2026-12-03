@@ -1,0 +1,279 @@
+{
+	"frames": {
+		"crusade/use_teleport": {},
+		"crusade/summon": {},
+		"crusade/set_teleport": {},
+		"crusade/help": {},
+		"crusade/aresden_unit_2": {},
+		"crusade/aresden_unit_1": {},
+		"crusade/unit_3": {},
+		"crusade/elvine_unit_2": {},
+		"crusade/elvine_unit_1": {},
+		"crusade/aresden_unit_2_hover": {},
+		"crusade/aresden_unit_1_hover": {},
+		"crusade/unit_3_hover": {},
+		"crusade/elvine_unit_2_hover": {},
+		"crusade/elvine_unit_1_hover": {},
+		"crusade/use_teleport_hover": {},
+		"crusade/summon_hover": {},
+		"crusade/set_teleport_hover": {},
+		"crusade/help_hover": {},
+		"crusade/back_hover": {},
+		"crusade/back": {},
+		"crusade/map": {},
+		"crusade/set_construct_hover": {},
+		"crusade/build_1_hover": {},
+		"crusade/build_2_hover": {},
+		"crusade/build_3_hover": {},
+		"crusade/build_4_hover": {},
+		"crusade/unit_4_hover": {},
+		"crusade/set_construct": {},
+		"crusade/build_1": {},
+		"crusade/build_2": {},
+		"crusade/build_3": {},
+		"crusade/build_4": {},
+		"crusade/unit_4": {},
+		"crusade/mark_structure_elvine": {},
+		"crusade/mark_generator_elvine": {},
+		"crusade/mark_structure_aresden": {},
+		"crusade/mark_generator_aresden": {},
+		"crusade/mark_energy": {},
+		"crusade/mark_construct": {},
+		"crusade/mark_teleport": {},
+		"crusade/mark_player": {},
+		"inventory/bag": {
+			"logical_rect": [3, 3, 223, 185]
+		},
+		"inventory/upgrade_hover": {},
+		"inventory/manufacture_hover": {},
+		"crafting/pot": {
+			"logical_rect": [0, 0, 197, 213]
+		},
+		"magic/circles": {"scale": 4},
+		"magic/circle_01": {"scale": 4},
+		"magic/circle_02": {"scale": 4},
+		"magic/circle_03": {"scale": 4},
+		"magic/circle_04": {"scale": 4},
+		"magic/circle_05": {"scale": 4},
+		"magic/circle_06": {"scale": 4},
+		"magic/circle_07": {"scale": 4},
+		"magic/circle_08": {"scale": 4},
+		"magic/circle_09": {"scale": 4},
+		"magic/circle_10": {"scale": 4},
+		"screens/exit_panel": {},
+		"screens/splash_logo": {},
+		"cursors/arrow": {
+			"scale": 4,
+			"hotspot": [3, 0],
+			"logical_pivot": [-1, -1]
+		},
+		"cursors/grab_open": {
+			"scale": 4,
+			"hotspot": [16.02, 28.0],
+			"logical_pivot": [-4, -7]
+		},
+		"cursors/grab_closed": {
+			"scale": 4,
+			"hotspot": [4.0, 8.0],
+			"logical_pivot": [-1, -2]
+		},
+		"cursors/attack": {
+			"scale": 4,
+			"hotspot": [0, 0],
+			"logical_pivot": [-2, -1]
+		},
+		"cursors/spell_friendly": {
+			"scale": 4,
+			"hotspot": [0.0, 0.0],
+			"logical_pivot": [0, 0]
+		},
+		"cursors/spell_hostile": {
+			"scale": 4,
+			"hotspot": [0.0, 0.0],
+			"logical_pivot": [0, 0]
+		},
+		"cursors/arrow_blue": {
+			"scale": 4,
+			"hotspot": [4, 0],
+			"logical_pivot": [-1, -1]
+		},
+		"cursors/arrow_red": {
+			"scale": 4,
+			"hotspot": [4, 0],
+			"logical_pivot": [-2, -1]
+		},
+		"cursors/hourglass": {
+			"scale": 4,
+			"hotspot": [-4.01, 28.0],
+			"logical_pivot": [1, -7]
+		},
+		"cursors/item_target": {
+			"scale": 4,
+			"hotspot": [70.0, 68.0],
+			"logical_pivot": [-15, -17]
+		},
+		"cursors/item_target_2": {
+			"scale": 4,
+			"hotspot": [66.0, 64.0],
+			"logical_pivot": [-15, -15]
+		},
+		"cursors/item_target_3": {
+			"scale": 4,
+			"hotspot": [52.0, 50.0],
+			"logical_pivot": [-12, -13]
+		},
+		"cursors/cursor_12": {
+			"scale": 4,
+			"hotspot": [0.0, 0.0],
+			"logical_pivot": [0, 0]
+		},
+		"hud/bar": {},
+		"hud/mode_eye_lit": {},
+		"hud/mode_eye": {},
+		"hud/mode_cross_lit": {},
+		"hud/mode_cross": {},
+		"hud/msg_frame": {},
+		"hud/orb_peace": {},
+		"hud/orb_peace_hover": {},
+		"hud/orb_attack": {},
+		"hud/orb_safe": {},
+		"hud/orb_super": {},
+		"hud/ring_hover": {},
+		"hud/socket": {},
+		"hud/menu_character_normal": {},
+		"hud/menu_character_hover": {},
+		"hud/menu_inventory_normal": {},
+		"hud/menu_inventory_hover": {},
+		"hud/menu_magic_normal": {},
+		"hud/menu_magic_hover": {},
+		"hud/menu_skill_normal": {},
+		"hud/menu_skill_hover": {},
+		"hud/menu_chat_log_normal": {},
+		"hud/menu_chat_log_hover": {},
+		"hud/menu_system_normal": {},
+		"hud/menu_system_hover": {},
+		"crafting/bowl": {
+			"logical_rect": [0, 0, 237, 178]
+		},
+		"buttons/wide/left": {},
+		"buttons/wide/left_hover": {},
+		"buttons/wide/plus": {},
+		"buttons/wide/plus_hover": {},
+		"buttons/wide/right": {},
+		"buttons/wide/right_hover": {},
+		"buttons/wide/minus": {},
+		"buttons/wide/minus_hover": {},
+		"buttons/menu/plate": {},
+		"screens/character_card": {},
+		"screens/character_card_selected": {},
+		"screens/login_panel": {},
+		"screens/icon": {},
+		"screens/icon_plain": {},
+		"screens/icon_shadow_far": {},
+		"screens/icon_shadow_near": {},
+		"screens/logo": {},
+		"screens/logo_plain": {},
+		"screens/logo_shadow": {},
+		"screens/slab": {},
+		"screens/slab_shadow": {},
+		"screens/backgrounds/exit": {},
+		"screens/backgrounds/fire": {},
+		"screens/backgrounds/login": {},
+		"screens/backgrounds/stone": {},
+		"screens/kit/iron_left": {},
+		"screens/kit/iron_right": {},
+		"screens/kit/plaque_long": {},
+		"screens/kit/plaque_medium": {},
+		"screens/kit/rope": {},
+		"screens/kit/shade": {},
+		"screens/kit/wood_frame": {},
+		"screens/kit/wood_grain": {},
+		"screens/kit/wood_portrait": {}
+	},
+	"sheets": {
+		"hud/gauges": {
+			"frames": {
+				"exp_fill": {
+					"frame": 0,
+					"size": [800, 4]
+				},
+				"tube_trough": {
+					"frame": 1,
+					"size": [128, 20]
+				},
+				"tube_fill_hp": {
+					"frame": 2,
+					"size": [106, 15]
+				},
+				"tube_fill_mp": {
+					"frame": 3,
+					"size": [106, 15]
+				},
+				"hunger_fill": {
+					"frame": 4,
+					"size": [7, 35]
+				},
+				"hunger_trough": {
+					"frame": 5,
+					"size": [7, 43]
+				},
+				"sp_fill": {
+					"frame": 6,
+					"size": [168, 9]
+				},
+				"sp_trough": {
+					"frame": 7,
+					"size": [172, 13]
+				}
+			},
+			"gauges": {
+				"tube": {
+					"fill_offset": [11, 2],
+					"cap_left": 13,
+					"cap_right": 13
+				},
+				"sp": {
+					"fill_offset": [2, 2]
+				},
+				"hunger": {
+					"fill_offset": [0, 4],
+					"cap": 4
+				}
+			}
+		},
+		"panel_kit": {"file": "panel_kit/panel_kit.json"},
+		"slates/tablet": {
+			"frames": {
+				"frame": {"frame": 0},
+				"whole_tablet": {"frame": 1},
+				"piece_ul": {"frame": 2},
+				"piece_ll": {"frame": 3},
+				"piece_ur": {"frame": 4},
+				"piece_lr": {"frame": 5}
+			}
+		},
+		"doll/male_body": {},
+		"doll/male_hair": {},
+		"doll/male_underwear": {},
+		"doll/female_body": {},
+		"doll/female_hair": {},
+		"doll/female_underwear": {},
+		"map_kit": {"file": "map_kit/map_kit.json"},
+		"buttons": {"file": "buttons/buttons.json"},
+		"screens": {"file": "screens/screens.json"}
+	},
+	"hud_layout": {
+		"bar": [0, 0],
+		"exp_fill": [0, 0],
+		"msg_frame": [157, 20],
+		"tube_hp": [12, 8],
+		"tube_mp": [12, 30],
+		"sp_trough": [159, 7],
+		"hunger_trough": [145, 7],
+		"socket": [519, 7],
+		"crusade": [482, 8],
+		"menu": [570, 8],
+		"menu_step": 37,
+		"menu_order": ["character", "inventory", "magic", "skill", "chat_log", "system"]
+	}
+}

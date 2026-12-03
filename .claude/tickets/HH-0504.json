@@ -1,0 +1,63 @@
+{
+  "id": "HH-0504",
+  "summary": "Client party list keeps stale names after leaving a party",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:21:19Z",
+  "updated": "2026-12-01T02:43:53Z",
+  "links": {
+    "commits": [
+      "d3bc9bbc"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0489"
+    ]
+  },
+  "body": "From the HH-0489 work (by reading, 2026-11-30): disbanding, withdrawing or being cleared from a party does not empty the client name list (network_messages_party.cpp). A joiner never requests a new list, so stale names take slots and show as party members.\n\n**Done when:** the list is emptied on each of these and on map or server change where 2.20 does, built on both platforms, reviewed, seen live.\n\nCoded, checkpoint ea7a1757 (network_messages_party.cpp): the name list is emptied on create, disband and clear, as 2.20 does (Game.cpp notify cases 1, 2 and 8), and the count and list on the player's own leaving, where 2.20 removes only his own name and the others show again in his next party. Map or server change: nothing to add. 2.20 empties the list in InitGameSettings; here Screen_OnGame's on_initialize makes a new DialogBoxManager, so the list starts empty (by reading). Not changed, as in 2.20: a joiner's list holds only his own name until he opens the member list. Built: Windows Debug and Release, server and client, one snapshot of 952aed41 plus this file and HH-0489's three client and shared files. Linux: joint build by the PM. Not run.\n\n**Review, 2026-11-30: PASS** (ea7a1757). Linux pending.\n\n**Committed, 2026-11-30 (pm):** d3bc9bbc. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot). Live look pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:52Z",
+          "done": "2026-12-01T02:43:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:52Z",
+          "done": "2026-12-01T02:43:53Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:53Z",
+          "done": "2026-12-01T02:43:53Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

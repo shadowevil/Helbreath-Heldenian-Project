@@ -19,7 +19,7 @@ enum class damage_text_type : uint8_t {
 
 enum class notify_text_type : uint8_t {
 	skill_change,    // "+2% Mining" - yellow, delayed 650ms
-	magic_cast_name,  // "Fire Ball!" - red default font, as 3.82
+	magic_cast_name,  // "Fire Ball!" - red large sprite font, as English 3.82
 	LevelUp,        // "Level up!" - large sprite font
 	enemy_kill,      // "Enemy Kill!" - large sprite font
 };
@@ -37,37 +37,44 @@ struct AnimParams {
 	int m_font_offset;          // Offset from SprFont3_0 (0=large, 1=medium, 2=small)
 	hb::shared::render::Color m_color;              // Text color
 	bool m_use_sprite_font;      // true = sprite font, false = renderer text
+	// 3.82's default iLoc: the rise holds 32 ms past its full height, then settles back 1 px (10, then 9 after 352 ms)
+	bool m_settle_back = false;
 };
 
 // ---------------------------------------------------------------
 // Parameter tables (constexpr)
 // ---------------------------------------------------------------
 
+// Heights, rises and timings are 3.82's DrawChatMsgBox by message type (HH-0164): every text sits 65 px above the
+// anchor plus its rise (iLoc). The default types (chat 1, skill 20, spell shout 41/42) rise 10 px over 320 ms (t >> 5)
+// and settle back to 9; the sprite-font types (damage 21-23) rise 10 px over 80 ms (t >> 3). Lifetimes are
+// ReleaseTimeoverChatMsg's: 4000 ms for types 1-20, 500 for 21-40, 2000 for 41-60.
 namespace FloatingTextParams {
 
 inline constexpr AnimParams Chat[] = {
-	// player_chat: white renderer text, 4s, fast rise
-	{ 4000, 0, 55, 10, 200, 0, GameColors::UIWhite, false },
+	// player_chat: type 1, white renderer text; 18 px higher per 160 px of width (floating_text_manager)
+	{ 4000, 0, 65, 10, 320, 0, GameColors::UIWhite, false, true },
 };
 
 inline constexpr AnimParams Damage[] = {
-	// Small:  yellow sprite font (small), 200ms, fast rise
-	{ 500, 0, 55, 20, 200, 2, GameColors::UIDmgYellow, true },
-	// Medium: yellow sprite font (medium), 200ms, fast rise
-	{ 500, 0, 55, 20, 200, 1, GameColors::UIDmgYellow, true },
-	// Large:  yellow sprite font (large), 200ms, fast rise
-	{ 500, 0, 55, 20, 200, 0, GameColors::UIDmgYellow, true },
+	// Small:  type 21, sprite font (small)
+	{ 500, 0, 65, 10, 80, 2, GameColors::UIDmgYellow, true },
+	// Medium: type 22, sprite font (medium); also "* Failed! *"
+	{ 500, 0, 65, 10, 80, 1, GameColors::UIDmgYellow, true },
+	// Large:  type 23, sprite font (large)
+	{ 500, 0, 65, 10, 80, 0, GameColors::UIDmgYellow, true },
 };
 
 inline constexpr AnimParams Notify[] = {
-	// skill_change: yellow renderer text, 4s, delayed 650ms
-	{ 4000, 0, 55, 10, 80, 0, GameColors::UIDmgYellow, false },
-	// magic_cast_name: red default font drawn twice 1 px apart, no shadow, 2s (3.82 DrawChatMsgBox types 41/42)
-	{ 2000, 0, 55, 15, 200, 0, GameColors::UISpellNameRed, false },
-	// LevelUp: yellow sprite font (large), 2s, fast rise
-	{ 2000, 0, 55, 10, 80, 0, GameColors::UIDmgYellow, true },
-	// enemy_kill: yellow sprite font (large), 2s, fast rise
-	{ 2000, 0, 55, 10, 80, 0, GameColors::UIDmgYellow, true },
+	// skill_change: type 20, yellow renderer text, hidden for 650 ms and gone 4000 ms after it was added
+	{ 3350, 650, 65, 10, 320, 0, GameColors::UIDmgYellow, false, true },
+	// magic_cast_name: type 41, red large sprite font over its two-point shadow (the ASCII path); drawn by its own
+	// branch, not the sprite-font block
+	{ 2000, 0, 65, 10, 320, 0, GameColors::Red4x, false, true },
+	// LevelUp: type 23 ("Level up!"), sprite font (large), 500 ms like the damage numbers
+	{ 500, 0, 65, 10, 80, 0, GameColors::UIDmgYellow, true },
+	// enemy_kill: not a 3.82 floating text; drawn like type 23, kept on screen 2 s
+	{ 2000, 0, 65, 10, 80, 0, GameColors::UIDmgYellow, true },
 };
 
 } // namespace FloatingTextParams

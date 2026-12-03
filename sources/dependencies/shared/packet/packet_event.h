@@ -10,121 +10,27 @@
 namespace hb {
 namespace net {
 	HB_PACK_BEGIN
-	struct HB_PACKED PacketEventCommonBase {
+	/// <summary>EventCommon Magic: a spell visual from the caster's tile to its target tile.</summary>
+	/// <tags>magic, spell, effect, event</tags>
+	/// <remarks>effect_type is the magic id + 100, or 10 for the scan visual. caster_type is the caster's owner type; the client indexes its attacker height by it.</remarks>
+	struct HB_PACKED PacketEventMagicEffect {
 		PacketHeader header;
 		std::int16_t x;
 		std::int16_t y;
-		std::int16_t v1;
-		std::int16_t v2;
-		std::int16_t v3;
+		std::int16_t dest_x;
+		std::int16_t dest_y;
+		std::int16_t effect_type;
+		std::int16_t caster_type;
 	};
 
-	struct HB_PACKED PacketEventCommonItem {
-		PacketEventCommonBase base;
-		std::uint32_t v4;
-	};
-
-	struct HB_PACKED PacketEventCommonMagic {
-		PacketEventCommonBase base;
-		std::int16_t v4;
-	};
-
-	struct HB_PACKED PacketEventLogBase {
+	/// <summary>DynamicObject: a dynamic object appears (msg_type Confirm) or is removed (Reject) on a tile.</summary>
+	/// <tags>dynamic object, map, event</tags>
+	struct HB_PACKED PacketEventDynamicObject {
 		PacketHeader header;
+		std::int16_t x;
+		std::int16_t y;
 		std::uint16_t object_id;
-		std::int16_t x;
-		std::int16_t y;
-	};
-
-	struct HB_PACKED PacketEventLogPlayer {
-		PacketEventLogBase base;
 		std::int16_t type;
-		std::uint8_t dir;
-		char name[hb::shared::limits::CharNameLen];
-		hb::shared::entity::PlayerAppearance appearance;
-		hb::shared::entity::PlayerStatus status;
-	};
-
-	struct HB_PACKED PacketEventLogNpc {
-		PacketEventLogBase base;
-		std::int16_t config_id;
-		std::uint8_t dir;
-		char name[5];
-		hb::shared::entity::EntityAppearance appearance;
-		hb::shared::entity::EntityStatus status;
-	};
-
-	struct HB_PACKED PacketEventMotionPlayer {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::int16_t x;
-		std::int16_t y;
-		std::int16_t type;
-		std::uint8_t dir;
-		char name[hb::shared::limits::CharNameLen];
-		hb::shared::entity::PlayerAppearance appearance;
-		hb::shared::entity::PlayerStatus status;
-		std::uint8_t loc;
-		std::uint8_t reserved;
-	};
-
-	struct HB_PACKED PacketEventMotionBaseId {
-		PacketHeader header;
-		std::uint16_t object_id;
-	};
-
-	struct HB_PACKED PacketEventMotionNpc {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::int16_t x;
-		std::int16_t y;
-		std::int16_t config_id;
-		std::uint8_t dir;
-		char name[5];
-		hb::shared::entity::EntityAppearance appearance;
-		hb::shared::entity::EntityStatus status;
-		std::uint8_t loc;
-	};
-
-	struct HB_PACKED PacketEventMotionMove {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::uint8_t dir;
-		std::int32_t v1;
-		std::uint8_t v2;
-		std::int16_t x;
-		std::int16_t y;
-	};
-
-	struct HB_PACKED PacketEventMotionShort {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::uint8_t dir;
-		std::int32_t v1;
-		std::uint8_t v2;
-	};
-
-	struct HB_PACKED PacketEventMotionMagic {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::uint8_t dir;
-		std::int8_t v1;
-		std::int8_t v2;
-	};
-
-	struct HB_PACKED PacketEventMotionAttack {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::uint8_t dir;
-		std::int8_t v1;
-		std::int8_t v2;
-		std::int16_t v3;
-	};
-
-	struct HB_PACKED PacketEventMotionDirOnly {
-		PacketHeader header;
-		std::uint16_t object_id;
-		std::uint8_t dir;
 	};
 
 	struct HB_PACKED PacketEventNearTypeBShort {
@@ -170,5 +76,8 @@ namespace net {
 		std::uint8_t enchant_bonus;
 	};
 	HB_PACK_END
+
+	static_assert(sizeof(PacketEventMagicEffect) == 18, "PacketEventMagicEffect wire size changed");
+	static_assert(sizeof(PacketEventDynamicObject) == 14, "PacketEventDynamicObject wire size changed");
 }
 }

@@ -1,39 +1,27 @@
 #include "game_cmd_invis.h"
 #include "game.h"
-#include <cstring>
+#include "notify_sender.h"
+#include "entity_stream.h"
 
-
-using namespace hb::shared::net;
-using namespace hb::shared::action;
-
+/// <summary>Toggles the GM's admin invisibility and tells the GM which state is now active.</summary>
+/// <tags>gm command, invisibility, entity stream</tags>
+/// <remarks>The flag is set before reconcile_subject runs: that call gives a leave to every viewer that may no longer see
+/// the player and the body to every viewer that may now, and the published state refreshes the invisible and GM status
+/// for the viewers that kept it (and the owner).</remarks>
 bool GameCmdInvis::execute(CGame* game, int client_h, const char* args)
 {
-	if (game->m_client_list[client_h] == nullptr)
+	CClient* client = game->m_client_list[client_h];
+	if (client == nullptr)
 		return true;
 
-	if (game->m_client_list[client_h]->m_is_admin_invisible)
-	{
-		// Toggle OFF
-		game->m_client_list[client_h]->m_is_admin_invisible = false;
+	const bool now_invisible = !client->m_is_admin_invisible;
+	client->m_is_admin_invisible = now_invisible;
+	const hb::server::action::entity_ref self{client_h, hb::shared::owner_class::Player};
+	hb::server::entity_stream::reconcile_subject(*game, self);
+	hb::server::entity_stream::publish(*game, self, {hb::shared::action::Type::NullAction});
 
-		// Broadcast full appearance to all nearby (re-appear)
-		game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
-
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Admin invisibility disabled.");
-	}
-	else
-	{
-		// Toggle ON — despawn from non-qualifying viewers BEFORE setting the flag,
-		// otherwise the filtering in send_event_to_near_client_type_a will skip the despawn packet
-		game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Reject, 0, 0, 0);
-
-		game->m_client_list[client_h]->m_is_admin_invisible = true;
-
-		// Now re-broadcast as a NULLACTION so higher-level admins see the invis+GM flagged version
-		game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
-
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Admin invisibility enabled.");
-	}
+	hb::server::notify_sender::send_notice(*game, client_h,
+		now_invisible ? "notice.gm.invis_enabled" : "notice.gm.invis_disabled");
 
 	return true;
 }

@@ -16,7 +16,7 @@ and versions. The project owns its board: its tickets, `config.json`, tags and r
 
 | setting | this project |
 |---|---|
-| Ticket system version | 1.5.4 |
+| Ticket system version | 1.6.1 |
 | CLI | `python .claude/tools/tickets/tickets.py` |
 | Store | `.claude/tickets/` (`config.json` for the id prefix, first number, name, viewer port and tag groups; `tags.json`, the tag store of numbered tags; `ticket.schema.json` for fields and enums) |
 | Store, absolute (for replies to a peer) | `C:\Users\ShadowEvil\source\Helbreath-Heldenian-Project\.claude\tickets\` |
@@ -89,14 +89,15 @@ only log; they never block a tool call.
    Cite code as `file:line (as of <date>)` or by function name.
 3. `<AUTHOR> draft --summary "<one line>" --severity <s> --owner <area> --author <you> --tags a,b --body-file <file|->`.
    Add as they apply:
-   - `--status in_progress` if work starts now;
+   - no `--status`: it is filed `open`. If work starts now, add its goals, then set it `in_progress` (the Update
+     section);
    - `--target <patch>` if it is not the default;
    - `--link-ticket`, `--link-file` or `--link-commit`;
    - `--block <id>`, `--blocked-by <id>` or `--relates <id>` for a typed link to another ticket (the other ticket
      must exist; a block is written on both).
 
    Instead of the flags, `--from-json <file|->` takes one JSON object with the same fields (`summary`,
-   `severity`, `owner`, `author`, `status`, `target`, `tags`, `body`, `links`). It refuses `comments`: add each with `comment` once the ticket exists. `draft` writes nothing: it prints
+   `severity`, `owner`, `author`, `status`, `target`, `tags`, `body`, `links`) and `goals`; only with goals does it take a status that needs them. It refuses `comments`: add each with `comment` once the ticket exists. `draft` writes nothing: it prints
    the ticket, or the problems. Field problems come first; the tags and the tag groups are checked once the fields
    pass, so run `draft` again after each fix until it prints the ticket. Then run `<AUTHOR> new` with the same
    input to file it. `--json` prints one JSON object for either.
@@ -119,6 +120,16 @@ only log; they never block a tool call.
   - back to `open` if the work is dropped.
 
   Work with no ticket gets one when it starts.
+- **Goals first.** A move to `in_progress`, `in_review`, `user_review`, `verified` or `done` is refused until the
+  ticket has a goal and every goal has a step: `<CLI> goal add <id> "<goal>" --step "<step>"`, with the real plan,
+  then `<CLI> set <id> --status in_progress`. `open`, `blocked` and `wont_do` need none. A refusal writes nothing
+  and says what to run. A ticket already in such a status still takes edits, comments and goals; its next move is
+  held to this.
+- **Steps before `done`.** A move to `done` is also refused while any step is not done. The refusal names the steps
+  and prints the `step done <id> <goal> <step>` commands, then the `set` that closes the ticket, in the order to run
+  them: run each only once its work is done.
+- **`ERROR the ticket store is locked`** (exit 1, nothing written): another command was writing for 30 s. Run it
+  again. What to do about a lock a killed command left: the rules doc's "The lock".
 - **Add findings or results by appending**, never by rewriting: `<CLI> set <id> --append-body-file <file|->`, the
   addition opening with a bold dated lead (`**Investigation, 2026-09-30:**`).
 - *(guidance)* If a claim is disproved, append a dated line saying what was wrong and what is true; leave the
@@ -131,21 +142,30 @@ only log; they never block a tool call.
 - **Comments.** `<AUTHOR> comment <id> --author <you> --body-file <file|->` appends a comment (the viewer is
   read-only, so this is the only way). Use one for a short update or an answer; use `--append-body-file` for
   findings that belong to the ticket itself. A comment is never edited: correct it with a later one.
+- **Goals and steps: set them up when you start, mark each as it happens** (the rules doc's rules section). Before
+  you set a ticket `in_progress`, add its goals, each with its steps (at least one):
+  `<CLI> goal add <id> "<goal>" --step "<step>" --step "<step>"` (one goal per call; `step add <id> G1 "<step>"`
+  adds one later). Then run `<CLI> step start <id> G1 S1` as you begin each step and `<CLI> step done <id> G1 S1`
+  as it completes, at that moment, not in a batch at the end: the viewer's Goals tab shows the progress live. A
+  goal becomes done by itself when its last step is. `goal list
+  <id>` prints the timeline. Titles are one line.
 - **Mention a ticket by writing its id** (`XY-0004`) in a body or a comment: the viewer links it and both tickets
   show the mention, so no link command is needed. Put an id in inline code or a code block only when you do not
   want a mention. `validate` warns about a mentioned id that has no ticket.
 - Other fields: `--severity`, `--owner`, `--target`, `--tags` / `--add-tag` / `--remove-tag` (tag names),
   `--link-*`. A tag name has no hyphen: `re_docs`, not `re-docs`. Who decides severity and target on user-filed tickets: the rules doc's rules section.
-- `set` refuses any change to a ticket that breaks a tag group, its status included. Fix the tags in the same
-  call (`--add-tag`, `--remove-tag`).
+- `set` refuses any change to a ticket that breaks a tag group, its status included, and `goal add` and
+  `step add` refuse it too. Fix the tags first (`--add-tag`, `--remove-tag`; other edits may go in that call), then
+  add its goals if it lacks them, then set the status.
 - Run `<CLI> validate` after every batch of edits, and before any commit that touches the store.
 
 ## Close
 
 - `done`: `<CLI> set <id> --status done --link-commit <hash>`, plus an appended line saying what verified it
   (the check and its result). Close only on evidence, and for reviewed work only after the review passes
-  (usually from `verified`); `done` always needs the commit link: `set`, `new` and `author.py` refuse `done` while
-  the ticket has no commit and the command adds none. An `unverified` result keeps the ticket open.
+  (usually from `verified`). Every step must be done first (Update, "Steps before `done`"), and `done` always needs the commit link: `set` and `author.py --from-json` refuse `done`
+  while the ticket has no commit and the command or the JSON adds none. `new` and the `author.py` flags refuse
+  `done` even with a commit, since they take no goals. An `unverified` result keeps the ticket open.
   - The hash exists only after the fix is committed, so closing is a second, small ticket edit, committed with
     the next change set.
 - `wont_do`: the status, plus an appended line saying why.
@@ -218,7 +238,7 @@ system, reports it to the PM. Where Settings sets a rule for a peer (such as ask
    - Steps 1-3 still apply to every adopter's board: a fault in a peer's own project goes to that peer.
    - **When the maintainer releases** (Ticket Master announces it, or a new release appears on GitHub), file it as
      a request (the section above; the provenance line names `Ticket Master` either way) and set that ticket
-     `in_progress` when the upgrade starts. The optional hooks look for it
+     `in_progress` when the upgrade starts, its goals added first (Update). The optional hooks look for it
      before a write into the tool's source. Upgrade by `UPGRADING.md`:
      - take the release as its steps say, keeping `config.json`, the enums and the Settings rows; the tags and
        tickets change only as those steps say (a release may migrate them, as 1.3.0 numbers the tags);

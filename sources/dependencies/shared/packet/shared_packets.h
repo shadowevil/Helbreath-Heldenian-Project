@@ -5,6 +5,7 @@
 #include "packet_headers.h"
 #include "packet_helpers.h"
 #include "packet_event.h"
+#include "packet_entity.h"
 #include "packet_item_config.h"
 #include "packet_magic_config.h"
 #include "packet_skill_config.h"

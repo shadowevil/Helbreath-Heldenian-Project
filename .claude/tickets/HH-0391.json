@@ -1,0 +1,75 @@
+{
+  "id": "HH-0391",
+  "summary": "CMapData::get_owner reads one past the map tile array",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:44:13Z",
+  "updated": "2026-12-01T02:41:44Z",
+  "links": {
+    "commits": [
+      "6896647c"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0389"
+    ]
+  },
+  "body": "map_data.cpp:2042 (as of 2026-11-30): get_owner tests sX > m_pivot_x + MapDataSizeX (and the same for Y), so the tile at pivot + size passes the test and m_data is indexed one past its end; set_dynamic_object tests >=. Read by the HH-0389 editor and checked by the PM.\n\nAlso: the palette page size 7000 is a separate literal in the client and the server; a shared constant would keep them in step.\n\n**Done when:** the bounds are >=, every other bound test in CMapData is checked for the same fault; built on both platforms, reviewed.\n\n**Added, 2026-11-30 (HH-0386 review):** local_cache_manager.cpp:82-92 tests !file before the ofstream flushes, so a failure on the buffered tail is neither logged nor returned and hasCache is still set: file.close() first. chat_command_manager.cpp:20 first_word takes const char* (d-089): convert at the execute boundary.\n\n2026-11-30 (editor, checkpoint 3231175b): bounds fixed, map_data.cpp (line numbers as now):\n- get_is_locatable 438-439: > became >= (m_data[dX][dY] read one past the window at pivot + size).\n- set_dead_owner 1931, 1934 and set_chat_msg_owner 1995, 1998: the dX/dY break tests > became >= (same one-past index into m_data).\n- get_owner 2042-2043: > became >=.\nChecked and left: clear_destination 230-232, set_owner 578-585, 592/627/710/746/837/897 (>= already), the loops at 175, 198, 370, 430, 651, 945, 1304-1305 (clamped), 1871, 1910, 1985, 2064 (>=).\n- is_teleport_loc 491-492 keeps >: it indexes m_tile[752][752] by absolute map coords, not m_data, so no overrun from the window edge; the real hazard is sX/sY = -1 while m_pivot is -1 (map not loaded), a separate fault, unchanged here.\n- clear_chat_msg and clear_dead_chat_msg (2029-2035) have no bound test; callers pass draw-loop indexes (player_renderer, npc_renderer, render_helpers, menu_character_draw): unverified that each is in window.\n- The dX = sX - m_pivot_x sites at 698, 852, 912, 953, 997, 1061, 1110 are reached only after the window test at 584 (non-nearby ids), use_abs_pos (set only inside the window, 578) or clear_destination (232): derived, not run.\nlocal_cache_manager.cpp finalize_and_save: file.close() before the !file test. chat_command_manager.cpp first_word takes std::string_view; the const char* is converted in execute (null check kept).\nNot done: the palette page size 7000 shared constant (client config_sync.cpp:70, server config_distribution.cpp 38, 117, 197, 208 and more): needs shared and server, off limits for this editor.\nBuild: Windows client Debug (-Target Game -NoDeploy) succeeded with HH-0347 batch 3. Linux unverified.\n\n2026-11-30 correction (editor): batch 3 removed three lines of unnamed namespace above line 1597 in map_data.cpp, so the lines named above moved. Now: get_is_locatable 438-439 (unchanged); set_dead_owner tests 1928, 1931; set_chat_msg_owner tests 1992, 1995; get_owner 2039-2040. Both edits (bounds and namespaces) are in map_data.cpp, so checkpoints 3231175b and 046b233e both hold it: commit the two parts together, or revert both.\nOpen rows: m_object_id_cache_loc_x/y are sized hb::shared::object_id::NpcMax (map_data.h:130); only the evict path (line 276) tests the id against it, the others index by the object id of the packet (unverified). clear_chat_msg and clear_dead_chat_msg callers pass the draw loops' indexX/indexY; no window test outside map_data.cpp (grep of MapDataSize shows none there), so those are reachable only if a draw loop runs past the window: unverified.\nLinux unverified: two Linux server builds were running (WSL make, measured 2026-11-30).\n\n**Committed, 2026-11-30 (pm):** 6896647c. First review FAIL (five more sites), second round by Opus, re-review PASS. Windows client Debug built by the editor with no source changed; Linux pending; nothing run live. The shared 7000 palette-page constant is not done. Low, open: map_data.h:40 summary misses the size refusal; open_map_data_file ignores a short read; reconcile.cpp:291 casts MoveConfirm dir raw; agent_bridge.cpp:2578 unchecked m_item_config_list (Debug only).\n\n**Clean build, 2026-11-30 (pm):** HEAD 0d3b2ccc exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T08:17:20Z",
+      "body": "2026-11-30 (editor, second pass, checkpoint 5431083f, layered over 3231175b and 046b233e in map_data.cpp): every index into m_data, m_tile and m_object_id_cache_loc_* re-checked by reading.\n\nFixed:\n- get_is_locatable: neighbours past the window skipped; m_tile tested 0..751. is_teleport_loc: m_tile tested 0..751 (its > stays: it guards no m_data index).\n- set_owner: clear_destination tests the window (every dir-stepped path); an offset-id Dying naming a tile outside the window no longer re-derives the cell from it.\n- set_dead_owner refuses id >= NpcMax; map_data_fits refuses the block for an id entity_kind_matches_id refuses (0, 30000+); init refuses a player_object_id of 30000+.\n- clear_chat_msg, clear_dead_chat_msg: window test. open_map_data_file: refuses a size below 0 or above 752.\n- screen_on_game_draw_objects.cpp: both window tests >=. player_controller.cpp: own-tile item read tested. screen_on_game.cpp item_drop_external_screen: owner_type = 0.\n\nOpen, not edited (file off limits): action/action_handlers.cpp:268 indexes m_tile by the destination tile with no 0..751 test.\nOpen, outside this ticket's arrays: m_item_config_list[5000] indexed by a tile's item id from the wire (screen_on_game_draw_objects.cpp:186, player_controller.cpp:260); the map block's dir byte is stored unchecked.\nStill not done: the shared 7000 palette page constant.\n\nBuild: Windows client Debug, -NoDeploy, 0 warnings, 0 errors; sources unchanged during it (hash before and after equal). Linux unverified: WSL builds were running. Not run in a client."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T08:20:19Z",
+      "body": "2026-11-30 (editor, checkpoint 13b9335b, layered over 5431083f and 2723054b): the open rows of the previous comment are closed.\n- action/action_handlers.cpp:268 uses the new CMapData::is_move_blocked (0..751; outside = blocked); get_is_locatable uses it too.\n- The ground item draw and the own-tile click look items up through get_item_config (1..4999).\n- A map block's dir byte past 8 becomes south, rather than refusing the block: one bad facing must not cost the whole map. 0 to 8 pass unchanged.\n- map_data.h: set_dead_owner's returns text corrected.\nBuild: Windows client Debug, -NoDeploy, 0 errors, no compiler warnings (LNK4099 only); sources unchanged during it. Linux unverified. Not run in a client. Still not done: the shared 7000 palette page constant."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:42Z",
+          "done": "2026-12-01T02:41:42Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:43Z",
+          "done": "2026-12-01T02:41:43Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:43Z",
+          "done": "2026-12-01T02:41:44Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

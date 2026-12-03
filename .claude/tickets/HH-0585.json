@@ -1,0 +1,21 @@
+{
+  "id": "HH-0585",
+  "summary": "Rolled attribute values run higher than 2.20: PA 21 and above three times as often",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T06:43:15Z",
+  "updated": "2026-12-01T06:43:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`roll_attribute_value` (item_manager.cpp) spreads the full weight table from the minimum upward; 2.20 rolls from 1 and lifts anything under 3 to 3. So 75% of 2.20's Physical Absorption rolls are the lowest value (9) against 33% of ours, and 15% of ours are 21 or more against 5%. The other attributes with range 3 to 13 have the same shape (derived). Ours also lacks the originals' limit of 7 on generation level 2 and lower. Matters for the absorption ruling (HH-0581).\n\n**Done when:** compared with 2.20 and 3.82, fixed or ruled on; tested; reviewed.\n\nSource: HH-0581 audit, 2026-12-01, `.claude/design/plans/hh-0581-absorption/errors.md`.\n"
+}

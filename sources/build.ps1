@@ -162,6 +162,17 @@ if ($exitCode -eq 0) {
     }
 }
 
+# Client archives: pack staged\client\data into build\hba\client\*.hba (only packs whose manifest changed), which
+# deploy ships as the client's data\. Only after a good build, and only when the client is deployed.
+if ($exitCode -eq 0 -and -not $NoDeploy -and $Target -ne "Server") {
+    Write-Host ""
+    & $pythonPath "$scriptDir\build_tools\hba\build_archives.py"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ARCHIVES FAILED (the build itself succeeded)" -ForegroundColor Red
+        $exitCode = $LASTEXITCODE
+    }
+}
+
 # Deploy: assemble game\<target> from bin\, staged\ and (later) the generated DBs. Only after a good build.
 if ($exitCode -eq 0 -and -not $NoDeploy) {
     $deployTarget = switch ($Target) { "Server" { "server" } "All" { "all" } default { "client" } }

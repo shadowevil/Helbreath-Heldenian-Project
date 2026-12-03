@@ -8,7 +8,6 @@
 // 5. Provides cross-platform wrappers in hb::platform namespace
 //
 // On non-Windows platforms, provides stub/fallback implementations.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -49,13 +48,16 @@
 #endif // _WIN32
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
+#include <cwchar>
+#include <limits>
+#include <string>
+#include <string_view>
 #include <vector>
 
-//////////////////////////////////////////////////////////////////////
 // Platform-neutral native type aliases.
 // On Windows these resolve to the real Win32 types (zero casts needed).
-//////////////////////////////////////////////////////////////////////
 
 namespace hb::shared::types {
 
@@ -75,12 +77,10 @@ using NativeInstance = void*;
 
 } // namespace hb::shared::types
 
-//////////////////////////////////////////////////////////////////////
 // hb::platform — Cross-platform wrappers for OS-level operations.
 //
 // Engine implementations (SFMLWindow, etc.) call these instead of
 // Win32 APIs directly. On Linux, stubs return safe defaults.
-//////////////////////////////////////////////////////////////////////
 
 namespace hb::platform
 {
@@ -168,6 +168,56 @@ inline int get_monitor_refresh_rate()
 	return 60;
 }
 
+/// <summary>The current refresh rate of the monitor hwnd is on (the primary without a window), in Hz: the exact rational rate
+/// of the active display path (59.94 for a nominal 60) where Windows reports it, else the monitor mode's whole rate.</summary>
+/// <tags>refresh rate, monitor hz, display timing, vsync</tags>
+/// <remarks>0 where the platform cannot tell.</remarks>
+inline double get_window_refresh_rate(handle hwnd)
+{
+#ifdef _WIN32
+	const HMONITOR monitor = hwnd ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+		: MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFOEXW info = {};
+	info.cbSize = sizeof(info);
+	if (!monitor || !GetMonitorInfoW(monitor, &info))
+		return 0.0;
+
+	UINT32 path_count = 0;
+	UINT32 mode_count = 0;
+	if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count, &mode_count) == ERROR_SUCCESS)
+	{
+		std::vector<DISPLAYCONFIG_PATH_INFO> paths(path_count);
+		std::vector<DISPLAYCONFIG_MODE_INFO> modes(mode_count);
+		if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_count, paths.data(), &mode_count, modes.data(), nullptr) == ERROR_SUCCESS)
+		{
+			for (UINT32 i = 0; i < path_count; ++i)
+			{
+				DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {};
+				source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+				source.header.size = sizeof(source);
+				source.header.adapterId = paths[i].sourceInfo.adapterId;
+				source.header.id = paths[i].sourceInfo.id;
+				if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS
+					|| std::wcscmp(source.viewGdiDeviceName, info.szDevice) != 0)
+					continue;
+				const DISPLAYCONFIG_RATIONAL rate = paths[i].targetInfo.refreshRate;
+				if (rate.Numerator > 0 && rate.Denominator > 0)
+					return static_cast<double>(rate.Numerator) / static_cast<double>(rate.Denominator);
+			}
+		}
+	}
+
+	DEVMODEW dev_mode = {};
+	dev_mode.dmSize = sizeof(dev_mode);
+	if (EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &dev_mode) && dev_mode.dmDisplayFrequency > 1)
+		return static_cast<double>(dev_mode.dmDisplayFrequency);
+	return 0.0;
+#else
+	(void)hwnd;
+	return 0.0;
+#endif
+}
+
 // The refresh rates the primary display's driver offers; width/height > 0 limits them to that size.
 // Empty where the platform cannot enumerate them.
 inline std::vector<int> get_display_refresh_rates(int width = 0, int height = 0)
@@ -190,9 +240,10 @@ inline std::vector<int> get_display_refresh_rates(int width = 0, int height = 0)
 	return rates;
 }
 
-// Switch the primary display, already in exclusive fullscreen at width x height, to that size at rate Hz.
-// SFML's fullscreen switch sets only size and depth, so Windows picks the rate; this sets it (as
-// SDL's DM_DISPLAYFREQUENCY). Returns false where unsupported or when the driver refuses.
+/// <summary>Switch the primary display, already in exclusive fullscreen at width x height, to that size at rate Hz.</summary>
+/// <tags>exclusive fullscreen, monitor mode, display switch</tags>
+/// <remarks>SFML's fullscreen switch sets only size and depth, so Windows picks the rate; this sets it (as SDL's
+/// DM_DISPLAYFREQUENCY). Returns false where unsupported or when the driver refuses.</remarks>
 inline bool set_display_refresh_rate(int width, int height, int rate)
 {
 #ifdef _WIN32
@@ -305,13 +356,38 @@ inline bool get_client_size(handle hwnd, int& width, int& height)
 	return false;
 }
 
-inline void show_error_dialog(handle hwnd, const char* title, const char* message)
+/// <summary>Displays a UTF-8 error message with an optional owner window.</summary>
+inline void show_error_dialog(handle hwnd, std::string_view title, std::string_view message)
 {
 #ifdef _WIN32
-	MessageBoxA(hwnd, message, title, MB_ICONEXCLAMATION | MB_OK);
+	const auto to_wide = [](std::string_view text) -> std::wstring
+	{
+		if (text.empty() || text.size() > static_cast<std::size_t>((std::numeric_limits<int>::max)()))
+		{
+			return {};
+		}
+
+		const int byte_count = static_cast<int>(text.size());
+		const int wide_count = MultiByteToWideChar(CP_UTF8, 0, text.data(), byte_count, nullptr, 0);
+		if (wide_count == 0)
+		{
+			return {};
+		}
+
+		std::wstring wide(static_cast<std::size_t>(wide_count), L'\0');
+		MultiByteToWideChar(CP_UTF8, 0, text.data(), byte_count, wide.data(), wide_count);
+		return wide;
+	};
+
+	const std::wstring wide_title = to_wide(title);
+	const std::wstring wide_message = to_wide(message);
+	MessageBoxW(hwnd, wide_message.c_str(), wide_title.c_str(), MB_ICONEXCLAMATION | MB_OK);
 #else
 	(void)hwnd;
-	std::fprintf(stderr, "%s: %s\n", title, message);
+	std::fwrite(title.data(), 1, title.size(), stderr);
+	std::fputs(": ", stderr);
+	std::fwrite(message.data(), 1, message.size(), stderr);
+	std::fputc('\n', stderr);
 #endif
 }
 

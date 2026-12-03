@@ -1,0 +1,24 @@
+{
+  "id": "HH-0593",
+  "summary": "A majestic stat change shows a false hit on the client",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T10:32:00Z",
+  "updated": "2026-12-01T10:32:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0447"
+    ]
+  },
+  "body": "After HH-0447 a full-health player who lowers VIT or STR sees an HP loss after the next accepted step: the client compares the server HP of that step with the old value, sets `m_damaged_time` (an inventory action is refused for 10 s) and cancels a running logout count (reconcile.cpp:294-313, dialog_box_inventory.cpp:331; by reading). 3.82 sends no HP there either. Fix: `apply_stat_snapshot` (network_message_manager.cpp:464) lowers the shown HP to the new maximum; no protocol change.\n\n**Done when:** no hit is shown after a stat change; tested; reviewed.\n\nSource: HH-0447 review, L1, 2026-12-01.\n"
+}

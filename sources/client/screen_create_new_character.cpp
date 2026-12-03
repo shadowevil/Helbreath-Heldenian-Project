@@ -1,18 +1,24 @@
 // screen_create_new_character.cpp: Create New Character Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_create_new_character.h"
+#include "fixed_text.h"
+#include "front_end_backdrop.h"
 #include "game.h"
+#include "copyright_notice.h"
+#include "panel_kit.h"
+#include "login_session.h"
+#include "menu_character_draw.h"
 #include "shared_calculations.h"
 #include "screen_on_game.h"
 #include "game_mode_manager.h"
+#include "overlay_log_res_msg.h"
 #include "input_state_helper.h"
 #include "text_field_renderer.h"
 #include "global_def.h"
 #include "asio_socket.h"
+#include "credential_rules.h"
 #include "misc.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
@@ -22,34 +28,34 @@
 #include "renderer.h"
 #include "packet/shared_packets.h"
 #include "character_class.h"
+#include "character_look.h"
 #include "char_info.h"
 #include "audio_manager.h"
-#include "sprite_factory.h"
+#include "sprite_builder.h"
 #include "log.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <format>
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <cstdlib>
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
 
-namespace
-{
-
-// interface/front_end/character_create.png (HH-0122), measured alpha bounds: the 1920x1080 backdrop at sheet
-// (0,0); the eight 48x33 strip buttons in two columns to its right, rows arrows, lit arrows, +/-, lit +/-
+// The 1920x1080 backdrop composed from screens.json "character_create" (HH-0122, HH-0612); the eight 48x33 row
+// buttons are the user_interface/buttons/wide pictures (pixel-checked against the old sheet's strip)
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
 constexpr float strip_w = 48.0f;
 constexpr float strip_h = 33.0f;
-constexpr float strip_left_x = 1922.0f;
-constexpr float strip_right_x = 1973.0f;
-constexpr float strip_arrow_y = 2.0f;
-constexpr float strip_arrow_lit_y = 38.0f;
-constexpr float strip_plus_minus_y = 75.0f;
-constexpr float strip_plus_minus_lit_y = 112.0f;
+constexpr std::array<std::string_view, 8> strip_pictures{
+	"user_interface/buttons/wide/left.png", "user_interface/buttons/wide/left_hover.png",
+	"user_interface/buttons/wide/right.png", "user_interface/buttons/wide/right_hover.png",
+	"user_interface/buttons/wide/plus.png", "user_interface/buttons/wide/plus_hover.png",
+	"user_interface/buttons/wide/minus.png", "user_interface/buttons/wide/minus_hover.png"};
 
 // The original screen's elements keep their places: each old panel face (UI px, measured: left x 138.1-383.8,
 // y 141.3-503.8; top-right x 451.9-666.3, y 141.3-310.0; bottom-right y 373.8-503.8) is mapped onto its HD face
@@ -98,18 +104,13 @@ constexpr float help_x1 = 1523.0f;
 constexpr float help_cy0 = 747.27f;
 constexpr float help_pitch = 33.97f;
 
-// Kit buttons on the bottom borders
-constexpr float button_y0 = 946.24f;
-constexpr float button_y1 = 981.64f;
-struct art_span
-{
-	float x0, x1;
-};
-constexpr art_span warrior_x{412.37f, 564.95f};
-constexpr art_span magician_x{591.72f, 744.30f};
-constexpr art_span master_x{772.40f, 924.98f};
-constexpr art_span create_x{1098.67f, 1248.90f};
-constexpr art_span cancel_x{1343.78f, 1494.01f};
+// Kit buttons on the bottom borders: their middles (the size is the kit's, in UI units)
+constexpr float button_cy = 963.94f;
+constexpr float warrior_cx = 488.660f;
+constexpr float magician_cx = 668.010f;
+constexpr float master_cx = 848.690f;
+constexpr float create_cx = 1173.785f;
+constexpr float cancel_cx = 1418.895f;
 
 // Text at the panels' scale (about 2.12 art px per old UI px, 1.8 per UI px now): the default face is 12 (SFML
 // size); a TextStyle size goes through the renderer's GDI adjustment (size - 2), hence the + 2. The help text is
@@ -118,12 +119,12 @@ constexpr float panel_scale = 2.116f / 1.8f;
 constexpr int label_font_size = static_cast<int>(12.0f * panel_scale + 0.5f) + 2;
 constexpr int help_font_size = 11 + 2;
 
-int px(float v)
+static int px(float v)
 {
 	return static_cast<int>(std::lround(v));
 }
 
-void wrap_step(int8_t& value, int delta, int lo, int hi)
+static void wrap_step(int8_t& value, int delta, int lo, int hi)
 {
 	int v = value + delta;
 	if (v < lo) v = hi;
@@ -131,6 +132,9 @@ void wrap_step(int8_t& value, int delta, int lo, int hi)
 	value = static_cast<int8_t>(v);
 }
 
+static int8_t random_step(int lo, int hi)
+{
+	return static_cast<int8_t>(lo + rand() % (hi - lo + 1));
 }
 
 Screen_CreateNewCharacter::Screen_CreateNewCharacter(CGame* game)
@@ -143,12 +147,12 @@ Screen_CreateNewCharacter::Screen_CreateNewCharacter(CGame* game)
 
 void Screen_CreateNewCharacter::on_initialize()
 {
-    // Initialize character creation defaults
-    m_game->m_new_char.gender = rand() % 2 + 1;
-    m_game->m_new_char.skin_col = rand() % 3 + 1;
-    m_game->m_new_char.hair_style = rand() % 8;
-    m_game->m_new_char.hair_col = 32 + (rand() % 16);
-    m_game->m_new_char.under_col = rand() % 8;
+    namespace look = hb::shared::character_look;
+    m_game->m_new_char.gender = random_step(look::first_gender, look::last_gender);
+    m_game->m_new_char.skin_col = random_step(look::first_skin, look::last_skin);
+    m_game->m_new_char.hair_style = random_step(look::first_hair_style, look::last_hair_style);
+    m_game->m_new_char.hair_col = random_step(look::first_hair_color, look::last_hair_color);
+    m_game->m_new_char.under_col = random_step(look::first_underwear, look::last_underwear);
     m_game->m_new_char.stat_str = static_cast<int8_t>(m_game->m_base_stat_value);
     m_game->m_new_char.stat_vit = static_cast<int8_t>(m_game->m_base_stat_value);
     m_game->m_new_char.stat_dex = static_cast<int8_t>(m_game->m_base_stat_value);
@@ -161,12 +165,10 @@ void Screen_CreateNewCharacter::on_initialize()
     m_game->m_arrow_pressed = 0;
     m_dwNewCharMTime = GameClock::get_time_ms();
 
-    const std::string art_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/character_create.png";
-    m_art.reset(m_game->m_Renderer->create_texture_from_file(art_path.c_str()));
-    if (!m_art)
-        hb::logger::error("Character create art not loaded: {}", art_path);
+    m_screen.load(*m_game->m_Renderer, "character_create");
+    for (std::size_t i = 0; i < strip_pictures.size(); i++)
+        m_strip[i] = hb::client::load_picture(*m_game->m_Renderer, strip_pictures[i]);
 
-    // === CControls setup; every control is placed by update_layout ===
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(true);
     m_controls.set_enter_advances_focus(false);
@@ -178,11 +180,10 @@ void Screen_CreateNewCharacter::on_initialize()
 
     const auto click_sound = [this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); };
 
-    // === Name textbox ===
     auto* tb = m_controls.add<cc::textbox>(TXT_NAME, cc::rect{0, 0, 1, 1}, 11);
-    tb->set_character_filter(hb::client::character_name_allowed_chars);
+    tb->set_character_filter(hb::shared::credentials::name_chars);
     tb->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_name(s.c_str());
+        return hb::shared::credentials::is_valid_new_name(s);
     });
     tb->set_render_handler([this](const cc::control& c) {
         auto& field = static_cast<const cc::text_input&>(c);
@@ -198,11 +199,11 @@ void Screen_CreateNewCharacter::on_initialize()
     const auto change_row = [this, &nc](int row, int delta) {
         switch (row)
         {
-        case 0: wrap_step(nc.gender, delta, 1, 2); return;
-        case 1: wrap_step(nc.skin_col, delta, 1, 3); return;
-        case 2: wrap_step(nc.hair_style, delta, 0, 7); return;
-        case 3: wrap_step(nc.hair_col, delta, 32, 47); return;   // unified palette hair range
-        case 4: wrap_step(nc.under_col, delta, 0, 7); return;
+        case 0: wrap_step(nc.gender, delta, look::first_gender, look::last_gender); return;
+        case 1: wrap_step(nc.skin_col, delta, look::first_skin, look::last_skin); return;
+        case 2: wrap_step(nc.hair_style, delta, look::first_hair_style, look::last_hair_style); return;
+        case 3: wrap_step(nc.hair_col, delta, look::first_hair_color, look::last_hair_color); return;
+        case 4: wrap_step(nc.under_col, delta, look::first_underwear, look::last_underwear); return;
         default: break;
         }
         int8_t* const stats[] = {&nc.stat_str, &nc.stat_vit, &nc.stat_dex, &nc.stat_int, &nc.stat_mag, &nc.stat_chr};
@@ -222,28 +223,26 @@ void Screen_CreateNewCharacter::on_initialize()
     for (int row = 0; row < row_count; ++row)
     {
         const bool stat_row = row >= appearance_rows;
-        const float lit_y = stat_row ? strip_plus_minus_lit_y : strip_arrow_lit_y;
-        const float dark_y = stat_row ? strip_plus_minus_y : strip_arrow_y;
         for (int side = 0; side < 2; ++side)
         {
             const int delta = (side == 0) == stat_row ? 1 : -1;
             auto* btn = m_controls.add<cc::button>((side == 0 ? BTN_ROW_LEFT : BTN_ROW_RIGHT) + row, cc::rect{0, 0, 1, 1});
             btn->set_click_sound(click_sound);
             btn->set_on_click([change_row, row, delta](int) { change_row(row, delta); });
-            const float src_x = side == 0 ? strip_left_x : strip_right_x;
-            btn->set_render_handler([this, src_x, lit_y, dark_y](const cc::control& c) {
-                if (!m_art)
+            // strip_pictures order: the stat rows' pair after the arrows, right after left, lit after dark
+            const std::size_t first = (stat_row ? 4u : 0u) + static_cast<std::size_t>(side) * 2u;
+            btn->set_render_handler([this, first](const cc::control& c) {
+                hb::shared::render::ITexture* picture = m_strip[first + ((c.is_hovered() || c.is_held()) ? 1u : 0u)].get();
+                if (!picture)
                     return;
                 const auto sb = c.screen_bounds();
-                const float src_y = (c.is_hovered() || c.is_held()) ? lit_y : dark_y;
-                m_game->m_Renderer->draw_texture_region(m_art.get(), src_x, src_y, strip_w, strip_h,
+                m_game->m_Renderer->draw_texture_region(picture, 0.0f, 0.0f, strip_w, strip_h,
                     static_cast<float>(sb.x), static_cast<float>(sb.y), strip_w * m_fit.scale, strip_h * m_fit.scale);
             });
         }
         m_controls.add<cc::panel>(ZONE_ROW + row, cc::rect{0, 0, 1, 1});
     }
 
-    // === Action buttons: kit buttons with the old frames' labels ===
     const auto add_action = [this, &click_sound](int id, auto on_click, auto frame_of) {
         auto* btn = m_controls.add<cc::button>(id, cc::rect{0, 0, 1, 1});
         btn->set_click_sound(click_sound);
@@ -253,12 +252,12 @@ void Screen_CreateNewCharacter::on_initialize()
         });
         btn->set_render_handler([this, frame_of](const cc::control& c) {
             const auto sb = c.screen_bounds();
-            m_game->draw_text_button_in(frame_of(c), {sb.x, sb.y, sb.w, sb.h});
+            hb::client::draw_text_button_in(m_game, frame_of(c), {sb.x, sb.y, sb.w, sb.h});
         });
     };
     add_action(BTN_CREATE, [this] { if (m_bNewCharFlag) submit_create_character(); },
         [this](const cc::control& c) { return (c.is_focused() && m_bNewCharFlag) ? 25 : 24; });
-    add_action(BTN_CANCEL, [this] { m_game->change_game_mode(GameMode::SelectCharacter); },
+    add_action(BTN_CANCEL, [this] { hb::client::change_game_mode(m_game, GameMode::SelectCharacter); },
         [](const cc::control& c) { return c.is_focused() ? 17 : 16; });
     add_action(BTN_WARRIOR, [this] { apply_class_preset(BTN_WARRIOR); },
         [this](const cc::control& c) { return (c.is_focused() || m_selected_class == BTN_WARRIOR) ? 68 : 67; });
@@ -269,17 +268,17 @@ void Screen_CreateNewCharacter::on_initialize()
 
     update_layout();
 
-    // Focus order: textbox + action buttons only (row buttons excluded)
     m_controls.set_focus_order({TXT_NAME, BTN_CREATE, BTN_CANCEL, BTN_WARRIOR, BTN_MAGE, BTN_MASTER});
     m_controls.set_focus(TXT_NAME);
 
-    // Discard any pending input from previous screen/overlay
     discard_pending_controls_input(m_controls);
 }
 
 void Screen_CreateNewCharacter::on_uninitialize()
 {
-    m_art.reset();
+    m_screen.release();
+    for (auto& picture : m_strip)
+        picture.reset();
 }
 
 void Screen_CreateNewCharacter::apply_class_preset(int class_button)
@@ -317,7 +316,7 @@ void Screen_CreateNewCharacter::apply_class_preset(int class_button)
 
 void Screen_CreateNewCharacter::update_layout()
 {
-    m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+    m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 
     const auto place = [this](int id, float x0, float y0, float x1, float y1) {
         const int left = px(m_fit.x(x0));
@@ -342,14 +341,22 @@ void Screen_CreateNewCharacter::update_layout()
         place(ZONE_ROW + row, row_label_x, y0, row_buttons_x + 2.0f * strip_w, y1);
     }
 
-    place(BTN_WARRIOR, warrior_x.x0, button_y0, warrior_x.x1, button_y1);
-    place(BTN_MAGE, magician_x.x0, button_y0, magician_x.x1, button_y1);
-    place(BTN_MASTER, master_x.x0, button_y0, master_x.x1, button_y1);
-    place(BTN_CREATE, create_x.x0, button_y0, create_x.x1, button_y1);
-    place(BTN_CANCEL, cancel_x.x0, button_y0, cancel_x.x1, button_y1);
+    const auto place_button = [this](int id, float cx) {
+        constexpr hb::client::kit_point size = hb::client::regular_button;
+        if (cc::control* c = m_controls.find(id))
+        {
+            c->set_local_bounds(cc::rect{px(m_fit.x(cx) - static_cast<float>(size.x) / 2.0f),
+                px(m_fit.y(button_cy) - static_cast<float>(size.y) / 2.0f), size.x, size.y});
+        }
+    };
+    place_button(BTN_WARRIOR, warrior_cx);
+    place_button(BTN_MAGE, magician_cx);
+    place_button(BTN_MASTER, master_cx);
+    place_button(BTN_CREATE, create_cx);
+    place_button(BTN_CANCEL, cancel_cx);
 }
 
-void Screen_CreateNewCharacter::draw_art_text(float x0, float y0, float x1, float y1, const char* text,
+void Screen_CreateNewCharacter::draw_art_text(float x0, float y0, float x1, float y1, std::string_view text,
     const hb::shared::render::Color& color, int font_size, hb::shared::text::Align align) const
 {
     hb::shared::text::TextStyle style = hb::shared::text::TextStyle::from_color(color);
@@ -366,11 +373,9 @@ void Screen_CreateNewCharacter::on_update()
 
     uint32_t time = GameClock::get_time_ms();
 
-    // Fill input state and update controls
     cc::input_state input;
     hb::client::fill_input_state(input);
 
-    // Handle overlay suppression transition
     bool suppressed = hb::shared::input::is_suppressed();
     bool discard = suppressed || m_was_suppressed;
     m_was_suppressed = suppressed;
@@ -380,21 +385,17 @@ void Screen_CreateNewCharacter::on_update()
 
     m_controls.update(input, time);
 
-    // Track focus for next frame's double-click detection
     m_prev_focused = m_controls.focused_id();
 
-    // ESC -> character select
     if (m_controls.escape_pressed())
     {
-        m_game->change_game_mode(GameMode::SelectCharacter);
+        hb::client::change_game_mode(m_game, GameMode::SelectCharacter);
         return;
     }
 
-    // Compute validation flag
     auto* tb = m_controls.find_as<cc::textbox>(TXT_NAME);
     m_bNewCharFlag = tb && tb->is_valid() && m_iNewCharPoint == 0;
 
-    // Animation loop
     if ((time - m_dwNewCharMTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -419,18 +420,17 @@ void Screen_CreateNewCharacter::submit_create_character()
     if (!tb) return;
 
     const std::string& name = tb->text();
-    if (!CMisc::check_valid_name(name.c_str())) return;
+    if (!hb::shared::credentials::is_valid_new_name(name)) return;
 
     m_game->m_new_char.player_name = name.c_str();
 
-    // Build create character packet for deferred send after connection establishes
     hb::net::CreateCharacterRequest req{};
     req.header.msg_id = MsgId::RequestCreateNewCharacter;
     req.header.msg_type = 0;
-    std::snprintf(req.character_name, sizeof(req.character_name), "%s", m_game->m_new_char.player_name.c_str());
-    std::snprintf(req.account_name, sizeof(req.account_name), "%s", m_game->m_account_name.c_str());
-    std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
-    std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
+    hb::client::write_fixed_text(req.character_name, m_game->m_new_char.player_name);
+    hb::client::write_fixed_text(req.account_name, m_game->m_account_name);
+    hb::client::write_fixed_text(req.password, m_game->m_account_password);
+    hb::client::write_fixed_text(req.world_name, m_game->m_world_server_name);
     req.gender = static_cast<uint8_t>(m_game->m_new_char.gender);
     req.skin = static_cast<uint8_t>(m_game->m_new_char.skin_col);
     req.hairstyle = static_cast<uint8_t>(m_game->m_new_char.hair_style);
@@ -450,25 +450,25 @@ void Screen_CreateNewCharacter::submit_create_character()
     else if (m_selected_class == BTN_MASTER) cls = master;
     req.class_type = cls;
 
-    m_game->set_pending_login_packet(req);
+    hb::client::set_pending_login_packet(m_game, req);
 
-    m_game->m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(m_game->m_io_pool->get_context(), game_limits::socket_block_limit);
-    m_game->m_l_sock->connect(m_game->m_log_server_addr.c_str(), m_game->m_log_server_port);
-    m_game->m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
-    m_game->change_game_mode(GameMode::Connecting);
-    std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "22");
+    m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
 }
 
-bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* data)
+bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::NewCharacterCreated:
     {
-        const auto* list = hb::net::PacketCast<hb::net::PacketLogNewCharacterCreatedHeader>(
-            data, sizeof(hb::net::PacketLogNewCharacterCreatedHeader));
+        const auto* list = hb::net::PacketCast<hb::net::PacketLogNewCharacterCreatedHeader>(data, msg_size);
         if (!list) return true;
+        // The listed entries follow the header: a list too short for them is ignored (HH-0211).
+        const int total_chars = std::clamp(static_cast<int>(list->total_chars), 0, 4);
+        if (msg_size < sizeof(hb::net::PacketLogNewCharacterCreatedHeader)
+            + static_cast<std::size_t>(total_chars) * sizeof(hb::net::PacketLogCharacterEntry)) return true;
 
-        m_game->m_total_char = std::min(static_cast<int>(list->total_chars), 4);
+        m_game->m_total_char = total_chars;
         for (int i = 0; i < 4; i++)
             if (m_game->m_char_list[i] != 0) m_game->m_char_list[i].reset();
 
@@ -477,27 +477,20 @@ bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* da
         for (int i = 0; i < m_game->m_total_char; i++) {
             const auto& entry = entries[i];
             m_game->m_char_list[i] = std::make_unique<CCharInfo>();
-            m_game->m_char_list[i]->m_name.assign(entry.name, strnlen(entry.name, sizeof(entry.name)));
+            m_game->m_char_list[i]->m_name = hb::client::read_fixed_text(entry.name);
             m_game->m_char_list[i]->m_appearance = entry.appearance;
             m_game->m_char_list[i]->m_sex = entry.sex;
             m_game->m_char_list[i]->m_skin_color = entry.skin;
             m_game->m_char_list[i]->m_level = entry.level;
             m_game->m_char_list[i]->m_exp = entry.exp;
-            m_game->m_char_list[i]->m_map_name.assign(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
+            m_game->m_char_list[i]->m_map_name = hb::client::read_fixed_text(entry.map_name);
         }
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "47");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::select_character, hb::client::login_message::character_created);
         return true;
     }
 
     case LogResMsg::NewCharacterFailed:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "28");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::AlreadyExistingCharacter:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "29");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::create_character, hb::client::login_message::character_failed, data, msg_size);
         return true;
     }
     return false;
@@ -508,42 +501,42 @@ void Screen_CreateNewCharacter::on_render()
     uint32_t time = GameClock::get_time_ms();
     using hb::shared::text::Align;
 
-    // === Background (m_fit is from this frame's on_update, or on_initialize on the first frame) ===
-    if (m_art)
-    {
-        m_game->m_Renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-            m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
-    }
+    hb::client::draw_front_end_backdrop(*m_game->m_Renderer, m_screen.picture(), m_fit);
+    m_screen.draw_titles(*m_game->m_Renderer, m_fit);
 
-    // === Left panel text ===
-    const auto line = [&](float x0, float x1, float cy, const char* text, const hb::shared::render::Color& color, Align align) {
+    const auto line = [&](float x0, float x1, float cy, std::string_view text, const hb::shared::render::Color& color, Align align) {
         draw_art_text(x0, cy - box_h / 2.0f, x1, cy + box_h / 2.0f, text, color, label_font_size, align);
     };
-    line(prompt_x0, prompt_x1, prompt_name_cy, _BDRAW_ON_CREATE_NEW_CHARACTER1, GameColors::UIBlack, Align::Center);
-    line(name_label_x0, name_label_x1, name_label_cy, DEF_MSG_CHARACTERNAME, GameColors::UIBlack, Align::Center);
-    line(prompt_x0, prompt_x1, prompt_appearance_cy, _BDRAW_ON_CREATE_NEW_CHARACTER2, GameColors::UIBlack, Align::Center);
+	line(prompt_x0, prompt_x1, prompt_name_cy, hb::client::tr("ui.create_character.help.name"),
+		GameColors::UIBlack, Align::Center);
+	line(name_label_x0, name_label_x1, name_label_cy, hb::client::tr("ui.create_character.name"),
+		GameColors::UIBlack, Align::Center);
+	line(prompt_x0, prompt_x1, prompt_appearance_cy, hb::client::tr("ui.create_character.help.gender"),
+		GameColors::UIBlack, Align::Center);
 
-    static constexpr const char* row_labels[row_count] = {DEF_MSG_GENDER, DEF_MSG_SKINCOLOR, DEF_MSG_HAIRSTYLE,
-        DEF_MSG_HAIRCOLOR, DEF_MSG_UNDERWEARCOLOR, DEF_MSG_STRENGTH, DEF_MSG_VITALITY, DEF_MSG_DEXTERITY,
-        DEF_MSG_INTELLIGENCE, DEF_MSG_MAGIC, DEF_MSG_CHARISMA};
+	static constexpr std::array<std::string_view, row_count> row_label_keys{
+		"ui.create_character.gender", "ui.create_character.skin_color", "ui.create_character.hair_style",
+		"ui.create_character.hair_color", "ui.create_character.underwear_color", "ui.create_character.strength",
+		"ui.create_character.vitality", "ui.create_character.dexterity", "ui.create_character.intelligence",
+		"ui.create_character.magic", "ui.create_character.charisma"};
     const auto& nc = m_game->m_new_char;
     const int stat_values[] = {nc.stat_str, nc.stat_vit, nc.stat_dex, nc.stat_int, nc.stat_mag, nc.stat_chr};
     for (int row = 0; row < row_count; ++row)
     {
-        line(row_label_x, row_buttons_x, row_cy[row], row_labels[row], GameColors::UIBlack, Align::MiddleLeft);
+		line(row_label_x, row_buttons_x, row_cy[row], hb::client::tr(row_label_keys[row]),
+			GameColors::UIBlack, Align::MiddleLeft);
         if (row >= appearance_rows)
         {
-            line(stat_box_x0, stat_box_x1, row_cy[row], std::format("{}", stat_values[row - appearance_rows]).c_str(),
-                GameColors::UILabel, Align::Center);
+			line(stat_box_x0, stat_box_x1, row_cy[row], std::to_string(stat_values[row - appearance_rows]),
+				GameColors::UILabel, Align::Center);
         }
     }
-    line(prompt_x0, prompt_x1, points_left_cy, std::format(_BDRAW_ON_CREATE_NEW_CHARACTER4, m_iNewCharPoint).c_str(),
-        GameColors::UIBlack, Align::Center);
+	line(prompt_x0, prompt_x1, points_left_cy,
+		hb::client::tr("ui.create_character.points_left", {{"points", std::to_string(m_iNewCharPoint)}}),
+		GameColors::UIBlack, Align::Center);
 
-    // === Controls (textbox, row buttons, action buttons) ===
     m_controls.render();
 
-    // === Character preview: the body beside the oval, the walking figure in it ===
     switch (nc.gender) {
     case 1: m_game->m_entity_state.m_owner_type = hb::shared::owner::MaleFirst; break;
     case 2: m_game->m_entity_state.m_owner_type = hb::shared::owner::FemaleFirst; break;
@@ -554,16 +547,14 @@ void Screen_CreateNewCharacter::on_render()
     m_game->m_entity_state.m_appearance.underwear_type = nc.under_col;
     m_game->m_entity_state.m_appearance.hair_style = nc.hair_style;
     m_game->m_entity_state.m_appearance.hair_color = nc.hair_col;
-    m_game->m_entity_state.m_name.fill('\0');
-    std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", nc.player_name.c_str());
+    m_game->m_entity_state.set_name(nc.player_name);
     m_game->m_entity_state.m_action = Type::Move;
     m_game->m_entity_state.m_frame = m_game->m_menu_frame;
 
     Screen_OnGame::draw_character_body(*m_game, static_cast<short>(px(m_fit.x(body_pivot_x))),
         static_cast<short>(px(m_fit.y(body_pivot_y))), m_game->m_entity_state.m_owner_type);
-    m_game->draw_object_on_move_for_menu(0, 0, px(m_fit.x(walk_pivot_x)), px(m_fit.y(walk_pivot_y)), false, time, false);
+    hb::client::draw_object_on_move_for_menu(m_game, 0, 0, px(m_fit.x(walk_pivot_x)), px(m_fit.y(walk_pivot_y)), false, time, false);
 
-    // === Derived stats ===
     auto& fe = m_game->m_formula_engine;
     int preview_hp = 0, preview_mp = 0, preview_sp = 0;
     if (fe.has_formula("max_hp"))
@@ -579,19 +570,19 @@ void Screen_CreateNewCharacter::on_render()
             hb::shared::calc::str{(double)nc.stat_str}, hb::shared::calc::angelic_str{0.0},
             hb::shared::calc::level{1.0});
     }
-    static constexpr const char* vital_labels[] = {DEF_MSG_HITPOINT, DEF_MSG_MANAPOINT, DEF_MSG_STAMINAPOINT};
+	static constexpr std::array<std::string_view, 3> vital_label_keys{
+		"ui.create_character.hit_point", "ui.create_character.mana_point", "ui.create_character.stamina_point"};
     const int vital_values[] = {preview_hp, preview_mp, preview_sp};
     for (int i = 0; i < 3; ++i)
     {
-        line(vital_label_x, vital_box_x0, vital_cy[i], vital_labels[i], GameColors::UIBlack, Align::MiddleLeft);
-        line(vital_box_x0, vital_box_x1, vital_cy[i], std::format("{}", vital_values[i]).c_str(), GameColors::UILabel,
-            Align::Center);
+		line(vital_label_x, vital_box_x0, vital_cy[i], hb::client::tr(vital_label_keys[i]),
+			GameColors::UIBlack, Align::MiddleLeft);
+		line(vital_box_x0, vital_box_x1, vital_cy[i], std::to_string(vital_values[i]), GameColors::UILabel, Align::Center);
     }
 
-    m_game->draw_version();
+    hb::client::draw_version(m_game);
     draw_copyright();
 
-    // === Help text for what the mouse is over ===
     render_help_text();
 
     // Debug: draw control bounds in fuchsia
@@ -607,82 +598,61 @@ void Screen_CreateNewCharacter::on_render()
 
 void Screen_CreateNewCharacter::render_help_text()
 {
-    static constexpr const char* name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER1};
-    static constexpr const char* gender_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER2};
-    static constexpr const char* skin_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER3};
-    static constexpr const char* hair_style_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER4};
-    static constexpr const char* hair_color_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER5};
-    static constexpr const char* underwear_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER6};
-    static constexpr const char* str_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER7, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER8,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER9, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER10, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER11};
-    static constexpr const char* vit_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER12, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER13,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER14, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER15, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER16};
-    static constexpr const char* dex_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER17, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER18,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER19, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER20};
-    static constexpr const char* int_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER21, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER22,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER23, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER24};
-    static constexpr const char* mag_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER25, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER26,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER27, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER28};
-    static constexpr const char* chr_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER29, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER30,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER31, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER32};
-    static constexpr const char* no_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER35};
-    static constexpr const char* points_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER36};
-    static constexpr const char* bad_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER39,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER40, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER41};
-    static constexpr const char* create_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER44, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER45,
-        UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER46, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER47, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER48};
-    static constexpr const char* cancel_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER49};
-    static constexpr const char* warrior_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER50};
-    static constexpr const char* mage_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER51};
-    static constexpr const char* master_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER52};
-    static constexpr std::span<const char* const> row_help[row_count] = {gender_help, skin_help, hair_style_help,
-        hair_color_help, underwear_help, str_help, vit_help, dex_help, int_help, mag_help, chr_help};
+	static constexpr std::array<std::string_view, row_count> row_help_keys{
+		"ui.create_character.help.gender", "ui.create_character.help.skin_color", "ui.create_character.help.hair_style",
+		"ui.create_character.help.hair_color", "ui.create_character.help.underwear_color", "ui.create_character.help.strength",
+		"ui.create_character.help.vitality", "ui.create_character.help.dexterity", "ui.create_character.help.intelligence",
+		"ui.create_character.help.magic", "ui.create_character.help.charisma"};
 
-    const auto hovered = [this](int id) {
-        const cc::control* c = m_controls.find(id);
-        return c && c->is_hovered();
-    };
+	const auto hovered = [this](int id) {
+		const cc::control* c = m_controls.find(id);
+		return c && c->is_hovered();
+	};
 
-    std::span<const char* const> lines;
-    if (hovered(ZONE_NAME))
-        lines = name_help;
-    else if (hovered(BTN_CREATE))
-    {
-        auto* tb = m_controls.find_as<cc::textbox>(TXT_NAME);
-        const std::string name = tb ? tb->text() : std::string();
-        if (name.empty())
-            lines = no_name_help;
-        else if (m_iNewCharPoint > 0)
-            lines = points_help;
-        else if (!CMisc::check_valid_name(name.c_str()))
-            lines = bad_name_help;
-        else
-            lines = create_help;
-    }
-    else if (hovered(BTN_CANCEL))
-        lines = cancel_help;
-    else if (hovered(BTN_WARRIOR))
-        lines = warrior_help;
-    else if (hovered(BTN_MAGE))
-        lines = mage_help;
-    else if (hovered(BTN_MASTER))
-        lines = master_help;
-    else
-    {
-        for (int row = 0; row < row_count; ++row)
-        {
-            if (hovered(ZONE_ROW + row))
-            {
-                lines = row_help[row];
-                break;
-            }
-        }
-    }
+	std::string_view help_text;
+	if (hovered(ZONE_NAME))
+		help_text = hb::client::tr("ui.create_character.help.name");
+	else if (hovered(BTN_CREATE))
+	{
+		auto* tb = m_controls.find_as<cc::textbox>(TXT_NAME);
+		const std::string name = tb ? tb->text() : std::string();
+		if (name.empty())
+			help_text = hb::client::tr("ui.create_character.help.no_name");
+		else if (m_iNewCharPoint > 0)
+			help_text = hb::client::tr("ui.create_character.help.points_left");
+		else if (!hb::shared::credentials::is_valid_new_name(name))
+			help_text = hb::client::tr("ui.create_character.help.bad_name");
+		else
+			help_text = hb::client::tr("ui.create_character.help.create");
+	}
+	else if (hovered(BTN_CANCEL))
+		help_text = hb::client::tr("ui.create_character.help.cancel");
+	else if (hovered(BTN_WARRIOR))
+		help_text = hb::client::tr("ui.create_character.help.warrior");
+	else if (hovered(BTN_MAGE))
+		help_text = hb::client::tr("ui.create_character.help.mage");
+	else if (hovered(BTN_MASTER))
+		help_text = hb::client::tr("ui.create_character.help.master");
+	else
+	{
+		for (int row = 0; row < row_count; ++row)
+		{
+			if (hovered(ZONE_ROW + row))
+			{
+				help_text = hb::client::tr(row_help_keys[row]);
+				break;
+			}
+		}
+	}
 
-    for (std::size_t i = 0; i < lines.size(); ++i)
-    {
-        const float cy = help_cy0 + help_pitch * static_cast<float>(i);
-        draw_art_text(help_x0, cy - box_h / 2.0f, help_x1, cy + box_h / 2.0f, lines[i], GameColors::UIBlack,
-            help_font_size, hb::shared::text::Align::Center);
-    }
+	if (help_text.empty())
+		return;
+
+	const auto lines = hb::client::split_lines(help_text);
+	for (std::size_t i = 0; i < lines.size(); ++i)
+	{
+		const float cy = help_cy0 + help_pitch * static_cast<float>(i);
+		draw_art_text(help_x0, cy - box_h / 2.0f, help_x1, cy + box_h / 2.0f, lines[i], GameColors::UIBlack,
+			help_font_size, hb::shared::text::Align::Center);
+	}
 }

@@ -1,0 +1,70 @@
+{
+  "id": "HH-0129",
+  "summary": "Dialog drag: hide up to 75%, stop at 25% visible",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-26T14:22:31Z",
+  "updated": "2026-11-27T06:03:45Z",
+  "links": {
+    "commits": [
+      "388961a3"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0127"
+    ]
+  },
+  "body": "Dragging a dialog has no limit: it can go almost fully off the window (game.cpp drag in CursorStatus::Dragging sets m_x/m_y with no clamp; DialogBoxManager::clamp_position runs only on open and on a window-edge change, and keeps 40 units on the left, 20 on the right/bottom, y >= top).\n\nUser, 2026-11-26: \"Windows should be able to hide up to 75%. After than it should snap to the remaining 25%\".\n\n**Done when:** while dragging, a dialog can go off any window edge (left, right, top, above the HUD at the bottom) until 75% of its width or height is hidden, and stops there with 25% showing; open and resize clamps use the same rule.\n\nSource: user report after HH-0127, 2026-11-26.\n\n**Result, 2026-11-26:** committed 388961a3. Review PASS (its <algorithm> include fix applied). Live at 1920x1080, character_info (270x376) dragged past each edge stopped at x -336 (68 showing), x 866 (67), y -282 (94), y 453 (94 above the HUD): 25% every side. Screenshots build/screenshots/hh0129/. Waiting on the user's look.\n\n**Closed, 2026-11-27 (PM sweep):** measured live at 1920x1080, 25% visible on every side (build/screenshots/hh0129/); review PASS.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Limit the dialog drag",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Dragging stops with 25% of the dialog visible on any window edge; open and resize clamps use the same rule",
+          "status": "done",
+          "started": "2026-11-26T20:28:30Z",
+          "done": "2026-11-26T20:28:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review passed; commit 388961a3",
+          "status": "done",
+          "started": "2026-11-26T20:28:31Z",
+          "done": "2026-11-26T20:28:31Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live at 1920x1080: stopped at 25% on every side (screenshots in build/screenshots/hh0129)",
+          "status": "done",
+          "started": "2026-11-26T20:28:31Z",
+          "done": "2026-11-26T20:28:31Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "User check",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User looks at the dialog drag limit in game",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

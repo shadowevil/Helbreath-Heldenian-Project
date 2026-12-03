@@ -1,0 +1,27 @@
+{
+  "id": "HH-0606",
+  "summary": "Items of 90 stones weigh 24.464: the weight overflows its 16 bits",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-12-01T16:38:57Z",
+  "updated": "2026-12-01T16:39:07Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0590"
+    ],
+    "blocks": [
+      "HH-0590"
+    ]
+  },
+  "body": "Items 560, 580, 581 and 760 have weight 90000; the 16-bit weight holds 24464. Measured by the HH-0550 editor, 2026-12-01, the same before and after its change. The strength an item needs is its weight / 1000, so these need 24 strength in place of 90, and weigh 24 stones. d-138 (HH-0600) separates weight and requirement; HH-0590 changes other weights. Any value from 32768 up is affected: the rows of HH-0590 and the 80000, 120000 and 140000 ones have to be checked the same way.\n\n**Done when:** no item weight is cut on server, wire or client, every row checked; tested; reviewed.\n\nSource: HH-0550 report, 2026-12-01.\n\n**Correction (PM), 2026-12-01:** the field is unsigned (item.h:141, packet_item_config.h:32, both uint16_t), so values from 65536 up are cut, not from 32768. HH-0590's proposed 70000, 80000, 120000 and 140000 would all be cut, so this lands with or before HH-0590; it is a wire change (protocol 7, like HH-0600).\n"
+}

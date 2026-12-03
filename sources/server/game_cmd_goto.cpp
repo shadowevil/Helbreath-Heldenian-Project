@@ -1,10 +1,12 @@
 #include "game_cmd_goto.h"
 #include "game.h"
-#include "account_sqlite_store.h"
+#include "notify_sender.h"
+#include "db/player_store.h"
 #include <cstring>
-#include <cstdio>
+#include "server_command.h"
 
-using namespace hb::shared::net;
+/// <summary>Teleports the GM next to the named player: to the live position when the player is online, otherwise to the last-logout position stored in the player database.</summary>
+/// <tags>gm command, teleport, offline player</tags>
 bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -12,64 +14,58 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 
 	if (args == nullptr || args[0] == '\0')
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /goto <playername>");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_usage");
 		return true;
 	}
 
-	// Try online first
-	int target_h = game->find_client_by_name(args);
+	int target_h = hb::server::admin::find_client_by_name(*game, args);
 	if (target_h != 0 && game->m_client_list[target_h] != nullptr)
 	{
-		if (game->gm_teleport_to(client_h, game->m_client_list[target_h]->m_map_name,
+		if (hb::server::admin::gm_teleport_to(*game, client_h, game->m_client_list[target_h]->m_map_name,
 			game->m_client_list[target_h]->m_x, game->m_client_list[target_h]->m_y))
 		{
-			char buf[64];
-			std::snprintf(buf, sizeof(buf), "Teleported to %s.", game->m_client_list[target_h]->m_char_name);
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_online_success",
+				{{"name", game->m_client_list[target_h]->m_char_name}});
 		}
 		else
 		{
-			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed (invalid map).");
+			hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_invalid_map");
 		}
 		return true;
 	}
 
-	// Offline path: look up last-logout position from DB
 	char account_name[12];
 	std::memset(account_name, 0, sizeof(account_name));
-	if (!ResolveCharacterToAccount(args, account_name, sizeof(account_name)))
+	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_not_found");
 		return true;
 	}
 
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	if (!EnsureAccountDatabase(account_name, &db, dbPath))
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
+	if (db == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to open account database.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.player_database_open_failed");
 		return true;
 	}
 
-	AccountDbCharacterState state{};
-	bool loaded = LoadCharacterState(db, args, state);
-	CloseAccountDatabase(db);
+	character_state state{};
+	bool loaded = load_character_state(db, args, state);
 
 	if (!loaded)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to load character data.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.character_load_failed");
 		return true;
 	}
 
-	if (game->gm_teleport_to(client_h, state.map_name, static_cast<short>(state.map_x), static_cast<short>(state.map_y)))
+	if (hb::server::admin::gm_teleport_to(*game, client_h, state.map_name, static_cast<short>(state.map_x), static_cast<short>(state.map_y)))
 	{
-		char buf[64];
-		std::snprintf(buf, sizeof(buf), "Teleported to %s's last position (offline).", state.character_name);
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_offline_success",
+			{{"name", state.character_name}});
 	}
 	else
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed (invalid map).");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.goto_invalid_map");
 	}
 
 	return true;

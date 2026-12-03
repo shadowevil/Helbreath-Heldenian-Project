@@ -2,8 +2,7 @@
 
 #include <cstdint>
 #include <string>
-#include <cstring>
-#include <cstdio>
+#include <string_view>
 
 class CGame;
 
@@ -22,9 +21,12 @@ public:
 	static event_list_manager& get();
 	void set_game(CGame* game);
 
-	void add_event(const char* txt, char color = 0, bool dup_allow = true);
-	void add_event_top(const char* txt, char color);
+	void add_event(std::string_view txt, char color = 0, bool dup_allow = true);
+	void add_event_top(std::string_view txt, char color);
 	void show_events(uint32_t time);
+	/// <summary>Removes every line of both lists.</summary>
+	/// <tags>event list, session</tags>
+	void clear();
 
 private:
 	event_list_manager() = default;

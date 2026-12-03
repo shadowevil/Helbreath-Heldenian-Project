@@ -16,6 +16,11 @@ void item_tooltip::add_line(const std::string& text, const hb::shared::render::C
 	m_lines.push_back({text, color});
 }
 
+void item_tooltip::add_blank_line()
+{
+	m_lines.emplace_back();
+}
+
 void item_tooltip::add_dual_line(const std::string& label, const hb::shared::render::Color& label_color,
 	const std::string& value, const hb::shared::render::Color& value_color)
 {
@@ -29,29 +34,36 @@ void item_tooltip::add_dual_line(const std::string& label, const hb::shared::ren
 	m_lines.push_back(std::move(line));
 }
 
+int item_tooltip::width() const
+{
+	int max_width = 0;
+	for (const auto& line : m_lines)
+	{
+		int line_width = hb::shared::text::measure_drawn_width(GameFont::Default, line.text);
+		if (line.has_value && !line.value_text.empty())
+			line_width += hb::shared::text::measure_drawn_width(GameFont::Default, line.value_text);
+		if (line_width > max_width) max_width = line_width;
+	}
+
+	return max_width + padding_x * 2;
+}
+
+int item_tooltip::height() const
+{
+	return static_cast<int>(m_lines.size()) * line_height + padding_y * 2;
+}
+
 void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) const
 {
 	if (m_lines.empty() || renderer == nullptr) return;
 
-	int max_width = 0;
-	for (const auto& line : m_lines)
-	{
-		int line_width = hb::shared::text::measure_text(GameFont::Default, line.text.c_str()).width;
-		if (line.has_value && !line.value_text.empty())
-			line_width += hb::shared::text::measure_text(GameFont::Default, line.value_text.c_str()).width;
-		if (line_width > max_width) max_width = line_width;
-	}
+	const int box_width = width();
+	const int box_height = height();
 
-	int box_width = max_width + padding_x * 2;
-	int box_height = static_cast<int>(m_lines.size()) * line_height + padding_y * 2;
-
-	// Background
 	renderer->draw_rect_filled(x, y, box_width, box_height, hb::shared::render::Color{0, 0, 0, 180});
 
-	// Border
 	renderer->draw_rect_outline(x, y, box_width, box_height, hb::shared::render::Color{120, 100, 70}, 1);
 
-	// Text lines
 	int text_y = y + padding_y;
 	for (const auto& line : m_lines)
 	{
@@ -60,7 +72,7 @@ void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) c
 
 		if (line.has_value && !line.value_text.empty())
 		{
-			int label_width = hb::shared::text::measure_text(GameFont::Default, line.text.c_str()).width;
+			const int label_width = hb::shared::text::measure_drawn_width(GameFont::Default, line.text);
 			hb::shared::text::draw_text(GameFont::Default, x + padding_x + label_width, text_y,
 				line.value_text.c_str(), hb::shared::text::TextStyle::with_shadow(line.value_color));
 		}

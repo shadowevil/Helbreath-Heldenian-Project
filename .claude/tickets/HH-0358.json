@@ -1,0 +1,63 @@
+{
+  "id": "HH-0358",
+  "summary": "Empty shop dialog stays open behind the no-items message",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:58:31Z",
+  "updated": "2026-12-01T02:40:48Z",
+  "links": {
+    "commits": [
+      "93592914"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0325"
+    ]
+  },
+  "body": "When the cached shop list is empty, DialogBox_Shop::on_enable sets the pending id and returns true (dialog_box_shop.cpp ~574-577), so enable_dialog_box opens an empty SaleMenu (dialog_box_manager.cpp ~379). A zero-count shop reply (HH-0325) prints \"This shop has no items available.\" but nothing closes that empty dialog. Pre-existing; reachable only by a shop with nothing in season.\n\n**Done when:** a zero-count reply closes the empty SaleMenu (shopIndex == 0 branch, shop_manager.cpp ~124), checked live.\n\nSource: HH-0325 re-review, 2026-11-29.\n\nUncommitted, checkpoint 8408a28d. `shop_manager.cpp`: a reply with no usable item to a pending request now also closes the Sale dialog (it opened empty when it asked). Windows All Debug built (no source changed during it). Linux and the live check are unverified.\n\n**2026-11-30, review fix (checkpoint 2162d6e6, uncommitted):** a reply whose npcConfigId is not the pending one (or with none pending) is ignored before the item list is reset, so it neither replaces another shop's items nor closes its dialog. Windows client Debug built (no source changed during it). Linux and the live check are unverified.\n\n**Committed, 2026-11-30 (pm):** 93592914. Opus re-reviews PASS. Windows client Debug built by the editor with no source changed; the scale checks are offline models, not the client. Linux and live checks pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3b47b49a exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:47Z",
+          "done": "2026-12-01T02:40:47Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:48Z",
+          "done": "2026-12-01T02:40:48Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:48Z",
+          "done": "2026-12-01T02:40:48Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

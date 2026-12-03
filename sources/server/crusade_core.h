@@ -1,7 +1,3 @@
-// crusade_core.h: interface for the CCrusadeCore class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 #include "common_types.h"
 

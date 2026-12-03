@@ -1,0 +1,33 @@
+{
+  "id": "HH-0176",
+  "summary": "Disconnect before login still runs SaveCharacterSnapshot; logs FOREIGN KEY constraint failed",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T08:56:10Z",
+  "updated": "2026-11-27T11:44:50Z",
+  "links": {
+    "commits": [
+      "9264413f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0146"
+    ]
+  },
+  "body": "A connection that disconnects before it logs in still runs `SaveCharacterSnapshot` with an empty account and character name. The save fails on the characters table's foreign key to accounts, and the server logs \"FOREIGN KEY constraint failed\" twice per such connection. Nothing is written, so no data is harmed, but the errors hide real ones and each costs a pointless transaction.\n\n| item | value |\n|---|---|\n| live server.log lines of this kind | 10, from the pre-C2 binary (measured, HH-0149 editor) |\n| scratch server, 9 raw flood sockets | 18 [ERROR] lines, 2 per socket (measured) |\n| introduced by | the player.db move (HH-0146) is likely; the old per-account store had no FK across accounts (unverified) |\n\n**Done when:** a connection that never logged in causes no save attempt and no error line on disconnect (checked with raw connections to a scratch server), and a logged-in character still saves.\n\nSource: HH-0149 C2 editor report, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS: all 8 callers traced; names are set only just before a successful load, and every earlier failure deletes unsaved; the skill-point save at game.cpp:4936 is kept. Scratch server: 9 pre-login disconnects gave 0 errors (18 before), and a logged-in walk+logout saved. Commit 9264413f. Pre-existing findings filed separately.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T11:42:12Z",
+      "body": "**Fixed, uncommitted, 2026-11-27** (client editor on server work; checkpoint 2b9d791a). The change is in `sources/server/login_server.cpp`, `LoginServer::local_save_player_data`, the single entry point all 8 save callers go through.\n\n**Change:** the save returns early, with no transaction and no log line, when the client's account or character name is empty.\n\n**Why the names are the right gate:**\n- `request_init_player_handler` sets the names only just before `init_player_data` loads the character.\n- Every earlier failure deletes the client unsaved: the entry check, the duplicate paths, and the admin IP mismatch.\n- A load failure also deletes unsaved.\n- So a non-empty name means the character was reached.\n\n**Why not `m_is_init_complete`:** gating on it would also drop the save at `game.cpp:4936`. There a loaded character fails the skill-point check and is deleted *with* a save, and that behaviour stays as it was.\n\n**Measured:**\n- Windows Debug server: 0 errors. GCC: `login_server.cpp` recompiled with 0 warnings.\n- Scratch server (`.claude/scratch/editor/hh0176/srv`, ports 2513/9921, the fresh Debug Server.exe, read-only backups of the live databases):\n  - 9 raw sockets connected and closed without logging in.\n  - `server.log` shows 9 \"disconnected\" lines, 0 `[ERROR]` and 0 \"FOREIGN KEY\". The ticket measured 18 errors before the fix.\n  - Tz4423 then logged in, walked from (172,145) to (170,146) and logged out through the system menu. The row reads `elvine 170 146`: the logged-in save still happens. Still 0 errors.\n- The scratch server and client are stopped by PID and deleted. The live server was untouched.\n\nThe scratch `Server.exe` also carried HH-0175's uncommitted change; this fix doesn't depend on it."
+    }
+  ]
+}

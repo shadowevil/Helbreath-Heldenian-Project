@@ -1,0 +1,617 @@
+{
+	"tool": "pak_extract",
+	"format_version": 1,
+	"source": "staged/client/sprites/items/helm.pak",
+	"source_size": 136171,
+	"source_sha256": "e4659cc6210959494555f49b3178d905f09753ad100cafdc1ce9d3262d2bed1b",
+	"file_header": {
+		"signature": "<Pak file header>",
+		"padding_hex": "000000"
+	},
+	"sprite_count": 24,
+	"color_key_note": "color_key_u32 is the 4 bytes after the frame table; file order is 00 R G B (color_key_rgb = R=(k>>8)&255, G=(k>>16)&255, B=(k>>24)&255, derived)",
+	"sprites": [
+		{
+			"index": 0,
+			"offset": 216,
+			"size": 5600,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4724,
+				"format": "png",
+				"width": 73,
+				"height": 75,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "000.png"
+			}
+		},
+		{
+			"index": 1,
+			"offset": 5816,
+			"size": 6382,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5506,
+				"format": "png",
+				"width": 69,
+				"height": 74,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "001.png"
+			}
+		},
+		{
+			"index": 2,
+			"offset": 12198,
+			"size": 5873,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4997,
+				"format": "png",
+				"width": 72,
+				"height": 76,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "002.png"
+			}
+		},
+		{
+			"index": 3,
+			"offset": 18071,
+			"size": 5808,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4932,
+				"format": "png",
+				"width": 72,
+				"height": 75,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "003.png"
+			}
+		},
+		{
+			"index": 4,
+			"offset": 23879,
+			"size": 6262,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5386,
+				"format": "png",
+				"width": 69,
+				"height": 77,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "004.png"
+			}
+		},
+		{
+			"index": 5,
+			"offset": 30141,
+			"size": 5964,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5088,
+				"format": "png",
+				"width": 72,
+				"height": 79,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "005.png"
+			}
+		},
+		{
+			"index": 6,
+			"offset": 36105,
+			"size": 6381,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5505,
+				"format": "png",
+				"width": 70,
+				"height": 80,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "006.png"
+			}
+		},
+		{
+			"index": 7,
+			"offset": 42486,
+			"size": 6256,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5380,
+				"format": "png",
+				"width": 68,
+				"height": 77,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "007.png"
+			}
+		},
+		{
+			"index": 8,
+			"offset": 48742,
+			"size": 11138,
+			"rect_count": 128,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 9494,
+				"format": "png",
+				"width": 140,
+				"height": 75,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "008.png"
+			}
+		},
+		{
+			"index": 9,
+			"offset": 59880,
+			"size": 3178,
+			"rect_count": 32,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 2686,
+				"format": "png",
+				"width": 34,
+				"height": 80,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "009.png"
+			}
+		},
+		{
+			"index": 10,
+			"offset": 63058,
+			"size": 3590,
+			"rect_count": 32,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 3098,
+				"format": "png",
+				"width": 33,
+				"height": 79,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "010.png"
+			}
+		},
+		{
+			"index": 11,
+			"offset": 66648,
+			"size": 6111,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5235,
+				"format": "png",
+				"width": 78,
+				"height": 77,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "011.png"
+			}
+		},
+		{
+			"index": 12,
+			"offset": 72759,
+			"size": 4205,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 3329,
+				"format": "png",
+				"width": 64,
+				"height": 63,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "012.png"
+			}
+		},
+		{
+			"index": 13,
+			"offset": 76964,
+			"size": 5963,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5087,
+				"format": "png",
+				"width": 65,
+				"height": 72,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "013.png"
+			}
+		},
+		{
+			"index": 14,
+			"offset": 82927,
+			"size": 4688,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 3812,
+				"format": "png",
+				"width": 56,
+				"height": 64,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "014.png"
+			}
+		},
+		{
+			"index": 15,
+			"offset": 87615,
+			"size": 5411,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4535,
+				"format": "png",
+				"width": 72,
+				"height": 71,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "015.png"
+			}
+		},
+		{
+			"index": 16,
+			"offset": 93026,
+			"size": 5899,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 5023,
+				"format": "png",
+				"width": 68,
+				"height": 73,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "016.png"
+			}
+		},
+		{
+			"index": 17,
+			"offset": 98925,
+			"size": 5545,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4669,
+				"format": "png",
+				"width": 69,
+				"height": 74,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "017.png"
+			}
+		},
+		{
+			"index": 18,
+			"offset": 104470,
+			"size": 5714,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4838,
+				"format": "png",
+				"width": 65,
+				"height": 74,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "018.png"
+			}
+		},
+		{
+			"index": 19,
+			"offset": 110184,
+			"size": 5229,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4353,
+				"format": "png",
+				"width": 65,
+				"height": 70,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "019.png"
+			}
+		},
+		{
+			"index": 20,
+			"offset": 115413,
+			"size": 9659,
+			"rect_count": 128,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 8015,
+				"format": "png",
+				"width": 133,
+				"height": 72,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "020.png"
+			}
+		},
+		{
+			"index": 21,
+			"offset": 125072,
+			"size": 3001,
+			"rect_count": 32,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 2509,
+				"format": "png",
+				"width": 33,
+				"height": 75,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "021.png"
+			}
+		},
+		{
+			"index": 22,
+			"offset": 128073,
+			"size": 2873,
+			"rect_count": 32,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 2381,
+				"format": "png",
+				"width": 29,
+				"height": 65,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "022.png"
+			}
+		},
+		{
+			"index": 23,
+			"offset": 130946,
+			"size": 5225,
+			"rect_count": 64,
+			"color_key_u32": 0,
+			"color_key_hex": "00000000",
+			"color_key_rgb": [
+				0,
+				0,
+				0
+			],
+			"image": {
+				"size": 4349,
+				"format": "png",
+				"width": 70,
+				"height": 72,
+				"bit_depth": 8,
+				"png_color_type": 6,
+				"png_interlace": 0,
+				"has_plte": false,
+				"has_trns": false,
+				"file": "023.png"
+			}
+		}
+	],
+	"unknown_gaps": [],
+	"unknown_count": 0
+}

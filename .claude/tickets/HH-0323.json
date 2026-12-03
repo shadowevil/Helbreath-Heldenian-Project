@@ -1,0 +1,75 @@
+{
+  "id": "HH-0323",
+  "summary": "Dialog content spills outside its content area; clip with scissor rects",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:35:04Z",
+  "updated": "2026-12-01T02:40:14Z",
+  "links": {
+    "commits": [
+      "9a395d5a"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0328"
+    ]
+  },
+  "body": "Dialog content can draw outside its content area: in the crusade job dialog (sources/client/dialog_box_crusade_job.cpp, as of 2026-11-29) text is centred between x+24 and x+246, and the first line ('Decides your assignments while portal war') is wider than that box, so it spills over the inset edge (user screenshot, 2026-11-29). The renderer already has a scissor (renderer::set_clip_area, sfml_renderer applies it as a view scissor).\n\nRule (user, 2026-11-29, d-082): dialog content is clipped to its content area with scissor rects, or kept inside it by hard constraints.\n\n**Done when:** every dialog's content is drawn under a scissor for its content area (set in one place, the dialog framework, not per dialog), text that does not fit is wrapped or clipped rather than spilling, the crusade job dialog's text sits inside its inset, and a sweep of the other dialogs shows no spill, checked live with screenshots.\n\nSource: user screenshot and instruction, 2026-11-29.\n\n**Review FAIL, 2026-11-29 (Opus, fresh):** framework and scissor code pass; text does not. F1: fixed direct draws in shop, item upgrade, city hall, bank lose text. F2: the Text dialog and NPC talk cut lines over about 210 px (crusade 801-813, help 901-1000, contents 500 and others). F3: the crusade job Help link loses part of its p. F4: draw_aligned cuts text in dialogs with no content clip (exchange boxes, NPC action query). F5: the claim that the sweep found nothing too wide covered only put_aligned_string. All widths are Pillow measurements (+/-1 px). Earlier note about no fixed text being lost is wrong. Going to an Opus editor.\n\n**Committed, 2026-11-29 (pm):** 9a395d5a. Review FAIL, then PASS after a rework by an Opus editor. Corrections to notes above: the quest line QUEST2 draws as two rows (40/55); the first sweep covered only put_aligned_string. Windows built; the isolated Linux build and the live look are pending. Dialogs without a content clip are HH-0328; runtime item texts HH-0369.\n\n**For the user:** OK or reject two shortened texts: \"Tutelary Angel (X) will be given out.\" (was handed out) and \"Maximum summon points : 12000.\" (was 12000 points.).\n\n**User, 2026-11-29:** the two shortened command hall texts are fine: \"The rest of those are fine with your recommendation\". Live look pending.\n\n**Clean HEAD build, 2026-11-29 (pm):** c36ed8cf, an export of HEAD alone, builds and links on Linux (server and client, Debug), 0 errors and 0 warnings. This covers the isolated Linux build owed here.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T03:29:33Z",
+      "body": "Phase 1, cut-line pass (PM ruling). Checkpoint `75c9672b`: command hall, party and quest dialogs. Widths are Pillow measurements of the dialog font, about +/-1 px against the client; nothing was seen in a client.\n\n- Wrapped: the two Tutelary Angel sentences (rows 80/95, 105/120), the party withdraw question (95/110), the two quest lines (now rows 40/55; they were one row at 50).\n- Reworded, for the user's eye: \"Tutelary Angel (STR/DEX/INT/MAG) will be handed out.\" -> \"will be given out.\"; \"Maximum summon points : 12000 points.\" -> \"Maximum summon points : 12000.\"\n- No other row and no hit area moved. No fixed text in the 171 `put_aligned_string` calls of the clipped dialogs measures wider than the visible area.\n- A legal 10-character party name is never cut.\n- Runtime text that can still be cut at its longest: prefixed or enchanted item names, sell list effect text, bank details, teleport rows with a long map name, quest positions with 5-digit numbers.\n\nBuilds: Windows client passes (0 errors). Linux client linked (rc=0, 21:12-21:15), but another agent's Linux client build overlapped that run from about 21:14. The only run that was not overlapped (21:23) failed in `chat_manager.cpp`, which another editor was changing. An isolated Linux client build is still owed once that work settles."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T03:46:51Z",
+      "body": "Review findings F1-F5 (checkpoints `661e519d`, `7ba40a44`). Widths measured with the client's own SFML (`sf::Text`, wine_tahoma 12), not Pillow. Nothing was seen in a client; Linux not built (other Linux client builds were running).\n\n- **F1** shop warnings, item upgrade (3 lines, 2 counts), city hall (2 lines, teleport rows) and the bank wait line go through the aligned/wrapped helpers. The shop's armour STR warning moved from y 288 (over the buttons) to rows 258/273, as the other warnings. No wording changed.\n- **F2** Text and NPC talk draw a wrapped copy of their lists and count and scroll by wrapped rows. NPC talk now shows 15 rows (was 17): rows 16 and 17 lay on the buttons, and more texts reach them once wrapped.\n- **F3** the crusade Help link is at x 200 (was 210), hit rect 201..241.\n- **F4** put_aligned_string keeps HEAD's place whenever the clip shows the whole line there, so dialogs without a content clip cut nothing.\n- **Quest** \"You are on a monster conquering quest.\" is one row again, at its old y 50 (222 px, fits).\n- **F5** `.claude/scratch/editor/hh0323/calls.py` (all 413 text call sites of the 21 clipped dialogs), `contents.py` (staged contents), `real.py` (format lines with the seed's names and numbers). No fixed text is cut except the two `====` separators in contents1000. Names and effects at runtime stay with HH-0369."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:13Z",
+          "done": "2026-12-01T02:40:13Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:13Z",
+          "done": "2026-12-01T02:40:14Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:14Z",
+          "done": "2026-12-01T02:40:14Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

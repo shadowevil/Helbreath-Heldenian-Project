@@ -14,7 +14,6 @@ void draw_text_field(const cc::text_input& field, uint32_t time_ms,
 	auto sb = field.screen_bounds();
 	std::string display = field.display_text();
 
-	// Determine style — check if this is a textbox with validation
 	auto style = valid_style;
 	if (auto* tb = dynamic_cast<const cc::textbox*>(&field))
 	{
@@ -22,13 +21,11 @@ void draw_text_field(const cc::text_input& field, uint32_t time_ms,
 			style = invalid_style;
 	}
 
-	// Draw selection highlight if focused and has selection
 	if (field.is_focused() && field.has_selection())
 	{
 		int sel_start = field.selection_start();
 		int sel_end = field.selection_end();
 
-		// Measure text up to selection boundaries for pixel positions
 		std::string pre_sel = display.substr(0, sel_start);
 		std::string sel_text = display.substr(sel_start, sel_end - sel_start);
 
@@ -47,10 +44,8 @@ void draw_text_field(const cc::text_input& field, uint32_t time_ms,
 		}
 	}
 
-	// Draw the text
 	hb::shared::text::draw_text(GameFont::Default, sb.x, sb.y, display.c_str(), style);
 
-	// Draw cursor if focused and visible
 	if (field.is_focused() && field.is_cursor_visible(time_ms))
 	{
 		std::string pre_cursor = display.substr(0, field.cursor_pos());

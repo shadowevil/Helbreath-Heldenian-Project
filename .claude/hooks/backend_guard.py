@@ -1,5 +1,5 @@
 """PostToolUse entry point for Write|Edit|MultiEdit: rule B1, client code does not call a graphics
-backend's own API (see rules/write/b1_backend_isolation.py and RULES.md).
+backend's own API (see rules/write/b1_backend_isolation.py and hook-rules/b1-backend-isolation.md).
 
 Never blocks (PostToolUse cannot deny) and fails open: any error exits 0 silently.
   default         LOG-ONLY: a hit appends one row to <root>/.claude/hooks/log/backend_hits.jsonl.

@@ -1,0 +1,42 @@
+{
+  "id": "HH-0184",
+  "summary": "Manufactured weapon completion shows nonsense (216%) for a negative result value: unsigned notify arg and decode mismatch",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    3
+  ],
+  "author": "client",
+  "created": "2026-11-27T11:25:33Z",
+  "updated": "2026-11-27T11:49:03Z",
+  "links": {
+    "commits": [
+      "3e8deb2c"
+    ],
+    "files": [
+      "sources/server/game.cpp:7280",
+      "sources/client/crafting_manager.cpp:77"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0182"
+    ]
+  },
+  "body": "A manufactured weapon whose result value is negative shows a wrong \"completion\" on the done screen. Seen live: a Dagger made from 0-purity ingredients showed \"The completion of product is 216%.\" (scratch server, 2026-11-27, `build/screenshots/hh0181_dagger_done.jpg`).\n\n**Cause (derived from the code, not run):**\n1. **Server.** `CGame::send_notify_msg` takes `uint32_t v1` (`sources/server/game.cpp:6918`). In `case Notify::BuildItemSuccess` (`game.cpp:7280`), `if (v1 >= 0)` is therefore always true, and the negative branch (`v1 + 10000`) is dead.\n   - The item's `special_effect_value2` (int16, -100..100 for weapons) of -100 goes out as a raw int16 -100.\n   - The dead branch would also not match the client's decode: `v1 + 10000` gives 9900, while the client decodes `10000 + |v|`.\n2. **Client.** `crafting_manager::handle_build_item_success` decodes with `is_player_id(v1) ? v1 : -1 * (v1 - 10000)`. `is_player_id` takes `uint16_t`, so -100 becomes 65436, which is not a player id, and the client computes 10000 - (-100) = 10100.\n3. `DialogBox_Manufacture::m_result_value` is a `char`, so 10100 wraps to 116, and the screen prints 116 + 100 = 216%.\n\n**3.82:**\n- The client decodes `sV1 < 10000 ? sV1 : -(sV1 - 10000)` into a `char`, and prints `(int)cStr[3] + 100` for weapons.\n- The value -100 should therefore read 0%.\n- How the 3.82 server encoded negatives (presumably `10000 + |v|`) is unverified; check the Original-Helbreath server source.\n\n**Fix direction:** make the server encode negatives as the client decodes them (signed v1, `10000 + |v|`), or send the signed value plain. Then decode with a plain signed comparison rather than `is_player_id`, and widen `m_result_value` to `int`. This touches server and client; a protocol bump is only needed if the encoding changes.\n\n**Done when:** a weapon with a negative result shows `value + 100` (0% at -100), and a positive one shows its real value (measured live).\n\nSource: client editor, HH-0182 investigation.\n\n**Closed, 2026-11-27:** reviewer PASS (signed decode correct over the whole int16 range, include drop verified, both callers go through the same handler). Live client: -100 -> 0%, 10003 -> 97%, 50 -> 150%. Commit 3e8deb2c.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T11:31:43Z",
+      "body": "**Fixed, uncommitted, 2026-11-27** (client editor; checkpoint b54c8908). The change is client-only: no server or protocol change and no version bump.\n\n**Source of truth** (the 3.82 server source, Original-Helbreath/History `community/3.82-bundle/Sources/Server/Game.cpp`):\n- `SendNotifyMsg` takes `DWORD sV1`, and `case DEF_NOTIFY_BUILDITEMSUCCESS` has the same always-true `if (sV1 >= 0)`. 3.82 therefore also sent a negative result as a raw `(short)` value.\n- The 3.82 client decoded it with a signed `sV1 < 10000 ? sV1 : -(sV1 - 10000)`, so -100 stayed -100 and the screen showed -100 + 100 = 0%.\n- Our server is faithful to 3.82. The fault was only our client decode, `is_player_id(uint16_t)`, which turned -100 into 65436 and then 10100.\n\n**Change:**\n- `crafting_manager::handle_build_item_success` now uses 3.82's signed test, `v1 < 10000 ? v1 : -(v1 - 10000)`, with a comment that the field is a result value and not an object id.\n- The unused `object_id_range.h` include is dropped.\n- That was the only use of this decode in the client.\n- The server's `send_notify_msg` type is unchanged, so no other notify is affected. I left its dead branch as it is, matching 3.82.\n\n**Measured:**\n- Windows Debug: 0 errors. GCC: `crafting_manager.cpp` recompiled with 0 warnings.\n- Live, through the real handler (`manufacture_test success`, weapon type) on Tz4423:\n  - -100 shows \"completion 0%\".\n  - 10003 shows 97%.\n  - 50 shows 150%.\n- Screenshot: `build/screenshots/hh0184_completion_values.jpg`.\n\n**Note:** `DialogBox_Manufacture::m_result_value` is a plain `char`. -100..100 fits, but plain `char` is unsigned on some Linux targets (ARM), where -100 would read 156. Widening it to `int` (and dropping HH-0182's cast) is a follow-up once HH-0182 is committed."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T11:49:03Z",
+      "body": "**Follow-up (PM's item 4), uncommitted, 2026-11-27** (client editor; checkpoint c6be8352): `DialogBox_Manufacture::m_result_value` is widened from `char` to `int`.\n- With a plain `char`, -100 would read 156 on targets where `char` is unsigned.\n- The HH-0182 cast and the weapon branch's cast are dropped as no longer needed.\n- The change is in `dialog_box_manufacture.h` and `.cpp`, +3/-4.\n\n**Measured:**\n- Windows Debug: 0 errors.\n- WSL `make HelbreathClient`: 8 units rebuilt and linked, 0 warnings.\n- Live, through the real handler: material 77 shows \"purity 77%\", weapon -100 shows \"completion 0%\", weapon 50 shows 150% (`build/screenshots/item4_result_values.jpg`)."
+    }
+  ]
+}

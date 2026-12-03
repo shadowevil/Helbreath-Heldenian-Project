@@ -1,5 +1,3 @@
-// tile.h: interface for the CTile class.
-
 #pragma once
 
 #include "common_types.h"
@@ -32,7 +30,7 @@ public:
 	int   m_occupy_flag_index;
 
 	// Crusade
-	int	  m_attribute;		  // :  ( )  (  )  ()
+	int	  m_attribute;
 	
 	
 };

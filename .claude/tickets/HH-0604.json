@@ -1,0 +1,24 @@
+{
+  "id": "HH-0604",
+  "summary": "A manual is learned and kept when the success packet cannot be sent",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T16:25:43Z",
+  "updated": "2026-12-01T16:25:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0511"
+    ]
+  },
+  "body": "A skill or magic manual sets the mastery first, sends the success packet next (`skill_manager.cpp:123-147`, `magic_manager.cpp:2811-2831`) and uses the manual up last. If that send fails (socket closed or queue full), `delete_client` saves the character with the mastery learned and the manual still in the bag; the final deplete then finds no client. The manual can be traded on. Older than HH-0511. By reading, HH-0511 reviewer, 2026-12-01; not reproduced, and not proved that a queued use still runs after the close.\n\n**Done when:** no failed send can leave both the effect and the item, for manuals and every other use that sends before it depletes; tested with failing sends; reviewed.\n\nSource: HH-0511 review, 2026-12-01.\n"
+}

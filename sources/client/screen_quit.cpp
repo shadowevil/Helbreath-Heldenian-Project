@@ -1,27 +1,25 @@
 // screen_quit.cpp: Quit Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_quit.h"
+#include "front_end_backdrop.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "input.h"
+#include "localization.h"
 #include "renderer.h"
-#include "sprite_factory.h"
+#include "sprite_builder.h"
 #include "text_renderer.h"
 #include "log.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <string_view>
 
 
 namespace MouseButton = hb::shared::input::MouseButton;
 
-namespace
-{
-
-// The sheet (HH-0103): the 1920x1080 backdrop maps as art_x = 240 + ui_x * 1.8, art_y = ui_y * 1.8. The message
+// The backdrop (HH-0103, composed from screens.json "exit_screen", HH-0612): the 1920x1080 picture maps as art_x = 240 + ui_x * 1.8, art_y = ui_y * 1.8. The message
 // panel is 802x265 art px, centred where the original 356x102 panel sat, UI (335,183): its middle (513,234).
 constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
@@ -33,49 +31,43 @@ constexpr float panel_art_y = 234.0f * 1.8f - panel_h / 2.0f;
 // The message: gold Liberation Serif Bold (the closest shipped face to the original's wide bold serif), with the
 // classic drop shadow (a black copy 1 original px right and down = 2 art px). Sizes in art px; each baseline is
 // an offset from the panel's middle, the original's lines scaled by the panel's 1.25x.
-constexpr const char* face_path = "fonts/liberation_serif_bold.ttf";
+constexpr const char* face_path = "general/fonts/liberation_serif_bold.ttf";
 constexpr hb::shared::render::Color gold{246, 190, 40};
 constexpr float font_art_px = 30.0f;
 constexpr float tracking_art_px = 1.2f;
 constexpr float shadow_art_px = 2.0f;
 constexpr int pad_px = 2;
 
-struct line_spec
+namespace hb::client::quit_screen_layout
 {
-	const char* text;
-	float baseline;   // art px below the panel's middle
-};
-constexpr std::array<line_spec, 4> message{{
-	{"Thank you for playing Helbreath.", -54.0f},
-	{"Please visit our homepage board for", -20.0f},
-	{"bug report or question about game.", 14.0f},
-	{"www.helbreathusa.com", 83.0f},
-}};
-
+	struct line_spec
+	{
+		std::string_view key;
+		float baseline;   // art px below the panel's middle
+	};
 }
+constexpr std::array<hb::client::quit_screen_layout::line_spec, 4> message{{
+	{"ui.quit.farewell.thanks", -54.0f},
+	{"ui.quit.farewell.visit", -20.0f},
+	{"ui.quit.farewell.feedback", 14.0f},
+	{"ui.quit.farewell.website", 83.0f},
+}};
 
 void exit_backdrop::load(CGame* game)
 {
-	const std::string path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/exit_screen.png";
-	m_art.reset(game->m_Renderer->create_texture_from_file(path.c_str()));
-	if (!m_art)
-		hb::logger::error("Exit screen art not loaded: {}", path);
+	m_screen.load(*game->m_Renderer, "exit_screen");
 }
 
 void exit_backdrop::release()
 {
-	m_art.reset();
+	m_screen.release();
 }
 
 hb::shared::render::art_fit exit_backdrop::draw(CGame* game)
 {
 	hb::shared::render::IRenderer* renderer = game->m_Renderer;
-	const hb::shared::render::art_fit fit = hb::shared::render::cover_fit(renderer->get_screen_extent(), art_width, art_height);
-	if (m_art)
-	{
-		renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
-			fit.origin_x, fit.origin_y, art_width * fit.scale, art_height * fit.scale);
-	}
+	const hb::shared::render::art_fit fit = hb::shared::render::height_fit(renderer->get_screen_extent(), art_width, art_height);
+	hb::client::draw_front_end_backdrop(*renderer, m_screen.picture(), fit);
 	return fit;
 }
 
@@ -89,17 +81,10 @@ void Screen_Quit::on_initialize()
     m_dwStartTime = GameClock::get_time_ms();
 
 	m_backdrop.load(m_game);
-	const std::string panel_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/exit_panel.png";
-	m_panel.reset(m_game->m_Renderer->create_texture_from_file(panel_path.c_str()));
-	if (!m_panel)
-		hb::logger::error("Exit panel art not loaded: {}", panel_path);
+	m_panel = hb::client::load_picture(*m_game->m_Renderer, "user_interface/screens/exit_panel.png");
 	update_layout();
 
-    // Close game socket
-    if (m_game->m_g_sock != nullptr)
-    {
-        m_game->m_g_sock.reset();
-    }
+    m_game->game_link().close();
 }
 
 void Screen_Quit::on_uninitialize()
@@ -113,7 +98,7 @@ void Screen_Quit::on_uninitialize()
 
 void Screen_Quit::update_layout()
 {
-	m_fit = hb::shared::render::cover_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
+	m_fit = hb::shared::render::height_fit(m_game->m_Renderer->get_screen_extent(), art_width, art_height);
 	if (m_debounce.update(m_baked_scale, m_fit.scale * m_game->m_Renderer->ui_scale()))
 		bake_message();
 }
@@ -134,9 +119,10 @@ void Screen_Quit::bake_message()
 		tracking_art_px * window_per_art};
 	for (std::size_t i = 0; i < message.size(); i++)
 	{
-		const hb::shared::text::ink_box ink = text->measure_run(message[i].text, run);
+		const std::string& line_text = hb::client::tr(message[i].key);
+		const hb::shared::text::ink_box ink = text->measure_run(line_text, run);
 		message_line& line = m_lines[i];
-		line.text.reset(text->bake_run(message[i].text, run, hb::shared::render::Color::White(), pad_px));
+		line.text.reset(text->bake_run(line_text, run, hb::shared::render::Color::White(), pad_px));
 		// The origin's baseline is run.pixel_size below it; the texture's ink starts pad in
 		line.x = -(ink.right - ink.left) / 2.0f - static_cast<float>(pad_px);
 		line.y = ink.top - static_cast<float>(run.pixel_size) - static_cast<float>(pad_px);
@@ -156,18 +142,16 @@ void Screen_Quit::on_update()
     // After 3 seconds, allow input to skip
     if (elapsed >= INPUT_ACTIVE_MS)
     {
-        // Handle escape/enter to quit
         if (hb::shared::input::is_key_pressed(KeyCode::Escape) || hb::shared::input::is_key_pressed(KeyCode::Enter))
         {
-            m_game->change_game_mode(GameMode::Null);
+            hb::client::change_game_mode(m_game, GameMode::Null);
             hb::shared::render::Window::close();
             return;
         }
 
-        // Check for mouse click
         if (hb::shared::input::is_mouse_button_pressed(MouseButton::Left))
         {
-            m_game->change_game_mode(GameMode::Null);
+            hb::client::change_game_mode(m_game, GameMode::Null);
             hb::shared::render::Window::close();
             return;
         }
@@ -176,7 +160,7 @@ void Screen_Quit::on_update()
     // Auto-quit after 10 seconds
     if (elapsed >= AUTO_QUIT_MS)
     {
-        m_game->change_game_mode(GameMode::Null);
+        hb::client::change_game_mode(m_game, GameMode::Null);
         hb::shared::render::Window::close();
         return;
     }

@@ -1,0 +1,70 @@
+{
+  "id": "HH-0327",
+  "summary": "Fishing dialog shows Unknown Item: name lookup reads past a 32-byte buffer",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:55:25Z",
+  "updated": "2026-12-01T04:19:40Z",
+  "links": {
+    "commits": [
+      "ecc14808"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0287"
+    ]
+  },
+  "body": "The fishing dialog names every fish \"Unknown Item\" (live round 30, 2026-11-29: a Crucian Carp, item 573, shown as Unknown Item). Cause (verified by code read): CGame::find_item_id_by_name (client game.cpp ~3633) memcmp-ed 41 bytes, but the fishing dialog passes m_fish_name, a 32-byte buffer (dialog_box_fishing.h:16). The bytes past the name are not zero (the next members), so no config name ever matched, and the read ran past the buffer. Fix: strncmp, which stops at the terminator. The dialog is the only caller.\n\n**Done when:** the fishing dialog shows the fish name and icon, checked live.\n\nSource: live round 30, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** ecc14808. Review PASS: strncmp stops at the NUL, only caller is the fishing dialog; live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-01T04:19:40Z",
+      "body": "Committed ecc14808, review PASS, built on both platforms (clean HEAD build of 3743474f). Only the live check is left."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:16Z",
+          "done": "2026-12-01T04:19:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T04:19:38Z",
+          "done": "2026-12-01T04:19:39Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T04:19:39Z",
+          "done": "2026-12-01T04:19:39Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

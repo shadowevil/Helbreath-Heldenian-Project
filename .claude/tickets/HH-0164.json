@@ -1,0 +1,72 @@
+{
+  "id": "HH-0164",
+  "summary": "Above-head texts at their 3.82 heights and rises, from DrawChatMsgBox",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T03:03:46Z",
+  "updated": "2026-11-27T03:35:19Z",
+  "links": {
+    "commits": [
+      "d9b9ccc4"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-11-26: \"Match 3.82 original height based on source code\". Every text drawn above a head (player chat, damage numbers, skill change, level up, enemy kill, and the other floating_text kinds) takes the height and rise 3.82 used in DrawChatMsgBox (.claude/scratch/coordinator/game382.cpp ~20792), by message type.\n\nToday (floating_text_types.h): every kind starts 55 px above the anchor with its own rise; 3.82 chat types draw at sY - 65 - iLoc (multi-line -81/-97), iLoc per type (>>3 capped 10 at 80 ms for types 21-23; >>5 capped 10 at 320 ms, 9 after 352 ms for the default). The anchor is the same as 3.82 (verified for HH-0163). The spell shout was fixed in b68570ee.\n\n**Done when:** each floating text kind matches its 3.82 type (base offset, line spacing, rise and timing) as read from the source, listed in a table here, and checked on screen.\n\nSource: user request 2026-11-26.\n\n**Committed, 2026-11-26:** review passed. Seen on screen: chat 1 and 2 lines, Level up!, spell shout (editor), and a damage number \"-3Pts\" over a rabbit hit by Magic Missile (build/screenshots/hh0164/dmg_b.jpg). Skill change not seen (same chat path plus the 650 ms delay). Known gaps: chat line spacing about 1 px tighter than GDI, chat made only of short letters sits higher, chat of 640 px or more still draws (3.82 drew nothing).\n\n**User check, 2026-11-26:** \"Looks good so far\". Closed; reopen if something shows up.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T03:06:19Z",
+      "body": "Editor, 2026-11-26. Sources: DrawChatMsgBox (game382.cpp 20792-20994), the CMsg creation sites (15256, 33972, 40943, 41624/41640, 42393-42448), ReleaseTimeoverChatMsg (15273) and Game.h DEF_CHATTIMEOUT_A/B/C = 4000/500/2000 (Original-Helbreath/History community/3.82-bundle). The base offset is measured up from the anchor (sY). iLoc is the rise.\n\n| Our kind | 3.82 type | Base, line spacing | iLoc (rise) | Timing | Today | Change |\n|---|---|---|---|---|---|---|\n| player_chat | 1 (default) | DrawText rect top at sY-65; -83/-101/-119 when Size.cx/160 = 1/2/3 (18 px a step, from the whole string's width); 160 wide, centred, wrapped | t>>5, so 0..10 over 320 ms, 10 until 352 ms, then 9 | 4000 ms (A) | top = sY - 55 - wrapped height - rise; rise 10 over 200 ms; no settle | top 65 + 18 * (width / 160); rise 10 over 320 ms; settle to 9 |\n| skill_change | 20 | as chat | as chat, counted from +650 ms | hidden for 650 ms; removed 4000 ms after creation | no delay; rise 10 over 80 ms; 4000 ms | delay 650, lifetime 3350; chat height and rise; settle |\n| damage Small / Medium / Large (and \"* Failed! *\", the status text, which is Medium) | 21 / 22 / 23 (font 2 / 1 / 0) | sY-65; 2 lines -81/-65, 3 lines -97/-81/-65 (16 px) | t>>3, so 0..10 over 80 ms, then 10 | 500 ms (B) | base 55; rise 20 over 200 ms; 500 ms | base 65; rise 10 over 80 ms |\n| LevelUp | 23 (\"Level up!\", 40943) | as damage | as damage | 500 ms (B) | base 55; rise 10 over 80 ms; 2000 ms | base 65; lifetime 500 |\n| magic_cast_name | 41 (42 adds a 650 ms delay) | sY-65 | default: 0..10 over 320 ms, then 9 after 352 ms | 2000 ms (C) | 65, 10 over 320 ms (b68570ee); no settle | add the settle to 9 |\n| enemy_kill | none: no 3.82 floating text (only the event list) | ours; follows 23 | as damage | ours: 2000 ms kept | base 55; rise 10 over 80 ms | base 65; 2000 ms kept |\n\nNot changed: 3.82 drew no chat when Size.cx/160 >= 4 (no case). We cap at the 3-step height and still draw."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T03:17:15Z",
+      "body": "Editor, 2026-11-26. Applied and built; not committed. Files: sources/client/floating_text_types.h, sources/client/floating_text_manager.cpp.\n\nChanges:\n- Parameters as in the table. AnimParams gained one field, m_settle_back (default false), for 3.82's default iLoc: 10 until 352 ms, then 9. It is set for chat, skill change and the spell shout.\n- Chat draw: the box top is 65 + 18 * min(width / 160, 3) above the anchor, from the whole string's width as 3.82's Size.cx / 160. The box then moves 3 px down, because GDI drew the cell from the box top and its capital and ascender ink sat 3 px below it (Comic Sans MS 16, measured by GDI), while our wrapped draw puts the ink top on the box top.\n\nOn screen (800x600, Tz4423; the anchor is tile (49,36) at window y 304; ink rows measured on lossless crops):\n- Chat, 1 line (\"Hello there\"): ink top 235 at 150 ms, 233 settled at 400 and 1000 ms. 3.82: 304 - 65 - 9 + 3 = 233.\n- Chat, 2 lines: first line's ink top 215. 3.82: 304 - 83 - 9 + 3 = 215. The second line sits about 1 px closer than GDI's 16 px line, because our wrapped draw uses the TTF line spacing.\n- \"Level up!\" (tester Set level +1): ink top 230, from a draw y of 304 - 65 - 10 = 229. Deathblow's ink starts 1 px below its draw y.\n- Spell shout \"Heal!\": ink 239 early, 231 settled. 3.82: draw y 230 after the settle.\n- Not seen: a damage number (no creature on the two maps tried) and skill change (no skill gain could be triggered). Damage uses the same sprite-font path and rise as \"Level up!\", and skill change the same path as chat, plus the 650 ms delay.\n\nNot matched:\n- 3.82 drew no chat when Size.cx / 160 >= 4; ours caps at the 3-step height and still draws.\n- A chat line made only of x-height letters is aligned by its ink top, so it sits higher than GDI would put it. Fixing that means drawing by baseline, which needs a wrap API that text_lib does not expose (a Shared change)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Above-head texts at their 3.82 heights",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Table: kind -> 3.82 type -> offsets, iLoc, timing",
+          "status": "done",
+          "started": "2026-11-27T03:06:04Z",
+          "done": "2026-11-27T03:06:19Z"
+        },
+        {
+          "id": "S2",
+          "title": "Apply parameters and draw changes",
+          "status": "done",
+          "started": "2026-11-27T03:06:20Z",
+          "done": "2026-11-27T03:17:16Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build Windows and Linux",
+          "status": "done",
+          "started": "2026-11-27T03:18:02Z",
+          "done": "2026-11-27T03:18:02Z"
+        },
+        {
+          "id": "S4",
+          "title": "On-screen check (chat 1 and 2 lines, damage, level up or skill)",
+          "status": "done",
+          "started": "2026-11-27T03:17:16Z",
+          "done": "2026-11-27T03:17:16Z"
+        }
+      ]
+    }
+  ]
+}

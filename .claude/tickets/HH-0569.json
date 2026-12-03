@@ -1,0 +1,124 @@
+{
+  "id": "HH-0569",
+  "summary": "Wrong account text on Select Character; crusade-ended notice after every login",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T04:08:29Z",
+  "updated": "2026-12-01T05:29:36Z",
+  "links": {
+    "commits": [
+      "978bca24",
+      "2cdf4130"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The select-character screen shows \"It is not a registered account.\" in its info box for a valid account (tester screenshot, 2026-11-30, .claude/scratch/tester/deploy_1130_r1/shots/s2.jpg). And after each login a modal \"The battle that you have participated is already finished...\" appears; the first click on it walked the character. Cause unknown.\n\n**Done when:** the text shown is the true one, the crusade notice appears only when a crusade the player joined ended since, and a click on a modal never reaches the world.\n\nSource: live test of deploy 2026-11-30.\n\n**Review, 2026-11-30:** client and server PASS; fixes sent back: button held through a teleport or through world-ready, drag on a refused tile. The cause of the first-click walk is not established (needs the click position or a live reproduction).\n\n**User, 2026-11-30:** \"Yes leave it empty\" (account box on Select Character).\n\n**Delta review, 2026-11-30:** FAIL, one HIGH: the new drag cancel also fires when no teleport request will be sent, so a dead player on a teleport tile could not click any dialog. Sent back.\n\n**Tester, 2026-11-30:** the first-click walk was the tester: a window-space position passed as logical, so the click fell outside the dialog on the world. By design, not a fault. The latch stays as an improvement.\n\n**2026-11-30:** second fix ready: headless test exit 0, 40 of 40 mutants killed, client Debug exit 0. Server half (init_data.cpp) applied. Second delta in review; the first-click walk was explained as a click outside the dialog.\n\n**Committed, 2026-11-30 (pm):** 978bca24. Client half. Reviews PASS. Windows Debug exit 0, Linux client exit 0 (files equal). The server half (init_data.cpp, guard 9cecec27) goes with the next server round. Live check pending.\n\n**Committed, 2026-11-30 (pm):** 2cdf4130. Server half. Review PASS. Windows Debug server exit 0, Linux server exit 0 (file equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Account text",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the cause",
+          "status": "done",
+          "started": "2026-12-01T04:11:00Z",
+          "done": "2026-12-01T04:11:00Z"
+        },
+        {
+          "id": "S2",
+          "title": "Show only lines the server has data for",
+          "status": "done",
+          "started": "2026-12-01T04:11:00Z",
+          "done": "2026-12-01T04:11:00Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build and review",
+          "status": "done",
+          "started": "2026-12-01T05:15:15Z",
+          "done": "2026-12-01T05:15:16Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Crusade notice",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace and compare with 2.20 and 3.82",
+          "status": "done",
+          "started": "2026-12-01T04:11:00Z",
+          "done": "2026-12-01T04:11:00Z"
+        },
+        {
+          "id": "S2",
+          "title": "Staged server fix",
+          "status": "done",
+          "started": "2026-12-01T04:11:00Z",
+          "done": "2026-12-01T04:11:00Z"
+        },
+        {
+          "id": "S3",
+          "title": "Land it and check live",
+          "status": "active",
+          "started": "2026-12-01T05:15:16Z",
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Click behind a dialog",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace how a click reaches the world",
+          "status": "done",
+          "started": "2026-12-01T04:11:01Z",
+          "done": "2026-12-01T04:11:01Z"
+        },
+        {
+          "id": "S2",
+          "title": "Fix the paths found",
+          "status": "done",
+          "started": "2026-12-01T04:11:01Z",
+          "done": "2026-12-01T04:11:01Z"
+        },
+        {
+          "id": "S3",
+          "title": "Reproduce live and confirm",
+          "status": "active",
+          "started": "2026-12-01T05:15:16Z",
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Review fixes: held button, drag on a refused tile",
+          "status": "done",
+          "started": "2026-12-01T04:19:49Z",
+          "done": "2026-12-01T04:38:25Z"
+        },
+        {
+          "id": "S5",
+          "title": "Second review fix: a dead or locked player on a teleport tile can click dialogs",
+          "status": "done",
+          "started": "2026-12-01T04:39:45Z",
+          "done": "2026-12-01T05:06:01Z"
+        }
+      ]
+    }
+  ]
+}

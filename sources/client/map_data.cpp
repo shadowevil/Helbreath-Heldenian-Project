@@ -1,16 +1,27 @@
-﻿// map_data.cpp: implementation of the CMapData class.
-//
-//////////////////////////////////////////////////////////////////////
-#include "map_data.h"
+﻿#include "map_data.h"
 #include "floating_text_manager.h"
+#include "asset_library.h"
+#include "client_items.h"
+#include "aura_renderer.h"
 #include "owner_type.h"
 #include "object_id_range.h"
 #include "direction_helpers.h"
 #include "common_types.h"
 #include "benchmark.h"
 #include "entity_motion.h"
+#include "animation/animation_data.h"
+#include "claude_testing.h"
+#ifdef DEF_CLAUDE_TESTING
+#include "agent_journal.h"
+#endif
+#ifdef DEF_CLAUDE_TESTING
+#include "animation/tuning.h"
+#endif
+#include "game/action/action_def.h"
+#include "game/action/action_timing.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
+#include "world_art.h"
 
 #include <algorithm>
 #include <charconv>
@@ -19,6 +30,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 
 
@@ -29,32 +41,130 @@ using namespace hb::shared::action;
 using namespace hb::client::config;
 using namespace hb::shared::direction;
 
-namespace
-{
-	constexpr uint32_t corpse_linger_time_ms = 1000;
-	const uint32_t DEF_FULLDATA_REQUEST_INTERVAL = 2000;
-	uint32_t g_dwLastFullDataRequestTime[hb::shared::object_id::NpcMax];
-	bool ShouldRequestFullData(uint16_t object_id, int sX, int sY)
-	{
-		if (hb::shared::object_id::IsNearbyOffset(object_id)) return false;
-		if (sX != -1 || sY != -1) return true;
+constexpr uint32_t corpse_linger_time_ms = 1000;
 
-		uint32_t now = GameClock::get_time_ms();
-		if (now - g_dwLastFullDataRequestTime[object_id] < DEF_FULLDATA_REQUEST_INTERVAL) {
-			return false;
-		}
-		g_dwLastFullDataRequestTime[object_id] = now;
-		return true;
-	}
+namespace hb::client::map_slide
+{
+	/// <summary>The slide an entity was in when it left its old tile, as it stands at set_owner's time (not at the last render, a frame earlier), and when it reaches (or reached) its tile centre.</summary>
+	struct carried_slide
+	{
+		bool moving = false;
+		int8_t dir = 0;
+		float offset_x = 0.0f;
+		float offset_y = 0.0f;
+		uint32_t ends_at = 0;
+	};
 }
 
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
+/// <summary>Returns whether a cell is in the map window (m_data).</summary>
+static constexpr bool in_window_cell(int x, int y)
+{
+	return x >= 0 && x < MapDataSizeX && y >= 0 && y < MapDataSizeY;
+}
+
+/// <summary>Tiles per side of CMapData::m_tile.</summary>
+constexpr int tile_array_size = 752;
+
+/// <summary>Returns whether a map tile is in the tile array (m_tile); the window reaches past it at the map's edges.</summary>
+static constexpr bool in_tile_array(int x, int y)
+{
+	return x >= 0 && x < tile_array_size && y >= 0 && y < tile_array_size;
+}
+
+/// <summary>Returns the later of two times on the wrapping 32-bit clock.</summary>
+static constexpr uint32_t later(uint32_t a, uint32_t b)
+{
+	return static_cast<int32_t>(a - b) >= 0 ? a : b;
+}
+
+/// <summary>Returns the slide a vacated tile holds, advanced to `time`.</summary>
+/// <remarks>The stored offset is the last render's, so it is advanced here (HH-0141).</remarks>
+static hb::client::map_slide::carried_slide carry_of(const EntityMotion& motion, uint32_t time)
+{
+	if (!motion.m_is_moving)
+	{
+		return {};
+	}
+	EntityMotion slide = motion;
+	slide.update(time);
+	return { true, static_cast<int8_t>(slide.m_direction), slide.m_current_offset_x, slide.m_current_offset_y,
+		slide.m_start_time + slide.m_duration };
+}
+
+/// <summary>Returns how long an entity takes to cross a tile, in ms.</summary>
+/// <remarks>An NPC walks its tile in its move clip, as 3.82 drew the walk offset from the clip frame (4 px a
+/// frame, Game.cpp DrawObject_OnMove). Players, and every other moving action, use the shared slide time the
+/// action controller paces the local player by.</remarks>
+/// <tags>movement, tile slide, npc walk, 3.82</tags>
+static uint32_t slide_duration(short owner_type, int action, const hb::shared::entity::PlayerStatus& status)
+{
+	if (action == Type::Move && !hb::shared::owner::is_player(owner_type))
+	{
+		const auto& clips = hb::client::animation::library::get();
+		const auto& walk = clips.find(owner_type, Type::Move);
+		const int frame_ms = animation_frame_time_ms(Type::Move, walk.frame_ms,
+			0, false, status.frozen);
+		if (frame_ms > 0)
+		{
+			return static_cast<uint32_t>((walk.max_frame + 1) * frame_ms);
+		}
+	}
+	return EntityMotion::get_duration_for_action(action, status.frozen);
+}
+
+/// <summary>Starts the tile slide of a moving action, as set_owner did before HH-0140 (G3 replaces it with motion clocks).</summary>
+/// <remarks>The slide ends where the action controller ends it (HH-0141): a step (Move, Run) one duration
+/// after the old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further
+/// behind on every tile, and a slide that ended since the last render is caught up within this step; a
+/// knockback or a dash ends one duration from now, whatever the old slide had left. The drawn slide never
+/// lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster than the slide);
+/// the cap holds the lag there so the entity settles at the server's speed rather than surging on alternate steps.
+/// A move that begins while the entity is still sliding is queued instead.
+/// Cardinal directions only move one axis, so on a diagonal-to-cardinal change only the axes the new direction
+/// uses keep their offset; this may cause a small instant jump (1-3 px) but prevents a lateral slide. A
+/// reconcile glide (direction 0, EntityMotion::glide_from) keeps both axes: its offset is a correction toward
+/// this step's origin, not a sideways drift.</remarks>
+/// <tags>movement, tile slide, knockback, reconcile</tags>
+static void start_tile_slide(EntityMotion& motion, short owner_type, int action, direction dir, uint32_t time,
+	const hb::shared::entity::PlayerStatus& status, const hb::client::map_slide::carried_slide& old)
+{
+	if (!crosses_tile(action))
+	{
+		return;
+	}
+	const uint32_t duration = slide_duration(owner_type, action, status);
+	if (motion.is_moving())
+	{
+		motion.queue_move(dir, duration);
+		return;
+	}
+	const bool chains = is_step(action);
+	const uint32_t max_lag = duration * 3 / 2;
+	uint32_t ends_at = (chains ? old.ends_at : time) + duration;
+	if (static_cast<int32_t>(ends_at - time) > static_cast<int32_t>(max_lag))
+	{
+		ends_at = time + max_lag;
+	}
+	if (!old.moving || static_cast<int32_t>(ends_at - time) <= 0)
+	{
+		motion.start_move(dir, time, duration);
+		return;
+	}
+
+	int16_t std_start_x, std_start_y;
+	EntityMotion::get_direction_start_offset(dir, std_start_x, std_start_y);
+	const bool keep_both = (old.dir == dir) || (old.dir == 0);
+	const bool uses_x = (std_start_x != 0);
+	const bool uses_y = (std_start_y != 0);
+	const float new_offset_x = (keep_both || uses_x) ? (old.offset_x + static_cast<float>(std_start_x))
+		: static_cast<float>(std_start_x);
+	const float new_offset_y = (keep_both || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
+		: static_cast<float>(std_start_y);
+	motion.start_move_with_offset(dir, time, ends_at, new_offset_x, new_offset_y);
+}
 
 CMapData::CMapData(class CGame* game)
 {
-	int i;
 	m_game = game;
 	m_map_size_x = 0;
 	m_map_size_y = 0;
@@ -68,774 +178,7 @@ CMapData::CMapData(class CGame* game)
 	std::fill(std::begin(m_object_id_cache_loc_y), std::end(m_object_id_cache_loc_y), 0);
 	m_dynamic_object_frame_time = m_frame_time = GameClock::get_time_ms();
 
-	for (i = 0; i < TotalCharacters; i++)
-	{
-		m_stFrame[i][Type::Move].m_sMaxFrame = 7;
-	}
-	for (i = 1; i <= 6; i++)
-	{
-		// Original Helbreath 3.82 timing values
-		m_stFrame[i][Type::stop].m_sMaxFrame = 14;
-		m_stFrame[i][Type::stop].m_sFrameTime = 60;
-		m_stFrame[i][Type::Move].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Move].m_sFrameTime = 70;
-		m_stFrame[i][Type::DamageMove].m_sMaxFrame = 3;
-		m_stFrame[i][Type::DamageMove].m_sFrameTime = 50;
-		m_stFrame[i][Type::Run].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Run].m_sFrameTime = 39;
-		m_stFrame[i][Type::Attack].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Attack].m_sFrameTime = 78;
-		m_stFrame[i][Type::AttackMove].m_sMaxFrame = 12;
-		m_stFrame[i][Type::AttackMove].m_sFrameTime = 78;
-		m_stFrame[i][Type::Magic].m_sMaxFrame = 15;
-		m_stFrame[i][Type::Magic].m_sFrameTime = 88;
-		m_stFrame[i][Type::GetItem].m_sMaxFrame = 3;
-		m_stFrame[i][Type::GetItem].m_sFrameTime = 150;
-		m_stFrame[i][Type::Damage].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Damage].m_sFrameTime = 70;
-		m_stFrame[i][Type::Dying].m_sMaxFrame = 12;
-		m_stFrame[i][Type::Dying].m_sFrameTime = 80;
-	}
-
-	m_stFrame[hb::shared::owner::Slime][Type::stop].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Slime][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Slime][Type::Move].m_sFrameTime = 63;
-	m_stFrame[hb::shared::owner::Slime][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Slime][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Slime][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Slime][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Slime][Type::Dying].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Slime][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Skeleton][Type::stop].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Skeleton][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::stop].m_sFrameTime = 210;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cyclops][Type::stop].m_sFrameTime = 210;
-	m_stFrame[hb::shared::owner::Cyclops][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::OrcMage][Type::stop].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::OrcMage][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::stop].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Damage].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::stop].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Scorpion][Type::stop].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Scorpion][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Move].m_sFrameTime = 40;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Zombie][Type::stop].m_sFrameTime = 210;
-	m_stFrame[hb::shared::owner::Zombie][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Zombie][Type::Move].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Zombie][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Zombie][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Zombie][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Zombie][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Zombie][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Zombie][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gandalf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gandalf][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Damage].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Howard][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Howard][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Howard][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Howard][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Howard][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Howard][Type::Damage].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Howard][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Howard][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Howard][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Guard][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Guard][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Guard][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Guard][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Guard][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Guard][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Guard][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Guard][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Guard][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Amphis][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Amphis][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Amphis][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Amphis][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Amphis][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Amphis][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Amphis][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Amphis][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Amphis][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tom][Type::stop].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Tom][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::William][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::William][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Kennedy][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Kennedy][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Hellhound][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Hellhound][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Move].m_sFrameTime = 50;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Troll][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Troll][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Troll][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Troll][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Troll][Type::Attack].m_sMaxFrame = 5;
-	m_stFrame[hb::shared::owner::Troll][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Troll][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Troll][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Troll][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Ogre][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Ogre][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Ogre][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Ogre][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Ogre][Type::Attack].m_sMaxFrame = 5;
-	m_stFrame[hb::shared::owner::Ogre][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Ogre][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ogre][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Ogre][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Liche][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Liche][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Liche][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Liche][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Liche][Type::Attack].m_sMaxFrame = 5;
-	m_stFrame[hb::shared::owner::Liche][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Liche][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Liche][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Liche][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Demon][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Demon][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Demon][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Demon][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Demon][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Demon][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Demon][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Demon][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Demon][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Unicorn][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Unicorn][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Dying].m_sMaxFrame = 11;
-	m_stFrame[hb::shared::owner::WereWolf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::WereWolf][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Dying].m_sMaxFrame = 11;
-	m_stFrame[hb::shared::owner::Dummy][Type::stop].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Dummy][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Dummy][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Dummy][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Dummy][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Dummy][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Dummy][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dummy][Type::Dying].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Dummy][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::stop].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::stop].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Move].m_sFrameTime = 20;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Damage].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Dying].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::Detector][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Detector][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Detector][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Detector][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Detector][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Detector][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Detector][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Detector][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Detector][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Detector][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::ManaStone][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ManaStone][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Dying].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Stalker][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Stalker][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Stalker][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Stalker][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Stalker][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Stalker][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Stalker][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Stalker][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Stalker][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::HellClaw][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::HellClaw][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Catapult][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Catapult][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Catapult][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Catapult][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Catapult][Type::Attack].m_sMaxFrame = 4;
-	m_stFrame[hb::shared::owner::Catapult][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Catapult][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Catapult][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Catapult][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Attack].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Attack].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Dying].m_sMaxFrame = 11 + 3;
-	m_stFrame[hb::shared::owner::Beholder][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Beholder][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Beholder][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Beholder][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Beholder][Type::Attack].m_sMaxFrame = 12;
-	m_stFrame[hb::shared::owner::Beholder][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Beholder][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Beholder][Type::Dying].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Beholder][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::DarkElf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::DarkElf][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Attack].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Bunny][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Bunny][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Bunny][Type::Move].m_sFrameTime = 30;
-	m_stFrame[hb::shared::owner::Bunny][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Bunny][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Bunny][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Bunny][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Bunny][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Bunny][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Cat][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Cat][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cat][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Cat][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Cat][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cat][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Cat][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cat][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Cat][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::stop].m_sFrameTime = 300;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Ettin][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Ettin][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ettin][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Ettin][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Ettin][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ettin][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Ettin][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ettin][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Ettin][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Rudolph][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Rudolph][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::DireBoar][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::DireBoar][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Frost][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Frost][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Frost][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::Frost][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Frost][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Frost][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Frost][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Frost][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Frost][Type::Dying].m_sMaxFrame = 5 + 3;
-	m_stFrame[hb::shared::owner::Crops][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::stop].m_sMaxFrame = 40;
-	m_stFrame[hb::shared::owner::Crops][Type::Move].m_sFrameTime = 160;
-	m_stFrame[hb::shared::owner::Crops][Type::Attack].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Crops][Type::Damage].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Crops][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::Dying].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::IceGolem][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::IceGolem][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Move].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Attack].m_sFrameTime = 105;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Wyvern][Type::stop].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Wyvern][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Move].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Dying].m_sMaxFrame = 15 + 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::McGaffin][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Dying].m_sMaxFrame = 3 + 3;
-	m_stFrame[hb::shared::owner::Perry][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Perry][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Perry][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Perry][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::Perry][Type::Dying].m_sMaxFrame = 3 + 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Devlin][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Devlin][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Devlin][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::Devlin][Type::Dying].m_sMaxFrame = 3 + 3;
-	m_stFrame[hb::shared::owner::Dragon][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Dragon][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dragon][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Dragon][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Dragon][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dragon][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Dragon][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dragon][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Dragon][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Centaur][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Centaur][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Centaur][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Centaur][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Centaur][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Centaur][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Centaur][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Centaur][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Centaur][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::stop].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiLizard][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GiLizard][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiTree][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GiTree][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiTree][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::GiTree][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiTree][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiTree][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiTree][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiTree][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiTree][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Minaus][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Minaus][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Minaus][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Minaus][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Minaus][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Minaus][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Minaus][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Minaus][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Minaus][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Nizie][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Nizie][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Nizie][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Nizie][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Nizie][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Nizie][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Nizie][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Nizie][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Nizie][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Tentocle][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Tentocle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Abaddon][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Abaddon][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Dying].m_sMaxFrame = 15 + 3;
-	m_stFrame[hb::shared::owner::Sorceress][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Sorceress][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::ATK][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ATK][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ATK][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::ATK][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::ATK][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ATK][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::ATK][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ATK][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ATK][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::MasterElf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::MasterElf][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::DSK][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::DSK][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DSK][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::DSK][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::DSK][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DSK][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::DSK][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DSK][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::DSK][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::HBT][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::HBT][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HBT][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::HBT][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::HBT][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HBT][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::HBT][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HBT][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::HBT][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::CT][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::CT][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CT][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::CT][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CT][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CT][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CT][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CT][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::CT][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Barbarian][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Barbarian][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::AGC][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::AGC][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AGC][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::AGC][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::AGC][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AGC][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::AGC][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AGC][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::AGC][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Gail][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gail][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gate][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gate][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gate][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Gate][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gate][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Gate][Type::Dying].m_sMaxFrame = 10;
-
-	m_stFrame[99][Type::stop].m_sFrameTime = 250;
-	m_stFrame[99][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[99][Type::Move].m_sFrameTime = 80;
-	m_stFrame[99][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[99][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[99][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[99][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[99][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[99][Type::Dying].m_sMaxFrame = 9;
-
-	m_stFrame[hb::shared::owner::AirElemental][Type::stop].m_sFrameTime = 40;
-	m_stFrame[hb::shared::owner::AirElemental][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Dying].m_sMaxFrame = 7;
-
+	hb::client::animation::library::get().load(hb::client::asset_library::get().read_text("general/config/animations.json"));   // HH-0140: the NPC frame table and PlayerAnim live in this data
 }
 
 void CMapData::init()
@@ -845,6 +188,7 @@ void CMapData::init()
 	m_frame_adjust_time = 0;
 	m_pivot_x = -1;
 	m_pivot_y = -1;
+	m_loaded = false;
 
 	for (x = 0; x < MapDataSizeX; x++)
 		for (y = 0; y < MapDataSizeY; y++)
@@ -854,42 +198,177 @@ void CMapData::init()
 		m_object_id_cache_loc_x[x] = 0;
 		m_object_id_cache_loc_y[x] = 0;
 	}
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::animation::tuning::get().forget(); // the tiles it held are gone with the map
+	if (!m_pending_owners.empty())
+	{
+		hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_cleared", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("object_id", 0).add("count", m_pending_owners.size()).add("reason", "map_init");
+		});
+	}
+#endif
+	m_pending_owners.clear(); // the ids belonged to the old map
+}
+
+void CMapData::unload()
+{
+	init();
+	for (auto& column : m_tile)
+		std::fill(std::begin(column), std::end(column), CTileSpr{});
+	m_map_size_x = 0;
+	m_map_size_y = 0;
+	m_rect_x = 0;
+	m_rect_y = 0;
+}
+
+void CMapData::set_pivot(short x, short y)
+{
+	m_pivot_x = x;
+	m_pivot_y = y;
+	m_loaded = true;
+}
+
+bool CMapData::holds_owner(uint16_t object_id) const
+{
+	for (int x = 0; x < MapDataSizeX; x++)
+		for (int y = 0; y < MapDataSizeY; y++)
+			if ((m_data[x][y].m_object_id == object_id) || (m_data[x][y].m_dead_object_id == object_id)) return true;
+	return false;
+}
+
+void CMapData::hold_pending(uint16_t object_id, pending_owner owner, [[maybe_unused]] std::string_view why)
+{
+	if ((object_id == 0) || hb::shared::object_id::IsNearbyOffset(object_id)) return;
+	const bool stored = (m_pending_owners.size() < pending_owner_capacity) || m_pending_owners.contains(object_id);
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::net_packet, stored ? "owner_pending" : "owner_pending_cleared", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("object_id", object_id).add("type", owner.type).add("reason", stored ? why : std::string_view("full"));
+	});
+#endif
+	if (stored) m_pending_owners.insert_or_assign(object_id, std::move(owner));
+}
+
+void CMapData::drop_pending(uint16_t object_id, [[maybe_unused]] std::string_view why)
+{
+	if (m_pending_owners.erase(object_id) == 0) return;
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_cleared", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("object_id", object_id).add("reason", why);
+	});
+#endif
+}
+
+bool CMapData::tile_is_free(int x, int y) const
+{
+	const int cx = x - m_pivot_x;
+	const int cy = y - m_pivot_y;
+	if ((cx < 0) || (cx >= MapDataSizeX) || (cy < 0) || (cy >= MapDataSizeY)) return false;
+	return m_data[cx][cy].m_owner_type == 0;
+}
+
+void CMapData::place_pending_on_free_tiles()
+{
+	// set_owner changes the store (erase, eviction), so the ids are collected first
+	std::vector<uint16_t> ready;
+	for (const auto& [id, held] : m_pending_owners)
+		if (held.server_named && tile_is_free(held.x, held.y)) ready.push_back(id);
+	for (const uint16_t id : ready)
+	{
+		const auto it = m_pending_owners.find(id);
+		if (it == m_pending_owners.end()) continue; // a placement before it took it
+		const pending_owner held = it->second;
+		if (!tile_is_free(held.x, held.y)) continue;
+		std::string name = held.name;
+		[[maybe_unused]] const bool placed = set_owner(id, held.x, held.y, held.type, held.dir, held.appearance, held.status, name, Type::stop, 0, 0, 0, 0, 0, held.npc_config_id);
+#ifdef DEF_CLAUDE_TESTING
+		if (placed)
+		{
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_placed", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", id).add("action", Type::stop).add("x", held.x).add("y", held.y).add("has_body", true)
+					.add("reason", "player_left_tile");
+			});
+		}
+#endif
+	}
+}
+
+void CMapData::evict_owner(int x, int y, [[maybe_unused]] uint16_t object_id)
+{
+	CTile& tile = m_data[x][y];
+	const uint16_t occupant_id = tile.m_object_id;
+#ifdef DEF_CLAUDE_TESTING
+	// Any count above 0 is a server that put two live owners on one tile, or a missed leave: investigate (HH-0248)
+	hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_evicted", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("object_id", object_id).add("occupant_id", occupant_id).add("occupant_type", tile.m_owner_type)
+			.add("x", x + m_pivot_x).add("y", y + m_pivot_y);
+	});
+#endif
+	hold_pending(occupant_id, { x + m_pivot_x, y + m_pivot_y, tile.m_animation.m_dir, tile.m_owner_type, tile.m_npc_config_id, tile.m_appearance, tile.m_status, tile.m_owner_name }, "evicted");
+	if ((occupant_id < hb::shared::object_id::NpcMax) && (m_object_id_cache_loc_x[occupant_id] > 0))
+	{
+		m_object_id_cache_loc_x[occupant_id] = 0;
+		m_object_id_cache_loc_y[occupant_id] = 0;
+	}
+	tile.m_object_id = 0;
+	tile.m_owner_type = 0;
+	tile.m_npc_config_id = -1;
+	tile.m_owner_name.clear();
+	tile.m_motion.reset();
+	m_game->get_floating_text().clear(tile.m_chat_msg);
+	tile.m_chat_msg = 0;
+	tile.m_effect_type = 0;
 }
 
 CMapData::~CMapData()
 {
 }
 
-void CMapData::open_map_data_file(char* fn)
+bool CMapData::open_map_data_file(const std::string& fn)
 {
-	char header[260];
-	char* cp, * cpMapData;
-	std::memset(header, 0, sizeof(header));
+	char header[260]{};
 	std::ifstream file(fn, std::ios::binary);
-	if (!file) return;
+	if (!file) return false;
 	file.read(header, 256);
+	const short old_size_x = m_map_size_x;
+	const short old_size_y = m_map_size_y;
 	decode_map_info(header);
-	cpMapData = new char[m_map_size_x * m_map_size_y * 10];
-	file.read(cpMapData, m_map_size_x * m_map_size_y * 10);
-	cp = cpMapData;
+	const bool size_fits = m_map_size_x >= 0 && m_map_size_x <= tile_array_size && m_map_size_y >= 0 && m_map_size_y <= tile_array_size;
+	std::vector<char> tiles(size_fits ? m_map_size_x * m_map_size_y * 10 : 0);
+	if (!size_fits || !file.read(tiles.data(), static_cast<std::streamsize>(tiles.size())))
+	{
+		m_map_size_x = old_size_x;
+		m_map_size_y = old_size_y;
+		return false;
+	}
+	// The file names the old sprite numbers: each cell's pictures are translated once, here (HH-0609)
+	const hb::client::world_art& world = hb::client::world_art::get();
+	const auto read_short = [](const char* at)
+	{
+		int16_t value = 0;
+		std::memcpy(&value, at, sizeof(value));
+		return value;
+	};
+	const char* cp = tiles.data();
 	for (int y = 0; y < m_map_size_y; y++)
 	{
 		for (int x = 0; x < m_map_size_x; x++)
 		{
-			std::memcpy(&m_tile[x][y].m_sTileSprite, cp, sizeof(short));
-			cp += 2;
-			std::memcpy(&m_tile[x][y].m_sTileSpriteFrame, cp, sizeof(short));
-			cp += 2;
-			std::memcpy(&m_tile[x][y].m_sObjectSprite, cp, sizeof(short));
-			cp += 2;
-			std::memcpy(&m_tile[x][y].m_sObjectSpriteFrame, cp, sizeof(short));
-			cp += 2;
+			const hb::client::ground_ref ground = world.ground(read_short(cp), read_short(cp + 2));
+			m_tile[x][y].m_ground_slot = ground.slot;
+			m_tile[x][y].m_ground_frame = ground.frame;
+			m_tile[x][y].m_object = world.object_id(read_short(cp + 4), read_short(cp + 6));
+			cp += 8;
 			m_tile[x][y].m_bIsMoveAllowed = ((*cp) & 0x80) == 0;
 			m_tile[x][y].m_bIsTeleport = ((*cp) & 0x40) != 0;
 			cp += 2;
 		}
 	}
-	delete[] cpMapData;
+	return true;
 }
 
 void CMapData::decode_map_info(char* header)
@@ -933,6 +412,8 @@ void CMapData::decode_map_info(char* header)
 
 void CMapData::shift_map_data(direction dir)
 {
+	if (dir < direction::north || dir > direction::northwest) return; // no shift to make: the window would be cleared
+
 	int ix, iy;
 	for (iy = 0; iy < MapDataSizeY; iy++)
 		for (ix = 0; ix < MapDataSizeX; ix++)
@@ -1002,55 +483,40 @@ void CMapData::shift_map_data(direction dir)
 bool CMapData::get_is_locatable(short sX, short sY)
 {
 	int dX, dY;
-	if ((sX < m_pivot_x) || (sX > m_pivot_x + MapDataSizeX) ||
-		(sY < m_pivot_y) || (sY > m_pivot_y + MapDataSizeY)) return false;
+	if ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX) ||
+		(sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)) return false;
 	dX = sX - m_pivot_x;
 	dY = sY - m_pivot_y;
 	//Helltrayn 28/05/09. A�adimos esto para corregir el bug MIM que cierra el cliente
 	if (dX <= 0 || dY <= 0) return false;
 	// Allow pathing through dying entities — server already considers them dead
 	if (m_data[dX][dY].m_owner_type != 0 && m_data[dX][dY].m_animation.m_action != Type::Dying) return false;
-	if (m_tile[sX][sY].m_bIsMoveAllowed == false) return false;
+	if (is_move_blocked(sX, sY)) return false;
 	if (m_data[dX][dY].m_dynamic_object_type == dynamic_object::Mineral1) return false; // 4
 	if (m_data[dX][dY].m_dynamic_object_type == dynamic_object::Mineral2) return false; // 5
 
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::Gate) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::Gate) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::Gate)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::Gate) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::Gate) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::Gate)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::Gate)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::Gate)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::Gate)) return false;
+	// These big monsters also block the tiles beside them; a neighbour past the window's edge holds none
+	for (int x = dX - 1; x <= dX + 1; x++)
+	{
+		for (int y = dY - 1; y <= dY + 1; y++)
+		{
+			if (!in_window_cell(x, y)) continue;
+			switch (m_data[x][y].m_owner_type)
+			{
+			case hb::shared::owner::Wyvern:
+			case hb::shared::owner::FireWyvern:
+			case hb::shared::owner::Abaddon:
+			case hb::shared::owner::Gate:
+				return false;
+			}
+		}
+	}
 	return true;
+}
+
+bool CMapData::is_move_blocked(int x, int y) const
+{
+	return !in_tile_array(x, y) || !m_tile[x][y].m_bIsMoveAllowed;
 }
 
 bool CMapData::is_teleport_loc(short sX, short sY)
@@ -1058,9 +524,32 @@ bool CMapData::is_teleport_loc(short sX, short sY)
 	if ((sX < m_pivot_x) || (sX > m_pivot_x + MapDataSizeX) ||
 		(sY < m_pivot_y) || (sY > m_pivot_y + MapDataSizeY)) return false;
 
+	if (!in_tile_array(sX, sY)) return false;
 	if (m_tile[sX][sY].m_bIsTeleport == false) return false;
 
 	return true;
+}
+
+namespace hb::client::map_owner_trace
+{
+	// HH-0247: set_owner sets `reason` before each early `return false`; Debug journals the drop when the call ends
+	struct owner_outcome
+	{
+		uint16_t object_id;
+		int x;
+		int y;
+		std::string_view reason;
+#ifdef DEF_CLAUDE_TESTING
+		~owner_outcome()
+		{
+			if (reason.empty()) return;
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_dropped", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("x", x).add("y", y).add("reason", reason);
+			});
+		}
+#endif
+	};
 }
 
 bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction dir, const hb::shared::entity::PlayerAppearance& appearance, const hb::shared::entity::PlayerStatus& status, std::string& name, short action, short v1, short v2, short v3, int pre_loc, int frame, short npcConfigId)
@@ -1072,49 +561,90 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	int   effect_type, effect_frame, effect_total_frame;
 	bool  use_abs_pos = false;
 	uint16_t original_object_id = object_id;
+#ifdef DEF_CLAUDE_TESTING
+	// HH-0247: an entity whose recorded tile lies outside the map window is dropped; the record names the tile and the window origin
+	const auto note_window_drop = [&](int tile_x, int tile_y)
+	{
+		hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_out_of_window", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("object_id", object_id).add("x", tile_x).add("y", tile_y).add("pivot_x", m_pivot_x).add("pivot_y", m_pivot_y);
+		});
+	};
+#endif
+	hb::client::map_owner_trace::owner_outcome outcome{ original_object_id, sX, sY };
+	const uint16_t local_player_id = static_cast<uint16_t>(m_game->m_player->m_player_object_id);
+	// The tile the server puts another entity on, checked before its old tile is cleared (HH-0248). The server is
+	// authoritative, so a live occupant is evicted; a dying one is left for the corpse move below. The local player is
+	// never evicted: the entity keeps its old tile, and the next update that names a tile places it. The local
+	// player's own placement is not checked here, nor a corpse (pre_loc 1), which takes the dead layer and shares its
+	// tile with a live owner.
+	const auto clear_destination = [&](int x, int y)
+	{
+		if (!in_window_cell(x, y))
+		{
+			outcome.reason = "dest_out_of_window"; // a step off the window's edge: the entity keeps its old tile
+			return false;
+		}
+		const CTile& dest = m_data[x][y];
+		if ((pre_loc != 0) || (object_id == local_player_id) || (dest.m_owner_type == 0) || (dest.m_object_id == object_id)
+			|| (dest.m_animation.m_action == Type::Dying))
+			return true;
+		if (dest.m_object_id == local_player_id)
+		{
+			outcome.reason = "dest_occupied_by_player";
+			return false;
+		}
+		evict_owner(x, y, object_id);
+		return true;
+	};
 	hb::shared::entity::PlayerStatus localStatus = status;
 	hb::shared::entity::PlayerAppearance localAppearance = appearance;
 	short localNpcConfigId = npcConfigId;
-	// Track old motion offset for seamless tile transitions during continuous movement
-	float old_motion_offset_x = 0.0f;
-	float old_motion_offset_y = 0.0f;
-	int8_t old_motion_dir = 0;
-	bool had_old_motion = false;
+	hb::client::map_slide::carried_slide old_slide;
 
-	if ((m_pivot_x == -1) || (m_pivot_y == -1)) return false;
+	if (!m_loaded)
+	{
+		outcome.reason = "no_pivot";
+		return false;
+	}
 	tmp_name.clear();
 	tmp_name = name;
 	time = m_frame_time;
 	effect_type = effect_frame = effect_total_frame = 0;
-	if ((hb::shared::object_id::IsNearbyOffset(object_id)) &&
-		((action == Type::Move) || (action == Type::Run) ||
-			(action == Type::DamageMove) || (action == Type::Damage) ||
-			(action == Type::Dying))) {
-		if ((sX >= m_pivot_x) && (sX < m_pivot_x + MapDataSizeX) &&
-			(sY >= m_pivot_y) && (sY < m_pivot_y + MapDataSizeY)) {
-			use_abs_pos = true;
-		}
+	// Offset-id updates that name the entity's tile (EntityUpdates pos) place it there rather than step it by dir; the
+	// places_by_tile column, which is not the wire pos part (it has Damage and not GetItem)
+	// (-1, -1) names no tile (a leave, or an update without a pos part); near a map's corner the window holds that cell
+	const bool names_window_tile = ((sX != -1) || (sY != -1)) && in_window_cell(sX - m_pivot_x, sY - m_pivot_y);
+	if (hb::shared::object_id::IsNearbyOffset(object_id) && is_placed_by_tile(action)) {
+		use_abs_pos = names_window_tile;
 	}
-	if ((!hb::shared::object_id::IsNearbyOffset(object_id))
-		&& ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX)
-			|| (sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)))
+	if (!hb::shared::object_id::IsNearbyOffset(object_id) && !names_window_tile)
 	{
+		drop_pending(object_id, "leave");
 		if (m_object_id_cache_loc_x[object_id] > 0)
 		{
 			iX = m_object_id_cache_loc_x[object_id] - m_pivot_x;
 			iY = m_object_id_cache_loc_y[object_id] - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_out_of_window";
 				return false;
 			}
 
 			if (m_data[iX][iY].m_object_id == object_id)
 			{
+				// Left the view: the tile keeps no id either, or a later bodiless update or state for it would find
+				// this tile and bring the entity back without its name (HH-0240)
+				m_data[iX][iY].m_object_id = 0;
 				m_data[iX][iY].m_owner_type = 0;
 				m_data[iX][iY].m_npc_config_id = -1;
 				m_data[iX][iY].m_owner_name.clear();
+				m_data[iX][iY].m_motion.reset(); // left the view: the tile keeps no slide
 				name.clear();
 
 				m_game->get_floating_text().clear(m_data[iX][iY].m_chat_msg);
@@ -1122,6 +652,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_effect_type = 0;
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_removed";
 				return false;
 			}
 		}
@@ -1131,8 +662,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = abs(m_object_id_cache_loc_y[object_id]) - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_out_of_window";
 				return false;
 			}
 			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
@@ -1144,6 +679,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_dead_chat_msg = 0;
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_dead_fade";
 				return false;
 			}
 		}
@@ -1153,15 +689,18 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			{
 				if (m_data[iX][iY].m_object_id == object_id)
 				{
+					m_data[iX][iY].m_object_id = 0; // left the view: no id kept (HH-0240)
 					m_data[iX][iY].m_owner_type = 0;
 					m_data[iX][iY].m_npc_config_id = -1;
 					m_data[iX][iY].m_owner_name.clear();
+					m_data[iX][iY].m_motion.reset(); // left the view: the tile keeps no slide
 					name.clear();
 					m_game->get_floating_text().clear(m_data[iX][iY].m_chat_msg);
 					m_data[iX][iY].m_chat_msg = 0;
 					m_object_id_cache_loc_x[object_id] = 0;
 					m_object_id_cache_loc_y[object_id] = 0;
 					m_data[iX][iY].m_effect_type = 0;
+					outcome.reason = "left_view_removed";
 					return false;
 				}
 
@@ -1174,10 +713,14 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					m_data[iX][iY].m_dead_chat_msg = 0;
 					m_object_id_cache_loc_x[object_id] = 0;
 					m_object_id_cache_loc_y[object_id] = 0;
+					outcome.reason = "left_view_dead_fade";
 					return false;
 				}
 			}
 		name.clear();
+		m_object_id_cache_loc_x[object_id] = 0; // nothing found: the id's cache must not outlive the leave (HH-0250)
+		m_object_id_cache_loc_y[object_id] = 0;
+		outcome.reason = "left_view_not_found";
 		return false;
 	}
 	chat_index = 0;
@@ -1190,30 +733,37 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		tmp_name = name;
 		dX = sX - m_pivot_x;
 		dY = sY - m_pivot_y;
+		if (!clear_destination(dX, dY))
+		{
+			// A body entry must place (the server has set the bit): it waits for the local player to leave the tile
+			hold_pending(object_id, { sX, sY, dir, static_cast<short>(type), npcConfigId, appearance, status, name, true }, "player_tile");
+			return false;
+		}
 		if (m_object_id_cache_loc_x[object_id] > 0)
 		{
 			iX = m_object_id_cache_loc_x[object_id] - m_pivot_x;
 			iY = m_object_id_cache_loc_y[object_id] - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
+				// A body entry is an appear and must place: a stale cache is dropped, not obeyed (HH-0250).
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
-				return false;
 			}
-			if (m_data[iX][iY].m_object_id == object_id)
+			else if (m_data[iX][iY].m_object_id == object_id)
 			{
 				chat_index = m_data[iX][iY].m_chat_msg;
 				effect_type = m_data[iX][iY].m_effect_type;
 				effect_frame = m_data[iX][iY].m_effect_frame;
 				effect_total_frame = m_data[iX][iY].m_effect_total_frame;
 
-				// Capture old motion offset and direction for seamless continuous movement
-				if (m_data[iX][iY].m_motion.m_is_moving) {
-					old_motion_offset_x = m_data[iX][iY].m_motion.m_current_offset_x;
-					old_motion_offset_y = m_data[iX][iY].m_motion.m_current_offset_y;
-					old_motion_dir = m_data[iX][iY].m_motion.m_direction;
-					had_old_motion = true;
-				}
+				old_slide = carry_of(m_data[iX][iY].m_motion, time);
+				// The slide is carried in old_slide: a vacated tile keeps none, so its next occupant
+				// does not inherit it through queue_move (HH-0141). Landing back on the same tile keeps it.
+				if (iX != dX || iY != dY)
+					m_data[iX][iY].m_motion.reset();
 
 				m_data[iX][iY].m_object_id = 0; //-1; v1.41
 				m_data[iX][iY].m_chat_msg = 0; // v1.4
@@ -1231,11 +781,13 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = abs(m_object_id_cache_loc_y[object_id]) - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
-				return false;
 			}
-			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
+			else if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
 			{
 				chat_index = m_data[iX][iY].m_dead_chat_msg;
 				effect_type = m_data[iX][iY].m_effect_type;
@@ -1272,6 +824,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_npc_config_id = -1;
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_effect_type = 0;
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_owner_name.clear();
+						old_slide = carry_of(m_data[iX - m_pivot_x][iY - m_pivot_y].m_motion, time);
+						if (iX - m_pivot_x != dX || iY - m_pivot_y != dY)
+							m_data[iX - m_pivot_x][iY - m_pivot_y].m_motion.reset(); // vacated: no slide to inherit
 						m_object_id_cache_loc_x[object_id] = sX;
 						m_object_id_cache_loc_y[object_id] = sY;
 						found_old = true;
@@ -1306,15 +861,23 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		if (action != Type::NullAction)// ObjectID
 			object_id = hb::shared::object_id::ToRealID(object_id);
 		// v1.5 Crash
-		if (hb::shared::object_id::IsNearbyOffset(object_id)) return false;
+		if (hb::shared::object_id::IsNearbyOffset(object_id))
+		{
+			outcome.reason = "nearby_id_unresolved";
+			return false;
+		}
 		if (m_object_id_cache_loc_x[object_id] > 0)
 		{
 			iX = m_object_id_cache_loc_x[object_id] - m_pivot_x;
 			iY = m_object_id_cache_loc_y[object_id] - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "old_cache_out_of_window";
 				return false;
 			}
 			if (m_data[iX][iY].m_object_id == object_id)
@@ -1325,22 +888,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					dX = sX - m_pivot_x;
 					dY = sY - m_pivot_y;
 				}
-				else {
-					switch (action) {
-					case Type::Run:
-					case Type::Move:
-					case Type::DamageMove:
-					case Type::AttackMove:
-						hb::shared::direction::ApplyOffset(dir, dX, dY);
-						break;
-					default:
-						break;
-					}
+				else if (crosses_tile(action)) {
+					hb::shared::direction::ApplyOffset(dir, dX, dY);
 				}
-				if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
-					&& (m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+				if (!clear_destination(dX, dY))
 				{
-					m_game->request_full_object_data(object_id);
 					name.clear();
 					return false;
 				}
@@ -1365,6 +917,10 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_npc_config_id = -1;
 				m_data[iX][iY].m_effect_type = 0;
 				m_data[iX][iY].m_owner_name.clear();
+				// Nearby-offset steps carry the slide too, or each restarts from the full tile (HH-0141)
+				old_slide = carry_of(m_data[iX][iY].m_motion, time);
+				if (iX != dX || iY != dY)
+					m_data[iX][iY].m_motion.reset(); // vacated: no slide to inherit
 				m_object_id_cache_loc_x[object_id] = dX + m_pivot_x;
 				m_object_id_cache_loc_y[object_id] = dY + m_pivot_y;
 				found_old = true;
@@ -1376,8 +932,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = abs(m_object_id_cache_loc_y[object_id]) - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "old_cache_out_of_window";
 				return false;
 			}
 			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
@@ -1388,22 +948,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					dX = sX - m_pivot_x;
 					dY = sY - m_pivot_y;
 				}
-				else {
-					switch (action) {
-					case Type::Move:
-					case Type::Run:
-					case Type::DamageMove:
-					case Type::AttackMove:
-						hb::shared::direction::ApplyOffset(dir, dX, dY);
-						break;
-					default:
-						break;
-					}
+				else if (crosses_tile(action)) {
+					hb::shared::direction::ApplyOffset(dir, dX, dY);
 				}
-				if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id)) &&
-					(m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+				if (!clear_destination(dX, dY))
 				{
-					m_game->request_full_object_data(object_id);
 					name.clear();
 					return false;
 				}
@@ -1440,22 +989,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 							dX = sX - m_pivot_x;
 							dY = sY - m_pivot_y;
 						}
-						else {
-							switch (action) {
-							case Type::Run:
-							case Type::Move:
-							case Type::DamageMove:
-							case Type::AttackMove:
-								hb::shared::direction::ApplyOffset(dir, dX, dY);
-								break;
-							default:
-								break;
-							}
+						else if (crosses_tile(action)) {
+							hb::shared::direction::ApplyOffset(dir, dX, dY);
 						}
-						if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
-							&& (m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+						if (!clear_destination(dX, dY))
 						{
-							m_game->request_full_object_data(object_id);
 							name.clear();
 							return false;
 						}
@@ -1479,6 +1017,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						m_data[iX][iY].m_npc_config_id = -1;
 						m_data[iX][iY].m_effect_type = 0;
 						m_data[iX][iY].m_owner_name.clear();
+						old_slide = carry_of(m_data[iX][iY].m_motion, time);
+						if (iX != dX || iY != dY)
+							m_data[iX][iY].m_motion.reset(); // vacated: no slide to inherit
 						m_object_id_cache_loc_x[object_id] = dX + m_pivot_x;
 						m_object_id_cache_loc_y[object_id] = dY + m_pivot_y;
 						found_old = true;
@@ -1492,22 +1033,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 							dX = sX - m_pivot_x;
 							dY = sY - m_pivot_y;
 						}
-						else {
-							switch (action) {
-							case Type::Move:
-							case Type::Run:
-							case Type::DamageMove:
-							case Type::AttackMove:
-								hb::shared::direction::ApplyOffset(dir, dX, dY);
-								break;
-							default:
-								break;
-							}
+						else if (crosses_tile(action)) {
+							hb::shared::direction::ApplyOffset(dir, dX, dY);
 						}
-						if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id)) &&
-							(m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+						if (!clear_destination(dX, dY))
 						{
-							m_game->request_full_object_data(object_id);
 							name.clear();
 							return false;
 						}
@@ -1535,19 +1065,84 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					}
 				}
 		}
+		const bool carries_body = !hb::shared::object_id::IsNearbyOffset(original_object_id);
+		const auto pending = found_old ? m_pending_owners.end() : m_pending_owners.find(object_id);
+		if (pending != m_pending_owners.end())
+		{
+			// A pending entity (HH-0252): an update that names its tile (a body entry always does) places it there,
+			// from its own body or the stored one, through the placement below. One that names none places it on the
+			// tile the server last named, when that is free now (HH-0255); otherwise the entry stays pending and only
+			// the update is dropped.
+			[[maybe_unused]] std::string_view place_reason = (use_abs_pos || carries_body) ? "tile_update" : "no_tile_update";
+			if (!use_abs_pos && !carries_body)
+			{
+				// A step names where it started: the entity lands one tile on, as on the cache paths
+				int target_x = pending->second.x;
+				int target_y = pending->second.y;
+				if (crosses_tile(action))
+				{
+					hb::shared::direction::ApplyOffset(dir, target_x, target_y);
+				}
+				if (!tile_is_free(target_x, target_y))
+				{
+					name.clear();
+					outcome.reason = "pending_no_tile";
+					return false;
+				}
+				sX = target_x;
+				sY = target_y;
+			}
+			// A reference, not the iterator: an eviction below can store the occupant and rehash the map
+			const pending_owner& held = pending->second;
+			dX = sX - m_pivot_x;
+			dY = sY - m_pivot_y;
+			if (!clear_destination(dX, dY))
+			{
+				name.clear();
+				return false; // still the local player's tile: it stays pending
+			}
+			if (!carries_body)
+			{
+				type = held.type;
+				localNpcConfigId = held.npc_config_id;
+				localAppearance = held.appearance;
+				localStatus = held.status;
+				tmp_name = held.name;
+			}
+			name = tmp_name;
+#ifdef DEF_CLAUDE_TESTING
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_placed", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("action", action).add("x", sX).add("y", sY).add("has_body", carries_body)
+					.add("reason", place_reason);
+			});
+#endif
+			m_pending_owners.erase(object_id);
+			m_object_id_cache_loc_x[object_id] = (pre_loc == 0) ? sX : -sX;
+			m_object_id_cache_loc_y[object_id] = (pre_loc == 0) ? sY : -sY;
+			found_old = true;
+		}
 		if (!found_old)
 		{
-			if (ShouldRequestFullData(object_id, sX, sY)) {
-				m_game->request_full_object_data(object_id);
-			}
+#ifdef DEF_CLAUDE_TESTING
+			// An update for an id this client does not hold. The server sends the body before any update, so each one
+			// is a broken invariant (HH-0248): it is dropped, and nothing is asked for. Any count above 0 is investigated.
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_update_unheld", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("action", action).add("x", sX).add("y", sY)
+					.add("has_body", carries_body);
+			});
+#endif
 			name.clear();
+			outcome.reason = "old_not_found";
 			return false;
 		}
 	}
 
 	if (pre_loc == 0 && m_data[dX][dY].m_owner_type != 0)
 	{
-		if (action == Type::Dying)
+		// An offset-id Dying may name a tile outside the window: the entity stays on the tile it was found on
+		if (action == Type::Dying && in_window_cell(sX - m_pivot_x, sY - m_pivot_y))
 		{
 			dX = sX - m_pivot_x;
 			dY = sY - m_pivot_y;
@@ -1582,26 +1177,46 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		}
 	}
 
-	if (m_data[dX][dY].m_owner_type != 0)
+	// A corpse (pre_loc 1) takes the dead layer and shares its tile with a live owner. A live entity whose tile is still
+	// held (the corpse move above did not free it) evicts the occupant, as clear_destination does; only the local
+	// player's own placement, or a tile the local player holds, is refused.
+	if ((pre_loc == 0) && (m_data[dX][dY].m_owner_type != 0))
 	{
-		if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
-			&& (m_data[dX][dY].m_object_id == static_cast<uint16_t>(m_game->m_player->m_player_object_id)))
+		if ((object_id != local_player_id) && (m_data[dX][dY].m_object_id != local_player_id))
 		{
-			m_game->request_full_object_data(object_id);
-			return false;
+			evict_owner(dX, dY, object_id);
 		}
 		else
 		{
+#ifdef DEF_CLAUDE_TESTING
+			// HH-0247: found_old true means the old tile was already cleared on this path
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_refused", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("x", dX + m_pivot_x).add("y", dY + m_pivot_y)
+					.add("occupant_id", m_data[dX][dY].m_object_id).add("occupant_type", m_data[dX][dY].m_owner_type)
+					.add("old_tile_cleared", found_old).add("pre_loc", pre_loc);
+			});
+#endif
+			if (object_id == local_player_id)
+			{
+				outcome.reason = "dest_occupied";
+				return false;
+			}
+			// Its old tile is already cleared: it waits for the local player to leave this one
+			hold_pending(object_id, { dX + m_pivot_x, dY + m_pivot_y, dir, static_cast<short>(type), localNpcConfigId, localAppearance, localStatus, tmp_name, true }, "player_tile");
+			outcome.reason = "dest_occupied_by_player";
 			return false;
 		}
 	}
+
+	// Held again by any other path (a body entry, a stale tile found): a pending copy is stale
+	if (!m_pending_owners.empty()) drop_pending(object_id, "held");
 
 	if (pre_loc == 0)
 	{
 		m_data[dX][dY].m_object_id = object_id;
 		m_data[dX][dY].m_owner_type = type;
 		m_data[dX][dY].m_npc_config_id = localNpcConfigId;
-		m_data[dX][dY].m_animation.m_dir = dir;
 		m_data[dX][dY].m_appearance = localAppearance;
 		m_data[dX][dY].m_status = localStatus;
 		m_data[dX][dY].m_v1 = v1;
@@ -1612,98 +1227,21 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		m_data[dX][dY].m_effect_total_frame = effect_total_frame;
 		m_data[dX][dY].m_owner_name.clear();
 		m_data[dX][dY].m_owner_name = tmp_name;
-		if ((action != Type::NullAction) && (action != MsgType::Confirm) && (action != MsgType::Reject))
+		// Placement is done; the animator decides what plays (HH-0140). A server action restarts the animation;
+		// NullAction, Confirm and Reject start stop only on a tile that never had a clip.
+		const bool server_action = (action != Type::NullAction) && (action != MsgType::Confirm) && (action != MsgType::Reject);
+		m_data[dX][dY].m_animation.play(static_cast<short>(type), action, dir, static_cast<int8_t>(frame),
+			server_action ? hb::client::animation::interrupt::always : hb::client::animation::interrupt::if_idle);
+		if (server_action)
 		{
-			// Look up animation definition: players use PlayerAnim, NPCs use m_stFrame
-			int16_t maxFrame, frameTime;
-			bool loop;
-			if (hb::shared::owner::is_player(type)) {
-				const AnimDef& def = PlayerAnim::from_action(static_cast<int8_t>(action));
-				maxFrame = def.m_max_frame;
-				frameTime = def.m_frame_time;
-				loop = def.m_loop;
-			} else {
-				maxFrame = m_stFrame[type][action].m_sMaxFrame;
-				frameTime = m_stFrame[type][action].m_sFrameTime;
-				loop = false; // All actions are one-shot; overflow triggers STOP transition + command unlock
-			}
-			m_data[dX][dY].m_animation.set_action(static_cast<int8_t>(action), dir,
-				maxFrame, frameTime, loop, static_cast<int8_t>(frame));
-
-			// initialize smooth movement interpolation for movement actions
-			if (action == Type::Move || action == Type::Run ||
-				action == Type::DamageMove || action == Type::AttackMove)
+			// The local player's step chains where the action controller will start it (later of now and the last
+			// step's motion end, read only), so a hitch cannot set the slide and the cadence apart (HH-0141)
+			const uint32_t motion_end = m_game->m_player->m_Controller.action().motion_end();
+			if (object_id == static_cast<uint16_t>(m_game->m_player->m_player_object_id) && old_slide.moving && motion_end != 0)
 			{
-				bool hasHaste = localStatus.haste;
-				bool frozen = localStatus.frozen;
-				uint32_t duration = EntityMotion::get_duration_for_action(action, hasHaste, frozen);
-
-				if (m_data[dX][dY].m_motion.is_moving())
-				{
-					// Entity still interpolating previous tile — queue this move
-					m_data[dX][dY].m_motion.queue_move(dir, duration);
-				}
-				else if (had_old_motion)
-				{
-					// Seamless tile transition with direction-aware offset handling
-					//
-					// Key insight: Cardinal directions (N/S/E/W) only move ONE axis.
-					// When changing from diagonal to cardinal, the "unused" axis has
-					// a residual offset that would cause unwanted lateral movement.
-					//
-					// Solution: Only preserve offset in axes the NEW direction uses.
-					// This may cause a small instant jump (1-3 pixels) but prevents
-					// the "sliding" effect during cardinal movement.
-					//
-					int16_t stdStartX, stdStartY;
-					EntityMotion::get_direction_start_offset(dir, stdStartX, stdStartY);
-
-					float newOffsetX, newOffsetY;
-
-					// Determine which axes the new direction uses
-					bool usesX = (stdStartX != 0);  // E/W/NE/SE/SW/NW use X
-					bool usesY = (stdStartY != 0);  // N/S/NE/SE/SW/NW use Y
-
-					if (old_motion_dir == dir)
-					{
-						// Same direction: full blending for smooth continuous movement
-						newOffsetX = old_motion_offset_x + static_cast<float>(stdStartX);
-						newOffsetY = old_motion_offset_y + static_cast<float>(stdStartY);
-					}
-					else
-					{
-						// Direction changed: only blend axes the new direction uses
-						newOffsetX = usesX ? (old_motion_offset_x + static_cast<float>(stdStartX))
-						                   : static_cast<float>(stdStartX);
-						newOffsetY = usesY ? (old_motion_offset_y + static_cast<float>(stdStartY))
-						                   : static_cast<float>(stdStartY);
-					}
-
-					m_data[dX][dY].m_motion.start_move_with_offset(dir, time, duration, newOffsetX, newOffsetY);
-				}
-				else
-				{
-					// No previous motion - use standard start offset
-					m_data[dX][dY].m_motion.start_move(dir, time, duration);
-				}
+				old_slide.ends_at = later(time, motion_end);
 			}
-		}
-		else
-		{
-			// NULLACTION/CONFIRM/REJECT: initialize with STOP animation if not already set
-			if (m_data[dX][dY].m_animation.m_max_frame == 0)
-			{
-				int16_t maxFrame, frameTime;
-				if (hb::shared::owner::is_player(type)) {
-					maxFrame = PlayerAnim::stop.m_max_frame;
-					frameTime = PlayerAnim::stop.m_frame_time;
-				} else {
-					maxFrame = m_stFrame[type][Type::stop].m_sMaxFrame;
-					frameTime = m_stFrame[type][Type::stop].m_sFrameTime;
-				}
-				m_data[dX][dY].m_animation.set_action(Type::stop, dir,
-					maxFrame, frameTime, false);
-			}
+			start_tile_slide(m_data[dX][dY].m_motion, static_cast<short>(type), action, dir, time, localStatus, old_slide);
 		}
 		m_data[dX][dY].m_chat_msg = chat_index;
 		if (localAppearance.effect_type != 0)
@@ -1754,6 +1292,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			m_data[dX][dY].m_effect_type = 0;
 		}
 	}
+	// The local player's placement is how it leaves a tile: a pending entity waiting on that tile can be placed now
+	if ((object_id == local_player_id) && (pre_loc == 0) && !m_pending_owners.empty()) place_pending_on_free_tiles();
 	return true;
 }
 
@@ -1766,13 +1306,11 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 {
 	int dX, dY, val;
 	uint32_t time, real_time, frame_time;
-	int  delay;
-	int  ret, sound_index;
-	int  dir, total_frame, frame_move_dots;
+	int  ret;
+	int  dir;
 	static uint32_t S_dwUpdateTime = GameClock::get_time_ms();
-	int   weapon_type, center_x, center_y, dist;
+	int   center_x, center_y, dist;
 	bool  auto_update = false, dynObjsNeedUpdate = false;
-	short dx, dy;
 	long  lPan;
 
 	ret = 0;
@@ -1790,10 +1328,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	dynObjsNeedUpdate = (time - m_dynamic_object_frame_time) > 100;
 	auto_update = (time - S_dwUpdateTime) > 40;
 
-	// PERFORMANCE OPTIMIZATION: Only process tiles near player's view
-	// Screen is ~LOGICAL_WIDTHxLOGICAL_HEIGHT pixels = ~20x15 tiles, add buffer for effects
-	// OLD: Processed all 60x55 = 3300 tiles every frame
-	// NEW: Process only ~35x30 = 1050 tiles (68% reduction)
 	int halfViewX = VIEW_TILE_WIDTH() / 2;
 	int halfViewY = VIEW_TILE_HEIGHT() / 2;
 	int bufferX = 5;
@@ -1813,7 +1347,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 			dist = (abs(center_x - dX) + abs(center_y - dY)) / 2;
 			lPan = halfViewX > 0 ? ((dX - center_x) * 100) / halfViewX : 0;
 
-			// Dynamic Object
 			if (dynObjsNeedUpdate)//00496B99  JBE 00496F43
 			{
 				m_data[dX][dY].m_effect_frame++;
@@ -1955,14 +1488,12 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 				}
 			}
 
-			// Dead think 00496F43
 			if (m_data[dX][dY].m_dead_owner_type != 0)
 			{
-				// Player corpses persist until revive/restart — only NPC corpses auto-fade
+				// Player corpses persist until revive/restart; only NPC corpses auto-fade
 				bool is_player_corpse = hb::shared::owner::is_player(m_data[dX][dY].m_dead_owner_type);
 				if (!is_player_corpse && (m_data[dX][dY].m_dead_owner_frame == -1) && ((time - m_data[dX][dY].m_dead_owner_time) > corpse_linger_time_ms))
 				{
-					// Auto-start fade after linger delay (NPCs only)
 					m_data[dX][dY].m_dead_owner_frame = 0;
 					m_data[dX][dY].m_dead_owner_time = time;
 					if (ret == 0)
@@ -1989,50 +1520,27 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 				}
 			}
 
-			// Alive thing 00496FD8
 			if (m_data[dX][dY].m_owner_type != 0)
 			{
-				// get base frame time from source (not the already-modified frame_time)
-				int16_t baseFrameTime;
-				short ownerType = m_data[dX][dY].m_owner_type;
-				int8_t ownerAction = m_data[dX][dY].m_animation.m_action;
-				if (hb::shared::owner::is_player(ownerType)) {
-					baseFrameTime = PlayerAnim::from_action(ownerAction).m_frame_time;
-				} else {
-					baseFrameTime = m_stFrame[ownerType][ownerAction].m_sFrameTime;
-				}
-
-				// Compute effective frame time with status modifiers
-				switch (ownerAction) {
-				case Type::Attack: // 3
-				case Type::AttackMove:	// 8
-					delay = m_data[dX][dY].m_status.attack_delay * 12;
-					break;
-				case Type::Magic: // 4
-					if (m_game->m_player->m_skill_mastery[4] == 100) delay = -17;
-					else delay = 0;
-					break;
-				default:
-					delay = 0;
-					break;
-				}
-				// v1.42 Frozen
-				if (m_data[dX][dY].m_status.frozen)
-					delay += baseFrameTime >> 2;
-
-				if (m_data[dX][dY].m_status.haste) { // haste
-					int16_t runFrameTime = hb::shared::owner::is_player(ownerType)
-						? PlayerAnim::Run.m_frame_time
-						: m_stFrame[ownerType][Type::Run].m_sFrameTime;
-					delay -= static_cast<int>(runFrameTime / 2.3);
-				}
-
-				// Apply computed delay to animation state
-				frame_time = baseFrameTime + delay;
-				m_data[dX][dY].m_animation.m_frame_time = static_cast<int16_t>(frame_time);
-
-				if (m_data[dX][dY].m_animation.update(time))
+				// The animator advances by elapsed ms at the clip's frame time through the shared status rule (HH-0140).
+				const hb::client::animation::play_modifiers modifiers{ m_data[dX][dY].m_status.attack_delay,
+					m_data[dX][dY].m_status.frozen, m_game->m_player->m_skill_mastery[4] == 100 };
+#ifdef DEF_CLAUDE_TESTING
+				// The tuning view's held entity plays its clip on the view's clock, with no frame events and no finish
+				// handling (HH-0140 G4 S5)
+				if (hb::client::animation::tuning::get().drive(m_data[dX][dY], real_time, modifiers))
 				{
+					continue;
+				}
+#endif
+				const bool frame_changed = m_data[dX][dY].m_animation.update(time, modifiers);
+				frame_time = static_cast<uint32_t>(m_data[dX][dY].m_animation.frame_ms());
+
+				if (frame_changed)
+				{
+					// The clip's frame events, for every frame crossed, while the tile still holds the clip and its
+					// owner (before the finish handling below turns it into stop, a corpse or an empty tile).
+					fire_frame_events(dX, dY, dist, lPan);
 					if (ret == 0)
 					{
 						ret = -1;
@@ -2050,7 +1558,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 					{
 						if ((m_rect_x <= dX) && ((m_rect_x + 25) >= dX)
 							&& (m_rect_y <= dY) && ((m_rect_y + 19) >= dY))
-							// (!) Ower -> DeadOwner 004971AB
 						{
 							if (m_data[dX][dY].m_animation.m_action == Type::Dying) //10
 							{
@@ -2073,22 +1580,7 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 							}
 							else
 							{
-								// Transition to STOP: use player or NPC anim defs
-								int16_t stopMaxFrame, stopFrameTime;
-								bool stopLoop;
-								if (hb::shared::owner::is_player(m_data[dX][dY].m_owner_type)) {
-									const AnimDef& def = PlayerAnim::from_action(Type::stop);
-									stopMaxFrame = def.m_max_frame;
-									stopFrameTime = def.m_frame_time;
-									stopLoop = def.m_loop;
-								} else {
-									stopMaxFrame = m_stFrame[m_data[dX][dY].m_owner_type][Type::stop].m_sMaxFrame;
-									stopFrameTime = m_stFrame[m_data[dX][dY].m_owner_type][Type::stop].m_sFrameTime;
-									stopLoop = false;
-								}
-								m_data[dX][dY].m_animation.set_action(Type::stop,
-									m_data[dX][dY].m_animation.m_dir,
-									stopMaxFrame, stopFrameTime, stopLoop);
+								m_data[dX][dY].m_animation.play_idle();
 							}
 							if (m_data[dX][dY].m_owner_name == player_name)
 							{
@@ -2105,29 +1597,11 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 							m_game->get_floating_text().clear(m_data[dX][dY].m_chat_msg);
 						}
 					}
-					if (m_data[dX][dY].m_animation.m_action == Type::stop) { // Type::stop = 1 // 00497334
+					// Not frame-keyed, so not a frame event: an ESG, GMG or ManaStone at stop twinkles at random on any frame
+					// change (after the finish handling, so also on the stop play_idle() starts).
+					if (m_data[dX][dY].m_animation.m_action == Type::stop)
+					{
 						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6: // glowing armor/weapon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 5))
-							{
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								// Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							break;
 						case hb::shared::owner::EnergyShield: // ESG
 						case hb::shared::owner::GrandMagicGenerator: // GMG
 						case hb::shared::owner::ManaStone: // ManaStone
@@ -2139,1807 +1613,14 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 								m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 60 - 30), (m_pivot_y + dY) * 32 - (rand() % 100) - 5, 0, 0, -(rand() % 12), 0);
 							}
 							break;
-						case hb::shared::owner::IceGolem: // IceGolem
-							if (m_data[dX][dY].m_animation.m_current_frame == 3)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_1, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_1, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_2, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_2, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_3, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_3, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Move) { //2 //004977BF
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-						case hb::shared::owner::TempleKnight: // TK
-						case hb::shared::owner::Beholder: // Beholder
-						case hb::shared::owner::DarkElf: // Dark-Elf
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 5))
-							{
-								audio_manager::get().play_game_sound(sound_type::character, 8, dist, lPan);
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									total_frame = 8;
-									frame_move_dots = 32 / total_frame;
-									dx = dy = 0;
-									switch (m_data[dX][dY].m_animation.m_dir) {
-									case 1: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 2: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 3: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 4: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 5: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 6: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 7: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 8: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									}
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								// Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							break;
-
-						case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 149, dist, lPan);
-							break;
-
-						case hb::shared::owner::ATK: // Snoopy: ATK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 142, dist, lPan);
-							break;
-
-						case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 10, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::DSK: // Snoopy: DSK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 147, dist, lPan);
-							break;
-
-						case hb::shared::owner::Slime: // Slime
-						case hb::shared::owner::TigerWorm: // TW
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 1, dist, lPan);
-							break;
-
-						case hb::shared::owner::Skeleton: // SKel
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 13, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cyclops: // Cyclops
-						case hb::shared::owner::HellClaw: // HC
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 41, dist, lPan);
-							break;
-
-						case hb::shared::owner::OrcMage: // Orc
-						case hb::shared::owner::Stalker: // SK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 9, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantAnt: // Ant
-						case hb::shared::owner::LightWarBeetle: // LWBeetle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 29, dist, lPan);
-							break;
-
-						case hb::shared::owner::Scorpion: // Scorpion
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 21, dist, lPan);
-							break;
-
-						case hb::shared::owner::Zombie: // Zombie
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 17, dist, lPan);
-							break;
-
-						case hb::shared::owner::Amphis: // Snake
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 25, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClayGolem: // Clay-Golem
-						case hb::shared::owner::Gargoyle: // Gargoyle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 37, dist, lPan);
-							break;
-
-						case hb::shared::owner::Hellhound: // HH
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 5, dist, lPan);
-							break;
-
-						case hb::shared::owner::Troll: // Troll
-						case hb::shared::owner::Minaus: // Snoopy: Ajout Minaus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 46, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ogre: // Ogre
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 51, dist, lPan);
-							break;
-
-						case hb::shared::owner::Liche: // Liche
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 55, dist, lPan);
-							break;
-
-						case hb::shared::owner::Demon: // DD
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 59, dist, lPan);
-							break;
-
-						case hb::shared::owner::Unicorn: // Uni
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 63, dist, lPan);
-							break;
-
-						case hb::shared::owner::WereWolf: // WW
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 67, dist, lPan);
-							break;
-
-						case hb::shared::owner::Bunny://Rabbit
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 71, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cat://Cat
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 72, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantFrog://Giant-Frog
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 73, dist, lPan);
-							break;
-
-						case hb::shared::owner::MountainGiant://Mountain Giant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 87, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ettin://Ettin
-						case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 91, dist, lPan);
-							break;
-
-						case hb::shared::owner::CannibalPlant://Cannibal Plant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 95, dist, lPan);
-							break;
-
-						case hb::shared::owner::Rudolph://Rudolph
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::character, 11, dist, lPan);
-							break;
-
-						case hb::shared::owner::DireBoar: // DireBoar
-						case hb::shared::owner::GiantCrayfish: // Snoopy: GiantCrayFish
-						case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 87, dist, lPan);
-							break;
-
-						case hb::shared::owner::Frost://Frost
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 25, dist, lPan);
-							break;
-
-						case hb::shared::owner::StoneGolem: // Stone-Golem
-						case hb::shared::owner::BattleGolem: // BG
-						case hb::shared::owner::IceGolem: // Snoopy: IceGolem
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 33, dist, lPan);
-							break;
-
-						case hb::shared::owner::FireWyvern: // Snoopy: Fite-Wyvern
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 106, dist, lPan);
-							break;
-
-						case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 110, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClawTurtle: // Snoopy: Claw Turtle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 114, dist, lPan);
-							break;
-
-						case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 117, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiTree: // Snoopy: Giant Tree
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 122, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiLizard: // Snoopy: Giant Lizard
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 126, dist, lPan);
-							break;
-
-						case hb::shared::owner::Dragon: // Snoopy: Dragon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 130, dist, lPan);
-							break;
-
-						case hb::shared::owner::Nizie: // Snoopy: Nizie
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 134, dist, lPan);
-							break;
-
-						case hb::shared::owner::Abaddon: // void CGame::DrawDruncncity();Abaddon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 136, dist, lPan);
-							break;
-
-						default:
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 3))
-								audio_manager::get().play_game_sound(sound_type::character, 8, dist, lPan);
-							break;
-						}
-					} // Fin du Type::Move
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Run)  // 2   //00497E34
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-						case hb::shared::owner::GodsHandKnight: // GHK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 5))
-							{
-								total_frame = 8;
-								frame_move_dots = 32 / total_frame;
-								dx = dy = 0;
-								switch (m_data[dX][dY].m_animation.m_dir) {
-								case 1: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 2: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 3: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 4: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 5: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 6: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 7: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 8: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								}
-								if (weather_manager::get().is_raining())
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + dx, (m_pivot_y + dY) * 32 + dy, 0, 0, 0, 0);
-								else m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + dx, (m_pivot_y + dY) * 32 + dy, 0, 0, 0, 0);
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								// Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-								audio_manager::get().play_game_sound(sound_type::character, 10, dist, lPan);
-							}
-							break;
-						}
-					}
-					if (m_data[dX][dY].m_animation.m_action == Type::AttackMove)  //8 //004980A5
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_animation.m_current_frame == 2) // vu comme case 2
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 4, dist); //bruit fleche
-								total_frame = 8;
-								frame_move_dots = 32 / total_frame;
-								dx = dy = 0;
-								switch (m_data[dX][dY].m_animation.m_dir) {
-								case 1: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 2: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 3: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 4: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 5: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 6: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 7: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 8: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								}
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								//Snoopy: Angels						
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							else if (m_data[dX][dY].m_animation.m_current_frame == 4) // vu comme case 4
-							{
-								if (weather_manager::get().is_raining())
-								{
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-								}
-								else
-								{
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-								}
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 11, dist, lPan);
-							}
-							else if (m_data[dX][dY].m_animation.m_current_frame == 5) // vu comme case 5
-							{
-								int16_t wid = m_data[dX][dY].m_appearance.weapon_item_id;
-								CItem* wcfg = (wid > 0) ? m_game->get_item_config(wid) : nullptr;
-								weapon_type = wcfg ? wcfg->get_weapon_class() : hb::shared::item::weapon_class::none;
-								if (weapon_type == hb::shared::item::weapon_class::dagger || weapon_type == hb::shared::item::weapon_class::short_sword)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 1, dist, lPan);
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::long_sword || weapon_type == hb::shared::item::weapon_class::fencing)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::axe || weapon_type == hb::shared::item::weapon_class::hammer || weapon_type == hb::shared::item::weapon_class::wand)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 18, dist, lPan);
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::bow)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 3, dist, lPan);
-								}
-							}
-							break;
-						}
-					}
-
-					if ((m_data[dX][dY].m_animation.m_action == Type::Attack)) { //3 00498685
-						switch (m_data[dX][dY].m_owner_type) {
-						case hb::shared::owner::IceGolem: // IceGolem
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_1, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-							}
-							break;
-						case hb::shared::owner::CT: // void CGame::DrawDruncncity();Crossbow Turret (Heldenian)
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::GATE_ROUND, m_pivot_x + m_data[dX][dY].m_v1, m_pivot_y + m_data[dX][dY].m_v2
-									, m_pivot_x + m_data[dX][dY].m_v1 + dX, m_pivot_y + m_data[dX][dY].m_v2 + dY, 0, 87);
-								//audio_manager::get().play_game_sound(sound_type::effect, 43, dist, lPan); // Son "wouufffff"
-							}
-							break;
-						case hb::shared::owner::AGC: // void CGame::DrawDruncncity();AGT (Heldenian)
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, m_pivot_x + m_data[dX][dY].m_v1, m_pivot_y + m_data[dX][dY].m_v2
-									, m_pivot_x + m_data[dX][dY].m_v1 + dX, m_pivot_y + m_data[dX][dY].m_v2 + dY, 0, 89);
-								//audio_manager::get().play_game_sound(sound_type::effect, 43, dist, lPan); // Son "wouufffff"
-							}
-							break;
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6: // Humans
-							if ((m_data[dX][dY].m_v3 >= 20) && (m_data[dX][dY].m_animation.m_current_frame == 2))
-							{
-								if (m_game->has_hero_set(m_data[dX][dY].m_appearance, m_data[dX][dY].m_owner_type) == 1) // Warr hero set
-								{
-									m_game->m_effect_manager->add_effect(EffectType::WAR_HERO_SET, m_pivot_x + dX, m_pivot_y + dY
-										, m_pivot_x + dX, m_pivot_y + dY, 0, 1);
-								}
-								switch (m_data[dX][dY].m_owner_type) {	// Son pour critiques
-								case 1:
-								case 2:
-								case 3:
-									if (true) audio_manager::get().play_game_sound(sound_type::character, 23, dist, lPan); // Critical sound
-									break;
-								case 4:
-								case 5:
-								case 6:
-									if (true) audio_manager::get().play_game_sound(sound_type::character, 24, dist, lPan); // Critical sound
-									break;
-								}
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 5)
-							{
-								if (m_data[dX][dY].m_appearance.is_walking) // not Peace mode
-								{
-									if (m_data[dX][dY].m_v3 != 1) // autre que corp � corp
-									{
-										m_game->m_effect_manager->add_effect(static_cast<EffectType>(m_data[dX][dY].m_v3), m_pivot_x + dX, m_pivot_y + dY
-											, m_pivot_x + dX + m_data[dX][dY].m_v1, m_pivot_y + dY + m_data[dX][dY].m_v2
-											, 0, m_data[dX][dY].m_owner_type);
-										if (m_data[dX][dY].m_v3 >= 20) audio_manager::get().play_game_sound(sound_type::effect, 43, dist, lPan); // Son "loup�"
-									}
-									int16_t wid2 = m_data[dX][dY].m_appearance.weapon_item_id;
-								if (wid2 == 845) // StormBringer
-									{
-										m_game->m_effect_manager->add_effect(EffectType::STORM_BLADE, m_pivot_x + dX, m_pivot_y + dY
-											, m_pivot_x + dX + m_data[dX][dY].m_v1, m_pivot_y + dY + m_data[dX][dY].m_v2
-											, 0, m_data[dX][dY].m_owner_type);
-									}
-									else
-									{
-										m_game->m_effect_manager->add_effect(EffectType::GATE_ROUND, m_pivot_x + dX, m_pivot_y + dY
-											, m_pivot_x + dX + m_data[dX][dY].m_v1, m_pivot_y + dY + m_data[dX][dY].m_v2
-											, 0, m_data[dX][dY].m_owner_type);
-									}
-								}
-								// Weapon Glare from appearance
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								//Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								if (m_data[dX][dY].m_v3 == 2) // Arrow flying...
-								{
-									m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, m_pivot_x + dX, m_pivot_y + dY
-										, m_pivot_x + dX + m_data[dX][dY].m_v1
-										, m_pivot_y + dY + m_data[dX][dY].m_v2
-										, 0, m_data[dX][dY].m_owner_type * 1000);
-								}
-							}
-							break;
-						}
-
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_appearance.is_walking)
-							{
-								int16_t wid3 = m_data[dX][dY].m_appearance.weapon_item_id;
-								CItem* wcfg3 = (wid3 > 0) ? m_game->get_item_config(wid3) : nullptr;
-								weapon_type = wcfg3 ? wcfg3->get_weapon_class() : hb::shared::item::weapon_class::none;
-								if (weapon_type == hb::shared::item::weapon_class::dagger || weapon_type == hb::shared::item::weapon_class::short_sword)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 1, dist, lPan);
-									}
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::long_sword || weapon_type == hb::shared::item::weapon_class::fencing)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-									}
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::axe || weapon_type == hb::shared::item::weapon_class::hammer || weapon_type == hb::shared::item::weapon_class::wand)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 18, dist, lPan);
-									}
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::bow)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 3)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 3, dist, lPan);
-									}
-								}
-							}
-							break;
-
-						case hb::shared::owner::ATK: // Snoopy: ATK
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 140, dist, lPan);
-							break;
-
-						case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::character, 8, dist, lPan);
-							break;
-
-						case hb::shared::owner::DSK: // Snoopy: DSK
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 145, dist, lPan);
-							break;
-
-						case hb::shared::owner::Beholder: // Beholder
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::effect, 46, dist, lPan);
-							break;
-
-						case hb::shared::owner::DarkElf: // DE
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 3, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::TigerWorm: // TW
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 1, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::Slime: // Slime
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 2, dist, lPan);
-							break;
-
-						case hb::shared::owner::Skeleton: // Skell
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 14, dist, lPan);
-							break;
-
-						case hb::shared::owner::StoneGolem: // Stone-Golem
-						case hb::shared::owner::IceGolem: // ICeGolem
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 34, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cyclops: // Cyclops
-						case hb::shared::owner::HellClaw: // HC
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 42, dist, lPan);
-							break;
-
-						case hb::shared::owner::GodsHandKnight: // GHK
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-						case hb::shared::owner::TempleKnight: // TK
-						case hb::shared::owner::Gargoyle: // GG
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::OrcMage: // orc
-						case hb::shared::owner::Stalker: // SK
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 10, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantAnt: // Ant
-						case hb::shared::owner::LightWarBeetle: // LWB
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 30, dist, lPan);
-							break;
-
-						case hb::shared::owner::Scorpion: // Scorpion
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 22, dist, lPan);
-							break;
-
-						case hb::shared::owner::Zombie: // Zombie
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 18, dist, lPan);
-							break;
-
-						case hb::shared::owner::Amphis: // Snake
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 26, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClayGolem: // Clay-Golem
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 38, dist, lPan);
-							break;
-
-						case hb::shared::owner::Hellhound: // HH
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 6, dist, lPan);
-							break;
-
-						case hb::shared::owner::Troll: // Troll
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 47, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ogre: // Ogre
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 52, dist, lPan);
-							break;
-
-						case hb::shared::owner::Liche: // Liche
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 56, dist, lPan);
-							break;
-
-						case hb::shared::owner::Demon: // DD
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 60, dist, lPan);
-							break;
-
-						case hb::shared::owner::Unicorn: // Uni
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 64, dist, lPan);
-							break;
-
-						case hb::shared::owner::WereWolf: // WW
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 68, dist, lPan);
-							break;
-
-						case hb::shared::owner::Bunny://Rabbit
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 75, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cat://Cat
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 76, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantFrog://Giant-Frog
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 77, dist, lPan);
-							break;
-
-						case hb::shared::owner::MountainGiant://Mountain Giant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 88, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ettin://Ettin
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 92, dist, lPan);
-							break;
-
-						case hb::shared::owner::CannibalPlant://Cannibal Plant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 96, dist, lPan);
-							break;
-
-						case hb::shared::owner::Rudolph://Rudolph
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::monster, 38, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::DireBoar://DireBoar
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 68, dist, lPan);
-							break;
-
-						case hb::shared::owner::Frost://Frost
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 4, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::MasterOrc: // Snoopy: Master MageOrc
-						case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 78, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantCrayfish: // Snoopy: GiantCrayFish
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 100, dist, lPan);
-							break;
-
-						case hb::shared::owner::FireWyvern: // Snoopy: Fire Wyvern
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 107, dist, lPan);
-							break;
-
-						case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 111, dist, lPan);
-							break;
-
-						case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 137, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClawTurtle: // Snoopy: Claw-Turtle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 115, dist, lPan);
-							break;
-
-						case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 119, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiTree: // Snoopy: Giant-Tree
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 123, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiLizard: // Snoopy: GiantLizard
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 127, dist, lPan);
-							break;
-
-						case hb::shared::owner::Dragon: // Snoopy: Dragon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 131, dist, lPan);
-							break;
-
-						case hb::shared::owner::Nizie: //Snoopy:  Nizie
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 135, dist, lPan);
-							break;
-
-						case hb::shared::owner::Minaus: // Snoopy: Minaus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 104, dist, lPan);
-							break;
-
-						case hb::shared::owner::HBT: // Snoopy: Heavy BattleTank
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 151, dist, lPan);
-							break;
-
-						case hb::shared::owner::CT: // Snoopy: Crosbow Turret
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 153, dist, lPan);
-							break;
-
-						case hb::shared::owner::AGC: // Snoopy: Cannon Turret
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 155, dist, lPan);
-							break;
-
-						case hb::shared::owner::Dummy: // Dummy
-						case hb::shared::owner::EnergySphere: // Snoopy: EnergySphere
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 2) {
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Damage)  // 6  00499159
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:  // Men
-						case hb::shared::owner::GodsHandKnight: // GHK
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-						case hb::shared::owner::TempleKnight: // TK
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 5)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 12, dist, lPan);
-							}
-							break;
-						case 4:
-						case 5:
-						case 6: // Women
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 5)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;  // Hand Attack
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;  // Hand Attack
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;  // Blade hit
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;  // Blade hit
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7; // Arrow hit
-								else sound_index = 5;
-
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								if (sound_index == 7) // Change the effect for Arrows hitting (no more at fixed heigh with arrow flying but on damage)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, m_data[dX][dY].m_owner_type);
-								}
-								else
-								{
-									m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-								}
-							}
-
-							switch (m_data[dX][dY].m_owner_type) {
-							case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-								if (m_data[dX][dY].m_animation.m_current_frame == 1 && true) audio_manager::get().play_game_sound(sound_type::monster, 144, dist, lPan);
-								break;
-
-							case hb::shared::owner::ATK: // Snoopy: ATK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1 && true) audio_manager::get().play_game_sound(sound_type::monster, 143, dist, lPan);
-								break;
-
-							case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-								if (m_data[dX][dY].m_animation.m_current_frame == 1) audio_manager::get().play_game_sound(sound_type::character, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::DSK: // Snoopy: DSK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1) audio_manager::get().play_game_sound(sound_type::monster, 148, dist, lPan);
-								break;
-
-							case hb::shared::owner::DarkElf: // DE
-								if (m_data[dX][dY].m_animation.m_current_frame == 5 && true) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-								break;
-
-							case hb::shared::owner::Slime: // Slime
-							case hb::shared::owner::Beholder: // BB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 3, dist, lPan);
-								break;
-
-							case hb::shared::owner::Skeleton: // Skell
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 15, dist, lPan);
-								break;
-
-							case hb::shared::owner::StoneGolem: // Stone-Golem
-							case hb::shared::owner::IceGolem: // IceGolem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 35, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cyclops: // Cyclops
-							case hb::shared::owner::HellClaw: // HC
-							case hb::shared::owner::Gargoyle: // GG
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 43, dist, lPan);
-								break;
-
-							case hb::shared::owner::OrcMage: // Orc
-							case hb::shared::owner::Stalker: // SK
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 11, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantAnt: // Ant
-							case hb::shared::owner::LightWarBeetle: // LWB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 31, dist, lPan);
-								break;
-
-							case hb::shared::owner::Scorpion: // Scorp
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 23, dist, lPan);
-								break;
-
-							case hb::shared::owner::Zombie: // Zombie
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 19, dist, lPan);
-								break;
-
-							case hb::shared::owner::Amphis: // Snake
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 27, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClayGolem: // Clay-Golem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 39, dist, lPan);
-								break;
-
-							case hb::shared::owner::Hellhound: // HH
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::Troll: // Troll
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 48, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ogre: // Ogre
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 53, dist, lPan);
-								break;
-
-							case hb::shared::owner::Liche: // Liche
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 57, dist, lPan);
-								break;
-
-							case hb::shared::owner::Demon: // DD
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 61, dist, lPan);
-								break;
-
-							case hb::shared::owner::Unicorn: // Uni
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 65, dist, lPan);
-								break;
-
-							case hb::shared::owner::WereWolf: // WW
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dummy: // dummy
-							case hb::shared::owner::EnergySphere: // Snoopy: EnergyBall
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 2, dist, lPan);
-								break;
-
-							case hb::shared::owner::Bunny://Rabbit
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 79, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cat://Cat
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 80, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantFrog://Giant-Frog
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 81, dist, lPan);
-								break;
-
-							case hb::shared::owner::MountainGiant: // Mountain Giant
-							case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 89, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ettin://Ettin
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 93, dist, lPan);
-								break;
-							case hb::shared::owner::CannibalPlant://Cannabl Plant
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 97, dist, lPan);
-								break;
-							case hb::shared::owner::Rudolph://Rudolph
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-							case hb::shared::owner::DireBoar://DireBoar
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 78, dist, lPan);
-								break;
-							case hb::shared::owner::Frost://Frost
-								if (m_data[dX][dY].m_animation.m_current_frame == 1) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantCrayfish: // Snoopy: Giant CrayFish
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 101, dist, lPan);
-								break;
-
-							case hb::shared::owner::Minaus: // Snoopy: Minaus
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 102, dist, lPan);
-								break;
-
-							case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 108, dist, lPan);
-								break;
-
-							case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 138, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClawTurtle: // Snoopy: ClawTurtle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 112, dist, lPan);
-								break;
-
-							case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 116, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiTree: // Snoopy: GiantTree
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 120, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiLizard: // Snoopy: GiantLizard
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 124, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dragon: // Snoopy: Dragon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 128, dist, lPan);
-								break;
-
-							case hb::shared::owner::Nizie: // Snoopy: Nizie
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 132, dist, lPan);
-								break;
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::DamageMove) { // 7 004997BD
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 12, dist, lPan);
-							}
-							break;
-
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-
-							switch (m_data[dX][dY].m_owner_type) {
-							case hb::shared::owner::ATK: //Snoopy:  ATK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 143, dist, lPan);
-								break;
-							case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::character, 7, dist, lPan);
-								break;
-							case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 144, dist, lPan);
-								break;
-							case hb::shared::owner::DSK: // Snoopy: DSK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 148, dist, lPan);
-								break;
-
-							case hb::shared::owner::Slime: // Slime
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 3, dist, lPan);
-								break;
-
-							case hb::shared::owner::Skeleton: // Skell
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 15, dist, lPan);
-								break;
-
-							case hb::shared::owner::StoneGolem: // Stone Golem
-							case hb::shared::owner::IceGolem: // IceGolem
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 35, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cyclops: // Cyclops
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 43, dist, lPan);
-								break;
-
-							case hb::shared::owner::OrcMage: // Orc
-							case hb::shared::owner::Stalker: // SK
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 11, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantAnt: // Ant
-							case hb::shared::owner::LightWarBeetle: // LWB
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 31, dist, lPan);
-								break;
-
-							case hb::shared::owner::Scorpion: // Scorpion
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 23, dist, lPan);
-								break;
-
-							case hb::shared::owner::Zombie: // Zombie
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 19, dist, lPan);
-								break;
-
-							case hb::shared::owner::Amphis: // Snake
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 27, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClayGolem: // Clay-Golem
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 39, dist, lPan);
-								break;
-
-							case hb::shared::owner::Hellhound: // HH
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::Troll: // Troll
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 48, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ogre: // Ogre
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 53, dist, lPan);
-								break;
-
-							case hb::shared::owner::Liche: // Liche
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 57, dist, lPan);
-								break;
-
-							case hb::shared::owner::Demon: // DD
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 61, dist, lPan);
-								break;
-
-							case hb::shared::owner::Unicorn: // Uni
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 65, dist, lPan);
-								break;
-
-							case hb::shared::owner::WereWolf: // WW
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-							case hb::shared::owner::Bunny://Rabbit
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 79, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cat://Cat
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 80, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantFrog://Giant-Frog
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 81, dist, lPan);
-								break;
-
-							case hb::shared::owner::MountainGiant://Mountain Giant
-							case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 89, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ettin://Ettin
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 93, dist, lPan);
-								break;
-
-							case hb::shared::owner::CannibalPlant://Cannibal Plant
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 97, dist, lPan);
-								break;
-
-							case hb::shared::owner::Rudolph://Rudolph
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-							case hb::shared::owner::DireBoar://DireBoar
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 78, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantCrayfish: //Snoopy:  GiantCrayFish
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 101, dist, lPan);
-								break;
-
-							case hb::shared::owner::Minaus: // Snoopy: Minos
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 101, dist, lPan);
-								break;
-
-							case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 108, dist, lPan);
-								break;
-
-							case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 138, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClawTurtle: // Snoopy: ClawTurtle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 112, dist, lPan);
-								break;
-
-							case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 116, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiTree: // Snoopy: GiantTree
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 120, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiLizard: // Snoopy: GiantLizard
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 124, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dragon: // Snoopy: Dragon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 128, dist, lPan);
-								break;
-
-							case hb::shared::owner::Nizie: // Snoopy: Nizie
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 132, dist, lPan);
-								break;
-
-							default:
-								break;
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Magic)  // 4 00499D51
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 16, dist, lPan);
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								//Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-								if (m_game->has_hero_set(m_data[dX][dY].m_appearance, m_data[dX][dY].m_owner_type) == 2) // Mage hero set
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MAGE_HERO_SET, m_pivot_x + dX, m_pivot_y + dY
-										, m_pivot_x + dX, m_pivot_y + dY, 0, 1);
-								}
-								//if (m_data[dX][dY].m_v1 >= 70) // effet gros sorts autour du caster
-								//	m_game->m_effect_manager->add_effect(EffectType::BUFF_EFFECT_LIGHT, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-								if (m_data[dX][dY].m_v1 == 82) // lumi�re si MassMagicMissile autour du caster
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MASS_MM_AURA_CASTER, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-								}
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Dying)  // 10 // 00499F5D
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case hb::shared::owner::GodsHandKnight: // GHK
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-						case hb::shared::owner::TempleKnight: // TK
-							if (m_data[dX][dY].m_animation.m_current_frame == 6)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 12);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 7)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 14, dist, lPan);
-							}
-							break;
-
-						case 4:
-						case 5:
-						case 6:
-						case hb::shared::owner::DarkElf: // DE
-							if (m_data[dX][dY].m_animation.m_current_frame == 6)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 12);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 7)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 15, dist, lPan);
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 12);
-							}
-
-							switch (m_data[dX][dY].m_owner_type) {
-							case hb::shared::owner::Beholder: // BB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 39, dist, lPan);
-								break;
-
-							case hb::shared::owner::Slime: // Slime
-							case hb::shared::owner::Dummy: // Dummy
-							case hb::shared::owner::EnergySphere: // Snoopy: EnergyBall
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 4, dist, lPan);
-								break;
-
-							case hb::shared::owner::Skeleton: // Skell
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 16, dist, lPan);
-								break;
-
-							case hb::shared::owner::StoneGolem: // Stone-Golem
-							case hb::shared::owner::BattleGolem: // BG
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 36, dist, lPan);
-								break;
-
-							case hb::shared::owner::IceGolem: // IceGolem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) {
-									m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_2, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0);
-									audio_manager::get().play_game_sound(sound_type::monster, 36, dist, lPan);
-								}
-								break;
-
-							case hb::shared::owner::Cyclops: // Cyclops
-							case hb::shared::owner::HellClaw: // HC
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 44, dist, lPan);
-								break;
-
-							case hb::shared::owner::OrcMage: // Orc
-							case hb::shared::owner::Stalker: // SK
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 12, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantAnt: // Ant
-							case hb::shared::owner::LightWarBeetle: // LWB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 32, dist, lPan);
-								break;
-
-							case hb::shared::owner::Scorpion: // Scorp
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 24, dist, lPan);
-								break;
-
-							case hb::shared::owner::Zombie: // Zombie
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 20, dist, lPan);
-								break;
-
-							case hb::shared::owner::Amphis: // Snake
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 28, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClayGolem: // Clay-Golem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 40, dist, lPan);
-								break;
-
-							case hb::shared::owner::Hellhound: // HH
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 8, dist, lPan);
-								break;
-
-							case hb::shared::owner::Troll: // Troll
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 49, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ogre: // Ogre
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 54, dist, lPan);
-								break;
-
-							case hb::shared::owner::Liche: // Liche
-							case hb::shared::owner::TigerWorm: // TW
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 58, dist, lPan);
-								break;
-
-							case hb::shared::owner::Demon: // DD
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 62, dist, lPan);
-								break;
-
-							case hb::shared::owner::Unicorn: // Uni
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 66, dist, lPan);
-								break;
-
-							case hb::shared::owner::WereWolf: // WW
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 70, dist, lPan);
-								break;
-
-							case hb::shared::owner::ArrowGuardTower: // AGT
-							case hb::shared::owner::CannonGuardTower: // CGT
-							case hb::shared::owner::ManaCollector: // MS
-							case hb::shared::owner::Detector: // DT
-							case hb::shared::owner::EnergyShield: // ESG
-							case hb::shared::owner::GrandMagicGenerator: // GMG
-							case hb::shared::owner::ManaStone: // ManaStone
-								if (m_data[dX][dY].m_animation.m_current_frame == 3)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-								}
-								break;
-
-							case hb::shared::owner::CT: // Snoopy: CrossBowTurret
-								if (m_data[dX][dY].m_animation.m_current_frame == 3)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-								}
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 154, dist, lPan);
-								break;
-
-							case hb::shared::owner::AGC: // Snoopy: CannonTurret
-								if (m_data[dX][dY].m_animation.m_current_frame == 3)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-								}
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 156, dist, lPan);
-								break;
-
-							case hb::shared::owner::Catapult: // CP
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32 - 30, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-								}
-								break;
-
-							case hb::shared::owner::Gargoyle: // GG
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-								{
-									audio_manager::get().play_game_sound(sound_type::monster, 44, dist, lPan);
-								}
-								if (m_data[dX][dY].m_animation.m_current_frame == 11)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32 - 30, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-								}
-								break;
-
-							case hb::shared::owner::Bunny:// Rabbit
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 83, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cat: // Cat
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 84, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantFrog://Giant-Frog
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 85, dist, lPan);
-								break;
-
-							case hb::shared::owner::MountainGiant://Mountain Giant
-							case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 90, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ettin://Ettin
-							case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 94, dist, lPan);
-								break;
-
-							case hb::shared::owner::ATK: // Snoopy: ATK
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 141, dist, lPan);
-								break;
-
-							case hb::shared::owner::DSK: // Snoopy: DSK
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 146, dist, lPan);
-								break;
-
-							case hb::shared::owner::Rudolph://Rudolph
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 65, dist, lPan);
-								break;
-
-							case hb::shared::owner::DireBoar://DireBoar
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 94, dist, lPan);
-								break;
-
-							case hb::shared::owner::Wyvern: // Wyvern
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::effect, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dragon: // Snoopy: Dragon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 129, dist, lPan);
-								break;
-
-							case hb::shared::owner::Centaur: // Snoopy: Centaur
-							case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 129, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClawTurtle: // Snoopy: ClawTurtle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 113, dist, lPan);
-								break;
-
-							case hb::shared::owner::FireWyvern: // Snoopy: FireWyvern
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 105, dist, lPan);
-								break;
-
-
-							case hb::shared::owner::CannibalPlant: // Cannibal Plant
-							case hb::shared::owner::GiantCrayfish: // Snoopy: GiantGrayFish
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 98, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiLizard: //Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 125, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiTree: // Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 121, dist, lPan);
-								break;
-
-							case hb::shared::owner::Minaus: // Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 103, dist, lPan);
-								break;
-
-							case hb::shared::owner::Nizie: // Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 133, dist, lPan);
-								break;
-
-							case hb::shared::owner::Tentocle: //Snoopy: Tentocle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 109, dist, lPan);
-								break;
-
-							case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 139, dist, lPan);
-								break;
-
-							case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 150, dist, lPan);
-								break;
-
-							case hb::shared::owner::HBT: // Snoopy: HBT
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 152, dist, lPan);
-								break;
-
-							default:
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::character, 15, dist, lPan);
-								break;
-
-							case hb::shared::owner::Frost: // Frost
-							case hb::shared::owner::Gate: // Snoopy: Gate
-								break;
-							}
-							break;
 						}
 					}
 				}
 			}
 		}
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::animation::tuning::get().end_pass();
+#endif
 	if (auto_update)
 	{
 		S_dwUpdateTime = time;
@@ -3948,6 +1629,272 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	}
 	if (dynObjsNeedUpdate) m_dynamic_object_frame_time = time; //v1.4
 	return ret;
+}
+
+// Past this much time in one update (a tile back in the processed window, a long hitch) only the frame the clip
+// landed on fires its events, as the old per-frame switches did, rather than a burst of the whole clip.
+constexpr uint32_t frame_event_catch_up_ms = 500;
+
+/// <summary>Returns the pixel offset of a sliding tile on a frame of its 8-frame step, back from the tile it moves to, so trail effects stay with the sprite.</summary>
+/// <remarks>Matches the old switches' frame_move_dots * steps left.</remarks>
+static void slide_offset(direction dir, int frame, short& dx, short& dy)
+{
+	dx = dy = 0;
+	if (dir < 1 || dir > 8)
+	{
+		return;
+	}
+	const int d = (32 / 8) * (8 - frame);
+	dx = static_cast<short>(-OffsetX[dir] * d);
+	dy = static_cast<short>(-OffsetY[dir] * d);
+}
+
+/// <summary>Returns the hit sound index for the damage class carried in v2: 5 hand, 6 blade, 7 arrow.</summary>
+static int hit_sound_index(short v2)
+{
+	if ((v2 >= 1) && (v2 <= 39))
+	{
+		return 6;
+	}
+	if ((v2 >= 40) && (v2 <= 59))
+	{
+		return 7;
+	}
+	return 5;
+}
+
+void CMapData::fire_frame_events(int dX, int dY, int dist, long pan)
+{
+	const hb::client::animation::animator& animation = m_data[dX][dY].m_animation;
+	const hb::client::animation::library& clips = hb::client::animation::library::get();
+	const short owner_type = m_data[dX][dY].m_owner_type;
+	// A player action with no clip plays stop, but fires nothing, as before.
+	if (clips.resolve(owner_type, animation.m_action) != animation.m_action)
+	{
+		return;
+	}
+	const bool every_crossed = animation.last_elapsed_ms() <= frame_event_catch_up_ms;
+	for (const hb::client::animation::frame_event& event : clips.find(owner_type, animation.m_action).events)
+	{
+		if (every_crossed ? animation.crossed(event.frame) : event.frame == animation.m_current_frame)
+		{
+			fire_frame_event(dX, dY, event, dist, pan);
+		}
+	}
+}
+
+void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::frame_event& event, int dist, long pan)
+{
+	namespace kind = hb::client::animation::frame_event_kind;
+	namespace wc = hb::shared::item::weapon_class;
+	CTile& tile = m_data[dX][dY];
+	const int tile_x = m_pivot_x + dX;
+	const int tile_y = m_pivot_y + dY;
+	const int px = tile_x * 32;
+	const int py = tile_y * 32;
+	const bool shows_glare = (((tile.m_appearance.weapon_glare | tile.m_appearance.shield_glare) != 0)
+		|| tile.m_status.gm_mode) && !tile.m_status.invisibility;
+	const auto weapon = [&]()
+	{
+		const int16_t id = tile.m_appearance.weapon_item_id;
+		CItem* config = (id > 0) ? hb::client::get_item_config(m_game, id) : nullptr;
+		return config ? config->get_weapon_class() : wc::none;
+	};
+	// The swing sound of a weapon class; 0 for none.
+	const auto swing_sound = [](wc::weapon_class weapon_class)
+	{
+		switch (weapon_class)
+		{
+		case wc::dagger: case wc::short_sword: return 1;
+		case wc::long_sword: case wc::fencing: return 2;
+		case wc::axe: case wc::hammer: case wc::wand: return 18;
+		case wc::bow: return 3;
+		default: return 0;
+		}
+	};
+	short dx = 0;
+	short dy = 0;
+
+	switch (event.kind)
+	{
+	case kind::sound_character:
+		audio_manager::get().play_game_sound(sound_type::character, event.value, dist, pan);
+		break;
+	case kind::sound_character_unpanned:
+		audio_manager::get().play_game_sound(sound_type::character, event.value, dist);
+		break;
+	case kind::sound_monster:
+		audio_manager::get().play_game_sound(sound_type::monster, event.value, dist, pan);
+		break;
+	case kind::sound_effect:
+		audio_manager::get().play_game_sound(sound_type::effect, event.value, dist, pan);
+		break;
+	case kind::glare_stars:
+		if (shows_glare)
+		{
+			for (int i = 0; i < event.value; i++)
+			{
+				m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, px + (rand() % 20 - 10), py - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
+			}
+		}
+		break;
+	case kind::angel_stars:
+		if ((tile.m_status.angel_percent > rand() % 6) && tile.m_status.HasAngelType() && !tile.m_status.invisibility)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, px + (rand() % 15 + 10), py - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
+		}
+		break;
+	case kind::glare_trail:
+		if (shows_glare)
+		{
+			slide_offset(tile.m_animation.m_dir, event.frame, dx, dy);
+			for (int i = 0; i < event.value; i++)
+			{
+				m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, px + dx + (rand() % 20 - 10), py + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
+			}
+		}
+		break;
+	case kind::footprint_trail:
+		slide_offset(tile.m_animation.m_dir, event.frame, dx, dy);
+		m_game->m_effect_manager->add_effect(weather_manager::get().is_raining() ? EffectType::FOOTPRINT_RAIN : EffectType::FOOTPRINT,
+			px + dx, py + dy, 0, 0, 0, 0);
+		break;
+	case kind::dash_dust:
+	{
+		const EffectType print = weather_manager::get().is_raining() ? EffectType::FOOTPRINT_RAIN : EffectType::FOOTPRINT;
+		for (int i = 0; i < 5; i++)
+		{
+			m_game->m_effect_manager->add_effect(print, px + ((rand() % 20) - 10), py + ((rand() % 20) - 10), 0, 0, 0, 0);
+		}
+		break;
+	}
+	case kind::swing_blade: // dagger, short sword, long sword, fencing
+	case kind::swing_heavy: // axe, hammer, wand
+	case kind::swing_bow:
+		// In war mode, whenever the clip's event frame is crossed; the event's kind picks the weapon group.
+		if (tile.m_appearance.is_walking)
+		{
+			const int sound = swing_sound(weapon());
+			const bool in_group = (event.kind == kind::swing_heavy) ? sound == 18
+				: (event.kind == kind::swing_bow) ? sound == 3
+				: (sound == 1 || sound == 2);
+			if (in_group)
+			{
+				audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
+			}
+		}
+		break;
+	case kind::dash_swing:
+	{
+		const int sound = swing_sound(weapon());
+		if (sound != 0)
+		{
+			audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
+		}
+		break;
+	}
+	case kind::critical_hit:
+		if (tile.m_v3 >= 20)
+		{
+			if (hb::client::has_hero_set(m_game, tile.m_appearance, tile.m_owner_type) == 1) // warrior hero set
+			{
+				m_game->m_effect_manager->add_effect(EffectType::WAR_HERO_SET, tile_x, tile_y, tile_x, tile_y, 0, 1);
+			}
+			audio_manager::get().play_game_sound(sound_type::character, event.value, dist, pan);
+		}
+		break;
+	case kind::attack_release:
+		if (tile.m_appearance.is_walking) // war mode
+		{
+			if (tile.m_v3 != 1) // not melee
+			{
+				m_game->m_effect_manager->add_effect(static_cast<EffectType>(tile.m_v3), tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type);
+				if (tile.m_v3 >= 20)
+				{
+					audio_manager::get().play_game_sound(sound_type::effect, 43, dist, pan);
+				}
+			}
+			const EffectType blade = (tile.m_appearance.weapon_item_id == 845) ? EffectType::STORM_BLADE : EffectType::GATE_ROUND; // 845 StormBringer
+			m_game->m_effect_manager->add_effect(blade, tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type);
+		}
+		break;
+	case kind::mage_hero_set:
+		if (hb::client::has_hero_set(m_game, tile.m_appearance, tile.m_owner_type) == 2)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::MAGE_HERO_SET, tile_x, tile_y, tile_x, tile_y, 0, 1);
+		}
+		break;
+	case kind::mass_mm_aura:
+		if (tile.m_v1 == 82)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::MASS_MM_AURA_CASTER, px, py, 0, 0, 0, 0);
+		}
+		break;
+	case kind::hit:
+		audio_manager::get().play_game_sound(sound_type::character, hit_sound_index(tile.m_v2), dist, pan);
+		m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, tile_x, tile_y, 0, 0, 0, event.value);
+		break;
+	case kind::hit_npc:
+	{
+		const int sound = hit_sound_index(tile.m_v2);
+		audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
+		if (sound == 7) // an arrow: the mark where it hit rather than a spark
+		{
+			m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, px, py, 0, 0, 0, tile.m_owner_type);
+		}
+		else
+		{
+			m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, tile_x, tile_y, 0, 0, 0, 4);
+		}
+		break;
+	}
+	case kind::ice_golem_mist:
+	{
+		const EffectType mist = (event.value == 1) ? EffectType::ICE_GOLEM_EFFECT_1
+			: (event.value == 2) ? EffectType::ICE_GOLEM_EFFECT_2 : EffectType::ICE_GOLEM_EFFECT_3;
+		m_game->m_effect_manager->add_effect(mist, px + (rand() % 40 - 20), py + (rand() % 40 - 20), 0, 0, 0);
+		m_game->m_effect_manager->add_effect(mist, px + (rand() % 40 - 20), py + (rand() % 40 - 20), 0, 0, 0);
+		break;
+	}
+	case kind::ice_golem_aura:
+		if (event.value == 1)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_1, px, py, 0, 0, 0, 0);
+		}
+		else
+		{
+			m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_2, px, py, 0, 0, 0);
+		}
+		break;
+	case kind::turret_bolt:
+		m_game->m_effect_manager->add_effect(EffectType::GATE_ROUND, m_pivot_x + tile.m_v1, m_pivot_y + tile.m_v2, m_pivot_x + tile.m_v1 + dX, m_pivot_y + tile.m_v2 + dY, 0, 87);
+		break;
+	case kind::turret_arrow:
+		m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, m_pivot_x + tile.m_v1, m_pivot_y + tile.m_v2, m_pivot_x + tile.m_v1 + dX, m_pivot_y + tile.m_v2 + dY, 0, 89);
+		break;
+	case kind::npc_arrow:
+		if (tile.m_v3 == 2)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type);
+		}
+		break;
+	case kind::crusade_explosion:
+	{
+		const int y = py + event.value;
+		m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, px, y, 0, 0, 0, 0);
+		for (int i = 0; i < 5; i++)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, px + 5 - (rand() % 10), y + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
+		}
+		for (int i = 0; i < 3; i++)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, px + 30 - (rand() % 60), y + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
+		}
+		break;
+	}
+	default:
+		break;
+	}
 }
 
 
@@ -3993,6 +1940,8 @@ bool CMapData::set_dead_owner(uint16_t object_id, short sX, short sY, short type
 	std::string tmp_name;
 	bool erase_flag = false;
 
+	if (object_id >= hb::shared::object_id::NpcMax) return false; // indexes the id cache below
+
 	tmp_name = name;
 	if ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX) ||
 		(sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY))
@@ -4015,10 +1964,10 @@ bool CMapData::set_dead_owner(uint16_t object_id, short sX, short sY, short type
 		{
 			if (dX < m_pivot_x) break;
 			else
-				if (dX > m_pivot_x + MapDataSizeX) break;
+				if (dX >= m_pivot_x + MapDataSizeX) break;
 			if (dY < m_pivot_y) break;
 			else
-				if (dY > m_pivot_y + MapDataSizeY) break;
+				if (dY >= m_pivot_y + MapDataSizeY) break;
 
 			if (m_data[dX - m_pivot_x][dY - m_pivot_y].m_dead_owner_name == tmp_name)
 			{
@@ -4079,10 +2028,10 @@ bool CMapData::set_chat_msg_owner(uint16_t object_id, short sX, short sY, int in
 			{
 				if (dX < m_pivot_x) break;
 				else
-					if (dX > m_pivot_x + MapDataSizeX) break;
+					if (dX >= m_pivot_x + MapDataSizeX) break;
 				if (dY < m_pivot_y) break;
 				else
-					if (dY > m_pivot_y + MapDataSizeY) break;
+					if (dY >= m_pivot_y + MapDataSizeY) break;
 
 				if (m_data[dX - m_pivot_x][dY - m_pivot_y].m_object_id == object_id) {
 					m_data[dX - m_pivot_x][dY - m_pivot_y].m_chat_msg = index;
@@ -4113,12 +2062,14 @@ bool CMapData::set_chat_msg_owner(uint16_t object_id, short sX, short sY, int in
 
 void CMapData::clear_chat_msg(short sX, short sY)
 {
+	if (!in_window_cell(sX - m_pivot_x, sY - m_pivot_y)) return;
 	m_game->get_floating_text().clear(m_data[sX - m_pivot_x][sY - m_pivot_y].m_chat_msg);
 	m_data[sX - m_pivot_x][sY - m_pivot_y].m_chat_msg = 0;
 }
 
 void CMapData::clear_dead_chat_msg(short sX, short sY)
 {
+	if (!in_window_cell(sX - m_pivot_x, sY - m_pivot_y)) return;
 	m_data[sX - m_pivot_x][sY - m_pivot_y].m_dead_chat_msg = 0;
 }
 
@@ -4126,8 +2077,8 @@ bool CMapData::get_owner(short sX, short sY, std::string& name, short* owner_typ
 {
 	int dX, dY;
 
-	if ((sX < m_pivot_x) || (sX > m_pivot_x + MapDataSizeX) ||
-		(sY < m_pivot_y) || (sY > m_pivot_y + MapDataSizeY)) {
+	if ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX) ||
+		(sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)) {
 		name.clear();
 		return false;
 	}

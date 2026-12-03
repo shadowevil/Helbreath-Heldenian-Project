@@ -1,0 +1,213 @@
+{
+  "id": "HH-0618",
+  "summary": "Dialogs cost ~30 ms with three open: UI kit is not batched; add per-category draw counter",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    6,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-02T13:22:49Z",
+  "updated": "2026-12-02T17:20:12Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0620"
+    ]
+  },
+  "body": "With Skills, Character Info and System Menu (Graphics) open, the Dialogs profiler scope takes about 30 ms of a 33-37 ms frame and the client drops from about 212-282 fps to 28-40 (user report and measurement, 2026-12-02, Debug, 2560x1080, detail High).\n\n| Open dialogs | Dialogs scope | Frame | FPS |\n|---|---|---|---|\n| none (HUD) | 1.16 ms | 4.72 ms | 282 (overlay closed) |\n| Skills | 4.57 ms | 10.65 ms | 95 |\n| System Menu General | 6.62 ms | 12.64 ms | 78 |\n| System Menu Graphics | 10.01 ms | 16.11 ms | 61 |\n| Character Info | 11.60 ms | 17.48 ms | 46 |\n| all three | 30.15 ms | 37.62 ms | 28 |\n\nAll measured from the on-screen profiler (investigator run, screenshots .claude/scratch/tester/hh_dialog_perf/screens/).\n\n**Cause (code read; draw counts estimated, not counted):** every UI kit piece is its own texture (`kit_art::bake`, kit_art.cpp:208) and its own immediate draw (`kit_art::put`/`fill` -> `SFMLRenderer::draw_texture_region`, sfml_renderer.cpp:1718); text passes are separate draws too (sfml_text_renderer.cpp:719/726). Estimated about 340 draws for Character Info, about 800+ for the trio, about 25-31 us each in Debug. Latent: texture-per-bake since f3418ebb (HH-0500), one call per piece since a3c0ab6a; not caused by the HH-0609 cutover. User: \"I suspect it's a latent issue and probably because we aren't batch drawing the UI Kit\".\n\n**Plan:**\n1. Draw-call counter per profiler category (user: \"We should also add a draw call counter for each category we are showing in the performance tab\"): every renderer, sprite and text draw through one counting helper plus a texture-switch count; `performance_monitor.cpp` notes the count per scope; the overlay shows it beside each ms value.\n2. Pack kit bakes into shared page textures; an order-keeping UI quad batch in the renderer (flush on texture, blend, clip or target change); panel_kit draws kit art before labels; text glyph pages join the batch (phase 2).\n\n**Done when:** the overlay shows draws per category, and the three-dialog case is measured again with the batch: draws and Dialogs ms before and after, Debug and Release.\n\nSource: investigator report, 2026-12-02.\n\n**User ruling, 2026-12-02 (d-142):** \"Absolutely, everything that can be batched should be batched\". G5 approved in full: text glyphs and rect fills/lines into the UI batch (lightning may adopt SDL's method: \"it's a more realistic version anyway\"), the world sprite vertex queue for weather, effects, lights and items (\"Perfect lets do that\"), shadows on shared pages with a pre-pass (\"Sounds good\"). Follow-up fixes reported done (both builds, overlay excluded: draws and switches identical panel open/closed); re-review running.\n\n**Batching pass complete, 2026-12-02:** G5 steps 1-6 committed (423ad046, a19706b4, e7bc6854, 1d6db1b1), each reviewed (Opus) with pixel comparisons. Left: G2 S5 Release measurement (the profiler is Debug-only), night/effect/weather scenes re-measured after step 6. No agent working: back to open.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-02T14:45:24Z",
+      "body": "User, 2026-12-02, on the main menu labels in c4afc9d2 (scaled plates, fake bold, inner bevel): \"Menu is much better\"."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T14:57:06Z",
+      "body": "G5 step 2 (G2 S4, text glyphs in the UI batch) measured. Debug, 2560x1080, three dialogs, Dialogs scope: HEAD 302 draws / 208 tex sw / 16.43 ms -> glyphs batched plus run merging 77 draws / 58 tex sw / 11.95-12.19 ms (3 reads). Pixel-identical: the 1340x680 dialog region has 0 px different from a HEAD build; the HUD strip differs only where the mouse cursor is. Step 1 (exclusion guard, place rollback) done, with no draw impact."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T15:20:27Z",
+      "body": "Stopped at 97% weekly usage. Nothing committed; Windows Debug build succeeds with everything below; Linux build not run this pass.\nStep 3 (rects and lines in the UI batch) done: draw_rect_filled/_to_edges, outline, gradient, rounded fill/outline, draw_pixel, and every draw_line path (rects, bands, Lines runs keyed by primitive) queue through the batch. Patching grid on (Debug, 2560x1080): HEAD 20,508 Other draws / 351.8-354.6 ms total -> batching 4 draws / 24.3 ms -> plus one rect per tile (screen_on_game.cpp) 4 draws / 2.7-4.5 ms. Pixel-identical against a HEAD build at World AA 50% and 0% (differences only on animated sprites, FPS text, the pulsing Tester label). The grid stays in Other: no stage covers it, so a new ProfileStage is needed (not a one-line change).\nText profiler columns (txt ms, txt dr) on every row, Other and Total; overlay excluded. Three dialogs: Dialogs 11.6-12.8 ms / 65 draws, of which text 5.98-6.64 ms / 33 draws. Overhead-names town read not taken.\nHH-0621 (native-size pixel faces, hinting setting) not started."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T16:24:36Z",
+      "body": "G5 step 4 (lightning, Helbreath-SDL method): draw_thunder_effect now builds a midpoint-displaced channel (5 splits, wander 18, roughness 0.62, seeded from the call's arguments) and draws it as additive quads of a 16 px soft strip, blue glow pass then white core, through a new IRenderer::draw_texture_quad that queues into the UI batch. New Debug bridge command effect_test spawns an effect by type. Live check: LIGHTNING_BOLT (151) captured with a jagged white core, blue glow and the strand sprite (.claude/scratch/editor/hh0618/bolt/). Before look not capturable (old exe gone). Windows build verified. Draw count during a bolt unverified (derived: 64 quads per channel, one texture and blend, so one batched run)."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T17:07:08Z",
+      "body": "G5 S2 (world sprites into the batch) edited, not committed. SFMLSprite's plain draws (no shader, current target) now queue their quad through a new SFMLRenderer::draw_sprite instead of submit; batch runs also key on the texture's filtering when queued, which the flush puts back for the draw (so additive draws that smooth a sheet for one draw batch correctly); a sprite sheet's destruction now flushes quads queued from it (SFMLTexture::release). Skewed sprite shadows (m_shadow), AdditiveOffset (shader) draws and DrawToSurface still submit. New Debug bridge command weather_test {type 0-6}.\n\nMeasured, Debug 2560x1080, Elvine (241,109), one overlay read per scene, HEAD+weather_test vs new (ms / draws / tex sw):\n- Town: Objects 1.29/51/27 -> 1.01/27/24.\n- Effect burst (effect_test x60): Effects 5.16/186/34 -> 2.76/21/20; Lights 0.25/8/1 -> 0.17/3/1; Objects 1.18/50/27 -> 0.88/27/23.\n- Rain (weather_test 2): Weather 1.27/112/1 -> 0.35/1/0.\nTown pixel compare against HEAD (panel and FPS bar masked): differences only on a moving rabbit and its shadow, a moving white speck and the pulsing Tester label (two HEAD frames differ by more). Effects and rain random: visual check only, look the same. Windows Debug and Linux client builds succeed."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-02T17:17:57Z",
+      "body": "G5 S3 (shadows) edited, not committed. The loading worker now packs every object shadow mask onto shared pages (shelf packing, 2048 px, 1 px gap, page trimmed to use); the main thread makes each page's texture with its first image, keeping the HH-0620 split. Elvine: 124 shadows on 1 page, textures 14 -> 5 ms (measured, load log). Shadows keep their draw slots; no new pre-pass (the under-objects pass already runs first and now batches). Skewed sprite shadows (m_shadow) go through SFMLRenderer::draw_sprite, so they batch in their slot.\nMeasured, Debug 2560x1080, Elvine (241,109), two overlay reads per build, e7bc6854 vs new: Objects 0.79-0.83 ms / 25 draws / 23 tex sw -> 0.62-0.64 ms / 12 / 12.\nPixel compare (panel and FPS bar masked): differences only on a passer-by walking through and its shadow, and the pulsing Tester label; the player, its skewed shadow, tree and building shadows are identical. Windows Debug and Linux client builds succeed."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Draw counter per profiler category",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Count every draw and texture switch",
+          "status": "done",
+          "started": "2026-12-02T13:39:10Z",
+          "done": "2026-12-02T13:39:10Z"
+        },
+        {
+          "id": "S2",
+          "title": "Show per category in the overlay",
+          "status": "done",
+          "started": "2026-12-02T13:39:11Z",
+          "done": "2026-12-02T13:39:11Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Batch the UI kit",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Shared bake pages",
+          "status": "done",
+          "started": "2026-12-02T13:39:11Z",
+          "done": "2026-12-02T13:55:49Z"
+        },
+        {
+          "id": "S2",
+          "title": "Order-keeping UI quad batch",
+          "status": "done",
+          "started": "2026-12-02T13:55:49Z",
+          "done": "2026-12-02T13:55:49Z"
+        },
+        {
+          "id": "S3",
+          "title": "Kit before labels in panel_kit",
+          "status": "done",
+          "started": "2026-12-02T13:55:49Z",
+          "done": "2026-12-02T13:55:49Z"
+        },
+        {
+          "id": "S4",
+          "title": "Text glyphs in the batch",
+          "status": "done",
+          "started": "2026-12-02T14:56:59Z",
+          "done": "2026-12-02T14:57:00Z"
+        },
+        {
+          "id": "S5",
+          "title": "Measure before and after, Debug and Release",
+          "status": "active",
+          "started": "2026-12-02T14:10:24Z",
+          "done": null
+        },
+        {
+          "id": "S6",
+          "title": "Follow-up: kit page pinning (free stale bakes, not only whole pages)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Survey other high draw-call areas",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "After G1: Sonnet researcher measures draws per category across screens",
+          "status": "done",
+          "started": "2026-12-02T14:32:02Z",
+          "done": "2026-12-02T14:32:02Z"
+        },
+        {
+          "id": "S2",
+          "title": "Report which areas can batch, with a plan",
+          "status": "done",
+          "started": "2026-12-02T14:32:03Z",
+          "done": "2026-12-02T14:32:03Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Overlay not profiled",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Exclude the overlay's own draws and ms from Total and Other",
+          "status": "done",
+          "started": "2026-12-02T14:23:39Z",
+          "done": "2026-12-02T14:23:39Z"
+        },
+        {
+          "id": "S2",
+          "title": "Text columns (txt ms, txt dr) per row, overlay excluded",
+          "status": "done",
+          "started": "2026-12-02T15:33:03Z",
+          "done": "2026-12-02T15:33:03Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Batch the rest (survey)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Rect fills and lines join the UI batch",
+          "status": "done",
+          "started": "2026-12-02T14:57:00Z",
+          "done": "2026-12-02T15:20:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "World sprites through a vertex queue (weather, effects, lights, items)",
+          "status": "active",
+          "started": "2026-12-02T17:04:50Z",
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Shadow masks on pages, drawn in a pre-pass",
+          "status": "active",
+          "started": "2026-12-02T17:17:57Z",
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Review leftovers: exclusion guard, place() rollback",
+          "status": "done",
+          "started": "2026-12-02T14:40:26Z",
+          "done": "2026-12-02T14:56:59Z"
+        },
+        {
+          "id": "S5",
+          "title": "Lightning: adopt Helbreath-SDL's method through the batch",
+          "status": "active",
+          "started": "2026-12-02T16:08:47Z",
+          "done": null
+        }
+      ]
+    }
+  ]
+}

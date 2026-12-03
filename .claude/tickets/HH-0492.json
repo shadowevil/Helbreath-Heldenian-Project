@@ -1,0 +1,76 @@
+{
+  "id": "HH-0492",
+  "summary": "Teleport map lookup compares 10 bytes of a shorter name",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:58:54Z",
+  "updated": "2026-12-01T02:43:26Z",
+  "links": {
+    "commits": [
+      "0d79d97f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0424",
+      "HH-0332"
+    ]
+  },
+  "body": "From the HH-0424 review (by reading, 2026-11-30; older than it): find_destination_map in server_command.cpp memcmps dest_map for 10 bytes, past the end of 'aresden', 'elvine' (client_common_handler.cpp:283, 285) and a tester's text (331). What follows the terminator can make the match fail. The function's summary says 'starts with', which it does not do.\n\n**Done when:** names are compared as strings (d-089), other memcmp name compares of the server are swept, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T23:46:55Z",
+      "body": "HH-0403 / HH-0506 / HH-0492 (server editor, uncommitted; guards 0665e5b5 teleport_handler.cpp, c6a7dcbc teleport_handler.h, quest_manager.cpp, loot_manager.cpp). Compared with 2.20 (hg220/Game.cpp) and 3.82: in both, an unknown map meant another server (a server change), never a refusal; here one server holds every map (d-096), so a missing map is a data fault.\nHH-0403: after HH-0502 (committed 3f98c85e) a teleport to a map that is not loaded is already refused before anything about the player changes: the player stays on the map they are on, saved as usual, and a client request is answered with TeleportRejected(unavailable) (\"Teleport not available\") plus the current map. The old m_is_on_server_change freeze is gone: nothing sets that flag any more (the field and the dead tests in item_manager.cpp and game.cpp remain; removing them touches held files: client.h, item_manager.cpp, game.cpp). Every caller was traced (connection_monitor 11, force_recall 2, init_data, item_manager 3, loot_manager 2, magic_manager, msg_dispatch, quest_manager, teleport_list_manager, war_manager).\nHH-0506: every refusal of the client's own RequestTeleport (data not a letter, no map name, origin request) now ends its wait with the map the player is on: a death, a waiting process and an apocalypse recall ban that began between the auth and the request (before, each returned and left the client on its black screen until init data, which the client never times out on). A dead player is answered in place: init data of the corpse's map, with no tile clear, no placement, no near-client events (clearing would also clear its dead owner entry). Unverified live: the corpse answer; the client's handling of init data with hp 0 while in awaiting_data. Calls from the server (letters, forced recalls) still return silently; they are not waited on. Callers' costs (compared with 2.20, which spent them too because an unloaded map was another server): the fixed-location ticket is used before the call (item_manager.cpp:2085, 2116; held, dirty) and connection_monitor.cpp:185-191 clears m_is_war_location before a refusable recall (existing): both reported, not changed. Fixed: the quest teleport (quest_manager.cpp) checks that the map is loaded before it clears the quest, and refuses with the notice \"That destination is not available.\"; the jail lock (loot_manager.cpp, both towns) is not set when the jail is not loaded. New public teleport_handler::is_map_loaded for such callers. delete_client_relocate (player_session.cpp, held) still saves an unchecked map name: reported on the ticket by the HH-0502 review.\nHH-0492: the loaded-map lookup compares whole names (find_loaded_map no longer cuts a longer name to 10 characters; a name that only starts like a loaded map finds nothing) and the auth handler uses it instead of its own 10-byte memcmp. The wire field is char[11] read through wire_text, so a name is bounded by its field. Not done: server_command.cpp's find_destination_map (held: it is in the held list); the sweep of other memcmp name compares of the server stays open for the later pass.\nBuilt: Windows Debug of a snapshot (HEAD plus the four files): 0 errors, 1 usual warning. Not run live."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-01T00:06:28Z",
+      "body": "Fix round for the review (guards 3ba4327e, 6d7a90a9, 38f33d16). Windows Debug server snapshot (HEAD + my files + a27b's war_manager.cpp/.h, init_data.cpp) built: 0 errors (verified).\n- F1: one approval owes one answer. take_teleport_approval returns approved/stale/none; a stale one (late, or the player moved since) is answered by teleport_handler::decline_teleport_request with the map the player stands on (origin declined, always the stay flow); none stays dropped and logged. Client half: teleport_manager::on_map_loaded now ends a teleport in fading_out; the one-line caller change in network_messages_map.cpp is staged (file under guard 6901c50a): .claude/scratch/editor/hh0403/staged/network_messages_map.patch.txt.\n- S1/S2: teleport_handler::can_teleport_to (death, waiting process, apocalypse recall ban, map not loaded) is asked before the quest is cleared (case 10) and before the bisle / fightzone ticket is spent.\n- L2: the war-location / force-recall / own-town timers restart only when the player moved (start_location_timers).\n- F2: entity_manager create_entity uses the whole-name map::get_map_index (no strcpy, no 10-byte compare). server_command.cpp find_destination_map staged for after layer A: .claude/scratch/editor/hh0403/staged/server_command.patch.txt. Not touched: player_persistence.cpp:128 (another session's uncommitted work); the rest of the name memcmps are prefix classifiers of map families (cityhall, bisle, wrhus, icebound...), left on purpose.\n- HH-0490 line: summon_points = hb::server::war::heldenian_start_points(...)."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:24Z",
+          "done": "2026-12-01T02:43:24Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:25Z",
+          "done": "2026-12-01T02:43:25Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:26Z",
+          "done": "2026-12-01T02:43:26Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

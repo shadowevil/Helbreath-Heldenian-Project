@@ -2,7 +2,7 @@
 """
 Item Database Viewer — visualizes how each DB item renders using its display_id mapping.
 
-Shows all items from gameconfigs.db with:
+Shows all items from world.db (tools/world_db.py; --db for another file) with:
   - Equipped animation preview (direction cycling from the per-item sprite folder)
   - Equip icon, Ground icon, Inventory icon (from the item_atlas sprite folder)
   - Display ID assignment for unmapped items
@@ -28,9 +28,9 @@ from PIL import Image, ImageTk, ImageDraw
 _SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPT_DIR.parent / 'sprite_folder'))
 import sprite_folder
-
-DEFAULT_DB = _SCRIPT_DIR.parent.parent / 'Binaries' / 'Server' / 'gamedata.db'
-DEFAULT_METADATA = _SCRIPT_DIR / 'contents' / 'item_sprite_metadata.json'
+sys.path.insert(0, str(_SCRIPT_DIR.parent))
+from world_db import open_world, required_world_db_path
+DEFAULT_METADATA = _SCRIPT_DIR.parent.parent / 'staged' / 'client' / 'data' / 'general' / 'config' / 'item_sprite_metadata.json'
 DEFAULT_ITEMS_DIR = _SCRIPT_DIR / 'sprites' / 'items'
 DEFAULT_ATLAS = _SCRIPT_DIR / 'sprites' / 'item_atlas'
 
@@ -122,13 +122,17 @@ class ItemDBViewer:
 
 	def _load_db(self, db_path):
 		"""Load all items from the database."""
-		db = sqlite3.connect(str(db_path))
+		db = open_world(db_path, read_only=True)
 		db.row_factory = sqlite3.Row
 		cur = db.cursor()
 		cur.execute(
-			'SELECT item_id, name, equip_pos, '
-			'gender_requirement, display_id '
-			'FROM items ORDER BY item_id'
+			"""
+			SELECT i.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name,
+			       i.equip_pos, i.gender_requirement, i.display_id
+			FROM items AS i
+			LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+			ORDER BY i.item_id
+			"""
 		)
 		self.db_items = [dict(row) for row in cur.fetchall()]
 		db.close()
@@ -533,7 +537,7 @@ class ItemDBViewer:
 
 	def _write_display_id(self, item_id, display_id):
 		"""Write display_id back to the database."""
-		db = sqlite3.connect(str(self.db_path))
+		db = open_world(self.db_path)
 		db.execute('UPDATE items SET display_id = ? WHERE item_id = ?',
 				   (display_id, item_id))
 		db.commit()
@@ -843,17 +847,18 @@ class ItemDBViewer:
 
 def main():
 	parser = argparse.ArgumentParser(description='Item Database Viewer')
-	parser.add_argument('--db', default=str(DEFAULT_DB), help='Path to gameconfigs.db')
+	parser.add_argument('--db', help='Path to world.db (default: the server\'s, tools/world_db.py)')
 	parser.add_argument('--metadata', default=str(DEFAULT_METADATA),
-						help='Path to ItemSpriteMetadata.json')
+						help='Path to item_sprite_metadata.json')
 	parser.add_argument('--items-dir', default=str(DEFAULT_ITEMS_DIR),
 						help='Path to the per-item sprite folders directory')
 	parser.add_argument('--atlas', default=str(DEFAULT_ATLAS),
 						help='Path to the item_atlas sprite folder')
 	args = parser.parse_args()
+	db_path = args.db or required_world_db_path()  # resolved only when --db is not given
 
 	root = tk.Tk()
-	app = ItemDBViewer(root, args.db, args.metadata, args.items_dir, args.atlas)
+	app = ItemDBViewer(root, db_path, args.metadata, args.items_dir, args.atlas)
 	root.mainloop()
 
 

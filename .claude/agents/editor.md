@@ -30,6 +30,13 @@ and every write goes to an absolute path inside the project. A refusal costs a t
 - Git follows the global rules, and commits are the Coordinator's. Use `git mv`/`git rm` only when your brief
   says so; never commit, push, pull, reset or rewrite history. `git diff`, `git status` and `git log` are fine.
 - Never: writing outside your files, builds, restarting the server or client (ask the Coordinator).
+- **Never start, stop or restart any game server**, scratch or WSL included (d-051: "You control and manage
+  servers. Agents run the clients"). Run clients against the Coordinator's one server; ask the Coordinator for
+  a redeploy with your build, a restart, or a stopped server. A brief cannot override this.
+- **Batch your client tests** (d-144, user 2026-12-02: "instead we can prioritize batch testing doing multiple
+  tests in a single client"): plan every check a build needs, then run them all in one client launch (one
+  login, then each check in turn, screenshots as you go). Relaunch only for a new build or a setting that needs
+  a restart.
 
 # Standards that bind this role
 

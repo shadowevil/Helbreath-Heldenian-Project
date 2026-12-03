@@ -1,0 +1,56 @@
+{
+  "id": "HH-0217",
+  "summary": "request_join_party_handler copies msg_size bytes into a 256-byte buffer",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:49:10Z",
+  "updated": "2026-11-27T18:52:56Z",
+  "links": {
+    "commits": [
+      "f2a21b33"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0211"
+    ]
+  },
+  "body": "The server's request_join_party_handler (sources/server/, search the name) copies msg_size bytes from the received message into buff[256] with no bound: a client message longer than 256 bytes overflows the stack buffer.\n\n**Done when:** the copy is bounded by the buffer (or the handler reads the struct with packet_or_refuse), a forged long message is refused or truncated without overflow, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Coordinator, 2026-11-27 (pm):** the editor found request_join_party_handler has no caller (the live join path is join_party_handler via CommandCommon text, already bounded), so this is a latent overflow in dead code, not reachable today; severity lowered to low. Bounded copies applied there and in 7 same-shape handlers (also uncalled); server build 0 errors; Sonnet review running. Removing the uncalled handlers is a separate cleanup.\n\n**Done, 2026-11-27 (pm):** f2a21b33. Sonnet review PASS: every clamp terminates, no signed/unsigned mix, in-range messages unchanged; all eight handlers confirmed to have no caller, so there is nothing to test live. Server Debug build 0 errors. Removal of the dead handlers filed separately.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:51:14Z",
+      "body": "Edited (checkpoint 7e8745de): every memcpy(buff, data, msg_size) site bounded in sources/server/game.cpp and war_manager.cpp. request_join_party_handler also had strcpy into name[12], now bounded. set_player_profile had a size_t underflow (msg_size - 7 <= 0 never true), now msg_size <= 7. All these handlers have no callers (dead code). Not built, not reviewed."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bound every unbounded handler copy",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Bound request_join_party_handler",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Bound same-shape sites",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "HH-0363",
+  "summary": "Client: delete the unreachable Overlay_Msg and GameMode::Msg",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "client",
+  "created": "2026-11-30T02:52:21Z",
+  "updated": "2026-11-30T03:15:07Z",
+  "links": {
+    "commits": [
+      "4d45c70d"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0336"
+    ]
+  },
+  "body": "Client Overlay_Msg is dead: nothing calls change_game_mode(GameMode::Msg) (HH-0336 editor, read from code 2026-11-29; the HH-0336 review is asked to confirm).\n\n**Done when:** overlay_msg.cpp/.h, the GameMode::Msg entry and the project-file entries are gone, both platforms build, reviewed.\n\nSource: HH-0336, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** 4d45c70d. Review PASS: no reference left, every GameMode value is explicit so none shifts. Editor reports Windows and Linux client builds pass (working tree).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T03:12:21Z",
+      "body": "2026-11-29 (client editor): Overlay_Msg deleted. overlay_msg.cpp/.h removed with git rm (staged; both were unmodified), GameMode::Msg removed from game_mode.h, its two cases and the include removed from game.cpp, Client.vcxproj and .filters entries removed (line endings kept; client CMake uses no per-file list for it). Windows Debug client build verified, Linux client build verified. Left uncommitted. Bak checkpoint b54d82fb."
+    }
+  ]
+}

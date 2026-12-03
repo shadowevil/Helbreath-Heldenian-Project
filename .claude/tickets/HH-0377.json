@@ -1,0 +1,63 @@
+{
+  "id": "HH-0377",
+  "summary": "Bag auto-placement ignores the shown position, so pictures can overlap",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:20:03Z",
+  "updated": "2026-12-01T02:41:22Z",
+  "links": {
+    "commits": [
+      "93592914"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0328"
+    ]
+  },
+  "body": "find_free_inventory_spot (network_messages_items.cpp) tests stored item bounds, while the bag draws pictures shifted inside the art (item_place, HH-0328; up to 28 px up or down, 17 px sideways). Simulated by the HH-0328 reviewer over 200 random bags of up to 12 items: 820 of 2185 pictures overlapped another, 16 more than half covered, none fully.\n\n**Done when:** free spots are tested with the shown position, built on both platforms, reviewed, seen live.\n\nSource: HH-0328 re-review, 2026-11-29.\n\nUncommitted, checkpoint 2d65eeed. **2.20 compared first (2.20-Client-Source Game.cpp):** 2.20 has no free-spot search (a new item takes a same-named item's position, else 40,30; about 43969 and 44112) and draws at the stored position with no shift (about 21028). So 2.20 does not do the same as ours: the search is HH-0293's (d-069) and the shift HH-0328's.\n\nFix: `DialogBox_Inventory::shown_place` is the one place function (draw, hit test, drag); `find_free_inventory_spot` compares candidate and placed items at their shown places. Scan order, the (40,30) fallback, stored positions and SETITEMPOS are unchanged. Windows All Debug built (no source changed during it). Linux and the live check are unverified.\n\n**Committed, 2026-11-30 (pm):** 93592914. Opus re-reviews PASS. 2.20 has no free-spot search at all; ours (HH-0293, HH-0328) is kept. Windows client Debug built by the editor with no source changed; the scale checks are offline models, not the client. Linux and live checks pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3b47b49a exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:41:20Z",
+          "done": "2026-12-01T02:41:21Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:41:21Z",
+          "done": "2026-12-01T02:41:21Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:41:22Z",
+          "done": "2026-12-01T02:41:22Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

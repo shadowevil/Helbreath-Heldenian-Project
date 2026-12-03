@@ -1,49 +1,45 @@
 #include "game.h"
+#include "event_list_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "localization.h"
 #include <cstdio>
 #include <cstring>
 #include "screen_on_game.h"
 
 namespace NetworkMessageHandlers {
-	void HandleSlateCreateSuccess(CGame* game, char* data)
+	void HandleSlateCreateSuccess(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_CREATESUCCESS, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.created"), 10);
 	}
 
-	void HandleSlateCreateFail(CGame* game, char* data)
+	void HandleSlateCreateFail(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_CREATEFAIL, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.creation_failed"), 10);
 	}
 
-	void HandleSlateInvincible(CGame* game, char* data)
+	void HandleSlateInvincible(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_INVINCIBLE, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.invincibility"), 10);
 		game->on_game()->m_using_slate = true;
 	}
 
-	void HandleSlateMana(CGame* game, char* data)
+	void HandleSlateMana(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_MANA, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.mana_refill"), 10);
 		game->on_game()->m_using_slate = true;
 	}
 
-	void HandleSlateExp(CGame* game, char* data)
+	void HandleSlateExp(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_EXP, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.experience_bonus"), 10);
 		game->on_game()->m_using_slate = true;
 	}
 
-	void HandleSlateStatus(CGame* game, char* data)
+	void HandleSlateStatus(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATECLEAR, 10);
+		event_list_manager::get().add_event(hb::client::tr("notice.slate.effect_expired"), 10);
 		game->on_game()->m_using_slate = false;
-	}
-
-	void HandleSlateBerserk(CGame* game, char* data)
-	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_BERSERK, 10); // "Berserk magic casted!"
-		game->on_game()->m_using_slate = true;
 	}
 } // namespace NetworkMessageHandlers

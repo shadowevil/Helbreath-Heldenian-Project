@@ -1,0 +1,33 @@
+{
+  "id": "HH-0186",
+  "summary": "Character load ignores part-load failures: a later save can wipe items/bank/skills",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:45:00Z",
+  "updated": "2026-11-27T11:57:23Z",
+  "links": {
+    "commits": [
+      "a55d6fd4"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0176"
+    ]
+  },
+  "body": "load_player_data_from_db (sources/server/game.cpp, as of 2026-11-27; item, bank, equip, magic and skill loads near lines 4627, 4637, 4674, 4709, 4771, 4783, 4791) ignores the return value of each part-load. If one read fails, the load still counts as a success with that part empty, and the next autosave or logout writes the empty part over the real rows (save_character_snapshot rewrites the child tables).\n\nFound by reading, in the HH-0176 Opus review. Not reproduced; the impact is unverified.\n\n**Done when:** every part-load returns bool, any failure fails the whole load (the client is deleted unsaved), and a scratch test with a forced read failure shows the player.db rows unchanged.\n\nSource: HH-0176 review, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS plus delta re-check PASS (seven loaders return true only on done, bind failures fail too, the only caller deletes unsaved). Scratch server: a forced mid-read failure on character_items refused the login with player.db rows identical; the real table loads normally. Commit a55d6fd4.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T11:53:19Z",
+      "body": "**Fixed, uncommitted, 2026-11-27** (client editor on server work; checkpoint 61b1ea54).\n\n**Changes:**\n- `sources/server/db/player_store.cpp`, +28/-14: the seven part-loaders that `load_player_data_from_db` calls are items, bank items, item positions, item equips, magic mastery, skill mastery and skill ssn.\n  - Each already returned `bool`, but a read error mid-loop just ended `while (step() == row)` and the function still returned true.\n  - Each now keeps the last step result and returns `step == player_done`.\n  - The edit was scripted and bytes-preserving: 7 loops and 7 tails, counted before applying.\n- `sources/server/game.cpp`, `load_player_data_from_db`: every part-load result is checked.\n  - A failure logs `Character load failed reading <part> for '<name>': <sqlite error>` and returns false.\n  - The caller (`init_player_data`) then deletes the client with save=false. I checked that the unsaved branch of `delete_client` never reaches the save.\n- The other read loops in `player_store.cpp` (character list, equipped appearances, stats) are left as they are; they are not part of the character load.\n\n**Measured:**\n- Windows Debug server: 0 errors. GCC: `db/player_store.cpp` and `game.cpp` recompiled with 0 warnings.\n- Scratch server (`.claude/scratch/editor/hh0186/srv`, ports 2513/9921, the fresh Debug Server.exe, read-only backups of the live databases):\n  - After boot, `character_items` in the copy was replaced by a view that raises an integer-overflow error from slot 5 on, a real mid-read failure.\n  - Tz4423's enter-game was refused with `Character load failed reading items for 'Tz4423': schemata: step: integer overflow (sqlite 1)`, and the client returned to the main menu.\n  - The characters row was identical before and after, the 15 item rows were identical, and the log shows no save attempt.\n  - With the real table restored, Tz4423 loaded into elvine (172,145) normally.\n- The scratch server and client are stopped by PID and deleted. The live server was untouched."
+    }
+  ]
+}

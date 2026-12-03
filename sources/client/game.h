@@ -1,8 +1,4 @@
-﻿// game.h: interface for the CGame class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include "native_types.h"
 #include <cstdio>
@@ -17,12 +13,17 @@
 #include <vector>
 #include <sstream>
 #include <array>
+#include <string>
+#include <string_view>
 #include <format>
-#include <unordered_map>
 
 #include <functional>
+#ifdef DEF_CLAUDE_TESTING
+#include <chrono>
+#endif
 
 #include "global_def.h"
+#include "login_result.h"
 #include "login_version.h"
 #include "game_geometry.h"
 #include "renderer.h"
@@ -35,18 +36,20 @@
 #include "bitmap_font_factory.h"
 #include "input.h"
 #include "asio_socket.h"
-#include "io_service_pool.h"
+#include "net_link.h"
 #include "sprite_id.h"
+#include "config_sync.h"
 #include "cursor_art.h"
 #include "misc.h"
-#include "chat_msg.h"
+#include "primitive_types.h"
 #include "effect.h"
 #include "map_data.h"
 #include "action_id.h"
 #include "action_id_client.h"
 #include "net_messages.h"
-#include "client_messages.h"
+#include "server_clock.h"
 #include "char_info.h"
+#include "color_palette.h"
 #include "item/item.h"
 #include "magic.h"
 #include "skill.h"
@@ -78,14 +81,7 @@ enum class OverlayType {
 	Connecting,
 	WaitingResponse,
 	LogResMsg,
-	QueryForceLogin,
 	QueryDeleteCharacter
-};
-
-struct item_draw_ref
-{
-	hb::shared::sprite::ISprite* sprite;
-	int16_t frame;
 };
 
 // Temporary storage for character creation screen data
@@ -114,17 +110,13 @@ public:
 	template<typename T>
 	T* get_active_screen_as() { return GameModeManager::get_active_screen_as<T>(); }
 
-	// Convenience accessor — routes through the active Screen_OnGame
+	// Routes through the active Screen_OnGame
 	DialogBoxManager& get_dialog_box_manager();
-	// Convenience accessor — routes through the active Screen_OnGame gameplay state
 	Screen_OnGame* on_game();
-
-
-	// Connect to the game server using stored connection info
-	void connect_to_game_server();
 
 	// --- application overrides ---
 	bool on_initialize() override;
+	void on_window_realization_failed(std::string_view detail) override;
 	bool on_start() override;
 	void on_uninitialize() override;
 	void on_run() override;
@@ -133,9 +125,8 @@ public:
 	void on_key_event(KeyCode key, bool pressed) override;
 	bool on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	                   uint32_t message, uintptr_t wparam, intptr_t lparam) override;
-	// CLEROTH - AURAS
-	void check_active_aura(short sX, short sY, uint32_t time, short owner_type);
-	void check_active_aura2(short sX, short sY, uint32_t time, short owner_type);
+
+	using application::request_quit;   // change_game_mode ends the run loop
 
 	// Camera for viewport management
 	CCamera m_Camera;
@@ -147,159 +138,59 @@ public:
 	std::unique_ptr<hb::client::agent_bridge> m_agent_bridge;
 #endif
 
-	void read_settings();
-	void write_settings();
-
-	void create_screen_shot();   // Queues a screenshot of the next rendered frame
-	void save_screen_shot();     // Stamps and saves the frame; on_render calls it before the present
-	void crusade_war_result(int winner_side);
-	void crusade_contribution_result(int war_contribution);
-	void cannot_construct(int code);
-	void set_top_msg(const char* string, unsigned char last_sec);
-	void grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties);
-	void meteor_strike_coming(int code);
-
-	// A text button of the old Button sheet from the panel kit: the frame picks the label, size, placement offset
-	// and hover state (button_frames.h), (sX, sY) is where the old frame was drawn. Not a sprite draw.
-	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);
-	// The same button drawn into r instead of the frame's own place and size (the label keeps the kit's size)
-	void draw_text_button_in(int frame, const hb::client::kit_rect& r, bool is_trans = false);
-	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
-	// Loads the panel kit (<sprites>/panelkit) and the HUD kit (<sprites>/hudkit); false, logged, when either is
-	// missing or bad. Screen_Loading calls it once and treats false as a fatal load error.
+	/// <summary>Loads the panel kit and the HUD kit from the archives.</summary>
+	/// <tags>panel kit, hud kit, ui, loading</tags>
+	/// <returns>False, logged, when either is missing or bad.</returns>
+	/// <remarks>Screen_Loading calls it once and treats false as a fatal load error.</remarks>
 	bool load_ui_kits();
-	// The required kits, loaded by load_ui_kits before any screen draws; std::logic_error if used before that
+	/// <summary>Returns the required kits loaded by load_ui_kits before any screen draws.</summary>
+	/// <tags>panel kit, hud kit, ui</tags>
+	/// <exception cref="std::logic_error">Thrown when used before load_ui_kits.</exception>
 	hb::client::panel_kit& get_panel_kit();
 	hb::client::copyright_notice& get_copyright_notice();   // the front-end screens' copyright lines (HH-0088)
 	hb::client::hud_kit& get_hud_kit();
-	void add_map_status_info(const char* data, bool is_last_data);
-	void request_map_status(const char* map_name, int mode);
-	// draw_dialog_boxs REMOVED — use get_dialog_box_manager().draw_all()
-	std::string format_comma_number(uint64_t value);
 
-	void response_panning_handler(char * data);
-	void set_ilusion_effect(int owner_h);
-	void noticement_handler(char * data);
-	CItem* get_item_config(int item_id) const;
-	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
-	short find_item_id_by_name(const char* item_name);
-	void load_game_msg_text_contents();
-	const char* get_npc_config_name_by_id(short npcConfigId) const;
-	short resolve_npc_type(short npcConfigId) const;
-
-	void use_shortcut( int num );
-	void draw_cursor();
 	void on_update();   // Logic update: audio, timers, network, game state
-	void update_alt_enter();   // Alt+Enter: windowed <-> the saved fullscreen mode, on every screen
 	bool m_alt_enter_latched = false;   // the chord is held: its Enter stays hidden from the screens
 	void on_render();   // render only: clear backbuffer -> draw -> flip
-	void update_holiday_tiles();  // Swap holiday tile variants based on current month
 
-	void npc_talk_handler(char * packet_data);
-	void set_camera_shaking_effect(short dist, int mul = 0);
-	void clear_skill_using_status();
-	bool check_ex_id(const char* name);
-	bool check_local_chat_command(const char* pMsg);
-	char get_official_map_name(const char* map_name, char* name);
-	char get_hardcoded_map_index(const char* map_name, char* name);
-	uint32_t get_level_exp(int level);
-	void draw_version();
-	bool is_item_on_hand();
-	void dynamic_object_handler(char * data);
-	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
-	void load_text_dlg_contents(int type);
-	int  load_text_dlg_contents2(int type);
-	void request_full_object_data(uint16_t object_id);
-	void retrieve_item_handler(char * data);
-	void civil_right_admission_handler(char * data);
-	void request_teleport_and_wait_data();
-	void point_command_handler(int indexX, int indexY, char item_id = -1);
-	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
-	// shift_guild_operation_list / put_guild_operation_list REMOVED — use DialogBox_GuildOperation
-	// init_player_characteristics MOVED to network_messages_player.cpp
-	void common_event_handler(char * data);
-	// get_top_dialog_box_index, enable_dialog_box, disable_dialog_box REMOVED
-	// — use get_dialog_box_manager().get_top_id(), enable_dialog_box(), disable_dialog_box()
-	void init_item_list(char * packet_data);
-	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
-	void chat_msg_handler(char * packet_data);
-	void release_unused_sprites();
 	void handle_key_up(KeyCode key);
-	void change_game_mode(GameMode mode);
-	void log_recv_msg_handler(char* data, uint32_t msg_size);
-	void log_response_handler(char * packet_data, uint32_t msg_size);
-	void on_log_socket_event();  // MODERNIZED: Polls socket instead of handling window messages
 	void on_timer();
-	void log_event_handler(char * data);
-	void read_map_data(short pivot_x, short pivot_y, const char* packet_data);
-	void motion_event_handler(char * packet_data);
-	void init_data_response_handler(char * packet_data);
-	void init_player_response_handler(char * data);
-	void connection_establish_handler(char where);
-	void motion_response_handler(char * packet_data);
-	void game_recv_msg_handler(uint32_t msg_size, char * data);
-	// Convenience accessor — routes through the active Screen_OnGame
+#ifdef DEF_CLAUDE_TESTING
+	// Debug hooks on the EntityUpdates path (HH-0207 T6, HH-0237), driven by the bridge command entity_test.
+	static constexpr std::size_t entity_test_max_held = 8;
+	struct entity_test_hooks
+	{
+		struct held_frame
+		{
+			std::vector<char> bytes;
+			std::chrono::steady_clock::time_point due; // time_point::max() = until a release
+		};
+		bool forget_armed = false;  // the next body entry for forget_id is applied as a body-less stop (an unknown id)
+		uint16_t forget_id = 0;
+		bool hold_armed = false;    // the next frame with a body entry (for hold_id when not 0) is held back
+		uint16_t hold_id = 0;
+		bool hold_until_release = true;
+		int hold_ms = 0;
+		std::vector<held_frame> held;
+		bool replaying = false;     // a held frame is being handled: the hooks do not fire again
+	};
+	entity_test_hooks m_entity_test;
+#endif
+	// Routes through the active Screen_OnGame
 	floating_text_manager& get_floating_text();
-	// --- Packet transport API (caller constructs packet, CGame owns the wire) ---
-	bool send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
-
+	// --- Packet transport API (the caller constructs the packet, net_link sends it) ---
 	template<typename PacketT>
 	bool send_game_packet(const PacketT& pkt, bool encrypt = true)
 	{
-		return send_game_packet_impl(pkt, sizeof(PacketT), encrypt);
+		return hb::client::send_game_packet_impl(this, pkt, sizeof(PacketT), encrypt);
 	}
 
-	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
-	bool send_chat_message(const char* text);
-
-	void set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size);
-
-	// Queues a request for the login server (sent once the connection is up). This starts a new request, so
-	// it re-arms the one clock-skew retry. connect_port is the port the request connects to; 0 means the
-	// normal login port. A request that carries a build token is remembered so it can be re-signed.
-	template<typename PacketT>
-	void set_pending_login_packet(const PacketT& pkt, int connect_port = 0)
-	{
-		set_pending_login_packet_impl(pkt, sizeof(PacketT));
-		m_clock_skew_retried = false;
-		m_login_port = (connect_port != 0) ? connect_port : m_log_server_port;
-		if constexpr (requires { pkt.build_proof; })
-		{
-			m_login_resign = [pkt](std::vector<char>& out, std::int32_t window_offset)
-			{
-				PacketT signed_copy = pkt;
-				hb::client::fill_login_version(signed_copy, window_offset);
-				const char* bytes = reinterpret_cast<const char*>(&signed_copy);
-				out.assign(bytes, bytes + sizeof(PacketT));
-			};
-		}
-		else
-		{
-			m_login_resign = nullptr;
-		}
-	}
-
-	// Reconnects and resends the last signed login request with the server's clock window. False when it
-	// cannot or must not retry (no signed request, already retried once, offset out of bounds).
-	bool retry_login_with_server_window(uint32_t server_window);
-
-	bool check_send_result(int result);
-	void command_processor(short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button);
-	bool process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
-	bool process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
-	void process_motion_commands(uint16_t action_type);
-	void on_game_socket_event();  // MODERNIZED: Polls socket instead of handling window messages
 	void handle_key_down(KeyCode key);
 	// Platform specifics (passed from main, used in on_initialize)
 	hb::shared::types::NativeInstance m_native_instance;
 	int m_icon_resource_id;
 
-	void start_bgm();  // Forwards to audio_manager based on current location
-
-	int has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType);
-	void show_heldenian_victory(short side);
-
-	//50Cent - Repair All
 	short totalItemRepair;
 	int totalPrice;
 	struct
@@ -307,8 +198,6 @@ public:
 		char index;
 		short price;
 	} m_repair_all[hb::shared::limits::MaxItems];
-
-	bool item_drop_history(short item_id);
 
 	GameTimer m_game_timer;
 
@@ -319,6 +208,7 @@ public:
 	std::unique_ptr<hb::shared::sprite::ISpriteFactory> m_sprite_factory;  // Sprite factory for creating sprites
 	hb::shared::sprite::SpriteCollection m_sprite;
 	hb::shared::sprite::SpriteCollection m_tile_spr;
+	std::vector<bool> m_map_tile_sprite_pins;  // m_tile_spr indices the current map uses: kept loaded while on it
 	bool m_holiday_tiles_active = false;
 	hb::shared::sprite::SpriteCollection m_effect_sprites;
 	hb::shared::sprite::SpriteCollection m_item_sprites;	// Atlas: [0]=equip, [1]=ground, [2]=pack
@@ -335,16 +225,20 @@ public:
 	char_creation_data m_new_char;
 
 	std::unique_ptr<CMapData> m_map_data;
-	std::unique_ptr<hb::shared::net::IOServicePool> m_io_pool;  // 0 threads = manual poll mode for client
-	std::unique_ptr<hb::shared::net::ASIOSocket> m_g_sock;
-	std::unique_ptr<hb::shared::net::ASIOSocket> m_l_sock;
+	hb::client::net_service m_net;   // the network thread and the game and login links (HH-0150)
+	hb::client::net_link& game_link() { return m_net.game(); }
+	hb::client::net_link& login_link() { return m_net.login(); }
 	std::unique_ptr<effect_manager> m_effect_manager;
 	std::array<std::unique_ptr<CMagic>, hb::shared::limits::MaxMagicType> m_magic_cfg_list;
 	std::array<std::unique_ptr<CSkill>, hb::shared::limits::MaxSkillType> m_skill_cfg_list;
-	std::unique_ptr<CMsg> m_ex_id;
+	hb::client::named_config_download<CMagic, hb::shared::limits::MaxMagicType> m_magic_config_download;
+	hb::client::named_config_download<CSkill, hb::shared::limits::MaxSkillType> m_skill_config_download;
+	std::string m_ex_id;
 
 	std::array<std::unique_ptr<CCharInfo>, 4> m_char_list;
-	std::array<std::unique_ptr<CMsg>, game_limits::max_game_msgs> m_game_msg_list;
+	/// <summary>Game message table loaded from contents/gamemsglist.txt; an empty entry is unset.</summary>
+	/// <tags>game messages, text, contents</tags>
+	std::array<std::string, game_limits::max_game_msgs> m_game_msg_list;
 
 
 	std::vector<char> m_pending_login_packet;
@@ -359,19 +253,15 @@ public:
 	uint32_t m_cur_time;
 	uint32_t m_check_conn_time, m_check_spr_time, m_check_chat_time;
 	uint32_t m_check_connection_time;
-	uint32_t m_restart_count_time;
-	uint32_t m_observer_cam_time;
+	hb::client::server_clock m_server_clock;   // The server's wall clock as the client estimates it (HH-0137)
+	uint32_t m_restart_count_time = 0;
 	uint32_t m_damaged_time;
 
-	//v2.2
 	uint32_t m_monster_event_time;
 	short m_monster_id;
 	short m_event_x, m_event_y;
 
-	//v2.183 Hunter Mode - Moved to CPlayer
-
 std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
-	bool m_is_first_conn;
 	bool m_is_server_changing = false;
 
 	bool m_hide_local_cursor;
@@ -390,21 +280,17 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	uint32_t m_last_net_msg_id;
 	uint32_t m_last_net_msg_time;
 	uint32_t m_last_net_msg_size;
-	uint32_t m_last_net_recv_time;
+	uint32_t m_last_net_recv_time;   // GameClock ms the packet being dispatched arrived, stamped on the network thread
 	uint32_t m_last_npc_event_time;
 
 
 	int m_total_char;
 	short m_magic_short_cut;
-	int m_accnt_year, m_accnt_month, m_accnt_day;
-	int m_ip_year, m_ip_month, m_ip_day;
 
 	short m_recent_short_cut;
 	std::array<short, 6> m_short_cut{}; // Snoopy: 6 shortcuts
 
-	int m_time_left_sec_account, m_time_left_sec_ip;
 	int m_log_server_port, m_game_server_port;
-	int m_block_year, m_block_month, m_block_day;
 	int m_net_lag_count;
 	std::array<short, hb::shared::item::DEF_MAXITEMEQUIPPOS> m_item_equipment_status{};
 	short m_mcx, m_mcy;
@@ -417,21 +303,18 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	char m_item_order[hb::shared::limits::MaxItems];
 	static constexpr int AmountStringMaxLen = 20;
 	std::string m_amount_string;
-	int m_restart_count;
+	int m_restart_count = -1;   // -1: no restart countdown; 0 sends RequestRestart, so it must not start at 0 (HH-0281)
 
 	// Overlay system state
 	OverlayType m_active_overlay = OverlayType::None;
-	char m_overlay_context;      // Which background screen (replaces m_msg[0] for overlay)
-	char m_overlay_message;      // Message code (replaces m_msg[1] for overlay)
 	uint32_t m_overlay_start_time;  // When overlay was shown
 
-	char m_msg[200];
+	hb::client::login_result m_login_result;   // what the login-result overlay shows next (set by show_log_result)
 	std::string m_location;
 	std::string m_cur_location;
 	std::string m_mc_name;
 	std::string m_map_name;
 	std::string m_map_message;
-	std::unordered_map<std::string, std::string> m_map_display_names;
 	char m_map_index;
 	char m_cur_focus, m_max_focus;
 	char m_arrow_pressed;
@@ -452,44 +335,32 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::string m_game_server_name; //  Gateway
 
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
-	bool cache_process_item_config(char* data, uint32_t msg_size);
-	bool cache_process_magic_config(char* data, uint32_t msg_size);
-	bool cache_process_skill_config(char* data, uint32_t msg_size);
-	bool cache_process_npc_config(char* data, uint32_t msg_size);
-	bool cache_process_map_config(char* data, uint32_t msg_size);
-	bool cache_process_balance_config(char* data, uint32_t msg_size);
-	bool cache_process_color_palette(char* data, uint32_t msg_size);
-	bool cache_process_attribute_types(char* data, uint32_t msg_size);
+	hb::client::named_config_download<CItem, 5000> m_item_config_download;
 
-	std::array<hb::shared::render::Color, 256> m_color_palette{};
-	bool m_color_palette_loaded = false;
+	hb::client::color_palette m_color_palette;
 
-	uint8_t m_prefix_multiplier[16]{};
-	uint8_t m_secondary_multiplier[16]{};
-	bool m_attribute_types_loaded = false;
+	static constexpr std::size_t affix_multiplier_count = 16;
+	uint8_t m_prefix_multiplier[affix_multiplier_count]{};
+	uint8_t m_secondary_multiplier[affix_multiplier_count]{};
+	std::array<std::array<uint8_t, affix_multiplier_count>, 2> m_affix_multiplier_download{};
 
-	struct NpcConfig { short npcType = 0; std::string name; bool valid = false; };
-	std::array<NpcConfig, hb::shared::limits::MaxNpcConfigs> m_npc_config_list{};   // indexed by npc_id
-	int m_npc_configs_received = 0;
-	int m_map_configs_received = 0;
+	class npc_config
+	{
+	public:
+		short m_type = 0;
+		std::string m_name_key;
+	};
+	std::array<std::unique_ptr<npc_config>, hb::shared::limits::MaxNpcConfigs> m_npc_config_list{};
+	hb::client::named_config_download<npc_config, hb::shared::limits::MaxNpcConfigs> m_npc_config_download;
+	hb::client::config_progress m_config_progress;   // what has arrived of each config set since the login
 
 	enum class ConfigRetryLevel : uint8_t { None = 0, CacheTried = 1, ServerRequested = 2, Failed = 3 };
-	ConfigRetryLevel m_config_retry[5]{};  // indexed by ConfigCacheType (Items=0, Magic=1, Skills=2, Npcs=3, Maps=4)
+	ConfigRetryLevel m_config_retry[4]{};  // indexed by ConfigCacheType (Items=0, Magic=1, Skills=2, Npcs=3)
 	uint32_t m_config_request_time = 0;
 	static constexpr uint32_t CONFIG_REQUEST_TIMEOUT_MS = 10000;
 
 	bool m_init_data_ready = false;      // RESPONSE_INITDATA received, waiting for configs
 	bool m_configs_ready = false;       // All configs loaded, safe to enter game
-
-	bool ensure_config_loaded(int type);
-	bool try_replay_cache_for_config(int type);
-	void request_configs_from_server(bool items, bool magic, bool skills, bool npcs = false, bool maps = false, bool balance = false, bool color_palette = false, bool attribute_types = false);
-	void check_configs_ready_and_enter_game();
-
-	bool ensure_item_configs_loaded()  { return ensure_config_loaded(0); }
-	bool ensure_magic_configs_loaded() { return ensure_config_loaded(1); }
-	bool ensure_skill_configs_loaded() { return ensure_config_loaded(2); }
-	bool ensure_npc_configs_loaded()   { return ensure_config_loaded(3); }
 
 	hb::shared::geometry::GameRectangle m_player_rect, m_body_rect;
 

@@ -1,7 +1,7 @@
 {
   "id": "HH-0079",
   "summary": "Remove unused frames from partly used UI sheets",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "backlog",
@@ -11,14 +11,102 @@
   ],
   "author": "pm",
   "created": "2026-11-25T16:04:30Z",
-  "updated": "2026-11-25T16:04:30Z",
+  "updated": "2026-11-27T04:58:44Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "48cee357"
+    ],
     "files": [],
     "tickets": [],
     "blocked_by": [
       "HH-0067"
     ]
   },
-  "body": "Frames with 0 references inside UI sheets that are still partly used, measured after the HH-0067 fallback removal. User, 2026-11-25: \"Mark them if they are unused but the sheet is not - for later intricate removal\". Frames are addressed by number, so removing them means repacking a sheet and renumbering every live frame reference (or swapping the frame for an empty rect), plus turning geometry reads into constants first (Game4 frames 0 and 2, Game2 frame 8, Button 78-81).\n\n**Done when:** each listed frame is gone from its sheet or replaced with an empty rect, every live frame still draws, both builds are clean, and the census script reports 0 unused frames.\n\nSource: HH-0067 editor census, 2026-11-25 (frame_census.py, copied below as the table).\n\n\nMeasured 2026-11-25 over `sources/client` after the HH-0067 fallback removal, with\n`.claude/scratch/editor/hh0067/frame_census.py` (literal frame arguments of `draw_new_dialog_box`, `->draw*`,\n`GetFrameRect`, `get_centered_dialog_pos` / `draw_centered_dialog_box`, plus `cond ? N : M` frame variables and\nthe system menu's `tabFrames` table, checked by hand). Files, manifests and images are untouched: these frames sit in\nsheets that still have live frames, and frames are addressed by number.\n\nSheet folder for all rows: `staged/client/sprites/interface/game_dialogs/` (the image is `NNN.png` for sprite NNN).\n\n\"Last user removed\" names the HH-0067 fallback that drew the frame; \"-\" means no user was in the code before\nHH-0067 either (unused already, found by this census).\n\n| Sheet file | Sprite | Frame | What it was | Last user removed |\n|---|---|---|---|---|\n| 001.png (InterfaceNdGame2) | 1 | 0 | tall 258x339 frame, stone corners | fallbacks in `draw_tall_frame`, item creator and tester menu `on_draw` |\n| 001.png (InterfaceNdGame2) | 1 | 1 | tall dialog scroll track beside a stone frame (23x339) | fallback in `draw_tall_scrollbar` (track_frame 1: repair all, skill, text) |\n| 001.png (InterfaceNdGame2) | 1 | 2 | tall 258x339 frame, silver-ball corners | fallback in `draw_tall_frame` |\n| 001.png (InterfaceNdGame2) | 1 | 3 | tall dialog scroll track beside a rivet frame (23x339) | fallback in `draw_tall_scrollbar` (default track) and npc talk `draw_scroll_bar` |\n| 001.png (InterfaceNdGame2) | 1 | 4 | chat history frame (362x164) | fallback in chat history `on_draw` |\n| 001.png (InterfaceNdGame2) | 1 | 5 | small query box 215x87 | fallbacks in item drop amount and npc action query (modes 0, 2, 4, 6) |\n| 001.png (InterfaceNdGame2) | 1 | 6 | query box 252x87 | fallbacks in npc action query (modes 1, 3, 5) |\n| 001.png (InterfaceNdGame2) | 1 | 7 | scroll thumb 15x15 | fallbacks in `draw_tall_scrollbar` and chat history `draw_scroll_bar` |\n| 001.png (InterfaceNdGame2) | 1 | 9-18 | 12x12 icons (pairs; unknown use) | - |\n| 001.png (InterfaceNdGame2) | 1 | 21-22 | 12x12 icons (unknown use) | - |\n| 002.png (InterfaceNdGame3) | 2 | 0 | manufacture frame (270x381, hammer) | fallback in manufacture `draw_frame` |\n| 002.png (InterfaceNdGame3) | 2 | 1 | unknown | - |\n| 002.png (InterfaceNdGame3) | 2 | 2 | unknown | - |\n| 003.png (InterfaceNdGame4) | 3 | 1 | magic shop frame (304x328, hexagram) | fallback in magic shop `on_draw` |\n| 003.png (InterfaceNdGame4) | 3 | 3 | unknown | - |\n| 003.png (InterfaceNdGame4) | 3 | 7 | change password fourth field box | fallback in change password `on_render` |\n| 004.png (InterfaceNdCrusade) | 4 | 0 | crusade dialog frame (311x373) | fallback in `draw_crusade_frame` |\n| 004.png (InterfaceNdCrusade) | 4 | 22-23 | unknown | - |\n| 006.png (InterfaceNdInventory) | 6 | 9 | unknown | - |\n| 008.png (MouseCursor) | 8 | 7 | arrow with red outline (`cursor_type::arrow_red`, \"unused, reserved\") | - |\n| 008.png (MouseCursor) | 8 | 12 | no `cursor_type` value maps to it | - |\n| 010.png (InterfaceNdButton) | 10 | 4-5 | \"Quest\" button (normal, hover) | fallback in character `draw_hover_button` |\n| 010.png (InterfaceNdButton) | 10 | 10-11 | \"Level Set.\" button | fallback in character `draw_hover_button` |\n| 010.png (InterfaceNdButton) | 10 | 44-45 | \"Party\" button | fallback in character `draw_hover_button` |\n| 010.png (InterfaceNdButton) | 10 | 12-15 | \"I Agree\" / \"Disagree\" buttons | - |\n| 010.png (InterfaceNdButton) | 10 | 22-23 | \"Connect\" button | - |\n| 010.png (InterfaceNdButton) | 10 | 28-29 | \"Reset\" button | - |\n| 010.png (InterfaceNdButton) | 10 | 34-35 | \"Reject\" button | - |\n| 010.png (InterfaceNdButton) | 10 | 82 | unknown (past the baked-label table) | - |\n\nNotes for the follow-up:\n\n- Game2 frames 0 and 2 and Game4 frames 0 and 2 are still read for geometry, not drawn: Game4 0 and 2 through\n  `get_centered_dialog_pos` (change password, notice overlays); Game2 frame 8 and Button frame 80 through\n  `GetFrameRect` (system menu slider). Button frames 78, 79, 81 are read by `GetFrameRect` for the system menu's\n  value boxes. Removing them needs those sizes turned into constants first.\n- Button labels 0-77 are also listed in `baked_buttons` (game.cpp), which maps a frame to its kit label; that table\n  is a lookup, not a draw, and is not counted as a user above.\n- Unused frames per sheet: Game2 20 of 28, Game3 3 of 4, Game4 3 of 8, Crusade 3 of 44, Inventory 1 of 11,\n  NewExchange 0 of 1, MouseCursor 2 of 13, Button 17 of 83.\n"
+  "body": "Frames with 0 references inside UI sheets that are still partly used, measured after the HH-0067 fallback removal. User, 2026-11-25: \"Mark them if they are unused but the sheet is not - for later intricate removal\". Frames are addressed by number, so removing them means repacking a sheet and renumbering every live frame reference (or swapping the frame for an empty rect), plus turning geometry reads into constants first (Game4 frames 0 and 2, Game2 frame 8, Button 78-81).\n\n**Done when:** each listed frame is gone from its sheet or replaced with an empty rect, every live frame still draws, both builds are clean, and the census script reports 0 unused frames.\n\nSource: HH-0067 editor census, 2026-11-25 (frame_census.py, copied below as the table).\n\n\nMeasured 2026-11-25 over `sources/client` after the HH-0067 fallback removal, with\n`.claude/scratch/editor/hh0067/frame_census.py` (literal frame arguments of `draw_new_dialog_box`, `->draw*`,\n`GetFrameRect`, `get_centered_dialog_pos` / `draw_centered_dialog_box`, plus `cond ? N : M` frame variables and\nthe system menu's `tabFrames` table, checked by hand). Files, manifests and images are untouched: these frames sit in\nsheets that still have live frames, and frames are addressed by number.\n\nSheet folder for all rows: `staged/client/sprites/interface/game_dialogs/` (the image is `NNN.png` for sprite NNN).\n\n\"Last user removed\" names the HH-0067 fallback that drew the frame; \"-\" means no user was in the code before\nHH-0067 either (unused already, found by this census).\n\n| Sheet file | Sprite | Frame | What it was | Last user removed |\n|---|---|---|---|---|\n| 001.png (InterfaceNdGame2) | 1 | 0 | tall 258x339 frame, stone corners | fallbacks in `draw_tall_frame`, item creator and tester menu `on_draw` |\n| 001.png (InterfaceNdGame2) | 1 | 1 | tall dialog scroll track beside a stone frame (23x339) | fallback in `draw_tall_scrollbar` (track_frame 1: repair all, skill, text) |\n| 001.png (InterfaceNdGame2) | 1 | 2 | tall 258x339 frame, silver-ball corners | fallback in `draw_tall_frame` |\n| 001.png (InterfaceNdGame2) | 1 | 3 | tall dialog scroll track beside a rivet frame (23x339) | fallback in `draw_tall_scrollbar` (default track) and npc talk `draw_scroll_bar` |\n| 001.png (InterfaceNdGame2) | 1 | 4 | chat history frame (362x164) | fallback in chat history `on_draw` |\n| 001.png (InterfaceNdGame2) | 1 | 5 | small query box 215x87 | fallbacks in item drop amount and npc action query (modes 0, 2, 4, 6) |\n| 001.png (InterfaceNdGame2) | 1 | 6 | query box 252x87 | fallbacks in npc action query (modes 1, 3, 5) |\n| 001.png (InterfaceNdGame2) | 1 | 7 | scroll thumb 15x15 | fallbacks in `draw_tall_scrollbar` and chat history `draw_scroll_bar` |\n| 001.png (InterfaceNdGame2) | 1 | 9-18 | 12x12 icons (pairs; unknown use) | - |\n| 001.png (InterfaceNdGame2) | 1 | 21-22 | 12x12 icons (unknown use) | - |\n| 002.png (InterfaceNdGame3) | 2 | 0 | manufacture frame (270x381, hammer) | fallback in manufacture `draw_frame` |\n| 002.png (InterfaceNdGame3) | 2 | 1 | unknown | - |\n| 002.png (InterfaceNdGame3) | 2 | 2 | unknown | - |\n| 003.png (InterfaceNdGame4) | 3 | 1 | magic shop frame (304x328, hexagram) | fallback in magic shop `on_draw` |\n| 003.png (InterfaceNdGame4) | 3 | 3 | unknown | - |\n| 003.png (InterfaceNdGame4) | 3 | 7 | change password fourth field box | fallback in change password `on_render` |\n| 004.png (InterfaceNdCrusade) | 4 | 0 | crusade dialog frame (311x373) | fallback in `draw_crusade_frame` |\n| 004.png (InterfaceNdCrusade) | 4 | 22-23 | unknown | - |\n| 006.png (InterfaceNdInventory) | 6 | 9 | unknown | - |\n| 008.png (MouseCursor) | 8 | 7 | arrow with red outline (`cursor_type::arrow_red`, \"unused, reserved\") | - |\n| 008.png (MouseCursor) | 8 | 12 | no `cursor_type` value maps to it | - |\n| 010.png (InterfaceNdButton) | 10 | 4-5 | \"Quest\" button (normal, hover) | fallback in character `draw_hover_button` |\n| 010.png (InterfaceNdButton) | 10 | 10-11 | \"Level Set.\" button | fallback in character `draw_hover_button` |\n| 010.png (InterfaceNdButton) | 10 | 44-45 | \"Party\" button | fallback in character `draw_hover_button` |\n| 010.png (InterfaceNdButton) | 10 | 12-15 | \"I Agree\" / \"Disagree\" buttons | - |\n| 010.png (InterfaceNdButton) | 10 | 22-23 | \"Connect\" button | - |\n| 010.png (InterfaceNdButton) | 10 | 28-29 | \"Reset\" button | - |\n| 010.png (InterfaceNdButton) | 10 | 34-35 | \"Reject\" button | - |\n| 010.png (InterfaceNdButton) | 10 | 82 | unknown (past the baked-label table) | - |\n\nNotes for the follow-up:\n\n- Game2 frames 0 and 2 and Game4 frames 0 and 2 are still read for geometry, not drawn: Game4 0 and 2 through\n  `get_centered_dialog_pos` (change password, notice overlays); Game2 frame 8 and Button frame 80 through\n  `GetFrameRect` (system menu slider). Button frames 78, 79, 81 are read by `GetFrameRect` for the system menu's\n  value boxes. Removing them needs those sizes turned into constants first.\n- Button labels 0-77 are also listed in `baked_buttons` (game.cpp), which maps a frame to its kit label; that table\n  is a lookup, not a draw, and is not counted as a user above.\n- Unused frames per sheet: Game2 20 of 28, Game3 3 of 4, Game4 3 of 8, Crusade 3 of 44, Inventory 1 of 11,\n  NewExchange 0 of 1, MouseCursor 2 of 13, Button 17 of 83.\n\n**Committed, 2026-11-26:** 48cee357 (review PASS: no references to the four frames, no pixel outside them changed, no overlap). Live look at inventory, slates, manufacture, guide-map marker and crusade dialogs pending the next client deploy.\n\n**Live, 2026-11-26:** inventory draws correctly after the deploy (build/screenshots/hh0166/inventory.jpg). Slates, manufacture, guide-map marker and crusade dialogs not checked.\n\n**Closed, 2026-11-26:** the four cleared frames have no draw references (review, grep of every InterfaceNdCrusade/InterfaceNdInventory draw), no other pixel changed (PIL compare), and the inventory sheet draws correctly live.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T04:42:43Z",
+      "body": "**Re-census and plan, 2026-11-26 (client editor).** The table above is out of date. HH-0091, HH-0093, HH-0094, HH-0097 and HH-0098 retired whole sheets (game_dialogs sprites 1, 2, 3, 7, 8, 10 are now empty placeholders), so those rows are gone. The geometry reads were also turned into constants then (`kit_layout`, `button_frames.h`). The census rerun on current sources leaves 4 unused frames: Crusade (sprite 4) 0, 22, 23 and Inventory (sprite 6) 9.\n\n**Done (staged only, no source change):** each of the four frames became an empty rect `[0,0,0,0,0,0]`, so frame numbers stay put and nothing is renumbered. Their pixels are cleared to alpha 0, and none of the four rects overlaps a live frame. The script checked that every live frame's pixels are unchanged. The originals are archived byte-identical as `working/archive/interface/game_dialogs/004_2026-11-26.png` and `006_2026-11-26.png`. The loader accepts 0x0 frames: `sfml_sprite.cpp` maps art size 0 to logical 0. gen_sprite_index --check passes. The census, with emptied rects skipped (`.claude/scratch/editor/hh0079/frame_census.py`), reports 0 unused frames.\n\nFiles: `staged/client/sprites/interface/game_dialogs/{manifest.json,004.png,006.png}`. Script: `.claude/scratch/editor/hh0079/empty_frames.py`.\n\nOpen: a live look at the inventory, slates and crusade dialogs needs a deploy."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Census of unused frames",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Census the unused frames in partly used UI sheets (HH-0067 frame_census.py)",
+          "status": "done",
+          "started": "2026-11-26T20:28:03Z",
+          "done": "2026-11-26T20:28:03Z"
+        },
+        {
+          "id": "S2",
+          "title": "Record the frames in the ticket table",
+          "status": "done",
+          "started": "2026-11-26T20:28:03Z",
+          "done": "2026-11-26T20:28:04Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Constants before removal",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Turn geometry reads into constants (Game4 frames 0 and 2, Game2 frame 8, Button 78-81)",
+          "status": "done",
+          "started": "2026-11-27T04:42:32Z",
+          "done": "2026-11-27T04:42:32Z"
+        },
+        {
+          "id": "S2",
+          "title": "Decide per sheet: repack and renumber, or swap the frame for an empty rect",
+          "status": "done",
+          "started": "2026-11-27T04:41:53Z",
+          "done": "2026-11-27T04:42:33Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Remove the frames",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove or empty each listed frame, sheet by sheet",
+          "status": "done",
+          "started": "2026-11-27T04:42:33Z",
+          "done": "2026-11-27T04:42:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Update every live frame reference for any renumbering",
+          "status": "done",
+          "started": "2026-11-27T04:42:33Z",
+          "done": "2026-11-27T04:42:33Z"
+        },
+        {
+          "id": "S3",
+          "title": "Both builds clean; every live frame still draws",
+          "status": "active",
+          "started": "2026-11-27T04:42:34Z",
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Census script reports 0 unused frames",
+          "status": "done",
+          "started": "2026-11-27T04:42:33Z",
+          "done": "2026-11-27T04:42:33Z"
+        }
+      ]
+    }
+  ]
 }

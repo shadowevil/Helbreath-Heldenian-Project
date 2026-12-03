@@ -1,0 +1,63 @@
+{
+  "id": "HH-0568",
+  "summary": "Shop sale: confirm price casts the count to short, and gold can land on the ground",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T03:31:24Z",
+  "updated": "2026-12-01T06:04:03Z",
+  "links": {
+    "commits": [
+      "751a2814"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0564"
+    ]
+  },
+  "body": "Two older faults in the shop sale, by reading, 2026-11-30: the confirm price casts the count to short while the quote uses int, so they differ above 32,767; a partial stack sale with a full bag and no gold stack drops the gold on the ground.\n\n**Done when:** quote and confirm use the same count and price, and no sale puts gold on the ground.\n\nSource: HH-0564 work.\n\n**Committed, 2026-11-30 (pm):** 751a2814. Reviews PASS. Windows Debug server exit 0, Linux server exit 0 (files equal). Live text: 586 checks, 0 failed; 84 of 85 mutants caught, the other is an unreachable guard. Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T03:38:41Z",
+          "done": "2026-12-01T05:25:03Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T05:22:42Z",
+          "done": "2026-12-01T05:29:35Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T06:04:03Z",
+          "done": "2026-12-01T06:04:03Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

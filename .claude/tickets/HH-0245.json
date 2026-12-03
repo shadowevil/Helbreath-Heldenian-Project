@@ -1,0 +1,26 @@
+{
+  "id": "HH-0245",
+  "summary": "check_resisting_ice_success reads an uninitialised local on empty tiles",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T04:16:54Z",
+  "updated": "2026-11-28T04:33:15Z",
+  "links": {
+    "commits": [
+      "5c61720f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0238"
+    ]
+  },
+  "body": "check_resisting_ice_success (`sources/server/combat_manager.cpp:1481-1495` as of 2026-11-27) has the same defect HH-0238 fixed in check_resisting_magic_success: its switch over the target class has no default, so `target_ice_resist_ratio` is read uninitialised when the tile is empty (class 0). Found by the HH-0238 review, verified by reading.\n\n**Done when:** it returns early for an empty tile, reviewed, both builds pass.\n\nSource: HH-0238 review, 2026-11-27.\n\n**Fix, 2026-11-27 (editor):** Checkpoint bd342d55. Added `default: return false;` (with a comment) to the owner-class switch in `check_resisting_ice_success` (sources/server/combat_manager.cpp, +4 lines, CRLF kept: 3553 before, 3557 after, 0 LF). Build Server Debug -NoDeploy (Windows): succeeded, 0 warnings, 0 errors. Linux nodeploy: succeeded, HelbreathServer linked, exit 0.\n\n**Committed, 2026-11-27 (pm):** 5c61720f. Haiku review PASS: no local is read unset on any path now. Every current caller passes Player or Npc, so the default branch is defensive (the comment now says so). The reviewer's null-dereference concern at `dynamic_object_manager.cpp:290`/`343` does not hold: the same blocks already dereference `m_client_list[owner_h]` / `m_npc_list[owner_h]` just above (PM, read). Windows and Linux server builds pass. Done.\n"
+}

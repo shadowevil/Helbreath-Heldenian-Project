@@ -1,0 +1,74 @@
+{
+  "id": "HH-0556",
+  "summary": "Weights above 65,535 wrap: 50 items are far too light",
+  "status": "blocked",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T01:22:54Z",
+  "updated": "2026-12-01T09:32:17Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0590"
+    ]
+  },
+  "body": "Item weights above 65,535 wrap around: `world_loaders.cpp:82` casts to uint16_t, `m_weight` (item.h:141) and `PacketItemConfigEntry` (packet_item_config.h:32) are uint16_t. 50 equippable items are affected (counted on items.data.sql, HH-0462 review, 2026-11-30): Plate Mail 100,000 loads as 34,464 and needs STR 35 instead of 100; Giant Sword 130,000 -> 64,464 (65 instead of 130); Horned Helm 160,000 -> 28,928 (29 instead of 160); The Devastator 200,000 -> 3,392 (4 instead of 200). Equip test and carry load use the wrapped value; client and shop agree since they get the same value.\n\nCause: our weights are ten times the originals' (3.82 Item.cfg: PlateMail 10000, GiantSword 13000, HornedHelm 16000), so they passed the 16-bit limit the originals never reached.\n\nFix: 32-bit weight on both sides; the wire field grows, so it joins protocol 7 (user). Existing characters may no longer carry or equip these items after the fix.\n\n**Done when:** the 50 items need the strength their data says on server, client and shop; carry load counts them in full; both platforms; reviewed; seen live.\n\nSource: HH-0462 review, 2026-11-30.\n\n**User, 2026-11-30:** \"Yes, in step 7\": fixed in the protocol 7 step.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-12-01T02:02:59Z",
+      "body": "Corrections to the HH-0556 report (server editor):\n\n1. The Light prefix multiplier is 4, not 1. Plate Mail with Light value 10 (derived): the server counted 54,000, the client 90,000, 2.20 and 3.82 count 60,000. Both sides were wrong; HH-0557 makes both 60,000.\n2. The angelic pendant fault at login is narrower than reported: the first item that equips recalculates the bonus from every saved equipped flag, so only heavy items in slots before the first successful equip came off. Pendants first (in the HH-0556 patch) fixes it."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T04:19:45Z",
+      "body": "Fix staged; waits for the protocol 7 step."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "active",
+          "started": "2026-12-01T02:45:16Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,14 +1,8 @@
-// sfml_bitmap_font.cpp: SFML implementation of IBitmapFont
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #include "sfml_bitmap_font.h"
 #include "sprite_types.h"
 
 namespace hb::shared::text {
 
-// Global accessor implementation
 static BitmapFontFactory* s_pBitmapFontFactory = nullptr;
 
 BitmapFontFactory* GetBitmapFontFactory()
@@ -21,7 +15,6 @@ void SetBitmapFontFactory(BitmapFontFactory* factory)
     s_pBitmapFontFactory = factory;
 }
 
-// SFMLBitmapFont implementation
 
 SFMLBitmapFont::SFMLBitmapFont(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                int frameOffset, const FontSpacing& spacing)
@@ -71,26 +64,19 @@ int SFMLBitmapFont::get_char_width(char c) const
     return m_defaultWidth;
 }
 
-int SFMLBitmapFont::measure_text(const char* text) const
+int SFMLBitmapFont::measure_text(std::string_view text) const
 {
-    if (!text)
-        return 0;
-
     int width = 0;
-    while (*text)
-    {
-        width += get_char_width(*text);
-        text++;
-    }
+    for (const char c : text)
+        width += get_char_width(c);
     return width;
 }
 
-void SFMLBitmapFont::draw_text(int x, int y, const char* text, const BitmapTextParams& params)
+void SFMLBitmapFont::draw_text(int x, int y, std::string_view text, const BitmapTextParams& params)
 {
-    if (!text || !m_sprite)
+    if (!m_sprite)
         return;
 
-    // Set up draw parameters for bitmap font rendering
     // Bitmap font sprites are pure white - SFML multiply tint acts as color replacement:
     // white(255) * tint / 255 = tint. m_has_tint flag ensures tint block runs even for (0,0,0).
     hb::shared::sprite::DrawParams drawParams;
@@ -102,7 +88,6 @@ void SFMLBitmapFont::draw_text(int x, int y, const char* text, const BitmapTextP
                             (params.m_tint_r != 0 || params.m_tint_g != 0 || params.m_tint_b != 0);
 
 
-    // Use additive blending when explicitly requested (for bright text like damage numbers)
     // This matches DDraw's additive tinting behavior for bright colors
     if (params.m_use_additive)
     {
@@ -116,10 +101,8 @@ void SFMLBitmapFont::draw_text(int x, int y, const char* text, const BitmapTextP
 
     int currentX = x;
 
-    while (*text)
+    for (const char c : text)
     {
-        char c = *text;
-
         if (c != ' ')
         {
             int frame = GetFrameForChar(c);
@@ -145,15 +128,11 @@ void SFMLBitmapFont::draw_text(int x, int y, const char* text, const BitmapTextP
         }
 
         currentX += get_char_width(c);
-        text++;
     }
 }
 
-void SFMLBitmapFont::draw_text_centered(int x1, int x2, int y, const char* text, const BitmapTextParams& params)
+void SFMLBitmapFont::draw_text_centered(int x1, int x2, int y, std::string_view text, const BitmapTextParams& params)
 {
-    if (!text)
-        return;
-
     int textWidth = measure_text(text);
     int centerX = (x1 + x2) / 2;
     int drawX = centerX - (textWidth / 2);
@@ -161,7 +140,6 @@ void SFMLBitmapFont::draw_text_centered(int x1, int x2, int y, const char* text,
     draw_text(drawX, y, text, params);
 }
 
-// SFMLBitmapFontFactory implementation
 
 std::unique_ptr<IBitmapFont> SFMLBitmapFontFactory::CreateFont(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                                                 int frameOffset, const FontSpacing& spacing)

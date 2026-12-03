@@ -8,8 +8,9 @@ namespace hb::shared::entity {
 
 HB_PACK_BEGIN
 
-// EntityAppearance: NPC appearance using what was appr2.
-// NPCs don't have equipment; appr2 encodes sub-type and special frame.
+/// <summary>EntityAppearance: NPC appearance using what was appr2.</summary>
+/// <tags>npc, appr2, packed wire format</tags>
+/// <remarks>NPCs don't have equipment; appr2 encodes sub-type and special frame.</remarks>
 struct HB_PACKED EntityAppearance
 {
 	uint8_t sub_type;        // (appr2 & 0xFF00) >> 8  (crop type, crusade ownership)
@@ -19,8 +20,9 @@ struct HB_PACKED EntityAppearance
 	void clear() { sub_type = 0; special_frame = 0; }
 };
 
-// PlayerAppearance: Individual fields that replace sAppr1-4 + iApprColor.
-// Used in packet structs (must be packed) and in CClient/CTile storage.
+/// <summary>PlayerAppearance: Individual fields that replace sAppr1-4 + iApprColor.</summary>
+/// <tags>player appearance, appr1-4, color</tags>
+/// <remarks>Used in packet structs (must be packed) and in CClient/CTile storage.</remarks>
 struct HB_PACKED PlayerAppearance
 {
 	// Body (was sAppr1)
@@ -71,7 +73,7 @@ struct HB_PACKED PlayerAppearance
 
 	void clear() { std::memset(this, 0, sizeof(*this)); }
 
-	// Populate NPC fields from an EntityAppearance (used client-side after receiving NPC packets)
+	/// <summary>Populate NPC fields from an EntityAppearance (used client-side after receiving NPC packets).</summary>
 	void SetFromNpcAppearance(const EntityAppearance& npc)
 	{
 		clear();

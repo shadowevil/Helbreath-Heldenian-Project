@@ -1,0 +1,224 @@
+{
+  "id": "HH-0142",
+  "summary": "SDL entity framework on SQLite; gamedata/player/world databases; config to JSON (task)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:17:27Z",
+  "updated": "2026-11-27T19:53:37Z",
+  "links": {
+    "commits": [
+      "d8c6f2e4"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0143",
+      "HH-0144",
+      "HH-0145",
+      "HH-0146",
+      "HH-0147",
+      "HH-0148",
+      "HH-0149"
+    ]
+  },
+  "body": "Adopt Helbreath-SDL's entity framework (SDL src/schema: models, ensure, data_migrations; src/shared/db: connection/database, ~2.5 KLOC) on SQLite instead of MySQL, SDL's database layout, and move all configuration to JSON shaped like SDL's (d-043).\n\nTarget databases: `gamedata` (dynamic, disposable but persisted, regenerated when missing), `player` (accounts, characters, items, bank), `world` (static game data, localization). Today: `sources/database/{account,gamedata,mapinfo}` SQL sources -> `game/server/gamedata.db`, `mapinfo.db`, `accounts/` per-account DBs, `server_config.json` + `gameconfigs/`; stores in `server/account_sqlite_store.cpp`, `game_config_sqlite_store.cpp` (as of 2026-11-26). Note: today's `gamedata` holds static data (items, shops) that belongs in `world` under the new layout.\n\n**Done when:** the server reads and writes through the entity framework on SQLite, the three databases are built/ensured as specified, player data migrates without loss (password hashes included), config is one JSON file (plus generated defaults), deploy never wipes `player`, and both platforms build.\n\nSource: user, 2026-11-26.\n\n**Addendum, 2026-11-26:** user: \"We can also have a logistics database like SDL's but in SQLite format\". Four databases: gamedata, player, world, logistics.\n\n**Research, 2026-11-26:** plan and rulings needed in `.claude/design/plans/database-schemata-sqlite.md`. Key facts: the framework is Schemata (local C:\\Users\\ShadowEvil\\source\\entityframeworkcpp), which already has a SQLite driver; SQLite cannot hold foreign keys across the four files (needs an app-level reference sweep); today's gamedata.db/mapinfo.db are world content; accounts are one SQLite file per account (4 accounts, 8 characters deployed) and must merge into player.db with a verified, read-only import. Blocked on the user's rulings (d-001, database_gate, d-017, d-006, ambiguous table homes).\n\n**Rulings, 2026-11-26:** user: \"Go with your proposals on all six database questions\" -> d-044. Phases filed as sub-tickets.\n\n**Done, 2026-11-27 (pm):** G8 checked. S1: six deploys today (All Debug) left game/server/db/player.db in place; test accounts Mv2985, Bd5686, Mg0135 logged in after each (tester rounds 1-4). S2: Windows Debug server and client 0 errors; Linux (WSL) build_server_linux.sh and build_client_linux.sh nodeploy both exit 0 at f4c2f2e7 (build/linux_server_1127.log, build/linux_client_1127.log; make reported WSL/NTFS clock skew, binaries freshly written). Player data migrated per G4 S3. Linked to the last sub-task commit d8c6f2e4.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HH-0143 P0 vendor Schemata",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Vendor Schemata with SQLite and the SDL db facade",
+          "status": "done",
+          "started": "2026-11-26T20:28:43Z",
+          "done": "2026-11-26T20:28:44Z"
+        },
+        {
+          "id": "S2",
+          "title": "Server links Schemata and opens the four databases (4e0f4aaa)",
+          "status": "done",
+          "started": "2026-11-26T20:28:44Z",
+          "done": "2026-11-26T20:28:44Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "HH-0144 P1 world database",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "world_model from gamedata.db and mapinfo.db",
+          "status": "done",
+          "started": "2026-11-27T05:57:55Z",
+          "done": "2026-11-27T05:57:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Seed migration 0001",
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Stores moved; content compared; formulas external",
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "HH-0145 P2 server configuration JSON",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Key table, server.json template and local override",
+          "status": "done",
+          "started": "2026-11-27T05:57:36Z",
+          "done": "2026-11-27T05:57:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Boot from the pair, refuse a bad file",
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Import today's values once",
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "HH-0146 P3 player database",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read-only importer with dry-run and verify",
+          "status": "done",
+          "started": "2026-11-27T16:04:35Z",
+          "done": "2026-11-27T16:04:35Z"
+        },
+        {
+          "id": "S2",
+          "title": "Cut over by config; operator tables; sql_release bump",
+          "status": "done",
+          "started": "2026-11-27T16:04:35Z",
+          "done": "2026-11-27T16:04:35Z"
+        },
+        {
+          "id": "S3",
+          "title": "Every account and character logs in from player.db",
+          "status": "done",
+          "started": "2026-11-27T16:04:36Z",
+          "done": "2026-11-27T16:04:36Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "HH-0147 P4 gamedata database",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "War state into the gamedata model",
+          "status": "done",
+          "started": "2026-11-27T05:17:48Z",
+          "done": "2026-11-27T05:17:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Seed from GUID files; regenerates when missing",
+          "status": "done",
+          "started": "2026-11-27T05:17:48Z",
+          "done": "2026-11-27T05:17:48Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "HH-0148 P5 logistics database",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "chat_messages and audit channels",
+          "status": "done",
+          "started": "2026-11-27T06:16:15Z",
+          "done": "2026-11-27T06:16:15Z"
+        },
+        {
+          "id": "S2",
+          "title": "Retention purge",
+          "status": "done",
+          "started": "2026-11-27T06:16:16Z",
+          "done": "2026-11-27T06:16:16Z"
+        }
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "HH-0149 P6 retire legacy stores",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Retire legacy stores and database_gate read-only rule",
+          "status": "done",
+          "started": "2026-11-27T16:04:36Z",
+          "done": "2026-11-27T16:04:36Z"
+        },
+        {
+          "id": "S2",
+          "title": "Port tools to the new files",
+          "status": "done",
+          "started": "2026-11-27T16:04:36Z",
+          "done": "2026-11-27T16:04:36Z"
+        }
+      ]
+    },
+    {
+      "id": "G8",
+      "title": "Whole-task check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Deploy never wipes player.db",
+          "status": "done",
+          "started": "2026-11-27T19:53:26Z",
+          "done": "2026-11-27T19:53:26Z"
+        },
+        {
+          "id": "S2",
+          "title": "Both platforms build; player data migrated without loss",
+          "status": "done",
+          "started": "2026-11-27T19:53:26Z",
+          "done": "2026-11-27T19:53:26Z"
+        }
+      ]
+    }
+  ]
+}

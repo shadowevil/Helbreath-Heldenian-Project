@@ -1,15 +1,16 @@
 ﻿// asio_socket.cpp: Unified socket implementation using standalone ASIO
 //
 // Replaces the legacy XSocket (Winsock2/WSAEventSelect) with ASIO.
-// Shared between Client and Server.
+// Used by the server; the client has its own network thread (client/net_link.h).
 //
-// Supports both polling mode (client) and async mode (server).
-//
-//////////////////////////////////////////////////////////////////////
+// Supports both polling mode (server login sockets) and async mode (server game sockets).
 
 #include "asio_socket.h"
 #include <cstdio>
 #include <algorithm>
+#ifdef DEF_CLAUDE_TESTING
+#include <chrono>
+#endif
 #include "log.h"
 
 namespace hb::shared::net {
@@ -17,9 +18,78 @@ namespace hb::shared::net {
 namespace sock = socket;
 using asio::ip::tcp;
 
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
+#ifdef DEF_CLAUDE_TESTING
+// traffic_tally - Debug traffic measurement (HH-0207)
+
+std::int64_t steady_second()
+{
+	return std::chrono::duration_cast<std::chrono::seconds>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+traffic_totals& traffic_tally::current_totals()
+{
+	const std::int64_t now = steady_second();
+	if (m_first_second < 0)
+	{
+		m_first_second = now;
+	}
+	bucket& slot = m_buckets[static_cast<std::size_t>(now % static_cast<std::int64_t>(m_buckets.size()))];
+	if (slot.second != now)
+	{
+		slot.second = now;
+		slot.totals = {};
+	}
+	return slot.totals;
+}
+
+void traffic_tally::count_message(std::uint32_t msg_id, std::size_t framed_bytes)
+{
+	std::lock_guard lock(m_mutex);
+	traffic_line& line = current_totals().by_msg_id[msg_id];
+	++line.messages;
+	line.bytes += framed_bytes;
+}
+
+void traffic_tally::count_write(std::size_t frames, std::size_t bytes)
+{
+	std::lock_guard lock(m_mutex);
+	traffic_totals& totals = current_totals();
+	totals.frames += frames;
+	++totals.writes;
+	totals.write_bytes += bytes;
+}
+
+traffic_tally::window traffic_tally::last_window() const
+{
+	std::lock_guard lock(m_mutex);
+	window result;
+	if (m_first_second < 0)
+	{
+		return result;
+	}
+	const std::int64_t now = steady_second();
+	const std::int64_t first = std::max(now - window_seconds, m_first_second);
+	result.seconds = static_cast<int>(now - first);
+	for (const bucket& slot : m_buckets)
+	{
+		if (slot.second < first || slot.second >= now)
+		{
+			continue;
+		}
+		for (const auto& [msg_id, line] : slot.totals.by_msg_id)
+		{
+			traffic_line& sum = result.totals.by_msg_id[msg_id];
+			sum.messages += line.messages;
+			sum.bytes += line.bytes;
+		}
+		result.totals.frames += slot.totals.frames;
+		result.totals.writes += slot.totals.writes;
+		result.totals.write_bytes += slot.totals.write_bytes;
+	}
+	return result;
+}
+#endif
 
 ASIOSocket::ASIOSocket(asio::io_context& ctx, int block_limit)
 	: m_ioContext(ctx)
@@ -46,18 +116,16 @@ bool ASIOSocket::init_buffer_size(size_t buffer_size)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Poll - non-blocking event check (replaces WSAEventSelect + on_socket_event)
-// Still used by client (manual poll mode) and for connect completion
-//////////////////////////////////////////////////////////////////////
+// Used by the server's polling sockets (login clients) and for connect completion
 
 int ASIOSocket::Poll()
 {
 	if (m_type == 0) return sock::Event::NotInitialized;
 
-	// Process any pending async operations (connect completion)
-	m_ioContext.poll();
-	m_ioContext.restart();
+	// Never polls or restarts m_ioContext: on the server it is the shared pool context that the I/O threads run(),
+	// and polling it here ran game sockets' handlers on the caller's thread (HH-0194). Those threads also complete
+	// an async connect.
 
 	// --- Handle async connect completion ---
 	if (m_connectResultReady) {
@@ -108,6 +176,16 @@ int ASIOSocket::Poll()
 	// Check if socket has been closed by peer
 	asio::error_code ec;
 	size_t avail = m_socket.available(ec);
+	// available() reports 0 with no error after the peer closes, so a peer that closed without sending was never
+	// noticed (HH-0192). Peek one byte: a live peer would block, a closed one reports EOF; nothing is consumed.
+	// Only on a non-blocking socket, where the peek cannot stall the caller.
+	if (!ec && avail == 0 && m_socket.non_blocking()) {
+		char peek_byte;
+		m_socket.receive(asio::buffer(&peek_byte, 1), asio::socket_base::message_peek, ec);
+		if (ec == asio::error::would_block) {
+			ec.clear();
+		}
+	}
 	if (ec) {
 		if (ec == asio::error::eof || ec == asio::error::connection_reset ||
 			ec == asio::error::connection_aborted) {
@@ -118,11 +196,8 @@ int ASIOSocket::Poll()
 		return sock::Event::SocketError;
 	}
 
-	// Read available data.
-	// NOTE: If on_read() completes a packet (READCOMPLETE), the data sits
-	// in m_rcvBuffer. Callers that also use drain_to_queue() MUST check for
-	// READCOMPLETE and queue the packet themselves before calling drain_to_queue(),
-	// otherwise drain_to_queue() will overwrite m_rcvBuffer and lose the packet.
+	// Read available data. A completed packet (ReadComplete) sits in m_rcvBuffer until
+	// get_rcv_data_pointer() reads it; the next read overwrites it.
 	if (avail > 0) {
 		int readResult = on_read();
 		if (readResult != sock::Event::OnRead) {
@@ -130,8 +205,11 @@ int ASIOSocket::Poll()
 		}
 	}
 
-	// Try to drain unsent data queue
-	if (!m_unsentQueue.empty() && m_is_write_enabled) {
+	// Try to drain unsent data queue. Polling mode has no writable notification, so every poll is the retry:
+	// re-enable writes for the attempt, and send_unsent_data() turns them off again if the socket still blocks.
+	// Gating on m_is_write_enabled here stranded the queue after one would_block until QueueFull.
+	if (!m_unsentQueue.empty()) {
+		m_is_write_enabled = true;
 		int writeResult = send_unsent_data();
 		if (writeResult != sock::Event::UnsentDataSendComplete && result == 0) {
 			result = writeResult;
@@ -141,9 +219,7 @@ int ASIOSocket::Poll()
 	return result;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Connect - async non-blocking connect
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::connect(const char* addr, int port)
 {
@@ -195,9 +271,7 @@ bool ASIOSocket::connect(const char* addr, int port)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // BlockConnect - blocking connect with hostname resolution
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::block_connect(char* addr, int port)
 {
@@ -242,9 +316,7 @@ bool ASIOSocket::block_connect(char* addr, int port)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Listen - set up listening acceptor
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::listen(char* addr, int port)
 {
@@ -279,9 +351,7 @@ bool ASIOSocket::listen(char* addr, int port)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Accept - accept pending connection into target socket (polling mode)
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::accept(ASIOSocket* sock)
 {
@@ -321,9 +391,7 @@ bool ASIOSocket::accept(ASIOSocket* sock)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // accept_from_socket - accept a pre-connected socket (async accept path)
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::accept_from_socket(asio::ip::tcp::socket&& peer)
 {
@@ -349,9 +417,7 @@ bool ASIOSocket::accept_from_socket(asio::ip::tcp::socket&& peer)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // on_read - read state machine (header then body) - polling mode
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::on_read()
 {
@@ -424,9 +490,7 @@ int ASIOSocket::on_read()
 	return sock::Event::ReadComplete;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send - send with unsent queue fallback (polling mode)
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send(const char* data, size_t size, bool save_flag)
 {
@@ -468,9 +532,7 @@ int ASIOSocket::send(const char* data, size_t size, bool save_flag)
 	return out_len;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_for_internal_use - send without queueing (for draining unsent queue)
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_for_internal_use(const char* data, size_t size)
 {
@@ -492,9 +554,7 @@ int ASIOSocket::send_for_internal_use(const char* data, size_t size)
 	return out_len;
 }
 
-//////////////////////////////////////////////////////////////////////
 // register_unsent_data - queue data for later sending
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::register_unsent_data(const char* data, size_t size)
 {
@@ -508,9 +568,7 @@ bool ASIOSocket::register_unsent_data(const char* data, size_t size)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_unsent_data - drain the unsent queue
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_unsent_data()
 {
@@ -537,13 +595,59 @@ int ASIOSocket::send_unsent_data()
 	return sock::Event::UnsentDataSendComplete;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_msg - send message with protocol header and optional encryption
 // (synchronous polling mode - used by client and polling server path)
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_msg(char* data, size_t size, char key)
 {
+	// A failed batch send is reported in place of the message's result: the caller acts on a dead socket either way
+	const int batch_ret = close_batch();
+	const int ret = send_payload(data, size, key);
+	return (batch_ret < 0) ? batch_ret : ret;
+}
+
+int ASIOSocket::append_batch_entry(uint32_t batch_msg_id, std::span<const uint8_t> entry, std::size_t max_bytes, char key)
+{
+	int ret = 0;
+	if (!m_batch.empty() && ((m_batch_msg_id != batch_msg_id) || (m_batch.size() + entry.size() > max_bytes) ||
+		(m_batch_count == UINT16_MAX)))
+	{
+		ret = close_batch();
+	}
+	if (m_batch.empty())
+	{
+		m_batch.resize(sizeof(uint32_t) + sizeof(uint16_t));
+		std::memcpy(m_batch.data(), &batch_msg_id, sizeof(batch_msg_id));
+		m_batch_msg_id = batch_msg_id;
+		m_batch_count = 0;
+		m_batch_key = key;
+	}
+	m_batch.insert(m_batch.end(), entry.begin(), entry.end());
+	m_batch_count++;
+	return ret;
+}
+
+int ASIOSocket::close_batch()
+{
+	if (m_batch.empty()) return 0;
+	std::memcpy(m_batch.data() + sizeof(uint32_t), &m_batch_count, sizeof(m_batch_count));
+	// send_payload copies the bytes into its frame and never closes a batch, so the buffer is reused
+	const int ret = send_payload(m_batch.data(), m_batch.size(), m_batch_key);
+	m_batch.clear();
+	m_batch_count = 0;
+	return ret;
+}
+
+void ASIOSocket::discard_sends()
+{
+	m_batch.clear();
+	m_batch_count = 0;
+	m_discards_sends = true;
+}
+
+int ASIOSocket::send_payload(char* data, size_t size, char key)
+{
+	if (m_discards_sends) return static_cast<int>(size);
 	if (size > m_buffer_size) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;
 	if (m_type == 0) return sock::Event::NotInitialized;
@@ -560,14 +664,7 @@ int ASIOSocket::send_msg(char* data, size_t size, char key)
 	*wp = static_cast<uint16_t>(size + 3);
 
 	std::memcpy(m_sndBuffer.data() + 3, data, size);
-
-	// Encrypt payload if key is set
-	if (key != 0) {
-		for (uint32_t i = 0; i < size; i++) {
-			m_sndBuffer[3 + i] += static_cast<char>(i ^ key);
-			m_sndBuffer[3 + i] = static_cast<char>(m_sndBuffer[3 + i] ^ (key ^ static_cast<char>(size - i)));
-		}
-	}
+	encrypt_payload(m_sndBuffer.data() + 3, size, key);
 
 	int ret;
 	if (m_is_write_enabled == false) {
@@ -584,35 +681,31 @@ int ASIOSocket::send_msg(char* data, size_t size, char key)
 	else return (ret - 3);
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_msg_async - async send (posts to strand, builds frame per-message)
 // Called from game thread. Errors come via error callback.
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 {
 	if (size > m_buffer_size || size > UINT16_MAX - 3) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;
 
-	// Build frame into a per-message vector
-	std::vector<char> frame(size + 3);
-	frame[0] = key;
+	std::vector<char> frame = encode_frame(data, size, key);
 
-	uint16_t* wp = reinterpret_cast<uint16_t*>(frame.data() + 1);
-	*wp = static_cast<uint16_t>(size + 3);
-
-	std::memcpy(frame.data() + 3, data, size);
-
-	// Encrypt payload if key is set
-	if (key != 0) {
-		for (uint32_t i = 0; i < size; i++) {
-			frame[3 + i] += static_cast<char>(i ^ key);
-			frame[3 + i] = static_cast<char>(frame[3 + i] ^ (key ^ static_cast<char>(size - i)));
-		}
+#ifdef DEF_CLAUDE_TESTING
+	// Counted as sent, as SDL's tally does; the msg_id comes from the plain payload, the frame's copy is encrypted
+	std::uint32_t msg_id = 0;
+	if (size >= sizeof(msg_id))
+	{
+		std::memcpy(&msg_id, data, sizeof(msg_id));
 	}
+	m_tally.count_message(msg_id, frame.size());
+#endif
 
 	// Post to strand to serialize with other writes
-	asio::post(m_strand, [this, buf = std::move(frame)]() mutable {
+	asio::post(m_strand, [this, self = shared_from_this(), buf = std::move(frame)]() mutable {
+		if (!m_async_mode.load(std::memory_order_acquire)) {
+			return;
+		}
 		bool wasEmpty = m_asyncWriteQueue.empty();
 		if (m_asyncWriteQueue.size() >= MAX_ASYNC_WRITE_QUEUE) {
 			// Queue full - invoke error callback
@@ -631,9 +724,7 @@ int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 	return static_cast<int>(size);
 }
 
-//////////////////////////////////////////////////////////////////////
 // do_async_write - drain async write queue (runs on strand)
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::do_async_write()
 {
@@ -643,26 +734,51 @@ void ASIOSocket::do_async_write()
 	}
 
 	m_async_write_in_progress = true;
-	auto& front = m_asyncWriteQueue.front();
 
-	asio::async_write(m_socket, asio::buffer(front.data(), front.size()),
+	// Every queued frame up to the caps goes in one async_write, in queue order (HH-0207 E2). The frames stay in
+	// the queue until the handler pops them: push_back on a deque keeps existing elements in place, so frames
+	// queued during the write cannot move these buffers, and they wait for the next pass. asio copies the buffer
+	// sequence itself.
+	std::vector<asio::const_buffer> buffers;
+	std::size_t batch_bytes = 0;
+	for (const std::vector<char>& frame : m_asyncWriteQueue)
+	{
+		if (buffers.size() == max_frames_per_write ||
+			(!buffers.empty() && batch_bytes + frame.size() > max_bytes_per_write))
+		{
+			break;
+		}
+		buffers.emplace_back(frame.data(), frame.size());
+		batch_bytes += frame.size();
+	}
+	const std::size_t batch_frames = buffers.size();
+
+	asio::async_write(m_socket, buffers,
 		asio::bind_executor(m_strand,
-			[this](const asio::error_code& ec, std::size_t /*bytesWritten*/) {
+			[this, self = shared_from_this(), batch_frames](const asio::error_code& ec, [[maybe_unused]] std::size_t bytes_written) {
+				// Cancelled on purpose (the owner is closing this connection): report nothing
+				if (!m_async_mode.load(std::memory_order_acquire)) {
+					m_async_write_in_progress = false;
+					return;
+				}
 				if (ec) {
 					m_async_write_in_progress = false;
 					if (m_onError) {
-						m_onError(m_socket_index, sock::Event::SocketError);
+						m_onError(m_socket_index, event_of(ec));
 					}
 					return;
 				}
-				m_asyncWriteQueue.pop_front();
+#ifdef DEF_CLAUDE_TESTING
+				m_tally.count_write(batch_frames, bytes_written);
+#endif
+				// async_write completes only once every byte is written, so the whole batch has gone
+				m_asyncWriteQueue.erase(m_asyncWriteQueue.begin(),
+					m_asyncWriteQueue.begin() + static_cast<std::ptrdiff_t>(batch_frames));
 				do_async_write();
 			}));
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_msg_blocking_mode - blocking send for shutdown phase
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_msg_blocking_mode(char* buf, int nbytes)
 {
@@ -682,9 +798,7 @@ int ASIOSocket::send_msg_blocking_mode(char* buf, int nbytes)
 	return (nbytes - nleft);
 }
 
-//////////////////////////////////////////////////////////////////////
 // get_rcv_data_pointer - get received message with decryption (polling mode)
-//////////////////////////////////////////////////////////////////////
 
 char* ASIOSocket::get_rcv_data_pointer(size_t* msg_size, char* key)
 {
@@ -697,79 +811,11 @@ char* ASIOSocket::get_rcv_data_pointer(size_t* msg_size, char* key)
 
 	if (size > hb::shared::limits::MsgBufferSize) size = hb::shared::limits::MsgBufferSize;
 
-	// Decrypt payload if key is set
-	if (key_val != 0) {
-		for (size_t i = 0; i < size; i++) {
-			m_rcvBuffer[3 + i] = static_cast<char>(m_rcvBuffer[3 + i] ^ (key_val ^ static_cast<char>(size - i)));
-			m_rcvBuffer[3 + i] -= static_cast<char>(i ^ key_val);
-		}
-	}
+	decrypt_payload(m_rcvBuffer.data() + 3, size, key_val);
 	return (m_rcvBuffer.data() + 3);
 }
 
-//////////////////////////////////////////////////////////////////////
-// drain_to_queue - read all available packets into the receive queue
-//////////////////////////////////////////////////////////////////////
-
-int ASIOSocket::drain_to_queue()
-{
-	int packets_queued = 0;
-	constexpr int MAX_DRAIN_PER_CALL = 300;
-
-	while (packets_queued < MAX_DRAIN_PER_CALL &&
-		m_recv_queue.size() < MAX_QUEUE_SIZE)
-	{
-		int ret = on_read();
-
-		switch (ret) {
-		case sock::Event::ReadComplete:
-		{
-			size_t size = 0;
-			char* data = get_rcv_data_pointer(&size);
-
-			if (data != nullptr && size > 0) {
-				m_recv_queue.emplace_back(data, size);
-				packets_queued++;
-			}
-		}
-		break;
-
-		case sock::Event::Block:
-			return packets_queued;
-
-		case sock::Event::SocketError:
-		case sock::Event::SocketClosed:
-		case sock::Event::MsgSizeTooLarge:
-			return -1;
-
-		case sock::Event::OnRead:
-			break;
-
-		default:
-			break;
-		}
-	}
-
-	return packets_queued;
-}
-
-bool ASIOSocket::peek_packet(NetworkPacket& outPacket) const
-{
-	if (m_recv_queue.empty()) return false;
-	outPacket = m_recv_queue.front();
-	return true;
-}
-
-bool ASIOSocket::pop_packet()
-{
-	if (m_recv_queue.empty()) return false;
-	m_recv_queue.pop_front();
-	return true;
-}
-
-//////////////////////////////////////////////////////////////////////
 // Connection info
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::get_peer_address(char* addr_string)
 {
@@ -788,9 +834,7 @@ NativeSocketHandle ASIOSocket::get_socket()
 	return m_socket.native_handle();
 }
 
-//////////////////////////////////////////////////////////////////////
 // close_connection - graceful shutdown and close
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::close_connection()
 {
@@ -816,13 +860,11 @@ void ASIOSocket::close_connection()
 	m_type = sock::Type::shutdown;
 }
 
-//////////////////////////////////////////////////////////////////////
 // cancel_async - cancel all pending async operations
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::cancel_async()
 {
-	m_async_mode.store(false, std::memory_order_relaxed);
+	m_async_mode.store(false, std::memory_order_release);
 
 	asio::error_code ec;
 	if (m_socket.is_open()) {
@@ -833,9 +875,25 @@ void ASIOSocket::cancel_async()
 	}
 }
 
-//////////////////////////////////////////////////////////////////////
+// close_async - end the connection from any thread (see the header)
+
+void ASIOSocket::close_async()
+{
+	// Handlers already running see this and stop reporting; the socket itself is only touched on the strand,
+	// which also orders the close after a handler that is re-arming a read
+	m_async_mode.store(false, std::memory_order_release);
+	const auto self = weak_from_this().lock();
+	if (!self) {
+		cancel_async();
+		return;
+	}
+	asio::post(m_strand, [self]() {
+		self->cancel_async();
+		self->close_connection();
+	});
+}
+
 // set_callbacks - set async message and error callbacks
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::set_callbacks(MessageCallback onMessage, ErrorCallback onError)
 {
@@ -843,30 +901,39 @@ void ASIOSocket::set_callbacks(MessageCallback onMessage, ErrorCallback onError)
 	m_onError = std::move(onError);
 }
 
-//////////////////////////////////////////////////////////////////////
 // start_async_read - begin async read chain (header -> body -> callback -> repeat)
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::start_async_read()
 {
-	m_async_mode.store(true, std::memory_order_relaxed);
+	// The read handlers co-own the socket (shared_from_this): without a shared_ptr owner that would throw later
+	if (weak_from_this().expired()) {
+		std::fprintf(stderr, "ASIOSocket::start_async_read refused: the socket is not owned by a std::shared_ptr\n");
+		return;
+	}
+	m_async_mode.store(true, std::memory_order_release);
 	do_async_read_header();
+}
+
+int ASIOSocket::event_of(const asio::error_code& ec)
+{
+	const bool is_closed = ec == asio::error::eof || ec == asio::error::connection_reset ||
+		ec == asio::error::broken_pipe || ec == asio::error::operation_aborted;
+	return is_closed ? sock::Event::SocketClosed : sock::Event::SocketError;
 }
 
 void ASIOSocket::do_async_read_header()
 {
-	// Read exactly 3 bytes: [key:1][size:2]
+	// Read exactly 3 bytes: [key:1][size:2]. The handler holds the socket (see the class comment).
 	asio::async_read(m_socket, asio::buffer(m_asyncRcvBuffer.data(), 3),
 		asio::bind_executor(m_strand,
-			[this](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+			[this, self = shared_from_this()](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+				// Cancelled on purpose (the owner is closing this connection): report nothing
+				if (!m_async_mode.load(std::memory_order_acquire)) {
+					return;
+				}
 				if (ec) {
 					if (m_onError) {
-						int errCode = sock::Event::SocketError;
-						if (ec == asio::error::eof || ec == asio::error::connection_reset ||
-							ec == asio::error::connection_aborted || ec == asio::error::operation_aborted) {
-							errCode = sock::Event::SocketClosed;
-						}
-						m_onError(m_socket_index, errCode);
+						m_onError(m_socket_index, event_of(ec));
 					}
 					return;
 				}
@@ -903,28 +970,19 @@ void ASIOSocket::do_async_read_body(size_t bodySize)
 	// Read body into buffer starting at offset 3 (after header)
 	asio::async_read(m_socket, asio::buffer(m_asyncRcvBuffer.data() + 3, bodySize),
 		asio::bind_executor(m_strand,
-			[this, bodySize](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+			[this, self = shared_from_this(), bodySize](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+				if (!m_async_mode.load(std::memory_order_acquire)) {
+					return;
+				}
 				if (ec) {
 					if (m_onError) {
-						int errCode = sock::Event::SocketError;
-						if (ec == asio::error::eof || ec == asio::error::connection_reset ||
-							ec == asio::error::connection_aborted || ec == asio::error::operation_aborted) {
-							errCode = sock::Event::SocketClosed;
-						}
-						m_onError(m_socket_index, errCode);
+						m_onError(m_socket_index, event_of(ec));
 					}
 					return;
 				}
 
-				// Decrypt payload
 				char key = m_asyncRcvBuffer[0];
-				if (key != 0) {
-					for (uint32_t i = 0; i < bodySize; i++) {
-						m_asyncRcvBuffer[3 + i] = static_cast<char>(
-							m_asyncRcvBuffer[3 + i] ^ (key ^ static_cast<char>(bodySize - i)));
-						m_asyncRcvBuffer[3 + i] -= static_cast<char>(i ^ key);
-					}
-				}
+				decrypt_payload(m_asyncRcvBuffer.data() + 3, bodySize, key);
 
 				// Deliver message via callback
 				if (m_onMessage) {
@@ -936,9 +994,7 @@ void ASIOSocket::do_async_read_body(size_t bodySize)
 			}));
 }
 
-//////////////////////////////////////////////////////////////////////
 // start_async_accept - begin async accept loop on listen socket
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::start_async_accept(AcceptCallback callback)
 {

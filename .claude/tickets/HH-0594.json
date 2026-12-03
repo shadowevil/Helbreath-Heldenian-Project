@@ -1,0 +1,92 @@
+{
+  "id": "HH-0594",
+  "summary": "Taking a weapon off keeps the old weapon skill, and a pendant keeps the old swing delay",
+  "status": "blocked",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-01T12:37:22Z",
+  "updated": "2026-12-01T16:17:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0592"
+    ],
+    "blocked_by": [
+      "HH-0596"
+    ]
+  },
+  "body": "Two differences from 3.82 (by reading, HH-0592): (1) taking a weapon off resets the combo count and the weapon skill to open hand in 3.82 for both weapon kinds; ours does neither on release, so bare-hand blows can use the old weapon skill (2.20 does not reset either, d-055 points to 3.82). (2) An angelic STR pendant put on or taken off does not update the swing delay of the weapon worn.\n\n**Done when:** both compared line by line with 3.82 and fixed or ruled on; tested; reviewed. Lands after HH-0592.\n\nSource: HH-0592 report, 2026-12-01.\n\n**2026-12-01:** staged (5ee488ae) on HH-0592: weapon off resets combo and skill, one stat message by 3.82's rule; 362 checks, 53 of 53 mutants. Waits for the user on the bow: with the patch a bow put on after a sword counts as open hand (as 3.82 and as after a login today), where until now it kept the sword's skill; 2.20 sets skill 6 for a bow at equip. Also for the user: a pendant's strength on the worn weapon's swing delay, and repeating the requirement test (neither is in 3.82).\n\n**User, 2026-12-01 (d-134, d-135):** the attack always uses and raises the skill of the weapon it was made with; a strength pendant counts for the swing speed of the worn weapon, also when put on or taken off. The single requirement pass was not answered and stays as it is. Found by the PM while checking: only melee effect types set `m_using_weapon_skill` (item_manager.cpp:2888), so a bow keeps the earlier weapon's skill for the skill uses in combat, while training goes by the worn weapon's own related skill (combat_manager.cpp:3553-3561, by reading).\n\n**User, 2026-12-01 (d-134, added):** \"Skill calculation and determination should be at the moment of damage output or swing. So holding onto the said skill equipped should just be metadata not deterministic data\". The stored weapon skill decides nothing: one function derives the skill from the worn weapon at the swing and every rule reads that. Sent to the editor.\n\n**Review, 2026-12-01:** FAIL on one high finding: a weapon removed by the server while a dash is in flight logs the honest player out. Being fixed. HH-0596's rows must land before this (now a blocker).\n\n**Review, 2026-12-01:** PASS (6d147936; 23105 checks, 99 of 99 runs as expected). Staged, not applied: waits for the item freeze (HH-0511, HH-0550) and for HH-0596's rows; order 592, 595, 594.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-01T12:39:29Z",
+      "body": "HH-0592 review, 2026-12-01, to cover here too: the delay is also not updated by the 10 s requirement timer taking off a pendant, nor at login when the pendant sits after the weapon in the bag; the requirement test is a single pass, so an item that relied on a pendant taken off stays up to 10 s; a pendant wearer sees \"Your stat has been changed.\" twice."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "As 3.82",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare and implement",
+          "status": "done",
+          "started": "2026-12-01T12:39:35Z",
+          "done": "2026-12-01T12:53:54Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-01T13:08:11Z",
+          "done": "2026-12-01T16:17:40Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build on Windows and Linux",
+          "status": "active",
+          "started": "2026-12-01T16:17:41Z",
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Rulings d-134 and d-135",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Weapon skill and pendant swing speed as ruled",
+          "status": "done",
+          "started": "2026-12-01T15:48:38Z",
+          "done": "2026-12-01T15:48:38Z"
+        }
+      ]
+    }
+  ]
+}

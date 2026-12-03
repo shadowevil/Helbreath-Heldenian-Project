@@ -1,0 +1,23 @@
+{
+  "id": "HH-0259",
+  "summary": "decisions.md index is 12 KB, over the 10 KB linked-doc limit",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "docs",
+  "target_patch": "next",
+  "tags": [
+    2,
+    4
+  ],
+  "author": "pm",
+  "created": "2026-11-28T13:49:34Z",
+  "updated": "2026-11-28T13:54:43Z",
+  "links": {
+    "commits": [
+      "ddb3f131"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`.claude/docs/decisions.md`, the index of user rulings that CLAUDE.md links to, is 12,089 bytes after d-068 to d-070 were added (measured 2026-11-28). That is over the 10 KB limit for linked docs (d-026, `documentation.md`). It is already an index, one line per decision into `decisions/<area>.md` sidecars, so it grows by one line per ruling.\n\n**Done when:** the index is audited per `~/.claude/docs/documentation_standards.md` and brought under 10 KB, for example by shortening each line to an id, a title and a WHEN, or by grouping the index by area with a sub-index. Every d-id must still resolve, it must be reviewed, and it must be committed with `git add -f`.\n\nSource: pm, 2026-11-28.\n\n**Done, 2026-11-28 (pm):** ddb3f131. The index went from 12,089 to 9,743 bytes as one flat file. All 70 d-ids appear once, each under the same sidecar, and every `## d-NNN` heading exists (the editor's script, measured). A Haiku review failed the first pass for 5 lost qualifiers; after they were restored, it passed. The index is about 250 bytes under the limit, so roughly 2-3 more rulings will need a per-area split.\n"
+}

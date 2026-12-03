@@ -1,38 +1,42 @@
 // minimap.cpp: Two-tier minimap for the corner guide map
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "minimap.h"
+#include "asset_library.h"
+#include "json.hpp"
+#include "log.h"
 #include "renderer.h"
+#include "sprite_builder.h"
 #include "texture.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
+#include <exception>
+#include <string_view>
 
 namespace hb::client
 {
-	namespace
-	{
-		// Level pixels shown along the long side: the widget-native size of level 03
-		constexpr float window_pixels = 170.0f;
-		constexpr float tile_centre = 0.5f;
+	constexpr float window_pixels = 170.0f;   // level pixels shown along the long side: the native size of level 03
+	constexpr float tile_centre = 0.5f;
 
+	namespace minimap_geometry
+	{
 		struct span
 		{
 			int first;
 			int count;
 			float lead_in;  // source pixels between the first whole pixel and the true start
 		};
+	}
 
-		// The whole source pixels covering [start, start + length), kept inside the level; the dest is
-		// pulled back by the lead-in and clipped, so the view slides by sub-pixel steps
-		span cover_span(float start, float length, int level_extent)
-		{
-			const int first = std::clamp(static_cast<int>(std::floor(start)), 0, level_extent);
-			const int last = std::clamp(static_cast<int>(std::ceil(start + length)), first, level_extent);
-			return span{first, last - first, start - static_cast<float>(first)};
-		}
+	/// <summary>Returns the whole source pixels covering [start, start + length), kept inside the level.</summary>
+	/// <remarks>The destination is pulled back by the lead-in and clipped, so the view slides by sub-pixel steps.</remarks>
+	static minimap_geometry::span cover_span(float start, float length, int level_extent)
+	{
+		const int first = std::clamp(static_cast<int>(std::floor(start)), 0, level_extent);
+		const int last = std::clamp(static_cast<int>(std::ceil(start + length)), first, level_extent);
+		return minimap_geometry::span{first, last - first, start - static_cast<float>(first)};
 	}
 
 	minimap::minimap() = default;
@@ -44,22 +48,43 @@ namespace hb::client
 			level.reset();
 	}
 
-	void minimap::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name)
+	void minimap::load(hb::shared::render::IRenderer& renderer, const std::string& map_name)
 	{
 		unload();
 
-		std::string folder = map_name;
-		std::transform(folder.begin(), folder.end(), folder.begin(),
+		std::string name = map_name;
+		std::transform(name.begin(), name.end(), name.begin(),
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		if (folder.empty())
+		if (name.empty())
 			return;
 
-		// SDL's level files are 01 (finest) .. 03 (whole map); 01 is not shipped (d-033)
-		constexpr int first_level_file = 2;
+		// minimaps.json: maps[name] is {} for its own pictures or {near, whole} for another map's; a map it does not list
+		// (an interior, say) has none
+		nlohmann::json entry;
+		try
+		{
+			const nlohmann::json root = nlohmann::json::parse(asset_library::get().read_text("general/config/minimaps.json"), nullptr, false);
+			if (!root.is_object() || !root.contains("maps") || !root["maps"].is_object())
+				hb::logger::error("Minimap: general/config/minimaps.json needs a maps object");
+			else if (root["maps"].contains(name))
+				entry = root["maps"][name];
+		}
+		catch (const std::exception& ex)
+		{
+			hb::logger::error("Minimap: cannot read general/config/minimaps.json: {}", ex.what());
+		}
+		if (!entry.is_object())
+			return;
+
+		// Level 0 is the near view (SDL's 02.jpg), level 1 the whole map (03.jpg); 01 is not shipped (d-033)
+		constexpr std::array<std::string_view, tier_count> level_keys = {"near", "whole"};
 		for (int i = 0; i < tier_count; i++)
 		{
-			const std::string path = sprite_dir + "/minimaps/" + folder + "/0" + std::to_string(i + first_level_file) + ".jpg";
-			m_levels[i].reset(renderer.create_texture_from_file(path.c_str()));
+			const std::string key(level_keys[i]);
+			const std::string path = entry.contains(key) && entry[key].is_string()
+				? entry[key].get<std::string>()
+				: "world/minimaps/" + name + "_" + key + ".jpg";
+			m_levels[i] = load_picture(renderer, path);
 			if (!m_levels[i] || m_levels[i]->get_width() == 0 || m_levels[i]->get_height() == 0)
 			{
 				// no art for this map (an interior, say) or a damaged set: stay empty
@@ -95,14 +120,11 @@ namespace hb::client
 		v.window_w = std::min(window_pixels, level_w);
 		v.window_h = std::min(window_pixels, level_h);
 
-		// A window centred on the player, clamped to the level: the one clamp gives the whole map at the
-		// coarsest tier and a sliding view whose marker leaves the centre only at the map edges
 		const float player_px = (static_cast<float>(player_tile_x) + tile_centre) * v.px_per_tile_x;
 		const float player_py = (static_cast<float>(player_tile_y) + tile_centre) * v.px_per_tile_y;
 		v.source_x = std::clamp(player_px - v.window_w / 2.0f, 0.0f, level_w - v.window_w);
 		v.source_y = std::clamp(player_py - v.window_h / 2.0f, 0.0f, level_h - v.window_h);
 
-		// Letterbox a window smaller than the widget (a non-square map at the coarsest tier)
 		v.dest_x = static_cast<float>(widget_x) + (static_cast<float>(widget_size) - v.window_w * v.scale) / 2.0f;
 		v.dest_y = static_cast<float>(widget_y) + (static_cast<float>(widget_size) - v.window_h * v.scale) / 2.0f;
 		v.valid = true;
@@ -117,18 +139,21 @@ namespace hb::client
 			return;
 
 		const auto& texture = m_levels[v.level];
-		const span span_x = cover_span(v.source_x, v.window_w, texture->get_width());
-		const span span_y = cover_span(v.source_y, v.window_h, texture->get_height());
+		const minimap_geometry::span span_x = cover_span(v.source_x, v.window_w, texture->get_width());
+		const minimap_geometry::span span_y = cover_span(v.source_y, v.window_h, texture->get_height());
 		if (span_x.count <= 0 || span_y.count <= 0)
 			return;
 
-		// Clip to the window; the covering pixels overhang it by the lead-in
-		const int clip_x = static_cast<int>(std::floor(v.dest_x));
-		const int clip_y = static_cast<int>(std::floor(v.dest_y));
-		const int clip_w = static_cast<int>(std::ceil(v.dest_x + v.window_w * v.scale)) - clip_x;
-		const int clip_h = static_cast<int>(std::ceil(v.dest_y + v.window_h * v.scale)) - clip_y;
+		// The covering pixels overhang the window by the lead-in, so clip to the window
+		// and to the clip in force (a dialog's content area, d-082)
 		const auto old_clip = renderer.get_clip_area();
-		renderer.set_clip_area(clip_x, clip_y, clip_w, clip_h);
+		const int clip_left = (std::max)(old_clip.Left(), static_cast<int>(std::floor(v.dest_x)));
+		const int clip_top = (std::max)(old_clip.Top(), static_cast<int>(std::floor(v.dest_y)));
+		const int clip_right = (std::min)(old_clip.Right(), static_cast<int>(std::ceil(v.dest_x + v.window_w * v.scale)));
+		const int clip_bottom = (std::min)(old_clip.Bottom(), static_cast<int>(std::ceil(v.dest_y + v.window_h * v.scale)));
+		if (clip_right <= clip_left || clip_bottom <= clip_top)
+			return;
+		renderer.set_clip_area(clip_left, clip_top, clip_right - clip_left, clip_bottom - clip_top);
 		renderer.draw_texture_region(texture.get(),
 			static_cast<float>(span_x.first), static_cast<float>(span_y.first),
 			static_cast<float>(span_x.count), static_cast<float>(span_y.count),

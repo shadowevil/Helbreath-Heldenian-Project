@@ -1,6 +1,7 @@
 #include "combat_system.h"
 #include "player.h"
 #include "game.h"
+#include "client_items.h"
 #include "item/item.h"
 
 using namespace hb::shared::item;
@@ -21,14 +22,24 @@ void combat_system::set_game(CGame& game)
 	m_game = &game;
 }
 
-// Returns the weapon_class enum for the currently equipped weapon.
-// Returns weapon_class::none (0) if unarmed or config unavailable.
+void combat_system::reset_session()
+{
+	m_game->m_last_attack_target_id = 0;
+}
+
+int16_t combat_system::get_weapon_id() const
+{
+	// A copy: value_or takes a reference, and none binds to a packed field
+	const int16_t worn_id = m_player->m_playerAppearance.weapon_item_id;
+	return m_player->m_Controller.action().requested_weapon().value_or(worn_id);
+}
+
 int8_t combat_system::get_weapon_class() const
 {
 	if (!m_player || !m_game) return weapon_class::none;
-	int16_t weapon_id = m_player->m_playerAppearance.weapon_item_id;
+	int16_t weapon_id = get_weapon_id();
 	if (weapon_id <= 0) return weapon_class::none;
-	CItem* cfg = m_game->get_item_config(weapon_id);
+	CItem* cfg = hb::client::get_item_config(m_game, weapon_id);
 	if (!cfg) return weapon_class::none;
 	return cfg->get_weapon_class();
 }
@@ -52,8 +63,8 @@ int combat_system::get_attack_type() const
 		return 1; // Fencing
 	case weapon_class::long_sword:
 	{
-		// StormBringer (item 845) has unique super attack animation
-		int16_t weapon_id = m_player->m_playerAppearance.weapon_item_id;
+		// StormBringer (item 845) has its own attack and super attack animations
+		int16_t weapon_id = get_weapon_id();
 		if (weapon_id == 845)
 		{
 			if (super && m_player->m_skill_mastery[8] >= 100) return 30;
@@ -93,12 +104,4 @@ int combat_system::get_weapon_skill_type() const
 	case weapon_class::bow:         return 6;  // Bow
 	}
 	return 1; // Fishing
-}
-
-bool combat_system::can_super_attack() const
-{
-	if (!m_player) return false;
-	return m_player->m_super_attack_left > 0
-		&& m_player->m_super_attack_mode
-		&& m_player->m_skill_mastery[get_weapon_skill_type()] >= 100;
 }

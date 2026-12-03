@@ -1,0 +1,83 @@
+{
+  "id": "HH-0608",
+  "summary": "HD art for the inventory bag and the mixing pot and bowl",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T17:10:47Z",
+  "updated": "2026-12-01T18:42:25Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0570",
+      "HH-0601"
+    ]
+  },
+  "body": "User, 2026-12-01: three images \"that are updated to high quality\": `working/classic_ui/hd/inventory_small.png`, `mixing_pot.png`, `mixing_bowl_small.png` (read-only, never edited). HD art replaces the old at every scale and the old frames are archived (d-035).\n\nMeasured (frames of `interface/game_dialogs` sprite 6):\n\n| Image | Size | Replaces | Old frame | Ratio |\n|---|---|---|---|---|\n| inventory_small.png | 600x498 | frame 0, the inventory bag | 226x188 | 2.65 |\n| mixing_pot.png | 395x428 | frame 10, the pot of `draw_bowl_frame` (alchemy and crafting) | 197x213 | 2.0 |\n| mixing_bowl_small.png | 600x450, art 599x432 | asked; nothing in the client draws a copper bowl today | - | - |\n\n- The new bag has no \"Upgrade\" and \"Manufacture\" labels; the old one has them painted in (frames 1 and 2 are the hover versions). They become text in the kit's style, with the hover colours.\n- `dialog_box_manufacture.cpp:151` draws the same pot for alchemy (166, 215) and crafting (654, 699).\n- The slate frames of sprite 6 (3 to 8) were replaced by HH-0570, and 006.png carries the user's own uncommitted edit: do not touch that edit.\n- Follow HH-0570 (`interface/slate_tablet`): the image byte for byte, its own manifest, downscaled at draw; item places, clip rects and clickable areas stay at the old coordinates.\n\n**Done when:** the HD images are drawn at every scale in the same places and sizes, labels and hover work, the old frames are archived byte-identical, seen in the client at two scales; reviewed.\n\nSource: user, 2026-12-01.\n\n**User, 2026-12-01:** \"The inventory will need some text-re-rendered on them as we are going to move to dynamic text instead of statically baked text.\" (d-140), and on the bowl: \"the older versions should have it. It naturally sits with the inventory sprite sheet\".\n\n**Found (measured):** the bowl is frame 9 of the original 006.png, [18, 394, 237, 170], cleared as unused by HH-0079 (48cee357); it is in `working/archive/interface/game_dialogs/006_2026-11-26.png` and commit e13e09c6. mixing_bowl_small.png is the same bowl at 2.53 (art 599x432 against 237x170). Our first extracted client already drew frame 10, the pot, for both dialogs. 3.82 draws two different pictures: alchemy `INTERFACE_ADDINTERFACE` frame 1 (game382.cpp:37918, 37964), crafting `INTERFACE_CRAFTING` frame 0 (38405, 38449).\n\n**Derived:** bowl for alchemy (the item is the Alchemy Bowl, 227), pot for crafting. Not checked: the AddInterface and Crafting pictures themselves, and 3.82's item and text places over the bowl (237x170 against the pot's 197x213).\n\nThe bag's \"Upgrade\" and \"Manufacture\" are drawn as text, through the localization when HH-0601 has landed.\n\n**Correction, 2026-12-01:** the user: \"I think it was used for crafting while the alchemy was used in the pot\"; that is right and the derived line above is wrong. 3.82 draws alchemy from `interface2` sheet 0 frame 1 and crafting from `interface2` sheet 3 frame 0 (game382.cpp:639-640, 37918, 38405). Seen in the extracted art (`working/classic_ui/reference/interface2`): sheet 0 frame 1 is the pot (199x215), sheet 3 frame 0 is the copper bowl (204x182). So: **pot for alchemy, bowl for crafting.** Crafting here draws the pot (`dialog_box_manufacture.cpp:654`, `699`), so it changes picture.\n\nThe bowl of `interface2` is 204x182 and shaped differently from the one of GameDialog (237x170); mixing_bowl_small.png matches the GameDialog one (2.53). 3.82's crafting places (38407-38435): items at +55,+55 / +110,+40 / +155,+55 / +65,+100 / +110,+115 / +165,+100, \"Try Now!\" at +60,+175. Where they sit over the wider bowl has to be shown to the user.\n\n2.20's client (2.20-Client-Source, Game.cpp:926, 41256, 41309) draws the same pot for alchemy and has no crafting dialog and no bowl. The GameDialog sheet of 2.23 and 3.0 in the History repository holds only the bag and its two hover labels, so frames 3 to 10 of ours are community additions.\n\n**User, 2026-12-01:** \"We should also probably start the process of adopting the new HD remakes\".\n\n**Done in the trial (measured):** the HD bag, pot and bowl are in `data_trial/user_interface/` byte for byte (`inventory/bag.png` 600x498, `crafting/pot.png` 395x428, `crafting/bowl.png` 600x450); the low-resolution bag, pot and the two baked hover labels went to `archive/user_interface/low_resolution/`. Each carries a `logical_rect`. Bag, best fit against the old picture: x 3, y 3, 223x185 (mean difference 10.4 against 16.7 for the full 226x188). Pot: 0, 0, 197x213 (20.4; best fit 20.1). Bowl: 237x178 is proposed, not measured (no original compared); the item places over it are still to be shown to the user.\n\n**Not known:** which of the other sets in `working/classic_ui/hd` (helbreath-ui-components, fantasy-ui-atlas-v2, the cirth backgrounds) count as remakes to adopt. The client change is HH-0608.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HD images in the client",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Where the copper bowl goes (user)",
+          "status": "done",
+          "started": "2026-12-01T17:14:08Z",
+          "done": "2026-12-01T17:14:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Images, manifests and old frames archived",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Draw, labels and hover",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Build on Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S6",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S7",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

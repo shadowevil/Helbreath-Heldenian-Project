@@ -1,20 +1,10 @@
-// portion.h: interface for the CPortion class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
-
-#include "common_types.h"
-#include "net_constants.h"
 
 class CPortion
 {
 public:
 	inline CPortion()
 	{
-		
-
-		std::memset(m_name, 0, sizeof(m_name));
 		m_skill_limit = 0;
 		m_difficulty = 0;
 
@@ -27,7 +17,7 @@ public:
 
 	}
 
-	char  m_name[hb::shared::limits::ItemNameLen];
+	int m_result_item_id = -1;
 	short m_array[12];
 
 	int   m_skill_limit, m_difficulty;

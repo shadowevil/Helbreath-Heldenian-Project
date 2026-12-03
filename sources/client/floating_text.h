@@ -9,7 +9,6 @@ class floating_text {
 public:
 	enum class Category : uint8_t { Chat, Damage, Notify };
 
-	// Chat constructor
 	floating_text(chat_text_type eType, std::string_view msg, uint32_t time)
 		: m_category(Category::Chat)
 		, m_chat_type(eType)
@@ -22,7 +21,6 @@ public:
 	{
 	}
 
-	// Damage constructor
 	floating_text(damage_text_type eType, std::string_view msg, uint32_t time)
 		: m_category(Category::Damage)
 		, m_chat_type{}
@@ -35,7 +33,6 @@ public:
 	{
 	}
 
-	// Notify constructor
 	floating_text(notify_text_type eType, std::string_view msg, uint32_t time)
 		: m_category(Category::Notify)
 		, m_chat_type{}
@@ -67,6 +64,8 @@ public:
 
 	std::string    m_text;
 	short          m_x, m_y;
+	// The anchor's on-screen shift when m_x/m_y were taken (floating_text_manager::update_position)
+	float          m_anchor_shift_x = 0.0f, m_anchor_shift_y = 0.0f;
 	uint32_t       m_time;
 	int            m_object_id;
 };

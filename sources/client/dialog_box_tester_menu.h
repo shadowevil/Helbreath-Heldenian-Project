@@ -1,8 +1,10 @@
 // TESTER MENU — entire file is tester-only
 #pragma once
+#include "build_flags.h"
 #ifdef TESTER_ONLY
 #include "dialog_box.h"
 #include "packet/packet_notify.h"
+#include <string_view>
 
 class DialogBox_TesterMenu : public IDialogBox
 {
@@ -15,22 +17,18 @@ public:
 
 	void receive_map_list(const hb::net::PacketNotifyTesterMapListResult* pkt);
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 private:
 	static constexpr int action_count = 10;
 	static constexpr int row_height = 18;
+	static constexpr int map_row_height = 22;
 	static constexpr int first_row_y = 60;
 	static constexpr int row_x1 = 20;
 	static constexpr int row_x2 = 238;
 
-	struct action_entry
-	{
-		const char* label;
-	};
-
-	static const action_entry actions[action_count];
-
-	int get_hovered_row(short sX, short sY, short mouse_x, short mouse_y, int count, int scroll = 0) const;
+	/// <summary>The index (plus scroll) of the list row under the mouse, or -1; each row's hit box is its full height.</summary>
+	/// <tags>tester menu, hit test, row</tags>
+	int get_hovered_row(short sX, short sY, short mouse_x, short mouse_y, int count, int scroll = 0, int row_h = row_height) const;
 
 	// Page system: 0 = main menu, 1 = level picker, 2 = teleport
 	int m_page = 0;

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0379",
+  "summary": "Confused chat sends different bytes on Windows and Linux (non-ASCII literals without /utf-8)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:44:35Z",
+  "updated": "2026-11-30T12:03:01Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0352"
+    ]
+  },
+  "body": "On HEAD the Confuse chat scramble literals compile to different bytes on Windows (cp1252 pairs BF F6, BF EC, BF F9, because game.cpp has a BOM and the build passes no /utf-8) and Linux (UTF-8, cut by the 2-byte memcpy to C2 BF for all three). The client decodes text as UTF-8, where the cp1252 pairs are invalid. Found and measured in the built binaries by the HH-0352 S7-S9 review, 2026-11-29. More general: without /utf-8 a source file with non-ASCII string literals depends on its BOM.\n\n**Done when:** Confuse sends the same defined glyphs on both platforms and the client shows them (compare with 2.20 and 3.82), and the sources with non-ASCII string literals are listed and made encoding-independent or the build passes /utf-8 with each literal checked; built, reviewed, seen live.\n\nSource: HH-0352 review, 2026-11-29.\n\n**Note, 2026-11-30 (HH-0356 review):** client_common_handler.cpp's 'Teleport failed' literal holds a dash that is byte 0x97 on Windows and UTF-8 E2 80 94 on Linux, the same class of fault; make it ASCII.\n"
+}

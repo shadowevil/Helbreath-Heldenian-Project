@@ -1,6 +1,17 @@
 # decisions: Git, tickets and how agents work
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-014 Git follows the global rules; the project's no-git rule is gone. Before running git.
+- d-015 Original-Helbreath is the source of truth. Before guessing at original behaviour, protocol or data.
+- d-022 Commit to Development; no push until told. Before any push.
+- d-023 Adopt the ticket system. Before touching ticket configuration.
+- d-025 Small tickets as tasks and sub-tasks; in_progress rules, comments, the user views only. Before filing or moving a ticket.
+- d-030 Finish the tickets; park in `user_review` only what screenshots or agents cannot verify. Before waiting on the user.
+- d-051 Only the coordinator runs servers, one at a time; agents run clients only. Before any brief needing a server.
+- d-130 The coordinator must keep ticket progress updated. At every dispatch, report, review, commit and live check.
 
 ## d-014 Git follows the global rules
 
@@ -46,3 +57,31 @@
 - Decided: agents finish every ticket they can without the user. A ticket, or the part of one, that needs the user's look or decision moves to `user_review`, with a comment saying what to look at. The work does not stop to wait for the user.
 - Recorded in: `.claude/docs/ticket-workflow.md` "Status".
 - Narrowed 2026-11-24: "Also the tickets that are in user review - the only things that need to go into user review are things that you could not independently verify yourself via screenshot or agents". Before parking a ticket, verify it yourself (bridge screenshots, builds, agents). Only what cannot be verified that way, or a decision only the user can make, goes to `user_review`. Tickets already there are re-checked on the same test. Threshold (same day): "If you can confirm with at least 90% accuracy that it is done. It doesn't need a user review"; "Screenshots are helpful but not always needed". No hook: "It doesn't really need to be a hook - it should just be a standard to follow".
+
+## d-051 Only the coordinator runs servers; agents run clients
+
+- Date: 2026-11-27.
+- Quote: "Also you need to stop running multiple servers or letting agents run their own server. You control and manage servers. Agents run the clients".
+- Decided: the coordinator (main session) is the only one that starts, stops, redeploys or restarts a game server, and only one runs at a time (the local server in game/server/). Agents never start a server of their own, scratch or WSL included; they run clients against the coordinator's server and ask the coordinator for any server change (a redeploy with their build, a restart, a stopped server for a database write).
+- Recorded in: CLAUDE.md "Testing"; memory local-server-is-mine.
+
+## d-130 The coordinator keeps ticket progress updated
+
+- Date: 2026-11-30.
+- Quote: "Also make it a requirement for yourself to keep ticket progress updated".
+- Decided: keeping status, goals and steps current is a requirement on the coordinator (main session), done at the event itself (dispatch, report, review, commit, live check), never batched later.
+- Recorded in: CLAUDE.md "Workflow"; `.claude/docs/ticket-workflow.md` "Always".
+
+## d-144 Agents batch their client tests into one client launch
+
+- Date: 2026-12-02.
+- Quote: "I notice that the agents like to run tests one per client launch, instead we can prioritize batch testing doing multiple tests in a single client".
+- Decided: an agent plans every check a build needs and runs them in one client launch (one login, each check in turn); it relaunches only for a new build or a setting that needs a restart.
+- Recorded in: `.claude/agents/editor.md`.
+
+## d-145 Live checks come before verified, and the workflow enforces it
+
+- Date: 2026-12-02.
+- Quote: "Ok, so then live checks need to be in order and the workflow should enforce this" (after a sweep found 154 tickets committed and reviewed but left in `verified` with only their "Check live" step open).
+- Decided: the order is build, review, live check, `verified`, commit, `done`. A ticket with an open live-check step does not move to `verified`; a project hook enforces it. A check that cannot run live goes to `user_review`. The verified backlog gets its live checks.
+- Recorded in: `.claude/docs/ticket-workflow.md` (Status, With agents).

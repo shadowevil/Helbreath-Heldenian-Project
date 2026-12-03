@@ -1,0 +1,70 @@
+{
+  "id": "HH-0502",
+  "summary": "A session mid-server-change is not saved on takeover or disconnect",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:10:17Z",
+  "updated": "2026-12-01T02:43:49Z",
+  "links": {
+    "commits": [
+      "3f98c85e"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0439"
+    ]
+  },
+  "body": "M2 of the HH-0439 layer 2 review (by reading, 2026-11-30; reachability unverified): game.cpp:279 saves only when m_is_on_server_change is false; teleport_handler.cpp:190, 243, 300, 333 set it when the destination map is not loaded, with no save there. Anything traded away since the last save comes back on the next load while the receiver keeps it (duplication). One server now holds every map.\n\n**Done when:** the session is saved in that state (or the exception is dropped), compared with 2.20, built on both platforms, reviewed.\n\n**PM decision, 2026-11-30:** 2.20 sends the save at all four sites before setting the flag (Game.cpp 23369, 23437, 23470, 23512); the port lost it. Saving there now would store a map that is not loaded and lock the character out. One server holds every map, so plan A: refuse the teleport, touch nothing, set no flag, log it, send the existing TeleportRejected / unavailable. The dead flag checks elsewhere follow as a cleanup.\n\n**Delivered, 2026-11-30:** guard 676f40d3, teleport_handler.cpp, Windows Debug and Release exit 0 in a snapshot (agent's report); in review; Linux pending.\n\n**Review, 2026-11-30: FAIL.** A feigning player (Pretend Corpse) is treated as revived; the NoRecall return leaves a revived player dead; answers capped with the log. Fix layer started.\n\n**Delivered again, 2026-11-30:** fix layer (teleport_handler.{cpp,h}, force_recall.cpp, connection_monitor.cpp; player_session.cpp staged, same commit), Windows Debug and Release exit 0; in re-review.\n\n**Re-review, 2026-11-30: PASS.** Behaviour change with a loaded map, for the user to confirm: a player restarting during an apocalypse on a recall-impossible map is revived in place (before: left shown dead). Small additions follow (comment wording, skill 19 cleared on revival).\n\n**Review, 2026-11-30: additions PASS.**\n\n**Committed, 2026-11-30 (pm):** 3f98c85e. Reviews PASS. Windows Debug (LNK4098) and Release exit 0, incremental joint Linux server exit 0 with 0 warnings (files equal). Live checks pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T17:52:52Z",
+      "body": "Which maps set recall_impossible (measured 2026-11-30 from the world seed `sources/database/world/data/0001_seed_world_content.sql` and its sidecar `mapinfo/maps.data.sql`, loaded into an in-memory database; both agree): 3 of 79 maps, `abaddon`, `maze` and `procella`. All three are apocalypse maps; the other three apocalypse maps (`druncncity`, `inferniaa`, `inferniab`) do not set it. The flag acts only while apocalypse mode is on, so the NoRecall return is reachable with the shipped data by a player revived on one of those three maps in apocalypse mode. The deployed `world.db` was not read."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:43:48Z",
+          "done": "2026-12-01T02:43:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:43:48Z",
+          "done": "2026-12-01T02:43:49Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:43:49Z",
+          "done": "2026-12-01T02:43:49Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

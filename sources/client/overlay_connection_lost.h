@@ -1,8 +1,5 @@
 // overlay_connection_lost.h: Connection lost notification overlay
-//
 // Displays "Connection Lost!" message. Auto-redirects to MainMenu after 5 seconds.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

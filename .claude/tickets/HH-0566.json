@@ -1,0 +1,96 @@
+{
+  "id": "HH-0566",
+  "summary": "Login: the world can open before every config page arrived",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-01T02:49:31Z",
+  "updated": "2026-12-01T18:24:09Z",
+  "links": {
+    "commits": [
+      "19313928"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0561"
+    ]
+  },
+  "body": "After a login the world can open on a partial config set: one item page is enough for has_items, and the NPC list is not cleared at a relogin (config_sync.cpp:517-525); a lost cache-status reply has no timeout (:533), and the 10 s config wait can fire after a main-thread stall over 10 s while packets are queued (net_link.cpp:563-574). By reading, 2026-11-30.\n\n**Done when:** ready needs every page of every set, the lists are cleared per login, and the waits count from the last progress with nothing queued.\n\nSource: HH-0561 review.\n\n**Full review, 2026-12-01:** server half PASS, client half FAIL (one MEDIUM): the 10 s wait ignores everything but config pages, so a big item/bank message slower than about 6 KB/s cuts a player at every login. Back with the editor with the LOWs (replay trusts any file, empty set read per draw, balance send result). Landing: both halves together.\n\n**Review, 2026-12-01:** PASS for both halves (diffs 8a5c5ba1 and 07e8d196), no high or medium findings. Accepted: a faulty server that keeps sending other traffic holds an incomplete wait open; Escape leaves, as in 2.20. One comment is corrected before commit. No test covers the msg_dispatch.cpp 30 s change (by reading only). Waits for the magic_manager.cpp freeze (HH-0511, HH-0550), then Linux builds and the commit; live check after the deploy.\n\n**2026-12-01 (pm):** the item commit is in; being applied live (both halves).\n\n**2026-12-01 (pm):** server checks and Windows build exit 0 on live, Linux both exit 0; client item mutants left 30 plain field copies uncaught (test gap), checks added, rerun going. Not committed.\n\n**2026-12-01 (pm):** client rerun 38 of 38 caught, exit 0; re-review of the applied text.\n\n**Committed, 2026-11-30 (pm):** 19313928. Re-review PASS on the item commit's base. Windows Debug exit 0 (agent's snapshot), Linux server and client exit 0 on this exact text. Item mutants 38 of 38 client, 38 of 38 server; the others not rerun, lines identical to the reviewed text. Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-01T09:25:37Z",
+      "body": "Mutants on the staged text: client 72 killed, 10 survived, 5 did not compile; server 36 killed, 1 survived. Tests strengthened and three redundant resets removed, so the changed text needs a delta review before it goes live (2026-12-01)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T09:26:09Z",
+      "body": "Correction to the comment before this: no review of HH-0566 is on record, so there is no reviewed text to compare with. Both halves get a full review when the mutants and the build end."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Ready needs every page of every set",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Page progress per set",
+          "status": "done",
+          "started": "2026-12-01T09:25:45Z",
+          "done": "2026-12-01T09:25:45Z"
+        },
+        {
+          "id": "S2",
+          "title": "Lists cleared per login",
+          "status": "done",
+          "started": "2026-12-01T09:25:46Z",
+          "done": "2026-12-01T09:25:47Z"
+        },
+        {
+          "id": "S3",
+          "title": "Headless test and mutants",
+          "status": "done",
+          "started": "2026-12-01T09:25:49Z",
+          "done": "2026-12-01T10:22:25Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Waits count from the last progress",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Clock starts at the init data request",
+          "status": "done",
+          "started": "2026-12-01T09:25:47Z",
+          "done": "2026-12-01T09:25:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Queued packets and stalls restart it",
+          "status": "done",
+          "started": "2026-12-01T09:25:48Z",
+          "done": "2026-12-01T09:25:49Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build and review",
+          "status": "active",
+          "started": "2026-12-01T10:22:25Z",
+          "done": null
+        }
+      ]
+    }
+  ]
+}

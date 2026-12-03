@@ -1,0 +1,30 @@
+{
+  "id": "HH-0212",
+  "summary": "NPC wander jitter scaled by GameTickMultiplier (may be slower than 3.82)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T20:26:11Z",
+  "links": {
+    "commits": [
+      "2f193d3f"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Found by the HH-0207 planning researcher, 2026-11-27 (unverified against 3.82): NPC spawn jitter is scaled by GameTickMultiplier (sources/server/entity_manager.cpp:293 as of 2026-11-27), so NPCs may wander up to 4.5 s slower than 3.82. Check the Original-Helbreath 3.82 server source for the original rule.\n\n**Done when:** compared with 3.82 by source; if different, matched and measured live; reviewed.\n\nSource: .claude/design/plans/hh-0207-entity-updates.md side findings.\n\n**Committed 2026-11-27 (pm):** 2f193d3f after review PASS (reviewer re-read the 3.82 lines via gh api). Live check pending the next server deploy.\n\n**Done, 2026-11-27 (pm):** live (180 s at 0.5 s sampling, Beginner Zone): Slimes step one tile every 2.0-2.5 s (25.7-26.9 steps/min), the Orc every 1.0-1.5 s with a 10.5 s pause, which matches action times 2100/1200 ms plus the 0-299 ms jitter. A researcher compared the wander path with the classic 3.82 HGServer source line by line: same gate, jitter, waypoint logic and rest; the remaining difference is 3.82's 300 ms tick (filed separately). Evidence: .claude/scratch/tester/deploy_1127/.\n\n### 2.20 audit (d-055)\n\n- **Matches 2.20; no change.** 2.20 bCreateNewNpc: `m_dwActionTime += (rand() % 300)` (hg220 Game.cpp:10308). 3.82 is identical (game382.cpp:9350). Ours (entity_manager.cpp create_entity) is identical.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T17:52:27Z",
+      "body": "Finding (server editor, checkpoint 82f1ed0c, measured by source comparison): 3.82 (Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp) uses a plain millisecond jitter: line 9350 `m_dwActionTime += (rand() % 300)`. m_action_time is milliseconds (npc_configs action_time e.g. Slime 2100; compared against `time - m_time` in ms), so scaling by GameTickMultiplier (=15, global_def.h:5; server loop tick 300/15 = 20 ms, wmain.cpp:297) was wrong: jitter was up to 4.5 s instead of 0.3 s. The attack-time table also differed: 3.82 NpcProcess (Game.cpp 9412-9420) subtracts 0/100/200/300/400/600/700 ms with floor 600 ms; ours used 100/150/250/350/450/550 x15 with floor 1500 ms. Fixed in sources/server/entity_manager.cpp: jitter rand()%300; attack table and floor now the 3.82 millisecond values (see HH-0213 for the underflow-safe form). Not built or run yet. Verify live: NPCs idle-wander and attack at the 3.82 cadence (a Slime action_time 2100 attacks every ~1.4-2.1 s; floor 600 ms for fast NPCs). Not changed (out of scope, differs from 3.82): ice slow is x1.5 once; 3.82 applies x1.5 twice at magic effect level >= 2."
+    }
+  ]
+}

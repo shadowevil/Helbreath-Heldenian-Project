@@ -28,4 +28,7 @@
     <HbLibConfig Condition="'$(Configuration)'=='ReleaseWithDebugInfo'">Release</HbLibConfig>
     <HbLibDirs>$(HbBinRoot)sfmlengine\$(HbLibConfig);$(HbBinRoot)ccontrols\$(HbLibConfig);$(HbBinRoot)autoupdater\$(HbLibConfig)</HbLibDirs>
   </PropertyGroup>
+  <Target Name="CheckLocalization" BeforeTargets="ClCompile" Condition="'$(HbProjectKey)'=='client' Or '$(HbProjectKey)'=='server'">
+    <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\check_localization.py&quot;" />
+  </Target>
 </Project>

@@ -1,0 +1,86 @@
+{
+  "id": "HH-0511",
+  "summary": "Audit: items used up by a use that did nothing",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T18:51:33Z",
+  "updated": "2026-12-01T17:38:25Z",
+  "links": {
+    "commits": [
+      "8b136329",
+      "803fa969"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0506"
+    ]
+  },
+  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n\n**Review, 2026-11-30: PASS** (64ec06d5); lows for the next edit: a dead return true after the aimed switch, an extra blank line. The use_item_handler part waits for the user.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending. The use_item_handler part waits for the user's answers.\n\n**User, 2026-11-30 (d-131):** \"Yes\": an item whose use would do nothing stays in the bag. Starts after HH-0567.\n\n**2026-11-30:** the kept item must free the client item use, so the rest of this ticket joins the protocol 7 step (a new value in the set-item-count notice; no size change). Drafted, not compiled.\n\n**Review, 2026-12-01:** PASS (0f09d691; 7764 checks, 0 failed, 74 of 74 mutants). Not applied: it must land with the protocol 7 bump (a protocol 6 client treats the new reply as the old one and cannot use items until a map change), and with HH-0550. An older free-manual fault and a low side effect of a refused scroll are filed apart.\n\n**2026-12-01:** mutants rerun, see HH-0550.\n\n**Committed, 2026-11-30 (pm):** 803fa969. Review PASS, last edits re-reviewed. Windows Debug exit 0 (agent's snapshot, local toolset v145); Linux server exit 0 and client exit 0 on this exact text. 7764 checks, 0 failed; mutants 85-158 rerun: 74 of 74 caught. Live check pending. Deploy together with HH-0550.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T18:55:49Z",
+      "body": "Read-only list of every path that depletes an item (by reading; `item_manager.cpp` as of guard 61022e39).\n\n**Why most of these wait for the user:** for a potion or scroll the client locks the item and sets `m_item_using_status`. Only the depletion message with `use_result`, a map change or death frees it. Keeping an item needs a \"use refused\" answer that frees both, so a new message or client change and a `protocol_version` decision.\n\n**`use_item_handler` (the deplete at the end runs for everything)**\n\n| Use that does nothing but depletes | 2.20 | 3.82 | Proposed |\n|---|---|---|---|\n| HP, MP potion at full | same | same, also on no-potion maps | keep |\n| SP potion at full and not poisoned | same | same, plus map and Avatar rules | keep |\n| Food with HP stock and hunger both full | same | same | keep only if neither changed |\n| Green potion (FirmStamina) at its cap | same | same | keep |\n| Unfreeze potion with no ice on | same, but it sets the warm timer | same | ask: is that timer an effect? |\n| Skill manual: already known or out of range | same | same, adds train by points | needs a result from `train_skill_response` |\n| Spell manual: known, too little INT, no such spell | same | same | needs a result from `request_study_magic_handler` |\n| Recall within 10 s of damage; refused recall | recall refusals same, no 10 s rule | hack detection depletes; recall depletes first | HH-0506 |\n| Invisibility, detect or summon scroll refused by the spell code | same | same; summon on a Heldenian map depletes | needs a result from `player_magic_handler` |\n| Bleeding Island or arena ticket, wrong map or date | same | same | keep |\n| Ticket depleted before a teleport that is then refused | same | same | HH-0506: deplete after success |\n| Underwear Potion (276): ChangeAttr case 5 is missing here | works | also missing | restore 2.20's case |\n| Lucky Prize Ticket (1085, effect 23) | rolls, nothing | real prize table | user: new 3.82 feature (d-055) |\n| Ancient Tablet with a type other than 1 to 4 | no slates | 5 is Full Crits; refused in Heldenian, Crusade, Avatar | keep; the rest is the user's |\n| Crit candy (33) | no such item | adds a critical | user; no type 33 seen in the data |\n| An effect or value with no case | depletes | depletes | keep, log once |\n\nA scroll also drops the caster's invisibility before any refusal.\n\n**Aimed items:** the `default` of `deplete_dest_type_item_use_effect` returns true for an unknown effect (2.20 and 3.82 the same). Flag, kit and seed return their result. Dyes: HH-0510. Dyes left as they are: an equipped target (coloured, look not refreshed until re-equip), a target offered in an exchange (coloured, the trade then cancels at confirm), the same colour (used up, as 2.20 and 3.82; for the user).\n\n**Other depletes**\n- Upgrade stones (weapon, shield, armour, wand, 5751 to 5886): the roll runs before the level cap. At the cap a success changes nothing and keeps the stone, a failure destroys the item and the stone.\n- Slates: a missing piece returns with no answer and depletes nothing; a failed roll destroys all four (a gamble). In 3.82 the failed-roll branch needs two flags that never both hold.\n- Potions and manufacture: nothing is depleted before the recipe and the roll succeed. 3.82's potion handler agrees; 2.20's was not read.\n- Crafting: a failed roll takes materials by `risk_level` (a gamble). 3.82's handler was not read; 2.20 has none by that name.\n- Arrow (combat_manager.cpp:2733): spent on every shot that passes the early checks, hit or miss; protection from arrow is tested after the spend.\n- Armour strip and wear (combat 556, 1015), selling (2810, 2829), drop, give, exchange, bank, `set_item_count`: not uses, or a paid result.\n- Direct deletes 5597 to 6121: replace an upgraded item in its slot. If `init_item_attr` fails there the original is gone and an uninitialised item stays.\n\nNot traced: every refusal inside `player_magic_handler`, the fishing and mining tools.\n\nPM go, 2026-11-30: the aimed default, the upgrade stones at the cap, the direct deletes. All of `use_item_handler` waits for the user."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T19:05:01Z",
+      "body": "Implemented on guard 64ec06d5 (`item_manager.cpp`, `item_manager.h`); builds running, not reviewed.\n\n**Upgrade at the cap.** 2.20 and 3.82 both roll before testing the cap, so the early refusal (ItemUpgradeFail reason 1, which the dialog shows) comes from d-106, not from them. Caps are the same in all three: custom weapon 10, other weapon 7, wand 7, shield and armour 10. A failed roll at the cap takes the stone and the item in all three.\n\n**Hero capes (400, 401).** No original has our cape upgrade: no read code turns 400 or 401 into 427 or 428.\n- 2.20: `case 13` is commented out and names 715 and 733, not capes; the live `default` answers with an unchanged ItemAttributeChange. Which category 2.20 gives a hero cape was not read (no item config at hand), so it may take the armour case instead.\n- 3.82: refuses 400 and 401 with reason 2 in both the stone branch and the gizon branch; with no stone, no oil and no points it refuses with reason 2 before either.\n- Ours now: above +0, or without a Merien stone, reason 2, before anything is charged.\n\n**The cape branch is not reached with the current content.** In the 0001 seed, 400, 401, 402, 427 and 428 are `item_sub_type` 4 (armor), and the handler tests armor (route 6) before the Back slot (route 13). A hero cape is upgraded as armour with a Merien stone: +N, no contribution or kills. 3.82 forbids that; `is_merien_upgradable` does not. Whether capes should take route 13, be refused, or stay as they are is a decision.\n\n**Majestic replacements.** The replacement is made before points are charged; a failure keeps the item and answers reason 2. 703, 709 and 892 have no row in the seed, so those three replacements could never succeed (703 and 709 can not be owned from this content either). The +15 wand branches (746, 892) could not be reached and are gone.\n\nLeft as is: route 13 items other than 400 and 401 still get no answer (none are known to take route 13)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T04:19:43Z",
+      "body": "Waits for the user's answers on items whose use did nothing (potions at full, manuals and scrolls that do nothing, dye of the same colour). The rest is committed (8b136329)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T12:20:39Z",
+      "body": "Rebased build and checks passed (7747/0); 2 of 62 mutants survived, both test gaps, tests extended, rerun queued. The line 589 failure was the test cleanup, measured. Live item and magic files are frozen until this and HH-0550 are reviewed."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:01Z",
+          "done": "2026-12-01T16:25:44Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "active",
+          "started": "2026-12-01T16:25:44Z",
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

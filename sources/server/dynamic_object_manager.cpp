@@ -8,6 +8,9 @@
 #include "entity_manager.h"
 #include "packet/shared_packets.h"
 #include "entity/dynamic_object_id.h"
+#include "action/health.h"
+#include "random_util.h"
+#include "entity_stream.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -15,8 +18,8 @@ using namespace hb::shared::direction;
 using namespace hb::server::config;
 namespace sdelay = hb::server::delay_event;
 namespace dynamic_object = hb::shared::dynamic_object;
-
-extern char G_cTxt[512];
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
 
 void DynamicObjectManager::init_arrays()
 {
@@ -35,8 +38,9 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 
 	short pre_type;
 	uint32_t time, register_time;
+	bool blocks_tile = false;
 
-	m_game->m_map_list[map_index]->get_dynamic_object(sX, sY, &pre_type, &register_time);
+	if (m_game->m_map_list[map_index]->get_dynamic_object(sX, sY, &pre_type, &register_time) == false) return 0;
 	if (pre_type != 0) return 0;
 
 	switch (type) {
@@ -67,7 +71,7 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 	case dynamic_object::Mineral2:
 		if (m_game->m_map_list[map_index]->get_moveable(sX, sY) == false)
 			return 0;
-		m_game->m_map_list[map_index]->set_temp_move_allowed_flag(sX, sY, false);
+		blocks_tile = true;
 		break;
 
 	}
@@ -77,11 +81,13 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 			time = GameClock::GetTimeMS();
 
 			if (last_time != 0)
-				last_time += (m_game->dice(1, 4) * 1000);
+				last_time += (hb::server::random_util::dice(1, 4) * 1000);
 
+			// Only an object that is made closes its tile (HH-0582)
+			if (blocks_tile) m_game->m_map_list[map_index]->set_temp_move_allowed_flag(sX, sY, false);
 			m_dynamic_object_list[i] = new class CDynamicObject(owner, owner_type, type, map_index, sX, sY, time, last_time, v1);
 			m_game->m_map_list[map_index]->set_dynamic_object(i, type, sX, sY, time);
-			m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Confirm, map_index, sX, sY, type, i, 0, (short)0);
+			hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Confirm, map_index, sX, sY, type, i);
 
 			return i;
 		}
@@ -105,7 +111,6 @@ void DynamicObjectManager::check_dynamic_object_list()
 				case 1:
 				case 2:
 				case 3:
-					// ( /10)*    .
 					m_dynamic_object_list[i]->m_last_time = m_dynamic_object_list[i]->m_last_time -
 						(m_dynamic_object_list[i]->m_last_time / 10) * m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->m_weather_status;
 					break;
@@ -115,7 +120,6 @@ void DynamicObjectManager::check_dynamic_object_list()
 		}
 	}
 
-	// .  NULL    .
 	for(int i = 1; i < MaxDynamicObjects; i++) {
 		if ((m_dynamic_object_list[i] != 0) && (m_dynamic_object_list[i]->m_last_time != 0) &&
 			((time - m_dynamic_object_list[i]->m_register_time) >= m_dynamic_object_list[i]->m_last_time)) {
@@ -123,7 +127,7 @@ void DynamicObjectManager::check_dynamic_object_list()
 			m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dynamic_object(m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, &type, &register_time);
 
 			if (register_time == m_dynamic_object_list[i]->m_register_time) {
-				m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Reject, m_dynamic_object_list[i]->m_map_index, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, m_dynamic_object_list[i]->m_type, i, 0, (short)0);
+				hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Reject, m_dynamic_object_list[i]->m_map_index, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, m_dynamic_object_list[i]->m_type, i);
 				m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->set_dynamic_object(0, 0, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, time);
 			}
 
@@ -158,19 +162,17 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
 						if (owner_h != 0) {
-							// Poison Damage .
 							switch (owner_type) {
 							case hb::shared::owner_class::Player:
 								if (m_game->m_client_list[owner_h] == 0) break;
 								if (m_game->m_client_list[owner_h]->m_is_killed) break;
-								//if ((m_game->m_client_list[owner_h]->m_is_neutral ) && !m_game->m_client_list[owner_h]->m_appearance.is_walking) break;
+								if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) break;
 
 								if (m_dynamic_object_list[i]->m_v1 < 20)
-									damage = m_game->dice(1, 6);
-								else damage = m_game->dice(1, 8);
+									damage = hb::server::random_util::dice(1, 6);
+								else damage = hb::server::random_util::dice(1, 8);
 
-								// New 17/05/2004 Changed
-								m_game->m_client_list[owner_h]->m_hp -= damage;
+								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 								if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 									m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -205,8 +207,8 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 								if (m_game->m_npc_list[owner_h] == 0) break;
 
 								if (m_dynamic_object_list[i]->m_v1 < 20)
-									damage = m_game->dice(1, 6);
-								else damage = m_game->dice(1, 8);
+									damage = hb::server::random_util::dice(1, 6);
+								else damage = hb::server::random_util::dice(1, 8);
 
 								switch (m_game->m_npc_list[owner_h]->m_type) {
 								case 40: // ESG
@@ -218,33 +220,26 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 									break;
 								}
 
-								// HP . Action Limit  .
 								switch (m_game->m_npc_list[owner_h]->m_action_limit) {
 								case 0:
 								case 3:
 								case 5:
-									m_game->m_npc_list[owner_h]->m_hp -= damage;
+									health::apply_delta(*m_game, health::npc(owner_h), -damage, {}, hp_cause::field);
 									break;
 								}
-								//if (m_game->m_npc_list[owner_h]->m_action_limit == 0)
-								//	m_game->m_npc_list[owner_h]->m_hp -= damage;
 
 								if (m_game->m_npc_list[owner_h]->m_hp <= 0) {
-									// NPC .
 									m_game->m_entity_manager->on_entity_killed(owner_h, owner_h, owner_type, 0);
 								}
 								else {
-									// Damage    .
-									if (m_game->dice(1, 3) == 2)
+									if (hb::server::random_util::dice(1, 3) == 2)
 										m_game->m_npc_list[owner_h]->m_time = time;
 
 									if (m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-										// Hold    .
 										m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = 0;
 									}
 
-									// NPC   .
-									m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+									hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, owner_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 								}
 								break;
 							}
@@ -262,10 +257,11 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							case hb::shared::owner_class::Player:
 								if (m_game->m_client_list[owner_h] == 0) break;
 								if (m_game->m_client_list[owner_h]->m_is_killed) break;
+								if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) break;
 
-								damage = m_game->dice(3, 3) + 5;
+								damage = hb::server::random_util::dice(3, 3) + 5;
 
-								m_game->m_client_list[owner_h]->m_hp -= damage;
+								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 								if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 									m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -284,7 +280,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 										}
 									}
 
-									if ((m_game->m_combat_manager->check_resisting_ice_success(direction::north, owner_h, hb::shared::owner_class::Player, m_dynamic_object_list[i]->m_v1) == false) &&
+									if ((m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(0), owner_h, hb::shared::owner_class::Player, m_dynamic_object_list[i]->m_v1) == false) &&
 										(m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0)) {
 
 										m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
@@ -300,7 +296,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							case hb::shared::owner_class::Npc:
 								if (m_game->m_npc_list[owner_h] == 0) break;
 
-								damage = m_game->dice(3, 3) + 5;
+								damage = hb::server::random_util::dice(3, 3) + 5;
 
 								switch (m_game->m_npc_list[owner_h]->m_type) {
 								case 40: // ESG
@@ -316,28 +312,24 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 								case 0:
 								case 3:
 								case 5:
-									m_game->m_npc_list[owner_h]->m_hp -= damage;
+									health::apply_delta(*m_game, health::npc(owner_h), -damage, {}, hp_cause::field);
 									break;
 								}
 
 								if (m_game->m_npc_list[owner_h]->m_hp <= 0) {
-									// NPC .
 									m_game->m_entity_manager->on_entity_killed(owner_h, owner_h, owner_type, 0);
 								}
 								else {
-									// Damage    .
-									if (m_game->dice(1, 3) == 2)
+									if (hb::server::random_util::dice(1, 3) == 2)
 										m_game->m_npc_list[owner_h]->m_time = time;
 
 									if (m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-										// Hold    .
 										m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = 0;
 									}
 
-									// NPC   .
-									m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+									hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, owner_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 
-									if ((m_game->m_combat_manager->check_resisting_ice_success(direction::north, owner_h, hb::shared::owner_class::Npc, m_dynamic_object_list[i]->m_v1) == false) &&
+									if ((m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(0), owner_h, hb::shared::owner_class::Npc, m_dynamic_object_list[i]->m_v1) == false) &&
 										(m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0)) {
 
 										m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
@@ -352,9 +344,10 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
 						if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != 0) &&
-							(m_game->m_client_list[owner_h]->m_hp > 0)) {
-							damage = m_game->dice(3, 2);
-							m_game->m_client_list[owner_h]->m_hp -= damage;
+							(m_game->m_client_list[owner_h]->m_hp > 0) &&
+							!hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) {
+							damage = hb::server::random_util::dice(3, 2);
+							health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 							if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 								m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -366,7 +359,6 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							}
 						}
 
-						// Fire Object   .
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dynamic_object(ix, iy, &type, &register_time, &index);
 						if (((type == dynamic_object::Fire) || (type == dynamic_object::Fire3)) && (m_dynamic_object_list[index] != 0))
 							m_dynamic_object_list[index]->m_last_time = m_dynamic_object_list[index]->m_last_time - (m_dynamic_object_list[index]->m_last_time / 10);
@@ -375,7 +367,6 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 			case dynamic_object::Fire3:
 			case dynamic_object::Fire:
-				// Fire-Wall
 				if (m_dynamic_object_list[i]->m_count == 1) {
 					m_game->m_combat_manager->check_fire_bluring(m_dynamic_object_list[i]->m_map_index, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y);
 				}
@@ -387,17 +378,15 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
 						if (owner_h != 0) {
-							// Fire Damage .
 							switch (owner_type) {
 
 							case hb::shared::owner_class::Player:
 								if (m_game->m_client_list[owner_h] == 0) break;
 								if (m_game->m_client_list[owner_h]->m_is_killed) break;
-								//if ((m_game->m_client_list[owner_h]->m_is_neutral ) && !m_game->m_client_list[owner_h]->m_appearance.is_walking) break;
+								if (hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) break;
 
-								damage = m_game->dice(1, 6);
-								// New 17/05/2004
-								m_game->m_client_list[owner_h]->m_hp -= damage;
+								damage = hb::server::random_util::dice(1, 6);
+								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 								if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 									m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -407,7 +396,6 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 										m_game->send_notify_msg(0, owner_h, Notify::Hp, 0, 0, 0, 0);
 
 										if (m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-											// Hold-Person    . Fire Field   .
 											// 1: Hold-Person
 											// 2: Paralize
 											m_game->send_notify_msg(0, owner_h, Notify::MagicEffectOff, hb::shared::magic::HoldObject, m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject], 0, 0);
@@ -422,7 +410,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							case hb::shared::owner_class::Npc:
 								if (m_game->m_npc_list[owner_h] == 0) break;
 
-								damage = m_game->dice(1, 6);
+								damage = hb::server::random_util::dice(1, 6);
 
 								switch (m_game->m_npc_list[owner_h]->m_type) {
 								case 40: // ESG
@@ -434,33 +422,26 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 									break;
 								}
 
-								// HP . Action Limit  .
 								switch (m_game->m_npc_list[owner_h]->m_action_limit) {
 								case 0:
 								case 3:
 								case 5:
-									m_game->m_npc_list[owner_h]->m_hp -= damage;
+									health::apply_delta(*m_game, health::npc(owner_h), -damage, {}, hp_cause::field);
 									break;
 								}
-								//if (m_game->m_npc_list[owner_h]->m_action_limit == 0)
-								//	m_game->m_npc_list[owner_h]->m_hp -= damage;
 
 								if (m_game->m_npc_list[owner_h]->m_hp <= 0) {
-									// NPC .
 									m_game->m_entity_manager->on_entity_killed(owner_h, owner_h, owner_type, 0);
 								}
 								else {
-									// Damage    .
-									if (m_game->dice(1, 3) == 2)
+									if (hb::server::random_util::dice(1, 3) == 2)
 										m_game->m_npc_list[owner_h]->m_time = time;
 
 									if (m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-										// Hold    .
 										m_game->m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = 0;
 									}
 
-									// NPC   .
-									m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+									hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, owner_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 								}
 								break;
 							}
@@ -468,9 +449,10 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
 						if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != 0) &&
-							(m_game->m_client_list[owner_h]->m_hp > 0)) {
-							damage = m_game->dice(1, 6);
-							m_game->m_client_list[owner_h]->m_hp -= damage;
+							(m_game->m_client_list[owner_h]->m_hp > 0) &&
+							!hb::server::forced_logout::is_untouchable(*m_game, *m_game->m_client_list[owner_h])) {
+							damage = hb::server::random_util::dice(1, 6);
+							health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 							if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 								m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -482,7 +464,6 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 							}
 						}
 
-						// Ice Object   .
 						m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dynamic_object(ix, iy, &type, &register_time, &index);
 						if ((type == dynamic_object::IceStorm) && (m_dynamic_object_list[index] != 0))
 							m_dynamic_object_list[index]->m_last_time = m_dynamic_object_list[index]->m_last_time - (m_dynamic_object_list[index]->m_last_time / 10);

@@ -1,6 +1,15 @@
 # decisions: Build layout, deploy and generated files
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-003 Layout: sources, bin, build, staged, game. Before moving or writing build output.
+- d-004 Static files change only in `staged/`. Before editing under `game/`.
+- d-005 Client configs generated and persist; deploy never overwrites them. Before changing deploy or client settings.
+- d-006 Server configs (`server_config.json`, `gameconfigs/`) generated and persist. Before changing deploy or server config.
+- d-007 Solution file at the repo root. Before moving project files.
+- d-128 Builds run one at a time on at most half of the CPU. Before starting a build.
 
 ## d-003 Layout: sources, bin, build, staged, game; deploy
 
@@ -30,9 +39,18 @@
 - Decided: `server_config.json` and `gameconfigs/` are generated with defaults at runtime and kept between runs; deploy never overwrites them.
 - Recorded in: CLAUDE.md "Build and deploy"; `.claude/docs/build.md`; enforced by `sources/build_tools/deploy.py` protected paths.
 
+
+- Superseded in part by d-044 (2026-11-26, HH-0142 database migration).
 ## d-007 The solution file lives at the repo root
 
 - Date: 2026-11-23.
 - Quote: "yes it should" (answering whether `Helbreath.sln` moves to the repo root).
 - Decided: `Helbreath.sln` sits at the repo root.
 - Recorded in: `.claude/docs/build.md`.
+
+## d-128 Builds run one at a time, on half of the CPU
+
+- Date: 2026-11-30.
+- Quotes: "we need to limit builds to 50% of the CPU"; "OR run builds in succession not parallel".
+- Decided: every build or compile by a session or agent goes through `.claude/tools/build_slot.py`, which runs them one after another on half of the threads.
+- Recorded in: `CLAUDE.md` (Build and deploy), `.claude/docs/build.md`.

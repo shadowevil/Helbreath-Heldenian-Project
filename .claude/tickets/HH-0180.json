@@ -1,0 +1,38 @@
+{
+  "id": "HH-0180",
+  "summary": "Queued client messages are keyed by slot only; a reused slot can receive a stale message",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-27T09:50:39Z",
+  "updated": "2026-11-27T12:31:37Z",
+  "links": {
+    "commits": [
+      "3e7a72ba"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0178"
+    ]
+  },
+  "body": "Messages read on the I/O thread are queued for the main thread by slot index only: the server's message callback (`game.cpp` `accept_from_async`) calls `put_msg_queue(Source::Client, data, size, idx, key)`, and the main thread later processes the entry for whatever client is in slot `idx` at that moment. If a client is deleted (timeout, kick, disconnect) while one of its messages is still in the queue, and a new connection takes the same slot before the queue drains, that message is handled as if the new client had sent it.\n\n| item | status |\n|---|---|\n| queue entries carry only the slot index, no connection identity | measured (read in code, 2026-11-27) |\n| HH-0178 narrows it: a read cancelled by `cancel_async()` now delivers no message (`m_async_mode` checked first in the read handlers) | measured (code) |\n| a message already past that check when the timeout fires can still be queued | derived (code reading) |\n| the race has ever happened, or can be triggered on purpose | unverified (not reproduced; needs a message in flight at the exact moment of a delete plus an immediate reconnect into the same slot) |\n| predates HH-0146 / HH-0178 | measured (the queue shape is unchanged by both) |\n\nSame class of race as the stale socket-error event that HH-0178 fixed with a per-connection id (`CClient::m_connection_id`, carried by `SocketErrorEvent`). The same approach would fit here: queue the connection id with each message and drop an entry whose id no longer matches the slot's client.\n\n**Done when:** each queued client message carries its connection's id, the main thread drops an entry whose id does not match the client now in that slot, and a normal session (login, play, timeout, disconnect save) still works on a scratch server.\n\nSource: HH-0178 fix review (server-editor), 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (id captured on the main thread before callbacks, copied under the queue lock; drop check is the first statement of Source::Client; ids non-zero and never reused; the only pop caller updated). Forced race on a scratch server: the stale message was DROPPED and the new connection's kept; disconnect and timeout saves verified. Commit 3e7a72ba. LogServer's same shape filed separately.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T09:53:46Z",
+      "body": "**2026-11-27 (server-editor), from the HH-0178 Opus review:** raised to medium. The window is wider than the in-flight read: messages already sitting in `m_msgQueue` when `delete_client` runs can be processed for a reused slot, because `PollAllSockets` runs `DrainAcceptQueues` (new connections take free slots) before the queued messages are processed (`wmain.cpp`, the main loop around line 128), and the login/init handlers do not gate on `m_is_init_complete`. Derived from code reading; not reproduced."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T12:26:53Z",
+      "body": "**2026-11-27 (server-editor): fix ready for review, checkpoint 641854a2, not committed.**\n\nDesign: each `QueuedMsg` carries `connection_id` (Shared `concurrent_msg_queue.h`; `push` takes it as a defaulted trailing argument, `pop` returns it). The async message callback in `accept_from_async` captures the connection's id by value, as the HH-0178 error callback does, and passes it to `put_msg_queue`. `msg_process` drops a `Source::Client` entry whose slot is empty or whose client's `m_connection_id` differs, before any of the slot's timing or AFK fields are touched. `Source::LogServer` passes nothing (id 0) and is unchanged. The dead poll paths (`CGame::accept`, `on_client_read`; no callers, measured by grep) assign and pass an id too, so they stay consistent if revived. `wmain.cpp` needs no change. No protocol change.\n\nDiff: `concurrent_msg_queue.h` +10/-6, `game.cpp` +13/-9, `game.h` +3/-2 (measured, git diff --stat).\n\n| check | status |\n|---|---|\n| Windows Debug server build (MSVC) | verified, 0 errors |\n| Linux server build (GCC, WSL make) | verified, 0 warnings, 0 errors, game.cpp recompiled |\n| race forced with a temporary probe (queue held 2 s): A (conn 1) sends a ping and closes, B (conn 2) reuses slot 1 | verified: A's message logged DROPPED (msg conn=1, slot conn=2), B's kept; probe removed, rebuilt, exe checked free of the probe string |\n| normal session on a scratch server (2523/9931; 2513 was held by another editor's scratch server): login, enter Bd5686, walk, client killed -> disconnect, saved (139,40) | verified |\n| re-login spawned at the saved tile, walk to (137,42), client suspended -> `Client timeout` after 30 s, saved (137,42) | verified |\n| live server or live databases touched | no (scratch copies; live player.db still at 134,37) |\n\nOpen, not in scope: `Source::LogServer` entries are keyed by `_lclients` slot only and have the same slot-reuse shape; not fixed here."
+    }
+  ]
+}

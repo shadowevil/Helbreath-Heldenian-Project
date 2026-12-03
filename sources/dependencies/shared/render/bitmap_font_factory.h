@@ -1,8 +1,3 @@
-// bitmap_font_factory.h: Factory interface for creating bitmap fonts from sprites
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "bitmap_font.h"
@@ -24,20 +19,16 @@ class BitmapFontFactory
 public:
     virtual ~BitmapFontFactory() = default;
 
-    // Create font with explicit character width array
     virtual std::unique_ptr<IBitmapFont> CreateFont(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                                     int frameOffset, const FontSpacing& spacing) = 0;
 
-    // Create font using dynamic spacing from sprite frame dimensions
     virtual std::unique_ptr<IBitmapFont> CreateFontDynamic(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                                            int frameOffset) = 0;
 };
 
-// Global accessor - set by RendererFactory during initialization
 BitmapFontFactory* GetBitmapFontFactory();
 void SetBitmapFontFactory(BitmapFontFactory* factory);
 
-// Convenience function to create a bitmap font using the global factory
 inline std::unique_ptr<IBitmapFont> CreateBitmapFont(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                                      int frameOffset, const FontSpacing& spacing)
 {

@@ -1,6 +1,7 @@
 """
-Shop Manager Tool for Helbreath GameConfigs.db
+Shop Manager Tool for the Helbreath world database (world.db, tools/world_db.py)
 Hosts a web interface to manage NPC shop inventories and mappings.
+Edits land in world.db; write them back with sources/database/build_databases.py.
 
 Usage: python app.py
 Then open http://localhost:8081 in your browser.
@@ -8,35 +9,20 @@ Then open http://localhost:8081 in your browser.
 
 import sqlite3
 import os
+import sys
 import json
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "Binaries", "Server", "gamedata.db")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
+
+DB_PATH = required_world_db_path()
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
-
-def ensure_sort_order_column():
-    """Add sort_order column to shop_items if it doesn't exist (migration for older DBs)."""
-    conn = get_db()
-    columns = [row[1] for row in conn.execute("PRAGMA table_info(shop_items)").fetchall()]
-    if "sort_order" not in columns:
-        conn.execute("ALTER TABLE shop_items ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")
-        # Assign initial sort_order per shop based on item_id order
-        rows = conn.execute("SELECT shop_id, item_id FROM shop_items ORDER BY shop_id, item_id").fetchall()
-        shop_idx = {}
-        for r in rows:
-            sid = r["shop_id"]
-            idx = shop_idx.get(sid, 0)
-            conn.execute("UPDATE shop_items SET sort_order = ? WHERE shop_id = ? AND item_id = ?",
-                         (idx, sid, r["item_id"]))
-            shop_idx[sid] = idx + 1
-        conn.commit()
-        print("Migration: added sort_order column to shop_items")
-    conn.close()
 
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="en">
@@ -818,7 +804,12 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Get all items for the catalog/search
         all_items_rows = conn.execute(
-            "SELECT item_id, name FROM items ORDER BY name"
+            """
+            SELECT i.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name
+            FROM items AS i
+            LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+            ORDER BY name, i.item_id
+            """
         ).fetchall()
         all_items = [{"item_id": r["item_id"], "name": r["name"]} for r in all_items_rows]
 
@@ -826,7 +817,12 @@ class RequestHandler(BaseHTTPRequestHandler):
         npc_names = {}
         try:
             npc_rows = conn.execute(
-                "SELECT npc_id, name FROM npc_configs ORDER BY npc_id"
+                """
+                SELECT n.npc_id, COALESCE(l."enUS", 'npc.' || n.unique_name || '.name') AS name
+                FROM npc_configs AS n
+                LEFT JOIN localization AS l ON l."key" = 'npc.' || n.unique_name || '.name'
+                ORDER BY n.npc_id
+                """
             ).fetchall()
             for r in npc_rows:
                 npc_names[r["npc_id"]] = r["name"]
@@ -835,10 +831,13 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Get all shop_items ordered by sort_order
         shop_items_rows = conn.execute(
-            "SELECT si.shop_id, si.item_id, i.name "
-            "FROM shop_items si "
-            "LEFT JOIN items i ON si.item_id = i.item_id "
-            "ORDER BY si.shop_id, si.sort_order, si.item_id"
+            """
+            SELECT si.shop_id, si.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name
+            FROM shop_items AS si
+            LEFT JOIN items AS i ON si.item_id = i.item_id
+            LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+            ORDER BY si.shop_id, si.sort_order, si.item_id
+            """
         ).fetchall()
 
         # Get all NPC mappings
@@ -1077,9 +1076,6 @@ def main():
     port = 8081
     print(f"Shop Manager")
     print(f"Database: {os.path.abspath(DB_PATH)}")
-
-    # Ensure sort_order column exists
-    ensure_sort_order_column()
 
     print(f"Serving on http://localhost:{port}")
     server = HTTPServer(("127.0.0.1", port), RequestHandler)

@@ -1,9 +1,6 @@
 // overlay_change_password.h: Password change overlay
-//
 // Displays password change form with input fields for old/new passwords.
 // Shown over SelectCharacter screen.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -41,7 +38,6 @@ public:
 private:
     void handle_submit();
 
-    // Control IDs
     static constexpr int TXT_OLD_PW = 2;
     static constexpr int TXT_NEW_PW = 3;
     static constexpr int TXT_CONFIRM_PW = 4;
@@ -51,6 +47,5 @@ private:
     cc::control_collection m_controls;
     int m_prev_focused = -1;
 
-    // Error feedback
     std::string m_error_msg;
 };

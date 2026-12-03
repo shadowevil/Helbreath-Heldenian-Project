@@ -1,12 +1,3 @@
-// common_types.h: Cross-platform type definitions
-//
-// This header replaces Windows-specific typedefs (DWORD, WORD, BYTE) with
-// standard C++ types (uint32_t, uint16_t, uint8_t) for portability.
-//
-// Windows API types (HWND, HANDLE, HRESULT) are preserved for platform-specific code.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include <cstdint>
@@ -16,25 +7,11 @@
 #include "game_geometry.h"
 #include "net_constants.h"
 
-// ============================================================================
-// Windows API types (platform-specific)
-// ============================================================================
 #ifdef _WIN32
-    // Windows types are included by platform-specific headers as needed.
 #endif
 
-// ============================================================================
-// Memory Operations
-// ============================================================================
-// Windows ZeroMemory() should be replaced with std::memset().
-// Old: ZeroMemory(&struct, sizeof(struct));
-// New: std::memset(&struct, 0, sizeof(struct));
-
-// ============================================================================
-// Timing System
-// ============================================================================
-// GameClock: Cross-platform timing system
-// Replaces Windows timeGetTime() with std::chrono for cross-platform compatibility.
+/// <summary>Cross-platform millisecond clock on std::chrono::steady_clock, counting from the first use.</summary>
+/// <tags>timing, clock, milliseconds</tags>
 class GameClock {
 private:
     static std::chrono::steady_clock::time_point s_startTime;

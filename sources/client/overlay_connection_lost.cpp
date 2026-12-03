@@ -1,12 +1,10 @@
 // overlay_connection_lost.cpp: Connection lost notification overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_connection_lost.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "audio_manager.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
@@ -22,7 +20,6 @@ void Overlay_ConnectionLost::on_initialize()
     m_dwStartTime = GameClock::get_time_ms();
     m_iFrameCount = 0;
 
-    // stop sounds
     audio_manager::get().stop_sound(sound_type::effect, 38);
     audio_manager::get().stop_music();
 }
@@ -35,14 +32,14 @@ void Overlay_ConnectionLost::on_update()
     uint32_t elapsed = GameClock::get_time_ms() - m_dwStartTime;
     if (elapsed > 5000)
     {
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
     }
 }
 
 void Overlay_ConnectionLost::on_render()
 {
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, "Connection Lost!", 62);
-    put_string(dlgX + 60, dlgY + 85, UPDATE_SCREEN_ON_CONNECTION_LOST, GameColors::UIBlack);
+    draw_centered_notice_frame(dlgX, dlgY, hb::client::tr("overlay.connection_lost.title"), 62);
+    put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 85, hb::client::tr("overlay.connection_lost.body"));
     draw_version();
 }

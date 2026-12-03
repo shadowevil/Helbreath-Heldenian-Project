@@ -1,0 +1,60 @@
+{
+  "id": "HH-0561",
+  "summary": "Logging out and back in flickers the previous character's map and player",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "user",
+  "created": "2026-12-01T01:58:16Z",
+  "updated": "2026-12-01T04:20:02Z",
+  "links": {
+    "commits": [
+      "f2455d27"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User report, 2026-11-30: \"I also noticed when switching characters (logging out/back in) sometimes we get a flicker of the previous map/player - are we not unloading/reloading data after logging out?\" Cause not measured yet; the world state seems to survive a logout and be drawn before the new init data arrives.\n\n**Done when:** after a logout no state of the previous character (map, entities, player appearance, effects, weather, dialogs, chat, inventory) is kept or drawn, and the game screen draws no world until the new character's init data is complete.\n\nSource: user message, 2026-11-30.\n\n**Investigation, 2026-11-30 (by reading):** `CGame::m_map_data` and `m_Camera` outlive `Screen_OnGame` and nothing resets them at logout. At the next login the screen draws the old tiles, entities and the old own character from the old camera position until InitData calls `m_map_data->init()` (network_messages_map.cpp:303). The snap is skipped because player (0,0) minus the old pivot is negative (screen_on_game.cpp:451-453). It shows only when the reply is slower than the fade-in. Weather, map name, event list, restart count and equip status survive too. Fix: a world_ready() guard and one Screen_OnGame::reset_session() with each owner resetting its own state.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n\n**Live check, 2026-11-30:** tester logged out and into another character: no picture of the previous map or player. Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:45:20Z",
+          "done": "2026-12-01T03:08:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T03:20:57Z",
+          "done": "2026-12-01T03:20:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T03:20:58Z",
+          "done": "2026-12-01T03:20:58Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "done",
+          "started": "2026-12-01T04:20:02Z",
+          "done": "2026-12-01T04:20:02Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,25 @@
 #include "local_cache_manager.h"
+#include "fixed_text.h"
+#include "client_log_channels.h"
+#include "log.h"
 #include "sha256.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+
+namespace hb::client
+{
+	/// <summary>Returns the stable on-disk cache type ID. The retired Maps cache occupied ID 4.</summary>
+	static constexpr std::uint32_t cache_file_type_id(ConfigCacheType type)
+	{
+		constexpr std::uint32_t retired_maps_type_id = 4;
+		const auto id = static_cast<std::uint32_t>(type);
+		return id < retired_maps_type_id ? id : id + 1;
+	}
+}
 
 LocalCacheManager& LocalCacheManager::get()
 {
@@ -71,18 +86,23 @@ bool LocalCacheManager::finalize_and_save(ConfigCacheType type)
 	CacheHeader hdr{};
 	hdr.magic = CACHE_MAGIC;
 	hdr.version = CACHE_VERSION;
-	hdr.configType = static_cast<uint32_t>(type);
-	std::memset(hdr.sha256, 0, sizeof(hdr.sha256));
-	std::snprintf(hdr.sha256, sizeof(hdr.sha256), "%s", hash.c_str());
+	hdr.configType = hb::client::cache_file_type_id(type);
+	hb::client::write_fixed_text(hdr.sha256, hash);
 	hdr.payloadSize = static_cast<uint32_t>(acc.data.size());
 
 	std::ofstream file(_GetFilename(type), std::ios::binary);
-	if (!file) return false;
+	if (file)
+	{
+		file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+		file.write(reinterpret_cast<const char*>(acc.data.data()), acc.data.size());
+		file.close();
+	}
 
-	file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-	file.write(reinterpret_cast<const char*>(acc.data.data()), acc.data.size());
-
-	if (!file) return false;
+	if (!file)
+	{
+		hb::logger::warn<hb::log_channel::network>("Failed to save config cache {}", _GetFilename(type));
+		return false;
+	}
 
 	m_state[idx].hasCache = true;
 	m_state[idx].hash = hash;
@@ -114,6 +134,12 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 		return false;
 	}
 
+	// Only the cache whose hash the server was told, of this set
+	if (hdr.configType != hb::client::cache_file_type_id(type) || hb::client::read_fixed_text(hdr.sha256) != m_state[static_cast<int>(type)].hash) {
+		m_bIsReplaying = false;
+		return false;
+	}
+
 	std::vector<uint8_t> payload(hdr.payloadSize);
 	if (!file.read(reinterpret_cast<char*>(payload.data()), hdr.payloadSize)) {
 		m_bIsReplaying = false;
@@ -121,7 +147,7 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 	}
 
 	std::string check = hb::shared::util::sha256(payload.data(), payload.size());
-	if (check != hdr.sha256) {
+	if (check != hb::client::read_fixed_text(hdr.sha256)) {
 		m_bIsReplaying = false;
 		return false;
 	}
@@ -132,7 +158,10 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 		std::memcpy(&pktLen, payload.data() + offset, 2);
 		offset += 2;
 
-		if (offset + pktLen > payload.size()) break;
+		if (pktLen > payload.size() - offset) {
+			m_bIsReplaying = false;
+			return false;
+		}
 
 		if (!cb(reinterpret_cast<char*>(payload.data() + offset), pktLen, ctx)) {
 			m_bIsReplaying = false;
@@ -142,7 +171,7 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 	}
 
 	m_bIsReplaying = false;
-	return true;
+	return offset == payload.size();
 }
 
 void LocalCacheManager::reset_accumulator(ConfigCacheType type)
@@ -159,10 +188,11 @@ const char* LocalCacheManager::_GetFilename(ConfigCacheType type) const
 	case ConfigCacheType::Magic:  return "cache/{d9e2a1c4-8f37-4b6d-a5c0-1e9f3d7b2a4c}.bin";
 	case ConfigCacheType::Skills: return "cache/{b4c8e6f1-2a5d-4739-8e1b-6f0c3d9a5e2b}.bin";
 	case ConfigCacheType::Npcs:   return "cache/{e3a7f5d2-1b8c-4e6a-9d0f-5c2b7a4e8f1d}.bin";
-	case ConfigCacheType::Maps:          return "cache/{a1b2c3d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d}.bin";
 	case ConfigCacheType::BalanceConfig: return "cache/{f8d2e1a3-7b4c-5069-9c8d-3e1f2a4b6c5d}.bin";
 	case ConfigCacheType::ColorPalette:   return "cache/{c2a4b6e8-1d3f-5a7c-9e0b-4f2d8a6c1e3b}.bin";
 	case ConfigCacheType::AttributeTypes: return "cache/{d5e7f1a3-2b4c-6089-8d9e-7f3a1c5b2e4d}.bin";
+	case ConfigCacheType::Recipes:        return "cache/{cb9f4544-60e9-487a-be7d-ef46f274e8cd}.bin";
+	case ConfigCacheType::Localization:   return "cache/{67cea7a3-2146-4dfa-9ebd-caddd81cffb9}.bin";
 	default: return "";
 	}
 }
@@ -185,7 +215,7 @@ bool LocalCacheManager::_LoadHeader(ConfigCacheType type)
 		return false;
 	}
 
-	if (hdr.configType != static_cast<uint32_t>(type)) {
+	if (hdr.configType != hb::client::cache_file_type_id(type)) {
 		return false;
 	}
 

@@ -1,6 +1,4 @@
 // effect_manager.h: Visual effects system manager
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -9,32 +7,41 @@
 #include "effect_type.h"
 #include "game_constants.h"
 
-// Forward declarations only - avoid including heavy headers
 class CGame;
 class CEffect;
 
+/// <summary>Owns the live visual effects (spells, hits, auras) and their update and draw. The public methods only
+/// delegate to the _impl methods, which live in effect_add.cpp, effect_draw.cpp and effect_lights.cpp.</summary>
+/// <tags>visual effects, spells, particles</tags>
 class effect_manager
 {
 public:
 	explicit effect_manager(CGame* game);
 	~effect_manager();
 
-	// Initialization
+	/// <summary>Sets the sprite collection the effects draw from; not owned.</summary>
 	void set_effect_sprites(hb::shared::sprite::SpriteCollection& effectSpr);
 
-	// Main API
+	/// <summary>Starts an effect of the given type between a source and a destination.</summary>
+	/// <tags>visual effects, spells, spawn</tags>
 	void add_effect(EffectType type, int sX, int sY, int dX, int dY, char start_frame, int v1 = 1);
+
+	/// <summary>Advances every effect's frame and removes the finished ones.</summary>
+	/// <tags>visual effects, animation</tags>
 	void update();   // Updates effect frames, removes finished effects
-	
-	// render methods (separate for correct draw order: lights before objects, effects after)
+
+	/// <summary>Draws the particle effects; call after draw_objects.</summary>
+	/// <tags>visual effects, draw order, particles</tags>
 	void draw_effects();     // draw particle effects (call after draw_objects)
+
+	/// <summary>Draws the effects' lighting; call before draw_objects so the lights sit under the objects.</summary>
+	/// <tags>visual effects, draw order, lighting</tags>
 	void draw_effect_lights(); // draw lighting effects (call before draw_objects)
 
-	// Cleanup
+	/// <summary>Deletes every effect.</summary>
 	void clear_all_effects();
 
 private:
-	// Private implementation methods (defined in separate .cpp files)
 	void add_effect_impl(EffectType type, int sX, int sY, int dX, int dY, char start_frame, int v1 = 0);
 	void update_effects_impl();
 	void draw_effects_impl();

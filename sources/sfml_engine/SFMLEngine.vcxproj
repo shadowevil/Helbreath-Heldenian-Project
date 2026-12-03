@@ -21,13 +21,13 @@
   <Import Project="$(MSBuildThisFileDirectory)..\build_tools\layout.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
     <WholeProgramOptimization>true</WholeProgramOptimization>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
     <WholeProgramOptimization>false</WholeProgramOptimization>
   </PropertyGroup>
@@ -44,13 +44,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <OutDir>$(HbOutDir)</OutDir>
     <IntDir>$(HbIntDir)</IntDir>
-    <IncludePath>$(HbSourcesDir)dependencies\shared;$(HbSourcesDir)dependencies\shared\entity;$(HbSourcesDir)dependencies\shared\game;$(HbSourcesDir)dependencies\shared\net;$(HbSourcesDir)dependencies\shared\render;$(HbSourcesDir)dependencies\shared\util;$(HbSourcesDir)dependencies\shared\log;$(HbSourcesDir)dependencies\client\includes;$(HbSourcesDir)dependencies\SFML\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);</IncludePath>
+    <IncludePath>$(HbSourcesDir)dependencies\shared;$(HbSourcesDir)dependencies\shared\entity;$(HbSourcesDir)dependencies\shared\game;$(HbSourcesDir)dependencies\shared\net;$(HbSourcesDir)dependencies\shared\render;$(HbSourcesDir)dependencies\shared\util;$(HbSourcesDir)dependencies\shared\log;$(HbSourcesDir)dependencies\client\includes;$(HbSourcesDir)dependencies\SFML\include;$(HbSourcesDir)dependencies\freetype\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);</IncludePath>
     <LibraryPath>$(HbSourcesDir)dependencies\SFML\lib_x64;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <OutDir>$(HbOutDir)</OutDir>
     <IntDir>$(HbIntDir)</IntDir>
-    <IncludePath>$(HbSourcesDir)dependencies\shared;$(HbSourcesDir)dependencies\shared\entity;$(HbSourcesDir)dependencies\shared\game;$(HbSourcesDir)dependencies\shared\net;$(HbSourcesDir)dependencies\shared\render;$(HbSourcesDir)dependencies\shared\util;$(HbSourcesDir)dependencies\shared\log;$(HbSourcesDir)dependencies\client\includes;$(HbSourcesDir)dependencies\SFML\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);</IncludePath>
+    <IncludePath>$(HbSourcesDir)dependencies\shared;$(HbSourcesDir)dependencies\shared\entity;$(HbSourcesDir)dependencies\shared\game;$(HbSourcesDir)dependencies\shared\net;$(HbSourcesDir)dependencies\shared\render;$(HbSourcesDir)dependencies\shared\util;$(HbSourcesDir)dependencies\shared\log;$(HbSourcesDir)dependencies\client\includes;$(HbSourcesDir)dependencies\SFML\include;$(HbSourcesDir)dependencies\freetype\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);</IncludePath>
     <LibraryPath>$(HbSourcesDir)dependencies\SFML\lib_x64;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -68,7 +68,7 @@
       <ProgramDataBaseFileName>$(IntDir)</ProgramDataBaseFileName>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalIncludeDirectories>$(HbSourcesDir)client;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <LanguageStandard>stdcpp17</LanguageStandard>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Lib>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
@@ -100,6 +100,7 @@
     <ClInclude Include="sfml_window.h" />
     <ClInclude Include="sfml_sprite.h" />
     <ClInclude Include="sfml_sprite_factory.h" />
+    <ClInclude Include="sfml_sheet_cache.h" />
     <ClInclude Include="sfml_text_renderer.h" />
     <ClInclude Include="sfml_bitmap_font.h" />
     <ClInclude Include="sfml_input.h" />
@@ -123,8 +124,6 @@
     <ClInclude Include="..\dependencies\shared\render\renderer_factory.h" />
     <ClInclude Include="..\dependencies\shared\render\resolution_config.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h" />
-    <ClInclude Include="..\dependencies\shared\render\sprite_folder.h" />
-    <ClInclude Include="..\dependencies\shared\render\sprite_loader.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h" />
     <ClInclude Include="..\dependencies\shared\render\text_lib.h" />
   </ItemGroup>
@@ -134,12 +133,12 @@
     <ClCompile Include="sfml_window.cpp" />
     <ClCompile Include="sfml_sprite.cpp" />
     <ClCompile Include="sfml_sprite_factory.cpp" />
+    <ClCompile Include="sfml_sheet_cache.cpp" />
     <ClCompile Include="sfml_text_renderer.cpp" />
     <ClCompile Include="sfml_bitmap_font.cpp" />
     <ClCompile Include="sfml_input.cpp" />
     <ClCompile Include="renderer_factory.cpp" />
     <ClCompile Include="..\dependencies\shared\render\sprite_factory.cpp" />
-    <ClCompile Include="..\dependencies\shared\render\sprite_folder.cpp" />
     <ClCompile Include="..\dependencies\shared\render\text_lib.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

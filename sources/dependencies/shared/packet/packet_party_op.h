@@ -10,8 +10,8 @@ namespace hb {
 namespace net {
 	HB_PACK_BEGIN
 
-	// Internal party operation payload: op_type + client_h + name + party_id
-	// Used by ops 3 (join check), 4 (dismiss), 5 (get info), 6 (timeout dismiss)
+	/// <summary>The server-internal party operation payload, used by ops 3 (join check), 4 (dismiss), 5 (get info) and 6 (timeout dismiss).</summary>
+	/// <tags>party, party operation, server internal</tags>
 	struct HB_PACKED PartyOpPayload {
 		std::uint16_t op_type;
 		std::uint16_t client_h;
@@ -19,25 +19,16 @@ namespace net {
 		std::uint16_t party_id;
 	};
 
-	// Party operation payload with message ID prefix (PartyAcceptHandler)
-	struct HB_PACKED PartyOpPayloadWithId {
-		std::uint32_t msg_id;
-		std::uint16_t op_type;
-		std::uint16_t client_h;
-		char name[hb::shared::limits::CharNameLen];
-		std::uint16_t party_id;
-	};
-
-	// Party create request: op_type + client_h + name (no party_id)
-	// Also used for member check (op 3) from PartyManager
+	/// <summary>A party create request, PartyOpPayload without the party_id; also the member check (op 3) from the party manager.</summary>
+	/// <tags>party, party operation, create</tags>
 	struct HB_PACKED PartyOpCreateRequest {
 		std::uint16_t op_type;
 		std::uint16_t client_h;
 		char name[hb::shared::limits::CharNameLen];
 	};
 
-	// Party result with status byte: op_type + result + client_h + name + party_id
-	// Used for create result (case 1), join result (case 4), dismiss result (case 6)
+	/// <summary>A party result with a status byte: the create result (case 1), join result (case 4) and dismiss result (case 6).</summary>
+	/// <tags>party, party operation, result</tags>
 	struct HB_PACKED PartyOpResultWithStatus {
 		std::uint16_t op_type;
 		std::uint8_t result;
@@ -46,14 +37,15 @@ namespace net {
 		std::uint16_t party_id;
 	};
 
-	// Party delete result: op_type + party_id
+	/// <summary>A party delete result.</summary>
+	/// <tags>party, party operation, delete</tags>
 	struct HB_PACKED PartyOpResultDelete {
 		std::uint16_t op_type;
 		std::uint16_t party_id;
 	};
 
-	// Party info response header: op_type + client_h + name + total
-	// Variable-length member name list follows (11 bytes each: name[10] + padding)
+	/// <summary>The head of a party info result: total member names of 11 bytes each (name[10] and a pad byte) follow.</summary>
+	/// <tags>party, party operation, member list</tags>
 	struct HB_PACKED PartyOpResultInfoHeader {
 		std::uint16_t op_type;
 		std::uint16_t client_h;
@@ -61,7 +53,6 @@ namespace net {
 		std::uint16_t total;
 	};
 
-	// Request party operation (network packet to client)
 	struct HB_PACKED PacketPartyRequest {
 		PacketHeader header;
 		std::uint16_t op_type;
@@ -70,7 +61,6 @@ namespace net {
 		std::uint16_t party_id;
 	};
 
-	// Party member info response (network packet to client)
 	struct HB_PACKED PacketPartyMemberList {
 		PacketHeader header;
 		std::uint16_t op_type;

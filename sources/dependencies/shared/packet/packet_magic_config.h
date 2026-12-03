@@ -2,16 +2,20 @@
 
 #include "packet_common.h"
 #include "packet_headers.h"
+#include "packet_notify.h"
 #include <cstdint>
 
 namespace hb {
 namespace net {
 
 HB_PACK_BEGIN
+/// <summary>One spell's config and its server localization key.</summary>
+/// <remarks>name_key_size counts key bytes. Zero-fill unused name_key bytes for deterministic cache hashes.</remarks>
 struct HB_PACKED PacketMagicConfigEntry
 {
 	int16_t  magicId;       // Magic ID (0-99)
-	char     name[31];      // Spell display name (null-padded)
+	std::uint8_t name_key_size;
+	char name_key[notice_wire::max_key_size];
 	int16_t  manaCost;      // Mana cost (m_value_1)
 	int16_t  intLimit;      // Intelligence requirement (m_intelligence_limit)
 	int32_t  goldCost;      // Gold cost, negative = not for sale (m_gold_cost)
@@ -23,6 +27,7 @@ struct HB_PACKED PacketMagicConfigEntry
 	int16_t  dynamicRadius;  // Wall length / field radius (m_value_12)
 };
 HB_PACK_END
+static_assert(sizeof(PacketMagicConfigEntry) == 118);
 
 HB_PACK_BEGIN
 struct HB_PACKED PacketMagicConfigHeader
@@ -33,6 +38,7 @@ struct HB_PACKED PacketMagicConfigHeader
 	uint16_t packetIndex;   // 0-based packet index
 };
 HB_PACK_END
+static_assert(sizeof(PacketMagicConfigHeader) == sizeof(PacketHeader) + 6);
 
 } // namespace net
 } // namespace hb

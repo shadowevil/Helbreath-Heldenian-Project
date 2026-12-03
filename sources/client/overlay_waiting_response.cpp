@@ -1,12 +1,10 @@
 // overlay_waiting_response.cpp: "Connected. Waiting for response..." progress overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_waiting_response.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
@@ -32,23 +30,20 @@ void Overlay_WaitingResponse::on_update()
     {
         if (elapsed > 7000)
         {
-            // Close sockets
-            if (m_game->m_l_sock != nullptr)
-            {
-                m_game->m_l_sock.reset();
-            }
-            if (m_game->m_g_sock != nullptr)
-            {
-                m_game->m_g_sock.reset();
-            }
+            m_game->login_link().close();
+            m_game->game_link().close();
 
-            // clear overlay - base screen will be revealed
-            clear_overlay();
+            m_game->m_is_server_changing = false;
+
+            // With the links closed the world has no session: it goes to the main menu, as Overlay_WaitInitData does
+            if (m_game->on_game() != nullptr)
+                hb::client::change_game_mode(m_game, GameMode::MainMenu);
+            else
+                clear_overlay();
             return;
         }
     }
 
-    // Animation frame updates (for cursor/menu animations)
     if ((time - m_dwAnimTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -73,18 +68,16 @@ void Overlay_WaitingResponse::on_render()
     uint32_t elapsed = time - m_dwStartTime;
 
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, "Connected. Waiting for response...", 72);
+    draw_centered_notice_frame(dlgX, dlgY, hb::client::tr("overlay.waiting_response.title"), 72);
 
     // Show appropriate message based on elapsed time
     if (elapsed > 7000)
     {
-        // Show ESC hint after 7 seconds
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_WATING_RESPONSE1);
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 115, UPDATE_SCREEN_ON_WATING_RESPONSE2);
+        put_aligned_lines(dlgX + 18, dlgX + 301, dlgY + 100, hb::client::tr("overlay.connecting.escape_hint"));
     }
     else
     {
-        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_WATING_RESPONSE3);
+        put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, hb::client::tr("overlay.waiting_response.wait"));
     }
 
     draw_version();

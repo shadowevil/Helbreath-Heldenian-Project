@@ -1,0 +1,63 @@
+{
+  "id": "HH-0532",
+  "summary": "A Merien stone raises a manufactured bar or coal to 100% purity (3.82)",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:59:41Z",
+  "updated": "2026-12-01T02:44:34Z",
+  "links": {
+    "commits": [
+      "ce6528c0"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0531"
+    ]
+  },
+  "body": "**User ruling, 2026-11-30 (d-114):** \"Yes, add it\": 3.82's route 31 (`g382.cpp` from 60303). A Merien stone (657) raises items 500-506 (the five bars, Super Coal, Ultra Coal) to 100% purity (`special_effect_value2`), never fails, one stone is used up. 2.20 has none.\n\nNot in 3.82's code, to settle in the plan: a bar already at 100% (3.82 takes the stone anyway), a bar that was never manufactured (no purity shown), an offered or equipped item, no stone (3.82 answers with an attribute notify and takes nothing), and whether the client's upgrade dialog accepts materials and shows the new purity without a relog at protocol 6.\n\n**Done when:** works as 3.82 for a manufactured bar or coal; nothing is taken when nothing changes; both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**Review, 2026-11-30:** PASS (one dead line removed). Applied after HH-0512, with HH-0527 and HH-0531.\n\n**Committed, 2026-11-30 (pm):** ce6528c0. Review PASS. Windows Debug exit 0 joined, incremental joint Linux server and client exit 0 (files equal). Live check pending.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:44:32Z",
+          "done": "2026-12-01T02:44:32Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:44:33Z",
+          "done": "2026-12-01T02:44:33Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:44:34Z",
+          "done": "2026-12-01T02:44:34Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

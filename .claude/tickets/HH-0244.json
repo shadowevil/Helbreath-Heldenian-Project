@@ -1,0 +1,26 @@
+{
+  "id": "HH-0244",
+  "summary": "GM /regen on a dead player leaves the server side dead",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T03:49:57Z",
+  "updated": "2026-11-28T04:36:06Z",
+  "links": {
+    "commits": [
+      "4e178b13"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0243"
+    ]
+  },
+  "body": "A GM `/regen` on a dead player restores HP on the client, but the server keeps the player killed (`m_is_killed`, `server game.cpp:1182` as of 2026-11-27) until a re-login. Every motion request is then rejected, so the player snaps back.\n\n| fact | status |\n|---|---|\n| client alive after /regen, server still killed | measured, round 13 |\n| motion bursts rejected and snapped back to (217,189) | measured |\n| whether 2.20 /regen revives | unknown |\n\n**Done when:** /regen on a dead player either revives the player on the server, as a respawn would, or is refused with a message. Check against 2.20 first.\n\nSource: round 13 report, .claude/scratch/tester/deploy_1127_r13/.\n\n**Fix, 2026-11-27 (editor):** 2.20 finding: .claude/scratch/pm/hg220/Game.cpp has no GM /regen command (its chat commands are /who, /to, /hold, /free, /ban, party and fightzone commands) and no revive path. So /regen is a 3.82 addition; no revive invented. game_cmd_regen.cpp now refuses when the target has m_is_killed set, with the GM message \"Target is dead; /regen does not revive.\" and restores nothing. Checkpoint 69a14763 (shared with HH-0241). Not live tested. Live check: kill a test player, GM `/regen <name>` shows the refusal, the player stays dead until respawn; `/regen` on a living player still works.\n\n**Committed, 2026-11-27 (pm):** 4e178b13. 2.20 has no /regen, so it refuses a dead target ('Target is dead; /regen does not revive.'), with no revive path. Sonnet review PASS. Pending: a live check.\n\n**Live, round 14, 2026-11-27 (tester, server with 4e178b13):** dead Mg: `/regen Mg0135` showed \"Target is dead; /regen does not revive.\", HP stayed 0 over three tries until Restart (measured, r14_regen_dead.png); living Mv: `/regen Mv2985` HP 30->81, SP 0->52, both to max (measured, r14_regen_alive.png). Done.\n"
+}

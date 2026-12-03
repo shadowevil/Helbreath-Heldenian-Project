@@ -1,0 +1,63 @@
+{
+  "id": "HH-0359",
+  "summary": "Character creation accepts an empty name",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T02:13:42Z",
+  "updated": "2026-12-01T02:40:50Z",
+  "links": {
+    "commits": [
+      "d5842721"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0340"
+    ]
+  },
+  "body": "LoginServer::response_character (login_server.cpp ~358) never rejects an empty character name: IsValidName(\"\") returns true (~145) and character_name_exists_globally(\"\") returns false, so an authenticated client sending an all-zero name can reach character creation with name \"\". Found by the HH-0340 review (2026-11-29, verified by code trace); whether a \"\" row exists is unverified (live player.db not opened).\n\n**Done when:** character creation refuses an empty name (and any name IsValidName should refuse: check its rule) before any database call, with a reply to the client; a live check shows the refusal; no \"\" character rows exist (PM checks with the server stopped).\n\nSource: HH-0340 review, 2026-11-29.\n\n**2026-11-29 (server editor, bak aea13d46):** response_character now refuses an empty name, or one IsValidName rejects, before any database call (before AccountLogIn) with NewCharacterFailed / invalid_name, which the client already shows. A bad name previously got no reply at all (silent return after AccountLogIn). IsValidName itself is unchanged: request_login must still let an empty account or password through to its own replies. Callers: request_login, response_character, create_new_account (the last has its own empty test). Unverified: the live refusal and the \"\" row check (both PM).\n\nFound, not fixed: (1) request_login, response_character, delete_character and change_password memcpy 11 wire bytes into 11-byte buffers, so a field with no NUL is unterminated and strlen / string / the log read past it; (2) IsValidName accepts bytes >= 128, control bytes other than \\n and \\t, and punctuation the client refuses; (3) the \"Request ...\" lines log names unescaped and uncapped before authentication.\n\n**PM ruling, 2026-11-29:** replying invalid_name to every bad name (it was a silent return) is accepted; the done-when asks for a reply.\n\n**Committed, 2026-11-29 (pm):** d5842721, with HH-0364. Review PASS. Live refusal and the check for \"\" character rows pending.\n\n**Clean HEAD build, 2026-11-29 (pm):** c36ed8cf, an export of HEAD alone, builds and links on Linux (server and client, Debug), 0 errors and 0 warnings. This covers the isolated Linux build owed here.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix it",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement and pass review",
+          "status": "done",
+          "started": "2026-12-01T02:40:49Z",
+          "done": "2026-12-01T02:40:49Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build on Windows and Linux",
+          "status": "done",
+          "started": "2026-12-01T02:40:49Z",
+          "done": "2026-12-01T02:40:50Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-01T02:40:50Z",
+          "done": "2026-12-01T02:40:50Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

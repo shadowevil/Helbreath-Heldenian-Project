@@ -54,8 +54,9 @@ namespace hb::server
 		std::uint32_t m_suppressed = 0;
 	};
 
-	// `text` for a log line, with every byte outside printable ASCII written as \xNN (and a backslash as \\),
-	// so bytes a peer sent cannot forge a log line or a terminal escape.
+	/// <summary>Escapes text for a log line: every byte outside printable ASCII is written as \xNN and a backslash as \\.</summary>
+	/// <tags>security</tags>
+	/// <remarks>A peer's bytes then cannot forge a log line or a terminal escape.</remarks>
 	[[nodiscard]] inline std::string escape_log_text(std::string_view text)
 	{
 		constexpr unsigned char first_printable = 0x20;

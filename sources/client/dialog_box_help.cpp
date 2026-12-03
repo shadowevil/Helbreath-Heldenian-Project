@@ -1,9 +1,10 @@
 #include "dialog_box_help.h"
 #include "game.h"
-#include "lan_eng.h"
+#include "localization.h"
 #include "input.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include <string_view>
 using namespace hb::client::sprite_id;
 
 DialogBox_Help::DialogBox_Help(CGame* game)
@@ -18,12 +19,12 @@ bool DialogBox_Help::is_mouse_over_item(short mouse_x, short mouse_y, short sX, 
 	       (mouse_y >= sY + 50 + 15 * item) && (mouse_y < sY + 50 + 15 * (item + 1));
 }
 
-void DialogBox_Help::draw_help_item(short sX, short size_x, short sY, int item, const char* text, bool highlight)
+void DialogBox_Help::draw_help_item(short sX, short size_x, short sY, int item, std::string_view text, bool highlight)
 {
 	if (highlight)
-		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, (char*)text, GameColors::UIWhite);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, text, hb::client::dialog_text::role::button_hover);
 	else
-		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, (char*)text, GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, text, hb::client::dialog_text::role::button);
 }
 
 void DialogBox_Help::on_draw()
@@ -36,23 +37,21 @@ void DialogBox_Help::on_draw()
 
 	draw_tall_frame(tall_frame::rivet, sX, sY);
 
-	// Help topics list
-	draw_help_item(sX, size_x, sY, 0, DRAW_DIALOGBOX_HELP2, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 0));
-	draw_help_item(sX, size_x, sY, 1, DRAW_DIALOGBOX_HELP1, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 1));
-	draw_help_item(sX, size_x, sY, 2, DRAW_DIALOGBOX_HELP3, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 2));
-	draw_help_item(sX, size_x, sY, 3, DRAW_DIALOGBOX_HELP4, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 3));
-	draw_help_item(sX, size_x, sY, 4, DRAW_DIALOGBOX_HELP5, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 4));
-	draw_help_item(sX, size_x, sY, 5, DRAW_DIALOGBOX_HELP6, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 5));
-	draw_help_item(sX, size_x, sY, 6, DRAW_DIALOGBOX_HELP7, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 6));
-	draw_help_item(sX, size_x, sY, 7, DRAW_DIALOGBOX_HELP8, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 7));
-	draw_help_item(sX, size_x, sY, 8, DRAW_DIALOGBOX_HELP9, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 8));
-	draw_help_item(sX, size_x, sY, 9, DRAW_DIALOGBOX_HELP10, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 9));
-	draw_help_item(sX, size_x, sY, 10, DRAW_DIALOGBOX_HELP11, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 10));
-	draw_help_item(sX, size_x, sY, 11, DRAW_DIALOGBOX_HELP12, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 11));
-	draw_help_item(sX, size_x, sY, 12, "F.A.Q.", is_mouse_over_item(mouse_x, mouse_y, sX, sY, 12));
-	draw_help_item(sX, size_x, sY, 13, DRAW_DIALOGBOX_HELP13, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 13));
+	draw_help_item(sX, size_x, sY, 0, hb::client::tr("help.news.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 0));
+	draw_help_item(sX, size_x, sY, 1, hb::client::tr("help.story.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 1));
+	draw_help_item(sX, size_x, sY, 2, hb::client::tr("help.movement.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 2));
+	draw_help_item(sX, size_x, sY, 3, hb::client::tr("help.combat.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 3));
+	draw_help_item(sX, size_x, sY, 4, hb::client::tr("help.interface.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 4));
+	draw_help_item(sX, size_x, sY, 5, hb::client::tr("help.magic.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 5));
+	draw_help_item(sX, size_x, sY, 6, hb::client::tr("help.points_and_skills.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 6));
+	draw_help_item(sX, size_x, sY, 7, hb::client::tr("help.guild.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 7));
+	draw_help_item(sX, size_x, sY, 8, hb::client::tr("help.items.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 8));
+	draw_help_item(sX, size_x, sY, 9, hb::client::tr("help.communication.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 9));
+	draw_help_item(sX, size_x, sY, 10, hb::client::tr("help.crusade.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 10));
+	draw_help_item(sX, size_x, sY, 11, hb::client::tr("help.commands.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 11));
+	draw_help_item(sX, size_x, sY, 12, hb::client::tr("help.faq.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 12));
+	draw_help_item(sX, size_x, sY, 13, hb::client::tr("help.beginner_guide.label"), is_mouse_over_item(mouse_x, mouse_y, sX, sY, 13));
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -67,7 +66,6 @@ bool DialogBox_Help::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Help topic clicks - each opens a different Text dialog
 	if (is_mouse_over_item(mouse_x, mouse_y, sX, sY, 0)) {
 		disable_dialog_box(DialogBoxId::Text);
 		enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
@@ -153,7 +151,6 @@ bool DialogBox_Help::on_click()
 		return true;
 	}
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y)) {
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

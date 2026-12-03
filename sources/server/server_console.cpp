@@ -14,7 +14,6 @@ ServerConsole& GetServerConsole()
 	return s_console;
 }
 
-// --- ANSI color table ---
 
 static const char* GetAnsiColor(int color)
 {
@@ -30,7 +29,6 @@ static const char* GetAnsiColor(int color)
 	}
 }
 
-// --- Constructor / Destructor ---
 
 ServerConsole::ServerConsole()
 	: m_input_len(0)
@@ -57,7 +55,6 @@ ServerConsole::~ServerConsole()
 #endif
 }
 
-// --- init (platform-split) ---
 
 bool ServerConsole::init()
 {
@@ -67,18 +64,16 @@ bool ServerConsole::init()
 	if (m_out == INVALID_HANDLE_VALUE || m_in == INVALID_HANDLE_VALUE)
 		return false;
 
-	// Save original input mode and set raw key-event mode
 	if (!GetConsoleMode(m_in, &m_orig_mode))
 		return false;
-	if (!SetConsoleMode(m_in, ENABLE_WINDOW_INPUT))
+	// ENABLE_PROCESSED_INPUT: Ctrl-C reaches the console control handler (HH-0443) instead of arriving as a key event
+	if (!SetConsoleMode(m_in, ENABLE_WINDOW_INPUT | ENABLE_PROCESSED_INPUT))
 		return false;
 
-	// Enable ANSI escape sequence processing on output
 	DWORD outMode = 0;
 	if (GetConsoleMode(m_out, &outMode))
 		SetConsoleMode(m_out, outMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 #else
-	// Set terminal to raw mode (no echo, no canonical buffering)
 	if (tcgetattr(STDIN_FILENO, &m_orig_termios) < 0)
 		return false;
 	struct termios raw = m_orig_termios;
@@ -93,7 +88,6 @@ bool ServerConsole::init()
 	return true;
 }
 
-// --- Output (ANSI, shared across platforms) ---
 
 void ServerConsole::clear_input_line()
 {
@@ -105,12 +99,11 @@ void ServerConsole::clear_input_line()
 void ServerConsole::draw_input_line()
 {
 	if (!m_init) return;
-	// Clear line, draw green "> " prompt, input text in bright white, reset
 	std::fputs("\r\033[K\033[1;32m> \033[1;37m", stdout);
 	if (m_input_len > 0)
 		std::fwrite(m_input, 1, m_input_len, stdout);
 	std::fputs("\033[0m", stdout);
-	// Move cursor to correct column (1-based): prompt ">" + space = 2 chars + cursor offset
+	// the column is 1-based: the "> " prompt is 2 characters, so the cursor sits at 3 + its offset
 	std::fprintf(stdout, "\033[%dG", 3 + m_cursor_pos);
 	std::fflush(stdout);
 }
@@ -156,13 +149,11 @@ void ServerConsole::redraw_prompt()
 	draw_input_line();
 }
 
-// --- Command history ---
 
 void ServerConsole::history_push(const char* cmd, int len)
 {
 	std::string entry(cmd, len);
 
-	// Don't push duplicates of the most recent entry
 	if (m_history_count > 0)
 	{
 		int last = (m_history_write - 1 + max_history) % max_history;
@@ -200,7 +191,6 @@ void ServerConsole::history_up()
 
 	if (!m_browsing_history)
 	{
-		// Save current input before starting to browse
 		m_saved_input.assign(m_input, m_input_len);
 		m_browsing_history = true;
 	}
@@ -208,7 +198,6 @@ void ServerConsole::history_up()
 	if (m_history_browse > 0)
 	{
 		m_history_browse--;
-		// Convert browse index to ring buffer index
 		int ring_start = (m_history_count < max_history) ? 0 : m_history_write;
 		int idx = (ring_start + m_history_browse) % max_history;
 		set_input(m_history[idx]);
@@ -222,7 +211,6 @@ void ServerConsole::history_down()
 	m_history_browse++;
 	if (m_history_browse >= m_history_count)
 	{
-		// Back to current input
 		m_history_browse = m_history_count;
 		m_browsing_history = false;
 		set_input(m_saved_input);
@@ -233,6 +221,57 @@ void ServerConsole::history_down()
 		int idx = (ring_start + m_history_browse) % max_history;
 		set_input(m_history[idx]);
 	}
+}
+
+bool ServerConsole::submit_input(char* out_cmd, int maxLen)
+{
+	if (m_input_len > 0) {
+		int copyLen = (m_input_len < maxLen - 1) ? m_input_len : (maxLen - 1);
+		std::memcpy(out_cmd, m_input, copyLen);
+		out_cmd[copyLen] = '\0';
+		history_push(m_input, m_input_len);
+		std::memset(m_input, 0, sizeof(m_input));
+		m_input_len = 0;
+		m_cursor_pos = 0;
+		draw_input_line();
+		return true;
+	}
+	std::memset(m_input, 0, sizeof(m_input));
+	m_input_len = 0;
+	m_cursor_pos = 0;
+	draw_input_line();
+	return false;
+}
+
+void ServerConsole::erase_before_cursor()
+{
+	if (m_cursor_pos > 0) {
+		std::memmove(&m_input[m_cursor_pos - 1], &m_input[m_cursor_pos], m_input_len - m_cursor_pos);
+		m_input_len--;
+		m_cursor_pos--;
+		m_input[m_input_len] = '\0';
+		draw_input_line();
+	}
+}
+
+void ServerConsole::erase_at_cursor()
+{
+	if (m_cursor_pos < m_input_len) {
+		std::memmove(&m_input[m_cursor_pos], &m_input[m_cursor_pos + 1], m_input_len - m_cursor_pos - 1);
+		m_input_len--;
+		m_input[m_input_len] = '\0';
+		draw_input_line();
+	}
+}
+
+void ServerConsole::insert_char(char ch)
+{
+	std::memmove(&m_input[m_cursor_pos + 1], &m_input[m_cursor_pos], m_input_len - m_cursor_pos);
+	m_input[m_cursor_pos] = ch;
+	m_input_len++;
+	m_cursor_pos++;
+	m_input[m_input_len] = '\0';
+	draw_input_line();
 }
 
 // =========================================================================
@@ -267,42 +306,18 @@ bool ServerConsole::poll_input(char* out_cmd, int maxLen)
 			char ch = key.uChar.AsciiChar;
 
 			if (vk == VK_RETURN) {
-				if (m_input_len > 0) {
-					int copyLen = (m_input_len < maxLen - 1) ? m_input_len : (maxLen - 1);
-					std::memcpy(out_cmd, m_input, copyLen);
-					out_cmd[copyLen] = '\0';
-					history_push(m_input, m_input_len);
-					std::memset(m_input, 0, sizeof(m_input));
-					m_input_len = 0;
-					m_cursor_pos = 0;
-					draw_input_line();
+				if (submit_input(out_cmd, maxLen))
 					return true;
-				}
-				std::memset(m_input, 0, sizeof(m_input));
-				m_input_len = 0;
-				m_cursor_pos = 0;
-				draw_input_line();
 				continue;
 			}
 
 			if (vk == VK_BACK) {
-				if (m_cursor_pos > 0) {
-					std::memmove(&m_input[m_cursor_pos - 1], &m_input[m_cursor_pos], m_input_len - m_cursor_pos);
-					m_input_len--;
-					m_cursor_pos--;
-					m_input[m_input_len] = '\0';
-					draw_input_line();
-				}
+				erase_before_cursor();
 				continue;
 			}
 
 			if (vk == VK_DELETE) {
-				if (m_cursor_pos < m_input_len) {
-					std::memmove(&m_input[m_cursor_pos], &m_input[m_cursor_pos + 1], m_input_len - m_cursor_pos - 1);
-					m_input_len--;
-					m_input[m_input_len] = '\0';
-					draw_input_line();
-				}
+				erase_at_cursor();
 				continue;
 			}
 
@@ -314,12 +329,7 @@ bool ServerConsole::poll_input(char* out_cmd, int maxLen)
 			if (vk == VK_DOWN)  { history_down(); continue; }
 
 			if (ch >= 32 && ch < 127 && m_input_len < (int)(sizeof(m_input) - 1)) {
-				std::memmove(&m_input[m_cursor_pos + 1], &m_input[m_cursor_pos], m_input_len - m_cursor_pos);
-				m_input[m_cursor_pos] = ch;
-				m_input_len++;
-				m_cursor_pos++;
-				m_input[m_input_len] = '\0';
-				draw_input_line();
+				insert_char(ch);
 				continue;
 			}
 		}
@@ -329,6 +339,39 @@ bool ServerConsole::poll_input(char* out_cmd, int maxLen)
 }
 
 #else // POSIX
+
+void ServerConsole::handle_escape_sequence()
+{
+	fd_set fds;
+	struct timeval tv;
+
+	FD_ZERO(&fds);
+	FD_SET(STDIN_FILENO, &fds);
+	tv = {0, 50000}; // 50ms timeout for rest of escape sequence
+	if (select(STDIN_FILENO + 1, &fds, nullptr, nullptr, &tv) > 0) {
+		char seq1 = 0;
+		if (read(STDIN_FILENO, &seq1, 1) == 1 && seq1 == '[') {
+			char seq2 = 0;
+			if (read(STDIN_FILENO, &seq2, 1) == 1) {
+				switch (seq2) {
+				case 'A': history_up(); break;
+				case 'B': history_down(); break;
+				case 'D': if (m_cursor_pos > 0) { m_cursor_pos--; draw_input_line(); } break;
+				case 'C': if (m_cursor_pos < m_input_len) { m_cursor_pos++; draw_input_line(); } break;
+				case 'H': m_cursor_pos = 0; draw_input_line(); break;
+				case 'F': m_cursor_pos = m_input_len; draw_input_line(); break;
+				case '3': // Delete key: ESC[3~
+				{
+					char tilde = 0;
+					[[maybe_unused]] auto n = read(STDIN_FILENO, &tilde, 1);
+					erase_at_cursor();
+				}
+				break;
+				}
+			}
+		}
+	}
+}
 
 bool ServerConsole::poll_input(char* out_cmd, int maxLen)
 {
@@ -348,82 +391,25 @@ bool ServerConsole::poll_input(char* out_cmd, int maxLen)
 		if (read(STDIN_FILENO, &ch, 1) != 1)
 			break;
 
-		// Escape sequences (arrow keys, delete, home, end)
 		if (ch == 27) {
-			FD_ZERO(&fds);
-			FD_SET(STDIN_FILENO, &fds);
-			tv = {0, 50000}; // 50ms timeout for rest of escape sequence
-			if (select(STDIN_FILENO + 1, &fds, nullptr, nullptr, &tv) > 0) {
-				char seq1 = 0;
-				if (read(STDIN_FILENO, &seq1, 1) == 1 && seq1 == '[') {
-					char seq2 = 0;
-					if (read(STDIN_FILENO, &seq2, 1) == 1) {
-						switch (seq2) {
-						case 'A': history_up(); break;
-						case 'B': history_down(); break;
-						case 'D': if (m_cursor_pos > 0) { m_cursor_pos--; draw_input_line(); } break;
-						case 'C': if (m_cursor_pos < m_input_len) { m_cursor_pos++; draw_input_line(); } break;
-						case 'H': m_cursor_pos = 0; draw_input_line(); break;
-						case 'F': m_cursor_pos = m_input_len; draw_input_line(); break;
-						case '3': // Delete key: ESC[3~
-						{
-							char tilde = 0;
-							[[maybe_unused]] auto n = read(STDIN_FILENO, &tilde, 1);
-							if (m_cursor_pos < m_input_len) {
-								std::memmove(&m_input[m_cursor_pos], &m_input[m_cursor_pos + 1], m_input_len - m_cursor_pos - 1);
-								m_input_len--;
-								m_input[m_input_len] = '\0';
-								draw_input_line();
-							}
-						}
-						break;
-						}
-					}
-				}
-			}
+			handle_escape_sequence();
 			continue;
 		}
 
-		// Enter
 		if (ch == '\n' || ch == '\r') {
-			if (m_input_len > 0) {
-				int copyLen = (m_input_len < maxLen - 1) ? m_input_len : (maxLen - 1);
-				std::memcpy(out_cmd, m_input, copyLen);
-				out_cmd[copyLen] = '\0';
-				history_push(m_input, m_input_len);
-				std::memset(m_input, 0, sizeof(m_input));
-				m_input_len = 0;
-				m_cursor_pos = 0;
-				draw_input_line();
+			if (submit_input(out_cmd, maxLen))
 				return true;
-			}
-			std::memset(m_input, 0, sizeof(m_input));
-			m_input_len = 0;
-			m_cursor_pos = 0;
-			draw_input_line();
 			continue;
 		}
 
 		// Backspace (127 on most terminals, 8 on some)
 		if (ch == 127 || ch == 8) {
-			if (m_cursor_pos > 0) {
-				std::memmove(&m_input[m_cursor_pos - 1], &m_input[m_cursor_pos], m_input_len - m_cursor_pos);
-				m_input_len--;
-				m_cursor_pos--;
-				m_input[m_input_len] = '\0';
-				draw_input_line();
-			}
+			erase_before_cursor();
 			continue;
 		}
 
-		// Printable characters
 		if (ch >= 32 && ch < 127 && m_input_len < (int)(sizeof(m_input) - 1)) {
-			std::memmove(&m_input[m_cursor_pos + 1], &m_input[m_cursor_pos], m_input_len - m_cursor_pos);
-			m_input[m_cursor_pos] = ch;
-			m_input_len++;
-			m_cursor_pos++;
-			m_input[m_input_len] = '\0';
-			draw_input_line();
+			insert_char(ch);
 		}
 	}
 

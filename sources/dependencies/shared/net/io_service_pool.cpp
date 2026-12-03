@@ -1,6 +1,4 @@
 // io_service_pool.cpp: Shared io_context + optional thread pool
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "io_service_pool.h"
 #include <cstdio>
@@ -38,10 +36,8 @@ void IOServicePool::stop()
 	// Release work guard so run() can return when idle
 	m_workGuard.reset();
 
-	// stop accepting new handlers
 	m_ioContext.stop();
 
-	// Join all threads
 	for (auto& t : m_threads) {
 		if (t.joinable()) {
 			t.join();

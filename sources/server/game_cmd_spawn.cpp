@@ -1,11 +1,16 @@
 #include "game_cmd_spawn.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "npc.h"
-#include <cstring>
+#include <cstdint>
 #include <cstdio>
+#include "entity_manager.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
+/// <summary>Spawns 1 to 50 NPCs of the given type at the GM's position.</summary>
+/// <tags>gm command, npc</tags>
+/// <remarks>The NPCs are not summoned, so they give EXP and drops, and they bypass the map's mob limit.</remarks>
 bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -14,13 +19,13 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 	int npc_id = 0, amount = 1;
 	if (args == nullptr || args[0] == '\0' || sscanf(args, "%d %d", &npc_id, &amount) < 1)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /spawn <npc_id> [amount]");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.spawn.usage");
 		return true;
 	}
 
 	if (npc_id < 0 || npc_id >= MaxNpcTypes || game->m_npc_config_list[npc_id] == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid NPC ID.");
+		hb::server::notify_sender::send_notice(*game, client_h, "notice.gm.spawn.invalid_npc_id");
 		return true;
 	}
 
@@ -38,17 +43,16 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 		int tX = game->m_client_list[client_h]->m_x;
 		int tY = game->m_client_list[client_h]->m_y;
 
-		// is_summoned=false so NPCs give EXP/drops, bypass_mob_limit=true so they don't count toward map limit
-		if (game->create_new_npc(npc_id, unique_name, map_name, 0, 0, hb::server::npc::MoveType::Random,
+		if (game->m_entity_manager->create_new_npc(npc_id, unique_name, map_name, 0, 0, hb::server::npc::MoveType::Random,
 			&tX, &tY, nullptr, nullptr, 0, -1, false, false, false, false, true))
 		{
 			spawned++;
 		}
 	}
 
-	char buf[128];
-	std::snprintf(buf, sizeof(buf), "Spawned %d x %s (ID: %d).", spawned, game->m_npc_config_list[npc_id]->m_npc_name, npc_id);
-	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, buf);
+	hb::server::notify_sender::send_counted_notice(*game, client_h, "notice.gm.spawn.spawned", static_cast<std::int64_t>(spawned),
+		{{"npc", hb::server::notify_sender::localized_name_key{game->m_npc_config_list[npc_id]->m_name_key}},
+			{"npc_id", static_cast<std::int64_t>(npc_id)}});
 
 	return true;
 }

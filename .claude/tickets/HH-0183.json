@@ -1,0 +1,40 @@
+{
+  "id": "HH-0183",
+  "summary": "hb_driver db snapshot step calls extract_databases.py with arguments it never supported",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:13:32Z",
+  "updated": "2026-11-27T12:07:27Z",
+  "links": {
+    "commits": [
+      "392fdb36"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The hb_driver tooling points its database-snapshot step at the wrong script. `.claude/tools/agent_mcp/hb_driver/common.py:26` (as of 2026-11-27) sets `db_snapshot_script` to `sources/database/extract_databases.py` and calls it with `save --label ... --schemas`, arguments that script has never supported. It looks like a stale or wrong path to a separate db_snapshot script.\n\n| item | value |\n|---|---|\n| reference | `.claude/tools/agent_mcp/hb_driver/common.py:26` (code read, HH-0149 editor) |\n| arguments passed | `save --label ... --schemas` (code read) |\n| extract_databases.py supports them | no (code read) |\n| does any flow call it today | unverified |\n| a db_snapshot.py anywhere | unverified |\n\n**Done when:** the snapshot step points at a script that exists and takes those arguments (or the step is removed if nothing uses it), and the flow that calls it runs once without error.\n\nSource: HH-0149 editor report, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS after one fix round. Self-test 122/122 passes. End to end on a copy: row middleland (194,228) -> aresden (77,88), snapshot held the old row; against the live path it was refused (server holds player.db). BEGIN EXCLUSIVE verified to fail while another connection holds the file. Commit 392fdb36. The real logout proof is HH-0188; the review nits (rollback error masking, isfile before the header read, docstring) carry to HH-0188.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-11-27T11:54:30Z",
+      "body": "2026-11-27 (editor): The step served write_position() guard 3 (snapshot before the single character_position UPDATE); the only caller chain is hb_flow position-write --snapshot-label -> player_db.write_position -> take_snapshot. No db_snapshot script exists in the tree or in git history (the call came with the HH-0039 port from Helbreath-SDL, where it dumped MySQL hb_player). Fix: new .claude/tools/db_snapshot.py (save --label --schemas; copies player.db/world.db plus -wal/-shm into .claude/scratch/db_snapshots/<set>/sqlite/, prints 'saved set: <name>', read-only on game/); common.py points at it, backups_dir moved to that scratch folder, check_snapshot checks sqlite/player.db. Verified: take_snapshot() against copies of player.db (+wal/shm) under scratch returned a set holding all three files. NOT fixed: hb_driver_selftest.py test_position_guard fixture still writes mysql/hb_player.sql (outside edit scope, now fails); the rest of player_db (db_connection/read_position/write_position queries) still uses mysql.exe while the server is SQLite (HH-0143), so position-write cannot run end to end; needs its own ticket."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-11-27T12:00:02Z",
+      "body": "2026-11-27 (editor, widened scope): player_db.py ported from mysql.exe to sqlite3. DB is HB_PLAYER_DB or game/server/db/player.db; maps validated against world.db maps.map_name (HB_WORLD_DB). Position is characters.map_name/map_x/map_y keyed by character_name (no numeric id, no direction column, so --direction and the direction compare are gone; logout proof character_id now holds the name). New guard 0: write refuses if player.db-wal or player.db-shm exists (stat only, before any connection); a plain read-only open of a WAL db leaves both behind, so reads use immutable=1 when no sidecar exists. db_snapshot.py uses sqlite3 backup() from a read-only connection, and take_snapshot snapshots the file being written. hb_driver_selftest.py guard test now uses real sqlite files; all checks pass. End-to-end via hb_flow position-write on a backup-API copy with a SYNTHETIC proof/log: row changed middleland(194,228) -> aresden(77,88), snapshot held the old row; same command against the live path was refused (in use). OPEN: the current server logs none of the lines server_logs matches (save queued / player entered / persistence: batch) and its log stamps are time-only, so no real logout proof can be produced; position-write is unusable for real until the coordinator rules on a new proof source."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-11-27T12:05:12Z",
+      "body": "2026-11-27 (editor, review fixes): db_snapshot.py gained --file PATH (copies that exact file under its own name; take_snapshot passes db.path, check_snapshot checks sqlite/<that name>), --out must lie under .claude/scratch, messages use ascii(). update() now runs PRAGMA locking_mode=EXCLUSIVE, BEGIN EXCLUSIVE, re-checks for a -shm (our exclusive WAL connection makes a -wal but no -shm; measured), runs the UPDATE and rolls back unless exactly one row changed. require_unused refuses a non-WAL file (header bytes 18-19). NULL account_name is a refusal. hb_flow --db-config renamed --player-db (no other references under .claude). Self-test uses a WAL player.db and adds checks for the NULL account, rollback-journal refusal, rowcount rollback, custom file name snapshot and the --out refusal; all pass. E2E on a backup-API copy named custom_copy.db with a synthetic proof: row middleland(194,228) -> aresden(77,88), snapshot set held custom_copy.db with the old row, no sidecars left; live path refused (in use)."
+    }
+  ]
+}

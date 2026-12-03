@@ -5,19 +5,19 @@
 //
 // Note: Display names are now stored directly in the database (name column).
 // The server sends display names directly, so no client-side lookup is needed.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
 #include "item_enums.h"
 #include "item_attributes.h"
 #include "item_instance_data.h"
+#include "item_numbers.h"
 #include "net_constants.h"
 #include "game/balance_constants.h"
 #include <cstring>
 #include <cstdint>
 #include <algorithm>
+#include <string>
 
 struct dice_range
 {
@@ -88,7 +88,8 @@ public:
     // Core Item Data
     //------------------------------------------------------------------------
 
-    char  m_name[hb::shared::limits::ItemNameLen];    // Internal item name (from database)
+    std::string m_name_key;                          // Key in the server localization catalog
+    char  m_name[hb::shared::limits::ItemNameLen];    // Canonical enUS for legacy server selectors and logs
 
     short m_id_num;                 // Item ID number (unique identifier / lookup key — NOT instance data)
     char  m_item_type;              // Item type (see item_type enum)
@@ -152,6 +153,13 @@ public:
     uint16_t m_durability;         // Maximum durability
 
     //------------------------------------------------------------------------
+    // Made-with +N (config): what replaces the numbers above, set on the base item's config only (d-117)
+    //------------------------------------------------------------------------
+
+    char m_plus_max = 0;           // The highest +N the item can be made with (0 = none)
+    hb::shared::item::plus_numbers m_plus_numbers[hb::shared::item::max_made_plus];
+
+    //------------------------------------------------------------------------
     // Behavioral Flags
     //------------------------------------------------------------------------
 
@@ -182,8 +190,8 @@ public:
     // Display Name Helpers
     //------------------------------------------------------------------------
 
-    // Returns display name if set, otherwise falls back to m_name
-    // Note: Since DB migration, m_name now contains display names directly
+    /// <summary>Returns the display name; the item name already holds it since the DB migration.</summary>
+    /// <tags>item name, database</tags>
     const char* get_display_name() const
     {
         return m_name;
@@ -286,11 +294,12 @@ public:
     {
         return m_instance.prefix_type != 0 ||
                m_instance.secondary_type != 0 ||
-               m_instance.enchant_bonus > 0 ||
+               m_instance.stone_level() > 0 ||
                m_instance.custom_made != 0;
     }
 
-    // Copy attribute fields to a packet or DB struct that has matching field names
+    /// <summary>Copies the attribute fields to a packet or DB struct that has matching field names.</summary>
+    /// <tags>item sync, packet, db</tags>
     template <typename T>
     void copy_attributes_to(T& target) const
     {
@@ -302,7 +311,8 @@ public:
         target.enchant_bonus = m_instance.enchant_bonus;
     }
 
-    // Load attribute fields from a packet or DB struct that has matching field names
+    /// <summary>Loads the attribute fields from a packet or DB struct that has matching field names.</summary>
+    /// <tags>item sync, packet, db</tags>
     template <typename T>
     void load_attributes_from(const T& source)
     {
@@ -314,7 +324,8 @@ public:
         m_instance.enchant_bonus = source.enchant_bonus;
     }
 
-    // Copy all attribute fields from another CItem
+    /// <summary>Copies all attribute fields from another CItem.</summary>
+    /// <tags>item clone</tags>
     void copy_attributes_from(const CItem* other)
     {
         m_instance.custom_made = other->m_instance.custom_made;
@@ -325,22 +336,60 @@ public:
         m_instance.enchant_bonus = other->m_instance.enchant_bonus;
     }
 
-    // Return a const reference to the instance data
     const hb::shared::item::item_instance_data& to_instance_data() const { return m_instance; }
 
-    // Check if item is stackable (reads the config flag)
     bool is_stackable() const
     {
         return m_stackable != 0;
     }
 
-    // Base damage range from dice values (throw D range + bonus)
+    /// <summary>Whether this config's item can be made with +N; every item can be made with none.</summary>
+    /// <tags>item config, made with</tags>
+    bool can_be_made(int made_plus) const
+    {
+        return made_plus == 0 || (made_plus > 0 && made_plus <= m_plus_max && made_plus <= hb::shared::item::max_made_plus);
+    }
+
+    /// <summary>This config's numbers for an item made with +N; one it cannot be made with has the plain numbers.</summary>
+    /// <tags>item config, made with, level, price, weight, durability</tags>
+    hb::shared::item::item_numbers numbers(int made_plus) const
+    {
+        if (made_plus == 0 || !can_be_made(made_plus)) return { m_level_requirement, m_durability, m_sell_price, m_weight, 0 };
+        const hb::shared::item::plus_numbers& plus = m_plus_numbers[made_plus - 1];
+        return { plus.level, plus.durability, plus.price, plus.weight, made_plus };
+    }
+
+    /// <summary>Takes the numbers the config has for the +N this item was made with. Sets them from the config, so the steps that change the durability (manufacture, prefix, stones) come after it.</summary>
+    /// <tags>item, made with, level, price, weight, durability, damage</tags>
+    void take_numbers(const CItem& config)
+    {
+        const hb::shared::item::item_numbers own = config.numbers(m_instance.made_plus());
+        m_level_requirement = own.level;
+        m_durability = own.durability;
+        m_sell_price = own.price;
+        m_weight = own.weight;
+        m_item_effect_value3 = static_cast<short>(config.m_item_effect_value3 + own.damage);
+        m_item_effect_value6 = static_cast<short>(config.m_item_effect_value6 + own.damage);
+    }
+
+    /// <summary>The name with the +N the item was made with, without its stone levels.</summary>
+    /// <tags>item name, made with, log</tags>
+    std::string made_name() const
+    {
+        std::string name = m_name;
+        if (m_instance.made_plus() > 0) name += "+" + std::to_string(m_instance.made_plus());
+        return name;
+    }
+
+    /// <summary>Base damage range from the dice values (throw D range + bonus).</summary>
+    /// <tags>weapon damage, dice roll</tags>
     dice_range get_damage_range() const
     {
         return parse_dice(m_item_effect_value1, m_item_effect_value2, m_item_effect_value3);
     }
 
-    // Light attribute percentage — prefix_value is already the actual percentage
+    /// <summary>The light attribute percentage; prefix_value is already the actual percentage.</summary>
+    /// <tags>item light attribute, weight reduction</tags>
     int get_light_percent() const
     {
         if (m_instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Light))
@@ -348,7 +397,8 @@ public:
         return 0;
     }
 
-    // Weight adjusted for light attribute
+    /// <summary>The item's weight adjusted for the light attribute.</summary>
+    /// <tags>carry capacity, light attribute, inventory</tags>
     int get_effective_weight() const
     {
         int light = get_light_percent();
@@ -357,38 +407,45 @@ public:
         return m_weight;
     }
 
-    // Total weight for a stack of items (effective_weight * count), 0 for zero-weight items
+    /// <summary>Total weight of a stack (effective_weight * count); 0 for zero-weight items.</summary>
+    /// <tags>stack weight, carry capacity, inventory</tags>
     static inline constexpr int calc_item_stack_weight(int effective_weight, int count)
     {
         if (effective_weight <= 0) return 0;
         return effective_weight * count;
     }
 
-    // Clamp item count to int16_t range for wire protocol (v2 field)
+    /// <summary>Clamps an item count to the int16_t range of the wire protocol (v2 field).</summary>
+    /// <tags>item count, int16, wire limit</tags>
     static inline constexpr short count_to_v2(uint64_t count)
     {
         return static_cast<short>(count > 32767 ? 32767 : count);
     }
 
-    // Convert raw weight units to stones (float)
+    /// <summary>Converts raw weight units to stones.</summary>
+    /// <tags>weight, stones, display units</tags>
     static inline constexpr float weight_to_stones(int raw_weight)
     {
         return static_cast<float>(raw_weight) / hb::shared::balance::weight_units_per_stone;
     }
 
-    // Check if item is a weapon
+    /// <summary>The least strength (angelic bonus included) that carries an equipped item of this weight.</summary>
+    /// <tags>equip, weight, strength requirement</tags>
+    static inline constexpr int required_strength(int effective_weight)
+    {
+        return (effective_weight + hb::shared::balance::weight_units_per_stone - 1) / hb::shared::balance::weight_units_per_stone;
+    }
+
     bool is_weapon() const
     {
         return hb::shared::item::is_weapon_slot(get_equip_pos());
     }
 
-    // Check if item is armor
     bool is_armor() const
     {
         return hb::shared::item::is_armor_slot(get_equip_pos());
     }
 
-    // Check if item is an accessory
     bool is_accessory() const
     {
         return hb::shared::item::is_accessory_slot(get_equip_pos());

@@ -1,0 +1,49 @@
+{
+  "id": "HH-0462",
+  "summary": "Client copies differ from the server: catapult, equip weight, play mode, shop selector",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:23:52Z",
+  "updated": "2026-12-01T03:19:50Z",
+  "links": {
+    "commits": [
+      "3540af4b",
+      "f2455d27"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): caps ticket 2 (S11, S35, S28, S21). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. S11 and S35. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** f2455d27. S28. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T18:29:24Z",
+      "body": "From HH-0460 (base data C3): \"gender from the cache\" is left out of HH-0460 by the PM's decision and belongs with this one or later. The shop reads \"(M)\" and \"(W)\" inside the item name (c/dialog_box_shop.cpp:347,352 at b2ad1acd, 98 rows) instead of gender_requirement, which the item cache already has."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T23:50:00Z",
+      "body": "What is free (by reading; nothing edited):\n\n- FREE, S11: dialog_box_commander.cpp:199 and :235, draw_unit_hover cost 5000 -> 1500 (text, click and server say 1500; 2.20 and 3.82 draw at 5000 too).\n- FREE, S35: dialog_box_city_hall_menu.cpp:349, `m_level > 100` -> `>= 100` (the server refuses below 100; 2.20 and 3.82 clients have `> 100`).\n- HELD, S28 equip weight: inventory_manager.cpp:206-211 (HH-0517) and dialog_box_shop.cpp (HH-0521); the server rule is item_manager.cpp:681.\n- HELD, S21 shop selector and shop gender from the cache: dialog_box_shop.cpp (HH-0521)."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-01T00:00:59Z",
+      "body": "S11 and S35 edited (guard 364710de, not committed): commander hover cost 5000 -> 1500 twice; city hall play mode click `> 100` -> `>= 100`.\n\nCorrection to my last comment on S35: the originals differ. At level 100 exactly 2.20's server allows it (`m_iLevel > DEF_LIMITHUNTERLEVEL`, 100, refuses) and its client's click too (`> 100`), but draws the link disabled (`< 100`). 3.82's server refuses at 100 (`m_iLevel < 100 || civil` passes). Ours is 3.82's, an update of a 2.20 mechanism (d-055), so the client follows it. S28, S21 and the shop gender still wait."
+    },
+    {
+      "author": "client",
+      "at": "2026-12-01T01:20:38Z",
+      "body": "S21 and the shop gender rule are edited (dialog_box_shop.cpp, guard f44bc4ad, not committed): the selector stops at the free pack slots for stacks too, as Buy and 2.20 and 3.82 (`50 - _iGetTotalItemNum()`); the warning reads m_gender_requirement. In the data every (M) item has 1 and every (W) item 2, 50 of them in shops, so nothing changes on screen.\n\nS28 is staged, not applied (one shared CItem::required_strength for the server's two tests, the client's equip test and the shop): dependencies/shared/item/item.h and server/item_manager.cpp are not the client wing's, inventory_manager.cpp is frozen."
+    }
+  ]
+}
