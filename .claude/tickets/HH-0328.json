@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-03T21:29:44Z",
+  "updated": "2026-12-03T21:48:09Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -43,6 +43,11 @@
       "author": "pm",
       "at": "2026-12-03T21:29:44Z",
       "body": "Native protocol 20 captured both empty and loaded waiting views for the Alchemy Bowl and Crafting Vessel without applying a recipe. Chat History wrapped a 62-character local line inside the inset, moving it out of view by wheel and restoring it by scrollbar. The client log had zero d-082 clip warnings. Bowl progress states and a populated eight-row history remain pending. Evidence tester/hh0348-p20/hh0328-fx-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:48:09Z",
+      "body": "Native protocol 20 local History displayed eight populated rows from four real isolated-map echoes. The wheel displaced four rows and the rail restored all eight with no visible spill or d-082 warnings. This closes the populated History view check only. Evidence tester/hh0348-p20/hh0373-hh0328-map-chat.json and hh0328-history-full captures."
     }
   ],
   "goals": [

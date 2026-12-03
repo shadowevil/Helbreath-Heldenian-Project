@@ -1057,3 +1057,5 @@ Verified that Heldenian start removes an existing battlefield NPC, creates the e
 Verified that a Type 1 Heldenian end removes a battlefield turret when the map is vacant and leaves an off-map keeper present.
 
 Verified native character creation, appearance persistence through world entry, and cleanup of the disposable character.
+
+Verified a fully populated native Chat History pane and display of a long map title through the shared client formatter.
