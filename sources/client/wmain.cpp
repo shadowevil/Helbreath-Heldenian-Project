@@ -4,9 +4,14 @@
 #include "renderer_factory.h"
 #include "resource.h"
 #include "auto_updater.h"
+#include "asset_library.h"
+#include "localization.h"
+#include "log.h"
+#include "version.h"
 #include <memory>
 #include <cstdlib>
 #include <ctime>
+#include <exception>
 #include <string>
 #include <string_view>
 #include "benchmark.h"
@@ -31,19 +36,45 @@ int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	using namespace hb::shared::render;
     srand(static_cast<unsigned>(time(0)));
 
-    auto game = application::create<CGame>(native_instance, icon_resource_id);
+	hb::logger::initialize("logs");
+	hb::logger::log("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
 
-    auto* window = Window::create();
-    if (!window)
-    {
-        Window::show_error("ERROR", "Failed to allocate window!");
-        return 1;
-    }
+	try
+	{
+		hb::client::asset_library::get().open("data");
+	}
+	catch (const std::exception& error)
+	{
+		hb::logger::error("asset archives not opened: {}", error.what());
+		const auto text = hb::client::tr("ui.loading.error.asset_archives", {{"detail", error.what()}});
+		Window::show_error(hb::client::tr("ui.loading.error.title").c_str(), text.c_str());
+		return 1;
+	}
+
+	auto game = application::create<CGame>(native_instance, icon_resource_id);
+
+	IWindow* window = nullptr;
+	try
+	{
+		window = Window::create();
+	}
+	catch (const std::exception& error)
+	{
+		hb::logger::error("window allocation failed: {}", error.what());
+	}
+	if (!window)
+	{
+		Window::show_error(hb::client::tr("ui.loading.error.title").c_str(),
+			hb::client::tr("ui.loading.error.window_allocate").c_str());
+		return 1;
+	}
     game->attach_window(window);
 
-    // initialize (pre-realize: loads config, stages window params, loads game data)
+    // Initialize configuration and stage window parameters before realizing the window.
     if (!game->initialize())
     {
+        Window::destroy();
+        game->attach_window(nullptr);
         return 1;
     }
 

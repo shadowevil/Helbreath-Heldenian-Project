@@ -80,8 +80,8 @@ namespace NetworkMessageHandlers {
 		event_list_manager::get().add_event(txt.c_str(), 10);
 		if (exp > static_cast<uint32_t>(game->m_player->m_exp))
 		{
-			txt = std::format(EXP_INCREASED, exp - game->m_player->m_exp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.experience_increased",
+				{{"amount", std::to_string(exp - game->m_player->m_exp)}}), 10);
 			txt = std::format(NOTIFYMSG_PK_CAPTURED3, exp - game->m_player->m_exp);
 			event_list_manager::get().add_event(txt.c_str(), 10);
 		}

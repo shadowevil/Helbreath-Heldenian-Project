@@ -13,6 +13,7 @@
 #include "event.h"
 #include "native_types.h"
 #include <memory>
+#include <string_view>
 
 namespace hb::shared::render {
 
@@ -49,6 +50,9 @@ protected:
 	/// <tags>startup order, init, os window</tags>
 	/// <remarks>Configure window params (set_title, set_size, etc.), load config files.</remarks>
 	virtual bool on_initialize() = 0;
+
+	/// <summary>Reports failure to realize the native window. A thrown exception supplies its detail.</summary>
+	virtual void on_window_realization_failed(std::string_view detail) = 0;
 
 	/// <summary>Called once during run(), AFTER the OS window is realized.</summary>
 	/// <tags>startup order, os window, post-realize</tags>
@@ -110,6 +114,9 @@ private:
 	void on_mouse_button_up(int button, int x, int y) override;
 	void on_mouse_wheel(int delta, int x, int y) override;
 	bool on_custom_message(uint32_t message, uintptr_t wparam, intptr_t lparam) override;
+
+	/// <summary>Realizes the window and reports failures through the app hook.</summary>
+	bool realize_window();
 
 	IWindow* m_window = nullptr;
 	bool m_initialized = false;

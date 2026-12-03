@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <vector>
 #include <cstddef>
+#include <exception>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -126,26 +127,11 @@ CGame::~CGame() = default;
 
 /// <summary>Pre-realize start-up: loads the config, stages the display model and window parameters, and loads the data that needs no OS window.</summary>
 /// <tags>startup, config, display settings, recipes</tags>
-/// <remarks>Called by application::initialize() before the OS window exists. Returns false when the manufacture recipes cannot load.</remarks>
+/// <remarks>Called by application::initialize() before the OS window exists and after the archives are open.</remarks>
 bool CGame::on_initialize()
 {
 	config_manager::get().initialize();
 	config_manager::get().load();
-
-	hb::logger::initialize("logs");
-	hb::logger::log("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
-
-	try
-	{
-		hb::client::asset_library::get().open("data");
-		hb::client::localization::get().load(hb::client::asset_library::get().read_text("general/localization/client.jsonl"));
-	}
-	catch (const std::exception& e)
-	{
-		hb::logger::error("asset archives not opened: {}", e.what());
-		hb::shared::render::Window::show_error("ERROR", ("The asset archives cannot be opened: " + std::string(e.what())).c_str());
-		return false;
-	}
 
 	auto* window = get_window();
 	window->set_title(std::format("Helbreath {}", hb::shared::version::version_string(hb::shared::version::component::client)).c_str());
@@ -208,16 +194,36 @@ bool CGame::on_start()
 
 	FrameTiming::initialize();
 
-	if (!hb::shared::render::Renderer::Set(hb::shared::render::RendererType::SFML))
+	bool renderer_created = false;
+	try
 	{
-		hb::shared::render::Window::show_error("ERROR", "Failed to create renderer!");
+		renderer_created = hb::shared::render::Renderer::Set(hb::shared::render::RendererType::SFML);
+	}
+	catch (const std::exception& error)
+	{
+		hb::logger::error("renderer creation failed: {}", error.what());
+	}
+	if (!renderer_created)
+	{
+		hb::shared::render::Window::show_error(hb::client::tr("ui.loading.error.title").c_str(),
+			hb::client::tr("ui.loading.error.renderer_create").c_str());
 		return false;
 	}
 
 	m_Renderer = hb::shared::render::Renderer::get();
-	if (m_Renderer->init(hb::shared::render::Window::get_handle()) == false)
+	bool renderer_initialized = false;
+	try
 	{
-		hb::shared::render::Window::show_error("ERROR", "Failed to init renderer!");
+		renderer_initialized = m_Renderer->init(hb::shared::render::Window::get_handle());
+	}
+	catch (const std::exception& error)
+	{
+		hb::logger::error("renderer initialization failed: {}", error.what());
+	}
+	if (!renderer_initialized)
+	{
+		hb::shared::render::Window::show_error(hb::client::tr("ui.loading.error.title").c_str(),
+			hb::client::tr("ui.loading.error.renderer_init").c_str());
 		return false;
 	}
 
@@ -230,7 +236,8 @@ bool CGame::on_start()
 	if (!hb::shared::text::GetTextRenderer() || !hb::shared::text::GetTextRenderer()->IsFontLoaded())
 	{
 		hb::logger::error("Unable to load default font {}", hb::shared::text::bundled_font_path);
-		hb::shared::render::Window::show_error("ERROR", "Unable to load default font");
+		hb::shared::render::Window::show_error(hb::client::tr("ui.loading.error.title").c_str(),
+			hb::client::tr("ui.loading.error.default_font").c_str());
 		return false;
 	}
 
@@ -296,6 +303,15 @@ void CGame::on_run()
 	FrameTiming::end_frame(rendered);
 
 	m_Renderer->wait_frame();
+}
+
+/// <summary>Reports a native window realization failure with any platform exception detail in the log.</summary>
+void CGame::on_window_realization_failed(std::string_view detail)
+{
+	if (detail.empty()) hb::logger::error("native window could not be created");
+	else hb::logger::error("native window creation failed: {}", detail);
+	hb::shared::render::Window::show_error(hb::client::tr("ui.loading.error.title").c_str(),
+		hb::client::tr("ui.loading.error.window_create").c_str());
 }
 
 /// <summary>Tears the game down: saves the settings, leaves the current screen, closes the network links and releases graphics resources in a safe order.</summary>

@@ -226,6 +226,12 @@
 {"key": "crusade.game_message.near_the_mana_stone", "enUS": "near the Mana Stone."}
 {"key": "ui.loading.label", "enUS": "Loading Data ..."}
 {"key": "ui.loading.error.title", "enUS": "ERROR"}
+{"key": "ui.loading.error.asset_archives", "enUS": "The asset archives cannot be opened: {detail}"}
+{"key": "ui.loading.error.window_allocate", "enUS": "Failed to allocate window!"}
+{"key": "ui.loading.error.window_create", "enUS": "Failed to create window!"}
+{"key": "ui.loading.error.renderer_create", "enUS": "Failed to create renderer!"}
+{"key": "ui.loading.error.renderer_init", "enUS": "Failed to init renderer!"}
+{"key": "ui.loading.error.default_font", "enUS": "Unable to load default font"}
 {"key": "ui.loading.error.worker_start", "enUS": "Unable to start the loading thread: {detail}"}
 {"key": "ui.loading.error.game_art", "enUS": "Unable to load game art: {detail}"}
 {"key": "ui.loading.error.interface", "enUS": "Unable to load the interface kits ({files})"}
@@ -374,6 +380,14 @@
 {"key": "notice.slate.mana_refill", "enUS": "Your mana will be refilled by great Wizard."}
 {"key": "notice.slate.wrong_map", "enUS": "You cannot use it right here."}
 {"key": "notice.stats.critical_health", "enUS": "Warning! HP is very low. Danger!!"}
+{"key": "floating.stats.level_up", "enUS": "Level up!"}
+{"key": "notice.stats.experience_decreased", "enUS": "Exp has been decreased by {amount}points."}
+{"key": "notice.stats.experience_increased", "enUS": "Exp has been increased by {amount}points."}
+{"key": "notice.stats.hp_decreased", "enUS": "HP has been decreased by {amount}points."}
+{"key": "notice.stats.hp_increased", "enUS": "HP has been increased by {amount}points."}
+{"key": "notice.stats.mp_decreased", "enUS": "Your MP has been decreased by {amount} points."}
+{"key": "notice.stats.mp_increased", "enUS": "Your MP has been increased by {amount} points."}
+{"key": "notice.stats.sp_increased", "enUS": "SP has been increased by {amount} points."}
 {"key": "notice.system.flag_placement_denied", "enUS": "You can't place flags here!"}
 {"key": "notice.system.play_mode_changed", "enUS": "Play mode has been changed."}
 {"key": "notice.system.recall_restricted", "enUS": "You can not recall in this map."}

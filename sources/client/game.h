@@ -116,6 +116,7 @@ public:
 
 	// --- application overrides ---
 	bool on_initialize() override;
+	void on_window_realization_failed(std::string_view detail) override;
 	bool on_start() override;
 	void on_uninitialize() override;
 	void on_run() override;

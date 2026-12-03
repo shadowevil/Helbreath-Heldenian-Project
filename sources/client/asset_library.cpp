@@ -3,6 +3,7 @@
 #include "game_fonts.h"
 #include "hba/archive.h"
 #include "json.hpp"
+#include "localization.h"
 #include "log.h"
 #include "text_renderer.h"
 
@@ -22,7 +23,7 @@ asset_library& asset_library::get()
 
 asset_library::~asset_library() = default;
 
-/// <summary>Entries the client cannot run without: its animation, item sprite and sound tables, its text and every font it loads.</summary>
+/// <summary>Entries the client cannot run without: its animation, item sprite and sound tables, and every font it loads.</summary>
 /// <remarks>Checked at open so a damaged archive stops the client with a message naming the entry. screen_login's face is a
 /// file-local constant, so it is repeated here; panel_kit's text recipes use only the bundled and serif regular faces.</remarks>
 static std::vector<std::string_view> required_entries()
@@ -31,7 +32,6 @@ static std::vector<std::string_view> required_entries()
 		"general/config/animations.json",
 		"general/config/item_sprite_metadata.json",
 		"general/config/sounds.json",
-		"general/localization/client.jsonl",
 		hb::shared::text::bundled_font_path,
 		hb::shared::text::bundled_bold_font_path,
 		hb::shared::text::serif_font_path,
@@ -48,6 +48,7 @@ static std::vector<std::string_view> required_entries()
 void asset_library::open(const std::filesystem::path& data_dir)
 {
 	constexpr std::string_view master_entry = "general/master.json";
+	constexpr std::string_view localization_entry = "general/localization/client.jsonl";
 
 	const auto mount = [](const std::filesystem::path& file)
 	{
@@ -63,6 +64,18 @@ void asset_library::open(const std::filesystem::path& data_dir)
 
 	std::map<std::string, std::unique_ptr<hb::hba::archive>, std::less<>> packs;
 	auto general = mount(data_dir / "general.hba");
+	// The catalog can describe errors in the master and remaining archives.
+	try
+	{
+		const auto catalog = general->materialize(localization_entry);
+		if (catalog.empty()) throw std::runtime_error("catalog is empty");
+		localization::get().load(std::string(catalog.begin(), catalog.end()));
+	}
+	catch (const std::exception& error)
+	{
+		throw std::runtime_error("cannot read " + std::string(localization_entry) + " from "
+			+ (data_dir / "general.hba").generic_string() + ": " + error.what());
+	}
 	if (!general->find(master_entry))
 	{
 		throw std::runtime_error("asset missing: " + std::string(master_entry) + " in " + (data_dir / "general.hba").generic_string());

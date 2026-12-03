@@ -20,7 +20,6 @@ namespace NetworkMessageHandlers {
 	void HandleHP(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_hp;
-		std::string txt;
 
 		prev_hp = game->m_player->m_hp;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHP>(data, msg_size);
@@ -40,8 +39,8 @@ namespace NetworkMessageHandlers {
 
 		if (game->m_player->m_hp > prev_hp)
 		{
-			txt = std::format(NOTIFYMSG_HP_UP, game->m_player->m_hp - prev_hp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.hp_increased",
+				{{"amount", std::to_string(game->m_player->m_hp - prev_hp)}}), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
 		}
 		else if (game->m_player->m_hp < prev_hp)
@@ -53,15 +52,14 @@ namespace NetworkMessageHandlers {
 			}
 			game->m_damaged_time = GameClock::get_time_ms();
 			if (game->m_player->m_hp < 20) event_list_manager::get().add_event(hb::client::tr("notice.stats.critical_health"), 10);
-			txt = std::format(NOTIFYMSG_HP_DOWN, prev_hp - game->m_player->m_hp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.hp_decreased",
+				{{"amount", std::to_string(prev_hp - game->m_player->m_hp)}}), 10);
 		}
 	}
 
 	void HandleMP(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_mp;
-		std::string txt;
 		prev_mp = game->m_player->m_mp;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMP>(data, msg_size);
 		if (!pkt) return;
@@ -72,21 +70,20 @@ namespace NetworkMessageHandlers {
 
 		if (game->m_player->m_mp > prev_mp)
 		{
-			txt = std::format(NOTIFYMSG_MP_UP, game->m_player->m_mp - prev_mp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.mp_increased",
+				{{"amount", std::to_string(game->m_player->m_mp - prev_mp)}}), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
 		}
 		else
 		{
-			txt = std::format(NOTIFYMSG_MP_DOWN, prev_mp - game->m_player->m_mp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.mp_decreased",
+				{{"amount", std::to_string(prev_mp - game->m_player->m_mp)}}), 10);
 		}
 	}
 
 	void HandleSP(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_sp;
-		std::string txt;
 		prev_sp = game->m_player->m_sp;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySP>(data, msg_size);
 		if (!pkt) return;
@@ -96,8 +93,8 @@ namespace NetworkMessageHandlers {
 
 		if (game->m_player->m_sp > prev_sp)
 		{
-			txt = std::format(NOTIFYMSG_SP_UP, game->m_player->m_sp - prev_sp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.sp_increased",
+				{{"amount", std::to_string(game->m_player->m_sp - prev_sp)}}), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
 		}
 	}
@@ -105,7 +102,6 @@ namespace NetworkMessageHandlers {
 	void HandleExp(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint32_t prev_exp;
-		std::string txt;
 
 		prev_exp = game->m_player->m_exp;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExp>(data, msg_size);
@@ -114,13 +110,13 @@ namespace NetworkMessageHandlers {
 
 		if (game->m_player->m_exp > prev_exp)
 		{
-			txt = std::format(EXP_INCREASED, game->m_player->m_exp - prev_exp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.experience_increased",
+				{{"amount", std::to_string(game->m_player->m_exp - prev_exp)}}), 10);
 		}
 		else if (game->m_player->m_exp < prev_exp)
 		{
-			txt = std::format(EXP_DECREASED, prev_exp - game->m_player->m_exp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(hb::client::tr("notice.stats.experience_decreased",
+				{{"amount", std::to_string(prev_exp - game->m_player->m_exp)}}), 10);
 		}
 	}
 
@@ -153,7 +149,7 @@ namespace NetworkMessageHandlers {
 		}
 
 		game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
-		game->get_floating_text().add_notify_text(notify_text_type::LevelUp, "Level up!", game->m_cur_time,
+		game->get_floating_text().add_notify_text(notify_text_type::LevelUp, hb::client::tr("floating.stats.level_up"), game->m_cur_time,
 			game->m_player->m_player_object_id, game->m_map_data.get());
 		return;
 	}

@@ -1,7 +1,3 @@
-["sources/client/game.cpp", "Window::show_error", 1, "ERROR", 4]
-["sources/client/game.cpp", "Window::show_error", 2, "Failed to create renderer!", 1]
-["sources/client/game.cpp", "Window::show_error", 2, "Failed to init renderer!", 1]
-["sources/client/game.cpp", "Window::show_error", 2, "Unable to load default font", 1]
 ["sources/client/overlay_query_delete_character.cpp", "put_string", 3, "__________", 1]
 ["sources/client/screen_test.cpp", "shared::text::draw_text", 4, "       hb::shared::text::draw_text_aligned(fontId, rect, text, style, hAlign, vAlign);", 1]
 ["sources/client/screen_test.cpp", "shared::text::draw_text", 4, "12345", 3]
@@ -19,5 +15,3 @@
 ["sources/client/screen_test_primitives.cpp", "shared::text::draw_text", 4, "t=2", 1]
 ["sources/client/screen_test_primitives.cpp", "shared::text::draw_text", 4, "t=3", 1]
 ["sources/client/text_field_renderer.cpp", "shared::text::draw_text", 4, "_", 1]
-["sources/client/wmain.cpp", "Window::show_error", 1, "ERROR", 1]
-["sources/client/wmain.cpp", "Window::show_error", 2, "Failed to allocate window!", 1]

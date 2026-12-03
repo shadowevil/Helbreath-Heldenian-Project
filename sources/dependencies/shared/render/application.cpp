@@ -6,6 +6,8 @@
 #include "renderer_factory.h"
 #include "input.h"
 
+#include <exception>
+
 namespace hb::shared::render {
 
 application::~application() = default;
@@ -27,12 +29,32 @@ bool application::initialize()
 	return true;
 }
 
+bool application::realize_window()
+{
+	try
+	{
+		if (Window::realize()) return true;
+	}
+	catch (const std::exception& error)
+	{
+		m_window = Window::get();
+		on_window_realization_failed(error.what());
+		return false;
+	}
+	// A false result means the renderer factory has released the window.
+	m_window = nullptr;
+	on_window_realization_failed({});
+	return false;
+}
+
 int application::run()
 {
-	if (!Window::realize())
+	if (!realize_window())
 	{
-		Window::show_error("ERROR", "Failed to create window!");
 		on_uninitialize();
+		Window::destroy();
+		m_window = nullptr;
+		m_initialized = false;
 		return 1;
 	}
 
@@ -40,6 +62,8 @@ int application::run()
 	{
 		on_uninitialize();
 		Window::destroy();
+		m_window = nullptr;
+		m_initialized = false;
 		return 1;
 	}
 

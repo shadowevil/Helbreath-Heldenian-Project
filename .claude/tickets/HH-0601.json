@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T05:52:47Z",
+  "updated": "2026-12-03T06:03:08Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -41,7 +41,8 @@
       "c0dd52e8",
       "2d5d29cd",
       "ba939c71",
-      "785f361c"
+      "785f361c",
+      "32652f8f"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -298,6 +299,11 @@
       "author": "pm",
       "at": "2026-12-03T05:52:45Z",
       "body": "Verified protocol 17 Windows client and server build, separate ability and shutdown reviews, and default shutdown key rejection when absent in memory. Measured 26 gated live ability receiver cases passed plus normal Xelima equip, activation, and expiry. The isolated console showed the two-minute default shutdown warning and custom eight- and five-second warnings with literal braces, then disconnected normally. The clean developer client/server pair was deployed and 6828 canonical world rows verified. The ability Scan path is unchanged from its prior live verification."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:03:08Z",
+      "body": "Windows Debug Game build and separate startup/stat reviews verified. Read two actual Windows startup dialogs: missing general archive falls back to dotted keys and missing effects archive shows the localized title/body with native detail. The Windows input tool did not dismiss the dialogs, so their natural exit code was unverified. Clean build could start, join the P17 game and display HP +20, MP +20 and SP +3 from normal supplies/regeneration. Deployed client-only artifact. Exact window allocation failure and authoritative level-up remain active."
     }
   ],
   "goals": [
@@ -589,9 +595,9 @@
         {
           "id": "S38",
           "title": "sources/client/game.cpp - Localize reachable boot errors using catalog available at each load phase",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T05:54:06Z",
+          "done": "2026-12-03T06:03:08Z"
         },
         {
           "id": "S39",
@@ -645,8 +651,8 @@
         {
           "id": "S46",
           "title": "sources/client/network_messages_stats.cpp - Key seven local delta presentations and move authoritative level-up notice to server",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T05:54:07Z",
           "done": null
         },
         {
@@ -687,8 +693,8 @@
         {
           "id": "S52",
           "title": "sources/client/wmain.cpp - Provide boot-accessible keys for visible failure to allocate a window",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T05:54:07Z",
           "done": null
         },
         {

@@ -859,3 +859,5 @@ Localized special ability activation and expiry notices, slate item feedback, th
 Localized Party invitations, configuration update banners, and the Commander cavalry tooltip. Refreshed Animation inspector names after catalog updates.
 
 Moved ability equip and readiness messages and shutdown countdowns to the server localization catalog. Preserved ability state, timed milestones, and operator-authored shutdown text.
+
+Localized startup errors and client stat changes, and preserved window cleanup when initialization fails.
