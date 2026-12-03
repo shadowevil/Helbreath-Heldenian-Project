@@ -1,7 +1,7 @@
 {
   "id": "HH-0615",
   "summary": "Assets: fonts, music and config in data/general (wave 1)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-01T21:36:20Z",
-  "updated": "2026-12-01T21:54:32Z",
+  "updated": "2026-12-03T15:32:13Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "7e3aa0bc"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -21,11 +23,18 @@
     ]
   },
   "body": "First wave of the conversion to `staged/client/data/` (user, 2026-12-01: \"Then start the conversion so we are using the data folder and getting rid of the old layout\"). Fonts, music and animations.json go to `data/general/`, the client reads them there, the old folders go. Unused fonts and carols leave the tree (they are in working/archive/data_trial). Path change only; sounds (numbers to names) are the next ticket.\n\n**Done when:** `fonts/`, `music/` and `contents/animations.json` are gone from staged, the client is built on both platforms and reviewed, and looked at live after the next deploy.\n\nSource: user, 2026-12-01.\n\n**2026-12-01:** Windows `-Target Game` Debug exit 0 (build/logs/hh0615_win.log), Linux client exit 0, 0 warnings (build/logs/hh0615_linux.log), both on the final text. Review: CHANGES NEEDED (stale paths), then PASS. S4 waits for the next deploy.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T15:32:13Z",
+      "body": "Deployment evidence verified on 2026-12-03. Archive verification matched 325 deployed general.hba entries against staged files with zero problems; all eight music WAV entries and animation config are present. Running client log lines 5127-5147 record 1320 animation table cells/events, loading fonts from general/fonts, completed loading and main menu. Music playback was not separately sampled."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Files moved and client cut over",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -51,9 +60,9 @@
         {
           "id": "S4",
           "title": "Live check after deploy",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T15:32:13Z",
+          "done": "2026-12-03T15:32:13Z"
         }
       ]
     }

@@ -870,3 +870,4 @@ Localized the remaining tooltips, Heldenian HUD, stat and war notices, and resto
 Closed HH-0601 after completing the conversion review and verifying the final developer deployment.
 Closed the final localization audit gaps in combat, Crusade reports, menus, UI art and startup errors, and fixed UTF-8 handling for player text. Added English language selection and protocol 19 negotiation for the server localization cache, with live checks for cache recovery and replay.
 Closed the reopened localization ticket after the protocol 19 developer deployment passed world entry and the revised localization paths passed live checks.
+Closed eight verified tickets after checking deployed data, gameplay captures, and committed audit deliverables.

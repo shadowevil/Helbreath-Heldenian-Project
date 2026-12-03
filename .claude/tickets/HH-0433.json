@@ -1,7 +1,7 @@
 {
   "id": "HH-0433",
   "summary": "Authority audit: every gameplay decision the client makes or the server trusts",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -12,9 +12,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:05:18Z",
-  "updated": "2026-11-30T13:28:03Z",
+  "updated": "2026-12-03T15:34:03Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "77bbc812"
+    ],
     "files": [
       ".claude/design/plans/hh-0432-authority.md"
     ],
@@ -23,5 +25,28 @@
       "HH-0432"
     ]
   },
-  "body": "Part of HH-0432. Every rule, check, timer, position, cost and permission, by subsystem: who decides it today, who should, and what a modified client gains. Includes what should stay client (look, input, prediction, UI state).\n\n**Done when:** the inventory and its ranked findings are in .claude/design/plans/hh-0432-authority.md.\n\n**Delivered, 2026-11-30 (pm):** hh-0432-authority.md and its folder. All by reading; nothing was run.\n"
+  "body": "Part of HH-0432. Every rule, check, timer, position, cost and permission, by subsystem: who decides it today, who should, and what a modified client gains. Includes what should stay client (look, input, prediction, UI state).\n\n**Done when:** the inventory and its ranked findings are in .claude/design/plans/hh-0432-authority.md.\n\n**Delivered, 2026-11-30 (pm):** hh-0432-authority.md and its folder. All by reading; nothing was run.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T15:34:03Z",
+      "body": "Artifact validation on 2026-12-03. Inspected the requested committed report and verified its full index resolves to the accompanying deliverables: Authority inventory and ranked findings with six linked sidecars. The acceptance criterion is the audit deliverable; this does not validate the gameplay findings live."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Validate the committed audit deliverables",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Inspect report and linked evidence artifacts",
+          "status": "done",
+          "started": "2026-12-03T15:34:03Z",
+          "done": "2026-12-03T15:34:03Z"
+        }
+      ]
+    }
+  ]
 }

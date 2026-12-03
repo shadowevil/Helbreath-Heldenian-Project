@@ -1,7 +1,7 @@
 {
   "id": "HH-0492",
   "summary": "Teleport map lookup compares 10 bytes of a shorter name",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:58:54Z",
-  "updated": "2026-12-01T02:43:26Z",
+  "updated": "2026-12-03T15:40:46Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -34,13 +34,18 @@
       "author": "server",
       "at": "2026-12-01T00:06:28Z",
       "body": "Fix round for the review (guards 3ba4327e, 6d7a90a9, 38f33d16). Windows Debug server snapshot (HEAD + my files + a27b's war_manager.cpp/.h, init_data.cpp) built: 0 errors (verified).\n- F1: one approval owes one answer. take_teleport_approval returns approved/stale/none; a stale one (late, or the player moved since) is answered by teleport_handler::decline_teleport_request with the map the player stands on (origin declined, always the stay flow); none stays dropped and logged. Client half: teleport_manager::on_map_loaded now ends a teleport in fading_out; the one-line caller change in network_messages_map.cpp is staged (file under guard 6901c50a): .claude/scratch/editor/hh0403/staged/network_messages_map.patch.txt.\n- S1/S2: teleport_handler::can_teleport_to (death, waiting process, apocalypse recall ban, map not loaded) is asked before the quest is cleared (case 10) and before the bisle / fightzone ticket is spent.\n- L2: the war-location / force-recall / own-town timers restart only when the player moved (start_location_timers).\n- F2: entity_manager create_entity uses the whole-name map::get_map_index (no strcpy, no 10-byte compare). server_command.cpp find_destination_map staged for after layer A: .claude/scratch/editor/hh0403/staged/server_command.patch.txt. Not touched: player_persistence.cpp:128 (another session's uncommitted work); the rest of the name memcmps are prefix classifiers of map families (cityhall, bisle, wrhus, icebound...), left on purpose.\n- HH-0490 line: summon_points = hb::server::war::heldenian_start_points(...)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T15:40:46Z",
+      "body": "Live on 2026-12-03. Used the defined Tester teleport in a muted client against the running developer server. Observed server map transitions Elvine to Aresden (140,49) and back to Elvine using short IDs aresden and elvine. The first visit exposed the Elvine test character to city guards; it was restarted and returned alive. Actual client state is saved in the verified sweep scratch evidence."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -66,9 +71,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T15:40:46Z",
+          "done": "2026-12-03T15:40:46Z"
         }
       ]
     }

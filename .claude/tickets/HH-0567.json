@@ -1,7 +1,7 @@
 {
   "id": "HH-0567",
   "summary": "Crafting recipes 22-25 name four items the game does not have",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T03:31:23Z",
-  "updated": "2026-12-01T07:07:26Z",
+  "updated": "2026-12-03T15:31:50Z",
   "links": {
     "commits": [
       "ad68f4ea"
@@ -25,13 +25,18 @@
       "author": "pm",
       "at": "2026-12-01T04:19:46Z",
       "body": "Queued: the item agent starts it after HH-0564 and HH-0568."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T15:31:50Z",
+      "body": "Runtime data verified on 2026-12-03. Queried deployed world.db read-only and joined crafting recipes 22-25 to present gem items 1081-1084. The deployed startup applied the migration and activated without the missing crafting result warning (server.log lines 16540-16589)."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Add the four gems",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -57,9 +62,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T07:07:26Z",
-          "done": null
+          "done": "2026-12-03T15:31:50Z"
         },
         {
           "id": "S5",
