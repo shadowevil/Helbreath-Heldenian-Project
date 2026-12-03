@@ -1067,3 +1067,5 @@ Recorded native refusal dialogs for normal character deletion and world entry af
 Verified distinct native Dagger, Storm Bringer and bow reach boundaries against the same stationary target.
 
 Recorded live bow affix and ammunition controls. Each allowed landed combination applied an effect once and persisted the expected arrow counts.
+
+Verified matching native text throughout exact historical before and after clients at standard and fractional scales.
