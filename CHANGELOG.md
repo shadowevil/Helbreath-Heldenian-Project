@@ -929,3 +929,5 @@ Recorded live NPC arrow captures and reopened the long item text ticket after Re
 Verified the Dark Elf and Crossbow Guard Tower arrow heights against real attacks and captured projectile frames.
 
 Verified both Heldenian start and end modes, the active-war refusal, and the saved winner.
+
+Verified that the Heldenian reward is paid once after the war and recorded a live Battle Field flag cleanup check.
