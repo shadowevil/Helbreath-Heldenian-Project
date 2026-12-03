@@ -1055,3 +1055,5 @@ Recorded the live bowl waiting layouts, chat scrolling, historical Audio label c
 Verified that Heldenian start removes an existing battlefield NPC, creates the expected event tower, and leaves the warehouse keeper in place.
 
 Verified that a Type 1 Heldenian end removes a battlefield turret when the map is vacant and leaves an off-map keeper present.
+
+Verified native character creation, appearance persistence through world entry, and cleanup of the disposable character.
