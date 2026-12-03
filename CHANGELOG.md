@@ -953,3 +953,5 @@ Verified live client dialog opening, file paths and name tables across login, sh
 Verified a bow shot and persisted arrow use at 12 columns, live config reload, City Hall and quest flows, and Guide Map clipping.
 
 Verified unknown item fallback labels and artwork after a live config reload. Overloaded sales obeyed weight limits, but a valid one-way exchange did not open confirmation.
+
+Verified moved server systems through real travel, config reload, Angel purchase, and equipped special ability activation.

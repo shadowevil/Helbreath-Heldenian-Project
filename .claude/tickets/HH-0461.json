@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:51Z",
-  "updated": "2026-12-03T18:16:30Z",
+  "updated": "2026-12-03T18:17:16Z",
   "links": {
     "commits": [
       "3e60b10f"
@@ -38,6 +38,11 @@
       "author": "pm",
       "at": "2026-12-03T18:16:30Z",
       "body": "Verified live with two normal item instances loaded before a private server catalog reload withdrew their definitions. The bag showed Item 1500 with no substitute artwork, moving the stack worked, the ground drop permitted all 12 and a one-unit drop changed the real count with no substitute ground sprite. Sell List and NPC quote showed the fallback name and blank art, while the known Dagger retained correct artwork. The missing equipped layer disappeared. HH-0518 separately tracks the remaining unknown-item action paths. Evidence in tester/live-client and the private item_edge_cases world reload log."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:17:16Z",
+      "body": "Correction to the live note: the ground action opened the full quantity prompt and sent the native drop request, but the later real exchange still showed eight units, the post-sale count. A successful unknown-item ground drop and its ground rendering were not proven. The in-bag and sell-list artwork, fallback name, and hidden worn layer were observed directly."
     }
   ],
   "goals": [
