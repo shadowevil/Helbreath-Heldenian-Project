@@ -1,7 +1,7 @@
 {
   "id": "HH-0424",
   "summary": "d-091 server wave W7: long functions and switches in game.cpp, boot, console, admin commands",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:38:07Z",
-  "updated": "2026-12-03T19:35:40Z",
+  "updated": "2026-12-03T20:01:23Z",
   "links": {
     "commits": [
       "68f0c530",
@@ -40,13 +40,18 @@
       "author": "pm",
       "at": "2026-12-03T19:35:40Z",
       "body": "Live Windows console test entered an edited help command using insertion, cursor movement, Delete, Backspace and Enter. The running server printed the real command help. Independent prior live evidence covers Windows/Linux startup, periodic notices, character lifecycle, normal GM teleports, item creation and shutdown. POSIX interactive editing and remaining admin subcommands stay pending. Evidence pm/verified_live_batch/HH-0424-windows-console.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:01:23Z",
+      "body": "P20 Linux live terminal parsed a corrected help command after Left, Delete, Right, insertion and Backspace, printed its real list, then answered help saveall with exact usage. Entering shutdown initiated graceful shutdown and disconnected all players. The 25-second wrapper ended during the final countdown, so this run did not measure normal process exit. Prior HH-0443 records normal Windows and Linux signal exits. Together with actual boot, lifecycle, Windows input and GM/item paths this passes the wave smoke. Evidence pm/verified_live_batch/hh0443-linux-runtime/hh0424-console.typescript."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -72,9 +77,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T20:01:23Z",
+          "done": "2026-12-03T20:01:23Z"
         }
       ]
     }

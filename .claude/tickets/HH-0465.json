@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:53Z",
-  "updated": "2026-12-03T19:28:18Z",
+  "updated": "2026-12-03T20:01:24Z",
   "links": {
     "commits": [
       "f2455d27",
@@ -29,6 +29,16 @@
       "author": "pm",
       "at": "2026-12-03T19:28:18Z",
       "body": "Native P20 Arena 1 quiet logout reached Main Menu after 12.01 s. Actual damage 620 to 615 canceled the countdown and the observer still saw the player 13.81 s from original click. A separate real hit followed by native Alt+F4 left a stationary, attackable body; the server held it for a reported 8321 ms after disconnect and removed it near 10 s from the hit. Non-self-ended immunity and status hold relog were not verified in this session. Evidence tester/live-client/hh0465-p20-*.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:56:38Z",
+      "body": "Separate protocol 20 native Arena 1 checks applied actual Hold Person, Paralyze and Poison from a trained Elvine test caster. The normal logout command was refused for all three active effects. Native window close followed by same-character entry was refused with server-recorded remaining locks of 17 s, 37 s and 53 s respectively. Hold and paralysis then allowed ordinary re-entry after expiry. Silent-line immunity remains unverified. Evidence tester/live-client/hh0465-status-*.json and screenshots."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:01:24Z",
+      "body": "Poison recovery also passed: after the indicated lock expired, native entry succeeded and the character could complete normal logout. Both scratch clients then quit normally. All three status recovery cases are now verified."
     }
   ],
   "goals": [
