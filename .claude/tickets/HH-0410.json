@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:45:23Z",
-  "updated": "2026-12-03T18:09:53Z",
+  "updated": "2026-12-03T18:28:52Z",
   "links": {
     "commits": [
       "954d89bf",
@@ -52,6 +52,11 @@
       "author": "pm",
       "at": "2026-12-03T18:09:53Z",
       "body": "Live Cityhall Officer Offer/Talk, incoming teleport list and Dungeon L2 fee, quest acceptance and cancellation, and Gail Command Hall soldier names and costs passed. Existing party runtime evidence covers its normal path. Active-war Commander, Constructor, Soldier and role selection remain open. Production captures hh0410-*.png and JSON in tester/live-client."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:28:52Z",
+      "body": "Real active Crusade Soldier assignment was selectable and confirmed; HUD opened the native role screen, Help opened its Text window, and opening via HUD stopped after war end. The actual client also rendered native Commander and Constructor via gated visual fixtures. Normal role selection exposes only Soldier, and the separately invoked fixture roles did not accept map or Help clicks outside active war. Commander and Constructor active interaction remains unverified. Evidence tester/hh0356/hh0410-soldier.json and tester/hh0410-roles/role-journal.json."
     }
   ],
   "goals": [

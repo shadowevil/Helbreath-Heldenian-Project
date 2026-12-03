@@ -963,3 +963,5 @@ Verified unknown item sales and exchange quantity selection, including a truthfu
 Verified the moved client and server entry points with persisted display settings, cold content sync, map transitions, notices, and live config reload.
 
 Verified live server subsystem paths, including a City Hall play-mode round trip and real day/night updates. Recorded the Type 1 tower observations.
+
+Reconciled four ticket checklists with their existing Windows and Linux build records and linked implementation commits.

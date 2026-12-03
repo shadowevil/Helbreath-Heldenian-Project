@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T06:18:28Z",
-  "updated": "2026-12-03T18:06:42Z",
+  "updated": "2026-12-03T18:28:53Z",
   "links": {
     "commits": [
       "93592914"
@@ -33,6 +33,11 @@
       "author": "pm",
       "at": "2026-12-03T18:06:42Z",
       "body": "Live normal Gail Command Hall Trade/Hire reproduced the original line on the deployed client. At 1.333x and 1.5x it abbreviated inside the inset; hover showed the whole line. Captured at 1x and 1.8x as well, with no warning in the live log. Together with the earlier dropdown and Magic Shop checks, this leaves learned spell list, large right-edge stack count, and repeated/blank hint lines. Evidence tester/hh0328/command-hall-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:28:53Z",
+      "body": "Live learned Magic List at scaled UI showed complete Protection From Arrow and mana cost 17, and complete Mass Magic Missile and cost 128 with the equipped staff modifier. Screenshot pairs hh0542-hh0384-learned-magic-circle-{3,9}.png. Previously recorded dropdown, Magic Shop and Gail checks remain valid. Large count and repeated/blank notice checks are pending."
     }
   ],
   "goals": [
