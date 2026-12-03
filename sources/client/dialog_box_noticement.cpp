@@ -2,9 +2,11 @@
 #include "game.h"
 #include "game_fonts.h"
 #include "localization.h"
+#include "server_text.h"
 #include "text_lib.h"
 #include <algorithm>
-#include <format>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,9 +19,14 @@ DialogBox_Noticement::DialogBox_Noticement(CGame* game)
 	set_default_rect(0, 0, 315, 171);
 }
 
-void DialogBox_Noticement::set_shutdown_info(uint16_t seconds, std::string_view message)
+void DialogBox_Noticement::set_shutdown_info(std::uint8_t mode, std::uint16_t seconds, std::string_view title_key,
+	std::optional<std::int64_t> count, std::string_view default_body_key, std::string_view message)
 {
-	m_seconds_remaining = seconds;
+	m_mode = mode;
+	m_countdown_seconds = seconds;
+	m_title_key = title_key;
+	m_title_count = count;
+	m_default_body_key = default_body_key;
 	if (!message.empty())
 		m_custom_message = message;
 }
@@ -40,21 +47,8 @@ void DialogBox_Noticement::on_draw()
 	constexpr int pad_left = 18;
 	constexpr int pad_right = 18;
 
-	// Title line: countdown text (same font/color as Connecting overlay)
-	std::string title;
-	if (m_seconds_remaining == 0)
-	{
-		title = "Server shutting down now!";
-	}
-	else if (m_seconds_remaining >= 120)
-	{
-		int minutes = m_seconds_remaining / 60;
-		title = std::format("Server shutting down in {} minute{}!", minutes, minutes != 1 ? "s" : "");
-	}
-	else
-	{
-		title = std::format("Server shutting down in {} second{}!", m_seconds_remaining, m_seconds_remaining != 1 ? "s" : "");
-	}
+	namespace text = hb::client::server_text;
+	const std::string title = m_title_count ? text::format_count(m_title_key, *m_title_count) : text::text(m_title_key);
 
 	draw_notice_frame(sX, sY, title, 38);
 
@@ -72,7 +66,9 @@ void DialogBox_Noticement::on_draw()
 void DialogBox_Noticement::draw_message(int x1, int x2, int y, int height)
 {
 	std::vector<std::string> lines;
-	std::string_view rest = m_custom_message.empty() ? std::string_view(hb::client::tr("ui.noticement.safe_logout_default")) : std::string_view(m_custom_message);
+	const std::string default_message = m_custom_message.empty()
+		? hb::client::server_text::text(m_default_body_key) : std::string{};
+	std::string_view rest = m_custom_message.empty() ? default_message : m_custom_message;
 	while (!rest.empty())
 	{
 		const std::size_t end = (std::min)(rest.find('\n'), rest.size());
@@ -92,7 +88,7 @@ void DialogBox_Noticement::draw_message(int x1, int x2, int y, int height)
 	if (whole)
 		return;
 	// Too long for the rows above the button: a marked end, and the whole message beside the mouse
-	put_aligned_string(x1, x2, y + shown * line_h, "...", hb::client::dialog_text::role::value);
+	put_aligned_string(x1, x2, y + shown * line_h, hb::client::tr("ui.noticement.overflow"), hb::client::dialog_text::role::value);
 	if (mouse_in({x1 - m_x, y - m_y, x2 - x1, height}))
 	{
 		for (const std::string& line : lines)
@@ -115,8 +111,8 @@ bool DialogBox_Noticement::on_click()
 bool DialogBox_Noticement::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
-	m_mode = type;
-	m_countdown_seconds = static_cast<int>(v1);
+	m_mode = static_cast<std::uint8_t>(type);
+	m_countdown_seconds = static_cast<std::uint16_t>(v1);
 	m_param = v2;
 	return true;
 }

@@ -125,7 +125,6 @@ namespace NetworkMessageHandlers {
 
 
 	void HandleRewardGold(CGame* game, char* data, uint32_t msg_size);
-	void HandleServerShutdown(CGame* game, char* data, uint32_t msg_size);
 	// Crafting
 	void handle_crafting_success(CGame* game, char* data, uint32_t msg_size);
 	void handle_crafting_fail(CGame* game, char* data, uint32_t msg_size);
@@ -165,7 +164,6 @@ namespace NetworkMessageHandlers {
 	void HandleForceMasteryRefresh(CGame* game, char* data, uint32_t msg_size);
 	void HandleSettingFailed(CGame* game, char* data, uint32_t msg_size);
 	void HandleSpecialAbilityStatus(CGame* game, char* data, uint32_t msg_size);
-	void HandleSpecialAbilityEnabled(CGame* game, char* data, uint32_t msg_size);
 
 	// Player
 	void HandleHunger(CGame* game, char* data, uint32_t msg_size);
@@ -299,7 +297,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::StateChangeFailed: NetworkMessageHandlers::HandleStateChangeFailed(m_game, data, msg_size); return true;
 		case Notify::SettingFailed: NetworkMessageHandlers::HandleSettingFailed(m_game, data, msg_size); return true;
 		case Notify::SpecialAbilityStatus: NetworkMessageHandlers::HandleSpecialAbilityStatus(m_game, data, msg_size); return true;
-		case Notify::SpecialAbilityEnabled: NetworkMessageHandlers::HandleSpecialAbilityEnabled(m_game, data, msg_size); return true;
 
 		// Player
 		case Notify::Hunger: NetworkMessageHandlers::HandleHunger(m_game, data, msg_size); return true;
@@ -388,7 +385,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::AngelFailed: NetworkMessageHandlers::HandleAngelFailed(m_game, data, msg_size); return true;
 
 		case Notify::RewardGold: NetworkMessageHandlers::HandleRewardGold(m_game, data, msg_size); return true;
-		case Notify::ServerShutdown: NetworkMessageHandlers::HandleServerShutdown(m_game, data, msg_size); return true;
 
 		// System (Generic)
 		case Notify::WhetherChange: NetworkMessageHandlers::HandleWeatherChange(m_game, data, msg_size); return true;

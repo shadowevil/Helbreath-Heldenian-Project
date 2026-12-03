@@ -857,3 +857,5 @@ Localized locked-map warnings and operator broadcast chat using the server catal
 Localized special ability activation and expiry notices, slate item feedback, the login News shortcut, and both developer test screens.
 
 Localized Party invitations, configuration update banners, and the Commander cavalry tooltip. Refreshed Animation inspector names after catalog updates.
+
+Moved ability equip and readiness messages and shutdown countdowns to the server localization catalog. Preserved ability state, timed milestones, and operator-authored shutdown text.

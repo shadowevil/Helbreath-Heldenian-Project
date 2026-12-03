@@ -276,30 +276,10 @@
 
 #define	NOTIFY_MSG_HANDLER1	"{} joined the party."
 #define	NOTIFY_MSG_HANDLER2	"{} withdrew from the party."
-#define	NOTIFY_MSG_HANDLER4	"Use special ability!"
 
 
-#define	NOTIFY_MSG_HANDLER13	"Special ability has been set!"
-#define	NOTIFY_MSG_HANDLER14	"Ability that decreases enemy's HP by 50%: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER15	"Ability that freezes enemy: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER16	"Ability that paralyzes enemy: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER17	"Ability that kills enemy at one time: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER18	"Ability that earns same HP as you decrease enemy's HP: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER19	"Ability that exhausts enemy's weapon: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER20	"Ability that protects from physical attack: Can use after {}Min"
-#define	NOTIFY_MSG_HANDLER21	"Ability that makes character untouchable: Can use after {}Min"
 
-#define	NOTIFY_MSG_HANDLER22	"Ability that decreases enemy's HP by 50%: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER23	"Ability that freezes enemy: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER24	"Ability that paralyzes enemy: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER25	"Ability that kills enemy at one time: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER26	"Ability that earns same HP as you decrease enemy's HP: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER27	"Ability that exhausts enemy's weapon: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER28	"Ability that protects from physical attack: Can use after {}Sec"
-#define	NOTIFY_MSG_HANDLER29	"Ability that makes character untouchable: Can use after {}Sec"
 
-#define	NOTIFY_MSG_HANDLER31	"Special ability has been released."
-#define	NOTIFY_MSG_HANDLER32	"You can now use a special ability!"
 
 #define	NOTIFY_MSG_HANDLER33	"You pushed energy sphere to enemy's portal! Contribution decreased by 10 points."
 #define	NOTIFY_MSG_HANDLER34	"{}(Aresden) pushed energy sphere to enemy's portal!!..."

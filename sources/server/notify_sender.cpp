@@ -171,6 +171,33 @@ void send_server_broadcast(CGame& game, int client_h, std::string_view body)
 	send_notice_packet(game, client_h, "notice.server.broadcast", {{"text", body}}, std::nullopt, requires_init_data_sent);
 }
 
+void send_shutdown_notice(CGame& game, int client_h, std::uint16_t seconds, std::string_view body)
+{
+	if (bound_notice_client(game, client_h) == nullptr) return;
+
+	constexpr std::uint64_t shutdown_mode = 1;
+	constexpr std::string_view default_body_key = "notice.server.shutdown.default_body";
+	const std::initializer_list<notice_value> values{
+		{"mode", shutdown_mode}, {"seconds", static_cast<std::uint64_t>(seconds)},
+		{"default_body_key", default_body_key}, {"body", body}
+	};
+	constexpr bool requires_init_data_sent = false;
+	if (seconds == 0)
+	{
+		send_notice_packet(game, client_h, "notice.server.shutdown.now", values, std::nullopt, requires_init_data_sent);
+	}
+	else if (seconds >= 120)
+	{
+		send_notice_packet(game, client_h, "notice.server.shutdown.minutes", values,
+			notice_value{notice_wire::count_name, static_cast<std::uint64_t>(seconds / 60)}, requires_init_data_sent);
+	}
+	else
+	{
+		send_notice_packet(game, client_h, "notice.server.shutdown.seconds", values,
+			notice_value{notice_wire::count_name, static_cast<std::uint64_t>(seconds)}, requires_init_data_sent);
+	}
+}
+
 void send_map_locked(CGame& game, int client_h)
 {
 	const CClient* client = bound_notice_client(game, client_h);
@@ -197,62 +224,129 @@ void send_map_locked(CGame& game, int client_h)
 		std::nullopt, requires_init_data_sent);
 }
 
-/// <summary>Sends the effect and duration selected by an ability activation.</summary>
-static void send_ability_activation_notice(CGame& game, int client_h, std::int16_t ability, std::int16_t seconds)
+struct ability_caption_keys
 {
-	const std::initializer_list<notice_value> duration{{"seconds", seconds}};
-	switch (ability)
+	std::string_view primary;
+	std::string_view detail;
+	std::int16_t display_amount = 0;
+};
+
+struct ability_status_caption_keys
+{
+	std::string_view use;
+	std::string_view equipped;
+	std::string_view expired_minutes;
+	std::string_view released;
+	std::string_view ready;
+	std::string_view expired_seconds;
+	std::string_view incantation_minutes;
+	std::string_view incantation_seconds;
+	std::string_view no_details;
+};
+
+constexpr ability_status_caption_keys ability_status_keys
+{
+	"notice.ability.use",
+	"notice.ability.ready",
+	"notice.ability.expired_minutes",
+	"notice.ability.released",
+	"notice.ability.cooldown_finished",
+	"notice.ability.expired_seconds",
+	"notice.ability.activation.incantation_minutes",
+	"notice.ability.activation.incantation_seconds",
+	"notice.ability.activation.no_details"
+};
+
+struct ability_detail_keys
+{
+	std::int16_t ability;
+	std::string_view activation;
+	std::string_view equip_minutes;
+	std::string_view equip_seconds;
+};
+
+constexpr std::array<ability_detail_keys, 8> ability_type_keys = {{
+	{1, "notice.ability.activation.halve_enemy_hp", "notice.ability.equip.halve_enemy_hp.cooldown_minutes", "notice.ability.equip.halve_enemy_hp.cooldown_seconds"},
+	{2, "notice.ability.activation.freeze_enemy", "notice.ability.equip.freeze_enemy.cooldown_minutes", "notice.ability.equip.freeze_enemy.cooldown_seconds"},
+	{3, "notice.ability.activation.paralyze_enemy", "notice.ability.equip.paralyze_enemy.cooldown_minutes", "notice.ability.equip.paralyze_enemy.cooldown_seconds"},
+	{4, "notice.ability.activation.instant_kill", "notice.ability.equip.instant_kill.cooldown_minutes", "notice.ability.equip.instant_kill.cooldown_seconds"},
+	{5, "notice.ability.activation.steal_enemy_hp", "notice.ability.equip.steal_enemy_hp.cooldown_minutes", "notice.ability.equip.steal_enemy_hp.cooldown_seconds"},
+	{50, "notice.ability.activation.exhaust_enemy_weapon", "notice.ability.equip.exhaust_enemy_weapon.cooldown_minutes", "notice.ability.equip.exhaust_enemy_weapon.cooldown_seconds"},
+	{51, "notice.ability.activation.block_physical_attacks", "notice.ability.equip.block_physical_attacks.cooldown_minutes", "notice.ability.equip.block_physical_attacks.cooldown_seconds"},
+	{52, "notice.ability.activation.untouchable", "notice.ability.equip.untouchable.cooldown_minutes", "notice.ability.equip.untouchable.cooldown_seconds"}
+}};
+
+/// <summary>Selects the exact server captions and duration for an ability update.</summary>
+static ability_caption_keys select_ability_captions(hb::net::special_ability_status::type status,
+	std::int16_t ability, std::int16_t seconds)
+{
+	namespace ability_status = hb::net::special_ability_status;
+	const auto entry = std::ranges::find(ability_type_keys, ability, &ability_detail_keys::ability);
+	const bool known_ability = entry != std::ranges::end(ability_type_keys);
+	const auto minutes = static_cast<std::int16_t>(seconds / 60);
+	switch (status)
 	{
-	case 1:
-		send_notice_packet(game, client_h, "notice.ability.activation.halve_enemy_hp", duration, std::nullopt, false);
-		break;
-	case 2:
-		send_notice_packet(game, client_h, "notice.ability.activation.freeze_enemy", duration, std::nullopt, false);
-		break;
-	case 3:
-		send_notice_packet(game, client_h, "notice.ability.activation.paralyze_enemy", duration, std::nullopt, false);
-		break;
-	case 4:
-		send_notice_packet(game, client_h, "notice.ability.activation.instant_kill", duration, std::nullopt, false);
-		break;
-	case 5:
-		send_notice_packet(game, client_h, "notice.ability.activation.steal_enemy_hp", duration, std::nullopt, false);
-		break;
-	case 50:
-		send_notice_packet(game, client_h, "notice.ability.activation.exhaust_enemy_weapon", duration, std::nullopt, false);
-		break;
-	case 51:
-		send_notice_packet(game, client_h, "notice.ability.activation.block_physical_attacks", duration, std::nullopt, false);
-		break;
-	case 52:
-		send_notice_packet(game, client_h, "notice.ability.activation.untouchable", duration, std::nullopt, false);
-		break;
-	case 55:
-		if (seconds > 90)
-			send_notice_packet(game, client_h, "notice.ability.activation.incantation_minutes",
-				{{"minutes", seconds / 60}}, std::nullopt, false);
-		else
-			send_notice_packet(game, client_h, "notice.ability.activation.incantation_seconds", duration, std::nullopt, false);
-		break;
-	default:
-		// Unknown abilities previously added a blank line after the activation cue.
-		send_notice_packet(game, client_h, "notice.ability.activation.no_details",
-			{{"text", std::string_view{}}}, std::nullopt, false);
-		break;
+	case ability_status::activated:
+		if (known_ability)
+			return {ability_status_keys.use, entry->activation, seconds};
+		if (ability == 55)
+			return seconds > 90 ? ability_caption_keys{ability_status_keys.use, ability_status_keys.incantation_minutes, minutes}
+				: ability_caption_keys{ability_status_keys.use, ability_status_keys.incantation_seconds, seconds};
+		return {ability_status_keys.use, ability_status_keys.no_details};
+	case ability_status::equipped:
+		if (!known_ability) return {ability_status_keys.equipped, {}};
+		return seconds >= 60 ? ability_caption_keys{ability_status_keys.equipped, entry->equip_minutes, minutes}
+			: ability_caption_keys{ability_status_keys.equipped, entry->equip_seconds, seconds};
+	case ability_status::expired:
+		return seconds > 90 ? ability_caption_keys{ability_status_keys.expired_minutes, {}, minutes}
+			: ability_caption_keys{ability_status_keys.expired_seconds, {}, seconds};
+	case ability_status::released:
+		return {ability_status_keys.released, {}};
+	case ability_status::angel:
+		return {};
+	case ability_status::ready:
+		return {ability_status_keys.ready, {}};
 	}
+	return {};
 }
 
-/// <summary>Sends the cooldown that follows an expired ability.</summary>
-static void send_ability_expired_notice(CGame& game, int client_h, std::int16_t remaining)
+/// <summary>Sends ability state and cached caption identities to a bound character in one packet.</summary>
+static int send_ability_status(CGame& game, int client_h, hb::net::special_ability_status::type status,
+	std::int16_t ability, std::int16_t seconds)
 {
-	const int seconds = remaining == 0 ? SpecialAbilityTimeSec : remaining;
-	if (seconds > 90)
-		send_notice_packet(game, client_h, "notice.ability.expired_minutes",
-			{{"minutes", seconds / 60}}, std::nullopt, false);
-	else
-		send_notice_packet(game, client_h, "notice.ability.expired_seconds",
-			{{"seconds", seconds}}, std::nullopt, false);
+	namespace ability_status = hb::net::special_ability_status;
+	const CClient* client = bound_notice_client(game, client_h);
+	if (client == nullptr || client->m_socket == nullptr) return 0;
+	if (status < ability_status::activated || status > ability_status::ready) return 0;
+	if (status == ability_status::expired && seconds == 0)
+		seconds = SpecialAbilityTimeSec;
+
+	const auto captions = select_ability_captions(status, ability, seconds);
+	if ((!captions.primary.empty() && !notice_wire::valid_key(captions.primary))
+		|| (!captions.detail.empty() && !notice_wire::valid_key(captions.detail))) return 0;
+
+	hb::net::PacketNotifySpecialAbilityStatus packet{};
+	packet.header.msg_id = MsgId::Notify;
+	packet.header.msg_type = Notify::SpecialAbilityStatus;
+	packet.status_type = status;
+	packet.ability_type = ability;
+	packet.seconds_left = seconds;
+	packet.display_amount = captions.display_amount;
+	packet.primary_key_size = static_cast<std::uint8_t>(captions.primary.size());
+	packet.detail_key_size = static_cast<std::uint8_t>(captions.detail.size());
+
+	hb::net::PacketWriter writer;
+	writer.AppendBytes(&packet, sizeof(packet));
+	writer.AppendBytes(captions.primary.data(), captions.primary.size());
+	writer.AppendBytes(captions.detail.data(), captions.detail.size());
+	return client->m_socket->send_msg(writer.Data(), writer.size());
 }
+
+void send_special_ability_ready(CGame& game, int client_h)
+{
+	send_ability_status(game, client_h, hb::net::special_ability_status::ready, 0, 0);
+}
+
 
 void send_initial_force_recall(CGame& game, int client_h, int ticks_left)
 {
@@ -480,23 +574,9 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 	break;
 
 	case Notify::SpecialAbilityStatus:
-	{
-		hb::net::PacketNotifySpecialAbilityStatus pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.status_type = static_cast<int16_t>(v1);
-		pkt.ability_type = static_cast<int16_t>(v2);
-		pkt.seconds_left = static_cast<int16_t>(v3);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		if (ret >= 0 && bound_notice_client(game, to_h) != nullptr)
-		{
-			if (pkt.status_type == 1)
-				send_ability_activation_notice(game, to_h, pkt.ability_type, pkt.seconds_left);
-			else if (pkt.status_type == 3)
-				send_ability_expired_notice(game, to_h, pkt.seconds_left);
-		}
-	}
-	break;
+		ret = send_ability_status(game, to_h, static_cast<hb::net::special_ability_status::type>(v1),
+			static_cast<std::int16_t>(v2), static_cast<std::int16_t>(v3));
+		break;
 
 	case Notify::DamageMove:
 	{
@@ -1273,7 +1353,6 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		break;
 	}
 	case Notify::MeteorStrikeHit:
-	case Notify::SpecialAbilityEnabled:
 	case Notify::ForceDisconn:
 	case Notify::QuestCompleted:
 	case Notify::QuestAborted:
@@ -1332,18 +1411,6 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
-
-	case Notify::ServerShutdown:
-	{
-		hb::net::PacketNotifyServerShutdown pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.mode = static_cast<uint8_t>(v1);
-		pkt.seconds = static_cast<uint16_t>(v2);
-		write_notify_text(pkt.message, string);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
 
 	case Notify::WhetherChange:
 	{

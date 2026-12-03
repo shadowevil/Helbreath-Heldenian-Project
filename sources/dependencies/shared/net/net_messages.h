@@ -214,7 +214,7 @@ namespace Notify
 		FishFail                                = 0x0B4B,
 		FishCanceled                            = 0x0B4C,
 		WhetherChange                           = 0x0B4D,
-		ServerShutdown                          = 0x0B4E,
+		// 0x0B4E reserved (former shutdown dialog packet).
 		RewardGold                              = 0x0B4F,
 		SafeAttackMode                          = 0x0B51,
 		SuperAttackLeft                         = 0x0B52,
@@ -247,7 +247,6 @@ namespace Notify
 		QueryJoinParty                          = 0x0B81,
 		EnergySphereCreated                     = 0x0B90,
 		EnergySphereGoalIn                      = 0x0B91,
-		SpecialAbilityEnabled                   = 0x0B92,
 		SpecialAbilityStatus                    = 0x0B93,
 		Crusade                                 = 0x0B94,
 		CrusadeResult                           = 0x0B96, // PacketNotifyCrusadeResult

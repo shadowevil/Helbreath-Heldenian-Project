@@ -123,12 +123,31 @@ namespace net {
 		int16_t reason;
 	};
 
-	struct HB_PACKED PacketNotifySpecialAbilityStatus {
+	namespace special_ability_status
+	{
+		enum type : std::int16_t
+		{
+			activated = 1,
+			equipped = 2,
+			expired = 3,
+			released = 4,
+			angel = 5,
+			ready = 6
+		};
+	}
+
+	/// <summary>Ability state followed by the primary and detail localization keys.</summary>
+	struct HB_PACKED PacketNotifySpecialAbilityStatus
+	{
 		PacketHeader header;
-		int16_t status_type;
-		int16_t ability_type;
-		int16_t seconds_left;
+		std::int16_t status_type;
+		std::int16_t ability_type;
+		std::int16_t seconds_left;
+		std::int16_t display_amount;
+		std::uint8_t primary_key_size;
+		std::uint8_t detail_key_size;
 	};
+	static_assert(sizeof(PacketNotifySpecialAbilityStatus) == 16);
 
 	struct HB_PACKED PacketNotifyDamageMove {
 		PacketHeader header;
@@ -177,13 +196,6 @@ namespace net {
 	struct HB_PACKED PacketNotifyRewardGold {
 		PacketHeader header;
 		uint32_t gold;
-	};
-
-	struct HB_PACKED PacketNotifyServerShutdown {
-		PacketHeader header;
-		uint8_t mode;
-		uint16_t seconds;
-		char message[128];
 	};
 
 	struct HB_PACKED PacketNotifyFishCanceled {

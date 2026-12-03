@@ -79,6 +79,9 @@ void HandleTimeChange(CGame* game, char* data, uint32_t msg_size)
 
 namespace notice_wire = hb::net::notice_wire;
 
+void display_shutdown_notice(CGame* game, std::uint8_t mode, std::uint16_t seconds, std::string_view title_key,
+	std::optional<std::int64_t> count, std::string_view default_body_key, std::string_view body);
+
 struct map_lock_notice
 {
 	std::int64_t seconds = 0;
@@ -122,6 +125,7 @@ static void queue_notice(std::string_view packet)
 
 void clear_pending_notices()
 {
+	clear_pending_ability_captions();
 	auto& notices = pending_notices();
 	notices.packets.clear();
 	notices.broadcasts.clear();
@@ -391,6 +395,48 @@ static void receive_map_lock(CGame* game, std::span<const notice_argument> argum
 	audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 }
 
+/// <summary>Opens the shutdown dialog immediately, using cache keys and opaque operator text.</summary>
+static void receive_shutdown(CGame* game, std::string_view key, std::span<const notice_argument> arguments)
+{
+	const bool immediate = key == "notice.server.shutdown.now";
+	if (arguments.size() != (immediate ? 4u : 5u)) return;
+
+	const auto find = [arguments]<typename Value>(std::string_view name) -> const Value*
+	{
+		const auto arg = std::ranges::find(arguments, name, &notice_argument::name);
+		return arg != arguments.end() ? std::get_if<Value>(&arg->value) : nullptr;
+	};
+	const auto* mode = find.operator()<std::uint64_t>("mode");
+	const auto* seconds = find.operator()<std::uint64_t>("seconds");
+	const auto* default_body = find.operator()<std::string_view>("default_body_key");
+	const auto* body = find.operator()<std::string_view>("body");
+	if (mode == nullptr || *mode != 1 || seconds == nullptr || !std::in_range<std::uint16_t>(*seconds)
+		|| default_body == nullptr || *default_body != "notice.server.shutdown.default_body" || body == nullptr)
+	{
+		return;
+	}
+
+	std::optional<std::int64_t> count;
+	if (immediate)
+	{
+		if (*seconds != 0) return;
+	}
+	else
+	{
+		const auto* received_count = find.operator()<std::uint64_t>(notice_wire::count_name);
+		const bool minutes = key == "notice.server.shutdown.minutes";
+		if (received_count == nullptr || *seconds == 0 || minutes != (*seconds >= 120)
+			|| *received_count != (minutes ? *seconds / 60 : *seconds))
+		{
+			return;
+		}
+		count = static_cast<std::int64_t>(*received_count);
+	}
+
+	display_shutdown_notice(game, static_cast<std::uint8_t>(*mode), static_cast<std::uint16_t>(*seconds),
+		key, count, *default_body, *body);
+}
+
 /// <summary>Validates a notice and returns false if it must wait before display.</summary>
 static bool try_display_notice(CGame* game, std::string_view packet, bool is_next)
 {
@@ -421,6 +467,13 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 		return true;
 	}
 
+	if (key == "notice.server.shutdown.now" || key == "notice.server.shutdown.minutes"
+		|| key == "notice.server.shutdown.seconds")
+	{
+		receive_shutdown(game, key, std::span(arguments.entries).first(header->argument_count));
+		return true;
+	}
+
 	if (key == "notice.teleport.map_locked")
 	{
 		if (header->flags == 0)
@@ -428,14 +481,9 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 		return true;
 	}
 
-	// Ability captions follow their typed state cue and can use the published catalog during a reload.
-	const bool ability_notice = key.starts_with("notice.ability.activation.")
-		|| key == "notice.ability.expired_minutes" || key == "notice.ability.expired_seconds";
-	const bool show_ability_now = ability_notice && !arguments.requires_items
-		&& hb::client::server_text::has_published_catalog();
-	if (!show_ability_now && (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
+	if (!is_next || !game->m_config_progress.of(ConfigCacheType::Localization).complete
 		|| (arguments.requires_items && !game->m_config_progress.of(ConfigCacheType::Items).complete)
-		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete)))
+		|| (key == "notice.magic.scan.npc" && !game->m_config_progress.of(ConfigCacheType::Npcs).complete))
 	{
 		return false;
 	}
@@ -457,6 +505,7 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 
 void flush_pending_notices(CGame* game)
 {
+	flush_pending_ability_captions();
 	auto& notices = pending_notices();
 	if (hb::client::server_text::has_published_catalog())
 	{

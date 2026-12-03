@@ -256,10 +256,6 @@
 {"key": "chat.public.unavailable", "enUS": "Unable to chat in public."}
 {"key": "chat.refuse.name_too_long", "enUS": "The character's name you want to refuse is too long."}
 {"key": "chat.refuse.self_target", "enUS": "You can't refuse your own messages."}
-{"key": "notice.ability.cooldown_finished", "enUS": "You can now use a special ability!"}
-{"key": "notice.ability.ready", "enUS": "Special ability has been set!"}
-{"key": "notice.ability.released", "enUS": "Special ability has been released."}
-{"key": "notice.ability.use", "enUS": "Use special ability!"}
 {"key": "notice.action.canceled", "enUS": "Canceled"}
 {"key": "notice.combat.death.by_attacker", "enUS": "You were killed by {attacker}'s attack!"}
 {"key": "notice.combat.death.exit_instruction", "enUS": "to start again, or click the Log Out button to exit."}
@@ -1103,7 +1099,7 @@
 {"key": "ui.hud.tooltip.chat_log", "enUS": "Chat Log"}
 {"key": "ui.hud.tooltip.inventory", "enUS": "Inventory"}
 {"key": "ui.hud.tooltip.magics", "enUS": "Magics"}
-{"key": "ui.noticement.safe_logout_default", "enUS": "You should find a safe place to logout."}
+{"key": "ui.noticement.overflow", "enUS": "..."}
 {"key": "ui.button.exchange", "enUS": "Exchange"}
 {"key": "ui.button.next", "enUS": "Next"}
 {"key": "ui.character.equipment_heading", "enUS": "Equipment & Characteristics"}

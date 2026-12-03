@@ -9,6 +9,7 @@
 #include "war_manager.h"
 #include "dynamic_object_manager.h"
 #include "notice_manager.h"
+#include "notify_sender.h"
 #include "special_event.h"
 #include "entity_manager.h"
 #include "fishing_manager.h"
@@ -19,6 +20,7 @@
 #include "map.h"
 #include "log.h"
 #include "server_log_channels.h"
+#include <cstdint>
 #include <cstdlib>
 
 using namespace hb::shared::net;
@@ -157,8 +159,8 @@ void timer_scheduled_shutdown(CGame& game, uint32_t time)
 					for (int i = 1; i < MaxClients; i++)
 					{
 						if (game.m_client_list[i] != nullptr && game.m_client_list[i]->m_is_init_complete)
-							game.send_notify_msg(0, i, Notify::ServerShutdown, 1, milestone, 0,
-								game.m_shutdown_message[0] != '\0' ? game.m_shutdown_message : nullptr);
+							hb::server::notify_sender::send_shutdown_notice(game, i,
+								static_cast<std::uint16_t>(milestone), game.m_shutdown_message);
 					}
 					game.m_shutdown_next_milestone++;
 				}

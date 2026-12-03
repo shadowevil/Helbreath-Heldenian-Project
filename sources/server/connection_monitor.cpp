@@ -148,7 +148,7 @@ void check_client_response_time(CGame& game)
 				}
 
 				if (game.m_client_list[i]->m_special_ability_time == 3) {
-					game.send_notify_msg(0, i, Notify::SpecialAbilityEnabled, 0, 0, 0, 0);
+					hb::server::notify_sender::send_special_ability_ready(game, i);
 					item_index = game.m_client_list[i]->m_item_equipment_status[to_int(EquipPos::RightHand)];
 					if (item_index != -1) {
 						if ((game.m_client_list[i]->m_item_list[item_index]->m_id_num == 865) || (game.m_client_list[i]->m_item_list[item_index]->m_id_num == 866)) {

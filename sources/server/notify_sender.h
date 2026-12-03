@@ -62,8 +62,14 @@ void send_counted_notice(CGame& game, int client_h, std::string_view key, std::u
 /// <summary>Sends operator text to a bound client, including while its login cache is pending.</summary>
 void send_server_broadcast(CGame& game, int client_h, std::string_view body);
 
+/// <summary>Sends a shutdown title key, typed timing and opaque operator body to a bound client.</summary>
+void send_shutdown_notice(CGame& game, int client_h, std::uint16_t seconds, std::string_view body);
+
 /// <summary>Sends a bound client the lock time and cached title of its locked map.</summary>
 void send_map_locked(CGame& game, int client_h);
+
+/// <summary>Sends readiness and its cached caption identity at the current ability timer tick.</summary>
+void send_special_ability_ready(CGame& game, int client_h);
 
 /// <summary>Sends the forced recall warning during init data, after the localization cache is enqueued.</summary>
 void send_initial_force_recall(CGame& game, int client_h, int ticks_left);

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T05:39:02Z",
+  "updated": "2026-12-03T05:52:47Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -40,7 +40,8 @@
       "fa70f3bc",
       "c0dd52e8",
       "2d5d29cd",
-      "ba939c71"
+      "ba939c71",
+      "785f361c"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -287,6 +288,16 @@
       "author": "pm",
       "at": "2026-12-03T05:39:00Z",
       "body": "Paired Debug build and independent review passed. Verified Elvine cavalry and ordinary knight captions and costs, NPC label refresh for the same object across a real scratch reload, normal two-player party offer/join/list/withdraw, whisper success/off/unavailable/disconnect and literal braces, and real server configuration banner. Clean protocol-16 pair deployed and all 6802 canonical world rows verified. Existing NPC identity and using the Animation selector by object ID were preserved."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T05:42:36Z",
+      "body": "Verified a real item-reward quest and a fresh hunt offer on the P16 scratch pair. City Hall granted two cached Health Potion items and showed Prize: 2 Health Potion, +2 contribution, and the next offer showed Giant Ant and Aresden Farm. The fixture character and world were isolated."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T05:52:45Z",
+      "body": "Verified protocol 17 Windows client and server build, separate ability and shutdown reviews, and default shutdown key rejection when absent in memory. Measured 26 gated live ability receiver cases passed plus normal Xelima equip, activation, and expiry. The isolated console showed the two-minute default shutdown warning and custom eight- and five-second warnings with literal braces, then disconnected normally. The clean developer client/server pair was deployed and 6828 canonical world rows verified. The ability Scan path is unchanged from its prior live verification."
     }
   ],
   "goals": [
@@ -627,9 +638,9 @@
         {
           "id": "S45",
           "title": "sources/client/network_messages_skills.cpp - Send special-ability effects and cooldown notices as keys and counts while retaining state updates",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T05:16:15Z",
-          "done": null
+          "done": "2026-12-03T05:52:46Z"
         },
         {
           "id": "S46",
@@ -753,9 +764,9 @@
         {
           "id": "S63",
           "title": "sources/server/connection_monitor.cpp - Use keyed activation/cooldown notices without losing status timing",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T05:16:16Z",
-          "done": null
+          "done": "2026-12-03T05:52:46Z"
         },
         {
           "id": "S64",
@@ -767,16 +778,16 @@
         {
           "id": "S65",
           "title": "sources/server/magic_manager.cpp - Key ability event with duration and preserve Scan's config-ID, type-10 route and fixed body limit",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T05:16:16Z",
-          "done": null
+          "done": "2026-12-03T05:52:46Z"
         },
         {
           "id": "S66",
           "title": "sources/server/init_data.cpp - Use keyed initial forced recall and ability notices while preserving cache readiness and state",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T02:37:52Z",
-          "done": null
+          "done": "2026-12-03T05:52:46Z"
         },
         {
           "id": "S67",
@@ -900,16 +911,16 @@
         {
           "id": "S84",
           "title": "sources/server/cmd_shutdown.cpp - Preserve shutdown announcement content as opaque operator input under client-visible keyed wrapper",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T04:38:51Z",
-          "done": null
+          "done": "2026-12-03T05:52:46Z"
         },
         {
           "id": "S85",
           "title": "sources/server/game_timer.cpp - Preserve restart timer payload ordering and keyed timed wrappers",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T04:38:52Z",
-          "done": null
+          "done": "2026-12-03T05:52:47Z"
         },
         {
           "id": "S86",
@@ -1229,9 +1240,9 @@
         {
           "id": "S131",
           "title": "sources/client/network_messages_quest.cpp - Resolve NPC targets from the keyed NPC cache",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:48:13Z",
-          "done": null
+          "done": "2026-12-03T05:42:36Z"
         },
         {
           "id": "S132",
@@ -1264,9 +1275,9 @@
         {
           "id": "S136",
           "title": "sources/client/quest_manager.cpp - Resolve item rewards by cached config ID",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T23:11:50Z",
-          "done": null
+          "done": "2026-12-03T05:42:36Z"
         },
         {
           "id": "S137",

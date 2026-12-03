@@ -401,7 +401,7 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	game.m_quest_manager->check_quest_environment(client_h);
 
 	if (game.m_client_list[client_h]->m_special_ability_time == 0) {
-		game.send_notify_msg(0, client_h, Notify::SpecialAbilityEnabled, 0, 0, 0, 0);
+		hb::server::notify_sender::send_special_ability_ready(game, client_h);
 	}
 
 	if (game.m_is_crusade_mode) {

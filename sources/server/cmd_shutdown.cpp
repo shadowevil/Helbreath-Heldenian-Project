@@ -3,15 +3,15 @@
 #include "game.h"
 #include "log.h"
 #include "server_log_channels.h"
-#include "net_messages.h"
+#include "notify_sender.h"
 #include "time_utils.h"
 #include <cstdlib>
-#include <cstring>
+#include <cstdint>
+#include <string_view>
 #include <cstdio>
 #include <algorithm>
 #include "player_persistence.h"
 
-using namespace hb::shared::net;
 using namespace hb::server::config;
 
 /// <summary>Fills milestones with the countdown warning times in seconds, largest first: the total, repeated halves above 60, then 60, 30, 15 and 5 where they are below the total.</summary>
@@ -44,7 +44,7 @@ static void compute_milestones(int total_seconds, std::vector<int>& milestones)
 void CmdShutdown::execute(CGame* game, const char* args)
 {
 	int delay_seconds = 0;
-	const char* message = nullptr;
+	std::string_view message = "";
 
 	if (args != nullptr && args[0] != '\0')
 	{
@@ -73,15 +73,9 @@ void CmdShutdown::execute(CGame* game, const char* args)
 	const hb::server::player_persistence::save_counts counts = hb::server::player_persistence::save_all_players(*game);
 	hb::console::success("Saved {} player(s), {} failed", counts.saved, counts.failed);
 
-	if (message != nullptr)
-	{
-		std::strncpy(game->m_shutdown_message, message, sizeof(game->m_shutdown_message) - 1);
-		game->m_shutdown_message[sizeof(game->m_shutdown_message) - 1] = '\0';
-	}
-	else
-	{
-		game->m_shutdown_message[0] = '\0';
-	}
+	message = message.substr(0, sizeof(game->m_shutdown_message) - 1);
+	std::copy(message.begin(), message.end(), game->m_shutdown_message);
+	game->m_shutdown_message[message.size()] = '\0';
 
 	if (delay_seconds > 0)
 	{
@@ -91,8 +85,8 @@ void CmdShutdown::execute(CGame* game, const char* args)
 		for (int i = 1; i < MaxClients; i++)
 		{
 			if (game->m_client_list[i] != nullptr && game->m_client_list[i]->m_is_init_complete)
-				game->send_notify_msg(0, i, Notify::ServerShutdown, 1, delay_seconds, 0,
-					message != nullptr ? message : nullptr);
+				hb::server::notify_sender::send_shutdown_notice(*game, i,
+					static_cast<std::uint16_t>(delay_seconds), message);
 		}
 		// Skip the first milestone since we just sent it
 		if (!game->m_shutdown_milestones.empty()
@@ -110,8 +104,7 @@ void CmdShutdown::execute(CGame* game, const char* args)
 		for (int i = 1; i < MaxClients; i++)
 		{
 			if (game->m_client_list[i] != nullptr && game->m_client_list[i]->m_is_init_complete)
-				game->send_notify_msg(0, i, Notify::ServerShutdown, 1, 0, 0,
-					message != nullptr ? message : nullptr);
+				hb::server::notify_sender::send_shutdown_notice(*game, i, 0, message);
 		}
 
 		game->m_on_exit_process = true;

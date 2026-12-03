@@ -130,6 +130,12 @@ namespace NetworkMessageHandlers
 	/// <tags>notice, localization, cache</tags>
 	void flush_pending_notices(CGame* game);
 
+	/// <summary>Clears queued special-ability captions at the start of a new login.</summary>
+	void clear_pending_ability_captions();
+
+	/// <summary>Discharges captions after the first complete server catalog is published.</summary>
+	void flush_pending_ability_captions();
+
 	/// <summary>Handles the server's echo of a CheckConnection: takes the latency from its send time.</summary>
 	/// <tags>ping, latency, protocol</tags>
 	void check_connection_handler(CGame* game, char* data, uint32_t msg_size);

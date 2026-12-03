@@ -4,13 +4,15 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "dialog_box_skill.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "server_text.h"
 #include <cstdio>
 #include <cmath>
-#include <format>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
 #include <string>
+#include <string_view>
 #include "screen_on_game.h"
 #include "audio_manager.h"
 
@@ -334,81 +336,115 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 	}
 
-	void HandleSpecialAbilityStatus(CGame* game, char* data, uint32_t msg_size)
+	struct ability_captions
 	{
-		std::string G_cTxt;
-		short v1, v2, v3;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySpecialAbilityStatus>(data, msg_size);
-		if (!pkt) return;
-		v1 = pkt->status_type;
-		v2 = pkt->ability_type;
-		v3 = pkt->seconds_left;
+		std::string primary;
+		std::string detail;
+		std::int16_t display_amount = 0;
+	};
 
-		if (v1 == 1) // Use SA
-		{
-			audio_manager::get().play_game_sound(sound_type::effect, 35, 0);
-			event_list_manager::get().add_event(hb::client::tr("notice.ability.use"), 10);
-		}
-		else if (v1 == 2) // Finished using
-		{
-			if (game->m_player->m_special_ability_type != static_cast<int>(v2))
-			{
-				audio_manager::get().play_game_sound(sound_type::effect, 34, 0);
-				event_list_manager::get().add_event(hb::client::tr("notice.ability.ready"), 10);
-				if (v3 >= 60)
-				{
-					switch (v2) {
-					case 1: G_cTxt = std::format(NOTIFY_MSG_HANDLER14, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 2: G_cTxt = std::format(NOTIFY_MSG_HANDLER15, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 3: G_cTxt = std::format(NOTIFY_MSG_HANDLER16, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 4: G_cTxt = std::format(NOTIFY_MSG_HANDLER17, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 5: G_cTxt = std::format(NOTIFY_MSG_HANDLER18, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 50:G_cTxt = std::format(NOTIFY_MSG_HANDLER19, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 51:G_cTxt = std::format(NOTIFY_MSG_HANDLER20, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 52:G_cTxt = std::format(NOTIFY_MSG_HANDLER21, v3 / 60); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					}
-				}
-				else
-				{
-					switch (v2) {
-					case 1: G_cTxt = std::format(NOTIFY_MSG_HANDLER22, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 2: G_cTxt = std::format(NOTIFY_MSG_HANDLER23, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 3: G_cTxt = std::format(NOTIFY_MSG_HANDLER24, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 4: G_cTxt = std::format(NOTIFY_MSG_HANDLER25, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 5: G_cTxt = std::format(NOTIFY_MSG_HANDLER26, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 50:G_cTxt = std::format(NOTIFY_MSG_HANDLER27, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 51:G_cTxt = std::format(NOTIFY_MSG_HANDLER28, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					case 52:G_cTxt = std::format(NOTIFY_MSG_HANDLER29, v3); event_list_manager::get().add_event(G_cTxt.c_str(), 10); break;
-					}
-				}
-			}
-			game->m_player->m_special_ability_type = static_cast<int>(v2);
-			game->on_game()->m_special_ability_setting_time = game->m_cur_time;
-			game->m_player->m_special_ability_time_left_sec = static_cast<int>(v3);
-		}
-		else if (v1 == 3)  // End of using time
-		{
-			game->m_player->m_is_special_ability_enabled = false;
-			game->on_game()->m_special_ability_setting_time = game->m_cur_time;
-			game->m_player->m_special_ability_time_left_sec = v3 == 0 ? 1200 : v3;
-		}
-		else if (v1 == 4) // Unequiped the SA item
-		{
-			event_list_manager::get().add_event(hb::client::tr("notice.ability.released"), 10);
-			game->m_player->m_special_ability_type = 0;
-		}
-		else if (v1 == 5) // Angel
-		{
-			audio_manager::get().play_game_sound(sound_type::effect, 52, 0); 
-		}
+	/// <summary>Holds accepted caption pairs until the first server catalog is published.</summary>
+	static std::deque<ability_captions>& pending_ability_captions()
+	{
+		static std::deque<ability_captions> pending;
+		return pending;
 	}
 
-	void HandleSpecialAbilityEnabled(CGame* game, char* data, uint32_t msg_size)
+	/// <summary>Displays the cue and detail in packet order against the published catalog.</summary>
+	static void display_ability_captions(std::string_view primary, std::string_view detail, std::int16_t display_amount)
 	{
-		if (game->m_player->m_is_special_ability_enabled == false) {
-			audio_manager::get().play_game_sound(sound_type::effect, 30, 5);
-			event_list_manager::get().add_event(hb::client::tr("notice.ability.cooldown_finished"), 10);
+		namespace server_text = hb::client::server_text;
+		const std::string amount = std::to_string(display_amount);
+		const auto display = [&amount](std::string_view key)
+		{
+			if (!key.empty())
+			{
+				const auto text = server_text::format(key, {{"seconds", amount}, {"minutes", amount}, {"text", {}}});
+				event_list_manager::get().add_event(text, 10);
+			}
+		};
+		display(primary);
+		display(detail);
+	}
+
+	void clear_pending_ability_captions()
+	{
+		pending_ability_captions().clear();
+	}
+
+	void flush_pending_ability_captions()
+	{
+		if (!hb::client::server_text::has_published_catalog()) return;
+		auto& pending = pending_ability_captions();
+		for (const auto& captions : pending)
+			display_ability_captions(captions.primary, captions.detail, captions.display_amount);
+		pending.clear();
+	}
+
+	/// <summary>Applies typed ability state, then presents only captions selected by the local state transition.</summary>
+	void HandleSpecialAbilityStatus(CGame* game, char* data, uint32_t msg_size)
+	{
+		namespace ability_status = hb::net::special_ability_status;
+		const auto* packet = hb::net::PacketCast<hb::net::PacketNotifySpecialAbilityStatus>(data, msg_size);
+		if (!packet || msg_size != sizeof(*packet) + packet->primary_key_size + packet->detail_key_size
+			|| packet->status_type < ability_status::activated || packet->status_type > ability_status::ready)
+			return;
+
+		const std::string_view primary{data + sizeof(*packet), packet->primary_key_size};
+		const std::string_view detail{primary.data() + primary.size(), packet->detail_key_size};
+		const auto status = static_cast<ability_status::type>(packet->status_type);
+		if (primary.empty() != (status == ability_status::angel)
+			|| (status == ability_status::activated && detail.empty())
+			|| (status != ability_status::activated && status != ability_status::equipped && !detail.empty())
+			|| (!primary.empty() && !hb::net::notice_wire::valid_key(primary))
+			|| (!detail.empty() && !hb::net::notice_wire::valid_key(detail)))
+			return;
+
+		auto* screen = game->on_game();
+		if (screen == nullptr || !game->m_player) return;
+		auto& player = *game->m_player;
+		bool show_captions = true;
+		switch (status)
+		{
+		case ability_status::activated:
+			audio_manager::get().play_game_sound(sound_type::effect, 35, 0);
+			break;
+		case ability_status::equipped:
+			show_captions = player.m_special_ability_type != packet->ability_type;
+			if (show_captions)
+				audio_manager::get().play_game_sound(sound_type::effect, 34, 0);
+			player.m_special_ability_type = packet->ability_type;
+			screen->m_special_ability_setting_time = game->m_cur_time;
+			player.m_special_ability_time_left_sec = packet->seconds_left;
+			break;
+		case ability_status::expired:
+			player.m_is_special_ability_enabled = false;
+			screen->m_special_ability_setting_time = game->m_cur_time;
+			player.m_special_ability_time_left_sec = packet->seconds_left;
+			break;
+		case ability_status::released:
+			player.m_special_ability_type = 0;
+			break;
+		case ability_status::angel:
+			audio_manager::get().play_game_sound(sound_type::effect, 52, 0);
+			return;
+		case ability_status::ready:
+			show_captions = !player.m_is_special_ability_enabled;
+			if (show_captions)
+				audio_manager::get().play_game_sound(sound_type::effect, 30, 5);
+			player.m_is_special_ability_enabled = true;
+			break;
 		}
-		game->m_player->m_is_special_ability_enabled = true;
+
+		if (!show_captions) return;
+		if (hb::client::server_text::has_published_catalog())
+			display_ability_captions(primary, detail, packet->display_amount);
+		else
+		{
+			constexpr std::size_t max_pending = 32;
+			auto& pending = pending_ability_captions();
+			if (pending.size() < max_pending)
+				pending.push_back({std::string(primary), std::string(detail), packet->display_amount});
+		}
 	}
 }
