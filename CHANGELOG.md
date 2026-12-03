@@ -883,3 +883,5 @@ Verified that ignoring a sender suppresses their whispers and unignoring that se
 Verified login config downloads, cache reuse and repair, and timeout behavior after a stalled client.
 
 Verified that an expired Crusade notice appears once and that clicks on its dialog do not move the player.
+
+Verified password changes with a dot through character creation and world entry. Verified config page sizing and compared the downloaded palette with the developer database.
