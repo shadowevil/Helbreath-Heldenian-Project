@@ -1,7 +1,7 @@
 {
   "id": "HH-0448",
   "summary": "A quest offer can be accepted at any later time",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:45Z",
-  "updated": "2026-12-03T19:42:54Z",
+  "updated": "2026-12-03T20:08:09Z",
   "links": {
     "commits": [
       "8b136329"
@@ -38,13 +38,18 @@
       "author": "pm",
       "at": "2026-12-03T19:42:54Z",
       "body": "Real City Hall officer offer was visible through a normal same-map walk from (50,41) to (57,44). Native Accept then sent QuestAccepted 2594 and the server assigned the 20-Cyclops Promiseland quest. A separate real exit to Aresden dismissed the old offer dialog, so its stale server rejection could not be exercised through ordinary UI. Evidence tester/hh0448/same-map.json and cross-map.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:08:09Z",
+      "body": "Private protocol 20 negative check retained a real City Hall offer while six native Tester contribution controls raised the disposable character above its eligibility cap. Clicking the original Yes produced the server notice That quest is no longer on offer; ask the officer again. SQLite after logout preserved quest_number=0 and quest_id=0 with contribution=600. This complements the earlier positive same-map acceptance and the real cross-map dialog dismissal. Evidence tester/hh0448/eligibility-negative.json and hh0448-neg-refused.png."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +75,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T20:08:09Z",
+          "done": "2026-12-03T20:08:09Z"
         }
       ]
     }
