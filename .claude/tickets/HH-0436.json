@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-12-01T02:42:35Z",
+  "updated": "2026-12-03T17:29:05Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-30T13:50:46Z",
       "body": "Fixed in map_data.cpp (bak 0d5d63d5), for review: npc_arrow passes tile.m_owner_type. By reading: 2.20 (MapData.cpp:2403, 2426) and 3.51 (:2456) pass the plain owner type; 3.82 (:2673) and the sources derived from it pass it x1000. In 3.82 and here the arrow's v1 is read only as the height index; it is stored in m_value1, which nothing reads for an arrow. Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not yet seen live."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:29:05Z",
+      "body": "Live isolated-server test captured 23 normal Dark Elf attacks; HP fell 400 to 80. The shipped arrow sprite matched exactly at (458,264) on its early flight with source tile projected to (528,304), consistent with the 40-pixel offset. The completed Crossbow Guard Tower also attacked normally 23 times and damaged the target, but its projectile was not captured clearly enough to verify the 75-pixel offset. Fixtures, PNGs and real packet journals are in .claude/scratch/tester/live-client/hh0436-fixtures. Keep the live step pending for the Tower."
     }
   ],
   "goals": [

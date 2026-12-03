@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:28:11Z",
-  "updated": "2026-12-01T02:42:23Z",
+  "updated": "2026-12-03T17:29:05Z",
   "links": {
     "commits": [
       "941b5d1a"
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-30T13:12:54Z",
       "body": "Fixed in effect_add.cpp (bak d9e9026c), for review: body_height() bounds all three reads of the height table (arrow, normal hit, footprint); the footprint skips the rand when half the height is 0. Owner types 0, 1-6 and 10-91 give identical logs before and after in the stub harness; 7, 8, 9, 92, 500 and -1 run clean under the address and undefined-behaviour sanitizers, where the old code stops with a division by zero. Windows Debug and Release and Linux Debug exit 0. Not checked live.\n\nNot in this write area: aura_renderer.cpp:24, 27 and 51 read the same table unbounded with owner_type."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:29:05Z",
+      "body": "Actual server Dark Elf and completed Crossbow Guard Tower each fired 23 normal attacks in isolation. The client stayed running and rendered a verified Dark Elf arrow. The separate zero-height footprint case was not observed because the ordinary shipped fixture has no such NPC type. Evidence: .claude/scratch/tester/live-client/hh0436-fixtures. The live step remains pending."
     }
   ],
   "goals": [

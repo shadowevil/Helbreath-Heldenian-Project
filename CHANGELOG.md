@@ -923,3 +923,5 @@ Verified force-login confirmation and cancellation, and checked character creati
 Verified live event, chat, NPC dialog, level-up and Majestic stat text.
 
 Verified all four Angelic pendant upgrades, Majestic point costs, the +10 cap, and the Merien stone refusal.
+
+Recorded live NPC arrow captures and reopened the long item text ticket after Repair All omitted affixes.
