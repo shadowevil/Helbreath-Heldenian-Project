@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:51:33Z",
-  "updated": "2026-12-03T18:26:34Z",
+  "updated": "2026-12-03T18:32:16Z",
   "links": {
     "commits": [
       "8b136329",
@@ -44,6 +44,11 @@
       "author": "pm",
       "at": "2026-12-01T12:20:39Z",
       "body": "Rebased build and checks passed (7747/0); 2 of 62 mutants survived, both test gaps, tests extended, rerun queued. The line 589 failure was the test cleanup, measured. Live item and magic files are frozen until this and HH-0550 are reviewed."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:32:16Z",
+      "body": "Live normal bag uses for Health 91, Big Health 92 and Mana 93 each sent ReqUseItem and received the matching SetItemCount result. Resource values stayed (47,29,18), all three separate item counts stayed one through logout, and each following command succeeded, exercising lock release. Remaining targeted dye/manual/ticket/scroll branches have only the reviewed historical proof or separate ticket checks. Evidence HH-0511-full-potions-confirmed.json."
     }
   ],
   "goals": [

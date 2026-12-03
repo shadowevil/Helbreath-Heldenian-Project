@@ -967,3 +967,5 @@ Verified live server subsystem paths, including a City Hall play-mode round trip
 Reconciled four ticket checklists with their existing Windows and Linux build records and linked implementation commits.
 
 Verified real Crusade Soldier assignment, Help and clean exit, and learned spell names with complete mana costs at scaled UI.
+
+Measured live saves with zero unchanged child writes and exactly two writes for a moved potion. Confirmed its position after relog.

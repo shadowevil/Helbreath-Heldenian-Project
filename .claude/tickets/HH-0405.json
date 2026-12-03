@@ -1,7 +1,7 @@
 {
   "id": "HH-0405",
   "summary": "d-091 client wave A: long functions and switches in effects and weather",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:45:20Z",
-  "updated": "2026-12-01T02:42:10Z",
+  "updated": "2026-12-03T18:32:29Z",
   "links": {
     "commits": [
       "fbb92f39",
@@ -40,13 +40,18 @@
       "author": "client",
       "at": "2026-11-30T14:39:56Z",
       "body": "Part 3 (effect_draw) applied, bak 16f08f76, for review; with it every file of wave A is done.\n\nProof: inline-back against 5602b9e0, 129 labels / 86 groups, same order, 0 differing. Stub harness (g++): old and new logs identical (41,193 rand, 222,012 draws, 9,720 thunder strands), clean under the address and undefined-behaviour sanitizers. 669 compiling mutants: the proof catches all, the harness 655; the other 14 change nothing reachable (listed in the editor's report). Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not seen live."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:32:28Z",
+      "body": "Verified live effects and weather in a real runtime. Icebound was enabled only in an isolated copy, the server emitted a natural WeatherChange and the client rendered snowfall while walking across four tiles. Earlier live Magic Missile impact and HP captures and Dark Elf and Crossbow Guard Tower projectile frames exercised real effect add, draw and update paths. Actual day/night notices and render snapshots exercised the moved lighting settings. Evidence HH-0405-natural-snow.json, HH-0405-snow-walk.json and the earlier live projectile captures. Rain, holiday snow and every spell effect were outside this representative pass."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -72,9 +77,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:32:28Z",
+          "done": "2026-12-03T18:32:28Z"
         }
       ]
     }
