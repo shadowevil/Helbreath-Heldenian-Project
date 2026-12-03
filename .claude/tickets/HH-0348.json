@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-12-03T19:02:41Z",
+  "updated": "2026-12-03T19:27:47Z",
   "links": {
     "commits": [
       "4d45c70d",
@@ -44,6 +44,11 @@
       "author": "pm",
       "at": "2026-12-03T19:02:41Z",
       "body": "Live Protection From Arrow actually cast and rendered. Self-cast through Circle III reduced MP 656 to 639 and produced MagicEffectOn plus the white protection aura ring and localized gameplay notice. Evidence tester/hh0348-aura/self-cast.json. Representative C11 spell aura now observed; hero-set control remains unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:27:47Z",
+      "body": "Live protocol 20 Fire Ball on an empty farm tile used 21 MP and received the normal spell event. World art shifted (+1,-1) pixel against a registered settled frame while fixed HUD pixels were identical and the character tile remained (124,151). Real Triple Energy Bolt at two distances also reached the server; the second used an assigned native spell shortcut. Evidence tester/hh0348-p20. Distinct remaining subsystem checks stay pending."
     }
   ],
   "goals": [

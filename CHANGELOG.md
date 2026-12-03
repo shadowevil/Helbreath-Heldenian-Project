@@ -1007,3 +1007,5 @@ Verified manufacturing consumes the chosen materials in the submitted order and 
 Verified that an online Crusade participant receives the saved reward on the first map change, once only, and recorded the reordered crafting evidence.
 
 Recorded the live Crusade payout and verified normal login and logout after deploying protocol 20 to the developer environment.
+
+Measured live combat logout timing and interruption, Fire Ball camera movement, and native magic shortcut casting. Captured Item Creator and Tester map-list clipping states.

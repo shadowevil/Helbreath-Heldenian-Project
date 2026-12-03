@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-12-01T02:42:37Z",
+  "updated": "2026-12-03T19:27:47Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-30T13:50:46Z",
       "body": "Fixed in effect_update.cpp (bak ce86419e), for review: the target is measured before the sound, and dist belongs to the step instead of the loop. Stub harness: of the single-effect cases only type 147 (64 of 64) differs from the base. Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not heard live."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:27:47Z",
+      "body": "The protocol 20 native client cast Triple Energy Bolt at two actual target distances. Both casts were acknowledged and consumed mana. Scratch audio remained muted, so attenuation was unverified. Evidence tester/hh0348-p20/triple-shortcut.json."
     }
   ],
   "goals": [

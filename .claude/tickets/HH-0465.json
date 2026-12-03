@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:53Z",
-  "updated": "2026-12-01T08:48:14Z",
+  "updated": "2026-12-03T19:28:18Z",
   "links": {
     "commits": [
       "f2455d27",
@@ -24,6 +24,13 @@
     ]
   },
   "body": "Approved by the user, 2026-11-30 (d-100): authority A4: the character stays 10 s after its last damage; write the design first. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Plan ready, 2026-11-30:** .claude/design/plans/hh-0465-combat-logout.md. For the user: (1) only player damage (with summons, spells, fields) holds the character? (2) a new hit restarts the 10 s, capped at 30 s? (3) another character of the account: hold the login answer until the body leaves? (4) carry hold, paralysis and poison over a relog? (5) no notice to the attackers? The plan recommends yes to each (pm).\n\n**User, 2026-11-30 (d-119):** answers recorded in decisions/logout-and-saves.md; they change the plan: all damage, a hit cancels, no logout while held, paralysed or poisoned, a disconnect clears them but blocks the login for their remaining time. Plan to be rewritten (pm).\n\n**User, 2026-11-30 (d-119):** any hit cancels a logout, like moving does. A character being forced out cannot move and cannot be hurt until it is gone.\n\n**For the user, 2026-11-30:** who gets the immunity while being forced out: A everyone as quoted; B only who did not end it himself (server disconnects, silent line), otherwise immobile but mortal (pick); C everyone, once per 10 minutes per character (pm).\n\n**User, 2026-11-30 (d-119):** a forced logout cannot be cancelled; option B for immunity.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending. Protocol 7 half waits.\n\n**User, 2026-11-30 (d-119):** \"Yes all interaction.\": an immune body takes no interaction of any kind.\n\n**S5, 2026-11-30:** staged (hh0465_s5.patch, 14 server files, 509 checks, 34 of 34 mutants, Debug exit 0), in security review. World events and operator commands may still write to a body (pm).\n\n**S5 review, 2026-11-30:** PASS, four lows sent back (party share of a body's own kill, poison criminal mark, setadmin, second commander). All mutants rerun on the final text before it is applied.\n\n**Delta review, 2026-12-01:** S5 and HH-0577 PASS; being applied.\n\n**Committed, 2026-11-30 (pm):** ce87161d. Delta review PASS, applied unchanged (live equals the tested stage, 15 of 15). Windows Debug server exit 0 (local toolset v145), Linux server exit 0 (files equal). 557 checks, 0 failed, 55 of 55 mutants caught (two by a crash). Open: a crusade ending during the wait still clears kept points; the protocol 7 part waits. Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:28:18Z",
+      "body": "Native P20 Arena 1 quiet logout reached Main Menu after 12.01 s. Actual damage 620 to 615 canceled the countdown and the observer still saw the player 13.81 s from original click. A separate real hit followed by native Alt+F4 left a stationary, attackable body; the server held it for a reported 8321 ms after disconnect and removed it near 10 s from the hit. Non-self-ended immunity and status hold relog were not verified in this session. Evidence tester/live-client/hh0465-p20-*.json."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
