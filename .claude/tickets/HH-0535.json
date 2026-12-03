@@ -12,7 +12,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T21:15:07Z",
-  "updated": "2026-12-01T03:20:56Z",
+  "updated": "2026-12-03T21:05:01Z",
   "links": {
     "commits": [
       "f2455d27"
@@ -42,6 +42,11 @@
       "author": "client",
       "at": "2026-12-01T01:44:56Z",
       "body": "Staged, not applied (stage535.py, scratch hh0513; one change, client and server together): the plan above, over the live HH-0513/0517/0518 sets. No packet changes, protocol stays 6.\n\nDifferences from the plan:\n- A pending sell or repair confirm closes when its wait ends (new inventory_manager::is_awaiting_reply), so every release closes it, whatever message carried it.\n- lock_for_reply waits for nothing when the player is dead: the server drops a dead player's item requests without an answer.\n- The sell confirm answers gold, no price and no durability with CannotSellItem (the quote's reasons), the repair confirm an item without durability with CannotRepairItem. The sell list goes straight to the sell confirm, so these were silent there.\n- The sell or repair confirm closes with unlock_unless_held, so it leaves a slot another dialog holds.\n- Exchange refusals release the slot without a text: 2.20 and 3.82 have none (unchanged).\n- The dead m_give_item.item_index goes (dialog_box_manager.h, dialog_box_bank.cpp)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:05:01Z",
+      "body": "Existing P20 native full-bag shop test refused the sale with an unchanged item-count acknowledgement and visible inventory-full message. The same slot sold successfully after space was freed. This proves normal reuse after refusal. In-flight lock, invalid list rows and rarer refusal routes remain unverified. Evidence tester/live-client/hh0568-p20-full-bag-refusal.json."
     }
   ],
   "goals": [

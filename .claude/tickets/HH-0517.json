@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-12-01T02:44:08Z",
+  "updated": "2026-12-03T21:05:01Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -32,6 +32,11 @@
       "author": "client",
       "at": "2026-11-30T23:54:35Z",
       "body": "Accepted limits (review of 2026-11-30, Coordinator ruling):\n\n- `HandleSetItemCount` cannot tell a reply from another count of the same slot. A gold payment or gain, a bank withdrawal merged into the stack and the stack changes of a sale all send `set_item_count` with `notify` set, so a request still unanswered for that slot is released early. The server recounts every request, so nothing is doubled; a fix needs a wire change.\n- A count reply still unlocks a slot held by the drop question, the sell or repair confirm, upgrade, manufacture, slates or repair all, as before. The drop question, NPC menu, sell list and confirm are HH-0535."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:05:01Z",
+      "body": "Existing native protocol 20 bank test pressed Enter for a partial deposit of 3 of 8, received the unchanged count and created no bank row. The same slot could then submit all 8 with Enter, receive ItemToBank and withdraw normally. The request and response were separated by only a few frames with no gated observation of the in-flight lock. Evidence tester/live-client/hh0518-bank-hh0384-deposit.json and persisted companion."
     }
   ],
   "goals": [

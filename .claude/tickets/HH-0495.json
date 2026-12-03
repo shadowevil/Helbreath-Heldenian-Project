@@ -1,7 +1,7 @@
 {
   "id": "HH-0495",
   "summary": "Bank leftovers: silent refusals, split deposit order, dropped rows, list mismatch",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:42:53Z",
-  "updated": "2026-12-01T02:43:33Z",
+  "updated": "2026-12-03T21:09:26Z",
   "links": {
     "commits": [
       "50716c6b",
@@ -31,13 +31,18 @@
       "author": "server",
       "at": "2026-11-30T17:25:44Z",
       "body": "Two points, agreed with the PM; the code for (1) is prepared and goes in after the current layers are committed.\n\n1. A withdrawal joins a stack offered in an exchange, as 2.20 (Game.cpp:27686-27695 joins any matching stack). The hunk that skipped offered stacks is dropped: it left a second gold stack beside the offered one, which `get_item_count_by_id` and `set_item_count_by_id` do not see. Joining is safe by reading: the offered amount is recorded at the offer, `exchange_offers_intact` needs at least that count, and `exchange_vacates_slot` reads the current one. The server-change refusal stays.\n2. The list-mismatch click is not fixed. No message re-sends the item lists to a playing client, so the client cannot repair its list. A wrong click withdraws the player's own item: nothing is lost or doubled. The mismatch is logged (bank retrieve and bank deposit), and the next item list (login or map change) clears it. A fix would need a resync message.\n\nNoted, not changed: `network_messages_items.cpp` `bank_item_index >= 0` is always true (file held by another set)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:09:26Z",
+      "body": "Native protocol 20 three-unit split deposit saved and acknowledged an exact bank row. While two units were offered in Exchange, native withdrawal merged three back into the same bag slot without changing the offered amount. Both approved two, then native Give returned one. Saved rows confirm seven and one of the same canonical ID and no remaining bank row. Prior native unknown-item deposit/refusal and retry checks covered that public UI path. Invalid bank-list and occupied-row notifications were unexercised. Evidence tester/hh0348-p20/hh0527-stack.json and live_data/pvp_silence_linux_p20/HH-0527-HH-0495-receiver-persisted.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -63,9 +68,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T21:09:26Z",
+          "done": "2026-12-03T21:09:26Z"
         }
       ]
     }
