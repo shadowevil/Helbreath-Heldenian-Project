@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:26:44Z",
-  "updated": "2026-12-03T18:48:16Z",
+  "updated": "2026-12-03T19:02:39Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,6 +26,11 @@
       "author": "pm",
       "at": "2026-12-03T18:06:42Z",
       "body": "Live reproduced on disposable Fx5127. Its saved location was cityhall_2 (46,42). Offline /goto reached that exact position. GM moved to (47,42) and ran /come while Fx5127 remained logged out. The client reported Updated Fx5127 saved location, but a fresh read of the actual player database still returned (46,42). The test character therefore retained its original location. Evidence hh0542-hh0340-goto.png and hh0542-hh0340-come.png in verification scratch."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:02:39Z",
+      "body": "Real protocol-20 Windows check passed after separate review. Uppercase offline /come displayed stored Fx5127 casing and persisted the exact new map/tile while all unrelated parent fields and seven child table fingerprints stayed unchanged. Normal login arrived there. Unknown name showed Player not found; a temporary scoped SQLite write failure showed Summon failed without a changed row and the trigger was removed. Existing online summon still worked and saved. Evidence live_data/approved_fixes_p20/HH-0515-live.json. Linux build remains in progress."
     }
   ],
   "goals": [
@@ -51,9 +56,9 @@
         {
           "id": "S3",
           "title": "Run live offline and online round trips",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T19:02:39Z",
+          "done": "2026-12-03T19:02:39Z"
         }
       ]
     }

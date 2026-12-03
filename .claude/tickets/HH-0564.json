@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:05:43Z",
-  "updated": "2026-12-03T18:52:14Z",
+  "updated": "2026-12-03T19:02:40Z",
   "links": {
     "commits": [
       "751a2814"
@@ -28,13 +28,18 @@
       "author": "pm",
       "at": "2026-12-03T18:15:20Z",
       "body": "Live overweight sales and receipt limits passed. A Merien sale reduced the player load from 245.31 to 207.81 stones against a 145-stone limit and paid 2500 gold. A weight-increasing ticket sale returned CannotSellItem and kept the ticket. A near-cap receiver refused the Blonde Bar and the overloaded receiver refused an attempted second item. A valid one-way Health Potion offer opened both exchange panes, but the ordinary Exchange buttons did not open confirmation or send ConfirmExchange and no transfer persisted. Live verification remains failed. Evidence HH-0564 JSON and PNG in live_data/item_edge_cases."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:02:40Z",
+      "body": "Protocol-20 paired Windows clients verified one-way overloaded giving in both affirmative orders, zero transfer after first Yes, exact saved transfer after second, ordinary No cancellation, accepted add invalidating an unanswered prompt, add after Yes cancelling both, near-cap and overloaded receipt refusals, and ordinary two-way completion after an explicitly seeded under-limit private control. Native offer updates were 50 bytes and confirmations 10. Old protocol 19 client was refused. Stale transport ordering was independently reviewed; the live check exercised ordinary changed-offer handling. Evidence tester/live-client/hh0564-p20-*.json and screenshots. Linux builds remain in progress."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T19:02:40Z",
+          "done": "2026-12-03T19:02:40Z"
         }
       ]
     },
@@ -88,9 +93,9 @@
         {
           "id": "S3",
           "title": "Run bilateral consent, capacity and persistence checks",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T19:02:40Z",
+          "done": "2026-12-03T19:02:40Z"
         }
       ]
     }

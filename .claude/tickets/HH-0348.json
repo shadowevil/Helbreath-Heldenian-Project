@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-12-03T18:55:14Z",
+  "updated": "2026-12-03T19:02:41Z",
   "links": {
     "commits": [
       "4d45c70d",
@@ -39,6 +39,11 @@
       "author": "pm",
       "at": "2026-12-03T18:55:14Z",
       "body": "Additional actual physical portal test verifies C4. Normal movement triggered an authorization rejection for a private inactive destination; the native nearby working portal sent authorization and request and loaded Elvine after the prior rejection. Evidence HH-0403-inactive-door-live.json and HH-0403-valid-door-retry.json. Other C3/C7/C9/C10/C11 live gaps are still being checked."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:02:41Z",
+      "body": "Live Protection From Arrow actually cast and rendered. Self-cast through Circle III reduced MP 656 to 639 and produced MagicEffectOn plus the white protection aura ring and localized gameplay notice. Evidence tester/hh0348-aura/self-cast.json. Representative C11 spell aura now observed; hero-set control remains unverified."
     }
   ],
   "goals": [

@@ -983,3 +983,5 @@ Verified truthful stale character requests, blank name prevention in the client,
 Verified inactive portal refusal, ordinary movement and save after refusal, and arrival through a working door. Verified that closing the Windows server console saves recent movement.
 
 Verified that a live server accepts the legacy Apocalypse config and remains playable across the retired event window.
+
+Verified real Windows and Linux shutdown signals persist online players and close databases. Measured a named missing-map startup failure and clean exit.
