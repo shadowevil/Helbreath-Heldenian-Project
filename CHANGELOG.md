@@ -1073,3 +1073,5 @@ Verified matching native text throughout exact historical before and after clien
 Verified native map initialization and persistence at the northwest and southeast edges.
 
 Verified normal configuration handshakes, teleport lists, and party operations after consolidating server wire text handling.
+
+Verified a full eight-player party on the developer server, including the roster shown by the client.
