@@ -1,7 +1,7 @@
 {
   "id": "HH-0443",
   "summary": "Server ignores Ctrl-C and dies without its shutdown when its window is closed",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:21:07Z",
-  "updated": "2026-12-03T18:44:52Z",
+  "updated": "2026-12-03T18:55:14Z",
   "links": {
     "commits": [
       "cb5a7775",
@@ -46,13 +46,18 @@
       "author": "pm",
       "at": "2026-12-03T18:44:52Z",
       "body": "Windows console close verified separately from Ctrl-C. Real Ua7301 remained online after entering Elvine and walking to (150,131); before the signal the database still held cityhall_2 (57,42). WM_CLOSE was posted to the isolated owned server console, the process exited, and a fresh read-only connection confirmed Elvine (150,131) persisted. Evidence HH-0443-console-close-live-{before,after}.json. Linux signal checks pending matching build."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:55:13Z",
+      "body": "Completed Linux runtime checks using a fresh Debug compile from tracked protocol 19 source and a matching Windows client. Real SIGINT, SIGTERM and normal SIGHUP each stopped an owned server with a player online, logged one player saved and database closed, and persisted the last movement at Icebound x=269, 270 and 271 respectively. A nohup process ignored SIGHUP, accepted ordinary movement, then saved and exited on SIGTERM. Four SQLite databases passed quick_check. Windows real CTRL_C_EVENT and WM_CLOSE were verified in the preceding runs. Evidence HH-0443-linux-{INT,TERM,HUP}-{before,after}.json and private runtime logs."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -78,9 +83,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:55:14Z",
+          "done": "2026-12-03T18:55:14Z"
         }
       ]
     }

@@ -981,3 +981,5 @@ Verified live motion rejection and reconciliation, plus moved event, NPC, map, s
 Verified truthful stale character requests, blank name prevention in the client, and correctly persisted base and +1 Daggers from the live Blacksmith.
 
 Verified inactive portal refusal, ordinary movement and save after refusal, and arrival through a working door. Verified that closing the Windows server console saves recent movement.
+
+Verified that a live server accepts the legacy Apocalypse config and remains playable across the retired event window.
