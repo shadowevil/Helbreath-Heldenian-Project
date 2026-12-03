@@ -1009,3 +1009,5 @@ Verified that an online Crusade participant receives the saved reward on the fir
 Recorded the live Crusade payout and verified normal login and logout after deploying protocol 20 to the developer environment.
 
 Measured live combat logout timing and interruption, Fire Ball camera movement, and native magic shortcut casting. Captured Item Creator and Tester map-list clipping states.
+
+Verified that the Heldenian end removes occupation flags on all three marked maps and restores walkability on the two retested tiles. Checked normal Windows server console input editing.

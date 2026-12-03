@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:38:07Z",
-  "updated": "2026-12-01T02:42:25Z",
+  "updated": "2026-12-03T19:35:40Z",
   "links": {
     "commits": [
       "68f0c530",
@@ -35,6 +35,11 @@
       "author": "server",
       "at": "2026-11-30T14:57:09Z",
       "body": "W7 rest delivery (guard de70c803, uncommitted): wmain main (9 steps), CmdSetAdmin::execute (6), CmdGiveItem::execute (3), GameCmdGiveItem::execute (3), CmdReload::execute (3), gm_teleport_to (3 steps; the init-data packet code moved verbatim into send_teleport_init_data), CClient::CClient (10 private init_* members, rand() untouched), ServerConsole::poll_input (both platform copies: the duplicated enter, backspace, delete and insert code is now one set of members, submit_input, erase_before_cursor, erase_at_cursor, insert_char, plus handle_escape_sequence on POSIX). Static file-local helpers, bodies verbatim; the only edits are the listed return and declaration substitutions. Proof: line-multiset diff of every file against its guard layer (only new signatures, calls, braces and the substitutions differ; the console diff shows the removed duplicate copies); script counts: break and goto unchanged in every file, continue unchanged; returns changed in place: wmain 2 (return 1 -> return false), cmd_set_admin 3, cmd_give_item 5, game_cmd_give_item 4 plus 1 (return true -> return 0), cmd_reload 1, others 0; every other new return is a helper's return true or the shell's return after a failed step. cmd_traffic.cpp, game.cpp, player_session.* and party_manager.* untouched. Windows server Debug and Release exit 0 (hashes unchanged); Linux server Debug exit 0 on a HEAD export (5602b9e0) with the 10 changed files copied over, snapshot equal to live 10 of 10. Console code on POSIX built; no console input test was run."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:35:40Z",
+      "body": "Live Windows console test entered an edited help command using insertion, cursor movement, Delete, Backspace and Enter. The running server printed the real command help. Independent prior live evidence covers Windows/Linux startup, periodic notices, character lifecycle, normal GM teleports, item creation and shutdown. POSIX interactive editing and remaining admin subcommands stay pending. Evidence pm/verified_live_batch/HH-0424-windows-console.json."
     }
   ],
   "goals": [
