@@ -965,3 +965,5 @@ Verified the moved client and server entry points with persisted display setting
 Verified live server subsystem paths, including a City Hall play-mode round trip and real day/night updates. Recorded the Type 1 tower observations.
 
 Reconciled four ticket checklists with their existing Windows and Linux build records and linked implementation commits.
+
+Verified real Crusade Soldier assignment, Help and clean exit, and learned spell names with complete mana costs at scaled UI.

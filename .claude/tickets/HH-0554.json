@@ -1,7 +1,7 @@
 {
   "id": "HH-0554",
   "summary": "A save rewrites every row of the character instead of the changed ones",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T01:14:14Z",
-  "updated": "2026-12-01T19:32:13Z",
+  "updated": "2026-12-03T18:30:56Z",
   "links": {
     "commits": [
       "8dc695d9"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-01T12:54:35Z",
       "body": "Takeover gap found and fixed: request_init_player_handler (the game port) had no verify_next(); both takeovers now run through their real handlers in the tests. Read-failure tests added. t_rows 58841 checks, 0 failed. 77 mutants, the older tests and Release timing still to come. Server.vcxproj/.filters lines are committed by the PM from HEAD (saved_rows.h/.cpp after the player_schema lines), in the same commit as the new files."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:30:55Z",
+      "body": "Verified against real /saveall and native bag drag on the private Windows runtime. Triggers measured zero audited child writes on unchanged saves, with a parent write as positive control. Moving the potion from (38,80) to (148,91) sent normal RequestSetItemPos and the next save wrote exactly two child rows for slot 5, the bag row and its position row. No other child row changed. Both tables retained the exact coordinates and a normal relog rendered the potion there. Exact evidence live_data/item_edge_cases/HH-0554-live-audit.json. Historical release/build and failure-path results are already in the linked implementation notes."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Save only what changed",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -72,9 +77,9 @@
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:30:55Z",
+          "done": "2026-12-03T18:30:55Z"
         }
       ]
     }
