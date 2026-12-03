@@ -937,3 +937,5 @@ Verified client text handling through login, character creation, shop and invent
 Verified Heldenian counts reach both battlefield clients during live play.
 
 Verified that single-target magic damages enemy players during and after Heldenian.
+
+Verified that the TEST and PROD release build entry point refuses TESTER_ONLY before compilation.
