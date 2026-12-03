@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T06:18:28Z",
-  "updated": "2026-12-03T17:21:23Z",
+  "updated": "2026-12-03T18:06:42Z",
   "links": {
     "commits": [
       "93592914"
@@ -28,6 +28,11 @@
       "author": "pm",
       "at": "2026-12-03T17:21:23Z",
       "body": "Live System Menu resolution dropdown displayed the full tooltip for the abbreviated selection at 1.0, 1.333, 1.5, 1.8 and 3.6. Live Wizard Tower Magic Shop displayed Protection From Arrow and the 45000 Mass Magic Missile cost with complete final digits across the sampled scales. Remaining checks include the learned Magic list, large bag count, repeated or blank notice hint lines and the command-hall value. A separate pending-footer collision is HH-0638. Evidence: .claude/scratch/tester/hh0384."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:06:42Z",
+      "body": "Live normal Gail Command Hall Trade/Hire reproduced the original line on the deployed client. At 1.333x and 1.5x it abbreviated inside the inset; hover showed the whole line. Captured at 1x and 1.8x as well, with no warning in the live log. Together with the earlier dropdown and Magic Shop checks, this leaves learned spell list, large right-edge stack count, and repeated/blank hint lines. Evidence tester/hh0328/command-hall-live.json."
     }
   ],
   "goals": [
