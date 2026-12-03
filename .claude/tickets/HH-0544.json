@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:23Z",
-  "updated": "2026-12-03T18:01:40Z",
+  "updated": "2026-12-03T18:25:10Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -31,6 +31,11 @@
       "author": "pm",
       "at": "2026-12-03T18:01:40Z",
       "body": "Live Type 2 partial verification: a non-GM observer saw Gate (NPC config 52) at (123,120) after start, logged out so hrampart was empty, and logged in again after GM ended the event. The exact gate was absent. HH-0544-vacant-gate.json and screenshots in verification scratch. Type 1 towers and removal of stale flags at start still need live evidence."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:25:10Z",
+      "body": "During a real Type 1 battle Vc1351 saw Crossbow Turret at (205,171) and two Ancient Giant Cannons in range. The observer died before logout and initially returned in a resurrection room, so that snapshot was excluded. After the war ended with no player on the battlefield, the private offline observer was returned to the exact observation tile and neither tower type was in range, while normal monsters remained. Capture HH-0544-type1-after-vacant-same-map.json. Natural combat was also destroying towers before war end, and stale-at-start flags remain unverified."
     }
   ],
   "goals": [
