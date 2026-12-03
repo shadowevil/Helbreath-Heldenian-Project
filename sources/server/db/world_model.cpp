@@ -129,7 +129,7 @@ namespace hb::server::db
 			{
 				table_builder t("crafting_configs");
 				t.integer("crafting_id").key();
-				t.text("name");
+				t.integer("result_item_id");
 				t.integer("array0");
 				t.integer("array1");
 				t.integer("array2");
@@ -299,7 +299,7 @@ namespace hb::server::db
 			{
 				table_builder t("potion_configs");
 				t.integer("potion_id").key();
-				t.text("name");
+				t.integer("result_item_id");
 				t.integer("array0");
 				t.integer("array1");
 				t.integer("array2");

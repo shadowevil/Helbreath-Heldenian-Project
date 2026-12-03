@@ -52,7 +52,8 @@ void CraftingManager::cleanup_arrays()
 
 void CraftingManager::req_create_portion_handler(int client_h, char* data, std::size_t msg_size)
 {
-	char cI[6], portion_name[hb::shared::limits::ItemNameLen];
+	char cI[6];
+	int result_item_id = -1;
 	int    ret, j, erase_req, skill_limit, skill_level, result, difficulty;
 	short item_index[6], temp;
 	short  item_number[6], item_array[12];
@@ -132,8 +133,6 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 		j += 2;
 	}
 
-	std::memset(portion_name, 0, sizeof(portion_name));
-
 	for(int i = 0; i < MaxPortionTypes; i++)
 		if (m_portion_config_list[i] != 0) {
 			flag = false;
@@ -141,28 +140,27 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 				if (m_portion_config_list[i]->m_array[j] != item_array[j]) flag = true;
 
 			if (flag == false) {
-				std::memset(portion_name, 0, sizeof(portion_name));
-				memcpy(portion_name, m_portion_config_list[i]->m_name, hb::shared::limits::ItemNameLen - 1);
+				result_item_id = m_portion_config_list[i]->m_result_item_id;
 				skill_limit = m_portion_config_list[i]->m_skill_limit;
 				difficulty = m_portion_config_list[i]->m_difficulty;
 			}
 		}
 
-	if (strlen(portion_name) == 0) {
+	if (result_item_id == -1) {
 		m_game->send_notify_msg(0, client_h, Notify::NoMatchingPortion, 0, 0, 0, 0);
 		return;
 	}
 
-	if (!m_game->m_item_manager->item_name_exists(portion_name))
+	if (!m_game->m_item_manager->item_config_exists(result_item_id))
 	{
-		hb::logger::warn("Potion recipe result '{}' matches no item, brew refused for '{}'", portion_name, m_game->m_client_list[client_h]->m_char_name);
+		hb::logger::warn("Potion recipe result item ID {} is invalid, brew refused for '{}'", result_item_id, m_game->m_client_list[client_h]->m_char_name);
 		m_game->send_notify_msg(0, client_h, Notify::NoMatchingPortion, 0, 0, 0, 0);
 		return;
 	}
 
 	skill_level = m_game->m_client_list[client_h]->m_skill_mastery[12];
 	if (skill_limit > skill_level) {
-		m_game->send_notify_msg(0, client_h, Notify::LowPortionSkill, 0, 0, 0, portion_name);
+		m_game->send_notify_msg(0, client_h, Notify::LowPortionSkill, 0, 0, 0, nullptr);
 		return;
 	}
 
@@ -171,13 +169,13 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 
 	result = hb::server::random_util::dice(1, 100);
 	if (result > skill_level) {
-		m_game->send_notify_msg(0, client_h, Notify::PortionFail, 0, 0, 0, portion_name);
+		m_game->send_notify_msg(0, client_h, Notify::PortionFail, 0, 0, 0, nullptr);
 		return;
 	}
 
 	m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 12, 1);
 
-	if (strlen(portion_name) != 0) {
+	if (result_item_id != -1) {
 		item = 0;
 		item = new CItem;
 		if (item == 0) return;
@@ -190,10 +188,10 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 				else m_game->m_item_manager->item_deplete_handler(client_h, item_index[i], false);
 			}
 
-		m_game->send_notify_msg(0, client_h, Notify::PortionSuccess, 0, 0, 0, portion_name);
+		m_game->send_notify_msg(0, client_h, Notify::PortionSuccess, 0, 0, 0, nullptr);
 		m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(1, (difficulty / 3));
 
-		if ((m_game->m_item_manager->init_item_attr(item, portion_name))) {
+		if ((m_game->m_item_manager->init_item_attr(item, result_item_id))) {
 			if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req)) {
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
 				if (erase_req == 1) delete item;
@@ -235,7 +233,8 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 
 void CraftingManager::req_create_crafting_handler(int client_h, char* data, std::size_t msg_size)
 {
-	char cI[6], crafting_name[hb::shared::limits::ItemNameLen];
+	char cI[6];
+	int result_item_id = -1;
 	int    ret, j, erase_req, risk_level, difficulty, needed_contrib = 0;
 	short temp;
 	short  item_index[6], item_purity[6], item_number[6], item_array[12];
@@ -350,7 +349,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 		j += 2;
 	}
 
-	std::memset(crafting_name, 0, sizeof(crafting_name));
 	for(int i = 0; i < MaxPortionTypes; i++)
 		if (m_crafting_config_list[i] != 0)
 		{
@@ -361,21 +359,20 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			}
 			if (flag == false) // good Crafting receipe
 			{
-				std::memset(crafting_name, 0, sizeof(crafting_name));
-				memcpy(crafting_name, m_crafting_config_list[i]->m_name, hb::shared::limits::ItemNameLen - 1);
+				result_item_id = m_crafting_config_list[i]->m_result_item_id;
 				risk_level = m_crafting_config_list[i]->m_skill_limit;			// % to loose item if crafting fails
 				difficulty = m_crafting_config_list[i]->m_difficulty;
 			}
 		}
 
-	if (strlen(crafting_name) == 0)
+	if (result_item_id == -1)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // "There is not enough material"
 		return;
 	}
-	if (!m_game->m_item_manager->item_name_exists(crafting_name))
+	if (!m_game->m_item_manager->item_config_exists(result_item_id))
 	{
-		hb::logger::warn("Crafting recipe result '{}' matches no item, craft refused for '{}'", crafting_name, m_game->m_client_list[client_h]->m_char_name);
+		hb::logger::warn("Crafting recipe result item ID {} is invalid, craft refused for '{}'", result_item_id, m_game->m_client_list[client_h]->m_char_name);
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0);
 		return;
 	}
@@ -440,7 +437,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 	}
 	m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 18, 1);
 
-	if (strlen(crafting_name) != 0)
+	if (result_item_id != -1)
 	{
 		item = 0;
 		item = new CItem;
@@ -469,7 +466,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 
 		m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(2, 100);
 
-		if ((m_game->m_item_manager->init_item_attr(item, crafting_name)))
+		if ((m_game->m_item_manager->init_item_attr(item, result_item_id)))
 		{	// // Snoopy: Added Purity to Oils/Elixirs
 			if (purity != 0)
 			{

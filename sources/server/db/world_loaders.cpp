@@ -976,11 +976,11 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 	}
 
 	constexpr std::string_view potionSql =
-		"SELECT potion_id, name, array0, array1, array2, array3, array4, array5, array6,"
+		"SELECT potion_id, result_item_id, array0, array1, array2, array3, array4, array5, array6,"
 		" array7, array8, array9, array10, array11, skill_limit, difficulty"
 		" FROM potion_configs ORDER BY potion_id;";
 	constexpr std::string_view craftingSql =
-		"SELECT crafting_id, name, array0, array1, array2, array3, array4, array5, array6,"
+		"SELECT crafting_id, result_item_id, array0, array1, array2, array3, array4, array5, array6,"
 		" array7, array8, array9, array10, array11, skill_limit, difficulty"
 		" FROM crafting_configs ORDER BY crafting_id;";
 
@@ -999,7 +999,7 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 		CPortion* potion = new CPortion();
-		hb::server::db::copy_text(potion->m_name, stmt->column_string(col++));
+		potion->m_result_item_id = stmt->column_int(col++);
 		for(int a = 0; a < 12; a++)
 		{
 			potion->m_array[a] = (short)stmt->column_int(col++);
@@ -1024,7 +1024,7 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 		CPortion* crafting = new CPortion();
-		hb::server::db::copy_text(crafting->m_name, stmt->column_string(col++));
+		crafting->m_result_item_id = stmt->column_int(col++);
 		for(int a = 0; a < 12; a++)
 		{
 			crafting->m_array[a] = (short)stmt->column_int(col++);
@@ -1039,14 +1039,14 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 	for (int i = 0; i < hb::server::config::MaxPortionTypes; i++)
 	{
 		const CPortion* potion = game->m_crafting_manager->m_portion_config_list[i];
-		if (potion != nullptr && !game->m_item_manager->item_name_exists(potion->m_name))
+		if (potion != nullptr && !game->m_item_manager->item_config_exists(potion->m_result_item_id))
 		{
-			hb::logger::error("Potion recipe {} result '{}' matches no item", i, potion->m_name);
+			hb::logger::error("Potion recipe {} result item ID {} is invalid", i, potion->m_result_item_id);
 		}
 		const CPortion* crafting = game->m_crafting_manager->m_crafting_config_list[i];
-		if (crafting != nullptr && !game->m_item_manager->item_name_exists(crafting->m_name))
+		if (crafting != nullptr && !game->m_item_manager->item_config_exists(crafting->m_result_item_id))
 		{
-			hb::logger::error("Crafting recipe {} result '{}' matches no item", i, crafting->m_name);
+			hb::logger::error("Crafting recipe {} result item ID {} is invalid", i, crafting->m_result_item_id);
 		}
 	}
 	return true;

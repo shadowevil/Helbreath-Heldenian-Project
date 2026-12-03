@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T07:07:12Z",
+  "updated": "2026-12-03T07:22:46Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -46,7 +46,8 @@
       "a447c661",
       "1dcf0a22",
       "cc8790d0",
-      "8294f832"
+      "8294f832",
+      "6dd52cd9"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -353,6 +354,16 @@
       "author": "pm",
       "at": "2026-12-03T07:07:11Z",
       "body": "Natural enemy, PK penalty, and criminal capture all verified through normal input on the matched scratch pair. Verified state, authoritative captions and expected game packet sizes, alongside prior P14 typed NPC death and this run player Killed. The clean Windows Debug All build passed after removing test-only gates, its world-entry smoke passed, and the developer pair rolled forward to protocol 18. Canonical deployment matches 6,846 world rows across 43 tables and both listeners are ready. Remaining Crusade neutral warning and both durability-report formatting samples stay open."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:18:30Z",
+      "body": "Verified Item Upgrade through ordinary UI submission: real custom Iron Bar went from 45 to 100 purity in the same ID/slot, consumed exactly one Merien, and repeated attempt showed keyed refusal with unchanged second stone. Actual Alchemy Bowl and Crafting Vessel yielded persisted IDs 91 and 1102 and exact material deltas. Real Warehouse Keeper and peer nameplates plus eight gated draw cases passed. Gated production receivers rendered the neutral ten-second Crusade warning and both Grand Magic report arrangements with distinct durability values. All 1,051 unused declarations (1,050 unique identifiers, zero tracked C/C++ references) were removed from the legacy language header. Full Windows Debug compile and independent recipe, nameplate, quest and upgrade reviews passed."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:22:46Z",
+      "body": "Verified quest details through three real QuestContents logins: named farm with coordinates and remaining count, configured NONE as Anywhere with no coordinates, and Elvine observation. The clean rebuilt developer pair rolled forward on protocol 18. Verified 6,854 world rows across 43 tables, all 44 recipe result IDs and unchanged other gameplay fields, and the clean world-entry smoke. NPC service and collision-specific Give checks remain open."
     }
   ],
   "goals": [
@@ -553,9 +564,9 @@
         {
           "id": "S25",
           "title": "sources/client/dialog_box_item_upgrade.cpp - Key upgrade controls, preserve material IDs and move authoritative outcome words to keyed notices",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:28:13Z",
-          "done": null
+          "done": "2026-12-03T07:18:30Z"
         },
         {
           "id": "S26",
@@ -602,9 +613,9 @@
         {
           "id": "S32",
           "title": "sources/client/dialog_box_quest.cpp - Key quest wording and provider/target display with typed NPC/map/item identities",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:20:23Z",
-          "done": null
+          "done": "2026-12-03T07:22:46Z"
         },
         {
           "id": "S33",
@@ -665,9 +676,9 @@
         {
           "id": "S41",
           "title": "sources/client/network_messages_crusade.cpp - Move six authoritative event messages to server catalog and key two client durability report format sites",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:35:07Z",
-          "done": null
+          "done": "2026-12-03T07:18:30Z"
         },
         {
           "id": "S42",
@@ -721,9 +732,9 @@
         {
           "id": "S49",
           "title": "sources/client/screen_on_game_draw_objects.cpp - Key nameplate ranks, crop variants and Kit suffix; resolve NPC metadata and preserve opaque identities",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:07:58Z",
+          "done": "2026-12-03T07:18:30Z"
         },
         {
           "id": "S50",
@@ -777,9 +788,9 @@
         {
           "id": "S57",
           "title": "sources/server/war_manager.cpp - Key beginner warning, sphere creation/drop and goal messages with side, name and coordinates supplied as data",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:35:08Z",
-          "done": null
+          "done": "2026-12-03T07:18:31Z"
         },
         {
           "id": "S58",
@@ -861,8 +872,8 @@
         {
           "id": "S69",
           "title": "sources/server/item_manager.cpp - Preserve item IDs/variants through vendor, give, upgrade, repair and depletion; key NPC recipient and authoritative upgrade outcomes",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T07:07:59Z",
           "done": null
         },
         {
@@ -938,9 +949,9 @@
         {
           "id": "S80",
           "title": "sources/server/crafting_manager.cpp - Retain recipe-to-item ID result mapping for item name migration",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T04:38:50Z",
-          "done": null
+          "done": "2026-12-03T07:18:31Z"
         },
         {
           "id": "S81",
@@ -1057,9 +1068,9 @@
         {
           "id": "S97",
           "title": "sources/database/gamedata/quest_configs.data.sql - Preserve map IDs and NONE target sentinel while using locale lookup only at presentation",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:07:59Z",
+          "done": "2026-12-03T07:22:46Z"
         },
         {
           "id": "S98",
@@ -1071,16 +1082,16 @@
         {
           "id": "S99",
           "title": "sources/database/gamedata/crafting_configs.data.sql - Keep recipe lookup identity compatible with item name migration",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:07:59Z",
+          "done": "2026-12-03T07:18:31Z"
         },
         {
           "id": "S100",
           "title": "sources/database/gamedata/potion_configs.data.sql - Keep potion lookup identity compatible with item name migration",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:07:59Z",
+          "done": "2026-12-03T07:18:31Z"
         },
         {
           "id": "S101",
@@ -1120,9 +1131,9 @@
         {
           "id": "S106",
           "title": "sources/client/lan_eng.h - Remove legacy declarations once all active references are migrated; delete unused symbols without adding keys",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T07:08:00Z",
+          "done": "2026-12-03T07:18:32Z"
         },
         {
           "id": "S107",

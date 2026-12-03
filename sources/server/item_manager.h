@@ -27,8 +27,8 @@ public:
 	bool send_client_item_configs(int client_h);
 	const DropTable* get_drop_table(int id) const;
 	void clear_item_config_list();
-	/// <summary>True when item_name matches a loaded item config, by the same name matching init_item_attr uses.</summary>
-	bool item_name_exists(const char* item_name) const;
+	/// <summary>True when the item ID identifies a loaded item config.</summary>
+	bool item_config_exists(int item_id) const;
 	bool init_item_attr(CItem* item, const char* item_name);
 	bool init_item_attr(CItem* item, int item_id);
 	/// <summary>Makes the item with a +N; false (logged when the item cannot be made with it) when it cannot.</summary>

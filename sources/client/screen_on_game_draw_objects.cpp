@@ -18,6 +18,7 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "localization.h"
+#include "server_text.h"
 #include "teleport_manager.h"
 #include "dialog_box_party.h"
 #include "packet/shared_packets.h"
@@ -886,7 +887,7 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string
 		if (m_is_crusade_mode == false) text = name;
 		else
 		{
-			if (!hb::shared::object_id::is_player_id(m_game->m_entity_state.m_object_id)) text = "Barbarian";
+			if (!hb::shared::object_id::is_player_id(m_game->m_entity_state.m_object_id)) text = hb::client::server_text::text("npc.barbarian.name");
 			else
 			{
 				if (relationship == EntityRelationship::Enemy) text = std::format("{}", m_game->m_entity_state.m_object_id);
@@ -899,7 +900,7 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string
 				text = hb::client::tr("ui.nameplate.party_member", {{"name", text}});
 		}
 	}
-	else text = "?????";
+	else text = hb::client::tr("ui.nameplate.illusion_mask");
 
 	if (status.berserk) text = hb::client::tr("ui.nameplate.berserked", {{"name", text}});
 	if (status.frozen) text = hb::client::tr("ui.nameplate.frozen", {{"name", text}});

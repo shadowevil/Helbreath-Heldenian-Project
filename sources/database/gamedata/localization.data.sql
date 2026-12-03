@@ -879,6 +879,13 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.threw_item', 'Yo
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.ticket_not_valid_now', 'This ticket is not valid now.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.unsupported_plus', 'That item cannot be made with that +N.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item.used', 'You used {item}.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.available', 'Item upgrade is possible.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.outcome.failed', 'Item upgrade has failed.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.outcome.ineligible', 'Upgrading the item is not possible.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.outcome.item_lost', 'Due to the failure of upgrade, the'||char(10)||'item is gone. Try next time!');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.outcome.maximum', 'Upgrading the item is not possible any more.');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.outcome.no_points', 'A point to upgrade items is not present');
+INSERT INTO "localization" ("key", "enUS") VALUES ('notice.item_upgrade.outcome.success', 'Congratulation! item upgrade'||char(10)||'has been succeeded.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.login.kept_items.one', '{count} stored item is not available now and is kept safe.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.login.kept_items.other', '{count} stored items are not available now and are kept safe.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('notice.magic.control_limit', 'You cannot control any more creatures.');
@@ -1043,6 +1050,7 @@ INSERT INTO "localization" ("key", "enUS") VALUES ('npc.yw_elvine.name', 'YW-Elv
 INSERT INTO "localization" ("key", "enUS") VALUES ('npc.yy_aresden.name', 'YY-Aresden');
 INSERT INTO "localization" ("key", "enUS") VALUES ('npc.yy_elvine.name', 'YY-Elvine');
 INSERT INTO "localization" ("key", "enUS") VALUES ('npc.zombie.name', 'Zombie');
+INSERT INTO "localization" ("key", "enUS") VALUES ('quest.giver.cityhall_officer', 'William');
 INSERT INTO "localization" ("key", "enUS") VALUES ('quest.offer.ask_accept', 'So, will you do it?');
 INSERT INTO "localization" ("key", "enUS") VALUES ('quest.offer.ask_success', 'I will be grateful if you succeed.');
 INSERT INTO "localization" ("key", "enUS") VALUES ('quest.offer.ask_try', 'Will you take on this quest?');

@@ -12,6 +12,7 @@
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
 #include "localization.h"
+#include "server_text.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include <format>
@@ -188,14 +189,49 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
     }
 }
 
+void DialogBox_ItemUpgrade::set_outcome_caption(mode caption_mode, std::string_view key)
+{
+	m_caption_mode = caption_mode;
+	m_caption_key = key;
+}
+
+std::string DialogBox_ItemUpgrade::outcome_caption() const
+{
+	if (m_caption_mode != m_mode || m_caption_key.empty()
+		|| !hb::client::server_text::has_published_catalog()) return {};
+	return hb::client::server_text::text(m_caption_key);
+}
+
+void DialogBox_ItemUpgrade::draw_outcome_caption(int s_x, int text_y)
+{
+	const auto localized = outcome_caption();
+	if (localized.empty() && m_mode == mode::item_lost && m_caption_mode != mode::item_lost)
+	{
+		const auto style = hb::client::dialog_text::style(hb::client::dialog_text::role::value);
+		hb::shared::text::draw_text_aligned(GameFont::Default, s_x + 24, text_y, 224, 15,
+			hb::client::tr("ui.item_upgrade.item_lost.line_1"), style, hb::shared::text::Align::TopCenter);
+		hb::shared::text::draw_text_aligned(GameFont::Default, s_x + 24, text_y + 15, 224, 15,
+			hb::client::tr("ui.item_upgrade.item_lost.line_2"), style, hb::shared::text::Align::TopCenter);
+		return;
+	}
+	const std::string_view caption = localized;
+	if (caption.empty()) return;
+	const auto line_break = caption.find('\n');
+	const auto style = hb::client::dialog_text::style(hb::client::dialog_text::role::value);
+	hb::shared::text::draw_text_aligned(GameFont::Default, s_x + 24, text_y, 224, 15,
+		caption.substr(0, line_break), style, hb::shared::text::Align::TopCenter);
+	if (line_break != std::string_view::npos)
+		hb::shared::text::draw_text_aligned(GameFont::Default, s_x + 24, text_y + 15, 224, 15,
+			caption.substr(line_break + 1), style, hb::shared::text::Align::TopCenter);
+}
+
 void DialogBox_ItemUpgrade::DrawMode3_Success(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     int item_index = m_selected_item_index;
 
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 55 + 30 + 282 - 117 - 170, (sX + 248) - (sX + 24), 15, hb::client::tr("ui.item_upgrade.success.line_1"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 55 + 45 + 282 - 117 - 170, (sX + 248) - (sX + 24), 15, hb::client::tr("ui.item_upgrade.success.line_2"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    draw_outcome_caption(sX, sY + 80);
 
     if (item_index != -1)
     {
@@ -215,7 +251,7 @@ void DialogBox_ItemUpgrade::DrawMode4_Failed(int sX, int sY)
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     int item_index = m_selected_item_index;
 
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 55 + 30 + 282 - 117 - 170, (sX + 248) - (sX + 24), 15, hb::client::tr("ui.item_upgrade.failed"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    draw_outcome_caption(sX, sY + 80);
 
     if ((item_index != -1) && (player().m_item_list[item_index] == 0))
     {
@@ -332,8 +368,7 @@ void DialogBox_ItemUpgrade::DrawMode7_ItemLost(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 130, (sX + 248) - (sX + 24), 15, hb::client::tr("ui.item_upgrade.item_lost.line_1"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 145, (sX + 248) - (sX + 24), 15, hb::client::tr("ui.item_upgrade.item_lost.line_2"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    draw_outcome_caption(sX, sY + 150);
 
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -345,7 +380,7 @@ void DialogBox_ItemUpgrade::DrawMode8_MaxUpgrade(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, hb::client::tr("ui.item_upgrade.unavailable"), hb::client::dialog_text::role::value);
+    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, outcome_caption(), hb::client::dialog_text::role::value);
 
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -357,7 +392,7 @@ void DialogBox_ItemUpgrade::DrawMode9_CannotUpgrade(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 130, (sX + 248) - (sX + 24), 15, hb::client::tr("ui.item_upgrade.not_upgradable"), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    draw_outcome_caption(sX, sY + 150);
 
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -369,7 +404,7 @@ void DialogBox_ItemUpgrade::DrawMode10_NoPoints(int sX, int sY)
 {
     short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, hb::client::tr("ui.item_upgrade.no_points"), hb::client::dialog_text::role::value);
+    put_wrapped_string(sX + 24, sX + 248, sY + 20 + 130, outcome_caption(), hb::client::dialog_text::role::value);
 
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -395,6 +430,8 @@ bool DialogBox_ItemUpgrade::on_click()
 
             audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
             audio_manager::get().play_game_sound(sound_type::effect, 44, 0);
+            m_caption_key.clear();
+            m_caption_mode = mode::in_progress;
             m_mode = mode::in_progress;
             m_upgrade_start_time = m_game->m_cur_time;
             return true;
@@ -480,6 +517,8 @@ bool DialogBox_ItemUpgrade::on_click()
         {
             audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
             audio_manager::get().play_game_sound(sound_type::effect, 44, 0);
+            m_caption_key.clear();
+            m_caption_mode = mode::in_progress;
             m_mode = mode::in_progress;
             m_upgrade_start_time = m_game->m_cur_time;
             return true;
@@ -533,6 +572,8 @@ bool DialogBox_ItemUpgrade::on_enable(int type, int64_t v1, int v2, std::string_
 	m_mode = static_cast<mode>(type);
 	m_selected_item_index = -1;
 	m_upgrade_start_time = 0;
+	m_caption_key.clear();
+	m_caption_mode = mode::gizon_upgrade;
 	return true;
 }
 

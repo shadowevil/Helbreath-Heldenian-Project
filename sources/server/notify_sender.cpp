@@ -476,6 +476,10 @@ void send_item_attribute_result(CGame& game, int client_h, int item_index, CItem
 	pkt.special_effect_value1 = item->m_instance.special_effect_value1;
 	pkt.special_effect_value2 = item->m_instance.special_effect_value2;
 	game.m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	if (upgrade_result == item_upgrade_result::success)
+		send_notice(game, client_h, "notice.item_upgrade.outcome.success", {});
+	else if (upgrade_result == item_upgrade_result::failed)
+		send_notice(game, client_h, "notice.item_upgrade.outcome.failed", {});
 }
 
 void send_gizon_item_change(CGame& game, int client_h, int item_index, CItem* item)
@@ -493,6 +497,7 @@ void send_gizon_item_change(CGame& game, int client_h, int item_index, CItem* it
 	item->copy_attributes_to(pkt);
 	pkt.item_id = item->m_id_num;
 	game.m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	send_notice(game, client_h, "notice.item_upgrade.outcome.success", {});
 }
 
 void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount)
@@ -994,6 +999,12 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.reason = static_cast<int16_t>(v1);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		switch (v1)
+		{
+		case 1: send_notice(game, to_h, "notice.item_upgrade.outcome.maximum", {}); break;
+		case 2: send_notice(game, to_h, "notice.item_upgrade.outcome.ineligible", {}); break;
+		case 3: send_notice(game, to_h, "notice.item_upgrade.outcome.no_points", {}); break;
+		}
 	}
 	break;
 
@@ -1008,6 +1019,7 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.left = static_cast<int16_t>(v1);
 		pkt.reason = static_cast<int32_t>(v2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (v2 == 1) send_notice(game, to_h, "notice.item_upgrade.available", {});
 	}
 	break;
 

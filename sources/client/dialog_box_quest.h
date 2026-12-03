@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
 #include <string_view>
 
 class DialogBox_Quest : public IDialogBox
@@ -25,7 +26,7 @@ private:
 	void draw_go_place(short sX, short sY, short size_x);
 	/// <summary>Returns the name of the one who gave the quest; empty when it is not known.</summary>
 	/// <tags>quest, npc name</tags>
-	std::string_view quest_giver() const;
+	std::string quest_giver() const;
 	/// <summary>Draws where the quest is and its contribution reward.</summary>
 	/// <tags>quest, map name</tags>
 	void draw_place(short sX, short sY, short size_x);

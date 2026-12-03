@@ -42,6 +42,7 @@
 #include "net_messages.h"
 #include <cstdlib>
 #include "dialog_box_text.h"
+#include "dialog_box_item_upgrade.h"
 
 using namespace hb::shared::net;
 namespace NetworkMessageHandlers {
@@ -538,6 +539,51 @@ static bool try_display_notice(CGame* game, std::string_view packet, bool is_nex
 	{
 		if (header->flags == 0)
 			receive_map_lock(game, std::span(arguments.entries).first(header->argument_count));
+		return true;
+	}
+
+	if (key.starts_with("notice.item_upgrade.outcome."))
+	{
+		using mode = DialogBox_ItemUpgrade::mode;
+		static constexpr std::pair<std::string_view, mode> outcomes[] = {
+			{"notice.item_upgrade.outcome.failed", mode::failed},
+			{"notice.item_upgrade.outcome.ineligible", mode::cannot_upgrade},
+			{"notice.item_upgrade.outcome.maximum", mode::max_upgrade},
+			{"notice.item_upgrade.outcome.no_points", mode::no_points},
+			{"notice.item_upgrade.outcome.success", mode::success},
+		};
+		if (header->flags != 0) return true;
+
+		auto* dialog = game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemUpgrade>(DialogBoxId::ItemUpgrade);
+		if (dialog == nullptr || !dialog->is_enabled()) return true;
+		if (key == "notice.item_upgrade.outcome.item_lost")
+		{
+			if (header->argument_count != 1 || arguments.entries.front().name != "slot") return true;
+			const auto* slot = std::get_if<std::int64_t>(&arguments.entries.front().value);
+			if (slot != nullptr && *slot >= 0 && *slot == dialog->m_selected_item_index
+				&& (dialog->m_mode == mode::failed || dialog->m_mode == mode::item_lost))
+			{
+				dialog->set_outcome_caption(mode::item_lost, "notice.item_upgrade.outcome.item_lost");
+			}
+			return true;
+		}
+
+		if (header->argument_count != 0) return true;
+		for (const auto& [caption_key, caption_mode] : outcomes)
+		{
+			if (key == caption_key && dialog->m_mode == caption_mode)
+			{
+				dialog->set_outcome_caption(caption_mode, caption_key);
+				break;
+			}
+		}
+		return true;
+	}
+	if (key == "notice.item_upgrade.available")
+	{
+		if (header->flags != 0 || header->argument_count != 0) return true;
+		if (!hb::client::server_text::has_published_catalog()) return false;
+		display_notice(game, key, {});
 		return true;
 	}
 

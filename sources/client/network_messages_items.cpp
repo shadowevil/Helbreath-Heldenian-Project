@@ -668,11 +668,6 @@ namespace NetworkMessageHandlers {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGizonItemUpgradeLeft>(data, msg_size);
 		if (!pkt) return;
 		game->on_game()->m_gizon_item_upgrade_left = pkt->left;
-		switch (pkt->reason) {
-		case 1:
-			event_list_manager::get().add_event(hb::client::tr("notice.item_upgrade.available"), 10);
-			break;
-		}
 	}
 
 	void HandleGizonItemChange(CGame* game, char* data, uint32_t msg_size)

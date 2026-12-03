@@ -865,3 +865,4 @@ Localized the authoritative level-up notice and preserved the order of stat upda
 Localized Party, City Hall, and quest captions and restored the named recipient in item stack prompts.
 Localized the Item Upgrade controls, instructions, and material count captions.
 Updated protocol 18 with keyed combat rewards and Crusade sphere messages, and published affix cache updates atomically.
+Localized upgrade outcomes, quest details, and nameplates, kept recipe results tied to item IDs, and removed unused legacy English declarations.

@@ -3,10 +3,9 @@
 #include "panel_kit.h"
 #include "client_npc_config.h"
 #include "map_names.h"
-#include "lan_eng.h"
+#include "server_text.h"
 #include "localization.h"
 #include <string_view>
-#include <format>
 #include <string>
 #include "input.h"
 #include "screen_on_game.h"
@@ -63,7 +62,6 @@ void DialogBox_Quest::draw_details(short sX, short sY, short size_x)
 void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 {
 	std::string txt;
-	std::string_view temp;
 
 	// Two rows from 40, ending above the "Rest Monster" row at 70. QUEST2 is exactly as wide as the panel shows
 	// (222 px), so its narrower box makes it wrap: one row would leave no slack at a fractional UI scale
@@ -72,11 +70,11 @@ void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 	else
 		put_wrapped_string(sX, sX + size_x, sY + 40, hb::client::tr("ui.quest.hunt.complete"), hb::client::dialog_text::role::label);
 
-	txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
+	txt = hb::client::tr("ui.quest.hunt.remaining",
+		{{"count", std::to_string(m_game->on_game()->m_quest.current_count)}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
 
-	temp = quest_giver();
-	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", std::format("{}", temp)}});
+	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", quest_giver()}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
 	const std::string target_name = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type);
@@ -90,15 +88,13 @@ void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
 void DialogBox_Quest::draw_go_place(short sX, short sY, short size_x)
 {
 	std::string txt;
-	std::string_view temp;
 
 	if (m_game->on_game()->m_quest.is_quest_completed == false)
 		put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.quest.observation.in_progress"), hb::client::dialog_text::role::label);
 	else
 		put_aligned_string(sX, sX + size_x, sY + 50, hb::client::tr("ui.quest.observation.complete"), hb::client::dialog_text::role::label);
 
-	temp = quest_giver();
-	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", std::format("{}", temp)}});
+	txt = hb::client::tr("ui.quest.quest_giver", {{"quest_giver", quest_giver()}});
 	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
 	put_aligned_string(sX, sX + size_x, sY + 50 + 60, hb::client::tr("ui.quest.observation.objective"), hb::client::dialog_text::role::label);
@@ -106,10 +102,10 @@ void DialogBox_Quest::draw_go_place(short sX, short sY, short size_x)
 	draw_place(sX, sY, size_x);
 }
 
-std::string_view DialogBox_Quest::quest_giver() const
+std::string DialogBox_Quest::quest_giver() const
 {
 	if (m_game->on_game()->m_quest.who == 4)
-		return "William";
+		return hb::client::server_text::text("quest.giver.cityhall_officer");
 	return {};
 }
 

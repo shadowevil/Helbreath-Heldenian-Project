@@ -101,31 +101,21 @@ static bool send_item_slot_result(CGame& game, int client_h, uint16_t type, int 
 
 /// <summary>Removes the given slot and tells the giver where the item went.</summary>
 static void send_full_give_result(CGame& game, int client_h, int item_index, int amount,
-	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release, std::string_view npc_name_key = {})
+	hb::net::PacketNoticeItemName item, std::string_view recipient, bool show_release, bool warehouse_keeper = false)
 {
 	if (!send_item_slot_result(game, client_h, Notify::GiveItemFinEraseItem, item_index, amount)) return;
 
 	if (show_release)
 		hb::server::notify_sender::send_notice(game, client_h, "notice.item.equipment_released", {{"item", item}});
 
-	std::string_view key = "notice.item.give.recipient";
-	if (recipient.empty()) key = "notice.item.give.transfer_failed";
-	else if (recipient == "Howard") key = "notice.item.give.warehouse_keeper";
-	else if (recipient == "William") key = "notice.item.give.guildhall_officer";
-	else if (recipient == "Kennedy") key = "notice.item.give.cityhall_officer";
-	else if (recipient == "Tom") key = "notice.item.give.blacksmith_keeper";
-
 	const auto count = static_cast<std::int64_t>(amount);
-	if (key == "notice.item.give.recipient")
-	{
-		using hb::server::notify_sender::localized_name_key;
-		using hb::server::notify_sender::notice_value;
-		const auto display_recipient = npc_name_key.empty() ? notice_value{"recipient", recipient}
-			: notice_value{"recipient", localized_name_key{npc_name_key}};
-		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}, display_recipient});
-	}
+	if (warehouse_keeper)
+		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.item.give.warehouse_keeper", count, {{"item", item}});
+	else if (recipient.empty())
+		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.item.give.transfer_failed", count, {{"item", item}});
 	else
-		hb::server::notify_sender::send_counted_notice(game, client_h, key, count, {{"item", item}});
+		hb::server::notify_sender::send_counted_notice(game, client_h, "notice.item.give.recipient", count,
+			{{"item", item}, {"recipient", recipient}});
 }
 
 /// <summary>Unlocks the retained bag slot and displays the give refusal.</summary>
@@ -232,18 +222,9 @@ void ItemManager::clear_item_config_list()
 	}
 }
 
-bool ItemManager::item_name_exists(const char* item_name) const
+bool ItemManager::item_config_exists(int item_id) const
 {
-	std::string normalized_input;
-	std::string normalized_config;
-	normalize_item_name(item_name, normalized_input);
-	for (int i = 0; i < MaxItemTypes; i++)
-	{
-		if (m_game->m_item_config_list[i] == nullptr) continue;
-		normalize_item_name(m_game->m_item_config_list[i]->m_name, normalized_config);
-		if (normalized_input == normalized_config) return true;
-	}
-	return false;
+	return item_id >= 0 && item_id < MaxItemTypes && m_game->m_item_config_list[item_id] != nullptr;
 }
 
 bool ItemManager::init_item_attr(CItem* item, const char* item_name)
@@ -310,8 +291,7 @@ bool ItemManager::init_item_attr(CItem* item, const char* item_name)
 
 bool ItemManager::init_item_attr(CItem* item, int item_id)
 {
-	if (item_id < 0 || item_id >= MaxItemTypes) return false;
-	if (m_game->m_item_config_list[item_id] == nullptr) return false;
+	if (!item_config_exists(item_id)) return false;
 
 	CItem* config = m_game->m_item_config_list[item_id];
 
@@ -1292,7 +1272,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 		release_item_handler(client_h, item_index, true);
 		const bool show_release = m_game->m_client_list[client_h]->m_is_item_equipped[item_index];
-		std::string_view npc_name_key;
+		bool warehouse_keeper = false;
 
 		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
 			m_game->m_client_list[client_h]->m_arrow_index = -1;
@@ -1353,9 +1333,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						hb::server::notify_sender::send_notice(*m_game, client_h, "notice.bank.deposit_limit");
 					return;
 				}
-				// Give-result roles historically compare the server's capped English name.
-				recipient = hb::server::wire_text(npc.m_npc_name).substr(0, hb::shared::limits::NpcNameLen - 1);
-				npc_name_key = npc.m_name_key;
+				warehouse_keeper = true;
 			}
 			else if (npc.m_npc_config_id == 56) { // Shop Keeper
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
@@ -1378,7 +1356,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			}
 		}
 
-		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release, npc_name_key);
+		send_full_give_result(*m_game, client_h, item_index, amount, given_item, recipient, show_release, warehouse_keeper);
 
 		if (m_game->m_client_list[client_h] == 0) return;
 
@@ -5596,6 +5574,16 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 	// The stones' cap and the risk of a failed roll count the +N the item was made with too (d-117)
 	const int plus_total = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.plus_total();
 
+	const auto deplete_failed_stone = [&]
+	{
+		if (!is_destroyed_by_failed_stone(plus_total)) return;
+		item_deplete_handler(client_h, item_index, false);
+		if (m_game->m_client_list[client_h]->m_item_list[item_index] == nullptr)
+			hb::server::notify_sender::send_notice(*m_game, client_h, "notice.item_upgrade.outcome.item_lost",
+				{{"slot", static_cast<std::int64_t>(item_index)}});
+	};
+
+
 	auto upgrade_ep = m_game->m_client_list[client_h]->m_item_list[item_index]->get_equip_pos();
 	auto upgrade_wc = m_game->m_client_list[client_h]->m_item_list[item_index]->get_weapon_class();
 	auto upgrade_ist = m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type();
@@ -5698,7 +5686,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
+					deplete_failed_stone();
 					item_deplete_handler(client_h, sox_h, false);
 					return;
 				}
@@ -5731,7 +5719,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			}
 			if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
 				hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-				if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
+				deplete_failed_stone();
 				item_deplete_handler(client_h, som_h, false);
 				return;
 			}
@@ -5780,7 +5768,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 				if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
+					deplete_failed_stone();
 					item_deplete_handler(client_h, som_h, false);
 					return;
 				}
@@ -5886,7 +5874,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					if (is_destroyed_by_failed_stone(plus_total)) item_deplete_handler(client_h, item_index, false);
+					deplete_failed_stone();
 					item_deplete_handler(client_h, sox_h, false);
 					return;
 				}

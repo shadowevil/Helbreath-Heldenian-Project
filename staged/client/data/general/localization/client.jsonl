@@ -319,7 +319,6 @@
 {"key": "notice.item.male_restricted", "enUS": "The item is not for male."}
 {"key": "notice.item.skill_active", "enUS": "You can't use the item while using current skill."}
 {"key": "notice.item.unavailable", "enUS": "The item is not available."}
-{"key": "notice.item_upgrade.available", "enUS": "Item upgrade is possible."}
 {"key": "notice.level_up.traveler_limit", "enUS": "Travelers cannot level up to 20. Become a citizen."}
 {"key": "notice.logout.countdown_stopped", "enUS": "Logout count stopped."}
 {"key": "notice.logout.forced", "enUS": "You are forced to logout from outside. You cannot cancel this logout count."}
@@ -538,7 +537,6 @@
 {"key": "ui.item_upgrade.missing_xelima_or_merien", "enUS": "Stone of Xelima or Merien is not present."}
 {"key": "ui.item_upgrade.no_points", "enUS": "A point to upgrade items is not present"}
 {"key": "ui.item_upgrade.select_type", "enUS": "Select which kind of items to upgrade."}
-{"key": "ui.item_upgrade.unavailable", "enUS": "Upgrading the item is not possible any more."}
 {"key": "ui.level_up.points_remaining", "enUS": "* Points left:"}
 {"key": "ui.level_up.stat_increase.line_1", "enUS": "When level up, your specific stats"}
 {"key": "ui.level_up.stat_increase.line_2", "enUS": "will be increased by setting."}
@@ -827,9 +825,6 @@
 {"key": "ui.item_upgrade.majestic.instructions.line_3", "enUS": "'Upgrade' button."}
 {"key": "ui.item_upgrade.in_progress.summary", "enUS": "Item upgrade is in process now."}
 {"key": "ui.item_upgrade.in_progress.wait_hint", "enUS": "Wait a moment..."}
-{"key": "ui.item_upgrade.success.line_1", "enUS": "Congratulation! item upgrade"}
-{"key": "ui.item_upgrade.success.line_2", "enUS": "has been succeeded."}
-{"key": "ui.item_upgrade.failed", "enUS": "Item upgrade has failed."}
 {"key": "ui.item_upgrade.normal.option", "enUS": "Normal item upgrade"}
 {"key": "ui.item_upgrade.majestic.option", "enUS": "Majestic item upgrade"}
 {"key": "ui.item_upgrade.normal.about.line_1", "enUS": "Upgrading a normal item."}
@@ -851,7 +846,6 @@
 {"key": "ui.item_upgrade.stone.instructions.line_3", "enUS": "press the 'Upgrade' button."}
 {"key": "ui.item_upgrade.item_lost.line_1", "enUS": "Due to the failure of upgrade, the"}
 {"key": "ui.item_upgrade.item_lost.line_2", "enUS": "item is gone. Try next time!"}
-{"key": "ui.item_upgrade.not_upgradable", "enUS": "Upgrading the item is not possible."}
 {"key": "ui.item_upgrade.stone.armor_only", "enUS": "You can upgrade only armor."}
 {"key": "ui.item_upgrade.stone.weapon_only", "enUS": "You can upgrade only weapon."}
 {"key": "ui.magic.casting_probability", "enUS": "Casting Probability: {percent}%"}
@@ -869,6 +863,7 @@
 {"key": "ui.party.menu.withdraw", "enUS": "Withdraw from the party."}
 {"key": "ui.quest.contribution", "enUS": "Contribution: {amount}"}
 {"key": "ui.quest.hunt.objective", "enUS": "Objective: slay {count} {target}"}
+{"key": "ui.quest.hunt.remaining", "enUS": "Rest Monster : {count}"}
 {"key": "ui.quest.location.anywhere", "enUS": "Location : Anywhere"}
 {"key": "ui.quest.location.map", "enUS": "Map : {map}"}
 {"key": "ui.quest.location.position", "enUS": "Position: {x}, {y} Range: {range} block"}
@@ -1330,6 +1325,7 @@
 {"key": "ui.nameplate.effect.magic_protection_destruction", "enUS": "Destruction of Magic Protection"}
 {"key": "ui.nameplate.effect.poisonous", "enUS": "Poisonous"}
 {"key": "ui.nameplate.frozen", "enUS": "{name} Frozen"}
+{"key": "ui.nameplate.illusion_mask", "enUS": "?????"}
 {"key": "ui.nameplate.party_member", "enUS": "{name}, Party Member"}
 {"key": "ui.nameplate.relationship.enemy", "enUS": "(Enemy)"}
 {"key": "ui.nameplate.relationship.friendly", "enUS": "(Friendly)"}

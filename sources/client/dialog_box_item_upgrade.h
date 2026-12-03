@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
 #include <string_view>
 
 class DialogBox_ItemUpgrade : public IDialogBox
@@ -29,6 +30,9 @@ public:
 		no_points = 10,
 		need_stone = 12,
 	};
+	/// <summary>Records a validated server caption key for the current upgrade.</summary>
+	void set_outcome_caption(mode caption_mode, std::string_view key);
+
 	mode m_mode{mode::gizon_upgrade};
 	int m_selected_item_index{-1};
 	int m_stone_xelima_count{};
@@ -36,6 +40,11 @@ public:
 	uint32_t m_upgrade_start_time{};
 
 private:
+	mode m_caption_mode{mode::gizon_upgrade};
+	std::string m_caption_key;
+	std::string outcome_caption() const;
+	void draw_outcome_caption(int s_x, int text_y);
+
     void DrawMode1_GizonUpgrade(int sX, int sY);
     void DrawMode2_InProgress(int sX, int sY);
     void DrawMode3_Success(int sX, int sY);
