@@ -1071,3 +1071,5 @@ Recorded live bow affix and ammunition controls. Each allowed landed combination
 Verified matching native text throughout exact historical before and after clients at standard and fractional scales.
 
 Verified native map initialization and persistence at the northwest and southeast edges.
+
+Verified normal configuration handshakes, teleport lists, and party operations after consolidating server wire text handling.
