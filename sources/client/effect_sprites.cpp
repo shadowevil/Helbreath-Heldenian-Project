@@ -141,6 +141,7 @@ static constexpr std::array<sheet_set, count> sources{ {
 	{ spell_meteor_smoke, "spells/meteor_strike", "smoke" },
 	{ spell_meteor_ground_fire, "spells/meteor_strike", "ground_fire" },
 	{ spell_meteor_explosion, "spells/meteor_strike", "explosion" },
+	{ chimney_smoke, "shared/smoke", "smoke" },
 
 	{ storm_blade, "combat/storm_blade", "blade" },
 	{ mage_hero_set, "combat/mage_hero_set", "burst" },

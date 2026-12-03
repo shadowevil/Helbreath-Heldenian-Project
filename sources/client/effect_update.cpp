@@ -759,7 +759,8 @@ namespace hb::client::effect_update
 		case EffectType::METEOR_STRIKE_DESCENDING: update_meteor(step); break; // Meteor-Strike
 		case EffectType::METEOR_IMPACT:
 		case EffectType::METEOR_STRIKE_SMOKE: update_meteor_impact(step); break;
-		case EffectType::MS_CRUSADE_CASTING: update_rising_fire(step); break; // Building fire after MS (crusade) 65 & 67
+		case EffectType::MS_CRUSADE_CASTING: // Building fire after MS (crusade) 65 & 67
+		case EffectType::CHIMNEY_SMOKE: update_rising_fire(step); break;
 		case EffectType::MS_CRUSADE_EXPLOSION:
 		case EffectType::EXPLOSION_FIRE_APOCALYPSE:
 		case EffectType::CRACK_OBLIQUE:

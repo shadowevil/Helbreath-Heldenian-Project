@@ -425,7 +425,8 @@ namespace hb::client::effect_start
 		case EffectType::FIRE_EXPLOSION_CRUSADE:
 		case EffectType::METEOR_STRIKE_EXPLOSION: place_on_pixel(s, 16, 20); break;
 		case EffectType::WHITE_HALO: place_on_pixel(s, 15, 20); break;
-		case EffectType::MS_CRUSADE_CASTING: place_on_pixel(s, 30, 80); break; // Crusade's MS
+		case EffectType::MS_CRUSADE_CASTING: // Crusade's MS
+		case EffectType::CHIMNEY_SMOKE: place_on_pixel(s, 30, 80); break;
 		case EffectType::MS_CRUSADE_EXPLOSION: start_heavy_explosion(s, 14, 30); break; // Crusade MS explosion
 		case EffectType::MS_FIRE_SMOKE: place_on_pixel(s, 27, 10); break; // Crusade's MS fire + smoke ?
 		case EffectType::WORM_BITE: start_worm_bite(s); break; // worm-bite

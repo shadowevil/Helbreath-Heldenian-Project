@@ -202,6 +202,7 @@ enum class EffectType : short
 	METEOR_STRIKE_GROUND_FIRE = 245, // Meteor Strike spell: fire on the ground
 	METEOR_STRIKE_SMOKE = 246,       // Meteor Strike spell: trail smoke
 	METEOR_STRIKE_EXPLOSION = 247,   // Meteor Strike spell: explosion
+	CHIMNEY_SMOKE = 248,             // Smoke rising from a building's chimney at night (shared/smoke)
 
 	// Gate & Special (250-252)
 	GATE_ROUND = 250,

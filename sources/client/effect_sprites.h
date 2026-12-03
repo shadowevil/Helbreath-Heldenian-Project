@@ -133,6 +133,7 @@ enum id : int
 	spell_meteor_smoke,
 	spell_meteor_ground_fire,
 	spell_meteor_explosion,
+	chimney_smoke,
 
 	storm_blade,
 	mage_hero_set,
