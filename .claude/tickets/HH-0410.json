@@ -1,7 +1,7 @@
 {
   "id": "HH-0410",
   "summary": "d-091 client wave F: long functions and switches in crusade, hall and NPC dialogs",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:45:23Z",
-  "updated": "2026-12-03T18:28:52Z",
+  "updated": "2026-12-03T20:23:26Z",
   "links": {
     "commits": [
       "954d89bf",
@@ -57,13 +57,18 @@
       "author": "pm",
       "at": "2026-12-03T18:28:52Z",
       "body": "Real active Crusade Soldier assignment was selectable and confirmed; HUD opened the native role screen, Help opened its Text window, and opening via HUD stopped after war end. The actual client also rendered native Commander and Constructor via gated visual fixtures. Normal role selection exposes only Soldier, and the separately invoked fixture roles did not accept map or Help clicks outside active war. Commander and Constructor active interaction remains unverified. Evidence tester/hh0356/hh0410-soldier.json and tester/hh0410-roles/role-journal.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T20:23:26Z",
+      "body": "Live protocol 20 under an actual active Crusade exercised the native Constructor HUD and Help, Commander HUD and Help, and Commander map. Two scoped offline role fixtures used the real active GUID because normal selection exposes Soldier. Genuine Constructor gameplay completed a collector and saved contribution. Previous native evidence covers Soldier selection and Help, party, quest, City Hall, Command Hall and NPC action routing. Constructor map selection itself stayed unverified. Evidence live_data/crusade_meteor_p20/HH-0415-HH-0410-meteor-live.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -89,9 +94,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T20:23:26Z",
+          "done": "2026-12-03T20:23:26Z"
         }
       ]
     }
