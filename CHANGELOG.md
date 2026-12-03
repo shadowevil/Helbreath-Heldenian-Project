@@ -957,3 +957,5 @@ Verified unknown item fallback labels and artwork after a live config reload. Ov
 Verified moved server systems through real travel, config reload, Angel purchase, and equipped special ability activation.
 
 Corrected the unknown item drop result. The amount prompt and request were observed live. The persisted stack reduction was unverified.
+
+Verified unknown item sales and exchange quantity selection, including a truthful refusal when the recipient could not carry the selected quantity.
