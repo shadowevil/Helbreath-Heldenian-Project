@@ -78,49 +78,63 @@ namespace hb::client
 		return true;
 	}
 
+	/// <summary>Discards incomplete affix data without touching the published multipliers.</summary>
+	static void discard_affix_download(CGame& game)
+	{
+		constexpr auto type = ConfigCacheType::AttributeTypes;
+		auto& progress = game.m_config_progress.of(type);
+		progress.next_page = 0;
+		progress.received = 0;
+		game.m_affix_multiplier_download = {};
+		LocalCacheManager::get().reset_accumulator(type);
+	}
+
+	/// <summary>Replaces both affix arrays after a complete network delivery or cache replay.</summary>
+	static void publish_affix_download(CGame& game)
+	{
+		namespace half = hb::net::attribute_type_half;
+		std::ranges::copy(game.m_affix_multiplier_download[half::prefix], game.m_prefix_multiplier);
+		std::ranges::copy(game.m_affix_multiplier_download[half::secondary], game.m_secondary_multiplier);
+	}
+
+	/// <summary>Stages one exact affix multiplier half in prefix-then-secondary cache order.</summary>
 	bool cache_process_attribute_types(CGame* game, char* data, uint32_t msg_size)
 	{
-		constexpr size_t headerSize = sizeof(hb::net::PacketAttributeTypeConfigHeader);
-
-		if (msg_size < headerSize) return false;
-
-		const auto* pktHeader = reinterpret_cast<const hb::net::PacketAttributeTypeConfigHeader*>(data);
-		uint16_t entryCount = pktHeader->entryCount;
-		uint8_t entryType = pktHeader->entryType;
-
-		// One packet holds a whole half
-		if (entryCount != pktHeader->totalEntries) return false;
-
-		if (entryType == 0)
+		using hb::net::PacketAttributeTypeConfigHeader;
+		using hb::net::PacketAttributeTypeEntry;
+		namespace half = hb::net::attribute_type_half;
+		constexpr auto type = ConfigCacheType::AttributeTypes;
+		const auto& progress = game->m_config_progress.of(type);
+		const bool replaying = LocalCacheManager::get().is_replaying();
+		const auto* header = hb::net::PacketCast<PacketAttributeTypeConfigHeader>(data, msg_size);
+		if (!header || header->header.msg_id != hb::shared::net::MsgId::AttributeTypeConfigContents
+			|| header->header.msg_type != hb::shared::net::MsgType::Confirm
+			|| header->entry_count != header->total_entries || header->packet_index != 0
+			|| header->entry_type > half::secondary
+			|| msg_size != sizeof(*header) + header->entry_count * sizeof(PacketAttributeTypeEntry)
+			|| (header->entry_type == half::secondary && progress.next_page != half::secondary)
+			|| (replaying && (progress.complete || header->entry_type != progress.next_page)))
 		{
-			constexpr size_t entrySize = sizeof(hb::net::PacketAttributePrefixTypeEntry);
-			if (msg_size < headerSize + entryCount * entrySize) return false;
-
-			const auto* entries = reinterpret_cast<const hb::net::PacketAttributePrefixTypeEntry*>(data + headerSize);
-			for (uint16_t i = 0; i < entryCount; i++)
-			{
-				if (entries[i].prefix_id < 16)
-					game->m_prefix_multiplier[entries[i].prefix_id] = entries[i].multiplier;
-			}
-		}
-		else if (entryType == 1)
-		{
-			constexpr size_t entrySize = sizeof(hb::net::PacketAttributeSecondaryTypeEntry);
-			if (msg_size < headerSize + entryCount * entrySize) return false;
-
-			const auto* entries = reinterpret_cast<const hb::net::PacketAttributeSecondaryTypeEntry*>(data + headerSize);
-			for (uint16_t i = 0; i < entryCount; i++)
-			{
-				if (entries[i].secondary_id < 16)
-					game->m_secondary_multiplier[entries[i].secondary_id] = entries[i].multiplier;
-			}
+			discard_affix_download(*game);
+			return false;
 		}
 
-		// The prefix and secondary types each come as one packet, in that order, both with packetIndex 0;
-		// a half without rows is an empty packet
-		record_config_page(game, ConfigCacheType::AttributeTypes, { entryType, 1, 2 }, data, msg_size);
-		hb::logger::log<hb::log_channel::network>("Attribute types loaded (type={}, {} entries)", entryType, entryCount);
+		if (header->entry_type == half::prefix)
+			game->m_affix_multiplier_download = {};
+		auto& multipliers = game->m_affix_multiplier_download[header->entry_type];
+		const auto* entries = reinterpret_cast<const PacketAttributeTypeEntry*>(data + sizeof(*header));
+		for (std::uint16_t i = 0; i < header->entry_count; ++i)
+		{
+			if (entries[i].type_id < std::size(multipliers))
+				multipliers[entries[i].type_id] = entries[i].multiplier;
+		}
 
+		// Each half has packet_index 0 on the wire; the cache counts the two halves as pages.
+		record_config_page(game, type, { header->entry_type, 1, 2 }, data, msg_size);
+		if (!replaying && header->entry_type == half::secondary)
+			publish_affix_download(*game);
+		hb::logger::log<hb::log_channel::network>("Attribute types loaded (type={}, {} entries)",
+			header->entry_type, header->entry_count);
 		return true;
 	}
 
@@ -237,6 +251,11 @@ namespace hb::client
 			if (progress.complete) game->m_item_config_download.publish(game->m_item_config_list);
 			else game->m_item_config_download.reject_page(progress);
 		}
+		else if (type == ConfigCacheType::AttributeTypes)
+		{
+			if (progress.complete) publish_affix_download(*game);
+			else discard_affix_download(*game);
+		}
 		return progress.complete;
 	}
 
@@ -332,6 +351,7 @@ namespace hb::client
 		game->m_color_palette.clear();
 		std::ranges::fill(game->m_prefix_multiplier, uint8_t{ 0 });
 		std::ranges::fill(game->m_secondary_multiplier, uint8_t{ 0 });
+		discard_affix_download(*game);
 		build_item_manager::get().clear_recipes();
 		server_text::clear();
 		game->m_config_progress.sets = {};
@@ -390,7 +410,10 @@ namespace hb::client
 		if (reloadPkt->reload_color_palette)
 			begin_config_resend(game, ConfigCacheType::ColorPalette);
 		if (reloadPkt->reload_attribute_types)
+		{
 			begin_config_resend(game, ConfigCacheType::AttributeTypes);
+			discard_affix_download(*game);
+		}
 		if (reloadPkt->reload_recipes)
 			begin_config_resend(game, ConfigCacheType::Recipes);
 		if (reloadPkt->reload_localization)

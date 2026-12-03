@@ -14,13 +14,14 @@
 #include "dialog_box_item_creator.h"
 #include "dialog_box_tester_menu.h"
 #endif // TESTER_ONLY
-#include "lan_eng.h"
 #include "localization.h"
+#include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cmath>
-#include <format>
 #include <string>
 #include <string_view>
+#include <optional>
 #include "screen_on_game.h"
 #include "audio_manager.h"
 
@@ -63,60 +64,68 @@ namespace NetworkMessageHandlers {
 		event_list_manager::get().add_event(hb::client::tr("notice.combat.death.exit_instruction"), 10);
 	}
 
+	/// <summary>Reads every bounded caption identity before the gameplay snapshot is applied.</summary>
+	template <std::size_t N>
+	static std::optional<std::array<std::string_view, N>> read_reward_caption_keys(
+		std::string_view tail, const std::uint8_t* sizes)
+	{
+		std::array<std::string_view, N> keys;
+		for (std::size_t i = 0; i < keys.size(); ++i)
+		{
+			if (tail.size() < sizes[i]) return std::nullopt;
+			keys[i] = tail.substr(0, sizes[i]);
+			if (!hb::net::notice_wire::valid_key(keys[i])) return std::nullopt;
+			tail.remove_prefix(sizes[i]);
+		}
+		if (!tail.empty()) return std::nullopt;
+		return keys;
+	}
+
 	void HandlePKcaptured(CGame* game, char* data, uint32_t msg_size)
 	{
-		uint32_t exp, reward_gold;
-		int     p_kcount, level;
-		std::string txt;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPKcaptured>(data, msg_size);
 		if (!pkt) return;
-		p_kcount = pkt->pk_count;
-		level = pkt->victim_pk_count;
-		std::string name(hb::client::read_fixed_text(pkt->victim_name));
-		reward_gold = pkt->reward_gold;
-		exp = pkt->exp;
-		txt = std::format(NOTIFYMSG_PK_CAPTURED1, level, name, p_kcount);
-		event_list_manager::get().add_event(txt.c_str(), 10);
-		if (exp > static_cast<uint32_t>(game->m_player->m_exp))
+		const auto keys = read_reward_caption_keys<3>({data + sizeof(*pkt), msg_size - sizeof(*pkt)}, pkt->caption_key_sizes);
+		if (!keys) return;
+
+		// This observation uses the historically named victim_pk_count wire field as the victim's level.
+		const auto level = std::to_string(pkt->victim_pk_count);
+		const auto pk_count = std::to_string(pkt->pk_count);
+		const auto name = hb::client::read_fixed_text(pkt->victim_name);
+		emit_combat_reward_caption(game, (*keys)[0], {{"level", level}, {"player_name", name}, {"pk_count", pk_count}});
+		if (pkt->exp > game->m_player->m_exp)
 		{
-			event_list_manager::get().add_event(hb::client::tr("notice.stats.experience_increased",
-				{{"amount", std::to_string(exp - game->m_player->m_exp)}}), 10);
-			txt = std::format(NOTIFYMSG_PK_CAPTURED3, exp - game->m_player->m_exp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			// Both historical follow-up lines use the observed EXP increase, including the prize-gold line.
+			const auto increase = std::to_string(pkt->exp - game->m_player->m_exp);
+			emit_combat_reward_caption(game, (*keys)[1], {{"amount", increase}});
+			emit_combat_reward_caption(game, (*keys)[2], {{"amount", increase}});
 		}
 	}
 
 	void HandlePKpenalty(CGame* game, char* data, uint32_t msg_size)
 	{
-		uint32_t exp;
-		int     p_kcount, str, vit, dex, iInt, mag, chr;
-		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPKpenalty>(data, msg_size);
 		if (!pkt) return;
-		exp = pkt->exp;
-		str = pkt->str;
-		vit = pkt->vit;
-		dex = pkt->dex;
-		iInt = pkt->intel;
-		mag = pkt->mag;
-		chr = pkt->chr;
-		p_kcount = pkt->pk_count;
-		txt = std::format(NOTIFYMSG_PK_PENALTY1, p_kcount);
-		event_list_manager::get().add_event(txt.c_str(), 10);
-		if (game->m_player->m_exp > exp)
+		const auto keys = read_reward_caption_keys<2>({data + sizeof(*pkt), msg_size - sizeof(*pkt)}, pkt->caption_key_sizes);
+		if (!keys) return;
+
+		auto& player = *game->m_player;
+		const int pk_count = static_cast<int>(pkt->pk_count);
+		const auto count = std::to_string(pk_count);
+		emit_combat_reward_caption(game, (*keys)[0], {{"count", count}});
+		if (player.m_exp > pkt->exp)
 		{
-			txt = std::format(NOTIFYMSG_PK_PENALTY2, game->m_player->m_exp - exp);
-			event_list_manager::get().add_event(txt.c_str(), 10);
+			const auto loss = std::to_string(player.m_exp - pkt->exp);
+			emit_combat_reward_caption(game, (*keys)[1], {{"amount", loss}});
 		}
-		game->m_player->m_exp = exp;
-		game->m_player->m_str = str;
-		game->m_player->m_vit = vit;
-		game->m_player->m_dex = dex;
-		game->m_player->m_int = iInt;
-		game->m_player->m_mag = mag;
-		game->m_player->m_charisma = chr;
-		game->m_player->m_pk_count = p_kcount;
+		player.m_exp = pkt->exp;
+		player.m_str = static_cast<int>(pkt->str);
+		player.m_vit = static_cast<int>(pkt->vit);
+		player.m_dex = static_cast<int>(pkt->dex);
+		player.m_int = static_cast<int>(pkt->intel);
+		player.m_mag = static_cast<int>(pkt->mag);
+		player.m_charisma = static_cast<int>(pkt->chr);
+		player.m_pk_count = pk_count;
 	}
 
 	void HandleEnemyKills(CGame* game, char* data, uint32_t msg_size)
@@ -157,54 +166,40 @@ namespace NetworkMessageHandlers {
 
 	void HandleEnemyKillReward(CGame* game, char* data, uint32_t msg_size)
 	{
-		uint32_t exp;
-		std::string txt;
-
-		int   enemy_kill_count, war_contribution;
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnemyKillReward>(data, msg_size);
 		if (!pkt) return;
+		const auto keys = read_reward_caption_keys<4>({data + sizeof(*pkt), msg_size - sizeof(*pkt)}, pkt->caption_key_sizes);
+		if (!keys) return;
 
-		exp = pkt->exp;
-		enemy_kill_count = static_cast<int>(pkt->kill_count);
-		std::string name(hb::client::read_fixed_text(pkt->killer_name));
-		war_contribution = pkt->war_contribution;
-
-		if (war_contribution > game->m_player->m_war_contribution && !game->m_game_msg_list[21].empty())
+		auto& player = *game->m_player;
+		const int enemy_kill_count = static_cast<int>(pkt->kill_count);
+		const int war_contribution = pkt->war_contribution;
+		if (war_contribution > player.m_war_contribution && !game->m_game_msg_list[21].empty())
 		{
-			std::string warBuf;
-			warBuf = std::format("{} +{}!", game->m_game_msg_list[21], war_contribution - game->m_player->m_war_contribution);
-			hb::client::set_top_msg(game, warBuf.c_str(), 5);
+			const auto gain = std::to_string(war_contribution - player.m_war_contribution);
+			emit_combat_reward_caption(game, (*keys)[3], {{"amount", gain}}, true);
 		}
-		else if (war_contribution < game->m_player->m_war_contribution)
+		player.m_war_contribution = war_contribution;
+
+		const auto victim_name = hb::client::read_fixed_text(pkt->killer_name);
+		emit_combat_reward_caption(game, (*keys)[0], {{"player_name", victim_name}});
+		if (player.m_enemy_kill_count > enemy_kill_count)
 		{
+			const auto loss = std::to_string(player.m_enemy_kill_count - enemy_kill_count);
+			emit_combat_reward_caption(game, (*keys)[1], {{"amount", loss}});
 		}
-		game->m_player->m_war_contribution = war_contribution;
-
-		txt = std::format(NOTIFYMSG_ENEMYKILL_REWARD1, name);
-		event_list_manager::get().add_event(txt.c_str(), 10);
-
-		if (game->m_player->m_enemy_kill_count != enemy_kill_count)
+		else if (player.m_enemy_kill_count < enemy_kill_count)
 		{
-			if (game->m_player->m_enemy_kill_count > enemy_kill_count)
-			{
-				txt = std::format(NOTIFYMSG_ENEMYKILL_REWARD5, game->m_player->m_enemy_kill_count - enemy_kill_count);
-				event_list_manager::get().add_event(txt.c_str(), 10);
-			}
-			else
-			{
-				txt = std::format(NOTIFYMSG_ENEMYKILL_REWARD6, enemy_kill_count - game->m_player->m_enemy_kill_count);
-				event_list_manager::get().add_event(txt.c_str(), 10);
-			}
+			const auto gain = std::to_string(enemy_kill_count - player.m_enemy_kill_count);
+			emit_combat_reward_caption(game, (*keys)[2], {{"amount", gain}});
 		}
 
-		game->m_player->m_exp = exp;
-		game->m_player->m_enemy_kill_count = enemy_kill_count;
+		player.m_exp = pkt->exp;
+		player.m_enemy_kill_count = enemy_kill_count;
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-
-		game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
-		game->get_floating_text().add_notify_text(notify_text_type::enemy_kill, "Enemy Kill!", game->m_cur_time,
-			game->m_player->m_player_object_id, game->m_map_data.get());
+		game->get_floating_text().remove_by_object_id(player.m_player_object_id);
+		game->get_floating_text().add_notify_text(notify_text_type::enemy_kill, hb::client::tr("floating.combat.enemy_kill"),
+			game->m_cur_time, player.m_player_object_id, game->m_map_data.get());
 		hb::client::create_screen_shot(game);
 	}
 

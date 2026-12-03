@@ -104,16 +104,16 @@ static bool append_notice_argument(hb::net::PacketWriter& writer, const notice_v
 }
 
 /// <summary>Encodes and sends a notice after the recipient's localization cache has been enqueued.</summary>
-static void send_notice_packet(CGame& game, int client_h, std::string_view key,
+static int send_notice_packet(CGame& game, int client_h, std::string_view key,
 	std::initializer_list<notice_value> values, std::optional<notice_value> count, bool requires_init_data_sent = true)
 {
-	if (client_h < 0 || client_h >= MaxClients) return;
+	if (client_h < 0 || client_h >= MaxClients) return 0;
 	const CClient* client = game.m_client_list[client_h];
 	if (client == nullptr || client->m_socket == nullptr
-		|| (requires_init_data_sent && !client->m_is_init_data_sent)) return;
+		|| (requires_init_data_sent && !client->m_is_init_data_sent)) return 0;
 
 	const std::size_t argument_count = values.size() + (count.has_value() ? 1 : 0);
-	if (!notice_wire::valid_key(key) || argument_count > notice_wire::max_arguments) return;
+	if (!notice_wire::valid_key(key) || argument_count > notice_wire::max_arguments) return 0;
 
 	hb::net::PacketNotifyNoticeMsg header{};
 	header.header.msg_id = MsgId::Notify;
@@ -125,18 +125,18 @@ static void send_notice_packet(CGame& game, int client_h, std::string_view key,
 	hb::net::PacketWriter writer;
 	writer.AppendBytes(&header, sizeof(header));
 	writer.AppendBytes(key.data(), key.size());
-	if (count && !append_notice_argument(writer, *count)) return;
+	if (count && !append_notice_argument(writer, *count)) return 0;
 	for (auto argument = values.begin(); argument != values.end(); ++argument)
 	{
 		const bool duplicate = std::any_of(values.begin(), argument,
 			[argument](const notice_value& earlier) { return earlier.name == argument->name; });
 		if (duplicate || argument->name == notice_wire::count_name || !append_notice_argument(writer, *argument))
 		{
-			return;
+			return 0;
 		}
 	}
 
-	client->m_socket->send_msg(writer.Data(), writer.size());
+	return client->m_socket->send_msg(writer.Data(), writer.size());
 }
 
 void send_notice(CGame& game, int client_h, std::string_view key, std::initializer_list<notice_value> values)
@@ -340,6 +340,41 @@ static int send_ability_status(CGame& game, int client_h, hb::net::special_abili
 	writer.AppendBytes(captions.primary.data(), captions.primary.size());
 	writer.AppendBytes(captions.detail.data(), captions.detail.size());
 	return client->m_socket->send_msg(writer.Data(), writer.size());
+}
+
+constexpr std::array<std::string_view, 4> enemy_reward_keys{{
+	"notice.combat.enemy_killed",
+	"notice.combat.enemy_kill_count_decreased",
+	"notice.combat.enemy_kill_count_increased",
+	"notice.combat.enemy_war_contribution",
+}};
+
+constexpr std::array<std::string_view, 3> criminal_capture_keys{{
+	"notice.combat.criminal_captured",
+	"notice.combat.capture_exp_gained",
+	"notice.combat.capture_prize_gold",
+}};
+
+constexpr std::array<std::string_view, 2> pk_penalty_keys{{
+	"notice.combat.pk_penalty",
+	"notice.combat.pk_exp_lost",
+}};
+
+/// <summary>Sends the gameplay snapshot with its bounded presentation keys on the same wire frame.</summary>
+template <typename Packet, std::size_t N>
+static int send_reward_snapshot(CClient& client, Packet& packet, const std::array<std::string_view, N>& keys)
+{
+	static_assert(N == sizeof(packet.caption_key_sizes));
+	for (std::size_t i = 0; i < keys.size(); ++i)
+	{
+		if (!notice_wire::valid_key(keys[i])) return 0;
+		packet.caption_key_sizes[i] = static_cast<std::uint8_t>(keys[i].size());
+	}
+	hb::net::PacketWriter writer;
+	writer.AppendBytes(&packet, sizeof(packet));
+	for (const auto key : keys)
+		writer.AppendBytes(key.data(), key.size());
+	return client.m_socket->send_msg(writer.Data(), writer.size());
 }
 
 void send_special_ability_ready(CGame& game, int client_h)
@@ -687,7 +722,7 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.kill_count = static_cast<uint32_t>(game.m_client_list[to_h]->m_enemy_kill_count);
 		copy_text(pkt.killer_name, wire_text(game.m_client_list[v1]->m_char_name));
 		pkt.war_contribution = static_cast<int16_t>(game.m_client_list[to_h]->m_war_contribution);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		ret = send_reward_snapshot(*game.m_client_list[to_h], pkt, enemy_reward_keys);
 	}
 	break;
 
@@ -701,7 +736,7 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		write_notify_text(pkt.victim_name, string);
 		pkt.reward_gold = static_cast<uint32_t>(game.m_client_list[to_h]->m_reward_gold);
 		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		ret = send_reward_snapshot(*game.m_client_list[to_h], pkt, criminal_capture_keys);
 	}
 	break;
 
@@ -718,7 +753,7 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.mag = static_cast<uint32_t>(game.m_client_list[to_h]->m_mag);
 		pkt.chr = static_cast<uint32_t>(game.m_client_list[to_h]->m_charisma);
 		pkt.pk_count = static_cast<uint32_t>(game.m_client_list[to_h]->m_player_kill_count);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		ret = send_reward_snapshot(*game.m_client_list[to_h], pkt, pk_penalty_keys);
 	}
 	break;
 
@@ -1380,12 +1415,12 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 
 	case Notify::EnergySphereCreated:
 	{
-		hb::net::PacketNotifyEnergySphereCreated pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.x = static_cast<int16_t>(v1);
-		pkt.y = static_cast<int16_t>(v2);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		constexpr bool requires_init_data_sent = false;
+		const auto x = static_cast<std::int64_t>(static_cast<std::int16_t>(v1));
+		const auto y = static_cast<std::int64_t>(static_cast<std::int16_t>(v2));
+		ret = send_notice_packet(game, to_h, "notice.crusade.sphere.spawned", {{"x", x}, {"y", y}}, std::nullopt, requires_init_data_sent);
+		if (ret >= 0)
+			ret = send_notice_packet(game, to_h, "notice.crusade.sphere.reward_instructions", {}, std::nullopt, requires_init_data_sent);
 	}
 	break;
 	case Notify::NotFlagSpot:
@@ -1439,7 +1474,33 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.goal = static_cast<int16_t>(v3);
 		write_notify_text(pkt.name, string);
 		pkt.contribution = static_cast<int32_t>(v4);
-		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		const CClient& recipient = *game.m_client_list[to_h];
+		ret = recipient.m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		if (ret < 0) break;
+
+		constexpr bool requires_init_data_sent = false;
+		const auto name = wire_text(pkt.name);
+		const bool is_penalty = pkt.side == pkt.goal;
+		if (name == wire_text(recipient.m_char_name))
+		{
+			if (is_penalty)
+				send_notice_packet(game, to_h, "notice.crusade.sphere.enemy_portal_penalty", {}, std::nullopt, requires_init_data_sent);
+			else
+				send_notice_packet(game, to_h, "notice.crusade.sphere.portal_reward", {}, std::nullopt, requires_init_data_sent);
+		}
+		else if (is_penalty)
+		{
+			// The old caption uses the recipient's faction, including the neutral client's Aresden default.
+			const auto location = wire_text(recipient.m_location);
+			if (location.starts_with("elvine") || location.starts_with("elvhunter"))
+				send_notice_packet(game, to_h, "notice.crusade.sphere.enemy_portal_elvine", {{"player", name}}, std::nullopt, requires_init_data_sent);
+			else
+				send_notice_packet(game, to_h, "notice.crusade.sphere.enemy_portal_aresden", {{"player", name}}, std::nullopt, requires_init_data_sent);
+		}
+		else if (pkt.goal == 1)
+			send_notice_packet(game, to_h, "notice.crusade.sphere.goal_elvine", {{"player", name}}, std::nullopt, requires_init_data_sent);
+		else if (pkt.goal == 2)
+			send_notice_packet(game, to_h, "notice.crusade.sphere.goal_aresden", {{"player", name}}, std::nullopt, requires_init_data_sent);
 	}
 	break;
 

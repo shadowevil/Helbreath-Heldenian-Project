@@ -2,6 +2,8 @@
 #include <string_view>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <utility>
 #include "item/item_instance_data.h"
 
 class CGame;
@@ -129,6 +131,10 @@ namespace NetworkMessageHandlers
 	/// <summary>Displays queued notices in receive order once localization and any required item configuration are ready.</summary>
 	/// <tags>notice, localization, cache</tags>
 	void flush_pending_notices(CGame* game);
+
+	/// <summary>Presents a validated combat caption in notice order without replaying the reward state.</summary>
+	void emit_combat_reward_caption(CGame* game, std::string_view key,
+		std::initializer_list<std::pair<std::string_view, std::string_view>> values, bool top_banner = false);
 
 	/// <summary>Clears queued special-ability captions at the start of a new login.</summary>
 	void clear_pending_ability_captions();

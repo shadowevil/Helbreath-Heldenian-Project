@@ -42,7 +42,7 @@ KEY_TABLES = {
     ),
     Path("sources/client/screen_login.cpp"): ("labels", "help_key"),
     Path("sources/client/screen_main_menu.cpp"): ("items",),
-    NOTICE_SENDER: ("npc_talk_keys", "ability_status_keys", "ability_type_keys", "default_body_key"),
+    NOTICE_SENDER: ("npc_talk_keys", "ability_status_keys", "ability_type_keys", "default_body_key", "enemy_reward_keys", "criminal_capture_keys", "pk_penalty_keys"),
 }
 BAKED_BUTTONS = Path("sources/client/panel_kit.cpp")
 LOGIN_RESULTS = Path("sources/client/overlay_log_res_msg.cpp")

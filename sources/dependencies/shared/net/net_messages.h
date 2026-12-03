@@ -245,7 +245,7 @@ namespace Notify
 		DamageMove                              = 0x0B74,
 		ForceDisconn                            = 0x0B75,
 		QueryJoinParty                          = 0x0B81,
-		EnergySphereCreated                     = 0x0B90,
+		EnergySphereCreated                     = 0x0B90, // Server dispatch only; sent as keyed NoticeMsg.
 		EnergySphereGoalIn                      = 0x0B91,
 		SpecialAbilityStatus                    = 0x0B93,
 		Crusade                                 = 0x0B94,

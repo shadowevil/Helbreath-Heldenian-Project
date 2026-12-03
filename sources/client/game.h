@@ -339,8 +339,10 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 
 	hb::client::color_palette m_color_palette;
 
-	uint8_t m_prefix_multiplier[16]{};
-	uint8_t m_secondary_multiplier[16]{};
+	static constexpr std::size_t affix_multiplier_count = 16;
+	uint8_t m_prefix_multiplier[affix_multiplier_count]{};
+	uint8_t m_secondary_multiplier[affix_multiplier_count]{};
+	std::array<std::array<uint8_t, affix_multiplier_count>, 2> m_affix_multiplier_download{};
 
 	class npc_config
 	{

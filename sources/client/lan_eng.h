@@ -998,12 +998,9 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	NOTIFYMSG_DROPITEMFIN_ERASEITEM5	"You dropped {}." // Snoopy
 
 
-#define	NOTIFYMSG_ENEMYKILL_REWARD1	"You killed the enemy {}!"
 #define	NOTIFYMSG_ENEMYKILL_REWARD2	"You killed the enemy {} of {} guild!"
 #define	EXP_DECREASED	"Exp has been decreased by {}points."
 #define	EXP_INCREASED	"Exp has been increased by {}points."
-#define	NOTIFYMSG_ENEMYKILL_REWARD5	"Enemy-Kill-Count has been decreased by {}points."
-#define	NOTIFYMSG_ENEMYKILL_REWARD6	"Enemy-Kill-Count has been increased by {}points."
 
 
 
@@ -1132,12 +1129,8 @@ inline constexpr std::string_view logout_refused_poisoned = "You cannot log out 
 #define	NOTIFYMSG_NEW_GUILDMAN1	"{} has joined your guild."
 
 
-#define	NOTIFYMSG_PK_CAPTURED1	"Level {} win in a battle against the Criminal {}({})!"
-#define	NOTIFYMSG_PK_CAPTURED3	"You can receive {} prize gold."
 
 
-#define	NOTIFYMSG_PK_PENALTY1	"You received a PK penalty because you killed an innocent player! PK-Count({})"
-#define	NOTIFYMSG_PK_PENALTY2	"Exp has been decreased by {} points!"
 
 #define	NOTIFYMSG_PLAYER_SHUTUP1	"You got a penalty that you can't chat for {}seconds"
 #define	NOTIFYMSG_PLAYER_SHUTUP2	"You gave {} a penalty that he can't chat for {}seconds."

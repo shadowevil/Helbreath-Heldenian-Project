@@ -256,6 +256,8 @@
 {"key": "ui.guild.title", "enUS": "Guild Menu"}
 {"key": "ui.level_up.title", "enUS": "Level up Setting"}
 {"key": "ui.item_upgrade.title", "enUS": "Item Upgrade"}
+{"key": "notice.crusade.neutral_town_restriction", "enUS": "Beginners cannot go to the town during all-out battle."}
+{"key": "ui.crusade.report.building_durability", "enUS": "Building durability : {aresden_crusade} {aresden_industry} {elvine_crusade} {elvine_industry}"}
 {"key": "ui.crusade.commander.title", "enUS": "Commander Menu"}
 {"key": "ui.crusade.constructor.title", "enUS": "Constructor Menu"}
 {"key": "ui.crusade.soldier.title", "enUS": "Soldier Menu"}
@@ -279,9 +281,6 @@
 {"key": "notice.crafting.insufficient_materials", "enUS": "There is not enough material"}
 {"key": "notice.crafting.manufacture.failed", "enUS": "Failed on manufacturing item."}
 {"key": "notice.crafting.manufacture.succeeded", "enUS": "Item manufacture success!"}
-{"key": "notice.crusade.sphere.enemy_portal_penalty", "enUS": "You pushed energy sphere to enemy's portal! Contribution decreased by 10 points."}
-{"key": "notice.crusade.sphere.portal_reward", "enUS": "Congulaturations! You brought energy sphere to portal and earned Contribution!"}
-{"key": "notice.crusade.sphere.reward_instructions", "enUS": "A player who push energy sphere to the portal of his city will earn Contribution."}
 {"key": "notice.exchange.canceled", "enUS": "Item exchange has been cancelled!"}
 {"key": "notice.exchange.completed", "enUS": "Item exchanged!"}
 {"key": "notice.exchange.other_player_may_have_canceled", "enUS": "Maybe the other side has cancelled the exchange."}
@@ -1406,3 +1405,4 @@
 {"key": "notice.shop.empty", "enUS": "This shop has no items available."}
 {"key": "notice.teleport.debug_destination_list", "enUS": "Teleport ???"}
 {"key": "notice.teleport.debug_charge_result", "enUS": "charged teleport ?"}
+{"key": "floating.combat.enemy_kill", "enUS": "Enemy Kill!"}

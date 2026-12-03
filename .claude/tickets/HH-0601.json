@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T15:13:46Z",
-  "updated": "2026-12-03T06:33:51Z",
+  "updated": "2026-12-03T07:07:12Z",
   "links": {
     "commits": [
       "e029f37b",
@@ -45,7 +45,8 @@
       "32652f8f",
       "a447c661",
       "1dcf0a22",
-      "cc8790d0"
+      "cc8790d0",
+      "8294f832"
     ],
     "files": [
       ".claude/design/plans/hh-0601-localization.md"
@@ -332,6 +333,26 @@
       "author": "pm",
       "at": "2026-12-03T06:33:51Z",
       "body": "Item Upgrade control and material caption slice deployed after an independent review and clean Windows Debug All build. Gated live screens verified three and zero stones, separate armor and weapon warnings, item artwork with Dagger name, and no upgrade request. Authoritative outcome notices remain open under S25. Fishing fixture placed a real pool, but no server preview arrived before the inventory action could be verified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T06:51:39Z",
+      "body": "P18 derives a fresh scratch world from the generated seed. Compared against the preceding private world and verified 43 content tables and 6,846 rows. Exactly 17 localized message rows were inserted, only display label/format columns were removed from affix tables, and every retained data field matched. The 325-entry general archive verifies against source. Windows Debug All passed for the initial clean P18 candidate. Independent review found edge cases in affix reload and prepublication notice ordering, now addressed in the candidate pending rebuild and rerun."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:02:20Z",
+      "body": "P18 live isolated verification passed for cold and warm login, both 39-byte affix packets, atomic stock reload, byte-identical 82-byte cached payload, and the Critical Dagger tooltip with +10 Critical Hit Damage and +28 Hitting Probability. Verified natural enemy kill against the named scratch player, including Killed packet, +239 EXP, +1 EK, unchanged PK and saved screenshot. All 17 gated combat receive matrix cases passed, including malformed no-mutation cases. Verified both sphere reward and penalty portals with both factions: actual state precedes localizable caption, and carrier contribution became 40 or 25 as appropriate. Rare deferred-feed/banner interleaving is source-reviewed. Fishing still pending the complete cast timer."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:04:10Z",
+      "body": "Fishing verified in isolated Aresden Farm. The gated fixture placed one pool using production create_fish, selected a genuine equipped-free inventory rod through the normal client use handler, and made one ordinary world cast. The real game link sent a single 11-byte EventFishMode with item 573. The client rendered Crucian Carp with art, 25 Gold, 4 percent and Try Now. The preview closed without a Try Now request or catch. All temporary fixtures were removed from the clean build."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T07:07:11Z",
+      "body": "Natural enemy, PK penalty, and criminal capture all verified through normal input on the matched scratch pair. Verified state, authoritative captions and expected game packet sizes, alongside prior P14 typed NPC death and this run player Killed. The clean Windows Debug All build passed after removing test-only gates, its world-entry smoke passed, and the developer pair rolled forward to protocol 18. Canonical deployment matches 6,846 world rows across 43 tables and both listeners are ready. Remaining Crusade neutral warning and both durability-report formatting samples stay open."
     }
   ],
   "goals": [
@@ -392,8 +413,8 @@
         {
           "id": "S5",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:51:41Z",
           "done": null
         },
         {
@@ -511,9 +532,9 @@
         {
           "id": "S22",
           "title": "sources/client/dialog_box_fishing.cpp - Key fishing actions and review remaining bait/fish status presentation",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:36:09Z",
-          "done": null
+          "done": "2026-12-03T07:04:10Z"
         },
         {
           "id": "S23",
@@ -637,15 +658,15 @@
         {
           "id": "S40",
           "title": "sources/client/network_messages_combat.cpp - Move death, PK and enemy reward text to typed server notices and preserve attacker identity and event sequence",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:07Z",
+          "done": "2026-12-03T07:07:11Z"
         },
         {
           "id": "S41",
           "title": "sources/client/network_messages_crusade.cpp - Move six authoritative event messages to server catalog and key two client durability report format sites",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:35:07Z",
           "done": null
         },
         {
@@ -728,36 +749,36 @@
         {
           "id": "S53",
           "title": "sources/server/notify_sender.cpp - Inventory typed notices and remaining raw name arguments; preserve state packets, sequencing and per-field identities",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:35:07Z",
           "done": null
         },
         {
           "id": "S54",
           "title": "sources/server/game.cpp - Keep state dispatch separate from event notices and pass explicit typed identities for remaining text-bearing packets",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:35:08Z",
           "done": null
         },
         {
           "id": "S55",
           "title": "sources/server/combat_manager.cpp - Set explicit NPC display key or config identity on death and kill feeds, leaving player names opaque",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:08Z",
+          "done": "2026-12-03T07:07:12Z"
         },
         {
           "id": "S56",
           "title": "sources/server/loot_manager.cpp - Move PK/capture/reward display to keyed server notices while preserving counts, state and ordering",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:08Z",
+          "done": "2026-12-03T07:07:12Z"
         },
         {
           "id": "S57",
           "title": "sources/server/war_manager.cpp - Key beginner warning, sphere creation/drop and goal messages with side, name and coordinates supplied as data",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-03T06:35:08Z",
           "done": null
         },
         {
@@ -882,9 +903,9 @@
         {
           "id": "S75",
           "title": "sources/server/config_distribution.cpp - Convert NPC/item and address affix display metadata; use deterministic shared delivery/hash and order localization before dependents",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-02T22:36:10Z",
-          "done": null
+          "done": "2026-12-03T07:02:20Z"
         },
         {
           "id": "S76",
@@ -973,16 +994,16 @@
         {
           "id": "S88",
           "title": "sources/dependencies/shared/packet/packet_attribute_type_config.h - Reconcile legacy unused affix text arrays with authoritative keyed labels and multiplier shape",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:09Z",
+          "done": "2026-12-03T07:02:20Z"
         },
         {
           "id": "S89",
           "title": "sources/dependencies/shared/packet/packet_notify.h - Preserve gameplay state and use typed NPC/item identity in affected event packets",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:09Z",
+          "done": "2026-12-03T07:07:12Z"
         },
         {
           "id": "S90",
@@ -1015,16 +1036,16 @@
         {
           "id": "S94",
           "title": "sources/database/gamedata/attribute_prefix_types.data.sql - Reconcile client effect labels/abbreviations with canonical display metadata and preserve existing behavior",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:09Z",
+          "done": "2026-12-03T07:02:20Z"
         },
         {
           "id": "S95",
           "title": "sources/database/gamedata/attribute_secondary_types.data.sql - Reconcile client effect label/format with canonical display metadata",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:35:09Z",
+          "done": "2026-12-03T07:02:20Z"
         },
         {
           "id": "S96",
@@ -1064,16 +1085,16 @@
         {
           "id": "S101",
           "title": "sources/database/build_databases.py - Regenerate or verify world database seed using normal source-of-truth workflow",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:51:40Z",
+          "done": "2026-12-03T06:51:40Z"
         },
         {
           "id": "S102",
           "title": "sources/database/world/data/0001_seed_world_content.sql - Regenerate seed from sidecars and compare all unaffected gameplay fields",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T06:51:40Z",
+          "done": "2026-12-03T06:51:40Z"
         },
         {
           "id": "S103",
@@ -1218,23 +1239,23 @@
         {
           "id": "S123",
           "title": "sources/server/fishing_manager.cpp - Send a typed fishing preview item ID and preserve state",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:28:13Z",
-          "done": null
+          "done": "2026-12-03T07:04:10Z"
         },
         {
           "id": "S124",
           "title": "sources/client/fishing_manager.cpp - Resolve the fish preview by item ID and authoritative cached name",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:28:13Z",
-          "done": null
+          "done": "2026-12-03T07:04:10Z"
         },
         {
           "id": "S125",
           "title": "sources/client/dialog_box_fishing.cpp - Render the fish preview through the item catalog lookup",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-03T06:28:13Z",
-          "done": null
+          "done": "2026-12-03T07:04:10Z"
         },
         {
           "id": "S126",

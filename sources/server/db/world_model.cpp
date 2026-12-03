@@ -62,9 +62,6 @@ namespace hb::server::db
 				table_builder t("attribute_prefix_types");
 				t.integer("prefix_id").key();
 				t.text("name");
-				t.text("display_name");
-				t.text("effect_label");
-				t.text("effect_format");
 				t.integer("min_value").defaults("0");
 				t.integer("max_value").defaults("0");
 				t.integer("weapon_color").defaults("0");
@@ -75,8 +72,6 @@ namespace hb::server::db
 				table_builder t("attribute_secondary_types");
 				t.integer("secondary_id").key();
 				t.text("name");
-				t.text("effect_label");
-				t.text("effect_format");
 				t.integer("min_value").defaults("0");
 				t.integer("max_value").defaults("0");
 				t.integer("multiplier").defaults("1");

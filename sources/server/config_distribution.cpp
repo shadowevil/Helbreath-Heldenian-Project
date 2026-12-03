@@ -605,136 +605,45 @@ void build_multiplier_lookup(CGame& game)
 		(int)game.m_attribute_prefix_types.size(), (int)game.m_attribute_secondary_types.size());
 }
 
+
+/// <summary>Builds the two ordered affix multiplier packets shared by hashing and delivery.</summary>
+static std::vector<std::vector<char>> build_attribute_type_packets(const CGame& game)
+{
+	namespace half = hb::net::attribute_type_half;
+	std::vector<std::vector<char>> packets;
+	packets.reserve(2);
+	const auto append_half = [&packets](const auto& entries, half::type entry_type, auto id)
+	{
+		hb::net::PacketAttributeTypeConfigHeader header{};
+		header.header.msg_id = MsgId::AttributeTypeConfigContents;
+		header.header.msg_type = MsgType::Confirm;
+		header.entry_count = static_cast<std::uint16_t>(entries.size());
+		header.total_entries = header.entry_count;
+		header.entry_type = entry_type;
+
+		hb::net::PacketWriter writer;
+		writer.Reserve(sizeof(header) + entries.size() * sizeof(hb::net::PacketAttributeTypeEntry));
+		writer.AppendBytes(&header, sizeof(header));
+		for (const auto& entry : entries)
+		{
+			const hb::net::PacketAttributeTypeEntry packet{entry.*id, entry.multiplier};
+			writer.AppendBytes(&packet, sizeof(packet));
+		}
+		packets.emplace_back(writer.Data(), writer.Data() + writer.size());
+	};
+	append_half(game.m_attribute_prefix_types, half::prefix, &attribute_prefix_type_entry::prefix_id);
+	append_half(game.m_attribute_secondary_types, half::secondary, &attribute_secondary_type_entry::secondary_id);
+	return packets;
+}
+
 void compute_attribute_types_hash(CGame& game)
 {
-	constexpr size_t headerSize = sizeof(hb::net::PacketAttributeTypeConfigHeader);
-	constexpr size_t prefixEntrySize = sizeof(hb::net::PacketAttributePrefixTypeEntry);
-	constexpr size_t secondaryEntrySize = sizeof(hb::net::PacketAttributeSecondaryTypeEntry);
-
-	std::vector<uint8_t> allData;
-
-	{
-		char buf[hb::shared::limits::ConfigPageSize]{};
-		auto* pktHeader = reinterpret_cast<hb::net::PacketAttributeTypeConfigHeader*>(buf);
-		pktHeader->header.msg_id = MsgId::AttributeTypeConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalEntries = static_cast<uint16_t>(game.m_attribute_prefix_types.size());
-		pktHeader->packetIndex = 0;
-		pktHeader->entryType = 0;
-
-		auto* entries = reinterpret_cast<hb::net::PacketAttributePrefixTypeEntry*>(buf + headerSize);
-		uint16_t count = 0;
-		for (const auto& e : game.m_attribute_prefix_types)
-		{
-			entries[count].prefix_id = e.prefix_id;
-			entries[count].multiplier = e.multiplier;
-			count++;
-		}
-		pktHeader->entryCount = count;
-		size_t packetSize = headerSize + (count * prefixEntrySize);
-		append_cached_packet(allData, buf, packetSize);
-	}
-
-	{
-		char buf[hb::shared::limits::ConfigPageSize]{};
-		auto* pktHeader = reinterpret_cast<hb::net::PacketAttributeTypeConfigHeader*>(buf);
-		pktHeader->header.msg_id = MsgId::AttributeTypeConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalEntries = static_cast<uint16_t>(game.m_attribute_secondary_types.size());
-		pktHeader->packetIndex = 0;
-		pktHeader->entryType = 1;
-
-		auto* entries = reinterpret_cast<hb::net::PacketAttributeSecondaryTypeEntry*>(buf + headerSize);
-		uint16_t count = 0;
-		for (const auto& e : game.m_attribute_secondary_types)
-		{
-			entries[count].secondary_id = e.secondary_id;
-			entries[count].multiplier = e.multiplier;
-			count++;
-		}
-		pktHeader->entryCount = count;
-		size_t packetSize = headerSize + (count * secondaryEntrySize);
-		append_cached_packet(allData, buf, packetSize);
-	}
-
-	game.m_config_hash[6] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
+	game.m_config_hash[6] = hash_config_packets(build_attribute_type_packets(game));
 }
 
 bool send_client_attribute_types(CGame& game, int client_h)
 {
-	if (game.m_client_list[client_h] == nullptr) return false;
-
-	constexpr size_t headerSize = sizeof(hb::net::PacketAttributeTypeConfigHeader);
-	constexpr size_t prefixEntrySize = sizeof(hb::net::PacketAttributePrefixTypeEntry);
-	constexpr size_t secondaryEntrySize = sizeof(hb::net::PacketAttributeSecondaryTypeEntry);
-
-	{
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketAttributeTypeConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::AttributeTypeConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalEntries = static_cast<uint16_t>(game.m_attribute_prefix_types.size());
-		pktHeader->packetIndex = 0;
-		pktHeader->entryType = 0;
-
-		auto* entries = reinterpret_cast<hb::net::PacketAttributePrefixTypeEntry*>(G_cData50000 + headerSize);
-		uint16_t count = 0;
-		for (const auto& e : game.m_attribute_prefix_types)
-		{
-			entries[count].prefix_id = e.prefix_id;
-			entries[count].multiplier = e.multiplier;
-			count++;
-		}
-		pktHeader->entryCount = count;
-		size_t packetSize = headerSize + (count * prefixEntrySize);
-
-		int ret = game.m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send attribute prefix types: Client({})", client_h);
-			game.delete_client(client_h, true, true);
-			return false;
-		}
-	}
-
-	{
-		std::memset(G_cData50000, 0, sizeof(G_cData50000));
-
-		auto* pktHeader = reinterpret_cast<hb::net::PacketAttributeTypeConfigHeader*>(G_cData50000);
-		pktHeader->header.msg_id = MsgId::AttributeTypeConfigContents;
-		pktHeader->header.msg_type = MsgType::Confirm;
-		pktHeader->totalEntries = static_cast<uint16_t>(game.m_attribute_secondary_types.size());
-		pktHeader->packetIndex = 0;
-		pktHeader->entryType = 1;
-
-		auto* entries = reinterpret_cast<hb::net::PacketAttributeSecondaryTypeEntry*>(G_cData50000 + headerSize);
-		uint16_t count = 0;
-		for (const auto& e : game.m_attribute_secondary_types)
-		{
-			entries[count].secondary_id = e.secondary_id;
-			entries[count].multiplier = e.multiplier;
-			count++;
-		}
-		pktHeader->entryCount = count;
-		size_t packetSize = headerSize + (count * secondaryEntrySize);
-
-		int ret = game.m_client_list[client_h]->m_socket->send_msg(G_cData50000, static_cast<int>(packetSize));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			hb::logger::log("Failed to send attribute secondary types: Client({})", client_h);
-			game.delete_client(client_h, true, true);
-			return false;
-		}
-	}
-
-	return true;
+	return send_config_packets(game, client_h, build_attribute_type_packets(game), "attribute types");
 }
 
 void reload_attribute_types(CGame& game)

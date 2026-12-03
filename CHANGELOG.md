@@ -864,3 +864,4 @@ Localized startup errors and client stat changes, and preserved window cleanup w
 Localized the authoritative level-up notice and preserved the order of stat updates and experience feedback.
 Localized Party, City Hall, and quest captions and restored the named recipient in item stack prompts.
 Localized the Item Upgrade controls, instructions, and material count captions.
+Updated protocol 18 with keyed combat rewards and Crusade sphere messages, and published affix cache updates atomically.

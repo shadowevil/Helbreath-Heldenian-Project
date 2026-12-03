@@ -161,12 +161,6 @@ namespace net {
 		char name[1];
 	};
 
-	struct HB_PACKED PacketNotifyEnergySphereCreated {
-		PacketHeader header;
-		int16_t x;
-		int16_t y;
-	};
-
 	struct HB_PACKED PacketNotifySuperAttackLeft {
 		PacketHeader header;
 		int16_t left;
@@ -481,7 +475,9 @@ namespace net {
 		uint32_t kill_count;
 		char killer_name[hb::shared::limits::CharNameLen];
 		int16_t war_contribution;
+		std::uint8_t caption_key_sizes[4];
 	};
+	static_assert(sizeof(PacketNotifyEnemyKillReward) == 31);
 
 	struct HB_PACKED PacketNotifyPKcaptured {
 		PacketHeader header;
@@ -490,7 +486,9 @@ namespace net {
 		char victim_name[hb::shared::limits::CharNameLen];
 		uint32_t reward_gold;
 		uint32_t exp;
+		std::uint8_t caption_key_sizes[3];
 	};
+	static_assert(sizeof(PacketNotifyPKcaptured) == 32);
 
 	struct HB_PACKED PacketNotifyPKpenalty {
 		PacketHeader header;
@@ -502,7 +500,9 @@ namespace net {
 		uint32_t mag;
 		uint32_t chr;
 		uint32_t pk_count;
+		std::uint8_t caption_key_sizes[2];
 	};
+	static_assert(sizeof(PacketNotifyPKpenalty) == 40);
 
 	/// <summary>Death notification with an opaque player name or an NPC localization key.</summary>
 	/// <remarks>A nonzero NPC key length selects the key. Empty player and key fields mean no attacker name.</remarks>

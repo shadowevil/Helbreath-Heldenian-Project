@@ -176,7 +176,6 @@ namespace NetworkMessageHandlers {
 	void HandleGrandMagicResult(CGame* game, char* data, uint32_t msg_size);
 	void HandleNoMoreCrusadeStructure(CGame* game, char* data, uint32_t msg_size);
 	void HandleEnergySphereGoalIn(CGame* game, char* data, uint32_t msg_size);
-	void HandleEnergySphereCreated(CGame* game, char* data, uint32_t msg_size);
 	void HandleMeteorStrikeComing(CGame* game, char* data, uint32_t msg_size);
 	void HandleMeteorStrikeHit(CGame* game, char* data, uint32_t msg_size);
 	void HandleCannotConstruct(CGame* game, char* data, uint32_t msg_size);
@@ -349,7 +348,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::grand_magic_result: NetworkMessageHandlers::HandleGrandMagicResult(m_game, data, msg_size); return true;
 		case Notify::NoMoreCrusadeStructure: NetworkMessageHandlers::HandleNoMoreCrusadeStructure(m_game, data, msg_size); return true;
 		case Notify::EnergySphereGoalIn: NetworkMessageHandlers::HandleEnergySphereGoalIn(m_game, data, msg_size); return true;
-		case Notify::EnergySphereCreated: NetworkMessageHandlers::HandleEnergySphereCreated(m_game, data, msg_size); return true;
 		case Notify::meteor_strike_coming: NetworkMessageHandlers::HandleMeteorStrikeComing(m_game, data, msg_size); return true;
 		case Notify::MeteorStrikeHit: NetworkMessageHandlers::HandleMeteorStrikeHit(m_game, data, msg_size); return true;
 		case Notify::cannot_construct: NetworkMessageHandlers::HandleCannotConstruct(m_game, data, msg_size); return true;

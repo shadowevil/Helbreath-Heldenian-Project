@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <cstdio>
@@ -33,6 +34,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 #include "screen_on_game.h"
 #include "agent_journal.h"
 #include "dialog_box_ids.h"
@@ -94,12 +96,25 @@ struct map_lock_notice
 constexpr unsigned char map_lock_banner_seconds = 10;
 constexpr std::size_t max_pending_notices = 32;
 
+struct combat_reward_caption
+{
+	std::string key;
+	std::vector<std::pair<std::string_view, std::string>> values;
+	std::optional<std::uint32_t> banner_time;
+	std::uint64_t banner_generation = 0;
+};
+
+constexpr unsigned char reward_banner_seconds = 5;
+
 struct pending_notice_queue
 {
-	std::deque<std::string> packets;
+	std::deque<std::variant<std::string, combat_reward_caption>> entries;
 	std::deque<std::string> broadcasts;
 	std::optional<map_lock_notice> map_lock;
+	std::optional<combat_reward_caption> combat_banner;
 	std::size_t bytes = 0;
+	std::size_t packet_count = 0;
+	std::size_t combat_count = 0;
 };
 
 /// <summary>The current game session's queued notices, used on the main thread.</summary>
@@ -115,22 +130,67 @@ static void queue_notice(std::string_view packet)
 {
 	constexpr std::size_t max_pending_notice_bytes = 32 * 1024;
 	auto& notices = pending_notices();
-	if (notices.packets.size() >= max_pending_notices || notices.bytes + packet.size() > max_pending_notice_bytes)
+	if (notices.packet_count >= max_pending_notices || notices.bytes + packet.size() > max_pending_notice_bytes)
 	{
 		return;
 	}
-	notices.packets.emplace_back(packet);
+	notices.entries.emplace_back(std::in_place_type<std::string>, packet);
+	++notices.packet_count;
 	notices.bytes += packet.size();
+}
+
+/// <summary>Displays one accepted caption with its original banner lifetime.</summary>
+static void display_combat_reward_caption(CGame* game, const combat_reward_caption& caption)
+{
+	std::vector<hb::client::localization::value_pair> values;
+	values.reserve(caption.values.size());
+	for (const auto& [name, value] : caption.values)
+		values.emplace_back(name, value);
+	const auto text = hb::client::expand_placeholders(hb::client::server_text::text(caption.key), values);
+	if (caption.banner_time)
+		hb::client::set_top_msg(game, text, reward_banner_seconds, caption.banner_time);
+	else
+		event_list_manager::get().add_event(text, 10);
+}
+
+/// <summary>Presents the newest combat banner independently and keeps combat feed captions in notice order.</summary>
+void emit_combat_reward_caption(CGame* game, std::string_view key,
+	std::initializer_list<hb::client::localization::value_pair> values, bool top_banner)
+{
+	combat_reward_caption caption;
+	caption.key = key;
+	for (const auto& [name, value] : values)
+		caption.values.emplace_back(name, value);
+	if (top_banner)
+		caption.banner_time = GameClock::get_time_ms();
+
+	auto& notices = pending_notices();
+	// Ready banners use the independent top overlay even if an earlier feed entry needs another cache.
+	if ((top_banner || notices.entries.empty()) && hb::client::server_text::has_published_catalog())
+	{
+		display_combat_reward_caption(game, caption);
+		return;
+	}
+
+	if (caption.banner_time)
+	{
+		const auto* screen = game->on_game();
+		if (screen == nullptr) return;
+		hb::client::set_top_msg(game, {}, reward_banner_seconds, caption.banner_time);
+		caption.banner_generation = screen->m_top_msg_generation;
+		notices.combat_banner = std::move(caption);
+		return;
+	}
+
+	if (notices.combat_count >= max_pending_notices) return;
+	notices.entries.emplace_back(std::move(caption));
+	++notices.combat_count;
 }
 
 void clear_pending_notices()
 {
 	clear_pending_ability_captions();
-	auto& notices = pending_notices();
-	notices.packets.clear();
-	notices.broadcasts.clear();
-	notices.map_lock.reset();
-	notices.bytes = 0;
+	pending_notices() = {};
 }
 
 struct localized_name_key
@@ -505,7 +565,7 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 {
 	if (data == nullptr) return;
 	const std::string_view packet(data, msg_size);
-	if (!try_display_notice(game, packet, pending_notices().packets.empty()))
+	if (!try_display_notice(game, packet, pending_notices().entries.empty()))
 	{
 		queue_notice(packet);
 	}
@@ -534,10 +594,34 @@ void flush_pending_notices(CGame* game)
 		notices.map_lock.reset();
 	}
 
-	while (!notices.packets.empty() && try_display_notice(game, notices.packets.front(), true))
+	if (notices.combat_banner && hb::client::server_text::has_published_catalog())
 	{
-		notices.bytes -= notices.packets.front().size();
-		notices.packets.pop_front();
+		const auto* screen = game->on_game();
+		const auto& caption = *notices.combat_banner;
+		if (screen != nullptr && screen->m_top_msg_generation == caption.banner_generation
+			&& GameClock::get_time_ms() - *caption.banner_time <= reward_banner_seconds * 1000u)
+		{
+			display_combat_reward_caption(game, caption);
+		}
+		notices.combat_banner.reset();
+	}
+
+	while (!notices.entries.empty())
+	{
+		const auto& entry = notices.entries.front();
+		if (const auto* packet = std::get_if<std::string>(&entry))
+		{
+			if (!try_display_notice(game, *packet, true)) break;
+			notices.bytes -= packet->size();
+			--notices.packet_count;
+		}
+		else
+		{
+			if (!hb::client::server_text::has_published_catalog()) break;
+			display_combat_reward_caption(game, std::get<combat_reward_caption>(entry));
+			--notices.combat_count;
+		}
+		notices.entries.pop_front();
 	}
 }
 

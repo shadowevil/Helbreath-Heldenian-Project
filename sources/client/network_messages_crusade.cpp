@@ -4,7 +4,6 @@
 #include "event_list_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
-#include "lan_eng.h"
 #include "localization.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_constructor.h"
@@ -52,7 +51,7 @@ namespace NetworkMessageHandlers {
 				else if (game->m_player->m_aresden == true) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 801, 0, 0);
 				else if (game->m_player->m_aresden == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 802, 0, 0);
 
-				if (game->m_player->m_citizen == false) hb::client::set_top_msg(game, NOTIFY_MSG_CRUSADESTART_NONE, 10);
+				if (game->m_player->m_citizen == false) hb::client::set_top_msg(game, hb::client::tr("notice.crusade.neutral_town_restriction"), 10);
 				else if (!game->m_game_msg_list[9].empty()) hb::client::set_top_msg(game, game->m_game_msg_list[9].c_str(), 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
@@ -200,76 +199,31 @@ namespace NetworkMessageHandlers {
 
 	void HandleEnergySphereGoalIn(CGame* game, char* data, uint32_t msg_size)
 	{
-		int v2, v3;
-		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereGoal>(data, msg_size);
 		if (!pkt) return;
-		v2 = pkt->side;
-		v3 = pkt->goal;
-		const std::string_view name = hb::client::read_fixed_text(pkt->name);
+		const auto name = hb::client::read_fixed_text(pkt->name);
+		const bool is_penalty = pkt->side == pkt->goal;
 
-		if (v2 == v3)
+		audio_manager::get().play_game_sound(sound_type::effect, is_penalty ? 24 : 23, 0);
+		if (name != game->m_player->m_player_name) return;
+
+		if (!is_penalty)
 		{
-			audio_manager::get().play_game_sound(sound_type::effect, 24, 0);
-			if (name == game->m_player->m_player_name)
-			{
-				event_list_manager::get().add_event(hb::client::tr("notice.crusade.sphere.enemy_portal_penalty"), 10);
-				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
-				game->m_contribution_price = 0;
-			}
-			else {
-				if (game->m_player->m_aresden == true) txt = std::format(NOTIFY_MSG_HANDLER34, name);
-				else if (game->m_player->m_aresden == false) txt = std::format(NOTIFY_MSG_HANDLER34_ELV, name);
-				if (!txt.empty()) event_list_manager::get().add_event(txt.c_str(), 10);
+			switch (game->m_player->m_player_type) {
+			case 1:
+			case 2:
+			case 3:
+				audio_manager::get().play_game_sound(sound_type::character, 21, 0);
+				break;
+			case 4:
+			case 5:
+			case 6:
+				audio_manager::get().play_game_sound(sound_type::character, 22, 0);
+				break;
 			}
 		}
-		else
-		{
-			audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-			if (name == game->m_player->m_player_name)
-			{
-				switch (game->m_player->m_player_type) {
-				case 1:
-				case 2:
-				case 3:
-					audio_manager::get().play_game_sound(sound_type::character, 21, 0);
-					break;
-				case 4:
-				case 5:
-				case 6:
-					audio_manager::get().play_game_sound(sound_type::character, 22, 0);
-					break;
-				}
-				event_list_manager::get().add_event(hb::client::tr("notice.crusade.sphere.portal_reward"), 10);
-				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
-			}
-			else
-			{
-				if (v3 == 1)
-				{
-					txt = std::format(NOTIFY_MSG_HANDLER36, name);
-					event_list_manager::get().add_event(txt.c_str(), 10);
-				}
-				else if (v3 == 2)
-				{
-					txt = std::format(NOTIFY_MSG_HANDLER37, name);
-					event_list_manager::get().add_event(txt.c_str(), 10);
-				}
-			}
-		}
-	}
-
-	void HandleEnergySphereCreated(CGame* game, char* data, uint32_t msg_size)
-	{
-		int v1, v2;
-		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereCreated>(data, msg_size);
-		if (!pkt) return;
-		v1 = pkt->x;
-		v2 = pkt->y;
-		txt = std::format(NOTIFY_MSG_HANDLER38, v1, v2);
-		event_list_manager::get().add_event(txt.c_str(), 10);
-		event_list_manager::get().add_event(hb::client::tr("notice.crusade.sphere.reward_instructions"), 10);
+		game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
+		if (is_penalty) game->m_contribution_price = 0;
 	}
 
 	static void crusade_contribution_result(CGame* game, int war_contribution)
@@ -497,7 +451,11 @@ namespace NetworkMessageHandlers {
 			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[58], elv_industry_points);
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {} {} {} {}", NOTIFY_MSG_STRUCTURE_HP, ares_crusade_casualties, ares_industry_casualties, elv_crusade_casualties, elv_industry_casualties);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("ui.crusade.report.building_durability",
+				{{"aresden_crusade", std::to_string(ares_crusade_casualties)},
+				 {"aresden_industry", std::to_string(ares_industry_casualties)},
+				 {"elvine_crusade", std::to_string(elv_crusade_casualties)},
+				 {"elvine_industry", std::to_string(elv_industry_casualties)}});
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
 			if (elv_crusade_points == 0) {
@@ -596,7 +554,11 @@ namespace NetworkMessageHandlers {
 			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {}", game->m_game_msg_list[58], elv_industry_points);
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
-			game->on_game()->m_msg_text_list[text_index++] = std::format("{} {} {} {} {}", NOTIFY_MSG_STRUCTURE_HP, ares_crusade_casualties, ares_industry_casualties, elv_crusade_casualties, elv_industry_casualties);
+			game->on_game()->m_msg_text_list[text_index++] = hb::client::tr("ui.crusade.report.building_durability",
+				{{"aresden_crusade", std::to_string(ares_crusade_casualties)},
+				 {"aresden_industry", std::to_string(ares_industry_casualties)},
+				 {"elvine_crusade", std::to_string(elv_crusade_casualties)},
+				 {"elvine_industry", std::to_string(elv_industry_casualties)}});
 			game->on_game()->m_msg_text_list[text_index++] = " ";
 
 			if (elv_crusade_points == 0) {
