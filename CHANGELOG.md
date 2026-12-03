@@ -905,3 +905,5 @@ Verified that +1 and +2 Merien armor retain their maximum durability after relog
 Verified long Text dialog scrolling and live NPC quest text alongside chat and Crusade notices.
 
 Verified that newly received items occupy separate visible spots near the bag edge and keep their positions after logout.
+
+Verified action-bar and panel sampling at the supported scales, including anti-aliasing seam changes.
