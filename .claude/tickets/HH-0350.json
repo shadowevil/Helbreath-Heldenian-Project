@@ -1,7 +1,7 @@
 {
   "id": "HH-0350",
   "summary": "d-090 client waves C21-C24: move client game.cpp functions to their subsystems",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:10Z",
-  "updated": "2026-12-01T02:40:37Z",
+  "updated": "2026-12-03T18:32:50Z",
   "links": {
     "commits": [
       "7cf383d6"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "HH-0333 waves C21-C24 (client game.cpp, d-090; folded d-091/d-092 work per the table): login session, player commands, config sync, map handlers (high risk, many CGame members).\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n## Moved (2026-11-30, editor)\n\nPure moves, 23 wave functions plus one helper; no d-091 split. Bak layers in order: C22 addcaa51, C23 88de176f, C24 8a518de7, C21 ad117ccf.\n\n- C22: `point_command_handler`, `command_processor`, `process_left_click`, `process_right_click` to `player_controller.cpp`; `wants_run`, `apply_intent`, `walk_to`, `attack_target` to `action/intent_resolver.cpp`. `action_timing` (a C34 motion helper that `process_right_click` calls) moved early to its planned file, `action/reconcile.cpp`.\n- C23: the seven config_sync functions to new `config_sync.h/.cpp`.\n- C24: `map_data_fits`, `read_map_data`, `dynamic_object_handler`, `init_data_response_handler` to `network_messages_map.cpp`.\n- C21: `set_pending_login_packet_impl`, `retry_login_with_server_window`, `log_response_handler`, `log_recv_msg_handler` to new `login_session.h/.cpp`.\n\nLeft on CGame, for a ruling: the inline `ensure_{item,magic,skill,npc}_configs_loaded` (now one-line forwards, 14 caller files) and the `set_pending_login_packet` template (4 caller files). Neither is in the wave table.\n\nWindows Debug: verified (All, then Game, no source change during the run). Linux client Debug: verified (no source change during the last run). Live play: unverified.\n\n**Committed, 2026-11-30 (pm):** 7cf383d6. Opus review PASS (24 of 24 bodies equal HEAD), low notes to HH-0351. Windows and Linux client Debug built by the editor (Linux incremental); Release unbuilt; the review's seven live check groups not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 45f172cd exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T18:32:49Z",
+      "body": "Verified all four moved subsystem groups on a deployed client. Ordinary account login, select/create/delete, clean logout and relog exercised session flows; native clicks, drag/drop, movement and accepted melee, bow and spell commands exercised the player controller. Cold/warm/corrupt cache and current server console reload produced actual configuration pages. Physical world entry, live map transfers, motion confirmations and matching rendered map/tile states exercised map handlers. Evidence HH-0336-live-results.json, HH-0566-{cold,warm,corrupt}.json, HH-0353-private-reload-packets.json, HH-0463-horizontal-boundary.json and HH-0405-snow-walk.json in verification scratch. These are representative command and transition paths."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T18:32:49Z",
+          "done": "2026-12-03T18:32:49Z"
         }
       ]
     }
