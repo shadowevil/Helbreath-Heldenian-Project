@@ -20,7 +20,6 @@
 #include "server_text.h"
 #include <algorithm>
 #include <cstddef>
-#include <format>
 #include <string>
 #include <string_view>
 #include "input.h"
@@ -128,10 +127,10 @@ std::string_view DialogBox_ItemCreator::category_name(item_category cat)
 {
 	switch (cat)
 	{
-	case item_category::weapon:       return "Weapon";
-	case item_category::armor:        return "Armor";
-	case item_category::magic_weapon: return "Magic Weapon";
-	default:                          return "Other";
+	case item_category::weapon:       return hb::client::tr("ui.item_creator.category.weapon");
+	case item_category::armor:        return hb::client::tr("ui.item_creator.category.armor");
+	case item_category::magic_weapon: return hb::client::tr("ui.item_creator.category.magic_weapon");
+	default:                          return hb::client::tr("ui.item_creator.category.other");
 	}
 }
 
@@ -300,7 +299,7 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		m_last_sy = sY;
 	}
 
-	put_string(sX + 16, sY + layout::search_bar_y + 5, "Search:", hb::client::dialog_text::role::value);
+	put_string(sX + 16, sY + layout::search_bar_y + 5, hb::client::tr("ui.item_creator.search.label"), hb::client::dialog_text::role::value);
 
 	// Live search: auto-send whenever text changes (including initial empty load)
 	if (!m_initial_load || m_search_text != m_last_sent_search)
@@ -339,14 +338,15 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 	if (m_result_count > 0)
 	{
 		int sy = sY + layout::status_y;
-		auto count_str = std::format("{} found", m_result_count);
-		put_string(sX + layout::content_x1 + 4, sy, count_str.c_str(), hb::client::dialog_text::role::value);
+		auto count_str = hb::client::localization::get().count("ui.item_creator.search.results", m_result_count);
+		put_string(sX + layout::content_x1 + 4, sy, count_str, hb::client::dialog_text::role::value);
 
 		if (m_result_count > layout::list_rows)
 		{
 			int max_scroll = m_result_count - layout::list_rows;
-			auto scroll_str = std::format("[{}/{}]", m_scroll_offset + 1, max_scroll + 1);
-			put_string(sX + 100, sy, scroll_str.c_str(), hb::client::dialog_text::role::value);
+			auto scroll_str = hb::client::tr("ui.item_creator.search.position",
+				{{"position", std::to_string(m_scroll_offset + 1)}, {"positions", std::to_string(max_scroll + 1)}});
+			put_string(sX + 100, sy, scroll_str, hb::client::dialog_text::role::value);
 		}
 	}
 
@@ -365,7 +365,8 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 {
 	if (m_selected_index >= 0 && m_selected_index < m_result_count)
 	{
-		auto info_str = std::format("{} ({})", tester_item_name(m_game, m_results[m_selected_index].item_id), category_name(m_category));
+		auto info_str = hb::client::tr("ui.item_creator.item_category",
+			{{"item", tester_item_name(m_game, m_results[m_selected_index].item_id)}, {"category", category_name(m_category)}});
 		// A long name wraps: its second row ends above the labels at row1_label_y
 		put_wrapped_string(sX, sX + size_x, sY + layout::item_info_y, info_str, hb::client::dialog_text::role::value, 12);
 	}
@@ -375,11 +376,11 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 
 	if (m_category == item_category::none)
 	{
-		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 10, "No attributes for this type.", hb::client::dialog_text::role::value);
-		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 30, "Item will be created plain.", hb::client::dialog_text::role::value);
+		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 10, hb::client::tr("ui.item_creator.plain.no_attributes"), hb::client::dialog_text::role::value);
+		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 30, hb::client::tr("ui.item_creator.plain.create_plain"), hb::client::dialog_text::role::value);
 
 		// Count dropdown (still available for plain items)
-		put_string(rx + 4, sY + layout::row3_label_y, "Count:", hb::client::dialog_text::role::value);
+		put_string(rx + 4, sY + layout::row3_label_y, hb::client::tr("ui.item_creator.count"), hb::client::dialog_text::role::value);
 		auto count_str = std::to_string(m_item_count);
 		bool cnt_open = (m_open_dropdown == dropdown_id::count);
 		bool cnt_hover = !cnt_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
@@ -388,8 +389,8 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	}
 	else
 	{
-		put_string(lx + 4, sY + layout::row1_label_y, "First Stat", hb::client::dialog_text::role::value);
-		put_string(rx + 4, sY + layout::row1_label_y, "Second Stat", hb::client::dialog_text::role::value);
+		put_string(lx + 4, sY + layout::row1_label_y, hb::client::tr("ui.item_creator.first_stat"), hb::client::dialog_text::role::value);
+		put_string(rx + 4, sY + layout::row1_label_y, hb::client::tr("ui.item_creator.second_stat"), hb::client::dialog_text::role::value);
 
 		const auto prefix_name = hb::client::tester_affix_name(m_prefix_index < static_cast<int>(m_valid_prefixes.size())
 			? m_valid_prefixes[m_prefix_index].key : std::string_view{});
@@ -407,7 +408,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 
 		if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 		{
-			put_string(lx + 4, sY + layout::row2_label_y, "Value:", hb::client::dialog_text::role::value);
+			put_string(lx + 4, sY + layout::row2_label_y, hb::client::tr("ui.item_creator.value"), hb::client::dialog_text::role::value);
 			int real_val = m_prefix_value * m_valid_prefixes[m_prefix_index].multiplier;
 			auto val_str = std::to_string(real_val);
 			bool pv_open = (m_open_dropdown == dropdown_id::prefix_value);
@@ -418,7 +419,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 
 		if (m_secondary_index > 0 && m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
 		{
-			put_string(rx + 4, sY + layout::row2_label_y, "Value:", hb::client::dialog_text::role::value);
+			put_string(rx + 4, sY + layout::row2_label_y, hb::client::tr("ui.item_creator.value"), hb::client::dialog_text::role::value);
 			int real_val = m_secondary_value * m_valid_secondaries[m_secondary_index].multiplier;
 			auto val_str = std::to_string(real_val);
 			bool sv_open = (m_open_dropdown == dropdown_id::effect_value);
@@ -427,14 +428,14 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			draw_dropdown_field(rx, sY + layout::row2_sel_y, layout::col_right_w, val_str, sv_open, sv_hover);
 		}
 
-		put_string(lx + 4, sY + layout::row3_label_y, "Upgrade:", hb::client::dialog_text::role::value);
-		auto enchant_str = std::format("+{}", m_enchant_value);
+		put_string(lx + 4, sY + layout::row3_label_y, hb::client::tr("ui.item_creator.upgrade.label"), hb::client::dialog_text::role::value);
+		auto enchant_str = hb::client::tr("ui.item_creator.upgrade.value", {{"upgrade", std::to_string(m_enchant_value)}});
 		bool enc_open = (m_open_dropdown == dropdown_id::upgrade);
 		bool enc_hover = !enc_open && (mouse_x >= lx && mouse_x <= lx + layout::col_left_w
 			&& mouse_y >= sY + layout::row3_sel_y && mouse_y < sY + layout::row3_sel_y + dropdown_h);
 		draw_dropdown_field(lx, sY + layout::row3_sel_y, layout::col_left_w, enchant_str, enc_open, enc_hover);
 
-		put_string(rx + 4, sY + layout::row3_label_y, "Count:", hb::client::dialog_text::role::value);
+		put_string(rx + 4, sY + layout::row3_label_y, hb::client::tr("ui.item_creator.count"), hb::client::dialog_text::role::value);
 		auto count_str = std::to_string(m_item_count);
 		bool cnt_open = (m_open_dropdown == dropdown_id::count);
 		bool cnt_hover = !cnt_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
@@ -446,7 +447,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		{
 			hb::shared::text::draw_text_aligned(GameFont::Default,
 				sX, sY + layout::preview_label_y, size_x, 15,
-				"Preview:",
+				hb::client::tr("ui.item_creator.preview"),
 				hb::client::dialog_text::style(hb::client::dialog_text::role::value),
 				hb::shared::text::Align::TopCenter);
 			put_wrapped_string(sX, sX + size_x, sY + layout::preview_text_y, preview, hb::client::dialog_text::role::value);
@@ -456,7 +457,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	int left_btn_x = sX + layout::col_left_x1;
 	int right_btn_x = sX + layout::col_right_x2 - layout::btn_w;
 
-	auto create_label = (m_item_count > 1) ? std::format("[Create x{}]", m_item_count) : std::string("[Create]");
+	auto create_label = hb::client::localization::get().count("ui.item_creator.create", m_item_count);
 	bool create_hover = (mouse_x >= left_btn_x && mouse_x <= left_btn_x + layout::btn_w
 		&& mouse_y >= sY + layout::btn_y && mouse_y <= sY + layout::btn_y + 18);
 	put_aligned_string(left_btn_x, left_btn_x + layout::btn_w, sY + layout::btn_y, create_label,
@@ -466,7 +467,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		&& mouse_y >= sY + layout::btn_y && mouse_y <= sY + layout::btn_y + 18);
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		right_btn_x, sY + layout::btn_y, layout::btn_w, 15,
-		"[<< Back]",
+		hb::client::tr("ui.item_creator.back"),
 		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
@@ -530,7 +531,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		case dropdown_id::upgrade:
 			dd_x = lx; dd_y = sY + layout::row3_sel_y; dd_w = layout::col_left_w;
 			dd_selected = m_enchant_value;
-			for (int i = 0; i <= 15; i++) options.push_back(std::format("+{}", i));
+			for (int i = 0; i <= 15; i++) options.push_back(hb::client::tr("ui.item_creator.upgrade.value", {{"upgrade", std::to_string(i)}}));
 			break;
 		case dropdown_id::count:
 			dd_x = rx; dd_y = sY + layout::row3_sel_y; dd_w = layout::col_right_w;
@@ -568,7 +569,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 
 				auto color = (idx == dd_selected) ? hb::client::dialog_text::role::selected
 					: item_hover ? hb::client::dialog_text::role::value : hb::client::dialog_text::role::label;
-				put_string(dd_x + 4, iy + 1, options[idx].c_str(), color);
+				put_string(dd_x + 4, iy + 1, options[idx], color);
 			}
 
 			if (dd_count > dropdown_max_vis)
@@ -592,7 +593,7 @@ void DialogBox_ItemCreator::on_draw()
 
 	// The panel kit frame (as the tester menu's: the same Game2 frame 0, its portrait dropped; HH-0076) with the
 	// standard red title
-	std::string_view title = m_page == 0 ? "Create Item" : "Configure Item";
+	std::string_view title = m_page == 0 ? hb::client::tr("ui.item_creator.title.search") : hb::client::tr("ui.item_creator.title.configure");
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{sX, sY});
 	kit.title(title, 20, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(kit_layout::tall_panel);

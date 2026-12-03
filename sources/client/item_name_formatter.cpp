@@ -96,17 +96,31 @@ tooltip_effect hb::client::magic_gem_effect(hb::shared::item::AddEffectType effe
 	namespace magic_gem = hb::shared::item::magic_gem;
 	const int low = magic_gem::bonus(effect, lowest);
 	const int high = magic_gem::bonus(effect, highest);
-	const std::string amount = (low == high) ? std::to_string(low) : std::format("{} to {}", low, high);
+	const std::string amount = (low == high) ? std::to_string(low)
+		: tr("ui.item.tooltip.gem.amount_range", {{"minimum", std::to_string(low)}, {"maximum", std::to_string(high)}});
 	switch (effect)
 	{
 	case AddEffectType::AttackRatio:
-		return { "Hit ratio of weapons and spells ", std::format("+{} (points, not %)", amount) };
+		return {
+			tr("ui.item.tooltip.gem.attack_ratio.label"),
+			tr("ui.item.tooltip.gem.attack_ratio.value", {{"amount", amount}})
+		};
 	case AddEffectType::HpRecovery:
-		return { "HP recovered over time ", std::format("+{}%", amount) };
+		return {
+			tr("ui.item.tooltip.gem.hp_recovery.label"),
+			tr("ui.item.tooltip.bonus_percent", {{"amount", amount}})
+		};
 	case AddEffectType::MagicAbsorb:
-		return { "Magic absorption ", std::format("+{}% (all together at most {}%)", amount, absorption::magic_cap) };
+		return {
+			tr("ui.item.tooltip.gem.magic_absorb.label"),
+			tr("ui.item.tooltip.gem.magic_absorb.value", {{"amount", amount}, {"cap", std::to_string(absorption::magic_cap)}})
+		};
 	case AddEffectType::PhysicalAbsorb:
-		return { "Physical absorption per body part ", std::format("+{}% (max {}%, {}% if a shield blocks)", amount, absorption::part_cap, absorption::physical_total_cap) };
+		return {
+			tr("ui.item.tooltip.gem.physical_absorb.label"),
+			tr("ui.item.tooltip.gem.physical_absorb.value", {{"amount", amount}, {"part_cap", std::to_string(absorption::part_cap)},
+					{"total_cap", std::to_string(absorption::physical_total_cap)}})
+		};
 	default:
 		return {};
 	}
@@ -147,7 +161,10 @@ ItemNameInfo item_name_formatter::format(CItem* item)
 		if (mana_save_value > 0)
 		{
 			result.is_special = true;
-			result.effects.push_back({"Mana save ", std::format("+{}%", mana_save_value)});
+			result.effects.push_back({
+				hb::client::tr("ui.item.tooltip.mana_save"),
+				hb::client::tr("ui.item.tooltip.bonus_percent", {{"amount", std::to_string(mana_save_value)}})
+			});
 		}
 	}
 
@@ -194,13 +211,17 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 		result.is_special = true;
 		result.name = name;
 		if (cfg->get_item_type() == hb::shared::item::item_type::material)
-			result.effects.push_back({"Purity: ", std::format("{}%", data.special_effect_value2)});
+			result.effects.push_back({
+				hb::client::tr("ui.item.tooltip.purity"),
+				hb::client::tr("ui.item.tooltip.craft_quality_percent", {{"percent", std::to_string(data.special_effect_value2)}})
+			});
 		else
 		{
-			if (cfg->get_equip_pos() == EquipPos::LeftFinger)
-				result.effects.push_back({"Completion: ", std::format("{}%", data.special_effect_value2)});
-			else
-				result.effects.push_back({"Completion: ", std::format("{}%", data.special_effect_value2 + 100)});
+			const int completion = data.special_effect_value2 + (cfg->get_equip_pos() == EquipPos::LeftFinger ? 0 : 100);
+			result.effects.push_back({
+				hb::client::tr("ui.item.tooltip.completion"),
+				hb::client::tr("ui.item.tooltip.craft_quality_percent", {{"percent", std::to_string(completion)}})
+			});
 		}
 	}
 	else

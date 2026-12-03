@@ -1270,3 +1270,39 @@
 {"key": "ui.item_creator.affix.preview_prefix", "enUS": "{prefix} {item} {value}"}
 {"key": "ui.item_creator.affix.preview_secondary", "enUS": "{item} {effect} {value}"}
 {"key": "ui.item_creator.affix.preview_upgrade", "enUS": "{item} +{upgrade}"}
+{"key": "ui.item_creator.category.weapon", "enUS": "Weapon"}
+{"key": "ui.item_creator.category.armor", "enUS": "Armor"}
+{"key": "ui.item_creator.category.magic_weapon", "enUS": "Magic Weapon"}
+{"key": "ui.item_creator.category.other", "enUS": "Other"}
+{"key": "ui.item_creator.search.label", "enUS": "Search:"}
+{"key": "ui.item_creator.plain.no_attributes", "enUS": "No attributes for this type."}
+{"key": "ui.item_creator.plain.create_plain", "enUS": "Item will be created plain."}
+{"key": "ui.item_creator.first_stat", "enUS": "First Stat"}
+{"key": "ui.item_creator.second_stat", "enUS": "Second Stat"}
+{"key": "ui.item_creator.upgrade.label", "enUS": "Upgrade:"}
+{"key": "ui.item_creator.preview", "enUS": "Preview:"}
+{"key": "ui.item_creator.back", "enUS": "[<< Back]"}
+{"key": "ui.item_creator.title.search", "enUS": "Create Item"}
+{"key": "ui.item_creator.title.configure", "enUS": "Configure Item"}
+{"key": "ui.item_creator.count", "enUS": "Count:"}
+{"key": "ui.item_creator.value", "enUS": "Value:"}
+{"key": "ui.item_creator.search.results.one", "enUS": "{count} found"}
+{"key": "ui.item_creator.search.results.other", "enUS": "{count} found"}
+{"key": "ui.item_creator.search.position", "enUS": "[{position}/{positions}]"}
+{"key": "ui.item_creator.item_category", "enUS": "{item} ({category})"}
+{"key": "ui.item_creator.upgrade.value", "enUS": "+{upgrade}"}
+{"key": "ui.item_creator.create.one", "enUS": "[Create]"}
+{"key": "ui.item_creator.create.other", "enUS": "[Create x{count}]"}
+{"key": "ui.item.tooltip.gem.amount_range", "enUS": "{minimum} to {maximum}"}
+{"key": "ui.item.tooltip.gem.attack_ratio.label", "enUS": "Hit ratio of weapons and spells "}
+{"key": "ui.item.tooltip.gem.attack_ratio.value", "enUS": "+{amount} (points, not %)"}
+{"key": "ui.item.tooltip.gem.hp_recovery.label", "enUS": "HP recovered over time "}
+{"key": "ui.item.tooltip.bonus_percent", "enUS": "+{amount}%"}
+{"key": "ui.item.tooltip.gem.magic_absorb.label", "enUS": "Magic absorption "}
+{"key": "ui.item.tooltip.gem.magic_absorb.value", "enUS": "+{amount}% (all together at most {cap}%)"}
+{"key": "ui.item.tooltip.gem.physical_absorb.label", "enUS": "Physical absorption per body part "}
+{"key": "ui.item.tooltip.gem.physical_absorb.value", "enUS": "+{amount}% (max {part_cap}%, {total_cap}% if a shield blocks)"}
+{"key": "ui.item.tooltip.mana_save", "enUS": "Mana save "}
+{"key": "ui.item.tooltip.craft_quality_percent", "enUS": "{percent}%"}
+{"key": "ui.item.tooltip.purity", "enUS": "Purity: "}
+{"key": "ui.item.tooltip.completion", "enUS": "Completion: "}

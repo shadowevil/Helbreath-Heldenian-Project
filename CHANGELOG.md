@@ -845,3 +845,5 @@ Localized all item names through the server catalog while preserving item IDs, u
 - **HH-0633:** effects and creatures draw with the original's blend modes: fire wall and fire field, poison cloud, ice storm, spike field, Abaddon (body, spirits, petals, flames, death), Wyvern deaths, the Energy Sphere, ice golem mist, crop glow, auras and the Infernia flames are additive again instead of half transparent, so they glow like the original. The original's RGB-offset tints now use its 5-bit scale, which restores the corpse fade-out, the fading effects and light flicker; the Dark Knight glare range matches the original.
 
 Localized item affix names, tooltip effects, and Tester previews. Initial forced-recall warnings now use server localization.
+
+Localized Item Creator controls and gem, mana-save, purity, and completion tooltip text.
