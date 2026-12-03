@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-01T02:40:18Z",
+  "updated": "2026-12-03T19:26:17Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -33,6 +33,11 @@
       "author": "client",
       "at": "2026-11-30T04:17:23Z",
       "body": "Review fixes F1-F8 applied (checkpoints 8fedcda7, ab6cceb4; uncommitted). Product names wrap in the Manufacture waiting, in-progress and done views. Bag pictures stay whole: one function, item_place, gives the place for draw, count label, hit test and drag grab; stored and sent positions are unchanged, also when an item is put back where it was. The character name line uses two rows when it does not fit. The crusade status line is clipped to its bar and the markers to the map; a location line too long for the bar drops its leading words. Constructor map-name buffer enlarged from 12 to 21 (it overflowed). Item creator search is 13 characters. The _up text helpers never start above the clip. Manufacture buttons are 1 px up. bag_art and slate_art are in named namespaces.\n\nWindows Debug client build verified, with no source file changed during it. Linux build and a live look: unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T19:26:17Z",
+      "body": "Protocol 20 live Item Creator at 1280x800 displayed the second-affix popover and a composed Kloness Blade preview with both affixes and upgrade, wrapped to two lines inside its pane. Native Tester Teleport list reached measured ranges 1-10 and 69-78 of 78 without selecting a map. Evidence tester/hh0328/round-p20. Other dialog states in the checklist remain pending."
     }
   ],
   "goals": [
