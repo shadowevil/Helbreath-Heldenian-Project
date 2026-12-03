@@ -1,7 +1,7 @@
 {
   "id": "HH-0436",
   "summary": "NPC arrows pass the owner type times 1000 as the height type and leave at ground height",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-12-03T17:29:05Z",
+  "updated": "2026-12-03T17:35:21Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T17:29:05Z",
       "body": "Live isolated-server test captured 23 normal Dark Elf attacks; HP fell 400 to 80. The shipped arrow sprite matched exactly at (458,264) on its early flight with source tile projected to (528,304), consistent with the 40-pixel offset. The completed Crossbow Guard Tower also attacked normally 23 times and damaged the target, but its projectile was not captured clearly enough to verify the 75-pixel offset. Fixtures, PNGs and real packet journals are in .claude/scratch/tester/live-client/hh0436-fixtures. Keep the live step pending for the Tower."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T17:35:21Z",
+      "body": "Completed the Crossbow Guard Tower check using a seven-tile clear lane and screenshot bursts timed to real attack events. The privately spawned tower was marked fully built; its combat behavior and damage stayed unchanged. It generated 23 ordinary attacks and reduced HP from 400 to 76. The shipped arrow sprite matched exactly at first-step (554,239) and second-step (484,251), the projections from a 75-pixel launch above the tower tile. The ground-height control did not match. Dark Elf previously matched at the 40-pixel offset. Evidence: .claude/scratch/tester/live-client/hh0436-fixtures/tower-burst/tower-burst.json and attack-1467-0.png."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T17:35:21Z",
+          "done": "2026-12-03T17:35:21Z"
         }
       ]
     }
