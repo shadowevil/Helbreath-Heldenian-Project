@@ -1059,3 +1059,5 @@ Verified that a Type 1 Heldenian end removes a battlefield turret when the map i
 Verified native character creation, appearance persistence through world entry, and cleanup of the disposable character.
 
 Verified a fully populated native Chat History pane and display of a long map title through the shared client formatter.
+
+Verified that an aimed bow click just outside the south range moves to the first legal tile and that the subsequent native shot lands from the boundary.

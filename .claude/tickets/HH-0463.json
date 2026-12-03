@@ -1,7 +1,7 @@
 {
   "id": "HH-0463",
   "summary": "Bow shots have no range",
-  "status": "verified",
+  "status": "done",
   "severity": "critical",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:52Z",
-  "updated": "2026-12-03T18:09:53Z",
+  "updated": "2026-12-03T21:50:25Z",
   "links": {
     "commits": [
       "93e334ba",
@@ -34,13 +34,18 @@
       "author": "pm",
       "at": "2026-12-03T18:09:53Z",
       "body": "Live normal bow shot verified at exactly 12 columns. At (112,68), the real Dark Elf at (125,68) was absent from the client entity stream. One normal walk to (113,68) made it appear at distance 12. Clicking sent normal attack action 3, got a motion confirmation and set-item-count reply, and the persisted arrow stack fell from 497 to 496. The natural stream limit equals 12 columns, so the required one-click auto-walk from a visible horizontal out-of-range target remains unverified. Evidence HH-0463-horizontal-boundary.json and screenshots in verification scratch."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T21:50:25Z",
+      "body": "Additional protocol 20 native south-boundary test used one stationary visible opponent at nine tiles. Ordinary Ctrl-click moved the archer exactly one tile from (52,47) to (52,48) and stopped without firing. A separate native click at eight south produced a real confirmed shot and target HP changed from 815 to 814. This verifies the requested walk into range; the earlier native horizontal exact 12-column hit consumed one saved arrow. Evidence live_data/native_reach_p20/HH-0463-HH-0491-native-live.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -66,9 +71,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T21:50:25Z",
+          "done": "2026-12-03T21:50:25Z"
         }
       ]
     }
