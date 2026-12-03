@@ -126,10 +126,13 @@ class ItemDBViewer:
 		db.row_factory = sqlite3.Row
 		cur = db.cursor()
 		cur.execute(
-			'SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name, '
-			'i.equip_pos, i.gender_requirement, i.display_id '
-			'FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key '
-			'ORDER BY i.item_id'
+			"""
+			SELECT i.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name,
+			       i.equip_pos, i.gender_requirement, i.display_id
+			FROM items AS i
+			LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+			ORDER BY i.item_id
+			"""
 		)
 		self.db_items = [dict(row) for row in cur.fetchall()]
 		db.close()

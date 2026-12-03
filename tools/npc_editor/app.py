@@ -35,12 +35,15 @@ MUTABLE_COLUMNS = [
 
 ALL_COLUMNS = ["npc_id"] + MUTABLE_COLUMNS
 NPC_COLUMNS = ", ".join('l."enUS" AS name' if col == "name" else f"n.{col}" for col in ALL_COLUMNS)
-NPC_SELECT = (
-    f"SELECT {NPC_COLUMNS} FROM npc_configs AS n "
-    'LEFT JOIN localization AS l ON l."key" = n.name_key'
-)
-NPC_NAME_KEY = re.compile(r"npc\.(?:[a-z0-9_]+\.)+name")
+NPC_NAME_KEY_SQL = "'npc.' || n.unique_name || '.name'"
+NPC_SELECT = f"""
+    SELECT {NPC_COLUMNS} FROM npc_configs AS n
+    LEFT JOIN localization AS l ON l."key" = {NPC_NAME_KEY_SQL}
+"""
+NPC_UNIQUE_NAME = re.compile(r"[a-z0-9_]+")
+NPC_NAME_KEY = re.compile(r"npc\.([a-z0-9_]+)\.name")
 MAX_KEY_SIZE = 96  # notice_wire::max_key_size
+MAX_UNIQUE_NAME_SIZE = MAX_KEY_SIZE - len("npc..name")
 # ConfigPageSize minus PacketLocalizationConfigHeader and PacketLocalizationEntryHeader.
 LOCALIZATION_ENTRY_CAPACITY = 7000 - 12 - 4
 
@@ -52,11 +55,15 @@ def get_db():
     return conn
 
 
-def valid_name_key(key):
-    return isinstance(key, str) and len(key) <= MAX_KEY_SIZE and NPC_NAME_KEY.fullmatch(key) is not None
+def valid_unique_name(unique_name):
+    return (
+        isinstance(unique_name, str)
+        and len(unique_name) <= MAX_UNIQUE_NAME_SIZE
+        and NPC_UNIQUE_NAME.fullmatch(unique_name) is not None
+    )
 
 
-def get_or_create_name_key(conn, name):
+def get_or_create_unique_name(conn, name):
     """Use matching catalog text or allocate a distinct key for a new name."""
     if not isinstance(name, str) or not name.strip() or "\0" in name:
         raise ValueError("An NPC name must contain nonempty enUS text without a NUL.")
@@ -70,42 +77,47 @@ def get_or_create_name_key(conn, name):
         (name,),
     ):
         key = row["key"]
-        if valid_name_key(key) and len(name_bytes) + len(key) <= LOCALIZATION_ENTRY_CAPACITY:
-            return key
+        match = NPC_NAME_KEY.fullmatch(key)
+        if match and len(key) <= MAX_KEY_SIZE and len(name_bytes) + len(key) <= LOCALIZATION_ENTRY_CAPACITY:
+            return match[1]
 
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "name"
     # A pruned key can still label a live NPC. Its replacement must encode the exact name.
     digest = hashlib.sha256(name_bytes).hexdigest()
     for index in count(1):
         suffix = f"_{digest}" if index == 1 else f"_{digest}_{index}"
-        slug_size = MAX_KEY_SIZE - len(f"npc.{suffix}.name")
-        key = f"npc.{slug[:slug_size]}{suffix}.name"
-        if not valid_name_key(key) or len(name_bytes) + len(key) > LOCALIZATION_ENTRY_CAPACITY:
+        slug_size = MAX_UNIQUE_NAME_SIZE - len(suffix)
+        unique_name = f"{slug[:slug_size]}{suffix}"
+        key = f"npc.{unique_name}.name"
+        if not valid_unique_name(unique_name) or len(name_bytes) + len(key) > LOCALIZATION_ENTRY_CAPACITY:
             raise ValueError("The NPC name is too long for the localization cache.")
         inserted = conn.execute(
             'INSERT INTO localization ("key", "enUS") VALUES (?, ?) ON CONFLICT ("key") DO NOTHING',
             (key, name),
         )
         if inserted.rowcount == 1:
-            return key
+            return unique_name
 
 
 def update_npc(conn, npc_id, fields):
     """Apply a single NPC's changes inside the caller's write transaction."""
     fields = fields.copy()
-    old_key = None
+    old_unique_name = None
     if "name" in fields:
         name = fields.pop("name")
         current = conn.execute(
-            'SELECT n.name_key, l."enUS" FROM npc_configs AS n '
-            'LEFT JOIN localization AS l ON l."key" = n.name_key WHERE n.npc_id = ?',
+            f"""
+            SELECT n.unique_name, l."enUS" FROM npc_configs AS n
+            LEFT JOIN localization AS l ON l."key" = {NPC_NAME_KEY_SQL}
+            WHERE n.npc_id = ?
+            """,
             (npc_id,),
         ).fetchone()
         if current is None:
             return
-        if name != current["enUS"] or not valid_name_key(current["name_key"]):
-            old_key = current["name_key"]
-            fields["name_key"] = get_or_create_name_key(conn, name)
+        if name != current["enUS"] or not valid_unique_name(current["unique_name"]):
+            old_unique_name = current["unique_name"]
+            fields["unique_name"] = get_or_create_unique_name(conn, name)
 
     if fields:
         set_parts = [f"{field} = ?" for field in fields]
@@ -114,11 +126,11 @@ def update_npc(conn, npc_id, fields):
             [*fields.values(), npc_id],
         )
 
-    if valid_name_key(old_key):
+    if valid_unique_name(old_unique_name):
         conn.execute(
             'DELETE FROM localization WHERE "key" = ? '
-            'AND NOT EXISTS (SELECT 1 FROM npc_configs WHERE name_key = ?)',
-            (old_key, old_key),
+            'AND NOT EXISTS (SELECT 1 FROM npc_configs WHERE unique_name = ?)',
+            (f"npc.{old_unique_name}.name", old_unique_name),
         )
 
 

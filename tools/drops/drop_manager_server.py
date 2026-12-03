@@ -178,8 +178,9 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
             conn = self.get_conn()
             cursor = conn.cursor()
             cursor.execute("""
-                SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name
-                FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key
+                SELECT i.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name
+                FROM items AS i
+                LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
                 ORDER BY name, i.item_id
             """)
             items = [{"id": row[0], "name": row[1]} for row in cursor.fetchall()]
@@ -215,10 +216,10 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
             cursor = conn.cursor()
             cursor.execute("""
                 SELECT de.drop_table_id, de.tier, de.item_id, de.weight, de.min_count, de.max_count,
-                       COALESCE(l."enUS", i.name_key)
+                       COALESCE(l."enUS", 'item.' || i.unique_name || '.name')
                 FROM drop_entries AS de
                 LEFT JOIN items AS i ON de.item_id = i.item_id
-                LEFT JOIN localization AS l ON l."key" = i.name_key
+                LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
                 ORDER BY de.drop_table_id, de.tier, de.weight DESC
             """)
             drops = []
@@ -394,8 +395,9 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
         if item_id == 0:
             return "Nothing"
         cursor.execute("""
-            SELECT COALESCE(l."enUS", i.name_key)
-            FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key
+            SELECT COALESCE(l."enUS", 'item.' || i.unique_name || '.name')
+            FROM items AS i
+            LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
             WHERE i.item_id = ?
         """, (item_id,))
         row = cursor.fetchone()

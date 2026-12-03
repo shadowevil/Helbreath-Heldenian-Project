@@ -17,11 +17,12 @@ from world_db import open_world, required_world_db_path
 
 DB_PATH = required_world_db_path()
 BACKUP_FILE = os.path.join(os.path.dirname(__file__), "original_names.json")
-ITEM_SELECT = (
-    'SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name, i.gender_requirement '
-    'FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key '
-    'ORDER BY i.item_id'
-)
+ITEM_NAME_KEY = "'item.' || i.unique_name || '.name'"
+ITEM_SELECT = f"""
+    SELECT i.item_id, COALESCE(l."enUS", {ITEM_NAME_KEY}) AS name, i.gender_requirement
+    FROM items AS i LEFT JOIN localization AS l ON l."key" = {ITEM_NAME_KEY}
+    ORDER BY i.item_id
+"""
 # ConfigPageSize minus PacketLocalizationConfigHeader and PacketLocalizationEntryHeader.
 LOCALIZATION_ENTRY_CAPACITY = 7000 - 12 - 4
 
@@ -37,8 +38,11 @@ def set_item_name(conn, item_id, name):
     if "\0" in name:
         raise ValueError(f"Item {item_id}: name cannot contain a NUL")
     current = conn.execute(
-        'SELECT i.name_key, l."enUS" FROM items AS i '
-        'LEFT JOIN localization AS l ON l."key" = i.name_key WHERE i.item_id = ?',
+        f"""
+        SELECT i.unique_name, {ITEM_NAME_KEY} AS name_key, l."enUS"
+        FROM items AS i LEFT JOIN localization AS l ON l."key" = {ITEM_NAME_KEY}
+        WHERE i.item_id = ?
+        """,
         (item_id,),
     ).fetchone()
     if current is None:
@@ -51,8 +55,8 @@ def set_item_name(conn, item_id, name):
     if len(name.encode("utf-8")) + len(key.encode("utf-8")) > LOCALIZATION_ENTRY_CAPACITY:
         raise ValueError(f"Item {item_id}: name is too long for the localization cache")
     if conn.execute(
-        "SELECT 1 FROM items WHERE name_key = ? AND item_id <> ? LIMIT 1",
-        (key, item_id),
+        "SELECT 1 FROM items WHERE unique_name = ? AND item_id <> ? LIMIT 1",
+        (current["unique_name"], item_id),
     ).fetchone():
         raise ValueError(f"Item {item_id}: name key {key!r} is shared by another item")
     conn.execute('UPDATE localization SET "enUS" = ? WHERE "key" = ?', (name, key))

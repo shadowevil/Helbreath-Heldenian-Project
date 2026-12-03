@@ -7,6 +7,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -42,13 +43,36 @@ static bool is_makeable(const CGame& game, std::string_view table, int item_id, 
 	return false;
 }
 
+/// <summary>Builds a config's catalog key when its stored unique name and English text are valid.</summary>
+static std::string localized_config_name_key(std::string_view classification, std::string_view unique_name,
+	std::string_view english_name, int id)
+{
+	constexpr std::string_view suffix = ".name";
+	const std::size_t max_size = hb::net::notice_wire::max_key_size - classification.size() - 1 - suffix.size();
+	if (unique_name.empty() || unique_name.size() > max_size
+		|| unique_name.find_first_not_of(hb::net::notice_wire::identifier_characters) != std::string_view::npos)
+	{
+		hb::logger::warn("{}: invalid unique_name for config ID {}", classification, id);
+		return {};
+	}
+
+	std::string key = std::format("{}.{}{}", classification, unique_name, suffix);
+	if (english_name.find_first_not_of(" \t\n\r\f\v") == std::string_view::npos
+		|| english_name.find('\0') != std::string_view::npos)
+	{
+		hb::logger::warn("{}: missing or invalid enUS text for config ID {} ({})", classification, id, key);
+		return {};
+	}
+	return key;
+}
+
 using item_config_set = std::array<std::unique_ptr<CItem>, MaxItemTypes>;
 
 /// <summary>Reads candidate item configs and their canonical English selector labels.</summary>
 static bool read_item_configs(hb::server::db::content_source& db, item_config_set& configs)
 {
 	constexpr std::string_view sql =
-		"SELECT item_id, name_key, item_type, item_sub_type, equip_pos, weapon_class,"
+		"SELECT item_id, unique_name, localization.enUS, item_type, item_sub_type, equip_pos, weapon_class,"
 		" item_effect_type, item_effect_value1, item_effect_value2, item_effect_value3,"
 		" item_effect_value4, item_effect_value5, item_effect_value6,"
 		" durability, special_effect, sell_price, weight, swing_speed,"
@@ -58,8 +82,10 @@ static bool read_item_configs(hb::server::db::content_source& db, item_config_se
 		" item_color, display_id, plus_max,"
 		" plus1_level, plus1_durability, plus1_price, plus1_weight,"
 		" plus2_level, plus2_durability, plus2_price, plus2_weight,"
-		" plus3_level, plus3_durability, plus3_price, plus3_weight, localization.enUS"
-		" FROM items LEFT JOIN localization ON items.name_key = localization.key ORDER BY item_id;";
+		" plus3_level, plus3_durability, plus3_price, plus3_weight"
+		" FROM items LEFT JOIN localization ON"
+		" typeof(items.unique_name) = 'text' AND localization.key = 'item.' || items.unique_name || '.name'"
+		" ORDER BY item_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -76,16 +102,14 @@ static bool read_item_configs(hb::server::db::content_source& db, item_config_se
 			continue;
 		}
 
-		const auto name_key = stmt->column_string(col++);
-		if (!name_key.starts_with("item.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
-		{
-			hb::logger::warn("items: invalid localization name key for ID {}", item_id);
-			return false;
-		}
+		const auto unique_name = stmt->column_string(col++);
+		const auto english_name = stmt->column_string(col++);
+		auto name_key = localized_config_name_key("item", unique_name, english_name, item_id);
+		if (name_key.empty()) return false;
 
 		auto item = std::make_unique<CItem>();
 		item->m_id_num = static_cast<short>(item_id);
-		item->m_name_key = name_key;
+		item->m_name_key = std::move(name_key);
 		item->m_item_type = (char)stmt->column_int(col++);
 		item->m_item_sub_type = (char)stmt->column_int(col++);
 		item->m_equip_pos = (char)stmt->column_int(col++);
@@ -124,12 +148,6 @@ static bool read_item_configs(hb::server::db::content_source& db, item_config_se
 			plus.weight = static_cast<uint16_t>(stmt->column_int(col++));
 		}
 
-		const auto english_name = stmt->column_string(col++);
-		if (english_name.empty() || english_name.find('\0') != std::string_view::npos)
-		{
-			hb::logger::warn("items: missing or invalid enUS name for ID {}", item_id);
-			return false;
-		}
 		hb::server::db::copy_text(item->m_name, english_name);
 		configs[item_id] = std::move(item);
 	}
@@ -205,12 +223,13 @@ using npc_config_set = std::array<std::unique_ptr<CNpc>, MaxNpcTypes>;
 static bool read_npc_configs(hb::server::db::content_source& db, npc_config_set& configs)
 {
 	constexpr std::string_view sql =
-		"SELECT npc_id, name_key, npc_type, hp_min, hp_max, hold_resist, defense_ratio, hit_ratio, min_bravery,"
+		"SELECT npc_id, unique_name, localization.enUS, npc_type, hp_min, hp_max, hold_resist, defense_ratio, hit_ratio, min_bravery,"
 		" exp_min, exp_max, gold_min, gold_max, min_damage, max_damage,"
 		" npc_size, side, action_limit, action_time, resist_magic, magic_level,"
 		" day_of_week_limit, chat_msg_presence, target_search_range, regen_time,"
-		" attribute, abs_damage, max_mana, magic_hit_ratio, attack_range, drop_table_id, localization.enUS"
-		" FROM npc_configs LEFT JOIN localization ON npc_configs.name_key = localization.key"
+		" attribute, abs_damage, max_mana, magic_hit_ratio, attack_range, drop_table_id"
+		" FROM npc_configs LEFT JOIN localization ON"
+		" typeof(npc_configs.unique_name) = 'text' AND localization.key = 'npc.' || npc_configs.unique_name || '.name'"
 		" ORDER BY npc_id;";
 
 	auto stmt = db.prepare(sql);
@@ -228,15 +247,13 @@ static bool read_npc_configs(hb::server::db::content_source& db, npc_config_set&
 			continue;
 		}
 
-		const auto name_key = stmt->column_string(col++);
-		if (!name_key.starts_with("npc.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
-		{
-			hb::logger::warn("npc_configs: invalid localization name key for ID {}", npc_id);
-			return false;
-		}
+		const auto unique_name = stmt->column_string(col++);
+		const auto english_name = stmt->column_string(col++);
+		auto name_key = localized_config_name_key("npc", unique_name, english_name, npc_id);
+		if (name_key.empty()) return false;
 
 		auto npc = std::make_unique<CNpc>("     ");
-		npc->m_name_key = name_key;
+		npc->m_name_key = std::move(name_key);
 		npc->m_type = (short)stmt->column_int(col++);
 		npc->m_hp_min = stmt->column_int(col++);
 		npc->m_hp_max = stmt->column_int(col++);
@@ -267,12 +284,6 @@ static bool read_npc_configs(hb::server::db::content_source& db, npc_config_set&
 		npc->m_attack_range = stmt->column_int(col++);
 		npc->m_drop_table_id = stmt->column_int(col++);
 
-		const auto english_name = stmt->column_string(col++);
-		if (english_name.empty() || english_name.find('\0') != std::string_view::npos)
-		{
-			hb::logger::warn("npc_configs: missing or invalid enUS name for ID {}", npc_id);
-			return false;
-		}
 		hb::server::db::copy_text(npc->m_npc_name, english_name);
 		configs[npc_id] = std::move(npc);
 	}
@@ -641,10 +652,12 @@ using magic_config_set = std::array<std::unique_ptr<CMagic>, hb::shared::limits:
 static bool read_magic_configs(hb::server::db::content_source& db, magic_config_set& configs)
 {
 	constexpr std::string_view sql =
-		"SELECT magic_id, name_key, magic_type, delay_time, last_time, value1, value2, value3,"
+		"SELECT magic_id, unique_name, localization.enUS, magic_type, delay_time, last_time, value1, value2, value3,"
 		" value4, value5, value6, value7, value8, value9, value10, value11, value12,"
 		" int_limit, gold_cost, category, attribute"
-		" FROM magic_configs ORDER BY magic_id;";
+		" FROM magic_configs LEFT JOIN localization ON"
+		" typeof(magic_configs.unique_name) = 'text' AND localization.key = 'magic.' || magic_configs.unique_name || '.name'"
+		" ORDER BY magic_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -661,15 +674,13 @@ static bool read_magic_configs(hb::server::db::content_source& db, magic_config_
 			continue;
 		}
 
-		const auto name_key = stmt->column_string(col++);
-		if (!name_key.starts_with("magic.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
-		{
-			hb::logger::warn("magic_configs: invalid localization name key for ID {}", magic_id);
-			return false;
-		}
+		const auto unique_name = stmt->column_string(col++);
+		const auto english_name = stmt->column_string(col++);
+		auto name_key = localized_config_name_key("magic", unique_name, english_name, magic_id);
+		if (name_key.empty()) return false;
 
 		auto magic = std::make_unique<CMagic>();
-		magic->m_name_key = name_key;
+		magic->m_name_key = std::move(name_key);
 		magic->m_type = (short)stmt->column_int(col++);
 		magic->m_delay_time = (uint32_t)stmt->column_int(col++);
 		magic->m_last_time = (uint32_t)stmt->column_int(col++);
@@ -721,9 +732,11 @@ using skill_config_set = std::array<std::unique_ptr<CSkill>, hb::shared::limits:
 static bool read_skill_configs(hb::server::db::content_source& db, skill_config_set& configs)
 {
 	constexpr std::string_view sql =
-		"SELECT skill_id, name_key, skill_type, value1, value2, value3, value4, value5, value6,"
+		"SELECT skill_id, unique_name, localization.enUS, skill_type, value1, value2, value3, value4, value5, value6,"
 		" is_useable, use_method"
-		" FROM skill_configs ORDER BY skill_id;";
+		" FROM skill_configs LEFT JOIN localization ON"
+		" typeof(skill_configs.unique_name) = 'text' AND localization.key = 'skill.' || skill_configs.unique_name || '.name'"
+		" ORDER BY skill_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -740,15 +753,13 @@ static bool read_skill_configs(hb::server::db::content_source& db, skill_config_
 			continue;
 		}
 
-		const auto name_key = stmt->column_string(col++);
-		if (!name_key.starts_with("skill.") || !hb::net::notice_wire::valid_localized_name_key(name_key))
-		{
-			hb::logger::warn("skill_configs: invalid localization name key for ID {}", skill_id);
-			return false;
-		}
+		const auto unique_name = stmt->column_string(col++);
+		const auto english_name = stmt->column_string(col++);
+		auto name_key = localized_config_name_key("skill", unique_name, english_name, skill_id);
+		if (name_key.empty()) return false;
 
 		auto skill = std::make_unique<CSkill>();
-		skill->m_name_key = name_key;
+		skill->m_name_key = std::move(name_key);
 		skill->m_type = (short)stmt->column_int(col++);
 		skill->m_value_1 = (short)stmt->column_int(col++);
 		skill->m_value_2 = (short)stmt->column_int(col++);

@@ -111,7 +111,7 @@ def export():
     
     cursor.execute("""
         SELECT n.npc_id, l."enUS", n.drop_table_id
-        FROM npc_configs AS n JOIN localization AS l ON l."key" = n.name_key
+        FROM npc_configs AS n JOIN localization AS l ON l."key" = 'npc.' || n.unique_name || '.name'
         WHERE n.drop_table_id > 0 ORDER BY n.npc_id
     """)
     configs = cursor.fetchall()
@@ -194,7 +194,9 @@ def restore():
     for npc_name, tid in NPC_LINKS:
         cursor.execute("""
             UPDATE npc_configs SET drop_table_id = ?
-            WHERE name_key IN (SELECT "key" FROM localization WHERE "enUS" = ?)
+            WHERE 'npc.' || unique_name || '.name' IN (
+                SELECT "key" FROM localization WHERE "enUS" = ?
+            )
         """, (tid, npc_name))
     
     print("Setting global rates in server.local.json...")

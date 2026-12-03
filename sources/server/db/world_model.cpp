@@ -1,6 +1,11 @@
 #include "world_model.h"
 
 #include "table_builder.h"
+#include "packet/packet_notify.h"
+
+#include <cstddef>
+#include <format>
+#include <string_view>
 
 #include <schemata/model/model.h>
 
@@ -14,6 +19,17 @@ namespace hb::server::db
 {
 	namespace world_model_def
 	{
+		/// <summary>Adds the single segment used to construct a config's localization key.</summary>
+		static void add_localized_unique_name(table_builder& table, std::string_view classification)
+		{
+			const std::size_t max_size = hb::net::notice_wire::max_key_size - classification.size()
+				- std::string_view("..name").size();
+			table.text("unique_name").check(std::format(
+				"typeof(unique_name) = 'text' AND length(unique_name) BETWEEN 1 AND {}"
+				" AND unique_name NOT GLOB '*[^a-z0-9_]*'"
+				" AND instr(unique_name, char(0)) = 0", max_size));
+		}
+
 		/// <summary>Builds the whole world model: the gamedata.db tables first, then the mapinfo.db tables.</summary>
 		schemata::Model build()
 		{
@@ -165,8 +181,7 @@ namespace hb::server::db
 			{
 				table_builder t("items");
 				t.integer("item_id").key();
-				t.text("name_key");
-				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
+				add_localized_unique_name(t, "item");
 				t.integer("item_type").defaults("0");
 				t.integer("item_sub_type").defaults("0");
 				t.integer("equip_pos").defaults("0");
@@ -222,8 +237,7 @@ namespace hb::server::db
 			{
 				table_builder t("magic_configs");
 				t.integer("magic_id").key();
-				t.text("name_key");
-				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
+				add_localized_unique_name(t, "magic");
 				t.integer("magic_type");
 				t.integer("delay_time");
 				t.integer("last_time");
@@ -248,8 +262,7 @@ namespace hb::server::db
 			{
 				table_builder t("npc_configs");
 				t.integer("npc_id").key();
-				t.text("name_key");
-				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
+				add_localized_unique_name(t, "npc");
 				t.integer("npc_type");
 				t.integer("hp_min");
 				t.integer("hp_max");
@@ -358,8 +371,7 @@ namespace hb::server::db
 			{
 				table_builder t("skill_configs");
 				t.integer("skill_id").key();
-				t.text("name_key");
-				t.references("name_key", "localization", "key", schemata::ReferentialAction::no_action);
+				add_localized_unique_name(t, "skill");
 				t.integer("skill_type");
 				t.integer("value1");
 				t.integer("value2");

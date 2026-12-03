@@ -27,6 +27,7 @@ NOTICE_SENDER = Path("sources/server/notify_sender.cpp")
 # Remove rows or reduce counts when these existing literals are localized.
 LITERAL_BASELINE = Path("sources/build_tools/localization_literal_baseline.jsonl")
 DOTTED_KEY = re.compile(r"[a-z0-9_]+(?:\.[a-z0-9_]+)+")
+UNIQUE_NAME = re.compile(r"[a-z0-9_]+")
 MAP_ROW = re.compile(r"^INSERT INTO \"maps\" \(\"map_name\", [^)]*\) VALUES \('([A-Za-z0-9_]{1,10})', ")
 
 
@@ -676,7 +677,7 @@ def check_config_names(catalogs, errors):
         table = "items" if kind == "item" else f"{kind}_configs"
         path = SERVER_CATALOG.with_name(f"{table}.data.sql")
         row_pattern = re.compile(
-            rf"""INSERT INTO "{table}" \("{kind}_id", "name_key", [^)]+\) VALUES \((\d+), '([^']*)', .+\);"""
+            rf"""INSERT INTO "{table}" \("{kind}_id", "unique_name", [^)]+\) VALUES \((\d+), '([^']*)', .+\);"""
         )
         required = set()
         seen_ids = set()
@@ -686,19 +687,18 @@ def check_config_names(catalogs, errors):
             location = f"{path}:{line_number}"
             row = row_pattern.fullmatch(line)
             if row is None:
-                errors.append(f"{location}: expected a {kind} INSERT with a name_key")
+                errors.append(f"{location}: expected a {kind} INSERT with a unique_name")
                 continue
-            config_id, key = int(row[1]), row[2]
+            config_id, unique_name = int(row[1]), row[2]
             if kind == "item" and not 0 < config_id < 5000:
                 errors.append(f"{location}: item ID {config_id} is outside the config range")
                 continue
             if config_id in seen_ids:
                 errors.append(f"{location}: duplicate {kind} ID {config_id}")
             seen_ids.add(config_id)
-            if len(key) > 96 or not DOTTED_KEY.fullmatch(key) or not (
-                key.startswith(f"{kind}.") and key.endswith(".name")
-            ):
-                errors.append(f"{location}: invalid {kind} name key {key!r}")
+            key = f"{kind}.{unique_name}.name"
+            if not UNIQUE_NAME.fullmatch(unique_name) or len(key) > 96:
+                errors.append(f"{location}: invalid {kind} unique name {unique_name!r}")
                 continue
             required.add(key)
             if key not in catalogs[SERVER_CATALOG]:

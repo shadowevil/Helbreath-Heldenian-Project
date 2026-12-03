@@ -804,9 +804,12 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Get all items for the catalog/search
         all_items_rows = conn.execute(
-            'SELECT i.item_id, COALESCE(l."enUS", i.name_key) AS name '
-            'FROM items AS i LEFT JOIN localization AS l ON l."key" = i.name_key '
-            'ORDER BY name, i.item_id'
+            """
+            SELECT i.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name
+            FROM items AS i
+            LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+            ORDER BY name, i.item_id
+            """
         ).fetchall()
         all_items = [{"item_id": r["item_id"], "name": r["name"]} for r in all_items_rows]
 
@@ -814,9 +817,12 @@ class RequestHandler(BaseHTTPRequestHandler):
         npc_names = {}
         try:
             npc_rows = conn.execute(
-                'SELECT n.npc_id, COALESCE(l."enUS", n.name_key) AS name '
-                'FROM npc_configs AS n LEFT JOIN localization AS l ON l."key" = n.name_key '
-                'ORDER BY n.npc_id'
+                """
+                SELECT n.npc_id, COALESCE(l."enUS", 'npc.' || n.unique_name || '.name') AS name
+                FROM npc_configs AS n
+                LEFT JOIN localization AS l ON l."key" = 'npc.' || n.unique_name || '.name'
+                ORDER BY n.npc_id
+                """
             ).fetchall()
             for r in npc_rows:
                 npc_names[r["npc_id"]] = r["name"]
@@ -825,11 +831,13 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         # Get all shop_items ordered by sort_order
         shop_items_rows = conn.execute(
-            'SELECT si.shop_id, si.item_id, COALESCE(l."enUS", i.name_key) AS name '
-            'FROM shop_items AS si '
-            'LEFT JOIN items AS i ON si.item_id = i.item_id '
-            'LEFT JOIN localization AS l ON l."key" = i.name_key '
-            'ORDER BY si.shop_id, si.sort_order, si.item_id'
+            """
+            SELECT si.shop_id, si.item_id, COALESCE(l."enUS", 'item.' || i.unique_name || '.name') AS name
+            FROM shop_items AS si
+            LEFT JOIN items AS i ON si.item_id = i.item_id
+            LEFT JOIN localization AS l ON l."key" = 'item.' || i.unique_name || '.name'
+            ORDER BY si.shop_id, si.sort_order, si.item_id
+            """
         ).fetchall()
 
         # Get all NPC mappings

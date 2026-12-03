@@ -395,7 +395,7 @@ CREATURE_PAD = 4
 
 
 def npc_configs():
-	"""Resolve the NPC config sidecar's name keys through the server enUS catalog."""
+	"""Resolve the NPC config sidecar's unique names through the server enUS catalog."""
 	catalog = NPC_CONFIGS.with_name("localization.data.sql")
 	with contextlib.closing(sqlite3.connect(":memory:")) as database:
 		database.execute('CREATE TABLE localization ("key" TEXT PRIMARY KEY, "enUS" TEXT)')
@@ -403,7 +403,7 @@ def npc_configs():
 		names = dict(database.execute('SELECT "key", "enUS" FROM localization'))
 
 	return {
-		row["npc_id"]: (names[row["name_key"]], row["npc_type"])
+		row["npc_id"]: (names[f"npc.{row['unique_name']}.name"], row["npc_type"])
 		for row in mp.sql_rows(NPC_CONFIGS, "npc_configs")
 	}
 

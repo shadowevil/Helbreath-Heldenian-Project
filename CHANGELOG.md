@@ -847,3 +847,5 @@ Localized all item names through the server catalog while preserving item IDs, u
 Localized item affix names, tooltip effects, and Tester previews. Initial forced-recall warnings now use server localization.
 
 Localized Item Creator controls and gem, mana-save, purity, and completion tooltip text.
+
+Stored only unique names for item, NPC, magic, and skill localization references. The server and offline tools reconstruct the canonical catalog keys when they read them.
