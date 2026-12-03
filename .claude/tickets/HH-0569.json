@@ -1,7 +1,7 @@
 {
   "id": "HH-0569",
   "summary": "Wrong account text on Select Character; crusade-ended notice after every login",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T04:08:29Z",
-  "updated": "2026-12-01T05:29:36Z",
+  "updated": "2026-12-03T16:36:20Z",
   "links": {
     "commits": [
       "978bca24",
@@ -21,6 +21,18 @@
     "tickets": []
   },
   "body": "The select-character screen shows \"It is not a registered account.\" in its info box for a valid account (tester screenshot, 2026-11-30, .claude/scratch/tester/deploy_1130_r1/shots/s2.jpg). And after each login a modal \"The battle that you have participated is already finished...\" appears; the first click on it walked the character. Cause unknown.\n\n**Done when:** the text shown is the true one, the crusade notice appears only when a crusade the player joined ended since, and a click on a modal never reaches the world.\n\nSource: live test of deploy 2026-11-30.\n\n**Review, 2026-11-30:** client and server PASS; fixes sent back: button held through a teleport or through world-ready, drag on a refused tile. The cause of the first-click walk is not established (needs the click position or a live reproduction).\n\n**User, 2026-11-30:** \"Yes leave it empty\" (account box on Select Character).\n\n**Delta review, 2026-11-30:** FAIL, one HIGH: the new drag cancel also fires when no teleport request will be sent, so a dead player on a teleport tile could not click any dialog. Sent back.\n\n**Tester, 2026-11-30:** the first-click walk was the tester: a window-space position passed as logical, so the click fell outside the dialog on the world. By design, not a fault. The latch stays as an improvement.\n\n**2026-11-30:** second fix ready: headless test exit 0, 40 of 40 mutants killed, client Debug exit 0. Server half (init_data.cpp) applied. Second delta in review; the first-click walk was explained as a click outside the dialog.\n\n**Committed, 2026-11-30 (pm):** 978bca24. Client half. Reviews PASS. Windows Debug exit 0, Linux client exit 0 (files equal). The server half (init_data.cpp, guard 9cecec27) goes with the next server round. Live check pending.\n\n**Committed, 2026-11-30 (pm):** 2cdf4130. Server half. Review PASS. Windows Debug server exit 0, Linux server exit 0 (file equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:30:00Z",
+      "body": "Live Character List screenshot confirms the account text area was empty and a normal test character entered Elvine with no modal. The exact expired Crusade GUID notice and the modal click against a world tile still need the dedicated fixture. Evidence: build/screenshots/hh0569-select-account.png."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T16:36:19Z",
+      "body": "Live private-server check: the Character List account area was empty. An ordinary login entered with no Crusade modal. A character with zero contribution and an obsolete Crusade GUID saw the finished-battle dialog. A click on that dialog was consumed by dialog:text with no motion request and no position change. After closing it the same click reached the world and moved the character. Normal logout persisted GUID 0, and the next login showed no repeat notice. Evidence: build/screenshots/hh0569-stale-guid.png and HH-0569-modal.json plus HH-0569-second-entry.json under verification scratch."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -53,7 +65,7 @@
     {
       "id": "G2",
       "title": "Crusade notice",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -72,16 +84,16 @@
         {
           "id": "S3",
           "title": "Land it and check live",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T05:15:16Z",
-          "done": null
+          "done": "2026-12-03T16:36:19Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Click behind a dialog",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -100,9 +112,9 @@
         {
           "id": "S3",
           "title": "Reproduce live and confirm",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-01T05:15:16Z",
-          "done": null
+          "done": "2026-12-03T16:36:19Z"
         },
         {
           "id": "S4",

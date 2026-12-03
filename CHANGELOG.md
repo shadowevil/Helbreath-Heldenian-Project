@@ -881,3 +881,5 @@ Verified password input protection and game connection recovery in the running c
 Verified that ignoring a sender suppresses their whispers and unignoring that sender restores delivery.
 
 Verified login config downloads, cache reuse and repair, and timeout behavior after a stalled client.
+
+Verified that an expired Crusade notice appears once and that clicks on its dialog do not move the player.
