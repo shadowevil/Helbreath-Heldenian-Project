@@ -1021,3 +1021,5 @@ Verified that eligible City Hall quest offers can be accepted and that an offer 
 Recorded the City Hall quest recheck and the verified limits of the private farming check.
 
 Verified live party member removal, survivor notifications, and equal experience shares after the middle member disconnects.
+
+Verified a real Crusade meteor strikes the loaded points, damages an unshielded structure, and reaches the defender with the full report.
