@@ -1069,3 +1069,5 @@ Verified distinct native Dagger, Storm Bringer and bow reach boundaries against 
 Recorded live bow affix and ammunition controls. Each allowed landed combination applied an effect once and persisted the expected arrow counts.
 
 Verified matching native text throughout exact historical before and after clients at standard and fractional scales.
+
+Verified native map initialization and persistence at the northwest and southeast edges.

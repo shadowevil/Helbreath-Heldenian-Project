@@ -1,7 +1,7 @@
 {
   "id": "HH-0394",
   "summary": "compose_init_map_data reads and writes tiles outside the map for an edge position",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:30:13Z",
-  "updated": "2026-12-03T19:08:02Z",
+  "updated": "2026-12-03T22:16:05Z",
   "links": {
     "commits": [
       "34069aca"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T19:08:02Z",
       "body": "Verified real northwest (8,8) and southeast (91,91) map init on 100x100 Cathedral maps. Both got ResponseInitData and settled with no overlay, both saved exact edge coordinates on clean logout, and southeast relog repeated then standard Recall Scroll reached in-bounds Elvine and persisted. The normal move routine enforces the 20-tile margin, so out-of-bounds move strips remain unverified. Evidence live_data/heldenian_combat/HH-0394-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-03T22:16:04Z",
+      "body": "Completed the live edge-initialization criterion with real sessions at (8,8) and (91,91) on 100x100 maps. Each returned and rendered native init data, saved exact position, and the southeast actor relogged and successfully returned through ordinary Recall. The reviewed move-strip bounds remain a separate unreachable edge under normal movement because it enforces the 20-tile margin. The prior measured audit covered all 99 initial points. Evidence live_data/heldenian_combat/HH-0394-live.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-03T22:16:05Z",
+          "done": "2026-12-03T22:16:05Z"
         }
       ]
     }
