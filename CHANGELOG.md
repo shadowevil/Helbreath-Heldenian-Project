@@ -1117,3 +1117,5 @@ Live player exchange verified normal transfer and a fully zero-filled reserved n
 Live Guide Map checks verified that the minimap respects a smaller enclosing clip and restores it for the surrounding controls.
 
 Live checks verified warehouse withdrawals and normal item and spell shortcuts after the client index bounds fixes.
+
+Live checks verified normal client map loading, movement confirmation, and ground item lookup after the bounds fixes.
