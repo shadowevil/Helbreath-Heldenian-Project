@@ -1093,3 +1093,5 @@ Verified that a live Majestic stat change recalculates defense and releasing a t
 Fixed Watermelon crops so Hoe swings advance growth and harvest the crop. Verified that a full farm accepts a fresh seed after harvest and Crusade construction still completes.
 
 Verified weapon poison applies on a permitted landed hit and stays off on a miss or a friendly attack prevented by Safe Attack.
+
+Verified account login, character creation and deletion, and a normal password change on the running game.
