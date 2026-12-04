@@ -1135,3 +1135,5 @@ Live teleport checks verified an unavailable exit keeps the character on the cur
 Live combat verified the authored no-attack rectangle includes its final row and that damage resumes one tile outside it.
 
 Live save recovery verified that a failed logout save blocks re-entry until a retry succeeds and preserves the new position.
+
+Live checks verified admin invisibility remains effective for nearby players during movement and relog, and ordinary visibility returns when disabled.
