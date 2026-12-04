@@ -1099,3 +1099,5 @@ Verified account login, character creation and deletion, and a normal password c
 Confirmed live that a Poisoning bow and Poison Arrow apply one poison effect without stacking their strengths.
 
 Verified that Triple Energy Bolt uses each target distance to set its sound volume.
+
+Verified holiday lights clear when ordinary daytime or nighttime resumes while normal snowfall continues.

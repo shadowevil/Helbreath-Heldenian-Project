@@ -1,7 +1,7 @@
 {
   "id": "HH-0562",
   "summary": "Holiday snow flag is never cleared by another light level",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T02:03:47Z",
-  "updated": "2026-12-03T22:21:35Z",
+  "updated": "2026-12-04T17:13:44Z",
   "links": {
     "commits": [
       "f2455d27"
@@ -28,13 +28,18 @@
       "author": "pm",
       "at": "2026-12-03T22:21:35Z",
       "body": "Stock P20 verification gate confirmed by source and definition audit. The server emits ambient light 1 or 2. Snow maps and the documented weather tool set precipitation separately and do not set holiday light level 3. The actual transition from 3 back to 1 or 2 remains unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T17:13:43Z",
+      "body": "Stock P20 client on an isolated server used normal TimeChange events for 3 to 2, 2 to 3, and 3 to 1. At one unchanged snowy Icebound tile, sampled holiday tree bulbs appeared during light 3, disappeared under ordinary night 2, returned at 3, and disappeared under ordinary day 1. Ordinary falling snow continued. The unchanged client adapter handled the actual clock broadcasts; separate map-entry behavior is source-reviewed, not an additional live capture. Source comparison confirmed ordinary 2.20 and 3.82 clocks select 1 and 2 only. Evidence: .claude/scratch/tester/live-client/hh0328-p20-alchemy-hh0562-held-holiday.json and .claude/scratch/pm/hh0562-holiday/icebound-runtime/gamelogs/server.log."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T17:13:44Z",
+          "done": "2026-12-04T17:13:44Z"
         }
       ]
     }
