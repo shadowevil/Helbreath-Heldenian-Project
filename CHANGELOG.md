@@ -1129,3 +1129,5 @@ Live combat and event checks verified normal armor wear, target lookup, and Held
 Live checks verified a real Pick Axe critical mines at the allowed two-tile limit and normal Fishing Rod catches still work.
 
 Live checks verified that authenticated clients still enter the world with both cold and warm game-data caches.
+
+Live teleport checks verified an unavailable exit keeps the character on the current map and the saved position survives relog.
