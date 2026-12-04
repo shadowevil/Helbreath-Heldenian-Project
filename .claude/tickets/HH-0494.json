@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:30:54Z",
-  "updated": "2026-12-03T22:00:46Z",
+  "updated": "2026-12-04T02:51:36Z",
   "links": {
     "commits": [
       "50716c6b"
@@ -31,6 +31,11 @@
       "author": "pm",
       "at": "2026-12-03T22:00:46Z",
       "body": "Private protocol 20 native Arena comparison observed four normal stock ammunition/weapon combinations. Plain bow plus plain arrow landed without applying the effect. Prefix with plain arrows, plain bow with poison arrows, and both together each applied one observed effect and cleared naturally before the next case. A normal Give switched from plain to poison ammunition. The native journal did not expose effect strength and no ordinary miss was captured, so combined magnitude and the miss control remain unverified. Evidence live_data/poison_bow_p20/HH-0494-HH-0446-native-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T02:51:36Z",
+      "body": "Private P20 native Arena run measured 23 acknowledged combined Poison Arrow shots, each applying poison and clearing before the next. Saved arrow count 38 to 15. The stop threshold was reached after shot 23 and no natural miss occurred. Miss control and combined poison strength remain unverified. Both clients quit. Evidence: .claude/scratch/live_data/poison_bow_p20/HH-0494-HH-0446-native-miss.json."
     }
   ],
   "goals": [

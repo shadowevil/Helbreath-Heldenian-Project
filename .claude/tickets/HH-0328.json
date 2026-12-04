@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-03T22:19:58Z",
+  "updated": "2026-12-04T02:57:06Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -53,6 +53,21 @@
       "author": "pm",
       "at": "2026-12-03T22:19:58Z",
       "body": "P20 native 1024x768 check: the Item Creator preview for Righteous Kloness Blade wrapped onto a second line. The actual Drop confirmation rendered its compact title Righteous Kloness Blade+3 entirely inside the dialog. No closed the dialog with zero outbound ItemDrop requests. The saved disposable inventory retained one ID849 with prefix 3:1, secondary 11:1 and upgrade +3. Drop confirmation wrapping and the rest of the outstanding dialog sweep remain unverified. Evidence: .claude/scratch/tester/live-client/hh0328-p20-long-drop-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T02:42:16Z",
+      "body": "Live P20 vendor and Options additions at 1024x768: stock list and Dagger+1 detail fit, the Blacksmith action query contained both lines of the affixed item name, and genuine sell and repair quotes displayed 98400 and 0 Gold respectively. Both canceled, the saved item was unchanged, and no clipping diagnostics appeared. General language dropdown, Gameplay and Debug default panels fit. Audio, expanded Debug and exchange remain unverified in this run. Evidence: .claude/scratch/tester/live-client/hh0328-p20-vendor-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T02:54:17Z",
+      "body": "At 1024x768 the live Audio tab fit all five rows; the native Debug Action list scrolled and the expanded Facing list held all eight directions inside its dialog. The native ground-drop amount showed all six digits of 894406 Gold in its title, field and range inside the window. Cancel sent no ItemDrop and saved slot 4 remained 894406. No d-082 warnings or settings changes. The absolute quantity maximum remains untested. Evidence: .claude/scratch/tester/live-client/hh0328-p20-options-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T02:57:06Z",
+      "body": "Stock Fishing dialog attempt on P20 used the real rod at the documented Elvine Farm river. Three native FishSuccess notices were recorded, but no EventFishMode and no Fishing dialog before the bounded check ended. No fish picked up. The owned tester returned to its starting town tile and quit. Evidence: .claude/scratch/live_data/next_runtime_p20/crusade-gm-client/hh0328-fish.json. Fishing dialog geometry remains unverified."
     }
   ],
   "goals": [

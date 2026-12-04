@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:45:59Z",
-  "updated": "2026-12-03T20:26:57Z",
+  "updated": "2026-12-04T02:34:43Z",
   "links": {
     "commits": [
       "a6687206"
@@ -29,6 +29,11 @@
       "author": "pm",
       "at": "2026-12-03T20:26:57Z",
       "body": "Native protocol 20 verified actual Invisibility, peace-mode walking while still translucent, and a genuine adjacent living Slime swing in war mode, with acknowledged action, damage, and opaque attacker after the strike. The wider miss/range/ammo/dash/cooldown and mining matrix, and another observer ordering, remain unverified. Evidence tester/hh0348-p20/reach-invisibility.json and nearby screenshots."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T02:34:43Z",
+      "body": "Live P20 peace-mode target control passed. A native click on a living Slime seven tiles away produced movement acknowledgements but no attack or Invisibility end. A war-mode Rabbit selection at seven tiles emitted no attack, so the server branch remains unverified. No equipment or ammunition changed. The disposable tester returned to Elvine City and quit; its original tile could not be restored before timeout. Evidence: .claude/scratch/live_data/next_runtime_p20/crusade-gm-client/hh0526-target-control.json and hh0526-cleanup.json."
     }
   ],
   "goals": [

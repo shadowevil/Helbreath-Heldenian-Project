@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T02:31:10Z",
-  "updated": "2026-12-01T02:40:52Z",
+  "updated": "2026-12-04T02:25:10Z",
   "links": {
     "commits": [
       "f48eefb2"
@@ -23,6 +23,13 @@
     ]
   },
   "body": "Read from code in the HH-0338 review, not seen live. (1) game.cpp's unknown-message default logs \"(no player)\" even when the player exists, so the security log never identifies the sender. (2) It then logs m_msg_buffer, raw client-supplied bytes, as text. (3) entity_manager.cpp on_entity_killed logs \"Elvine tower destroyed\" for Aresden towers too.\n\n**Done when:** the warning names character and IP when known, no raw client bytes are logged as text, and each tower kill logs its own side.\n\nSource: HH-0338 review, 2026-11-29.\n\n**2026-11-29 (server editor, bak 6ca6d805):** the unknown-message warning logs IP and character name (escaped) on the security channel at warn, and the m_msg_buffer line is gone. The player always exists there (msg_process drops the message earlier otherwise). Each tower kill logs its own side and that side's remaining count; a tower of neither side (not decremented) no longer logs. Not seen live.\n\n**Committed, 2026-11-29 (pm):** f48eefb2. Review PASS; its one comment nit reworded by the PM. Editor reports Windows and Linux server builds pass (working tree). Log lines not seen live.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-04T02:25:10Z",
+      "body": "Tower attribution verified in a genuine private Type 1 Heldenian run. The server recorded separately labeled Elvine and Aresden destructions and independent remaining counts. Evidence: .claude/scratch/live_data/heldenian_combat/server/gamelogs/server.log lines 73-77 and 217-237. Unknown-message warning criteria remain unverified."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
