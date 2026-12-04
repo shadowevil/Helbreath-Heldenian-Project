@@ -1115,3 +1115,5 @@ Live skill checks confirmed that the Farming Manual teaches and saves Farming ma
 Live player exchange verified normal transfer and a fully zero-filled reserved name field in the inventory completion message.
 
 Live Guide Map checks verified that the minimap respects a smaller enclosing clip and restores it for the surrounding controls.
+
+Live checks verified warehouse withdrawals and normal item and spell shortcuts after the client index bounds fixes.
