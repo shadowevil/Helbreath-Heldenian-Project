@@ -1,0 +1,26 @@
+{
+  "id": "HH-0641",
+  "summary": "Hoe swings leave a planted Watermelon crop at the seedling stage",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-04T15:27:21Z",
+  "updated": "2026-12-04T15:27:21Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/combat_manager.cpp:2635"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0552"
+    ]
+  },
+  "body": "Private P20 farm verification for HH-0552 placed one real Watermelon crop at Elvine Farm (45,98), bringing the server log to a measured 200 crops. The next planting was refused normally and the seed was preserved.\n\nMeasured live: 32 acknowledged regular Hoe swings at the planted crop. The crop remained alive at its original tile and seedling appearance, with no watermelon reward or removal. The Hoe wore from durability 800 to 746. The actor returned to the original tile and quit. The private data was restored after the test.\n\nCode review points to combat_manager.cpp:2635. A shared axe-action check enters construction handling before the farming branch when the target has action limit 5 and a positive build count. That precedes the crop-specific check using those same conditions.\n\n**Done when:** ordinary Hoe swings advance the Watermelon crop through its growth stages, harvest it and remove it, and the existing construction behavior still works. Verify the harvest on a running game and use the released crop slot to finish HH-0552.\n\nSource: .claude/scratch/live_data/crop_cap_p20/HH-0552-stock-native.json and the private server Agriculture log.\n"
+}
