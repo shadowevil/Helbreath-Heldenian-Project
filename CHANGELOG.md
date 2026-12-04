@@ -1085,3 +1085,5 @@ Verified Start-button text centering by comparing the original and corrected cli
 Verified dynamic map objects in live Heldenian flag and Crusade meteor events.
 
 Verified that two Heldenian Rampart gates each display their configured facing.
+
+Verified that failed local saves of item, spell, skill and NPC data produce warnings while the client remains usable.
