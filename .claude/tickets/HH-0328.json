@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-04T02:57:06Z",
+  "updated": "2026-12-04T03:18:27Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -68,6 +68,21 @@
       "author": "pm",
       "at": "2026-12-04T02:57:06Z",
       "body": "Stock Fishing dialog attempt on P20 used the real rod at the documented Elvine Farm river. Three native FishSuccess notices were recorded, but no EventFishMode and no Fishing dialog before the bounded check ended. No fish picked up. The owned tester returned to its starting town tile and quit. Evidence: .claude/scratch/live_data/next_runtime_p20/crusade-gm-client/hh0328-fish.json. Fishing dialog geometry remains unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T03:02:36Z",
+      "body": "Native P20 Give/Exchange query showed the full affixed Blade caption and recipient on contained lines. The stock recipient refused the attempted offer for carry capacity, so the Exchange panes and Confirm were not reached. No item changed hands; saved Blade was unchanged and both clients quit. Evidence: .claude/scratch/tester/live-client/hh0328-p20-trade-give-query.png."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T03:15:49Z",
+      "body": "Live P20 Fishing geometry passed at 1024x768. An isolated valid world configuration confined ordinary random spawns to an existing water location. The first native rod cast received EventFishMode, opening the Crucian Carp preview. Name, art, price, probability and button stayed within the measured frame in default and hover states. Right-click canceled without Try Now or a catch. The client quit, the original private DB was restored with matching SHA-256, and the developer server resumed. Evidence: .claude/scratch/live_data/next_runtime_p20/hh0328-stock-fishing/native-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T03:18:27Z",
+      "body": "Live P20 Exchange at 1024x768 rendered the affixed Blade in both offer panes and opened both Confirm dialogs. Recipient No sent normal cancellation to both sides with zero final confirms or completions. No d-082 diagnostics appeared. The original saved Blade remained the only copy and both clients quit. The disposable recipient returned to its original Aresden map at (140,49) instead of walking to its prior tile. Evidence: .claude/scratch/tester/live-client/hh0328-p20-final-exchange-*."
     }
   ],
   "goals": [
