@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-04T15:37:56Z",
+  "updated": "2026-12-04T17:25:46Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -103,6 +103,11 @@
       "author": "pm",
       "at": "2026-12-04T15:37:56Z",
       "body": "Live P20 Slates at 1024x768: all four pieces fit the stone, the native Casting label responded, and all effect text stayed legible while the tablet shook. The normal failure result followed after measured 4.299 seconds and consumed the four disposable pieces. Original equipment, inventory rows, position and EXP were restored or unchanged. The client quit. Evidence: .claude/scratch/tester/live-client/hh0328-p20-slates-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T17:25:46Z",
+      "body": "Live P20 named ground-drop quantity prompt at 1024x768 fit the Blonde Ore name, default 7, and range 0 to 7 inside its dialog. Right-click closed the prompt with no drop request, and saved count 7 and original bag position were unchanged. Native Logout and Quit passed. Evidence: .claude/scratch/tester/live-client/hh0328-p20-ore-named-clear.png and hh0328-p20-alchemy-hh0328-ore-cancel.json."
     }
   ],
   "goals": [

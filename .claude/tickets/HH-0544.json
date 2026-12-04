@@ -1,7 +1,7 @@
 {
   "id": "HH-0544",
   "summary": "Heldenian end clears NPCs only with a player on the map, and the start leaves the occupy flags",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T23:52:23Z",
-  "updated": "2026-12-03T21:40:06Z",
+  "updated": "2026-12-04T17:43:08Z",
   "links": {
     "commits": [
       "0d79d97f"
@@ -46,13 +46,18 @@
       "author": "pm",
       "at": "2026-12-03T21:40:06Z",
       "body": "A second private protocol 20 Type 1 run disabled only ambient battlefield generation. A healthy native observer saw live turret 14714 at (205,171), logged out normally, and its game socket was gone. The only character still online was the GM at the off-map warehouse, who issued the real end. Native relog reached the identical battlefield tile and showed that turret absent. The exact off-map Keeper remained. Together with prior vacant Type 2 gate evidence, end cleanup is verified for both event types. Start cleanup of stale flags remains unverified. Evidence live_data/heldenian_lifecycle_p20/HH-0544-vacant-type1-retry-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T17:43:08Z",
+      "body": "Live private P20 Type 1 confirmed the remaining start-cleanup case. Mg planted a normal Elvine flag at (259,260). The scoped setup end preserved that sole real flag, confirmed by marker and same-view capture. The next unmodified native start delivered a DynamicObject Reject (0x12A01001/0x0F15) before recall. On ordinary return, the same viewpoint showed the flag gone and the observer walked onto (259,260) in 308 ms. Prior normal vacant Type 1 and Type 2 end controls separately proved normal end cleanup and off-map retention. The setup exception was reverted and never deployed. Evidence: .claude/scratch/pm/hh0544-stale-flag/HH-0544-stale-native.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -78,9 +83,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T17:43:08Z",
+          "done": "2026-12-04T17:43:08Z"
         }
       ]
     }
