@@ -1,7 +1,7 @@
 {
   "id": "HH-0494",
   "summary": "A bow with the poison prefix poisons on a landed, allowed hit, as 3.82",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:30:54Z",
-  "updated": "2026-12-04T16:41:08Z",
+  "updated": "2026-12-04T16:53:42Z",
   "links": {
     "commits": [
       "50716c6b"
@@ -46,13 +46,18 @@
       "author": "pm",
       "at": "2026-12-04T16:41:08Z",
       "body": "Historically, 3.82 cleared the Knight-allowed-equipment flag when applying a poison weapon effect. The current Poisoning bow path has no equivalent Knight equipment flag to clear. Reviewed source comparison covers that criterion. Ordinary allowed landed/miss and friendly Safe Attack controls have live evidence; the measured combined poison rating remains pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T16:53:42Z",
+      "body": "Native P20 matched the same Arena actors and measured one poison onset per landed application. The Poisoning bow with ordinary Arrows applied strength 25. A plain bow with a Poison Arrow applied 20. The Poisoning bow with a Poison Arrow applied 25, so the effects did not add. One ordinary acknowledged miss consumed ammo without poison. HP recovered and both owned clients quit. Prior normal Safe Attack evidence and the recorded 3.82 Knight flag comparison cover the other scoped conditions. Reviewed temporary measurement source was restored and never deployed to developer. Evidence: .claude/scratch/pm/hh0494-strength/HH-0494-applied-strength-live.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -78,9 +83,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T16:53:42Z",
+          "done": "2026-12-04T16:53:42Z"
         }
       ]
     }
