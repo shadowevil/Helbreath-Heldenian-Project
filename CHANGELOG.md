@@ -1113,3 +1113,5 @@ Live fishing verified that the rare Dagger +2 reward is a base Dagger with a +2 
 Live skill checks confirmed that the Farming Manual teaches and saves Farming mastery while consuming the manual.
 
 Live player exchange verified normal transfer and a fully zero-filled reserved name field in the inventory completion message.
+
+Live Guide Map checks verified that the minimap respects a smaller enclosing clip and restores it for the surrounding controls.
