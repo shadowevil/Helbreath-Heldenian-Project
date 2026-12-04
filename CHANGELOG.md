@@ -1107,3 +1107,5 @@ Verified that starting Heldenian removes a leftover battlefield flag and leaves 
 Live warehouse checks confirmed that Enter keeps an item slot locked until the deposit reply and that a refused deposit leaves the stack available for retry.
 
 Live party checks verified withdrawal, declined and accepted rejoin requests, and reuse of the party ID after disbanding.
+
+Live fishing verified that the rare Dagger +2 reward is a base Dagger with a +2 instance value, including after relog.

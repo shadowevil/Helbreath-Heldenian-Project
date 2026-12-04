@@ -1,7 +1,7 @@
 {
   "id": "HH-0550",
   "summary": "Items with a baked +N become the base item plus a value on the instance (d-117)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T00:04:50Z",
-  "updated": "2026-12-03T18:41:59Z",
+  "updated": "2026-12-04T19:33:16Z",
   "links": {
     "commits": [
       "803fa969"
@@ -43,13 +43,18 @@
       "author": "pm",
       "at": "2026-12-03T18:41:59Z",
       "body": "Live normal Blacksmith purchase/relog check passed for Dagger 25 Gold and Dagger+1 98 Gold. Saved both as base item ID 1 with raw enchant_bonus 0 and 16 (made-plus 0 and 1, stone level 0). Reloaded tooltips correctly showed 1-5 vs 2-6 damage and durability 300/300 vs 800/800. Rare natural fishing roll 20 remains unverified. Evidence tester/live-client/hh0550-*.json and post-relog tooltip PNGs."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T19:33:15Z",
+      "body": "Live on isolated P20 Elvine Farm. The reviewed temporary fixture selected fishing rolls 9/20 at the sole authored point. The server generated a real pool at (226,154), mapping base item 1 with made-plus 2. Native Fishing Rod use previewed Dagger+2. The first ordinary Try Now failed; the second succeeded using the unchanged catch chance, dropped item 1 at the actor coordinates, and native pickup awarded it. After logout and relog the tooltip still showed Dagger+2, damage 3-7, level 70, 2.00 stone, durability 800/800. Saved slot 34 held base item 1, count 1, raw instance bonus 32 (made plus 2, stone level 0). The existing ordinary Dagger kept raw bonus 0. This verifies the reward for roll 20 and persistence; pool rarity was selected by the private fixture."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -75,9 +80,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T19:33:16Z",
+          "done": "2026-12-04T19:33:16Z"
         },
         {
           "id": "S5",
