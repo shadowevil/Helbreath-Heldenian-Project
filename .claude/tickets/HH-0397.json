@@ -1,7 +1,7 @@
 {
   "id": "HH-0397",
   "summary": "Server tile walks without a range test: no-attack areas, war NPC and flag positions, map index",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T09:51:17Z",
-  "updated": "2026-12-01T02:41:57Z",
+  "updated": "2026-12-04T20:32:27Z",
   "links": {
     "commits": [
       "9e15cc53"
@@ -28,13 +28,23 @@
       "author": "server",
       "at": "2026-11-30T10:43:49Z",
       "body": "Sweep of every server m_tile access (HH-0397, 9e15cc53). Fixed: map.cpp setup_no_attack_area (cells outside the map skipped), calc_player_num (map_index >= MaxMaps), war_manager.cpp NPC position (range test as for the player branch) and the flag +-2 loop (cells outside skipped). Already guarded: map.cpp accessors at 199-702 (each tests its range or the 20 and 14/12 border), war_manager.cpp 1563 and 2007-2062 (edge test 25 first), map_data_compose.cpp both loops (HH-0394), entity_stream.cpp:530 (clamped), action_pipeline.cpp:490 (inside ret_ok from get_moveable). Left alone: war_manager.cpp:1650 computes a pointer from a registered flag position and never dereferences it."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:21:19Z",
+      "body": "Tried a private normal Aresden control inside the authored x22-34/y21-24 rectangle with two opposing disposable test characters. Both native entries reached the staged rectangle, but the Elvine attacker was then automatically recalled before a shot could be sent. Observer entity removal was the recall, with no verified attack or HP change. Exact bounded tile positions and environment captured in pm/hh0397-rectangle. The protected attack and outside comparison remain unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:32:27Z",
+      "body": "Verified the real authored Aresden no-attack rectangle with two distinct disposable Aresden players in normal combatant mode. Same stock dagger produced admitted swing animations at y24 and y25 with no HP or durability events. Runtime semantics include the authored Bottom() at y25. Just one row outside at y26, the same action produced defender-side CurDurability, HP and hurt events on the same frame; attacker displayed -1 HP. The earlier forced-recall attempt was not used as evidence. The runtime field bounds and dormant war tile branches are covered by independent source review. Evidence: pm/hh0397-rectangle/retry-vc-inside-after.json and retry-vc-y26-result.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T20:32:27Z",
+          "done": "2026-12-04T20:32:27Z"
         }
       ]
     }
