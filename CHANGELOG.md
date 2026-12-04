@@ -1139,3 +1139,5 @@ Live save recovery verified that a failed logout save blocks re-entry until a re
 Live checks verified admin invisibility remains effective for nearby players during movement and relog, and ordinary visibility returns when disabled.
 
 Live reconnect checks verified a failed save refuses the new connection and preserves the original character session until it can save normally.
+
+Live map checks verified ordinary ownership, movement and chat rendering, including a pre-existing corpse on fresh map entry.
