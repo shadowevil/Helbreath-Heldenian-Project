@@ -1,0 +1,27 @@
+{
+  "id": "HH-0642",
+  "summary": "Move fishing generator rewards into a database table",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    2,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-04T19:35:27Z",
+  "updated": "2026-12-04T19:35:27Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/fishing_manager.cpp:301"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0550"
+    ]
+  },
+  "body": "Fishing reward selection is hard-coded in FishingManager::fish_generator. Move reward definitions into a game-data database table and have the generator read that data. Include the ordinary fish and rare items, the roll weights and empty outcomes, the base item ID and made-with bonus, and each reward's difficulty parameters. Keep the existing fishing locations, spawn rules, catch mechanics and reward handling intact.\n\n**Done when:** The seeded rows reproduce the current reward weights, empty outcomes, and difficulty. Roll 20 on the existing rare selection still produces base Dagger with a made-with bonus of +2. The server validates and loads the table, and a live check confirms a common fish and a rare item go through the existing preview, catch, pickup and persistence paths. The data migration, build and independent review pass.\n\nSource: owner request in chat, 2026-12-04. Implementation reference: FishingManager::fish_generator and HH-0550.\n"
+}
