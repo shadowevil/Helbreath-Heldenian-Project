@@ -1,7 +1,7 @@
 {
   "id": "HH-0641",
   "summary": "Hoe swings leave a planted Watermelon crop at the seedling stage",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-04T15:27:21Z",
-  "updated": "2026-12-04T15:27:21Z",
+  "updated": "2026-12-04T16:34:24Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0a244bc0"
+    ],
     "files": [
       "sources/server/combat_manager.cpp:2635"
     ],
@@ -22,5 +24,61 @@
       "HH-0552"
     ]
   },
-  "body": "Private P20 farm verification for HH-0552 placed one real Watermelon crop at Elvine Farm (45,98), bringing the server log to a measured 200 crops. The next planting was refused normally and the seed was preserved.\n\nMeasured live: 32 acknowledged regular Hoe swings at the planted crop. The crop remained alive at its original tile and seedling appearance, with no watermelon reward or removal. The Hoe wore from durability 800 to 746. The actor returned to the original tile and quit. The private data was restored after the test.\n\nCode review points to combat_manager.cpp:2635. A shared axe-action check enters construction handling before the farming branch when the target has action limit 5 and a positive build count. That precedes the crop-specific check using those same conditions.\n\n**Done when:** ordinary Hoe swings advance the Watermelon crop through its growth stages, harvest it and remove it, and the existing construction behavior still works. Verify the harvest on a running game and use the released crop slot to finish HH-0552.\n\nSource: .claude/scratch/live_data/crop_cap_p20/HH-0552-stock-native.json and the private server Agriculture log.\n"
+  "body": "Private P20 farm verification for HH-0552 placed one real Watermelon crop at Elvine Farm (45,98), bringing the server log to a measured 200 crops. The next planting was refused normally and the seed was preserved.\n\nMeasured live: 32 acknowledged regular Hoe swings at the planted crop. The crop remained alive at its original tile and seedling appearance, with no watermelon reward or removal. The Hoe wore from durability 800 to 746. The actor returned to the original tile and quit. The private data was restored after the test.\n\nCode review points to combat_manager.cpp:2635. A shared axe-action check enters construction handling before the farming branch when the target has action limit 5 and a positive build count. That precedes the crop-specific check using those same conditions.\n\n**Done when:** ordinary Hoe swings advance the Watermelon crop through its growth stages, harvest it and remove it, and the existing construction behavior still works. Verify the harvest on a running game and use the released crop slot to finish HH-0552.\n\nSource: .claude/scratch/live_data/crop_cap_p20/HH-0552-stock-native.json and the private server Agriculture log.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-04T16:22:12Z",
+      "body": "Windows Debug and Linux Debug server builds passed from a clean isolated copy plus the exact combat_manager.cpp change. Independent review passed. Live farm and construction checks are now in progress."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T16:34:23Z",
+      "body": "Live patched P20 showed the planted Watermelon advance through both growth stages, yield Watermelons, and disappear on the 30th acknowledged Hoe swing. The second seed was retained at the cap and replanted the released tile back to 200 without reboot. The same built server separately completed Mana Collector config 70 as an Aresden Constructor with +500 contribution. The isolated Constructor role was staged before that actor logged in. Evidence: .claude/scratch/pm/hh0641-harvest/HH-0641-construction-live.json, farm-runtime/gamelogs/server.log, and .claude/scratch/tester/live-client/hh0328-p20-alchemy-hh0641-*.json."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Restore normal Watermelon crop harvest",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement guarded farming dispatch",
+          "status": "done",
+          "started": "2026-12-04T16:09:21Z",
+          "done": "2026-12-04T16:10:53Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build Windows and Linux server",
+          "status": "done",
+          "started": "2026-12-04T16:10:53Z",
+          "done": "2026-12-04T16:21:30Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review the diff independently",
+          "status": "done",
+          "started": "2026-12-04T16:21:30Z",
+          "done": "2026-12-04T16:22:12Z"
+        },
+        {
+          "id": "S4",
+          "title": "Verify harvest, crop cap replant, and construction live",
+          "status": "done",
+          "started": "2026-12-04T16:22:12Z",
+          "done": "2026-12-04T16:34:23Z"
+        },
+        {
+          "id": "S5",
+          "title": "Commit the reviewed correction",
+          "status": "done",
+          "started": "2026-12-04T16:34:24Z",
+          "done": "2026-12-04T16:34:24Z"
+        }
+      ]
+    }
+  ]
 }

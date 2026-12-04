@@ -1,7 +1,7 @@
 {
   "id": "HH-0552",
   "summary": "A map that reaches 200 crops accepts no planting until the server restarts",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "server",
   "created": "2026-12-01T00:33:32Z",
-  "updated": "2026-12-04T15:27:31Z",
+  "updated": "2026-12-04T16:34:24Z",
   "links": {
     "commits": [
-      "0d79d97f"
+      "0d79d97f",
+      "0a244bc0"
     ],
     "files": [
       "sources/server/map.cpp"
@@ -38,13 +39,18 @@
       "author": "pm",
       "at": "2026-12-04T15:27:31Z",
       "body": "Live P20 native sowing placed a Watermelon Crop and the server measured total 200. A second sowing on a clear farm tile was refused with You cannot farm any more, and the seed remained. The planted seedling did not grow or pay out after 32 acknowledged normal Hoe swings. Replant after harvest remains unverified and depends on HH-0641. The client quit, developer was restored, and all private databases matched their baseline SHA-256. Evidence: .claude/scratch/live_data/crop_cap_p20/HH-0552-stock-native.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T16:31:14Z",
+      "body": "Patched P20 live farm proved the full crop-cap sequence on one uninterrupted server. First planting reached exactly 200. A second seed was refused and retained. Crop 17274 advanced through both Watermelon stages and disappeared on its 30th acknowledged Hoe swing, leaving the harvest. The retained seed successfully replanted the released tile as crop 14577 and the server logged 200 again. Two stage Watermelons persisted in the bag; the final Watermelon was observed on the ground. Normal Logout and Quit passed. Evidence: .claude/scratch/pm/hh0641-harvest/farm-runtime/gamelogs/server.log and .claude/scratch/tester/live-client/hh0328-p20-alchemy-hh0641-*.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +76,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T16:22:12Z",
+          "done": "2026-12-04T16:31:14Z"
         }
       ]
     }
