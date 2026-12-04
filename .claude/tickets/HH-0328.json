@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-04T17:25:46Z",
+  "updated": "2026-12-04T18:27:43Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -108,6 +108,16 @@
       "author": "pm",
       "at": "2026-12-04T17:25:46Z",
       "body": "Live P20 named ground-drop quantity prompt at 1024x768 fit the Blonde Ore name, default 7, and range 0 to 7 inside its dialog. Right-click closed the prompt with no drop request, and saved count 7 and original bag position were unchanged. Native Logout and Quit passed. Evidence: .claude/scratch/tester/live-client/hh0328-p20-ore-named-clear.png and hh0328-p20-alchemy-hh0328-ore-cancel.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T18:21:39Z",
+      "body": "Live single-item Drop title wrap passed at 1024x768. Special Resurrection Magic Wand and (MS.10)+7 occupied two fully contained lines above the question and both buttons. Native No closed the prompt without an ItemDrop request; saved slot 42 retained the created ID866 wand and the previously equipped ID865 remained. Journal live_data/hh0328-wide-drop.json and captures hh0328-wide-prompt.png and hh0328-wide-cancel-retained.png. The disposable actor retains the created test item."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T18:27:43Z",
+      "body": "Live Soldier Help passed at 1024x768 (1.28x) during the stock private Crusade start. The native Soldier selection and HUD menu opened the Help text, all lines and OK fit inside the inset, and OK closed it. Measured logical bounds: Soldier panel (20,20) 310x386 and Help (20,65) 258x339. No d-082 clip warning appeared in the inspected capture or log tail. Captures tester/live-client/hh0328-p20-soldier-{selection,confirmed,menu,help}.png and journal hh0328-p20-alchemy-hh0328-soldier-help.json. This covers the fractional Soldier Help path; active longest destination layouts and the resurrection offer remain open."
     }
   ],
   "goals": [
