@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-04T03:18:27Z",
+  "updated": "2026-12-04T05:39:23Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -83,6 +83,11 @@
       "author": "pm",
       "at": "2026-12-04T03:18:27Z",
       "body": "Live P20 Exchange at 1024x768 rendered the affixed Blade in both offer panes and opened both Confirm dialogs. Recipient No sent normal cancellation to both sides with zero final confirms or completions. No d-082 diagnostics appeared. The original saved Blade remained the only copy and both clients quit. The disposable recipient returned to its original Aresden map at (140,49) instead of walking to its prior tile. Evidence: .claude/scratch/tester/live-client/hh0328-p20-final-exchange-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T05:39:23Z",
+      "body": "Live P20 bowl and vessel interaction reached the stock hands-must-be-free notice at Elvine Blacksmith. The disposable inventory lacked a complete recipe. No gear or items changed; the client quit normally. Active Crafting and Alchemy frames remain unverified. Evidence: .claude/scratch/tester/live-client/hh0328-p20-alchemy-craft-current.png."
     }
   ],
   "goals": [

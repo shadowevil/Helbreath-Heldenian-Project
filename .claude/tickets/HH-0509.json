@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:28:53Z",
-  "updated": "2026-12-03T21:29:44Z",
+  "updated": "2026-12-04T05:39:23Z",
   "links": {
     "commits": [
       "23211b8d"
@@ -49,6 +49,11 @@
       "author": "pm",
       "at": "2026-12-03T21:29:44Z",
       "body": "Actual in-war flag placement was exercised on Battle Field, Rampart and Gods Heldenian across the normal native sessions. The flag was accepted, visible and consumed on the tested tiles. The earlier Battle Field placement led to one 6300 EXP reward after the true event end and no second reward. The separate owner-stamped scroll and summon contribution routes were not exercised. Evidence pm/verified_live_batch/HH-0545-payout-live.json and live_data/heldenian_cleanup_p20/HH-0543-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T05:39:23Z",
+      "body": "A separate private P20 summon-kill check stopped when automated review flagged the agent turn. The clients had entered and displayed the native Tester menu. No summon, kill, or payout was verified. Both clients quit normally; the private server stopped and all four isolated databases were restored with matching SHA-256. Developer P20 returned online."
     }
   ],
   "goals": [
