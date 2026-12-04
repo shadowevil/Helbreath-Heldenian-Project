@@ -1091,3 +1091,5 @@ Verified that failed local saves of item, spell, skill and NPC data produce warn
 Verified that a live Majestic stat change recalculates defense and releasing a two-handed weapon recalculates hit rating.
 
 Fixed Watermelon crops so Hoe swings advance growth and harvest the crop. Verified that a full farm accepts a fresh seed after harvest and Crusade construction still completes.
+
+Verified weapon poison applies on a permitted landed hit and stays off on a miss or a friendly attack prevented by Safe Attack.
