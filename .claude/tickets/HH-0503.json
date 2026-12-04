@@ -1,7 +1,7 @@
 {
   "id": "HH-0503",
   "summary": "A failed save still lets the new login load the older rows",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:10:18Z",
-  "updated": "2026-12-01T02:43:51Z",
+  "updated": "2026-12-04T20:45:58Z",
   "links": {
     "commits": [
       "0637d7ef"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "M3 of the HH-0439 layer 2 review (by reading, 2026-11-30): local_save_player_data logs a failure and returns nothing (login_server.cpp:1105-1108); delete_client deletes the session anyway and the new connection loads the older rows: a duplication, always reached on a takeover. Fix: return the result and refuse the new login when the old session's save failed. Lows with it: the duplicate close (login_server.cpp:1366) belongs on the security channel with both addresses; account_password and txt[120] round trips in request_init_player_handler.\n\n**Done when:** a failed save refuses the new login with a log, built on both platforms, reviewed.\n\n**PM decision, 2026-11-30:** refusing after delete_client is too late (the next attempt loads the older rows). Save first at both takeover sites (request_init_player_handler and the force_login close in request_enter_game); on failure refuse the new login, log it, and keep the old session in the game.\n\n**Staged, 2026-11-30:** login_server.{cpp,h} compiled on Windows, applied after the HH-0439 commit. The ordinary disconnect is not covered (own ticket).\n\n**Review of the staged change, 2026-11-30: PASS.** With the next login_server edit (HH-0372): cap the first refusal log and give it the new address, its own limiter at the second site, a security line on a successful takeover at the first site.\n\n**Committed, 2026-11-30 (pm):** 0637d7ef. Reviews PASS. Windows Debug (LNK4098) and Release exit 0, incremental joint Linux server exit 0 with 0 warnings (files equal). Live checks pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:45:58Z",
+      "body": "Verified normal same-owner reconnect against an already connected disposable native P20 character. The original session walked from (64,38) to (63,38) and stayed online. One standard Character in Use confirmation from the second device made the real server attempt a save. Scoped SQLite constraint 1811 blocked that save, the second client received AccountInUse and stayed outside the world, and the original native session remained responsive at (63,38) while disk still held (64,38). After removing the temporary private constraint, ordinary Logout from the original session saved (63,38). Both stock clients quit. Evidence: tester/hh0503-reconnect/old-session-preserved.json, successful-save.json, and live_data/approved_fixes_p20/HH-0503-new-device-result.json. This witnessed the normal Enter Game takeover route; the other defensive save gate is source-reviewed."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T20:45:58Z",
+          "done": "2026-12-04T20:45:58Z"
         }
       ]
     }

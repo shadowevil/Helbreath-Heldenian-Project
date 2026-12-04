@@ -1137,3 +1137,5 @@ Live combat verified the authored no-attack rectangle includes its final row and
 Live save recovery verified that a failed logout save blocks re-entry until a retry succeeds and preserves the new position.
 
 Live checks verified admin invisibility remains effective for nearby players during movement and relog, and ordinary visibility returns when disabled.
+
+Live reconnect checks verified a failed save refuses the new connection and preserves the original character session until it can save normally.
