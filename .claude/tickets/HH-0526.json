@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:45:59Z",
-  "updated": "2026-12-04T17:59:51Z",
+  "updated": "2026-12-04T20:02:48Z",
   "links": {
     "commits": [
       "a6687206"
@@ -44,6 +44,11 @@
       "author": "pm",
       "at": "2026-12-04T17:59:51Z",
       "body": "Native P20 dash preparation confirmed Invisibility and a normally equipped Kight Dagger. The moving Slime left the two-tile lane before it could be confirmed, so no attack was sent and the dash reveal remains unverified. The original Resurrection Magic Wand was restored, and saved Elvine position and mana matched the start after normal Logout/Quit. Evidence: .claude/scratch/tester/live-client/hh0526-p20-dash-*."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:02:48Z",
+      "body": "Native private Arena evidence verified the two-tile Ctrl+Shift dagger dash against a stationary opposing player. The stock Invisibility spell consumed mana and the observer saw the attacker sprite hidden at (52,52). The client sent real attack_move action 8; server confirmed movement to (52,53), and the observer saw the attacker sprite visible next to the defender at (52,54). The defender stayed at measured HP620. Evidence: live_data/poison_bow_p20/hh0526-arena-dash/actual-dash.json and defender-dash-resolved.json. The sequence does not identify the exact observer update order within the action. Other unresolved timing and negative cases remain open."
     }
   ],
   "goals": [
