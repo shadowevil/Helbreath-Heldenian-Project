@@ -1079,3 +1079,5 @@ Verified a full eight-player party on the developer server, including the roster
 Verified complete long map titles and live aura rendering on the developer build.
 
 Verified live arrow effects from Dark Elves and completed Crossbow Guard Towers.
+
+Verified Start-button text centering by comparing the original and corrected clients at standard and 1.8x scale.

@@ -1,7 +1,7 @@
 {
   "id": "HH-0521",
   "summary": "Button text sits low and UI text looks Tahoma Bold at 1.8x",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "user",
   "created": "2026-11-30T19:47:40Z",
-  "updated": "2026-12-03T21:26:28Z",
+  "updated": "2026-12-04T15:19:09Z",
   "links": {
     "commits": [
       "7f6c0b2b"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T21:26:28Z",
       "body": "Matched archived owner Audio captures and the native current 1920x1080 capture at 1.8x. Measured old versus current bright ink 348 to 171 pixels at the same 15-pixel cap height. Archived and current font recipes show why the label became lighter. The Audio cap had the same vertical offset relative to the visible face rails, so this comparison does not identify the historical Start offset trigger. Current nominal face measures remain Audio centered and Start 0.7 pixels above center. Evidence tester/hh0521/owner-audio-comparison.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T15:19:09Z",
+      "body": "Exact historical P6 pre-fix fb8dad90 and fix 7f6c0b2b built and used matching UI artwork against one isolated server. Native Start captures at 800x600 measured +0.5 pixels relative to the painted frame in both builds. At 1920x1080, AA 0, measured +2.5 pixels before and 0.0 after. All 468 sampled frame pixels matched. Independent source review confirmed that the prior nominal cap position and faux bold were replaced by actual-scale cap positioning and real bold. The renders verify the combined correction; the separate effect of each edit was not isolated. Existing current eight-scale and owner Audio comparisons cover the remaining criteria. Evidence: .claude/scratch/tester/hh0521/historical-p6/start-alignment.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T15:19:09Z",
+          "done": "2026-12-04T15:19:09Z"
         }
       ]
     }
