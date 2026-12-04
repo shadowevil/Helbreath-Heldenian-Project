@@ -1119,3 +1119,5 @@ Live Guide Map checks verified that the minimap respects a smaller enclosing cli
 Live checks verified warehouse withdrawals and normal item and spell shortcuts after the client index bounds fixes.
 
 Live checks verified normal client map loading, movement confirmation, and ground item lookup after the bounds fixes.
+
+Live character checks confirmed valid appearances persist and older out-of-range appearance values normalize on login and stay corrected after relog.
