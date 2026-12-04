@@ -1,7 +1,7 @@
 {
   "id": "HH-0438",
   "summary": "The aura renderer reads the height table unbounded",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-12-03T20:57:14Z",
+  "updated": "2026-12-04T05:26:24Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T20:57:14Z",
       "body": "Native protocol 20 Illusion rendered its stock runic effect on the actual victim HUD and world view, with MagicEffectOn and natural MagicEffectOff. Earlier Protection From Arrow and poison captures cover other stock rendering. The out-of-range body-type fallback was unexercised. Evidence live_data/pvp_silence_linux_p20/HH-0348-HH-0438-victim-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T05:26:24Z",
+      "body": "Independent review confirmed all three aura height reads use the shared helper. Native P20 Poisoned HUD and world aura exercised a migrated render path; a separate native Illusion journal recorded application and expiry. Unsupported body types were outside this live scope. Both platform builds and linked review passed."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T05:26:24Z",
+          "done": "2026-12-04T05:26:24Z"
         }
       ]
     }

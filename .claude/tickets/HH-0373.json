@@ -1,7 +1,7 @@
 {
   "id": "HH-0373",
   "summary": "Constructor dialog: 12-byte map name buffer takes up to 21 bytes (stack overflow)",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:04:45Z",
-  "updated": "2026-12-03T21:48:09Z",
+  "updated": "2026-12-04T05:26:24Z",
   "links": {
     "commits": [
       "0d666b50",
@@ -34,13 +34,18 @@
       "author": "pm",
       "at": "2026-12-03T21:48:09Z",
       "body": "Native tester map arrival entered bsmith_2 and rendered the complete 17-character Elvine Blacksmith title in both the notice and HUD. This exercises the shared formatter for a title longer than 12 characters. The current normal Constructor path does not set its separate dynamic construction location, so the exact Constructor branch remains unverified. Evidence tester/hh0348-p20/hh0373-hh0328-map-chat.json and hh0373-blacksmith-arrival-title.png."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T05:26:24Z",
+      "body": "Independent review confirmed the written scope: the shared formatter returns by value and all caller buffers were removed. Native P20 visibly rendered the full 17-character Elvine Blacksmith title. The dormant Constructor location has no runtime writer and remains a separate visual coverage gap. Both platform builds and linked review passed."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -66,9 +71,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T05:26:24Z",
+          "done": "2026-12-04T05:26:24Z"
         }
       ]
     }

@@ -1075,3 +1075,5 @@ Verified native map initialization and persistence at the northwest and southeas
 Verified normal configuration handshakes, teleport lists, and party operations after consolidating server wire text handling.
 
 Verified a full eight-player party on the developer server, including the roster shown by the client.
+
+Verified complete long map titles and live aura rendering on the developer build.
