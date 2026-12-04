@@ -1,7 +1,7 @@
 {
   "id": "HH-0505",
   "summary": "A failed save at disconnect or timeout loses the session and allows duplication",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-01T19:32:13Z",
+  "updated": "2026-12-04T20:35:53Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -39,13 +39,18 @@
       "author": "pm",
       "at": "2026-12-01T09:52:00Z",
       "body": "C1 applied under guard 21655ce3, live equals the stage, Windows Debug server exit 0. Linux build running; the commit waits for the final mutant run."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:35:53Z",
+      "body": "Verified real save failure and recovery on a single disposable native P20 character. Ordinary movement (64,38) to (63,38) and native logout triggered exact scoped SQLite constraint 1811; server parked the own-data snapshot and the old tile remained on disk. One ordinary Enter World was refused while fault was active. After removing only the private constraint with the server still running, the automatic retry logged saved and unblocked at 14:35:13.712, about 60 seconds after parking. Read-only persistence showed the new tile and ordinary relog entered at (63,38). Evidence: tester/hh0505-retry/fixture.json, live-recovered-entry.json, hh0505-recovered-position.png and server logs. This was a position-only failure and recovery test."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -71,9 +76,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T20:35:53Z",
+          "done": "2026-12-04T20:35:53Z"
         },
         {
           "id": "S5",

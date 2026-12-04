@@ -1133,3 +1133,5 @@ Live checks verified that authenticated clients still enter the world with both 
 Live teleport checks verified an unavailable exit keeps the character on the current map and the saved position survives relog.
 
 Live combat verified the authored no-attack rectangle includes its final row and that damage resumes one tile outside it.
+
+Live save recovery verified that a failed logout save blocks re-entry until a retry succeeds and preserves the new position.
