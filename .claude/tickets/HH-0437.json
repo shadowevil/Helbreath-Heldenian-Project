@@ -1,7 +1,7 @@
 {
   "id": "HH-0437",
   "summary": "Triple energy bolt's sound uses a distance left by another effect or never set",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-12-03T19:27:47Z",
+  "updated": "2026-12-04T17:02:50Z",
   "links": {
     "commits": [
       "89dd26c7"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T19:27:47Z",
       "body": "The protocol 20 native client cast Triple Energy Bolt at two actual target distances. Both casts were acknowledged and consumed mana. Scratch audio remained muted, so attenuation was unverified. Evidence tester/hh0348-p20/triple-shortcut.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T17:02:50Z",
+      "body": "Live developer P20 acknowledged two real Triple Energy Bolt casts from the same Elvine Farm stand. Native targets at measured distances 4 and 8 used initialized voice gains 0.75 and 0.50 respectively, matching the existing falloff formula. Master gain was exactly zero for both; this measures the real output gain before the muted master, with no audible playback. The original tile and MP were restored and the client quit. Independent review confirmed immediate marker pairing and the scratch diagnostic was reverted. Evidence: .claude/scratch/pm/hh0437-audio/HH-0437-native-audio.json and repo/game/client/logs/client.log."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T17:02:50Z",
+          "done": "2026-12-04T17:02:50Z"
         }
       ]
     }

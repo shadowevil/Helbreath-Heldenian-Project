@@ -1097,3 +1097,5 @@ Verified weapon poison applies on a permitted landed hit and stays off on a miss
 Verified account login, character creation and deletion, and a normal password change on the running game.
 
 Confirmed live that a Poisoning bow and Poison Arrow apply one poison effect without stacking their strengths.
+
+Verified that Triple Energy Bolt uses each target distance to set its sound volume.
