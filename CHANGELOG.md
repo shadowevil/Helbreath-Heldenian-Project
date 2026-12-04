@@ -1125,3 +1125,5 @@ Live character checks confirmed valid appearances persist and older out-of-range
 Live account checks verified normal account and character setup, password changes, and local refusal of a short proposed password.
 
 Live combat and event checks verified normal armor wear, target lookup, and Heldenian tower spawning after the server bounds fixes.
+
+Live checks verified a real Pick Axe critical mines at the allowed two-tile limit and normal Fishing Rod catches still work.

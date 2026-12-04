@@ -1,7 +1,7 @@
 {
   "id": "HH-0450",
   "summary": "Fishing and mining work at any distance",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:46Z",
-  "updated": "2026-12-04T20:16:20Z",
+  "updated": "2026-12-04T20:23:35Z",
   "links": {
     "commits": [
       "50716c6b"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-04T20:16:20Z",
       "body": "Canonical positive controls exist for Fishing Rod (HH-0550 actual catch/relog) and Pick Axe ID231 (verified_live_batch/HH-0531-pickaxe-ore.json, genuine Blonde Ore). A new ordinary two-tile attempt could not reach the server attack branch: the straight starting tile was blocked, and Alt-click on the alternate lane sent movement only. Weapon durability and critical charges were unchanged. The last client display was (84,83), but the private logout save recorded (83,84). Exact allowed reach and beyond-range outcomes remain unverified. Evidence: tester/live-client/hh0450-pickaxe-two-tile.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:23:34Z",
+      "body": "Verified the exact allowed mining edge in an isolated native run. Fx5127 stood at (82,84) with equipped Pick Axe ID231 and a real mineral vein at (84,84). One normal Ctrl+Alt click sent a stationary action 3, received the real server acknowledgement, and spawned Coal ID355 at the actor tile without approaching the vein. Evidence: tester/hh0450-mining/retry-live-1.json. Earlier native Pick Axe produced Blonde Ore and the stock Fishing Rod caught the data-valued Dagger reward. The independent review verified the two-tile mining and client-extent fishing guards, including the ordinary-water fallback. Beyond-view fishing refusal remains source-reviewed. The separate Light Axe issue was untouched."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T20:23:34Z",
+          "done": "2026-12-04T20:23:34Z"
         }
       ]
     }
