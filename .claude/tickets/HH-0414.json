@@ -1,7 +1,7 @@
 {
   "id": "HH-0414",
   "summary": "Server reads and writes before or without a range test: skill mastery, party experience, NPC list, party handles",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:01:31Z",
-  "updated": "2026-12-01T02:42:17Z",
+  "updated": "2026-12-04T19:38:03Z",
   "links": {
     "commits": [
       "2656cba0"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "From HH-0398's sweep (by reading, as of 2026-11-30): skill_manager.cpp:121 allows 0-100 on m_skill_mastery[60], so a StudySkill item with skill 60-100 reads and writes past it (seed only; highest today 23); player_progression.cpp:425 reads index[i] up to total_members before the cap of 9 at line 436; war_manager.cpp:1270 and 1307 read m_npc_list[x] before x is range-tested; party_manager.cpp:465, 515 and 658 do not test client_h (code callers only).\n\n**Done when:** each is bounded before use, in-range behaviour unchanged, built on both platforms, reviewed.\n\nCoded, checkpoint e1fa83dc. skill_manager.cpp: skill_num tested against MaxSkillType. player_progression.cpp get_exp: the member count is clamped (and logged) before the loop, which replaces the clamp after it. war_manager.cpp: owner_h and ret range-tested before m_npc_list is indexed (create_new_npc returns -1 when no slot is free). party_manager.cpp: party_operation_result_create, _join and _info test client_h before use. In-range behaviour is unchanged.\n\n**Committed, 2026-11-30 (pm):** 2656cba0. Opus review PASS. Correction: create_new_npc never returns -1; it returns 1 or 0 (entity_manager.cpp:3859-3865), so 'callers take -1 as success' is refuted. Windows and Linux server Debug by the editor in a shared tree; clean build pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-04T19:38:02Z",
+      "body": "Verified successful StudySkill in an isolated native P20 client. The disposable actor started at Farming 0. The ordinary Item Creator issued one Farming Manual (ID 800), and a normal inventory double-click produced SkillTrainSuccess and the learned/used notices. F8 showed Farming 20%. After native logout and quit, saved skill_index 2 was 20 and no manual remained. Evidence: pm/hh0414-farming-baseline/HH-0414-{fixture,create,manual-use,saved}.json. Independent review also matched the existing live HH-0427/HH-0429 normal party creation, roster and shared XP evidence, and HH-0426/HH-0544 valid Heldenian gate and turret checks. The internal bounds were source-reviewed."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T19:38:02Z",
+          "done": "2026-12-04T19:38:02Z"
         }
       ]
     }

@@ -1109,3 +1109,5 @@ Live warehouse checks confirmed that Enter keeps an item slot locked until the d
 Live party checks verified withdrawal, declined and accepted rejoin requests, and reuse of the party ID after disbanding.
 
 Live fishing verified that the rare Dagger +2 reward is a base Dagger with a +2 instance value, including after relog.
+
+Live skill checks confirmed that the Farming Manual teaches and saves Farming mastery while consuming the manual.
