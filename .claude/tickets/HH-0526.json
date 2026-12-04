@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:45:59Z",
-  "updated": "2026-12-04T02:34:43Z",
+  "updated": "2026-12-04T15:08:10Z",
   "links": {
     "commits": [
       "a6687206"
@@ -34,6 +34,11 @@
       "author": "pm",
       "at": "2026-12-04T02:34:43Z",
       "body": "Live P20 peace-mode target control passed. A native click on a living Slime seven tiles away produced movement acknowledgements but no attack or Invisibility end. A war-mode Rabbit selection at seven tiles emitted no attack, so the server branch remains unverified. No equipment or ammunition changed. The disposable tester returned to Elvine City and quit; its original tile could not be restored before timeout. Evidence: .claude/scratch/live_data/next_runtime_p20/crusade-gm-client/hh0526-target-control.json and hh0526-cleanup.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T15:08:10Z",
+      "body": "Live P20 no-ammo control passed. An invisible, bow-equipped player used the native attack on a living Snake four tiles away. The server acknowledged the action; character position was unchanged, no damage or ammo-count event occurred, and the player changed from translucent to opaque. Starting wand, peace stance, and town tile were restored. The disposable character spent 95 Gold and retained one unequipped Short Bow. EXP rose 90 during the session; its source was not isolated. Native Logout and Quit completed. Evidence: .claude/scratch/live_data/next_runtime_p20/crusade-gm-client/hh0526-no-ammo.json."
     }
   ],
   "goals": [
