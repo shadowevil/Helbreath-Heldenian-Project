@@ -1123,3 +1123,5 @@ Live checks verified normal client map loading, movement confirmation, and groun
 Live character checks confirmed valid appearances persist and older out-of-range appearance values normalize on login and stay corrected after relog.
 
 Live account checks verified normal account and character setup, password changes, and local refusal of a short proposed password.
+
+Live combat and event checks verified normal armor wear, target lookup, and Heldenian tower spawning after the server bounds fixes.
