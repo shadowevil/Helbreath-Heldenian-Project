@@ -1105,3 +1105,5 @@ Verified holiday lights clear when ordinary daytime or nighttime resumes while n
 Verified that starting Heldenian removes a leftover battlefield flag and leaves its tile walkable.
 
 Live warehouse checks confirmed that Enter keeps an item slot locked until the deposit reply and that a refused deposit leaves the stack available for retry.
+
+Live party checks verified withdrawal, declined and accepted rejoin requests, and reuse of the party ID after disbanding.

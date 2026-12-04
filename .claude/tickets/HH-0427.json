@@ -1,7 +1,7 @@
 {
   "id": "HH-0427",
   "summary": "Party ids run to 4999 over a 2000-slot table, and add_member can leak member counts",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:40:16Z",
-  "updated": "2026-12-04T18:53:59Z",
+  "updated": "2026-12-04T19:13:48Z",
   "links": {
     "commits": [
       "0fe166d0",
@@ -34,13 +34,18 @@
       "author": "pm",
       "at": "2026-12-04T18:53:59Z",
       "body": "The private server subsequently logged native disband of party 1 at 12:53:03.629 and the participants exited. The testers arrived at separate maps after revival. No decline, rejoin or recreation request reached the server in this run. Evidence: live_data/party_disconnect_p20/HH-0427-explicit-leave.json. The next retry can start all three in a private indoor fixture."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T19:13:48Z",
+      "body": "Independent review passed the combined acceptance. In a private native warehouse run all three actors joined party 1. Explicit Fx Withdraw reduced the authoritative roster to two; native No left it at two, and the next accepted retry restored three in the same party. A native disband freed ID 1 and a fresh party reused ID 1 with the expected two members. All clients quit normally. Evidence: live_data/party_disconnect_p20/HH-0427-indoor-live.json. The maximum-ID bound and rollback after an internal post-allocation rejection were verified by independent source review alongside the linked platform builds. The live No was a pre-allocation refusal."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -66,9 +71,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T19:13:48Z",
+          "done": "2026-12-04T19:13:48Z"
         }
       ]
     }
