@@ -1,7 +1,7 @@
 {
   "id": "HH-0592",
   "summary": "A majestic stat change does not recompute swing speed and ratios",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T10:31:59Z",
-  "updated": "2026-12-03T21:02:48Z",
+  "updated": "2026-12-04T15:51:48Z",
   "links": {
     "commits": [
       "3776e369"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T21:02:48Z",
       "body": "Read-only save after normal logout additionally confirmed STR60, unspent pool60, Majestic49, and Claymore ID46 still in its inventory slot and unequipped."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T15:51:47Z",
+      "body": "Isolated P20 native Majestic and two-hand release verified with reviewed observation-only logging. Equipped Claymore at STR120/DEX147 had cached hit 100 and defense 298. Native Majestic used 40 points and lowered STR/DEX to 60/87; the equipped Claymore remained in slot 23, hit stayed 100, and defense dropped to 178. Native release cleared the two-hand slot, hit returned to 0 and defense remained 178. Saved stats, unspent pool120, and unequipped weapon matched. Prior live cadence check measured 625 to 912.5 to 625 ms. Effective combat probability was outside this cached-rating measurement. Disposable instrumentation was reverted and developer P20 restored. Evidence: .claude/scratch/pm/hh0592-ratios/repo/game/server/gamelogs/server.log and tester/live-client/hh0592-ratios-*."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -72,9 +77,9 @@
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T15:51:48Z",
+          "done": "2026-12-04T15:51:48Z"
         }
       ]
     }
