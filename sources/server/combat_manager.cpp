@@ -2632,7 +2632,9 @@ bool CombatManager::attack_target(attack_context& c)
 				break;
 			}
 
-			if ((c.wc == weapon_class::axe) && (m_game->m_npc_list[c.target_h]->m_action_limit == 5) && (m_game->m_npc_list[c.target_h]->m_build_count > 0)) {
+			if ((c.wc == weapon_class::axe) && (m_game->m_npc_list[c.target_h]->m_crop_type == 0)
+				&& (m_game->m_npc_list[c.target_h]->m_action_limit == 5) && (m_game->m_npc_list[c.target_h]->m_build_count > 0))
+			{
 				if (m_game->m_client_list[c.attacker_h]->m_crusade_duty != 2) break;
 
 				switch (m_game->m_npc_list[c.target_h]->m_type) {

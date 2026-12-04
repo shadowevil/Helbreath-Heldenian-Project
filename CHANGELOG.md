@@ -1089,3 +1089,5 @@ Verified that two Heldenian Rampart gates each display their configured facing.
 Verified that failed local saves of item, spell, skill and NPC data produce warnings while the client remains usable.
 
 Verified that a live Majestic stat change recalculates defense and releasing a two-handed weapon recalculates hit rating.
+
+Fixed Watermelon crops so Hoe swings advance growth and harvest the crop. Verified that a full farm accepts a fresh seed after harvest and Crusade construction still completes.
