@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-04T18:27:43Z",
+  "updated": "2026-12-04T19:04:00Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -118,6 +118,11 @@
       "author": "pm",
       "at": "2026-12-04T18:27:43Z",
       "body": "Live Soldier Help passed at 1024x768 (1.28x) during the stock private Crusade start. The native Soldier selection and HUD menu opened the Help text, all lines and OK fit inside the inset, and OK closed it. Measured logical bounds: Soldier panel (20,20) 310x386 and Help (20,65) 258x339. No d-082 clip warning appeared in the inspected capture or log tail. Captures tester/live-client/hh0328-p20-soldier-{selection,confirmed,menu,help}.png and journal hh0328-p20-alchemy-hh0328-soldier-help.json. This covers the fractional Soldier Help path; active longest destination layouts and the resurrection offer remain open."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T19:04:00Z",
+      "body": "Prior stock spell 94 run with unchanged 600 delay supplied a genuine Resurrect offer at 1024x768 (1.28x). Independently inspected the live frame: both message lines and both Yes/No controls fit inside the Resurrect dialog, and the Tester and Restart Status Overlay buttons were contained and visible. Evidence tester/live-client/hh0451-p20-stock-offer.png and hh0451-p20-stock-offer.json. This supplements the earlier direct-revival fixture, which skipped the offer."
     }
   ],
   "goals": [
