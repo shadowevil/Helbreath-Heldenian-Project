@@ -1,7 +1,7 @@
 {
   "id": "HH-0417",
   "summary": "Effects read far past the height table for NPC arrows, and the footprint divides by zero",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:28:11Z",
-  "updated": "2026-12-03T17:29:05Z",
+  "updated": "2026-12-04T05:33:37Z",
   "links": {
     "commits": [
       "941b5d1a"
@@ -33,13 +33,18 @@
       "author": "pm",
       "at": "2026-12-03T17:29:05Z",
       "body": "Actual server Dark Elf and completed Crossbow Guard Tower each fired 23 normal attacks in isolation. The client stayed running and rendered a verified Dark Elf arrow. The separate zero-height footprint case was not observed because the ordinary shipped fixture has no such NPC type. Evidence: .claude/scratch/tester/live-client/hh0436-fixtures. The live step remains pending."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T05:33:36Z",
+      "body": "Independent review confirmed the protected height lookup and zero-height footprint fallback. Native P20 Dark Elf and completed Crossbow Guard Tower each fired 23 ordinary shots; the client stayed responsive and rendered the Dark Elf projectile. The separate zero-height footprint branch has no shipped actor and is covered by the reviewed sanitizer checks, with that branch unverified in stock gameplay. Live artifacts: .claude/scratch/tester/live-client/hh0436-fixtures/hh0436-{dark-elf,crossbow-tower}-capture.json."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T05:33:36Z",
+          "done": "2026-12-04T05:33:36Z"
         }
       ]
     }

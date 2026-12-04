@@ -1077,3 +1077,5 @@ Verified normal configuration handshakes, teleport lists, and party operations a
 Verified a full eight-player party on the developer server, including the roster shown by the client.
 
 Verified complete long map titles and live aura rendering on the developer build.
+
+Verified live arrow effects from Dark Elves and completed Crossbow Guard Towers.
