@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:44Z",
-  "updated": "2026-12-04T02:51:36Z",
+  "updated": "2026-12-04T16:00:18Z",
   "links": {
     "commits": [
       "93e334ba"
@@ -33,6 +33,11 @@
       "author": "pm",
       "at": "2026-12-04T02:51:36Z",
       "body": "Private P20 native Arena run measured 23 acknowledged combined Poison Arrow shots, each applying poison and clearing before the next. Saved arrow count 38 to 15. The stop threshold was reached after shot 23 and no natural miss occurred. Miss control and combined poison strength remain unverified. Both clients quit. Evidence: .claude/scratch/live_data/poison_bow_p20/HH-0494-HH-0446-native-miss.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T16:00:18Z",
+      "body": "Live P20 paired native Arena comparison: both shots were acknowledged and each consumed one arrow. The landed hit changed HP 815 to 814 and applied poison. After the effect cleared, a second shot left HP 806 unchanged and applied no poison. Saved ammunition was 15 to 13. Both owned clients quit and private data was restored exactly. A target refused by normal damage eligibility remains unverified. Evidence: .claude/scratch/live_data/poison_bow_p20/HH-0446-high-dex-live.json."
     }
   ],
   "goals": [
