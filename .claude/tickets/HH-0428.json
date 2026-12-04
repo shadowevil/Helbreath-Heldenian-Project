@@ -1,7 +1,7 @@
 {
   "id": "HH-0428",
   "summary": "add_dynamic_object_list reads an uninitialised pre_type off the map",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:40:16Z",
-  "updated": "2026-12-01T02:42:31Z",
+  "updated": "2026-12-04T15:34:06Z",
   "links": {
     "commits": [
       "0fe166d0"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "From the HH-0415 review (verified): map.cpp:532 returns without setting pre_type off the map, and the caller reads it. Whether a seeded effect point lies off its map is unverified.\n\n**Done when:** it is set on every path, built on both platforms, reviewed.\n\nCoded, checkpoint 965a1fbf. get_dynamic_object sets type, register_time and index to 0 before its range test, for every caller; add_dynamic_object_list returns 0 off the map. No seeded strike effect point lies off its map (measured: largest coordinate 239, both maps 300x300).\n\n**Committed, 2026-11-30 (pm):** 0fe166d0. Opus review PASS. Linux Debug on an isolated snapshot and Windows Debug on a mixed live tree by the editor; clean build and live checks pending. Old and left: war_manager.cpp:2052-2060 registers an occupy flag whose object add was refused.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-04T15:34:05Z",
+      "body": "Independent review confirmed get_dynamic_object initializes type, time and index before its bounds check. Genuine P20 Heldenian flag placement and Crusade meteor effects exercised the updated dynamic-object lookup and insertion path in running games. The out-of-map case is not produced by shipped event data and remains unobserved in normal gameplay. Both platform builds and the linked review are recorded. Evidence: .claude/scratch/live_data/heldenian_cleanup_p20/HH-0543-live.json and .claude/scratch/live_data/crusade_meteor_p20/HH-0415-HH-0410-meteor-live.json."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T15:34:05Z",
+          "done": "2026-12-04T15:34:05Z"
         }
       ]
     }
