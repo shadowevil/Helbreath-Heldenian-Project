@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:46Z",
-  "updated": "2026-12-01T02:42:59Z",
+  "updated": "2026-12-04T20:16:20Z",
   "links": {
     "commits": [
       "50716c6b"
@@ -28,6 +28,11 @@
       "author": "server",
       "at": "2026-11-30T16:49:37Z",
       "body": "Layer 7dde05d0: mining needs the mineral within 2 tiles (an axe critical's reach, any swing type); a fish is engaged only within the client's draw extent (14 columns, 11 rows). The plan's \"1-2 tiles\" for fishing is not what the honest client does: it has no rod distance, nor do 2.20 and 3.82.\n\nLeft open, in item_manager.cpp (held by HH-0494/0445/0495): a forged far cast that hits water still gives an ordinary Fish and 1-2 exp, because calculate_use_skill_item_effect gives it whenever check_fish returns 0. The same extent test belongs there."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T20:16:20Z",
+      "body": "Canonical positive controls exist for Fishing Rod (HH-0550 actual catch/relog) and Pick Axe ID231 (verified_live_batch/HH-0531-pickaxe-ore.json, genuine Blonde Ore). A new ordinary two-tile attempt could not reach the server attack branch: the straight starting tile was blocked, and Alt-click on the alternate lane sent movement only. Weapon durability and critical charges were unchanged. The last client display was (84,83), but the private logout save recorded (83,84). Exact allowed reach and beyond-range outcomes remain unverified. Evidence: tester/live-client/hh0450-pickaxe-two-tile.json."
     }
   ],
   "goals": [
