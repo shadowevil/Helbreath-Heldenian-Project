@@ -1,7 +1,7 @@
 {
   "id": "HH-0426",
   "summary": "Heldenian gates set another NPC's build count and direction",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:40:16Z",
-  "updated": "2026-12-03T18:01:40Z",
+  "updated": "2026-12-04T15:41:03Z",
   "links": {
     "commits": [
       "0fe166d0"
@@ -28,13 +28,18 @@
       "author": "pm",
       "at": "2026-12-03T18:01:40Z",
       "body": "Live Type 2 partial verification: the configured Elvine gate spawned at (123,120), seen by a live player. HH-0426-gate-start.json and live screenshots in verification scratch. The entity snapshot did not expose build count or facing; these remain unverified."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T15:41:02Z",
+      "body": "Native P20 Type 2 Heldenian rendered two distinct Elvine gates in the same frame, configuration 52. The gate at (123,120) rendered the North-facing group and the gate at (117,120) rendered the West-facing group, matching their separate settings. This confirms each gate receives its own facing. The same reviewed assignment block clears each gate build count; that field is not exposed to the stock client and was not directly measured live. Both owned clients closed, the private server stopped, and all four private databases were restored with matching SHA-256. Evidence: .claude/scratch/tester/hh0426/HH-0426-two-gates.json and HH-0426-two-gates.png."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T15:41:02Z",
+          "done": "2026-12-04T15:41:02Z"
         }
       ]
     }
