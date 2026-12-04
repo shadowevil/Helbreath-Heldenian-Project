@@ -1,7 +1,7 @@
 {
   "id": "HH-0517",
   "summary": "A slot locked by the amount dialog's Enter path is unlocked at once",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-12-03T21:05:01Z",
+  "updated": "2026-12-04T18:16:40Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -37,13 +37,23 @@
       "author": "pm",
       "at": "2026-12-03T21:05:01Z",
       "body": "Existing native protocol 20 bank test pressed Enter for a partial deposit of 3 of 8, received the unchanged count and created no bank row. The same slot could then submit all 8 with Enter, receive ItemToBank and withdraw normally. The request and response were separated by only a few frames with no gated observation of the in-flight lock. Evidence tester/live-client/hh0518-bank-hh0384-deposit.json and persisted companion."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T18:13:40Z",
+      "body": "Verified in an isolated native Windows client using the normal warehouse and a one-slot capacity setting. The full warehouse displayed its normal refusal; the Kight Dagger used to fill it was then retrieved. Enter deposited all seven Blonde Ore from slot 34. Read-only diagnostics recorded the slot locked and pending at submission and still locked at successful removal 9 ms later. Native withdrawal and logout succeeded, and persistence held all seven ore in the bag and an empty warehouse. The earlier 3-of-8 native server refusal supplies separate evidence that a refused slot is available for retry. This full-capacity case was a client-side refusal. Evidence: hh0517-item-reply/HH-0517-warehouse-live.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-04T18:16:40Z",
+      "body": "Follow-up live Enter test accepted a partial three-of-seven Blonde Ore deposit. Slot 34 was pending and locked at 12:15:58.441. On the real server count reply at 12:15:58.466 it was pending=false, locked=false, held=false, after a measured 25 ms. Saved inventory held four ore and the private bank held three. This was a success path. The prior unchanged-count server refusal and retry remain the negative evidence. Independent review passed within the recorded same-slot count attribution and HH-0535 limits."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -69,9 +79,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-04T18:16:40Z",
+          "done": "2026-12-04T18:16:40Z"
         }
       ]
     }

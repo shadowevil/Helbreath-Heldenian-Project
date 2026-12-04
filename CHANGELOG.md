@@ -1103,3 +1103,5 @@ Verified that Triple Energy Bolt uses each target distance to set its sound volu
 Verified holiday lights clear when ordinary daytime or nighttime resumes while normal snowfall continues.
 
 Verified that starting Heldenian removes a leftover battlefield flag and leaves its tile walkable.
+
+Live warehouse checks confirmed that Enter keeps an item slot locked until the deposit reply and that a refused deposit leaves the stack available for retry.
