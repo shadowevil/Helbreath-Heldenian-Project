@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-04T19:04:00Z",
+  "updated": "2026-12-05T01:28:03Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -123,6 +123,11 @@
       "author": "pm",
       "at": "2026-12-04T19:04:00Z",
       "body": "Prior stock spell 94 run with unchanged 600 delay supplied a genuine Resurrect offer at 1024x768 (1.28x). Independently inspected the live frame: both message lines and both Yes/No controls fit inside the Resurrect dialog, and the Tester and Restart Status Overlay buttons were contained and visible. Evidence tester/live-client/hh0451-p20-stock-offer.png and hh0451-p20-stock-offer.json. This supplements the earlier direct-revival fixture, which skipped the offer."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:28:03Z",
+      "body": "Captured the actual active Constructor HUD/map during the private native Construction Kit check. The ordinary Constructor draw displayed its live map. No destination was assigned, so the teleport submenu remained unavailable and the longest destination layout is still open. Evidence: HH-0449 construction fixture and hh0449-builder-constructor-hud.png."
     }
   ],
   "goals": [
