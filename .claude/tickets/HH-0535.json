@@ -1,7 +1,7 @@
 {
   "id": "HH-0535",
   "summary": "Other item dialogs unlock the slot right after they send, and their refusals are silent",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T21:15:07Z",
-  "updated": "2026-12-05T16:50:17Z",
+  "updated": "2026-12-05T16:52:36Z",
   "links": {
     "commits": [
       "f2455d27"

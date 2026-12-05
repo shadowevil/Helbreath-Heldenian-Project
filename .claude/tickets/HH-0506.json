@@ -1,7 +1,7 @@
 {
   "id": "HH-0506",
   "summary": "Teleport request's early returns can leave the client waiting",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-05T16:50:13Z",
+  "updated": "2026-12-05T16:52:36Z",
   "links": {
     "commits": [
       "0d79d97f",

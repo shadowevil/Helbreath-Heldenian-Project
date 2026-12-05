@@ -1,7 +1,7 @@
 {
   "id": "HH-0372",
   "summary": "Server: no limit on failed login attempts, and failed logins log without a cap",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:03:11Z",
-  "updated": "2026-12-05T16:50:08Z",
+  "updated": "2026-12-05T16:52:34Z",
   "links": {
     "commits": [
       "5b533491",

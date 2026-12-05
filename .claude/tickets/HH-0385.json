@@ -1,7 +1,7 @@
 {
   "id": "HH-0385",
   "summary": "set_top_msg dereferences on_game() without a null check",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:03:15Z",
-  "updated": "2026-12-05T16:50:09Z",
+  "updated": "2026-12-05T16:52:34Z",
   "links": {
     "commits": [
       "91717750"

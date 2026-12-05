@@ -1,7 +1,7 @@
 {
   "id": "HH-0581",
   "summary": "Absorption: 80 per part, 90 for armour and shield together, at least 1 damage (d-133)",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:32:18Z",
-  "updated": "2026-12-05T16:50:18Z",
+  "updated": "2026-12-05T16:52:37Z",
   "links": {
     "commits": [
       "6f87c4b5"

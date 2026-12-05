@@ -1,7 +1,7 @@
 {
   "id": "HH-0496",
   "summary": "NPC action menu: item slot emptied while open crashes the client",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:48:21Z",
-  "updated": "2026-12-05T16:50:12Z",
+  "updated": "2026-12-05T16:52:35Z",
   "links": {
     "commits": [
       "b0e08b61"
