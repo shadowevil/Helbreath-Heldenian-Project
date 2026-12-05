@@ -1,7 +1,7 @@
 {
   "id": "HH-0367",
   "summary": "Server: unknown-message security warning has no rate cap",
-  "status": "verified",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T03:03:24Z",
-  "updated": "2026-12-01T02:41:00Z",
+  "updated": "2026-12-05T16:50:07Z",
   "links": {
     "commits": [
       "55f67fb0"
@@ -22,7 +22,14 @@
       "HH-0362"
     ]
   },
-  "body": "A logged-in client can flood the security log with unknown message ids.\n\n**Done when:** the warning is capped per client over time; built, reviewed.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n\n**2026-11-30 (server editor, bak 188d217b: game.cpp, packet_guard.cpp/.h):** the warning is now packet_guard::log_unknown_message, on the per-client refusal limiter its neighbours share (5 lines a minute, the rest counted and reported once by the next refusal). Names escaped in both lines.\n\nNot covered, found on the way: client_common_handler's default logs \"Unknown message\" to the general log without a cap, and \"Unknown login message\" is uncapped and needs no login (both in the HH-0372 plan).\n\nBuild: Windows Server Debug -NoDeploy 2026-11-30, 0 errors, 0 warnings, no server or shared source changed during it (hash before and after equal, measured). Linux unverified (a clean HEAD build was running). Live check unverified (not run).\n\n**Committed, 2026-11-30 (pm):** 55f67fb0. Opus review PASS, low notes only. Windows Debug built by the editor with no source changed; Linux pending (next clean HEAD build); live checks not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3657f952 exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n\n**Correction, 2026-11-30 (pm):** the clean build of 3657f952 had 0 compiler warnings, but the server log holds 4 make clock-skew warnings (a file 0.023 s in the future; \"Your build may be incomplete\"). Both binaries linked; the note above said 0 warnings.\n",
+  "body": "A logged-in client can flood the security log with unknown message ids.\n\n**Done when:** the warning is capped per client over time; built, reviewed.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n\n**2026-11-30 (server editor, bak 188d217b: game.cpp, packet_guard.cpp/.h):** the warning is now packet_guard::log_unknown_message, on the per-client refusal limiter its neighbours share (5 lines a minute, the rest counted and reported once by the next refusal). Names escaped in both lines.\n\nNot covered, found on the way: client_common_handler's default logs \"Unknown message\" to the general log without a cap, and \"Unknown login message\" is uncapped and needs no login (both in the HH-0372 plan).\n\nBuild: Windows Server Debug -NoDeploy 2026-11-30, 0 errors, 0 warnings, no server or shared source changed during it (hash before and after equal, measured). Linux unverified (a clean HEAD build was running). Live check unverified (not run).\n\n**Committed, 2026-11-30 (pm):** 55f67fb0. Opus review PASS, low notes only. Windows Debug built by the editor with no source changed; Linux pending (next clean HEAD build); live checks not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3657f952 exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n\n**Correction, 2026-11-30 (pm):** the clean build of 3657f952 had 0 compiler warnings, but the server log holds 4 make clock-skew warnings (a file 0.023 s in the future; \"Your build may be incomplete\"). Both binaries linked; the note above said 0 warnings.\n\n2026-12-05 evidence review. Verified implementation commit 55f67fb0 is in Development. The implementation commit contains the per-client logging budget and suppressed-count warning. Earlier Windows and Linux builds are recorded above. No attributable runtime sequence showing the budget taking effect and recovering was found in the searched server/security logs.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:07Z",
+      "body": "No attributable runtime sequence showing the budget taking effect and recovering was found in the searched server/security logs."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

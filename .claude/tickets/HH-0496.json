@@ -1,7 +1,7 @@
 {
   "id": "HH-0496",
   "summary": "NPC action menu: item slot emptied while open crashes the client",
-  "status": "verified",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:48:21Z",
-  "updated": "2026-12-01T02:43:36Z",
+  "updated": "2026-12-05T16:50:12Z",
   "links": {
     "commits": [
       "b0e08b61"
@@ -22,12 +22,17 @@
       "HH-0410"
     ]
   },
-  "body": "From the HH-0410 part 5 review (by reading, 2026-11-30): dialog_box_npc_action_query.cpp uses player().m_item_list[m_item_index]->m_id_num with no range or null test in click_give_to_player, click_sell_to_shop and click_deposit_to_warehouse and in draw mode 2; draw modes 1 to 3 also index the list unguarded. A slot emptied while the menu is open would crash the client (derived, not reproduced). It was there before the split.\n\n**Done when:** every use is tested once, an emptied slot closes the menu, built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30: PASS** (7452cb40). Linux client build pending.\n\n**Committed, 2026-11-30 (pm):** b0e08b61. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
+  "body": "From the HH-0410 part 5 review (by reading, 2026-11-30): dialog_box_npc_action_query.cpp uses player().m_item_list[m_item_index]->m_id_num with no range or null test in click_give_to_player, click_sell_to_shop and click_deposit_to_warehouse and in draw mode 2; draw modes 1 to 3 also index the list unguarded. A slot emptied while the menu is open would crash the client (derived, not reproduced). It was there before the split.\n\n**Done when:** every use is tested once, an emptied slot closes the menu, built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30: PASS** (7452cb40). Linux client build pending.\n\n**Committed, 2026-11-30 (pm):** b0e08b61. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit b0e08b61 is in Development. The review identifies the shared slot guard in draw, click and update. The HH-0513 Drop Amount trial concerns another dialog and retained its arrows. No live NPC action menu capture shows the tracked slot actually becoming empty and the menu closing.\n",
   "comments": [
     {
       "author": "client",
       "at": "2026-11-30T19:19:29Z",
       "body": "Delivered for review (bak 7452cb40, dialog_box_npc_action_query.{cpp,h}), with the HH-0410 part 5 lows. item_slot_emptied() tests range and null in the give, sell and deposit modes; on_click tests it once and closes the menu, on_draw tests it once and draws nothing, on_update closes the menu (not on_draw: closing there changes the order vector the manager is drawing from). Proof against c4463492: all 30 existing functions equal but for the guards and the named lows, 14 of 14 mutants caught. Windows Debug and Release exit 0 on a snapshot of HEAD 535481aa plus these two files. Linux not built and the menu not seen live (both unverified). Not covered: a slot emptied and refilled while the menu is open acts on the new item, as before."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:12Z",
+      "body": "No live NPC action menu capture shows the tracked slot actually becoming empty and the menu closing."
     }
   ],
   "goals": [

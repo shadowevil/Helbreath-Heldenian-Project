@@ -1,7 +1,7 @@
 {
   "id": "HH-0449",
   "summary": "Construction kit, flag and seed have no distance, map or pace test",
-  "status": "verified",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:45Z",
-  "updated": "2026-12-05T01:45:42Z",
+  "updated": "2026-12-05T16:50:11Z",
   "links": {
     "commits": [
       "8b136329"
@@ -22,7 +22,7 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A13. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Review of the war_manager.cpp part, 2026-11-30: PASS.** Looser Heldenian war rules than 3.82: HH-0509. Commit needs client_draw_extent.h, fishing_manager.cpp and the vcxproj lines by blob.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending.\n",
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A13. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Review of the war_manager.cpp part, 2026-11-30: PASS.** Looser Heldenian war rules than 3.82: HH-0509. Commit needs client_draw_extent.h, fishing_manager.cpp and the vcxproj lines by blob.\n\n**Committed, 2026-11-30 (pm):** 8b136329. Reviews PASS. Windows Debug and Release exit 0, incremental joint Linux server exit 0 (files equal). Live checks pending.\n\n2026-12-05 evidence review. Verified implementation commit 8b136329 is in Development. .claude/scratch/live_data/crusade_meteor_p20/hh0449-construction-kit/native-summary.json records the native UseItem, spawned collector, and kit depletion. Prior flag and seed placements are recorded above. The wrong-map flag run ended before a result; exact range and pace enforcement remain unverified.\n",
   "comments": [
     {
       "author": "pm",
@@ -33,6 +33,11 @@
       "author": "pm",
       "at": "2026-12-05T01:45:42Z",
       "body": "The isolated stock wrong-map flag check was interrupted before a usable result was recorded. The existing positive native flag, seed and private kit placement evidence remains valid. No wrong-map refusal is claimed. The affected client and event were routed to ordinary cleanup only."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:11Z",
+      "body": "The wrong-map flag run ended before a result; exact range and pace enforcement remain unverified."
     }
   ],
   "goals": [

@@ -1,7 +1,7 @@
 {
   "id": "HH-0400",
   "summary": "A refusal during a server change shows nothing",
-  "status": "verified",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:03:26Z",
-  "updated": "2026-12-01T02:42:03Z",
+  "updated": "2026-12-05T16:50:10Z",
   "links": {
     "commits": [
       "ec7417c6"
@@ -23,7 +23,14 @@
       "HH-0387"
     ]
   },
-  "body": "From HH-0387 (by reading, 2026-11-30): a login refusal that arrives during a server change (network_messages_system.cpp:120) reaches Screen_OnGame, which has no on_net_response, so the player sees no message.\n\n**Done when:** the refusal is shown and the player can go back, built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak 41982e71):** Screen_OnGame::on_net_response (screen_on_game_network.cpp) claims PasswordMismatch: clears m_is_server_changing and shows the request_refused overlay, whose OK goes to the main menu. Also overlay_log_res_msg.cpp passes the two refusal texts as string_view. Before, the player kept the WaitingResponse overlay with both links closed and m_is_server_changing set. Windows and Linux client Debug: exit 0, no source changed during either (measured). Live: unverified.\n\n**Found, by reading, not fixed:** no server code sends Notify::ServerChange (only its send_notify_msg case exists), so this path cannot run today and needs an injected message to be seen live. EnterGameRes::Confirm is not claimed by Screen_OnGame either, so an accepted server change would also stay on the waiting overlay. Escape on the Connecting and WaitingResponse overlays closes both links and leaves the player in the world; WaitingResponse also leaves m_is_server_changing set.\n\n**Committed, 2026-11-30 (pm):** ec7417c6. Opus review PASS by reading, as a guard on a path the server cannot start today (HH-0402), so 'seen live' is not possible without an injected message. Open, low: the claim does not test m_is_server_changing, and this exit skips Log Out's write_settings; both follow HH-0402's ruling. Windows and Linux client Debug built by the editor with another editor's uncommitted files in the tree.\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
+  "body": "From HH-0387 (by reading, 2026-11-30): a login refusal that arrives during a server change (network_messages_system.cpp:120) reaches Screen_OnGame, which has no on_net_response, so the player sees no message.\n\n**Done when:** the refusal is shown and the player can go back, built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak 41982e71):** Screen_OnGame::on_net_response (screen_on_game_network.cpp) claims PasswordMismatch: clears m_is_server_changing and shows the request_refused overlay, whose OK goes to the main menu. Also overlay_log_res_msg.cpp passes the two refusal texts as string_view. Before, the player kept the WaitingResponse overlay with both links closed and m_is_server_changing set. Windows and Linux client Debug: exit 0, no source changed during either (measured). Live: unverified.\n\n**Found, by reading, not fixed:** no server code sends Notify::ServerChange (only its send_notify_msg case exists), so this path cannot run today and needs an injected message to be seen live. EnterGameRes::Confirm is not claimed by Screen_OnGame either, so an accepted server change would also stay on the waiting overlay. Escape on the Connecting and WaitingResponse overlays closes both links and leaves the player in the world; WaitingResponse also leaves m_is_server_changing set.\n\n**Committed, 2026-11-30 (pm):** ec7417c6. Opus review PASS by reading, as a guard on a path the server cannot start today (HH-0402), so 'seen live' is not possible without an injected message. Open, low: the claim does not test m_is_server_changing, and this exit skips Log Out's write_settings; both follow HH-0402's ruling. Windows and Linux client Debug built by the editor with another editor's uncommitted files in the tree.\n\n**Clean build, 2026-11-30 (pm):** HEAD c2e3a5b7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n\n2026-12-05 evidence review. Verified implementation commit ec7417c6 is in Development. The implementation review records the refusal overlay and its return-to-menu action. The server-change initiator is absent (HH-0402). The deployed debug client command list from this run exposes no incoming-message injection command. A normal login refusal exercises another screen; the in-world transfer refusal and subsequent OK remain unverified.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:10Z",
+      "body": "A normal login refusal exercises another screen; the in-world transfer refusal and subsequent OK remain unverified."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

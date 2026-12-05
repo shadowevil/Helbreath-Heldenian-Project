@@ -1,7 +1,7 @@
 {
   "id": "HH-0581",
   "summary": "Absorption: 80 per part, 90 for armour and shield together, at least 1 damage (d-133)",
-  "status": "verified",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-01T06:32:18Z",
-  "updated": "2026-12-01T09:12:25Z",
+  "updated": "2026-12-05T16:50:18Z",
   "links": {
     "commits": [
       "6f87c4b5"
@@ -24,7 +24,7 @@
       "HH-0567"
     ]
   },
-  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n\n**Audit, 2026-12-01:** plan `hh-0581-absorption.md`. Recommended: keep 80 per part, limit armour and shield together to 90, a landed hit does at least 1 (both originals). The PM read the uncapped sum and the floor of 0 in `attack_absorb_player`; the rest is the audit's. Waits for the user's ruling.\n\n**User, 2026-12-01 (d-133):** \"Yes\" to a total of 90 with at least 1 damage per hit; 80 per part stays.\n\n**2026-12-01:** staged (a29afa58): 253 checks, 51 of 51 mutants, Debug exit 0, in review. As in both originals, a landed hit that was already 0 becomes 1 too (Fire Wyvern, dummies).\n\n**Review, 2026-12-01:** PASS with M1: Heldenian gates swing at players (older; 3.82 stops action limits 6 and 8), which the minimum of 1 would make matter: fixed here. Tooltip wording: 90 only when the shield blocks. Abilities 51 and 52 and the lucky save can still make a hit 0 or leave 1 HP, as the originals; d-133 does not cover them.\n\n**Delta review, 2026-12-01:** PASS (72b483e7; new Low filed as HH-0589). Applies after HH-0465 S5 and HH-0577 are committed.\n\n**Committed, 2026-11-30 (pm):** 6f87c4b5. Review PASS, applied unchanged. Windows Debug server and client exit 0 (local toolset v145), Linux server and client exit 0 (files equal). 501 checks, 0 failed, 63 of 63 mutants caught. Low finding filed as HH-0589. Live check pending.\n",
+  "body": "Physical absorption is capped at 80 per body part here, as in 2.20 (Game.cpp 13178, 13193, 13206, 13219); the 3.82 bundle clamps to 60 (game382.cpp 36246-36257). Found in the HH-0567 review (M2), by reading.\n\nUser, 2026-12-01: \"It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it\".\n\nSo before any change: every source, every reader and every formula around absorption (physical per part, shield, magic, general defense) in ours, 2.20 and 3.82, with what real equipment sets reach and what that does to damage taken at 80 and at 60. The cap stays at 80 until the user decides.\n\n**Done when:** the audit is a plan file with the tables and worked examples, and the user has ruled.\n\nSource: review of HH-0567, 2026-12-01.\n\n**User, 2026-12-01:** \"It ultimately comes down to what makes the most sense.\" The audit ends with one recommendation judged by play, not by which original had which number.\n\n**Audit, 2026-12-01:** plan `hh-0581-absorption.md`. Recommended: keep 80 per part, limit armour and shield together to 90, a landed hit does at least 1 (both originals). The PM read the uncapped sum and the floor of 0 in `attack_absorb_player`; the rest is the audit's. Waits for the user's ruling.\n\n**User, 2026-12-01 (d-133):** \"Yes\" to a total of 90 with at least 1 damage per hit; 80 per part stays.\n\n**2026-12-01:** staged (a29afa58): 253 checks, 51 of 51 mutants, Debug exit 0, in review. As in both originals, a landed hit that was already 0 becomes 1 too (Fire Wyvern, dummies).\n\n**Review, 2026-12-01:** PASS with M1: Heldenian gates swing at players (older; 3.82 stops action limits 6 and 8), which the minimum of 1 would make matter: fixed here. Tooltip wording: 90 only when the shield blocks. Abilities 51 and 52 and the lucky save can still make a hit 0 or leave 1 HP, as the originals; d-133 does not cover them.\n\n**Delta review, 2026-12-01:** PASS (72b483e7; new Low filed as HH-0589). Applies after HH-0465 S5 and HH-0577 are committed.\n\n**Committed, 2026-11-30 (pm):** 6f87c4b5. Review PASS, applied unchanged. Windows Debug server and client exit 0 (local toolset v145), Linux server and client exit 0 (files equal). 501 checks, 0 failed, 63 of 63 mutants caught. Low finding filed as HH-0589. Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 6f87c4b5 is in Development. The ticket records the d-133 ruling, cross-platform builds and review of the implemented formula. The saved Wyvern hit capture belongs to HH-0583 and does not isolate the armor/shield cap. No live evidence covering the per-part cap, combined block cap, minimum landed damage and tooltip wording was found.\n",
   "comments": [
     {
       "author": "server",
@@ -35,6 +35,11 @@
       "author": "server",
       "at": "2026-12-01T08:37:07Z",
       "body": "Staged over HEAD f0229202 + S5 (075a22f6) + HH-0577 (7c0030bb), not applied: HH-0581 .claude/scratch/editor/hh0581/hh0581.diff (cb9ead00; delta against a29afa58 hh0581.delta.diff, 72b483e7), HH-0583 hh0583.diff (a5f80373: Fire Wyvern 20 to 360, 0001 regenerated by build_world_seed.py in the copy). Review M1 and L3 done, L1 needs nothing. Server and client Debug builds 0 errors, 501 checks, 63 of 63 mutants noticed, every order with S5 and HH-0577 gives the same bytes. Unverified: Linux, play, the tooltip on screen, the live 0001 and world.db."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:18Z",
+      "body": "No live evidence covering the per-part cap, combined block cap, minimum landed damage and tooltip wording was found."
     }
   ],
   "goals": [

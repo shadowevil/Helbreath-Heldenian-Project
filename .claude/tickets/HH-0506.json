@@ -1,7 +1,7 @@
 {
   "id": "HH-0506",
   "summary": "Teleport request's early returns can leave the client waiting",
-  "status": "verified",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-01T02:43:56Z",
+  "updated": "2026-12-05T16:50:13Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -23,7 +23,7 @@
       "HH-0502"
     ]
   },
-  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half; the client half lands with the client set. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Client half. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
+  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half; the client half lands with the client set. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Client half. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. Verified a refusal control from .claude/scratch/pm/verified_live_batch/HH-0403-inactive-door-live.json: Screen_OnGame remained on cityhall_2 with no overlay and the next walk arrived. This demonstrates recovery from that refusal. The record does not cover every early return, including a stale approval; those waits remain unverified.\n",
   "comments": [
     {
       "author": "server",
@@ -39,6 +39,11 @@
       "author": "server",
       "at": "2026-12-01T00:06:28Z",
       "body": "Fix round for the review (guards 3ba4327e, 6d7a90a9, 38f33d16). Windows Debug server snapshot (HEAD + my files + a27b's war_manager.cpp/.h, init_data.cpp) built: 0 errors (verified).\n- F1: one approval owes one answer. take_teleport_approval returns approved/stale/none; a stale one (late, or the player moved since) is answered by teleport_handler::decline_teleport_request with the map the player stands on (origin declined, always the stay flow); none stays dropped and logged. Client half: teleport_manager::on_map_loaded now ends a teleport in fading_out; the one-line caller change in network_messages_map.cpp is staged (file under guard 6901c50a): .claude/scratch/editor/hh0403/staged/network_messages_map.patch.txt.\n- S1/S2: teleport_handler::can_teleport_to (death, waiting process, apocalypse recall ban, map not loaded) is asked before the quest is cleared (case 10) and before the bisle / fightzone ticket is spent.\n- L2: the war-location / force-recall / own-town timers restart only when the player moved (start_location_timers).\n- F2: entity_manager create_entity uses the whole-name map::get_map_index (no strcpy, no 10-byte compare). server_command.cpp find_destination_map staged for after layer A: .claude/scratch/editor/hh0403/staged/server_command.patch.txt. Not touched: player_persistence.cpp:128 (another session's uncommitted work); the rest of the name memcmps are prefix classifiers of map families (cityhall, bisle, wrhus, icebound...), left on purpose.\n- HH-0490 line: summon_points = hb::server::war::heldenian_start_points(...)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:13Z",
+      "body": "The record does not cover every early return, including a stale approval; those waits remain unverified."
     }
   ],
   "goals": [

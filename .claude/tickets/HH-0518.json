@@ -1,7 +1,7 @@
 {
   "id": "HH-0518",
   "summary": "Unknown items: exchange and sell list offer one unit, bank and NPC menu say nothing useful",
-  "status": "verified",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-12-03T18:35:05Z",
+  "updated": "2026-12-05T16:50:15Z",
   "links": {
     "commits": [
       "3540af4b"
@@ -22,7 +22,7 @@
       "HH-0461"
     ]
   },
-  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. Prior native sales and exchange exercised an unknown stack; .claude/scratch/tester/live-client/hh0518-bank-hh0384-persisted.json also records the bag and bank after withdrawal. Replacing the worn item with a known weapon succeeded. Direct release of the unknown equipped item has no demonstrated usable click target and remains unverified.\n",
   "comments": [
     {
       "author": "client",
@@ -38,6 +38,11 @@
       "author": "pm",
       "at": "2026-12-03T18:35:05Z",
       "body": "Additional native Warehouse Keeper check: partial deposit 3 of 8 sent the normal command and was refused without altering the stack. Full deposit 8 of 8 produced actual ItemToBank and the unknown fallback row. Native withdrawal restored all eight, and logout persisted eight in the bag and an empty bank. The earlier replacement of the invisible equipped item with a known Dagger still passes. Direct take-off of the missing invisible layer has no normal click target and remains unverified. Evidence tester/live-client/hh0518-bank-hh0384-{deposit,withdraw,persisted}.json."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T16:50:15Z",
+      "body": "Direct release of the unknown equipped item has no demonstrated usable click target and remains unverified."
     }
   ],
   "goals": [
