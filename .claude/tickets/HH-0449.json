@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:45Z",
-  "updated": "2026-12-05T01:28:03Z",
+  "updated": "2026-12-05T01:45:42Z",
   "links": {
     "commits": [
       "8b136329"
@@ -28,6 +28,11 @@
       "author": "pm",
       "at": "2026-12-05T01:28:03Z",
       "body": "Verified native aimed construction on a private active Crusade. The isolated catalog supplied one synthetic Construction Kit ID4000 and the offline disposable actor was assigned Constructor duty for the genuine active GUID. The first attempt showed the normal empty-hands prerequisite. After unequipping through the stock UI, normal aim sent UseItem, the server logged Mana Collector construction at (423,146), native viewport showed the created entity, and the item-depletion reply and saved inventory showed the kit was consumed. The builder stayed at (420,147). Evidence: live_data/crusade_meteor_p20/hh0449-construction-kit/native-summary.json. Prior native seed and in-map flag placements remain valid; wrong-map stock flag refusal and exact pace/range conditions are separate."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:45:42Z",
+      "body": "The isolated stock wrong-map flag check was interrupted before a usable result was recorded. The existing positive native flag, seed and private kit placement evidence remains valid. No wrong-map refusal is claimed. The affected client and event were routed to ordinary cleanup only."
     }
   ],
   "goals": [
