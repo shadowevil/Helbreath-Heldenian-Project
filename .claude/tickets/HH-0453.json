@@ -1,7 +1,7 @@
 {
   "id": "HH-0453",
   "summary": "A character can be deleted online, and its save can take another account's character",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:47Z",
-  "updated": "2026-12-01T02:43:03Z",
+  "updated": "2026-12-05T01:32:41Z",
   "links": {
     "commits": [
       "0ffa83dc"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "Approved by the user, 2026-11-30 (d-100): authority A22. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 0ffa83dc. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:32:41Z",
+      "body": "Verified one normal same-owner Delete confirmation while that exact disposable character was already online on a separate stock client. The second device received a real refusal, stayed outside the world, and still listed Vc1351. The original session remained alive and responsive at (63,38), and the original row and owner were unchanged. Native movement and logout then persisted (64,38) under the same owner. Evidence: live_data/approved_fixes_p20/HH-0453-HH-0501-online-delete-result.json and tester/hh0453-online-delete/original-live-save.json. The linked review verifies that the persistence update cannot change ownership. No other account, renamed character or ownership change was exercised."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-05T01:32:41Z",
+          "done": "2026-12-05T01:32:41Z"
         }
       ]
     }

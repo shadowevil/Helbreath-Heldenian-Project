@@ -1,7 +1,7 @@
 {
   "id": "HH-0501",
   "summary": "Deleting an online character lets its save take over another account's character",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:10:15Z",
-  "updated": "2026-12-01T02:43:47Z",
+  "updated": "2026-12-05T01:32:42Z",
   "links": {
     "commits": [
       "0ffa83dc"
@@ -23,11 +23,18 @@
     ]
   },
   "body": "M1 of the HH-0439 layer 2 review (by reading, 2026-11-30, not reproduced): delete_character (login_server.cpp:681-725) does not check whether the character is in the game. After A deletes the online X, B can create X; A's next save is an upsert on character_name that sets account_name = excluded.account_name (db/player_store.cpp, save_character_snapshot), so B's row becomes A's with A's content. HH-0453 covers the delete; this adds the store: the upsert needs WHERE characters.account_name = excluded.account_name, and zero changes is a failed save.\n\n**Done when:** an online character cannot be deleted (HH-0453) and a save cannot change a row's account, built on both platforms, reviewed, tried live.\n\n**Committed, 2026-11-30 (pm):** 0ffa83dc. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:32:42Z",
+      "body": "Verified one normal same-owner Delete confirmation while that exact disposable character was already online on a separate stock client. The second device received a real refusal, stayed outside the world, and still listed Vc1351. The original session remained alive and responsive at (63,38), and the original row and owner were unchanged. Native movement and logout then persisted (64,38) under the same owner. Evidence: live_data/approved_fixes_p20/HH-0453-HH-0501-online-delete-result.json and tester/hh0453-online-delete/original-live-save.json. The linked review verifies that the persistence update cannot change ownership. No other account, renamed character or ownership change was exercised."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -53,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-05T01:32:42Z",
+          "done": "2026-12-05T01:32:42Z"
         }
       ]
     }
