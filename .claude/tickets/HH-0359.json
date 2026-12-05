@@ -1,7 +1,7 @@
 {
   "id": "HH-0359",
   "summary": "Character creation accepts an empty name",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T02:13:42Z",
-  "updated": "2026-12-05T16:52:34Z",
+  "updated": "2026-12-05T16:55:46Z",
   "links": {
     "commits": [
       "d5842721"
@@ -22,7 +22,7 @@
       "HH-0340"
     ]
   },
-  "body": "LoginServer::response_character (login_server.cpp ~358) never rejects an empty character name: IsValidName(\"\") returns true (~145) and character_name_exists_globally(\"\") returns false, so an authenticated client sending an all-zero name can reach character creation with name \"\". Found by the HH-0340 review (2026-11-29, verified by code trace); whether a \"\" row exists is unverified (live player.db not opened).\n\n**Done when:** character creation refuses an empty name (and any name IsValidName should refuse: check its rule) before any database call, with a reply to the client; a live check shows the refusal; no \"\" character rows exist (PM checks with the server stopped).\n\nSource: HH-0340 review, 2026-11-29.\n\n**2026-11-29 (server editor, bak aea13d46):** response_character now refuses an empty name, or one IsValidName rejects, before any database call (before AccountLogIn) with NewCharacterFailed / invalid_name, which the client already shows. A bad name previously got no reply at all (silent return after AccountLogIn). IsValidName itself is unchanged: request_login must still let an empty account or password through to its own replies. Callers: request_login, response_character, create_new_account (the last has its own empty test). Unverified: the live refusal and the \"\" row check (both PM).\n\nFound, not fixed: (1) request_login, response_character, delete_character and change_password memcpy 11 wire bytes into 11-byte buffers, so a field with no NUL is unterminated and strlen / string / the log read past it; (2) IsValidName accepts bytes >= 128, control bytes other than \\n and \\t, and punctuation the client refuses; (3) the \"Request ...\" lines log names unescaped and uncapped before authentication.\n\n**PM ruling, 2026-11-29:** replying invalid_name to every bad name (it was a silent return) is accepted; the done-when asks for a reply.\n\n**Committed, 2026-11-29 (pm):** d5842721, with HH-0364. Review PASS. Live refusal and the check for \"\" character rows pending.\n\n**Clean HEAD build, 2026-11-29 (pm):** c36ed8cf, an export of HEAD alone, builds and links on Linux (server and client, Debug), 0 errors and 0 warnings. This covers the isolated Linux build owed here.\n\n2026-12-05 evidence review. Verified implementation commit d5842721 is in Development. The saved native blank-name submission stayed on Create; the prior database count recorded zero empty names. Evidence: .claude/scratch/pm/verified_live_batch/HH-0359-empty-ui.json. The client stopped the request before the server could reply. The server-side invalid-name reply remains unverified.\n\n2026-12-05 individual review: measured zero empty character names in a fresh read-only snapshot of game/server/db/player.db while the server was running. Current login_server.cpp:509-513 sends NewCharacterFailed/invalid_name and returns before AccountLogIn and the character lookup. The retained native trace HH-0359-empty-ui.json shows Screen_CreateNewCharacter with an empty after_blank_submit event list. No live server reply was observed. G1/S4 remains open.\n",
+  "body": "LoginServer::response_character (login_server.cpp ~358) never rejects an empty character name: IsValidName(\"\") returns true (~145) and character_name_exists_globally(\"\") returns false, so an authenticated client sending an all-zero name can reach character creation with name \"\". Found by the HH-0340 review (2026-11-29, verified by code trace); whether a \"\" row exists is unverified (live player.db not opened).\n\n**Done when:** character creation refuses an empty name (and any name IsValidName should refuse: check its rule) before any database call, with a reply to the client; a live check shows the refusal; no \"\" character rows exist (PM checks with the server stopped).\n\nSource: HH-0340 review, 2026-11-29.\n\n**2026-11-29 (server editor, bak aea13d46):** response_character now refuses an empty name, or one IsValidName rejects, before any database call (before AccountLogIn) with NewCharacterFailed / invalid_name, which the client already shows. A bad name previously got no reply at all (silent return after AccountLogIn). IsValidName itself is unchanged: request_login must still let an empty account or password through to its own replies. Callers: request_login, response_character, create_new_account (the last has its own empty test). Unverified: the live refusal and the \"\" row check (both PM).\n\nFound, not fixed: (1) request_login, response_character, delete_character and change_password memcpy 11 wire bytes into 11-byte buffers, so a field with no NUL is unterminated and strlen / string / the log read past it; (2) IsValidName accepts bytes >= 128, control bytes other than \\n and \\t, and punctuation the client refuses; (3) the \"Request ...\" lines log names unescaped and uncapped before authentication.\n\n**PM ruling, 2026-11-29:** replying invalid_name to every bad name (it was a silent return) is accepted; the done-when asks for a reply.\n\n**Committed, 2026-11-29 (pm):** d5842721, with HH-0364. Review PASS. Live refusal and the check for \"\" character rows pending.\n\n**Clean HEAD build, 2026-11-29 (pm):** c36ed8cf, an export of HEAD alone, builds and links on Linux (server and client, Debug), 0 errors and 0 warnings. This covers the isolated Linux build owed here.\n\n2026-12-05 evidence review. Verified implementation commit d5842721 is in Development. The saved native blank-name submission stayed on Create; the prior database count recorded zero empty names. Evidence: .claude/scratch/pm/verified_live_batch/HH-0359-empty-ui.json. The client stopped the request before the server could reply. The server-side invalid-name reply remains unverified.\n\n2026-12-05 individual review: measured zero empty character names in a fresh read-only snapshot of game/server/db/player.db while the server was running. Current login_server.cpp:509-513 sends NewCharacterFailed/invalid_name and returns before AccountLogIn and the character lookup. The retained native trace HH-0359-empty-ui.json shows Screen_CreateNewCharacter with an empty after_blank_submit event list. No live server reply was observed. G1/S4 remains open.\n\n2026-12-05 fresh native MCP check, client DEV.37227+43642: authenticated, selected Warrior, left the name blank and clicked the enabled Create button. The widget consumed the click; the screen stayed on Create and the journal recorded zero outgoing packets during the following second. A concurrent read-only database snapshot measured zero empty character names. Evidence: .claude/scratch/tester/hh0359-live/blank-submit.json. The server reply is verified by source inspection only. Owner decision requested on whether this evidence satisfies closeout; G1/S4 remains open.\n\nOwner accepted the observed intended behavior for closeout. Native blank submission stayed on Create, no request was sent and zero empty rows were measured; the server reply was verified by code inspection.\n",
   "comments": [
     {
       "author": "pm",
@@ -39,7 +39,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-05T16:55:46Z",
+          "done": "2026-12-05T16:55:46Z"
         }
       ]
     }
