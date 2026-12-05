@@ -1,7 +1,7 @@
 {
   "id": "HH-0328",
   "summary": "Clip the remaining 25 dialogs to their content area (d-082 phase 2)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-12-05T01:28:03Z",
+  "updated": "2026-12-05T01:51:04Z",
   "links": {
     "commits": [
       "0d666b50"
@@ -128,13 +128,28 @@
       "author": "pm",
       "at": "2026-12-05T01:28:03Z",
       "body": "Captured the actual active Constructor HUD/map during the private native Construction Kit check. The ordinary Constructor draw displayed its live map. No destination was assigned, so the teleport submenu remained unavailable and the longest destination layout is still open. Evidence: HH-0449 construction fixture and hh0449-builder-constructor-hud.png."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:47:09Z",
+      "body": "Native max-length name verified at 1024x768. The disposable Warrior was created through the normal selector with ten wide ASCII letters. Character Info measured logical frame (30,30,297,376), and the full name and Contribution (0) fit on one row with Traveller below. Native logout and quit completed. Evidence: tester/live-client/hh0328-character-info-wide-native.json and hh0328-character-info-wide-native.png. High contribution and the criminal row are separate pending controls."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:49:25Z",
+      "body": "Native Character Info stress check passed at 1024x768. On the normally created ten-character disposable Warrior, the isolated saved display values selected Criminal (1) and Contribution (999999). The full name and Criminal fit the first row, Contribution wrapped onto its own second row, and Traveller fit on the third. All glyphs were visible within the name/status inset. The isolated values were restored after native logout. Evidence: tester/hh0328-wide-character/native-capture.json and hh0328-character-info-wide-criminal.png."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:51:04Z",
+      "body": "Independent acceptance sweep reconciled all 25 listed dialogs against the live artifacts and the original explicit exemptions. Live artifacts cover Magic/Magic Shop; actual manufacturing, Alchemy and Crafting; Creator/Tester; Character Info; History; Exchange and confirmation; System/Debug; active Commander/Constructor/Soldier; Fishing; both drop prompts; Resurrect; NPC Action; Inventory; and Slates. Map, Guide Map, HUD and Status retain their documented framing exemptions, with Guide Map nested clipping verified separately in HH-0376. The inspected sampled journal and reported additional batch tails had zero d-082 clip warnings. Whole destination variants with no guild destination producer were not exercised. Existing separately tracked footer, map parchment and Slates interaction findings remain HH-0638, HH-0375 and HH-0570. Reviewer inspected the active Constructor and three-row Character Info captures and found them legible and contained."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -160,9 +175,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-05T01:51:04Z",
+          "done": "2026-12-05T01:51:04Z"
         }
       ]
     }

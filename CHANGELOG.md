@@ -1143,3 +1143,5 @@ Live reconnect checks verified a failed save refuses the new connection and pres
 Live map checks verified ordinary ownership, movement and chat rendering, including a pre-existing corpse on fresh map entry.
 
 Live checks verified an online character is protected from deletion and retains its original owner through normal saving.
+
+Completed the live dialog clipping sweep, including wrapped Crusade Job text and the three-row Character Info layout.

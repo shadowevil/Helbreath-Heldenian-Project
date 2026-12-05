@@ -1,7 +1,7 @@
 {
   "id": "HH-0323",
   "summary": "Dialog content spills outside its content area; clip with scissor rects",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:35:04Z",
-  "updated": "2026-12-03T18:09:53Z",
+  "updated": "2026-12-05T01:51:04Z",
   "links": {
     "commits": [
       "9a395d5a"
@@ -38,13 +38,18 @@
       "author": "pm",
       "at": "2026-12-03T18:09:53Z",
       "body": "Live representative dialogs passed clipping checks with no warnings, including the original Crusade Job text on the gated live dialog, actual Command Hall Trade/Hire, Guide Map, and a live normal HUD/dialog sweep. Full linked HH-0328 checklist remains open. Evidence and exact gaps at tester/hh0328/comprehensive-checklist.md."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-05T01:51:04Z",
+      "body": "The original Crusade Job text now wraps inside its inset in the gated live client capture (pm/hh0601_events_live/dormant_captions_1796279450002142800/crusade_job.png), independently corroborated by the real native Soldier selection capture. Native Command Hall actions and the linked independent HH-0328 full 25-dialog sweep provide the remaining representative evidence. HH-0376 separately passed nested Guide Map scissor verification. Known separately tracked rendering issues and unavailable destination variants are documented on HH-0328."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +75,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-05T01:51:04Z",
+          "done": "2026-12-05T01:51:04Z"
         }
       ]
     }
