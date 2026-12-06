@@ -115,6 +115,10 @@ struct bot_character
 	/// <summary>Poisoned as the server last said (HH-0666): MagicEffectOn/Off for poison and the poison notices; a death clears it.
 	/// Unknown at login until the first poison tick's notice.</summary>
 	bool poisoned = false;
+	/// <summary>Frozen and invisible as the server last said (HH-0675): MagicEffectOn/Off for Ice (slower steps, action_timing.h) and
+	/// Invisibility (the bot walks); a death clears both.</summary>
+	bool frozen = false;
+	bool invisible = false;
 
 	/// <summary>The gold carried: the counts of every Gold (item 90) slot.</summary>
 	std::uint64_t gold() const;
@@ -183,8 +187,10 @@ private:
 	void on_item_repaired(const char* data, std::size_t size);
 	/// <summary>SkillTrainSuccess: a manual set a skill (skill_manager.cpp train_skill_response).</summary>
 	void on_skill_trained(const char* data, std::size_t size);
-	/// <summary>MagicEffectOn/Off: only poison is tracked (the server's poison and its cure, combat_manager.cpp, item_manager.cpp).</summary>
+	/// <summary>MagicEffectOn/Off: poison (the server's poison and its cure, combat_manager.cpp, item_manager.cpp), Ice and Invisibility.</summary>
 	void on_magic_effect(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>Notify::Killed: a death clears poison, ice and invisibility.</summary>
+	void on_killed();
 	/// <summary>NoticeMsg: the poison tick and cure notices (they also tell a bot that logged in poisoned) and the recall refusal.</summary>
 	void on_notice(const char* data, std::size_t size);
 	void on_item_positions(const char* data, std::size_t size);

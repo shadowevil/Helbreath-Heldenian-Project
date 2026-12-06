@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "bot_gait.h"
 #include "bot_map.h"
 #include "bot_path.h"
 #include "bot_world_db.h"
@@ -31,7 +32,9 @@ enum class task_status : std::uint8_t
 /// <tags>navigation, statistics, motion reject</tags>
 struct motion_stats
 {
-	int steps_sent = 0;
+	int steps_sent = 0;             // walks and runs
+	int runs_sent = 0;              // steps sent as Run
+	int runs_walked = 0;            // runs the server walked at 0 SP (confirmed at no cost with no SP left): paced as walks
 	int steps_confirmed = 0;
 	std::array<int, 8> rejected{};   // by hb::shared::action::motion_reject reason (0..7)
 	int stale_replies = 0;          // replies to a request no longer waited on (after a timeout)
@@ -54,11 +57,16 @@ enum class motion_result : std::uint8_t
 	no_map,
 };
 
-/// <summary>Movement settings from bots.json.</summary>
+/// <summary>Movement settings from bots.json (movement_settings, range-checked on load).</summary>
 struct navigator_settings
 {
-	bot_time step_interval_ms = 560;     // walk slide time; never below the honest minimum (action_timing.h, 532 ms)
+	bot_time step_interval_ms = 560;       // walk slide time; never below the honest minimum (action_timing.h: 532 ms, frozen 661)
+	bot_time run_step_interval_ms = 312;   // run slide time; never below the honest minimum (296 ms, frozen 364)
 	bot_time task_timeout_ms = 300000;
+	bot_time failed_goal_memory_ms = 120000;
+	std::size_t plan_expansions = 60000;
+	std::size_t retry_plan_expansions = 4000;
+	int no_path_tries = 15;
 };
 
 /// <summary>The world the navigators plan on, and the one path finder they share (its search buffers are a map's size; every
@@ -73,10 +81,14 @@ struct navigation_world
 /// <summary>One bot's position, its view of the map, and the walk or door task it is running.</summary>
 /// <tags>navigation, walking, teleport, a star, motion</tags>
 /// <remarks>Protocol (research HH-0653, verified in source):
-///   - A step is CommandMotion Move from the tile the bot stands on; one request is in flight at a time and the next is sent no sooner
-///     than step_interval_ms after the previous one (the server charges a walk 505 ms and lets the budget run at most 1 s ahead,
-///     action_state.h). Every reject carries the server's tile, which the bot adopts; blocked tiles are marked and the path re-planned;
-///     too_fast waits wait_ms (at least 600 ms).
+///   - A step is CommandMotion Move (a walk) or Run from the tile the bot stands on, the gait chosen step by step (bot_gait.h,
+///     HH-0675). One request is in flight at a time and the next is sent no sooner than the step's interval after the previous one:
+///     step_interval_ms for a walk, run_step_interval_ms for a run, each raised to the honest minimum for the bot's frozen state (the
+///     server charges 95% of it and lets the budget run at most 1 s ahead, action_state.h). A run costs 1 SP unless firm stamina is on;
+///     at 0 SP the server walks it and confirms it with stamina_cost 0 (action_pipeline.cpp), so a run confirmed at no cost with no SP
+///     left is paced as a walk (with SP left it was a firm-stamina run), and the bot sends no run while it knows its SP is 0. Every reject carries the server's tile, which the bot adopts; blocked
+///     tiles are marked and the path re-planned; too_fast waits wait_ms (at least 600 ms).
+///   - A walk goal no path reached is remembered (failed_goals, failed_goal_memory_ms) and refused at once until its time runs out.
 ///   - A door: walk onto a source tile of a map_teleport_locations row leading to the destination, send RequestTeleportAuth, and 150 ms
 ///     after TeleportApproved send RequestTeleport (Confirm). The server answers with ResponseInitData: on the destination map the task
 ///     is done; on the same map (a declined teleport) it failed. The bot never moves between the auth and the teleport (the approval
@@ -91,16 +103,25 @@ class navigator
 {
 public:
 	using send_function = std::function<void(const void* data, std::size_t size)>;
+	/// <summary>The body as the server last told it (stamina, invisible, frozen), read before each step and each step's confirm.</summary>
+	using body_function = std::function<gait_body()>;
 
-	navigator(const navigation_world& world, const navigator_settings& settings, std::string owner, send_function send);
+	navigator(const navigation_world& world, const navigator_settings& settings, gait_chooser gait, std::string owner, send_function send,
+		body_function body);
 
-	/// <summary>Starts walking to (x, y) on map, replacing any task. False (and failed) when the bot is not on that map or the tile cannot
-	/// be reached over the terrain; false while a teleport is in flight (a running door task is left as it is).</summary>
-	bool walk_to(const std::string& map, int x, int y);
+	/// <summary>Starts going to (x, y) on map at pace, replacing any task. False (and failed) when the bot is not on that map or the tile
+	/// cannot be reached over the terrain; false, leaving any running task alone, when no path reached the tile lately
+	/// (goal_failed_recently) or while a teleport is in flight.</summary>
+	bool walk_to(const std::string& map, int x, int y, travel_pace pace = travel_pace::travel);
 
-	/// <summary>Starts walking to the nearest door of the current map that leads to dest_map, then through it. False (and failed) when
+	/// <summary>Starts going to the nearest door of the current map that leads to dest_map, then through it. False (and failed) when
 	/// this map has no reachable one; false while a teleport is in flight (a running door task is left as it is).</summary>
-	bool go_through_door(const std::string& dest_map);
+	bool go_through_door(const std::string& dest_map, travel_pace pace = travel_pace::arrive);
+
+	/// <summary>Whether no path reached this tile of the current map within failed_goal_memory_ms: walk_to refuses it, so pick another.</summary>
+	bool goal_failed_recently(tile_pos tile) const;
+	/// <summary>The bot's running habits.</summary>
+	const gait_profile& gait_habits() const { return m_gait.profile(); }
 
 	/// <summary>Stops the running task (failed, "cancelled"); a step or teleport already sent is still answered, and busy() says so.</summary>
 	void cancel();
@@ -177,7 +198,7 @@ private:
 	};
 
 	/// <summary>False, leaving the current task alone, while a teleport is in flight.</summary>
-	bool start_task(task_kind kind);
+	bool start_task(task_kind kind, travel_pace pace);
 	void log_start() const;
 	/// <summary>Fails the task unless some goal is in the bot's static region; false then.</summary>
 	bool check_reachable();
@@ -185,6 +206,10 @@ private:
 	void step(bot_time now);
 	bool plan(bot_time now);
 	void send_step(bot_time now, tile_pos next);
+	/// <summary>The bot's body now; nothing known (0 SP: walks) without a body function.</summary>
+	gait_body body() const;
+	/// <summary>How long after a step of this gait the next may go: the bots.json interval, never below the honest minimum.</summary>
+	bot_time step_interval(gait step_gait, bool frozen) const;
 	/// <summary>The checks a one-off motion shares: sent is returned when it may go out (a running walk is cancelled then).</summary>
 	motion_result prepare_motion(bot_time now);
 	/// <summary>Records a request just sent: in flight, and the next motion no sooner than interval_ms from now.</summary>
@@ -199,9 +224,12 @@ private:
 
 	navigation_world m_world;
 	navigator_settings m_settings;
+	gait_chooser m_gait;
 	std::string m_owner;   // the account, for the log
 	send_function m_send;
+	body_function m_body;
 	world_view m_view;
+	failed_goals m_failed_goals;
 
 	// Where the bot is
 	const map_grid* m_grid = nullptr;
@@ -232,6 +260,7 @@ private:
 	std::uint16_t m_pending_seq = 0;
 	tile_pos m_pending_target;
 	int m_pending_dir = 0;
+	gait m_pending_gait = gait::walk;   // a step's gait
 	int m_dir = 5;   // facing: south until a step or swing turns it
 	bot_time m_pending_sent_ms = 0;
 	std::uint16_t m_next_seq = 1;

@@ -130,7 +130,7 @@ bool survival_task::walk_away(task_context& context, tile_pos away_from, int min
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
 	for (std::size_t i = 0; i < std::min(tiles.size(), walk_tries); ++i)
 	{
-		if (nav.walk_to(map, tiles[i].x, tiles[i].y)) return true;
+		if (nav.walk_to(map, tiles[i].x, tiles[i].y, travel_pace::flee)) return true;
 	}
 	return false;
 }
@@ -321,7 +321,7 @@ void survival_task::update_rest(task_context& context, bot_time now)
 	if (!grid) return;
 	const tile_pos from = nav.position();
 	const tile_pos tile{from.x + random_between(context.random, -2, 2), from.y + random_between(context.random, -2, 2)};
-	if (tile != from && !in_danger(m_zones, nav.map_name(), tile) && standable(*grid, nav, from, tile)) nav.walk_to(nav.map_name(), tile.x, tile.y);
+	if (tile != from && !in_danger(m_zones, nav.map_name(), tile) && standable(*grid, nav, from, tile)) nav.walk_to(nav.map_name(), tile.x, tile.y, travel_pace::stroll);
 }
 
 void survival_task::finish(task_context& context, bot_time now, std::string_view why)

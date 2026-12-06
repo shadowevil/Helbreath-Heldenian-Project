@@ -171,7 +171,7 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::MagicEffectOn:
 	case net::Notify::MagicEffectOff:         on_magic_effect(code, data, size); return;
 	case net::Notify::NoticeMsg:              on_notice(data, size); return;
-	case net::Notify::Killed:                 m_character.poisoned = false; return;   // a death clears it (combat_manager.cpp)
+	case net::Notify::Killed:                 on_killed(); return;
 	default:                                  return;
 	}
 }
@@ -519,11 +519,28 @@ void character_parser::on_magic_effect(std::uint16_t code, const char* data, std
 {
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyMagicEffect>(data, size);
 	if (!notify) return malformed(net::MsgId::Notify, code, size);
-	if (notify->magic_type != hb::shared::magic::Poison) return;
-	const bool poisoned = code == net::Notify::MagicEffectOn;
-	if (poisoned == m_character.poisoned) return;
-	m_character.poisoned = poisoned;
-	hb::logger::log<hb::log_channel::brain>("{}: {} at {} HP", m_account, poisoned ? "poisoned" : "poison cured", m_character.hp);
+	const bool on = code == net::Notify::MagicEffectOn;
+	if (notify->magic_type == hb::shared::magic::Ice)
+	{
+		m_character.frozen = on;
+		return;
+	}
+	if (notify->magic_type == hb::shared::magic::Invisibility)
+	{
+		m_character.invisible = on;
+		return;
+	}
+	if (notify->magic_type != hb::shared::magic::Poison || on == m_character.poisoned) return;
+	m_character.poisoned = on;
+	hb::logger::log<hb::log_channel::brain>("{}: {} at {} HP", m_account, on ? "poisoned" : "poison cured", m_character.hp);
+}
+
+void character_parser::on_killed()
+{
+	// A death clears poison (combat_manager.cpp), the ice and the invisibility
+	m_character.poisoned = false;
+	m_character.frozen = false;
+	m_character.invisible = false;
 }
 
 void character_parser::on_notice(const char* data, std::size_t size)

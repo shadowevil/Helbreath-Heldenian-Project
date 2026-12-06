@@ -22,7 +22,10 @@ namespace net = hb::shared::net;
 namespace action = hb::shared::action;
 namespace dir = hb::shared::direction;
 
-constexpr bot_time honest_walk_ms = 532;            // the client's shortest walk (action_timing.h); the interval never goes below it
+// The step floors (action_timing.h honest_minimum_ms): walk 532 ms (frozen 661), run 296 ms (frozen 364); step_interval reads them
+static_assert(action::honest_minimum_ms(action::Type::Move, 0, false, false) == 532 && action::honest_minimum_ms(action::Type::Move, 0, false, true) == 661
+	&& action::honest_minimum_ms(action::Type::Run, 0, false, false) == 296 && action::honest_minimum_ms(action::Type::Run, 0, false, true) == 364,
+	"the server's step timing changed: check the walk and run pacing");
 // The shortest swing (attack delay 0) and pickup an honest client makes (action_timing.h honest_minimum_ms): 624 and 300 ms
 constexpr bot_time honest_swing_ms = action::honest_minimum_ms(action::Type::Attack, 0, false, false);
 constexpr bot_time honest_pickup_ms = action::honest_minimum_ms(action::Type::GetItem, 0, false, false);
@@ -37,9 +40,6 @@ constexpr bot_time other_reject_wait_ms = 1000;      // held, invalid, knockback
 constexpr bot_time no_path_retry_ms = 1000;
 constexpr int max_consecutive_rejects = 20;
 constexpr int max_consecutive_too_fast = 5;               // the server disconnects past 10 in a clump (action_state.h disconnect_level_ms)
-constexpr int max_failed_plans = 15;
-constexpr std::size_t first_plan_expansions = 60000;      // a whole 300x300 map's walkable area, near enough
-constexpr std::size_t retry_plan_expansions = 4000;       // a retry only looks for a way round the entities near the bot
 constexpr std::string_view cancelled_reason = "cancelled";
 
 /// <summary>The direction (1..8) of a one-tile step, 0 when the tiles are not neighbours.</summary>
@@ -94,13 +94,33 @@ std::string motion_stats::rejected_text() const
 	return text.empty() ? "none" : text;
 }
 
-navigator::navigator(const navigation_world& world, const navigator_settings& settings, std::string owner, send_function send)
+navigator::navigator(const navigation_world& world, const navigator_settings& settings, gait_chooser gait, std::string owner, send_function send,
+	body_function body)
 	: m_world(world)
 	, m_settings(settings)
+	, m_gait(std::move(gait))
 	, m_owner(std::move(owner))
 	, m_send(std::move(send))
+	, m_body(std::move(body))
+	, m_failed_goals(settings.failed_goal_memory_ms)
 {
-	m_settings.step_interval_ms = std::max(m_settings.step_interval_ms, honest_walk_ms);
+}
+
+gait_body navigator::body() const
+{
+	return m_body ? m_body() : gait_body{};
+}
+
+bot_time navigator::step_interval(gait step_gait, bool frozen) const
+{
+	const bool run = step_gait == gait::run;
+	const bot_time floor = action::honest_minimum_ms(run ? action::Type::Run : action::Type::Move, 0, false, frozen);
+	return std::max(run ? m_settings.run_step_interval_ms : m_settings.step_interval_ms, floor);
+}
+
+bool navigator::goal_failed_recently(tile_pos tile) const
+{
+	return m_failed_goals.contains(m_map_name, tile, now_ms());
 }
 
 void navigator::count(int motion_stats::* field)
@@ -109,9 +129,12 @@ void navigator::count(int motion_stats::* field)
 	++(m_total_stats.*field);
 }
 
-bool navigator::walk_to(const std::string& map, int x, int y)
+bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace)
 {
-	if (!start_task(task_kind::walk)) return false;
+	// Refused quietly before the task starts, so a walk already running is left alone: the failure that put the goal here was
+	// logged, and a caller may ask again every tick
+	if (m_failed_goals.contains(lowercase_map_name(map), {x, y}, now_ms())) return false;
+	if (!start_task(task_kind::walk, pace)) return false;
 	m_goals = {{x, y}};
 	if (!m_grid || lowercase_map_name(map) != m_map_name)
 	{
@@ -128,9 +151,9 @@ bool navigator::walk_to(const std::string& map, int x, int y)
 	return true;
 }
 
-bool navigator::go_through_door(const std::string& dest_map)
+bool navigator::go_through_door(const std::string& dest_map, travel_pace pace)
 {
-	if (!start_task(task_kind::door)) return false;
+	if (!start_task(task_kind::door, pace)) return false;
 	m_dest_map = lowercase_map_name(dest_map);
 	m_door_phase = door_phase::walking;
 	if (!m_grid)
@@ -155,8 +178,10 @@ bool navigator::go_through_door(const std::string& dest_map)
 bool navigator::check_reachable()
 {
 	const auto unreachable = [this](tile_pos goal) { return !m_grid->statically_reachable(m_pos, goal); };
+	const tile_pos first = m_goals.front();   // a walk's one goal (both callers give at least one)
 	std::erase_if(m_goals, unreachable);
 	if (!m_goals.empty()) return true;
+	if (m_kind == task_kind::walk) m_failed_goals.remember(m_map_name, first, m_task_started_ms);
 	finish(task_status::failed, std::format("no goal can be reached from ({},{}) over the terrain", m_pos.x, m_pos.y));
 	return false;
 }
@@ -244,7 +269,7 @@ void navigator::note_sent(motion_kind kind, std::uint16_t seq, tile_pos target, 
 	if (kind != motion_kind::step) m_last_action_ms = now;   // a step counts once it is confirmed (on_move_confirm)
 }
 
-bool navigator::start_task(task_kind kind)
+bool navigator::start_task(task_kind kind, travel_pace pace)
 {
 	if (m_teleport_in_flight)
 	{
@@ -257,6 +282,7 @@ bool navigator::start_task(task_kind kind)
 		return false;
 	}
 	m_kind = kind;
+	m_gait.start_task(pace);
 	m_status = task_status::running;
 	m_failure.clear();
 	m_goals.clear();
@@ -275,7 +301,8 @@ bool navigator::start_task(task_kind kind)
 
 void navigator::log_start() const
 {
-	hb::logger::log<hb::log_channel::sessions>("{}: {} from {} ({},{})", m_owner, task_text(), m_map_name, m_pos.x, m_pos.y);
+	hb::logger::log<hb::log_channel::sessions>("{}: {} from {} ({},{}), {}", m_owner, task_text(), m_map_name, m_pos.x, m_pos.y,
+		pace_name(m_gait.pace()));
 }
 
 void navigator::finish(task_status status, const std::string& why)
@@ -285,9 +312,10 @@ void navigator::finish(task_status status, const std::string& why)
 	m_failure = why;
 	const double seconds = static_cast<double>(now_ms() - m_task_started_ms) / 1000.0;
 	const std::string outcome = status == task_status::done ? "done" : std::format("failed ({})", why);
-	const auto line = std::format("{}: {}: {} in {:.1f} s at {} ({},{}); steps sent {}, confirmed {}, refused {} ({}), plans {}, stale {}",
-		m_owner, task_text(), outcome, seconds, m_map_name, m_pos.x, m_pos.y, m_task_stats.steps_sent, m_task_stats.steps_confirmed,
-		m_task_stats.rejected_total(), m_task_stats.rejected_text(), m_task_stats.plans, m_task_stats.stale_replies);
+	const auto line = std::format("{}: {}: {} in {:.1f} s at {} ({},{}); steps sent {} ({} run, {} of them walked at 0 SP), confirmed {}, refused {} ({}), "
+		"plans {}, stale {}", m_owner, task_text(), outcome, seconds, m_map_name, m_pos.x, m_pos.y, m_task_stats.steps_sent, m_task_stats.runs_sent,
+		m_task_stats.runs_walked, m_task_stats.steps_confirmed, m_task_stats.rejected_total(), m_task_stats.rejected_text(), m_task_stats.plans,
+		m_task_stats.stale_replies);
 	if (status == task_status::done || why == cancelled_reason)   // a cancel is the owner's choice, not a fault
 	{
 		hb::logger::log<hb::log_channel::sessions>("{}", line);
@@ -388,15 +416,16 @@ void navigator::step(bot_time now)
 bool navigator::plan(bot_time now)
 {
 	// The goals were checked statically reachable when the task started, so a failed search means entities (or refused tiles) are in
-	// the way: retries search a short way only, enough to find a gap that opened
+	// the way: retries search a shorter way, enough to find a gap that opened or a way round
 	const tile_filter blocked = [this, now](int x, int y) { return m_view.blocked(x, y, now); };
-	const std::size_t expansions = m_failed_plans == 0 ? first_plan_expansions : retry_plan_expansions;
+	const std::size_t expansions = m_failed_plans == 0 ? m_settings.plan_expansions : m_settings.retry_plan_expansions;
 	auto steps = m_world.finder.find(*m_grid, m_pos, m_goals, blocked, expansions);
 	if (!steps || steps->empty())
 	{
-		// Players and NPCs move on: try again a little later before giving up
-		if (++m_failed_plans > max_failed_plans)
+		// Players and NPCs move on: try again a little later before giving up, and then refuse this goal for a while
+		if (++m_failed_plans > m_settings.no_path_tries)
 		{
+			if (m_kind == task_kind::walk) m_failed_goals.remember(m_map_name, m_goals.front(), now);
 			finish(task_status::failed, std::format("no path from ({},{}) after {} tries", m_pos.x, m_pos.y, m_failed_plans));
 		}
 		m_retry_at_ms = now + no_path_retry_ms;
@@ -411,9 +440,12 @@ bool navigator::plan(bot_time now)
 
 void navigator::send_step(bot_time now, tile_pos next)
 {
+	const gait_body now_body = body();
+	const gait step_gait = m_gait.choose(now_body, m_path.size() - m_path_next);
+
 	hb::net::PacketCommandMotion request{};
 	request.base.header.msg_id = net::MsgId::CommandMotion;
-	request.base.header.msg_type = static_cast<std::uint16_t>(action::Type::Move);
+	request.base.header.msg_type = static_cast<std::uint16_t>(step_gait == gait::run ? action::Type::Run : action::Type::Move);
 	request.base.seq = m_next_seq++;
 	request.base.x = static_cast<std::int16_t>(m_pos.x);
 	request.base.y = static_cast<std::int16_t>(m_pos.y);
@@ -422,8 +454,10 @@ void navigator::send_step(bot_time now, tile_pos next)
 	m_send(&request, sizeof(request));
 
 	m_pending_dir = request.base.dir;
-	note_sent(motion_kind::step, request.base.seq, next, now, m_settings.step_interval_ms);
+	m_pending_gait = step_gait;
+	note_sent(motion_kind::step, request.base.seq, next, now, step_interval(step_gait, now_body.frozen));
 	count(&motion_stats::steps_sent);
+	if (step_gait == gait::run) count(&motion_stats::runs_sent);
 }
 
 void navigator::send_teleport_auth(bot_time now)
@@ -535,6 +569,16 @@ void navigator::on_move_confirm(const char* data, std::size_t size, bot_time now
 		return;
 	}
 	m_pending = false;
+	if (m_pending_kind == motion_kind::step && m_pending_gait == gait::run && reply->stamina_cost == 0)
+	{
+		// Free with SP left is firm stamina: a real run. Free at 0 SP the server walked it and charged a walk: pace it as one. The SP
+		// notify came first (one stream), so body() already shows the empty pool.
+		if (const gait_body now_body = body(); now_body.sp <= 0)
+		{
+			m_next_step_ms = std::max(m_next_step_ms, m_pending_sent_ms + step_interval(gait::walk, now_body.frozen));
+			count(&motion_stats::runs_walked);
+		}
+	}
 	m_pos = {reply->x + hb::shared::view::CenterX, reply->y + hb::shared::view::CenterY};
 	if (m_pending_dir != 0) m_dir = m_pending_dir;
 	m_view.apply_map_block({reply->x, reply->y}, data + sizeof(*reply), size - sizeof(*reply));

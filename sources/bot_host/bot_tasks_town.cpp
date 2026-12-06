@@ -118,7 +118,7 @@ void civil_right_task::update_travel(task_context& context, bot_time now)
 		if (!tiles.empty())
 		{
 			const tile_pos tile = pick_one(context.random, tiles);
-			if (nav.walk_to(m_hall, tile.x, tile.y))
+			if (nav.walk_to(m_hall, tile.x, tile.y, travel_pace::arrive))
 			{
 				m_phase = phase::walk_in;
 				return;

@@ -22,6 +22,7 @@ set(BOT_HOST_SOURCES
     bot_brain.cpp
     bot_brain_check.cpp
     bot_character.cpp
+    bot_gait.cpp
     bot_game_data.cpp
     bot_knowledge.cpp
     bot_sqlite.cpp

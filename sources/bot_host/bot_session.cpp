@@ -96,13 +96,29 @@ static std::size_t name_stride(int number, std::size_t count)
 	return stride;
 }
 
-/// <summary>The navigator's settings from bots.json's movement section; the task timeout is held to 10 s .. 1 day.</summary>
+/// <summary>The navigator's settings from bots.json's movement section (range-checked on load).</summary>
 static navigator_settings navigator_settings_from(const movement_settings& movement)
 {
 	navigator_settings settings;
-	settings.step_interval_ms = static_cast<std::uint32_t>(std::clamp(movement.step_interval_ms, 0, 60000));
-	settings.task_timeout_ms = static_cast<std::uint32_t>(std::clamp(movement.task_timeout_seconds, 10, 86400)) * 1000;
+	settings.step_interval_ms = movement.step_interval_ms;
+	settings.run_step_interval_ms = movement.run_step_interval_ms;
+	settings.task_timeout_ms = static_cast<bot_time>(movement.task_timeout_seconds) * 1000;
+	settings.failed_goal_memory_ms = static_cast<bot_time>(movement.failed_goal_memory_seconds) * 1000;
+	settings.plan_expansions = static_cast<std::size_t>(movement.plan_expansions);
+	settings.retry_plan_expansions = static_cast<std::size_t>(movement.retry_plan_expansions);
+	settings.no_path_tries = movement.no_path_tries;
 	return settings;
+}
+
+/// <summary>The account's gait chooser: its running habits from its number, brain.seed and caution (the same personality its brain
+/// draws), and a per-walk random stream of its own.</summary>
+static gait_chooser gait_chooser_for(const bot_config& config, int number)
+{
+	const double caution = personality::from_seed(number, config.brain).caution;
+	const gait_profile profile = gait_profile::from_seed(number, config.brain.seed, caution, config.movement);
+	// fixed: a seed mixer (Knuth's multiplicative hash), not a behaviour
+	const auto seed = static_cast<std::uint32_t>(number) * 2654435761u + static_cast<std::uint32_t>(config.brain.seed);
+	return gait_chooser(config.movement, profile, seed);
 }
 
 bot_session::bot_session(const session_context& context, int number, build_kind build)
@@ -113,8 +129,9 @@ bot_session::bot_session(const session_context& context, int number, build_kind 
 	, m_name_index(static_cast<std::size_t>(number) % context.names.size())
 	, m_name_stride(name_stride(number, context.names.size()))
 	, m_random(static_cast<std::mt19937::result_type>(number))
-	, m_nav(context.world, navigator_settings_from(context.config.movement), m_account,
-		[this](const void* data, std::size_t size) { send_game(data, size); })
+	, m_nav(context.world, navigator_settings_from(context.config.movement), gait_chooser_for(context.config, number), m_account,
+		[this](const void* data, std::size_t size) { send_game(data, size); },
+		[this] { return gait_body{m_stats.sp, m_stats.max_sp, m_stats.invisible, m_stats.frozen}; })
 	, m_parser(m_stats, context.data, m_account)
 {
 }

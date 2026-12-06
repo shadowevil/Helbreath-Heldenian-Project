@@ -221,13 +221,14 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 	if (grid && nav.map_name() == m_spot.map)
 	{
 		const tile_pos from = nav.position();
+		const travel_pace pace = away_from ? travel_pace::flee : travel_pace::travel;   // walking away under attack is an escape
 		for (int attempt = 0; attempt < roam_tile_tries; ++attempt)
 		{
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
 			if (chebyshev(from, tile) < 3 || in_danger(m_zones, m_spot.map, tile) || !standable(*grid, nav, from, tile)) continue;
 			if (away_from && chebyshev(*away_from, tile) < min_from) continue;
-			if (nav.walk_to(m_spot.map, tile.x, tile.y))
+			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace))
 			{
 				m_phase = phase::roam;
 				return;
@@ -241,7 +242,7 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 			std::shuffle(tiles.begin(), tiles.end(), context.random);
 			for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
 			{
-				if (nav.walk_to(m_spot.map, tiles[attempt].x, tiles[attempt].y))
+				if (nav.walk_to(m_spot.map, tiles[attempt].x, tiles[attempt].y, pace))
 				{
 					m_phase = phase::roam;
 					return;
@@ -643,7 +644,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 			}
 		}
 	}
-	if (!goal || !nav.walk_to(nav.map_name(), goal->x, goal->y))
+	if (!goal || !nav.walk_to(nav.map_name(), goal->x, goal->y, travel_pace::approach))
 	{
 		if (!walking) drop_target(context, now, ignore_lost_ms, give_up::lost, "no free tile next to it");
 		return;
@@ -904,7 +905,7 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 	{
 		if (nav.status() == task_status::running || !reached(now, m_next_replan_ms)) return;
 		m_next_replan_ms = now + replan_spacing_ms;
-		if (!nav.walk_to(nav.map_name(), tile->x, tile->y))
+		if (!nav.walk_to(nav.map_name(), tile->x, tile->y, travel_pace::approach))
 		{
 			hb::logger::debug<hb::log_channel::brain>("{}: no path to loot at ({},{}); left", session.account(), tile->x, tile->y);
 			m_loot_skipped.push_back(*tile);

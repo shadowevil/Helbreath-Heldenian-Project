@@ -4,6 +4,7 @@
 #include "bot_character.h"
 #include "bot_config.h"
 #include "bot_errands.h"
+#include "bot_gait.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_planner.h"
@@ -1397,6 +1398,144 @@ static void check_errand_config(check_list& checks, const std::filesystem::path&
 	std::filesystem::remove(dir, ec);
 }
 
+static void check_gait(check_list& checks)
+{
+	// HH-0675 (d-171): run by default, walk only where a player would
+	movement_settings settings;
+	settings.arrive_walk_steps = {2, 2};
+	settings.approach_walk_tiles = {1, 1};
+	gait_profile profile;
+	profile.stop_sp_share = 0.2;
+	profile.resume_sp_share = 0.5;
+	profile.stroll_walk_chance = 1.0;
+	const gait_body rested{.sp = 80, .max_sp = 100};
+
+	gait_chooser chooser(settings, profile, 1);
+	chooser.start_task(travel_pace::travel);
+	const gait travel = chooser.choose(rested, 10);
+	gait_body hidden = rested;
+	hidden.invisible = true;
+	const gait invisible = chooser.choose(hidden, 10);
+	chooser.start_task(travel_pace::sneak);
+	const gait sneak = chooser.choose(rested, 10);
+	checks.expect(travel == gait::run && invisible == gait::walk && sneak == gait::walk, "gait: a bot runs by default, walks while invisible or sneaking",
+		std::format("travel {}, invisible {}, sneak {}", gait_name(travel), gait_name(invisible), gait_name(sneak)));
+
+	// Hysteresis: runs down to the stop share, walks until the resume share, then runs again
+	chooser.start_task(travel_pace::travel);
+	std::string trail;
+	for (const int sp : {30, 19, 40, 49, 50, 25})
+	{
+		trail += std::format("{}{}:{}", trail.empty() ? "" : " ", sp, gait_name(chooser.choose({.sp = sp, .max_sp = 100}, 10)));
+	}
+	checks.expect(trail == "30:run 19:walk 40:walk 49:walk 50:run 25:run", "gait: SP hysteresis stops below the stop share and starts from the resume share", trail);
+
+	// A flight runs into the reserve and while invisible, never at 0 SP (the server would walk it)
+	chooser.start_task(travel_pace::travel);
+	const gait tired = chooser.choose({.sp = 10, .max_sp = 100}, 10);
+	chooser.start_task(travel_pace::flee);
+	const gait flee_tired = chooser.choose({.sp = 10, .max_sp = 100}, 10);
+	const gait flee_hidden = chooser.choose({.sp = 10, .max_sp = 100, .invisible = true}, 10);
+	const gait flee_empty = chooser.choose({.sp = 0, .max_sp = 100}, 10);
+	checks.expect(tired == gait::walk && flee_tired == gait::run && flee_hidden == gait::run && flee_empty == gait::walk,
+		"gait: a flight runs on the reserve and while invisible, walks at 0 SP");
+
+	// The last steps of an arrival or an approach, and a walked stroll
+	chooser.start_task(travel_pace::arrive);
+	const bool arrive = chooser.choose(rested, 3) == gait::run && chooser.choose(rested, 2) == gait::walk && chooser.choose(rested, 1) == gait::walk;
+	chooser.start_task(travel_pace::approach);
+	const bool approach = chooser.choose(rested, 2) == gait::run && chooser.choose(rested, 1) == gait::walk;
+	chooser.start_task(travel_pace::stroll);   // stroll_walk_max_tiles 8: a long walked stroll runs, then walks its end
+	const bool stroll_walked = chooser.choose(rested, 9) == gait::run && chooser.choose(rested, 8) == gait::walk;
+	profile.stroll_walk_chance = 0.0;
+	gait_chooser runner(settings, profile, 1);
+	runner.start_task(travel_pace::stroll);
+	const bool stroll_run = runner.choose(rested, 10) == gait::run;
+	const bool unknown_max = runner.choose({.sp = 5, .max_sp = 0}, 10) == gait::run && runner.choose({.sp = 0, .max_sp = 0}, 10) == gait::walk;
+	checks.expect(arrive && approach && stroll_walked && stroll_run && unknown_max,
+		"gait: the last steps into a door or up to a target are walked, a stroll's end by its chance; an unknown maximum runs while SP lasts");
+
+	// The habits: inside the ranges, the same every run, a cautious bot keeping more back
+	const movement_settings defaults;
+	const gait_profile bold = gait_profile::from_seed(7, 1, 0.0, defaults);
+	const gait_profile careful = gait_profile::from_seed(7, 1, 1.0, defaults);
+	const gait_profile again = gait_profile::from_seed(7, 1, 1.0, defaults);
+	const auto inside = [](const gait_profile& p, const movement_settings& s)
+	{
+		return p.stop_sp_share >= s.run_stop_sp_share.min && p.stop_sp_share <= s.run_stop_sp_share.max && p.resume_sp_share >= s.run_resume_sp_share.min
+			&& p.resume_sp_share <= s.run_resume_sp_share.max && p.stroll_walk_chance >= s.stroll_walk_chance.min && p.stroll_walk_chance <= s.stroll_walk_chance.max;
+	};
+	checks.expect(inside(bold, defaults) && inside(careful, defaults) && careful.stop_sp_share > bold.stop_sp_share
+		&& careful.stop_sp_share == again.stop_sp_share && careful.resume_sp_share == again.resume_sp_share,
+		"gait: habits fall in the bots.json ranges, repeat for an account, and caution keeps more SP back", careful.describe());
+}
+
+static void check_failed_goals(check_list& checks)
+{
+	failed_goals goals(5000);
+	goals.remember("arefarm", {190, 23}, 1000);
+	const bool held = goals.contains("arefarm", {190, 23}, 5999);
+	const bool expired = !goals.contains("arefarm", {190, 23}, 6000);
+	const bool other = !goals.contains("arefarm", {190, 22}, 2000) && !goals.contains("aresden", {190, 23}, 2000);
+	goals.remember("arefarm", {190, 23}, 4000);   // again: the time starts over
+	const bool renewed = goals.contains("arefarm", {190, 23}, 8000) && goals.size() == 1;
+	for (int x = 0; x < 100; ++x) goals.remember("arefarm", {x, 0}, 9000 + x);
+	failed_goals off(0);
+	off.remember("arefarm", {190, 23}, 1000);
+	checks.expect(held && expired && other && renewed && goals.size() == failed_goals::max_entries && goals.contains("arefarm", {99, 0}, 9100)
+		&& !off.contains("arefarm", {190, 23}, 1000),
+		"failed goals: a goal no path reached is refused for the memory time on its map only, renewed on a repeat, bounded, off at 0");
+}
+
+static void check_gait_parser(check_list& checks, const game_data& data)
+{
+	bot_character character;
+	character_parser parser(character, data, "brain-check");
+	const auto feed = [&parser](const std::vector<char>& message) { parser.apply(message.data(), message.size()); };
+	auto effect = notify<hb::net::PacketNotifyMagicEffect>(net::Notify::MagicEffectOn);
+	effect.magic_type = hb::shared::magic::Ice;
+	feed(packet_bytes(effect));
+	effect.magic_type = hb::shared::magic::Invisibility;
+	feed(packet_bytes(effect));
+	const bool on = character.frozen && character.invisible && !character.poisoned;
+	effect.header.msg_type = net::Notify::MagicEffectOff;
+	feed(packet_bytes(effect));
+	const bool visible = character.frozen && !character.invisible;
+	feed(packet_bytes(notify<hb::net::PacketNotifyKilled>(net::Notify::Killed)));
+	checks.expect(on && visible && !character.frozen, "gait parser: Ice and Invisibility on and off by MagicEffectOn/Off, a death clears them");
+}
+
+static void check_movement_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: the movement keys are range-checked; a bots.json without the HH-0675 keys loads their defaults
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto old = load("{\"movement\": {\"step_interval_ms\": 600, \"task_timeout_seconds\": 200}}");
+	const auto tuned = load("{\"movement\": {\"run_step_interval_ms\": 330, \"run_stop_sp_share\": [0.05, 0.1], \"arrive_walk_steps\": [1, 3]}}");
+	const auto crossed = load("{\"movement\": {\"run_stop_sp_share\": [0.2, 0.5], \"run_resume_sp_share\": [0.4, 0.6]}}");
+	const auto out_of_range = load("{\"movement\": {\"retry_plan_expansions\": 10, \"approach_walk_tiles\": [0, 9], \"run_stop_caution_weight\": 2.0}}");
+	const auto backwards = load("{\"movement\": {\"stroll_walk_chance\": [0.6, 0.2]}}");
+	const movement_settings defaults;
+	const bool old_ok = old && old->movement.step_interval_ms == 600 && old->movement.task_timeout_seconds == 200
+		&& old->movement.run_step_interval_ms == defaults.run_step_interval_ms && old->movement.run_stop_sp_share.max == defaults.run_stop_sp_share.max
+		&& old->movement.failed_goal_memory_seconds == defaults.failed_goal_memory_seconds && old->movement.arrive_walk_steps.max == defaults.arrive_walk_steps.max;
+	const bool tuned_ok = tuned && tuned->movement.run_step_interval_ms == 330 && tuned->movement.run_stop_sp_share.min == 0.05
+		&& tuned->movement.arrive_walk_steps.min == 1 && tuned->movement.arrive_walk_steps.max == 3;
+	checks.expect(old_ok && tuned_ok && !crossed && !out_of_range && !backwards,
+		"movement config: missing keys keep their defaults, tuned keys are read; overlapping SP shares, a key out of range or a backwards range fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -1420,7 +1559,11 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_errand_choices(checks, *data, config.errands);
 		check_errand_trigger(checks, *data, config.errands);
 		check_errand_parser(checks, *data);
+		check_gait_parser(checks, *data);
 	}
+	check_gait(checks);
+	check_failed_goals(checks);
+	check_movement_config(checks, config_dir);
 	check_carried_reviews(checks);
 	check_errand_config(checks, config_dir);
 	check_survival_thresholds(checks);

@@ -206,12 +206,38 @@ struct errand_settings
 	int supply_keep_gold = 20;             // supplies past one of each kind never spend the last of this much gold
 };
 
-/// <summary>How the bots walk (HH-0653).</summary>
-/// <tags>bots.json, movement, pacing</tags>
+/// <summary>A whole-number range in bots.json, [min, max].</summary>
+/// <tags>bots.json, range</tags>
+struct count_range
+{
+	int min = 0;
+	int max = 0;
+};
+
+/// <summary>How the bots walk and run (HH-0653, HH-0675 d-171: they run as players do and walk only where a player would). Each key
+/// has its range; a value outside it fails the load with one line per bad key (d-167).</summary>
+/// <tags>bots.json, movement, pacing, running</tags>
+/// <remarks>The step floors (the honest minimum of a walk and a run, frozen or not) and the server's speed budget stay in code
+/// (action_timing.h). The [min, max] shares and chances are drawn once per bot (bot_gait.h gait_profile), the step counts afresh for
+/// every walk.</remarks>
 struct movement_settings
 {
-	int step_interval_ms = 560;          // between walk steps; raised to the honest minimum (532) when lower
+	int step_interval_ms = 560;          // between walk steps; raised to the honest minimum (532, frozen 661) when lower
+	int run_step_interval_ms = 312;      // between run steps (the run's slide); raised to the honest minimum (296, frozen 364) when lower
 	int task_timeout_seconds = 300;      // one walk or door task
+	trait_range run_stop_sp_share{0.10, 0.25};     // running stops below this share of its max SP, the reserve a flight may use
+	double run_stop_caution_weight = 0.5;          // how much of where a bot's stop share falls in its range is its caution (0 all
+	                                               // chance, 1 all caution: a cautious bot keeps more back)
+	trait_range run_resume_sp_share{0.35, 0.60};   // and starts again from this share (above every stop share)
+	trait_range stroll_walk_chance{0.2, 0.6};      // the chance a stroll (idling about town, looking round a room) ends in a walk
+	int stroll_walk_max_tiles = 8;                 // a walked stroll walks only its last this-many steps (a longer leg runs first)
+	count_range arrive_walk_steps{0, 2};           // the last steps into a door or up to a shop counter that are walked
+	count_range approach_walk_tiles{1, 2};         // the last steps up to a target that are walked (a short shuffle walks all the way)
+	// Unreachable goals (HH-0675)
+	int failed_goal_memory_seconds = 120;   // a goal no path reached is refused this long; callers pick another
+	int plan_expansions = 60000;            // the first search of a walk (a whole 300x300 map's walkable area, near enough)
+	int retry_plan_expansions = 4000;       // each retry after a failed search: a short look for a gap round the entities near the bot
+	int no_path_tries = 15;                 // failed searches, a second apart, before the walk fails
 };
 
 /// <summary>Where the bot reports go (d-156).</summary>

@@ -53,7 +53,7 @@ static bool is_barracks(std::string_view map)
 bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile)
 {
 	return grid.walkable(tile.x, tile.y) && !grid.teleport_tile(tile.x, tile.y) && !nav.view().occupied(tile.x, tile.y)
-		&& grid.statically_reachable(from, tile);
+		&& !nav.goal_failed_recently(tile) && grid.statically_reachable(from, tile);
 }
 
 /// <summary>A random standable tile min_range..max_range from center and at least min_move from the bot; nullopt when none was found.</summary>
@@ -289,7 +289,7 @@ void wander_task::start_leg(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
 	const std::optional<tile_pos> tile = m_resume ? m_resume : pick_leg_tile(context);
-	if (!tile || !nav.walk_to(context.home_town, tile->x, tile->y))
+	if (!tile || !nav.walk_to(context.home_town, tile->x, tile->y, travel_pace::stroll))
 	{
 		m_resume.reset();
 		++m_leg_failures;
@@ -550,7 +550,7 @@ void logout_task::choose_building(task_context& context, bot_time now)
 
 	m_target = choice.second;
 	hb::logger::log<hb::log_channel::sessions>("{}: leaving through {} ({} steps away)", context.session.account(), m_target, choice.first);
-	if (!nav.go_through_door(m_target))
+	if (!nav.go_through_door(m_target, travel_pace::arrive))
 	{
 		building_failed(context, now, nav.failure());
 		return;
@@ -620,7 +620,7 @@ void logout_task::start_walk_off(task_context& context)
 		}
 		if (candidates.empty()) continue;
 		const tile_pos tile = pick_one(context.random, candidates);
-		if (nav.walk_to(map, tile.x, tile.y))
+		if (nav.walk_to(map, tile.x, tile.y, travel_pace::stroll))
 		{
 			m_phase = phase::walk_off;
 			return;

@@ -101,7 +101,7 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 		m_failure = std::format("no chain of doors from {} to {}", nav.map_name(), m_target);
 		return result::failed;
 	}
-	if (!nav.go_through_door(route->front())) return count_failure(nav.failure(), now);
+	if (!nav.go_through_door(route->front(), travel_pace::arrive)) return count_failure(nav.failure(), now);
 	m_door_started = true;
 	return result::running;
 }

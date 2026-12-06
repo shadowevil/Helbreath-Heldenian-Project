@@ -124,6 +124,7 @@
     <ClCompile Include="bot_brain.cpp" />
     <ClCompile Include="bot_brain_check.cpp" />
     <ClCompile Include="bot_character.cpp" />
+    <ClCompile Include="bot_gait.cpp" />
     <ClCompile Include="bot_game_data.cpp" />
     <ClCompile Include="bot_knowledge.cpp" />
     <ClCompile Include="bot_sqlite.cpp" />
@@ -169,6 +170,7 @@
     <ClInclude Include="bot_brain.h" />
     <ClInclude Include="bot_brain_check.h" />
     <ClInclude Include="bot_character.h" />
+    <ClInclude Include="bot_gait.h" />
     <ClInclude Include="bot_game_data.h" />
     <ClInclude Include="bot_knowledge.h" />
     <ClInclude Include="bot_sqlite.h" />

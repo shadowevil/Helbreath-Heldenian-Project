@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T18:41:49Z",
-  "updated": "2026-12-06T19:09:15Z",
+  "updated": "2026-12-06T19:12:56Z",
   "links": {
     "commits": [],
     "files": [],
@@ -32,7 +32,7 @@
     {
       "id": "G1",
       "title": "Bots run by default, walk only under the d-171 conditions",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -51,9 +51,9 @@
         {
           "id": "S3",
           "title": "Brain-check cases and both builds",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T19:01:25Z",
-          "done": null
+          "done": "2026-12-06T19:12:56Z"
         }
       ]
     },

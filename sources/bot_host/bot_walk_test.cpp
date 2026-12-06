@@ -93,7 +93,7 @@ void walk_test::start_door()
 	hb::logger::log<hb::log_channel::sessions>("walk test: {} is on {} at ({},{}); going through the door to {}", m_session.account(),
 		nav.map_name(), nav.position().x, nav.position().y, *dest);
 	m_phase = phase::door;
-	if (!nav.go_through_door(*dest)) end("the door task did not start: " + nav.failure());
+	if (!nav.go_through_door(*dest, travel_pace::arrive)) end("the door task did not start: " + nav.failure());
 }
 
 void walk_test::start_walk()
@@ -108,7 +108,7 @@ void walk_test::start_walk()
 		return;
 	}
 	m_phase = phase::walk;
-	if (!nav.walk_to(nav.map_name(), target->x, target->y)) end("the walk task did not start: " + nav.failure());
+	if (!nav.walk_to(nav.map_name(), target->x, target->y, travel_pace::travel)) end("the walk task did not start: " + nav.failure());
 }
 
 void walk_test::end(const std::string& why)

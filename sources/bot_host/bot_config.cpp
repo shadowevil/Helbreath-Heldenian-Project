@@ -56,8 +56,9 @@ static bot_config default_config()
 	return config;
 }
 
-/// <summary>A trait range as bots.json writes it: [min, max].</summary>
-static ordered_json range_json(const trait_range& range)
+/// <summary>A range (trait_range, count_range) as bots.json writes it: [min, max].</summary>
+template <typename range_type>
+static ordered_json range_json(const range_type& range)
 {
 	return ordered_json::array({range.min, range.max});
 }
@@ -139,6 +140,48 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("supply_keep_gold", s.supply_keep_gold, 0, 1000000);
 }
 
+/// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
+/// The [min, max] keys are for_each_movement_range.</summary>
+/// <tags>bots.json, movement</tags>
+template <typename settings_type, typename visitor>
+static void for_each_movement_key(settings_type& s, visitor&& visit)
+{
+	visit("step_interval_ms", s.step_interval_ms, 0, 60000);
+	visit("run_step_interval_ms", s.run_step_interval_ms, 0, 60000);
+	visit("run_stop_caution_weight", s.run_stop_caution_weight, 0.0, 1.0);
+	visit("stroll_walk_max_tiles", s.stroll_walk_max_tiles, 0, 50);
+	visit("task_timeout_seconds", s.task_timeout_seconds, 10, 86400);
+	visit("failed_goal_memory_seconds", s.failed_goal_memory_seconds, 0, 3600);
+	visit("plan_expansions", s.plan_expansions, 1000, 250000);
+	visit("retry_plan_expansions", s.retry_plan_expansions, 500, 250000);
+	visit("no_path_tries", s.no_path_tries, 1, 120);
+}
+
+/// <summary>The movement [min, max] keys with the bounds both ends must keep: visit(name, range, low, high).</summary>
+/// <tags>bots.json, movement, running</tags>
+template <typename settings_type, typename visitor>
+static void for_each_movement_range(settings_type& s, visitor&& visit)
+{
+	visit("run_stop_sp_share", s.run_stop_sp_share, 0.0, 1.0);
+	visit("run_resume_sp_share", s.run_resume_sp_share, 0.0, 1.0);
+	visit("stroll_walk_chance", s.stroll_walk_chance, 0.0, 1.0);
+	visit("arrive_walk_steps", s.arrive_walk_steps, 0, 5);
+	visit("approach_walk_tiles", s.approach_walk_tiles, 0, 5);
+}
+
+/// <summary>Reads a [min, max] key of an object, keeping the default when the key is missing; throws std::out_of_range naming
+/// section.key when it is not two values in order.</summary>
+template <typename range_type>
+static void read_range(const ordered_json& object, std::string_view section, std::string_view key, range_type& range)
+{
+	const auto found = object.is_object() ? object.find(key) : object.end();
+	if (found == object.end()) return;
+	using value_type = decltype(range.min);
+	const auto pair = found->get<std::vector<value_type>>();
+	if (pair.size() != 2 || pair[0] > pair[1]) throw std::out_of_range(std::format("{}.{} must be [min, max]", section, key));
+	range = {pair[0], pair[1]};
+}
+
 /// <summary>bots.json as written on first run, from default_config().</summary>
 /// <tags>bots.json, defaults, serialization</tags>
 static ordered_json to_json(const bot_config& config)
@@ -158,6 +201,9 @@ static ordered_json to_json(const bot_config& config)
 	for_each_trait(config.brain.personality, [&personality](const char* name, const trait_range& range) { personality[name] = range_json(range); });
 	ordered_json errands = ordered_json::object();
 	for_each_errand_key(config.errands, [&errands](const char* name, const auto& field, auto, auto) { errands[name] = field; });
+	ordered_json movement = ordered_json::object();
+	for_each_movement_key(config.movement, [&movement](const char* name, const auto& field, auto, auto) { movement[name] = field; });
+	for_each_movement_range(config.movement, [&movement](const char* name, const auto& range, auto, auto) { movement[name] = range_json(range); });
 
 	return {
 		{"server", {
@@ -211,10 +257,7 @@ static ordered_json to_json(const bot_config& config)
 			{"world_db", config.world.world_db},
 			{"formulas_dir", config.world.formulas_dir},
 		}},
-		{"movement", {
-			{"step_interval_ms", config.movement.step_interval_ms},
-			{"task_timeout_seconds", config.movement.task_timeout_seconds},
-		}},
+		{"movement", movement},
 		{"reports", {
 			{"dir", config.reports.dir},
 		}},
@@ -337,10 +380,6 @@ static bot_config from_json(const ordered_json& root)
 	read_key(world, "world_db", config.world.world_db);
 	read_key(world, "formulas_dir", config.world.formulas_dir);
 
-	const ordered_json movement = section("movement");
-	read_key(movement, "step_interval_ms", config.movement.step_interval_ms);
-	read_key(movement, "task_timeout_seconds", config.movement.task_timeout_seconds);
-
 	read_key(section("reports"), "dir", config.reports.dir);
 
 	const ordered_json brain = section("brain");
@@ -356,11 +395,7 @@ static bot_config from_json(const ordered_json& root)
 	{
 		for_each_trait(config.brain.personality, [&personality](const char* name, trait_range& range)
 		{
-			const auto found = personality->find(name);
-			if (found == personality->end()) return;
-			const auto pair = found->get<std::vector<double>>();
-			if (pair.size() != 2 || pair[0] > pair[1]) throw std::out_of_range(std::format("brain.personality.{} must be [min, max]", name));
-			range = {pair[0], pair[1]};
+			read_range(*personality, "brain.personality", name, range);
 		});
 	}
 	read_key(brain, "knowledge_dir", config.brain.knowledge_dir);
@@ -381,6 +416,28 @@ static bot_config from_json(const ordered_json& root)
 	if (e.approach_min_tiles > e.approach_max_tiles) bad += std::format("{}errands.approach_min_tiles is above approach_max_tiles", bad.empty() ? "" : "; ");
 	// A weapon worn enough to send it to town must also be worn enough for the blacksmith to repair
 	if (e.weapon_worn_share > e.repair_below_share) bad += std::format("{}errands.weapon_worn_share is above repair_below_share", bad.empty() ? "" : "; ");
+
+	// The movement keys the same way (HH-0675)
+	const ordered_json movement = section("movement");
+	for_each_movement_key(config.movement, [&movement, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(movement, name, field);
+		if (field < low || field > high) bad += std::format("{}movement.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	for_each_movement_range(config.movement, [&movement, &bad](const char* name, auto& range, auto low, auto high)
+	{
+		read_range(movement, "movement", name, range);
+		if (range.min < low || range.max > high)
+		{
+			bad += std::format("{}movement.{} = [{}, {}] is outside {}..{}", bad.empty() ? "" : "; ", name, range.min, range.max, low, high);
+		}
+	});
+	// Running stops below the stop share and starts again from the resume share: every resume share must be above every stop share
+	const movement_settings& m = config.movement;
+	if (m.run_stop_sp_share.max >= m.run_resume_sp_share.min)
+	{
+		bad += std::format("{}movement.run_stop_sp_share must end below where run_resume_sp_share starts", bad.empty() ? "" : "; ");
+	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;
 }

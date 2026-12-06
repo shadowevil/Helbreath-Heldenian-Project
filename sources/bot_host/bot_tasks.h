@@ -82,7 +82,8 @@ const item_type& pick_one(std::mt19937& random, const std::vector<item_type>& it
 {
 	return items[static_cast<std::size_t>(random_between(random, 0, static_cast<int>(items.size()) - 1))];
 }
-/// <summary>Whether a bot standing on from could walk to tile and stand there: walkable, no door tile, nobody on it, same region.</summary>
+/// <summary>Whether a bot standing on from could walk to tile and stand there: walkable, no door tile, nobody on it, no path
+/// failed to reach it lately (navigator::goal_failed_recently), same region.</summary>
 bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile);
 
 /// <summary>Whether a monster next to the bot swung at it just now (hunt_task::attacks_me over the NPCs in view).</summary>

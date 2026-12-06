@@ -35,6 +35,7 @@
     <ClCompile Include="bot_brain.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_brain_check.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_character.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_gait.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_game_data.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_knowledge.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_sqlite.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -75,6 +76,7 @@
     <ClInclude Include="bot_brain.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_brain_check.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_character.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_gait.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_game_data.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_knowledge.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_sqlite.h"><Filter>Source Files</Filter></ClInclude>

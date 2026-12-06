@@ -330,7 +330,7 @@ bool errand_task::approach_keeper(task_context& context, const seen_entity& npc)
 	if (tiles.empty()) return false;
 	if (std::find(tiles.begin(), tiles.end(), from) != tiles.end()) return true;   // already there
 	const tile_pos tile = pick_one(context.random, tiles);
-	return nav.walk_to(nav.map_name(), tile.x, tile.y);
+	return nav.walk_to(nav.map_name(), tile.x, tile.y, travel_pace::arrive);
 }
 
 void errand_task::update_find_keeper(task_context& context, bot_time now)
@@ -372,7 +372,7 @@ void errand_task::update_find_keeper(task_context& context, bot_time now)
 	if (!tiles.empty())
 	{
 		const tile_pos tile = pick_one(context.random, tiles);
-		nav.walk_to(nav.map_name(), tile.x, tile.y);
+		nav.walk_to(nav.map_name(), tile.x, tile.y, travel_pace::stroll);
 	}
 }
 
