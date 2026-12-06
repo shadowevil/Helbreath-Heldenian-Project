@@ -13,6 +13,7 @@
 - d-051 Only the coordinator runs servers, one at a time; agents run clients only. Before any brief needing a server.
 - d-130 The coordinator must keep ticket progress updated. At every dispatch, report, review, commit and live check.
 - d-147 Test bots run server-side only, never as a client players could run. Before designing or building player bots.
+- d-148 Bots are real saves; their account names are bot- plus six digits. Before creating or saving bot accounts.
 
 ## d-014 Git follows the global rules
 
@@ -92,4 +93,11 @@
 - Date: 2026-12-05.
 - Quote: "I want it to be server-side only to avoid allowing people to run bots on their own" (on the player-bot swarm of HH-0649).
 - Decided: simulated players run inside the server, not as a headless or network client, so no bot client exists that players could run.
+- Recorded in: HH-0649.
+
+## d-148 Bots save like players, under bot- accounts
+
+- Date: 2026-12-05.
+- Quote: "Keep the bots as real saves - but prefix all account username with bot-######".
+- Decided: simulated players are real accounts and characters, saved through the normal path; every bot account name is bot- followed by six digits.
 - Recorded in: HH-0649.
