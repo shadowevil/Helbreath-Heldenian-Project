@@ -1,0 +1,53 @@
+{
+  "id": "HH-0649",
+  "summary": "Design a headless player-bot swarm (about 200 bots) for live testing",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:28:24Z",
+  "updated": "2026-12-06T05:28:29Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Build client bots that test the game in real time: partying and general player simulation, about 200 simulated players running alongside the server, behaving like real players and reporting bugs the way players would. User, 2026-12-05: \"Can we build client bots which can test every aspect of the game in real time, testing partying and general player simulation? Maybe an addition to the server to run along side to simulate 200 players on. They should behave like real players and report bugs like real players if anything is found. World of Warcraft has a bot plugin for private servers\".\n\nKnown now (2026-12-05): no headless or bot client exists in sources/ or tools/. The agent bridge (.claude/tools/agent_mcp, hb_driver) drives full graphical clients, one process each, so it does not scale to 200. The WoW reference is AzerothCore's playerbots module (server-side AI, no network path).\n\n**Done when:** a design plan in .claude/design/plans/ settles the architecture (headless network bots, server-side bots or both), the behaviour model, bug detection and reporting, scale and safety limits, and the user has ruled on its open decisions; build work is filed as sub-tickets.\n\nSource: user request, 2026-12-05.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Design",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Research reuse points",
+          "status": "active",
+          "started": "2026-12-06T05:28:29Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Write the plan",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "User rulings",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
