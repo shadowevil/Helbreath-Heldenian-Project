@@ -20,6 +20,7 @@ namespace hb::bot_host
 
 class game_data;
 struct bot_character;
+struct map_info;
 struct monster_stats;
 struct npc_info;
 class world_data;
@@ -300,5 +301,30 @@ std::optional<std::size_t> choose_spot(const std::vector<hunting_spot>& spots, c
 
 /// <summary>The farm of a home town: arefarm for aresden, elvfarm for elvine; empty for any other.</summary>
 std::string home_farm_of(std::string_view town);
+
+/// <summary>The city hall of a home town: cityhall_1 for aresden, cityhall_2 for elvine; empty for any other.</summary>
+/// <tags>planner, citizenship</tags>
+std::string cityhall_of(std::string_view town);
+
+/// <summary>Whether a character would join a town now if it could: level citizenship_level or more and still a traveller (location
+/// NONE). A location not yet known (empty) is not a traveller.</summary>
+/// <tags>planner, citizenship</tags>
+bool wants_citizenship(int level, std::string_view location);
+constexpr int citizenship_level = 5;   // d-161: 2.20's RequestCivilRightHandler, as player_progression.cpp request_civil_right_handler
+
+/// <summary>Why a citizenship request must not go out now; empty when it may. It may only from the home town's city hall, its maps row's
+/// location the home town, at citizenship_level or more, as a traveller.</summary>
+/// <tags>planner, citizenship, safety</tags>
+/// <remarks>The server checks only the level and NONE, then writes the current map's location_name into the character for good
+/// (player_progression.cpp request_civil_right_handler); asked on default it makes the character a citizen of "default", on the other
+/// town's maps a citizen of that town. So the map is checked here, again at the moment of sending (a death moves a traveller to
+/// default).</remarks>
+std::string_view citizenship_refusal(int level, std::string_view location, std::string_view map, const map_info* map_row,
+	std::string_view home_town);
+
+/// <summary>The maps a character of this location may hunt on: every map but those whose maps row location is the other town (the
+/// server force-recalls an aresden citizen from elvfarm and an elvine one from arefarm, connection_monitor.cpp). A traveller keeps all.</summary>
+/// <tags>planner, hunting spot, citizenship</tags>
+std::vector<std::string> maps_for_side(const world_data& world, const std::vector<std::string>& maps, std::string_view location);
 
 } // namespace hb::bot_host

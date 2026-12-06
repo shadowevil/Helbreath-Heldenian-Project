@@ -1,15 +1,18 @@
 // bot_knowledge.h: what a bot is and what it has learned (HH-0663): its personality and build, dealt from its account number and
-// brain.seed, and its knowledge file game/server/bots/brains/<account>.json, kept across sessions and runs.
+// brain.seed, and its knowledge file game/server/bots/brains/<account>.json, kept across sessions and runs. HH-0665 adds the stat plan,
+// what it spent and the citizenship.
 
 #pragma once
 
 #include "bot_config.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace hb::bot_host
@@ -37,9 +40,81 @@ struct stat_block
 	int mag = 0;
 	int chr = 0;
 
+	static constexpr int count = 6;
+	/// <summary>The stats as members, in packet order: str, vit, dex, intel, mag, chr.</summary>
+	static constexpr std::array<int stat_block::*, count> fields{&stat_block::str, &stat_block::vit, &stat_block::dex, &stat_block::intel,
+		&stat_block::mag, &stat_block::chr};
+
 	int total() const { return str + vit + dex + intel + mag + chr; }
+	/// <summary>A stat by its packet-order index (0 str .. 5 chr).</summary>
+	int value(int index) const { return this->*fields[static_cast<std::size_t>(index)]; }
+	int& value(int index) { return this->*fields[static_cast<std::size_t>(index)]; }
+	stat_block operator+(const stat_block& other) const;
 	bool operator==(const stat_block&) const = default;
+	/// <summary>"str 14 vit 13 dex 13 int 10 mag 10 chr 10".</summary>
+	std::string describe() const;
 };
+
+/// <summary>The short name of a stat by its packet-order index: str, vit, dex, int, mag, chr; "?" outside 0..5.</summary>
+std::string_view stat_name(int index);
+/// <summary>The packet-order index of a stat's short name; nullopt for any other text.</summary>
+std::optional<int> parse_stat(std::string_view name);
+
+/// <summary>One milestone of a stat plan: raise a stat to a value (the STR a weapon needs, the INT a spell needs).</summary>
+/// <tags>brain, build, stats</tags>
+struct stat_goal
+{
+	int stat = 0;    // packet-order index
+	int value = 0;
+	bool operator==(const stat_goal&) const = default;
+};
+
+/// <summary>How a bot spends its level-up points (HH-0665): a share for each stat and the milestones it chases first, chosen once from
+/// its build and personality and kept in its brain file, as the points it spent cannot be taken back.</summary>
+/// <tags>brain, build, stats, stat plan</tags>
+/// <remarks>Made by make_stat_plan, spent by allocate_points (bot_stat_plan.h). A weight of 0 is a stat the plan leaves alone until
+/// every planned stat is at the server's cap.</remarks>
+struct stat_plan
+{
+	static constexpr int current_version = 1;
+
+	int version = current_version;
+	build_kind build = build_kind::warrior;
+	stat_block weights;             // each stat's share, not its value
+	std::vector<stat_goal> goals;   // in the order they are chased
+
+	bool operator==(const stat_plan&) const = default;
+	/// <summary>One line for the logs: build, the weights as STR:VIT:DEX:INT:MAG:CHR and the milestones.</summary>
+	std::string describe() const;
+};
+
+/// <summary>What the plan has spent: the points by stat and the requests the server took or refused, across sessions.</summary>
+/// <tags>brain, stats, stat plan, persistence</tags>
+struct stat_progress
+{
+	stat_block spent;   // points added by the plan's requests, by stat
+	int batches = 0;    // requests the server took
+	int refused = 0;    // requests it refused or never answered
+	bool operator==(const stat_progress&) const = default;
+};
+
+/// <summary>The bot's citizenship as it knows it (HH-0665): the town it joined and when, and its refused requests with the time it may
+/// ask again.</summary>
+/// <tags>brain, citizenship, persistence</tags>
+struct citizenship_record
+{
+	std::string location;            // the character's location once a citizen (aresden, elvine, a hunter mode); empty before
+	int joined_level = 0;            // 0: found a citizen already, the level it joined at is not known
+	std::int64_t joined_unix = 0;
+	int refusals = 0;                // refused or unanswered requests in a row
+	std::int64_t retry_after_unix = 0;   // no request before this (system clock seconds)
+	bool operator==(const citizenship_record&) const = default;
+};
+
+/// <summary>splitmix64: a fixed, portable 64-bit mixer (the same numbers on every compiler); advances state.</summary>
+std::uint64_t next_mix(std::uint64_t& state);
+/// <summary>A number in [0, 1) from the mixer's top 53 bits.</summary>
+double next_unit(std::uint64_t& state);
 
 /// <summary>The build an existing character's stats show: a mage when INT + MAG beats STR + DEX, else a warrior.</summary>
 /// <tags>brain, build, inference</tags>
@@ -117,7 +192,8 @@ struct death_record
 /// <remarks>Written whole to &lt;account&gt;.json.tmp and renamed over &lt;account&gt;.json, so a crash leaves the old file or the new
 /// one. A missing file starts fresh; one that does not parse, or has another version, is renamed to .corrupt (a report candidate) and
 /// the bot starts fresh. The personality is dealt again on every load (bots.json may have changed its ranges); the build once chosen
-/// stays, because the character's stats were spent by it.</remarks>
+/// stays, because the character's stats were spent by it; so does the stat plan. The stat plan, its progress and the citizenship are
+/// optional keys: an older file without them still loads (file_version is unchanged).</remarks>
 class bot_knowledge
 {
 public:
@@ -153,6 +229,14 @@ public:
 	void learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit);
 	std::vector<death_record>& deaths() { return m_deaths; }
 
+	/// <summary>The stat plan once chosen (HH-0665); nullopt before the first, or when the file had none.</summary>
+	const std::optional<stat_plan>& plan() const { return m_plan; }
+	void set_plan(stat_plan plan) { m_plan = std::move(plan); }
+	stat_progress& progress() { return m_progress; }
+	const stat_progress& progress() const { return m_progress; }
+	citizenship_record& citizenship() { return m_citizenship; }
+	const citizenship_record& citizenship() const { return m_citizenship; }
+
 private:
 	std::filesystem::path file_in(const std::filesystem::path& dir) const;
 	void reset();
@@ -169,6 +253,9 @@ private:
 	std::vector<spot_stats> m_spots;
 	std::vector<monster_stats> m_monsters;
 	std::vector<death_record> m_deaths;
+	std::optional<stat_plan> m_plan;
+	stat_progress m_progress;
+	citizenship_record m_citizenship;
 };
 
 } // namespace hb::bot_host

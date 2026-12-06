@@ -241,6 +241,32 @@ bool bot_session::equip_item(int slot)
 	return true;
 }
 
+bool bot_session::send_level_up_settings(const stat_block& added)
+{
+	if (m_state != state::in_game || m_dead || added.total() <= 0) return false;
+	hb::net::PacketRequestLevelUpSettings request{};
+	request.header.msg_id = net::MsgId::LevelUpSettings;
+	request.header.msg_type = 0;   // as the client's stat window (dialog_box_level_up_setting.cpp)
+	request.str = static_cast<std::int16_t>(added.str);
+	request.vit = static_cast<std::int16_t>(added.vit);
+	request.dex = static_cast<std::int16_t>(added.dex);
+	request.intel = static_cast<std::int16_t>(added.intel);
+	request.mag = static_cast<std::int16_t>(added.mag);
+	request.chr = static_cast<std::int16_t>(added.chr);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::request_civil_right()
+{
+	if (m_state != state::in_game || m_dead) return false;
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::RequestCivilRight;
+	request.header.msg_type = net::MsgType::Confirm;   // as the city hall menu (dialog_box_city_hall_menu.cpp)
+	send_game(&request, sizeof(request));
+	return true;
+}
+
 void bot_session::note_landed_hit()
 {
 	if (!m_equip_watch) return;

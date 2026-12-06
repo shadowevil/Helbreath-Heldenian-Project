@@ -379,4 +379,42 @@ std::string home_farm_of(std::string_view town)
 	return {};
 }
 
+std::string cityhall_of(std::string_view town)
+{
+	if (town == "aresden") return "cityhall_1";
+	if (town == "elvine") return "cityhall_2";
+	return {};
+}
+
+bool wants_citizenship(int level, std::string_view location)
+{
+	return level >= citizenship_level && location == "NONE";
+}
+
+std::string_view citizenship_refusal(int level, std::string_view location, std::string_view map, const map_info* map_row,
+	std::string_view home_town)
+{
+	if (level < citizenship_level) return "below level 5";
+	if (location != "NONE") return "not a traveller";
+	const std::string hall = cityhall_of(home_town);
+	if (hall.empty()) return "no home town";
+	if (map != hall) return "not in the home town's city hall";
+	if (!map_row || map_row->location != home_town) return "the city hall's maps row is not of the home town";
+	return {};
+}
+
+std::vector<std::string> maps_for_side(const world_data& world, const std::vector<std::string>& maps, std::string_view location)
+{
+	std::string_view enemy;
+	if (location.starts_with("are")) enemy = "elvine";
+	else if (location.starts_with("elv")) enemy = "aresden";
+	std::vector<std::string> allowed;
+	for (const std::string& map : maps)
+	{
+		const map_info* row = world.find_map(map);
+		if (enemy.empty() || !row || row->location != enemy) allowed.push_back(map);
+	}
+	return allowed;
+}
+
 } // namespace hb::bot_host

@@ -60,6 +60,8 @@ public:
 	/// <summary>Whether a hit now should hand the bot back to this task (to answer it), during the session's logout wait too, instead
 	/// of only restarting the wait.</summary>
 	virtual bool answers_hit(const bot_session& /*session*/, bot_time /*now*/) const { return false; }
+	/// <summary>Whether the bot is in a fight now (closing in, swinging, looting): a player spends no stat points then (HH-0665).</summary>
+	virtual bool busy_fighting() const { return false; }
 	void request_stop() { m_stop_requested = true; }
 	const std::string& failure() const { return m_failure; }
 
@@ -74,8 +76,47 @@ int chebyshev(tile_pos a, tile_pos b);
 int random_between(std::mt19937& random, int low, int high);
 /// <summary>True with the given probability.</summary>
 bool chance(std::mt19937& random, double probability);
+/// <summary>One of the items at random; the list must not be empty.</summary>
+template <typename item_type>
+const item_type& pick_one(std::mt19937& random, const std::vector<item_type>& items)
+{
+	return items[static_cast<std::size_t>(random_between(random, 0, static_cast<int>(items.size()) - 1))];
+}
 /// <summary>Whether a bot standing on from could walk to tile and stand there: walkable, no door tile, nobody on it, same region.</summary>
 bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile);
+
+/// <summary>Whether a monster next to the bot swung at it just now (hunt_task::attacks_me over the NPCs in view).</summary>
+bool monster_attacks_me(const bot_session& session, bot_time now);
+
+/// <summary>Answers a monster that hits a bot on a walking task (HH-0665: wander_task, civil_right_task; modelled on logout_task's HH-0664
+/// answer, which keeps its own and shares only monster_attacks_me): when HP fell since the
+/// last check and a monster next to it swung at it, the walk is cancelled and a defence (hunt_task::defend) runs: it fights back when
+/// it can beat the attacker, else walks away. At most max_answers a task, so a bot never stands under attack for long.</summary>
+/// <tags>bot task, defence, hit</tags>
+class hit_answer
+{
+public:
+	enum class result : std::uint8_t
+	{
+		none,        // nothing to answer: the task goes on
+		defending,   // a defence runs: the task waits
+		done,        // a defence just ended: the task starts again from where the bot stands
+	};
+
+	/// <summary>Takes the HP now as the baseline (at the task's start).</summary>
+	void reset(const bot_session& session);
+	/// <summary>Runs or starts a defence; call every tick the bot is alive. A death drops a running defence.</summary>
+	result update(task_context& context, std::string_view task, bot_time now);
+	bool active() const { return m_defence != nullptr; }
+
+private:
+	static constexpr int max_answers = 12;
+
+	std::unique_ptr<bot_task> m_defence;
+	int m_checked_hp = 0;
+	int m_seen_deaths = 0;
+	int m_answers = 0;
+};
 
 /// <summary>The listed logout buildings of a town (bots.json logout.town_buildings), lowercase, barracks never; empty when the town has none.</summary>
 /// <tags>logout, buildings</tags>
@@ -87,7 +128,8 @@ std::unique_ptr<bot_task> choose_task(task_context& context, bool leaving);
 
 /// <summary>The placeholder behaviour: goes to the home town, then walks about it with pauses between legs, for a random time from
 /// bots.json's wander section. A leg goes near a listed building's entrance, near another player, or to a random tile (weighted);
-/// some legs stop part way for a moment; some pauses run long. A stop request ends it when the current leg (or door) is over.</summary>
+/// some legs stop part way for a moment; some pauses run long. A stop request ends it when the current leg (or door) is over. A monster
+/// that hits it is answered first (hit_answer), then it walks on.</summary>
 /// <tags>bot task, wander</tags>
 class wander_task : public bot_task
 {
@@ -98,6 +140,7 @@ public:
 	std::string_view name() const override { return "wander"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
+	bool busy_fighting() const override { return m_hits.active(); }
 
 private:
 	enum class phase : std::uint8_t
@@ -107,6 +150,9 @@ private:
 		pause,
 		leg,
 	};
+
+	/// <summary>Goes (back) to the home town, forgetting the current leg.</summary>
+	void travel_home(const std::string& town);
 
 	task_result update_travel(task_context& context, bot_time now);
 	task_result update_pause(task_context& context, bot_time now);
@@ -130,6 +176,7 @@ private:
 	int m_seen_deaths = 0;
 	int m_leg_failures = 0;   // in a row
 	int m_legs = 0;
+	hit_answer m_hits;
 };
 
 /// <summary>The end of a visit (d-149): to a listed building of the home town (the farm's count), through its door, a few steps in off
@@ -155,8 +202,9 @@ public:
 	/// <summary>A monster next to it hits it, and it has answers left this visit (poison or a shot from afar spends none).</summary>
 	bool answers_hit(const bot_session& session, bot_time now) const override
 	{
-		return m_hit_answers < max_hit_answers && monster_attacks(session, now);
+		return m_hit_answers < max_hit_answers && monster_attacks_me(session, now);
 	}
+	bool busy_fighting() const override { return m_defence != nullptr; }
 
 private:
 	enum class phase : std::uint8_t
@@ -186,8 +234,6 @@ private:
 	void fall_back(task_context& context, const std::string& why);
 	/// <summary>Whether HP fell since the last check (the check moves on).</summary>
 	bool hit_since_check(const task_context& context);
-	/// <summary>Whether a monster next to the bot swung at it just now (hunt_task::attacks_me).</summary>
-	static bool monster_attacks(const bot_session& session, bot_time now);
 	/// <summary>Stops whatever it was doing and starts a defence against what hits it.</summary>
 	void answer_hit(task_context& context);
 

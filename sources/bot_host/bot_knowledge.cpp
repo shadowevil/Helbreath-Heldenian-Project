@@ -1,11 +1,11 @@
 // bot_knowledge.cpp: builds, personalities and the brain file. Notes: bot_knowledge.h.
 
 #include "bot_knowledge.h"
+#include "bot_clock.h"
 #include "bot_log_channels.h"
 #include "json.hpp"
 #include "log.h"
 #include <algorithm>
-#include <chrono>
 #include <exception>
 #include <format>
 #include <fstream>
@@ -72,8 +72,41 @@ stat_block creation_stats(build_kind build, int base, int max_creation_stat, int
 	return stats;
 }
 
-/// <summary>splitmix64: a fixed, portable 64-bit mixer (the same numbers on every compiler).</summary>
-static std::uint64_t next_mix(std::uint64_t& state)
+stat_block stat_block::operator+(const stat_block& other) const
+{
+	stat_block sum = *this;
+	for (int i = 0; i < count; ++i) sum.value(i) += other.value(i);
+	return sum;
+}
+
+std::string stat_block::describe() const
+{
+	return std::format("str {} vit {} dex {} int {} mag {} chr {}", str, vit, dex, intel, mag, chr);
+}
+
+constexpr std::array<std::string_view, stat_block::count> stat_names{"str", "vit", "dex", "int", "mag", "chr"};
+
+std::string_view stat_name(int index)
+{
+	return index >= 0 && index < stat_block::count ? stat_names[static_cast<std::size_t>(index)] : "?";
+}
+
+std::optional<int> parse_stat(std::string_view name)
+{
+	const auto found = std::find(stat_names.begin(), stat_names.end(), name);
+	if (found == stat_names.end()) return std::nullopt;
+	return static_cast<int>(found - stat_names.begin());
+}
+
+std::string stat_plan::describe() const
+{
+	std::string goals_text;
+	for (const stat_goal& goal : goals) goals_text += std::format("{}{} {}", goals_text.empty() ? "" : ", ", stat_name(goal.stat), goal.value);
+	return std::format("{} STR:VIT:DEX:INT:MAG:CHR {}:{}:{}:{}:{}:{}, milestones {}", build_name(build), weights.str, weights.vit, weights.dex,
+		weights.intel, weights.mag, weights.chr, goals_text.empty() ? "none" : goals_text);
+}
+
+std::uint64_t next_mix(std::uint64_t& state)
 {
 	state += 0x9E3779B97F4A7C15ull;
 	std::uint64_t z = state;
@@ -82,8 +115,7 @@ static std::uint64_t next_mix(std::uint64_t& state)
 	return z ^ (z >> 31);
 }
 
-/// <summary>A number in [0, 1) from the mixer's top 53 bits.</summary>
-static double next_unit(std::uint64_t& state)
+double next_unit(std::uint64_t& state)
 {
 	return static_cast<double>(next_mix(state) >> 11) * (1.0 / 9007199254740992.0);
 }
@@ -153,6 +185,68 @@ void bot_knowledge::reset()
 	m_spots.clear();
 	m_monsters.clear();
 	m_deaths.clear();
+	m_plan.reset();
+	m_progress = {};
+	m_citizenship = {};
+}
+
+/// <summary>A stat block as a JSON object keyed by the stats' short names.</summary>
+static json stats_to_json(const stat_block& stats)
+{
+	json object = json::object();
+	for (int i = 0; i < stat_block::count; ++i) object[std::string(stat_name(i))] = stats.value(i);
+	return object;
+}
+
+/// <summary>A stat block from a JSON object keyed by the stats' short names; a missing stat reads 0.</summary>
+static stat_block stats_from_json(const json& object)
+{
+	stat_block stats;
+	for (int i = 0; i < stat_block::count; ++i) stats.value(i) = object.value(std::string(stat_name(i)), 0);
+	return stats;
+}
+
+/// <summary>Runs read on root[key] when the key is there. A key that does not read (a wrong type) is dropped with a report-candidate
+/// warning and the rest of the file kept: the HH-0665 keys are optional, so one bad key must not cost the whole brain.</summary>
+template <typename reader_type>
+static void read_key(const json& root, std::string_view key, const std::string& account, const reader_type& read)
+{
+	const auto found = root.find(key);
+	if (found == root.end()) return;
+	try
+	{
+		read(*found);
+	}
+	catch (const std::exception& failure)
+	{
+		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: brain file key '{}' cannot be read ({}); it is dropped", account, key,
+			failure.what());
+	}
+}
+
+/// <summary>The stat plan from its JSON; nullopt (the bot chooses again) for another plan version, an unknown build or stat, or a
+/// weight or milestone out of range.</summary>
+static std::optional<stat_plan> plan_from_json(const json& object)
+{
+	stat_plan plan;
+	plan.version = object.value("version", 0);
+	const auto build = parse_build(object.value("build", std::string()));
+	if (plan.version != stat_plan::current_version || !build) return std::nullopt;
+	plan.build = *build;
+	plan.weights = stats_from_json(object.value("weights", json::object()));
+	for (int i = 0; i < stat_block::count; ++i)
+	{
+		if (plan.weights.value(i) < 0 || plan.weights.value(i) > 100) return std::nullopt;
+	}
+	if (plan.weights.total() <= 0) return std::nullopt;
+	for (const auto& entry : object.value("goals", json::array()))
+	{
+		const auto stat = parse_stat(entry.value("stat", std::string()));
+		const int value = entry.value("value", 0);
+		if (!stat || value <= 0) return std::nullopt;
+		plan.goals.push_back({*stat, value});
+	}
+	return plan;
 }
 
 const monster_stats* bot_knowledge::monster(int config_id) const
@@ -221,21 +315,40 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 			m_deaths.push_back({entry.at("map").get<std::string>(), entry.value("x", 0), entry.value("y", 0), entry.value("killer", std::string()),
 				entry.value("level", 0), entry.value("play_seconds", 0.0)});
 		}
+		read_key(root, "stat_plan", m_account, [this](const json& entry)
+		{
+			m_plan = plan_from_json(entry);
+			if (!m_plan)
+			{
+				hb::logger::warn<hb::log_channel::brain>("{}: report candidate: the stat plan in the brain file cannot be used; a new one is chosen",
+					m_account);
+			}
+		});
+		read_key(root, "stat_progress", m_account, [this](const json& entry)
+		{
+			m_progress = {stats_from_json(entry.value("spent", json::object())), entry.value("batches", 0), entry.value("refused", 0)};
+		});
+		read_key(root, "citizenship", m_account, [this](const json& entry)
+		{
+			m_citizenship = {entry.value("location", std::string()), entry.value("joined_level", 0), entry.value("joined_unix", std::int64_t{0}),
+				std::max(entry.value("refusals", 0), 0), entry.value("retry_after_unix", std::int64_t{0})};
+		});
 	}
 	catch (const std::exception& failure)
 	{
 		reset();
 		std::filesystem::path aside = file;
 		// Timestamped, so a second bad file never replaces the first one kept for the report
-		aside += std::format(".corrupt-{}",
-			std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+		aside += std::format(".corrupt-{}", unix_seconds());
 		std::filesystem::rename(file, aside, ec);
 		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: brain file {} is unreadable ({}); moved to {}, starting fresh", m_account,
 			file.string(), failure.what(), ec ? "nowhere (rename failed)" : aside.filename().string());
 		return false;
 	}
-	hb::logger::log<hb::log_channel::brain>("{}: brain file read: build {}, {} sessions, {:.0f} s played, last level {}; {}", m_account,
-		m_build ? build_name(*m_build) : "not chosen", m_sessions, m_play_seconds, m_level, m_traits.describe());
+	hb::logger::log<hb::log_channel::brain>("{}: brain file read: build {}, {} sessions, {:.0f} s played, last level {}, stat plan {} ({} "
+		"requests, spent {}), citizenship {}; {}", m_account, m_build ? build_name(*m_build) : "not chosen", m_sessions, m_play_seconds, m_level,
+		m_plan ? m_plan->describe() : "not chosen", m_progress.batches, m_progress.spent.describe(),
+		m_citizenship.location.empty() ? "none" : m_citizenship.location, m_traits.describe());
 	return true;
 }
 
@@ -259,11 +372,10 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 		deaths.push_back({{"map", death.map}, {"x", death.x}, {"y", death.y}, {"killer", death.killer}, {"level", death.level},
 			{"play_seconds", death.play_seconds}});
 	}
-	const auto unix_seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-	const json root = {
+	json root = {
 		{"version", file_version},
 		{"account", m_account},
-		{"saved_at_unix", unix_seconds},
+		{"saved_at_unix", unix_seconds()},
 		{"build", build_name(build())},
 		{"build_chosen", m_build.has_value()},
 		{"personality", {
@@ -282,6 +394,16 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 		{"monsters", monsters},
 		{"deaths", deaths},
 	};
+	if (m_plan)
+	{
+		json goals = json::array();
+		for (const stat_goal& goal : m_plan->goals) goals.push_back({{"stat", stat_name(goal.stat)}, {"value", goal.value}});
+		root["stat_plan"] = {{"version", m_plan->version}, {"build", build_name(m_plan->build)}, {"weights", stats_to_json(m_plan->weights)},
+			{"goals", goals}};
+	}
+	root["stat_progress"] = {{"spent", stats_to_json(m_progress.spent)}, {"batches", m_progress.batches}, {"refused", m_progress.refused}};
+	root["citizenship"] = {{"location", m_citizenship.location}, {"joined_level", m_citizenship.joined_level},
+		{"joined_unix", m_citizenship.joined_unix}, {"refusals", m_citizenship.refusals}, {"retry_after_unix", m_citizenship.retry_after_unix}};
 
 	std::error_code ec;
 	std::filesystem::create_directories(dir, ec);

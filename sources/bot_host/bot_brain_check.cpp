@@ -5,18 +5,23 @@
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_planner.h"
+#include "bot_routes.h"
+#include "bot_stat_plan.h"
 #include "bot_wire.h"
 #include "item/item_enums.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
+#include <array>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <random>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -538,6 +543,217 @@ static void check_spots(check_list& checks, const game_data& data)
 	checks.expect(!choose_spot(spots, unreachable, "default", "", 0.5, random), "spots: nothing chosen when no spot is reachable");
 }
 
+/// <summary>Whether a request is within the server's rules (level_up_settings_handler): no negative, sum within the pool, no stat past cap.</summary>
+static bool request_valid(const stat_block& stats, const stat_block& added, int pool, int cap)
+{
+	if (added.total() > pool) return false;
+	for (int i = 0; i < stat_block::count; ++i)
+	{
+		if (added.value(i) < 0 || (added.value(i) > 0 && stats.value(i) + added.value(i) > cap)) return false;
+	}
+	return true;
+}
+
+/// <summary>Spends a pool by a plan in batches, as the brain does: the requests made, and whether each was valid and as large as its batch.</summary>
+static std::pair<int, bool> spend_pool(const stat_plan& plan, stat_block& stats, int& pool, std::mt19937& random, int cap = 200)
+{
+	int requests = 0;
+	bool valid = true;
+	while (pool > 0)
+	{
+		const int batch = batch_points(pool, std::uniform_real_distribution<double>(0.0, 1.0)(random));
+		const stat_block added = allocate_points(plan, stats, batch, 10, cap);
+		valid = valid && request_valid(stats, added, pool, cap) && added.total() == batch;
+		if (added.total() == 0) break;
+		stats = stats + added;
+		pool -= added.total();
+		++requests;
+	}
+	return {requests, valid};
+}
+
+/// <summary>Levels a character from its creation stats to 180 by a plan, 3 points a level, spent in batches: every request valid, the
+/// total right, the build unchanged; returns the first level each milestone was reached at (0 never).</summary>
+static std::vector<int> simulate_plan(check_list& checks, const stat_plan& plan, std::string_view label)
+{
+	constexpr int base = 10;
+	constexpr int cap = 200;
+	stat_block stats = creation_stats(plan.build, base, 4, 10);
+	int pool = 0;
+	bool valid = true;
+	bool totals = true;
+	bool build_kept = true;
+	std::vector<int> reached_at(plan.goals.size(), 0);
+	std::mt19937 random(11);
+	for (int level = 1; level <= 180; ++level)
+	{
+		if (level > 1) pool += 3;
+		valid = spend_pool(plan, stats, pool, random, cap).second && valid;
+		totals = totals && stats.total() + pool == 70 + 3 * (level - 1);
+		build_kept = build_kept && infer_build(stats) == plan.build;
+		for (std::size_t g = 0; g < plan.goals.size(); ++g)
+		{
+			if (reached_at[g] == 0 && stats.value(plan.goals[g].stat) >= plan.goals[g].value) reached_at[g] = level;
+		}
+	}
+	std::string reached_text;
+	for (std::size_t g = 0; g < plan.goals.size(); ++g)
+	{
+		reached_text += std::format("{}{} {} at {}", reached_text.empty() ? "" : ", ", stat_name(plan.goals[g].stat), plan.goals[g].value, reached_at[g]);
+	}
+	checks.expect(valid && totals && build_kept, std::format("stat plan: {} from level 1 to 180", label),
+		std::format("{}; at 180 {}; milestones {}", plan.describe(), stats.describe(), reached_text));
+	return reached_at;
+}
+
+static void check_stat_plans(check_list& checks, const brain_settings& settings)
+{
+	// Personality variation: a spread of plans over 60 accounts, the same every time, CHR rare
+	int warriors = 0;
+	int mages = 0;
+	int with_charisma = 0;
+	bool repeatable = true;
+	bool shapes = true;
+	std::vector<stat_block> distinct;
+	for (int account = 1; account <= 60; ++account)
+	{
+		const personality traits = personality::from_seed(account, settings);
+		const stat_plan plan = make_stat_plan(traits.build, account, settings.seed, traits);
+		repeatable = repeatable && plan == make_stat_plan(traits.build, account, settings.seed, traits);
+		const stat_block& w = plan.weights;
+		if (plan.build == build_kind::mage)
+		{
+			++mages;
+			shapes = shapes && w.intel > 0 && w.mag > 0 && w.vit > 0 && w.str == 0 && w.dex == 0;
+		}
+		else
+		{
+			++warriors;
+			shapes = shapes && w.str > 0 && w.vit > 0 && w.dex > 0 && w.intel == 0 && w.mag == 0;
+		}
+		with_charisma += w.chr > 0 ? 1 : 0;
+		if (std::find(distinct.begin(), distinct.end(), w) == distinct.end()) distinct.push_back(w);
+	}
+	checks.expect(repeatable, "stat plan: an account gets the same plan every time");
+	checks.expect(shapes && warriors > 0 && mages > 0, "stat plan: warriors spend STR, DEX, VIT; mages INT, MAG, VIT",
+		std::format("{} warriors, {} mages of 60", warriors, mages));
+	checks.expect(distinct.size() >= 4 && with_charisma < 15, "stat plan: personalities vary the shares; CHR is rare",
+		std::format("{} different weight sets, {} of 60 with CHR", distinct.size(), with_charisma));
+
+	personality steady;
+	steady.caution = 0.5;
+	const stat_plan warrior = make_stat_plan(build_kind::warrior, 1, settings.seed, steady);
+	const stat_plan mage = make_stat_plan(build_kind::mage, 1, settings.seed, steady);
+	const std::vector<int> warrior_at = simulate_plan(checks, warrior, "warrior");
+	const std::vector<int> mage_at = simulate_plan(checks, mage, "mage");
+	// Warrior milestones STR 14, 28, 40, 52; mage INT 18, 20, STR 15, INT 24, 26, 34, 47, 67, 123
+	checks.expect(warrior_at.size() == 4 && warrior_at[1] > 0 && warrior_at[1] <= 15 && warrior_at[3] > 0 && warrior_at[3] <= 35,
+		"stat plan: a warrior reaches STR 28 by level 15 and STR 52 by level 35");
+	checks.expect(mage_at.size() == 9 && mage_at[0] > 0 && mage_at[0] <= 5 && mage_at[5] > 0 && mage_at[5] <= 20 && mage_at[6] > 0 && mage_at[6] <= 30,
+		"stat plan: a mage reaches INT 18 by level 5, INT 34 by 20, INT 47 by 30");
+
+	// The live bots: level 16, random creation stats, 45 points waiting
+	const stat_block old_stats{14, 12, 11, 10, 11, 12};
+	stat_block stats = old_stats;
+	int pool = 45;
+	std::mt19937 random(5);
+	const auto [requests, valid] = spend_pool(warrior, stats, pool, random);
+	checks.expect(valid && pool == 0 && stats.total() == old_stats.total() + 45 && infer_build(stats) == build_kind::warrior && requests <= 4,
+		"stat plan: a level 16 bot with 45 points catches up in a few valid requests", std::format("{} requests: {}", requests, stats.describe()));
+
+	const stat_block near_cap{199, 200, 200, 10, 10, 10};
+	const stat_block capped = allocate_points(warrior, near_cap, 6, 10, 200);
+	checks.expect(capped.total() == 6 && capped.str == 1 && capped.vit == 0 && capped.dex == 0 && request_valid(near_cap, capped, 6, 200),
+		"stat plan: a stat at cap takes no point; with the plan's stats full the rest go to the others", capped.describe());
+	const stat_block full{200, 200, 200, 200, 200, 200};
+	checks.expect(allocate_points(warrior, full, 3, 10, 200).total() == 0 && allocate_points(warrior, old_stats, 0, 10, 200).total() == 0,
+		"stat plan: nothing is spent with every stat at cap, or with no points");
+	checks.expect(batch_points(3, 0.0) == 3 && batch_points(9, 0.0) == 9 && batch_points(45, 0.0) == 18 && batch_points(45, 1.0) == 45
+		&& batch_points(0, 0.5) == 0, "stat plan: a batch is the whole pool up to 9, else 40% to all of it");
+}
+
+static void check_citizenship(check_list& checks, const game_data& data)
+{
+	const world_data& world = data.world();
+	const map_info* hall1 = world.find_map("cityhall_1");
+	const map_info* hall2 = world.find_map("cityhall_2");
+	checks.expect(hall1 && hall1->location == "aresden" && hall2 && hall2->location == "elvine" && cityhall_of("aresden") == "cityhall_1"
+		&& cityhall_of("elvine") == "cityhall_2", "citizenship: the city halls' maps rows are of their towns");
+	checks.expect(citizenship_refusal(5, "NONE", "cityhall_1", hall1, "aresden").empty() && citizenship_refusal(12, "NONE", "cityhall_2", hall2,
+		"elvine").empty(), "citizenship: a level 5+ traveller in its home city hall may ask");
+	checks.expect(!citizenship_refusal(4, "NONE", "cityhall_1", hall1, "aresden").empty(), "citizenship: not below level 5 (d-161)");
+	checks.expect(!citizenship_refusal(9, "NONE", "default", world.find_map("default"), "aresden").empty(), "citizenship: never on default");
+	checks.expect(!citizenship_refusal(9, "NONE", "aresden", world.find_map("aresden"), "aresden").empty()
+		&& !citizenship_refusal(9, "NONE", "arefarm", world.find_map("arefarm"), "aresden").empty(), "citizenship: only in the city hall, not the town or farm");
+	checks.expect(!citizenship_refusal(9, "NONE", "cityhall_2", hall2, "aresden").empty(), "citizenship: never in the other town's city hall");
+	checks.expect(!citizenship_refusal(9, "aresden", "cityhall_1", hall1, "aresden").empty() && !citizenship_refusal(9, "default", "cityhall_1", hall1,
+		"aresden").empty(), "citizenship: not when already a citizen, nor with location default");
+	checks.expect(!citizenship_refusal(9, "NONE", "cityhall_1", nullptr, "aresden").empty(), "citizenship: not when the map has no maps row");
+	checks.expect(wants_citizenship(5, "NONE") && !wants_citizenship(4, "NONE") && !wants_citizenship(9, "elvine") && !wants_citizenship(9, ""),
+		"citizenship: wanted from level 5 by a traveller only");
+
+	// The walk to the city hall at level 5: from where a traveller is (default, the farms, the town, the buildings bots log out in)
+	bool routes = true;
+	std::string missing;
+	for (const auto& [from, town] : std::vector<std::pair<std::string, std::string>>{{"default", "aresden"}, {"default", "elvine"},
+		{"arefarm", "aresden"}, {"elvfarm", "elvine"}, {"aresden", "aresden"}, {"elvine", "elvine"}, {"bsmith_1f", "aresden"},
+		{"wrhus_2f", "elvine"}, {"gshop_2", "elvine"}, {"cityhall_1", "aresden"}})
+	{
+		if (find_map_route(world, from, cityhall_of(town), citizenship_level)) continue;
+		routes = false;
+		missing += std::format(" {}->{}", from, cityhall_of(town));
+	}
+	checks.expect(routes, "citizenship: a level 5 traveller can walk to its city hall from default, the farms, the towns and their buildings",
+		missing.empty() ? std::string() : "no route:" + missing);
+
+	const auto for_aresden = maps_for_side(world, starter_maps(), "aresden");
+	const auto for_elvine = maps_for_side(world, starter_maps(), "elvhunter");
+	const auto for_traveller = maps_for_side(world, starter_maps(), "NONE");
+	const auto has = [](const std::vector<std::string>& maps, std::string_view map) { return std::find(maps.begin(), maps.end(), map) != maps.end(); };
+	checks.expect(!has(for_aresden, "elvfarm") && has(for_aresden, "arefarm") && has(for_aresden, "default") && !has(for_elvine, "arefarm")
+		&& has(for_elvine, "elvfarm") && for_traveller.size() == starter_maps().size(), "citizenship: a citizen hunts off the other town's farm");
+
+	// The parser takes the location from either answer
+	bot_character character;
+	character.location = "NONE";
+	const std::string account = "brain-check";
+	character_parser parser(character, data, account);
+	hb::net::PacketResponseCivilRight civil{};
+	civil.header.msg_id = net::MsgId::ResponseCivilRight;
+	civil.header.msg_type = 0;
+	std::copy_n("NONE", 4, civil.location);
+	auto bytes = packet_bytes(civil);
+	parser.apply(bytes.data(), bytes.size());
+	const bool refused = character.civil_refused == 1 && character.location == "NONE";
+	civil.header.msg_type = 1;
+	std::fill(std::begin(civil.location), std::end(civil.location), '\0');
+	std::copy_n("aresden", 7, civil.location);
+	bytes = packet_bytes(civil);
+	parser.apply(bytes.data(), bytes.size());
+	checks.expect(refused && character.location == "aresden" && character.side() == "aresden" && character.civil_refused == 1,
+		"citizenship: the parser counts a refusal and takes the joined town");
+}
+
+static void check_knowledge_file(check_list& checks, const bot_config& config, const std::filesystem::path& config_dir)
+{
+	// A round trip through a brain file of its own in a scratch folder of the config folder (never the live brains), removed afterwards
+	const std::filesystem::path dir = config_dir / "brain-check-scratch";
+	bot_knowledge written("brain-check-000000", 1, config.brain);
+	written.set_build(build_kind::mage);
+	written.set_plan(make_stat_plan(build_kind::mage, 1, config.brain.seed, written.traits()));
+	written.progress() = {stat_block{1, 2, 0, 9, 8, 0}, 4, 1};
+	written.citizenship() = {"elvine", 5, 1765000000, 0, 0};
+	const bool saved = written.save(dir);
+	bot_knowledge read("brain-check-000000", 1, config.brain);
+	const bool loaded = read.load(dir);
+	checks.expect(saved && loaded && read.plan() == written.plan() && read.progress() == written.progress()
+		&& read.citizenship() == written.citizenship() && read.build() == build_kind::mage, "brain file: the stat plan, its progress and the "
+		"citizenship survive a save and a load", written.plan() ? written.plan()->describe() : std::string("no plan"));
+	std::error_code ec;
+	std::filesystem::remove(dir / "brain-check-000000.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -553,9 +769,12 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spots(checks, *data);
 		check_resting(checks, *data);
 		check_weapon(checks, *data);
+		check_citizenship(checks, *data);
 	}
 	check_personalities(checks, config.brain);
 	check_creation(checks);
+	check_stat_plans(checks, config.brain);
+	check_knowledge_file(checks, config, config_dir);
 	check_courtesy(checks);
 	check_retreat(checks);
 	check_fight_overrun(checks);

@@ -58,6 +58,7 @@ public:
 	std::string_view name() const override { return m_defend ? "defend" : "hunt"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
+	bool busy_fighting() const override { return m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::loot; }
 
 	/// <summary>Whether a monster next to the bot swung at its tile in the last attacker_memory_ms.</summary>
 	static bool attacks_me(const seen_entity& npc, tile_pos self, bot_time now);

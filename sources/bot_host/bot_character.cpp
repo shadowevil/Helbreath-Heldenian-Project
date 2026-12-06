@@ -227,11 +227,18 @@ void character_parser::on_init_data(const char* data, std::size_t size)
 
 void character_parser::on_civil_right(std::uint16_t code, const char* data, std::size_t size)
 {
-	if (code != 1) return;   // 0: refused (client network_messages_player.cpp)
+	// 1 joined, 0 refused (client network_messages_player.cpp); either way the body is the character's location as the server holds it
+	// (player_progression.cpp request_civil_right_handler), so a refusal corrects a stale view too
 	const auto* civil = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, size);
 	if (!civil) return malformed(net::MsgId::ResponseCivilRight, code, size);
 	m_character.location = read_fixed(civil->location);
-	hb::logger::log<hb::log_channel::brain>("{}: joined {}", m_account, m_character.location);
+	if (code == 1)
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: joined {}", m_account, m_character.location);
+		return;
+	}
+	++m_character.civil_refused;
+	hb::logger::warn<hb::log_channel::brain>("{}: citizenship refused (level {}, location {})", m_account, m_character.level, m_character.location);
 }
 
 void character_parser::on_retrieve_item(std::uint16_t code, const char* data, std::size_t size)

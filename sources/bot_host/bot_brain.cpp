@@ -5,10 +5,13 @@
 #include "bot_log_channels.h"
 #include "bot_planner.h"
 #include "bot_session.h"
+#include "bot_stat_plan.h"
 #include "bot_tasks.h"
 #include "bot_tasks_hunt.h"
+#include "bot_tasks_town.h"
 #include "log.h"
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <optional>
 #include <vector>
@@ -16,12 +19,25 @@
 namespace hb::bot_host
 {
 
+/// <summary>"+str 2 +vit 1": the stats a request adds.</summary>
+static std::string describe_added(const stat_block& added)
+{
+	std::string text;
+	for (int i = 0; i < stat_block::count; ++i)
+	{
+		if (added.value(i) > 0) text += std::format("{}+{} {}", text.empty() ? "" : " ", stat_name(i), added.value(i));
+	}
+	return text;
+}
+
 bot_brain::bot_brain(std::string account, int account_number, const bot_config& config, const game_data& data,
 	std::filesystem::path knowledge_dir)
 	: m_config(config)
 	, m_data(data)
 	, m_knowledge_dir(std::move(knowledge_dir))
 	, m_knowledge(std::move(account), account_number, config.brain)
+	, m_account_number(account_number)
+	, m_random(static_cast<std::uint32_t>(account_number) ^ static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()))
 {
 }
 
@@ -34,6 +50,14 @@ void bot_brain::on_login()
 	m_start_exp.reset();
 	m_counters = {};
 	m_last_was_wander = false;
+	m_stat_request.reset();
+	m_spend_at_ms.reset();
+	m_unspent_since_ms.reset();
+	m_seen_level = 0;
+	m_was_traveller = false;
+	m_odd_location_warned = false;
+	m_stat_refusals = 0;
+	m_civil_trip_after_ms = 0;
 }
 
 void bot_brain::update(const bot_session& session, bot_time now)
@@ -43,6 +67,7 @@ void bot_brain::update(const bot_session& session, bot_time now)
 	{
 		on_character_known(session, now);
 	}
+	if (m_character_known) record_citizenship(session);
 	if (m_character_known && reached(now, m_next_save_ms))
 	{
 		note(session, now);
@@ -69,8 +94,159 @@ void bot_brain::on_character_known(const bot_session& session, bot_time now)
 			session.created_character() ? "created by it" : "inferred from the character's stats", build_name(m_knowledge.traits().build));
 	}
 	hb::logger::log<hb::log_channel::brain>("{}: '{}' known: {}", m_knowledge.account(), session.character_name(), character.summary());
+	settle_plan();
+	m_seen_level = character.level;
+	m_was_traveller = character.location == "NONE";
 	note(session, now);
 	m_knowledge.save(m_knowledge_dir);
+}
+
+const stat_plan& bot_brain::settle_plan()
+{
+	const auto& current = m_knowledge.plan();
+	if (!current || current->build != m_knowledge.build())
+	{
+		const stat_plan plan = make_stat_plan(m_knowledge.build(), m_account_number, m_config.brain.seed, m_knowledge.traits());
+		hb::logger::log<hb::log_channel::brain>("{}: stat plan {}: {}", m_knowledge.account(), current ? "replaced (its build changed)" : "chosen",
+			plan.describe());
+		m_knowledge.set_plan(plan);
+	}
+	return *m_knowledge.plan();
+}
+
+void bot_brain::record_citizenship(const bot_session& session)
+{
+	const bot_character& character = session.character();
+	citizenship_record& record = m_knowledge.citizenship();
+	if (character.side() == "none")
+	{
+		// Neither a traveller nor a town ("default": a request on the wrong map, by this host or anyone): once a session
+		if (!character.location.empty() && character.location != "NONE" && !m_odd_location_warned)
+		{
+			m_odd_location_warned = true;
+			hb::logger::warn<hb::log_channel::brain>("{}: report candidate: the character's location is '{}', neither NONE nor a town",
+				m_knowledge.account(), character.location);
+		}
+		return;
+	}
+	if (record.location == character.location) return;
+	const bool joined_now = m_was_traveller;   // a traveller when it logged in, a citizen now
+	m_was_traveller = false;
+	record.location = character.location;
+	record.joined_level = joined_now ? character.level : 0;
+	record.joined_unix = joined_now ? unix_seconds() : 0;
+	record.refusals = 0;
+	record.retry_after_unix = 0;
+	hb::logger::log<hb::log_channel::brain>("{}: citizen of {} ({}), level {}, on {}", m_knowledge.account(), character.location,
+		joined_now ? "joined now" : "already so", character.level, session.navigation().map_name());
+	m_knowledge.save(m_knowledge_dir);
+}
+
+void bot_brain::update_stats(bot_session& session, bool fighting, bot_time now)
+{
+	if (!m_character_known) return;
+	const bot_character& character = session.character();
+	if (m_stat_request)
+	{
+		follow_stat_request(session, now);
+		return;
+	}
+	const bool level_up = character.level > m_seen_level;
+	m_seen_level = character.level;
+	if (character.stat_points <= 0 || character.max_stat_value <= 0)
+	{
+		m_spend_at_ms.reset();
+		m_unspent_since_ms.reset();
+		return;
+	}
+	if (m_stat_refusals >= max_stat_refusals) return;
+	if (!m_unspent_since_ms) m_unspent_since_ms = now;
+	if (level_up && (!m_spend_at_ms || *m_spend_at_ms - now > spend_after_level_up_max_ms))
+	{
+		m_spend_at_ms = now + paced(spend_after_level_up_min_ms, spend_after_level_up_max_ms);
+	}
+	if (!m_spend_at_ms) m_spend_at_ms = now + paced(spend_after_login_min_ms, spend_after_login_max_ms);
+	if (!reached(now, *m_spend_at_ms)) return;
+
+	// A player opens the stat window between fights, not in one; but nobody leaves points for ever
+	const auto last_hit = session.last_hp_drop_ms();
+	const bool busy = fighting || session.dead() || (last_hit && !reached(now, *last_hit + quiet_after_hit_ms));
+	if (busy && !reached(now, *m_unspent_since_ms + max_unspent_ms)) return;
+	send_stat_batch(session, now);
+}
+
+void bot_brain::send_stat_batch(bot_session& session, bot_time now)
+{
+	const bot_character& character = session.character();
+	const stat_plan& plan = settle_plan();
+	const int pool = character.stat_points;
+	const int batch = batch_points(pool, std::uniform_real_distribution<double>(0.0, 1.0)(m_random));
+	const stat_block added = allocate_points(plan, character.stats, batch, session.base_stat(), character.max_stat_value);
+	m_spend_at_ms.reset();
+	if (added.total() <= 0)
+	{
+		m_stat_refusals = max_stat_refusals;
+		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {} points but no stat can take one (cap {}: {})", m_knowledge.account(),
+			pool, character.max_stat_value, character.stats.describe());
+		return;
+	}
+	if (!session.send_level_up_settings(added)) return;   // left the game this tick: due again at once next time
+	m_stat_request = stat_request{added, character.stats, character.settings_failed, now};
+	hb::logger::log<hb::log_channel::brain>("{}: spends {} of {} points by its {} plan: {} (level {}, {})", m_knowledge.account(), added.total(),
+		pool, build_name(plan.build), describe_added(added), character.level, character.stats.describe());
+}
+
+void bot_brain::follow_stat_request(const bot_session& session, bot_time now)
+{
+	const bot_character& character = session.character();
+	const stat_request& request = *m_stat_request;
+	if (character.stats == request.before + request.added)
+	{
+		stat_progress& progress = m_knowledge.progress();
+		progress.spent = progress.spent + request.added;
+		++progress.batches;
+		hb::logger::log<hb::log_channel::brain>("{}: stats now {}, {} points left (plan spent {} in {} requests)", m_knowledge.account(),
+			character.stats.describe(), character.stat_points, progress.spent.describe(), progress.batches);
+		m_stat_request.reset();
+		if (character.stat_points > 0) m_spend_at_ms = now + paced(spend_between_batches_min_ms, spend_between_batches_max_ms);
+		return;
+	}
+	const bool refused = character.settings_failed > request.failed_before;
+	if (!refused && !reached(now, request.sent_ms + stat_answer_timeout_ms)) return;
+	++m_stat_refusals;
+	++m_knowledge.progress().refused;
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: stat request {} {} (pool now {}, {}); refusal {} of {} this session",
+		m_knowledge.account(), describe_added(request.added), refused ? "refused" : "unanswered", character.stat_points, character.stats.describe(),
+		m_stat_refusals, max_stat_refusals);
+	m_stat_request.reset();
+	// The pool the refusal re-sent is the server's: the next batch is planned from it, after a pause
+	m_spend_at_ms = now + stat_refusal_backoff_ms * m_stat_refusals;
+}
+
+bot_time bot_brain::paced(bot_time low, bot_time high)
+{
+	const double scale = std::clamp(m_knowledge.traits().pause_scale, 0.1, 10.0);
+	return static_cast<bot_time>(static_cast<double>(std::uniform_int_distribution<bot_time>(low, high)(m_random)) * scale);
+}
+
+void bot_brain::note_citizenship_refused(const task_context& context, std::string_view why)
+{
+	citizenship_record& record = m_knowledge.citizenship();
+	++record.refusals;
+	const std::int64_t backoff = std::min(citizenship_backoff_s << std::clamp(record.refusals - 1, 0, 10), citizenship_backoff_max_s);
+	record.retry_after_unix = unix_seconds() + backoff;
+	const bot_character& character = context.session.character();
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: citizenship request on {} not granted ({}; level {}, location {}); refusal {} "
+		"in a row, next try in {} min", m_knowledge.account(), context.session.navigation().map_name(), why, character.level, character.location,
+		record.refusals, backoff / 60);
+	m_knowledge.save(m_knowledge_dir);
+}
+
+void bot_brain::note_citizenship_trip_failed(std::string_view why)
+{
+	m_civil_trip_after_ms = now_ms() + trip_backoff_ms;
+	hb::logger::warn<hb::log_channel::brain>("{}: city hall trip failed ({}); no other this session for {} min", m_knowledge.account(), why,
+		trip_backoff_ms / 60000);
 }
 
 void bot_brain::on_logout(const bot_session& session, bot_time now)
@@ -101,27 +277,75 @@ std::unique_ptr<bot_task> bot_brain::next_task(task_context& context, bool leavi
 		log_decision(context, "logout 1.00 | hunt 0.00 | wander 0.00, leaving");
 		return std::make_unique<logout_task>(context);
 	}
+	std::string civil_note;
+	if (m_character_known)
+	{
+		if (auto civil = make_civil_right(context, civil_note))
+		{
+			m_last_was_wander = false;
+			return civil;
+		}
+	}
 	// A player now and then walks about town between hunts, a sociable one more often; never two walks running
 	const double wander_score = m_last_was_wander ? 0.0 : 0.05 + 0.15 * m_knowledge.traits().sociability;
 	if (m_character_known && !chance(context.random, wander_score))
 	{
-		if (auto hunt = make_hunt(context, wander_score))
+		if (auto hunt = make_hunt(context, wander_score, civil_note))
 		{
 			m_last_was_wander = false;
 			return hunt;
 		}
 	}
 	m_last_was_wander = true;
-	log_decision(context, std::format("wander {:.2f} | hunt {}", wander_score, m_character_known ? "not chosen" : "waits for the character"));
+	log_decision(context, std::format("wander {:.2f} | hunt {}{}", wander_score, m_character_known ? "not chosen" : "waits for the character",
+		civil_note));
 	return std::make_unique<wander_task>(context);
 }
 
-std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wander_score)
+std::unique_ptr<bot_task> bot_brain::make_civil_right(task_context& context, std::string& note)
+{
+	const bot_character& character = context.session.character();
+	if (!wants_citizenship(character.level, character.location) || cityhall_of(context.home_town).empty()) return nullptr;
+	const std::int64_t wait_s = m_knowledge.citizenship().retry_after_unix - unix_seconds();
+	if (wait_s > 0)
+	{
+		note = std::format(" | civil_right waits {} min (refused before)", (wait_s + 59) / 60);
+		return nullptr;
+	}
+	const bot_time now = now_ms();
+	if (!reached(now, m_civil_trip_after_ms))
+	{
+		note = " | civil_right waits (a trip failed)";
+		return nullptr;
+	}
+	if (const auto last_hit = context.session.last_hp_drop_ms(); last_hit && !reached(now, *last_hit + quiet_after_hit_ms))
+	{
+		note = " | civil_right waits (hit just now)";
+		return nullptr;
+	}
+	// Near the traveller cap (exp stops at 19) it must go; in its home town or farm it is on the way; elsewhere most go after a hunt
+	const map_info* here = m_data.world().find_map(context.session.navigation().map_name());
+	const bool near_cap = character.traveller_capped || character.level >= traveller_soon_level;
+	const bool home_side = here && here->location == context.home_town;
+	const double score = near_cap ? 1.0 : home_side ? 0.9 : 0.6;
+	if (!chance(context.random, score))
+	{
+		note = std::format(" | civil_right {:.2f} not chosen", score);
+		return nullptr;
+	}
+	log_decision(context, std::format("civil_right({}) {:.2f}{}", cityhall_of(context.home_town), score,
+		near_cap ? ", near the traveller cap" : home_side ? ", in its home town" : ""));
+	return std::make_unique<civil_right_task>(context);
+}
+
+std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wander_score, std::string_view note)
 {
 	const bot_character& character = context.session.character();
 	const navigator& nav = context.session.navigation();
 	const int level = std::max(character.level, 1);
-	const std::vector<hunting_spot> spots = hunting_spots(m_data, starter_maps(), level, character.max_hp);
+	// A citizen keeps off the other town's farm (the server recalls it from there)
+	const std::vector<std::string> maps = maps_for_side(m_data.world(), starter_maps(), character.location);
+	const std::vector<hunting_spot> spots = hunting_spots(m_data, maps, level, character.max_hp);
 	const std::vector<std::optional<int>> doors = spot_doors(m_data.world(), nav.map_name(), spots, level);
 	const auto choice = choose_spot(spots, doors, nav.map_name(), home_farm_of(context.home_town), m_knowledge.traits().curiosity, context.random);
 	if (!choice)
@@ -146,8 +370,8 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	const double length_scale = std::clamp(m_knowledge.traits().session_minutes / 90.0, 0.5, 2.0);
 	const int minutes = static_cast<int>(random_between(context.random, 10, 40) * length_scale);
 	const npc_info* npc = m_data.npc(spot.npc_config_id);
-	log_decision(context, std::format("hunt({} {},{} {} x{}) {:.2f} | wander {:.2f} ({} spots, {} doors away, {} min)", spot.map, spot.x, spot.y,
-		npc ? npc->name : "?", spot.max_mobs, spot.value, wander_score, spots.size(), doors[*choice].value_or(0), minutes));
+	log_decision(context, std::format("hunt({} {},{} {} x{}) {:.2f} | wander {:.2f}{} ({} spots, {} doors away, {} min)", spot.map, spot.x, spot.y,
+		npc ? npc->name : "?", spot.max_mobs, spot.value, wander_score, note, spots.size(), doors[*choice].value_or(0), minutes));
 	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000);
 }
 

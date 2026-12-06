@@ -40,6 +40,8 @@ set(BOT_HOST_SOURCES
     bot_tasks.cpp
     bot_tasks_hunt.cpp
     bot_planner.cpp
+    bot_stat_plan.cpp
+    bot_tasks_town.cpp
     bot_walk_test.cpp
     bot_world_db.cpp
     bot_world_view.cpp

@@ -135,6 +135,17 @@ public:
 	bool first_no_weapon_notice() { return !std::exchange(m_no_weapon_noted, true); }
 	static constexpr bot_time toggle_spacing_ms = 2000;
 
+	/// <summary>Spends level-up points as the client's stat window does on OK: one LevelUpSettings (0x11A01000, msg_type 0) with the
+	/// points added to each stat. The server answers LevelUpPoints then SettingSuccess (a stat snapshot) or SettingFailed, and says
+	/// nothing when it ignores it (not yet in the game). False when not in the game, dead, or nothing is added.</summary>
+	bool send_level_up_settings(const stat_block& added);
+	/// <summary>Asks for citizenship as the city hall menu does: RequestCivilRight (0x0FC9420E) header only, msg_type Confirm. The
+	/// caller checks the map first (citizenship_refusal). False when not in the game or dead.</summary>
+	bool request_civil_right();
+	/// <summary>The server's base stat value (ServerConfigUpdate at login); 10, the server's default, before it came.</summary>
+	int base_stat() const { return m_have_stat_rules ? m_base_stat : default_base_stat; }
+	static constexpr int default_base_stat = 10;
+
 private:
 	enum class login_request : std::uint8_t
 	{

@@ -44,12 +44,6 @@ bool chance(std::mt19937& random, double probability)
 	return std::uniform_real_distribution<double>(0.0, 1.0)(random) < probability;
 }
 
-template <typename item_type>
-static const item_type& pick_one(std::mt19937& random, const std::vector<item_type>& items)
-{
-	return items[static_cast<std::size_t>(random_between(random, 0, static_cast<int>(items.size()) - 1))];
-}
-
 /// <summary>Barracks are never a logout building (user, 2026-12-06), whatever bots.json lists.</summary>
 static bool is_barracks(std::string_view map)
 {
@@ -96,6 +90,49 @@ std::unique_ptr<bot_task> choose_task(task_context& context, bool leaving)
 	return context.brain.next_task(context, leaving);
 }
 
+bool monster_attacks_me(const bot_session& session, bot_time now)
+{
+	const navigator& nav = session.navigation();
+	const auto npcs = nav.view().npcs();
+	return std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, nav.position(), now); });
+}
+
+void hit_answer::reset(const bot_session& session)
+{
+	m_defence.reset();
+	m_checked_hp = session.hp();
+	m_seen_deaths = session.deaths();
+}
+
+hit_answer::result hit_answer::update(task_context& context, std::string_view task, bot_time now)
+{
+	bot_session& session = context.session;
+	if (session.deaths() != m_seen_deaths)
+	{
+		reset(session);   // restarted elsewhere: the attacker is gone, and HP is full again
+		return result::none;
+	}
+	if (m_defence)
+	{
+		if (m_defence->update(context, now) == task_result::running) return result::defending;
+		m_defence.reset();
+		m_checked_hp = session.hp();
+		return result::done;
+	}
+	const int hp = session.hp();
+	const bool hit = hp < m_checked_hp;
+	m_checked_hp = hp;
+	if (!hit || m_answers >= max_answers || !monster_attacks_me(session, now)) return result::none;
+
+	navigator& nav = session.navigation();
+	if (nav.status() == task_status::running) nav.cancel();
+	++m_answers;
+	hb::logger::log<hb::log_channel::sessions>("{}: hit during its {} task ({} HP); answers it before going on ({} of {})", session.account(), task,
+		hp, m_answers, max_answers);
+	m_defence = hunt_task::defend(context);
+	return result::defending;
+}
+
 wander_task::wander_task(task_context& context, std::optional<bot_time> duration_ms)
 {
 	if (duration_ms)
@@ -129,6 +166,7 @@ task_result wander_task::update(task_context& context, bot_time now)
 	{
 		m_end_ms = now + m_duration_ms;
 		m_seen_deaths = session.deaths();
+		m_hits.reset(session);
 		m_route.start(context.home_town);
 		m_phase = phase::travel;
 		hb::logger::log<hb::log_channel::sessions>("{}: wander in {} for {} s", session.account(), context.home_town, m_duration_ms / 1000);
@@ -137,10 +175,15 @@ task_result wander_task::update(task_context& context, bot_time now)
 	{
 		// Restarted somewhere else: go home again
 		m_seen_deaths = session.deaths();
-		m_resume.reset();
-		m_stop_at_ms.reset();
-		m_route.start(context.home_town);
-		m_phase = phase::travel;
+		travel_home(context.home_town);
+	}
+	switch (m_hits.update(context, name(), now))
+	{
+	case hit_answer::result::defending: return task_result::running;
+	case hit_answer::result::done:
+		travel_home(context.home_town);   // walk on from wherever the defence left it
+		return task_result::running;
+	case hit_answer::result::none: break;
 	}
 	if (m_leg_failures > max_leg_failures)
 	{
@@ -156,6 +199,14 @@ task_result wander_task::update(task_context& context, bot_time now)
 	case phase::starting: break;
 	}
 	return task_result::running;
+}
+
+void wander_task::travel_home(const std::string& town)
+{
+	m_resume.reset();
+	m_stop_at_ms.reset();
+	m_route.start(town);
+	m_phase = phase::travel;
 }
 
 task_result wander_task::update_travel(task_context& context, bot_time now)
@@ -604,13 +655,6 @@ bool logout_task::hit_since_check(const task_context& context)
 	const bool hit = hp < m_checked_hp;
 	m_checked_hp = hp;
 	return hit;
-}
-
-bool logout_task::monster_attacks(const bot_session& session, bot_time now)
-{
-	const navigator& nav = session.navigation();
-	const auto npcs = nav.view().npcs();
-	return std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, nav.position(), now); });
 }
 
 void logout_task::answer_hit(task_context& context)

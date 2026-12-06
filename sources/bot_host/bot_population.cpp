@@ -101,7 +101,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	m_progress.open(progress_file, std::ios::binary | std::ios::trunc);
 	if (!m_progress) hb::logger::warn("Population: cannot write {}; the run goes on without it", progress_file.string());
 	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s,task,kills,kills_per_hour,"
-		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used\n";
+		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used,citizen,points_unspent,stats\n";
 	m_started_ms = now_ms();
 	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
@@ -253,6 +253,13 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		++m_entered;
 	}
 	agent.brain->update(session, now);
+	agent.brain->update_stats(session, agent.task && agent.task->busy_fighting(), now);
+	// A citizen's home is its town, whatever its number says (one that joined the other town before HH-0665 would be recalled from it)
+	if (const std::string side = session.character().side(); side != "none" && side != agent.home_town)
+	{
+		hb::logger::log<hb::log_channel::sessions>("{}: a citizen of {}; home town {} -> {}", session.account(), side, agent.home_town, side);
+		agent.home_town = side;
+	}
 	if (agent.leave_at_ms && reached(now, *agent.leave_at_ms))
 	{
 		agent.leave_at_ms.reset();
@@ -565,12 +572,16 @@ void bot_population::write_progress_rows(bot_time now)
 		const double exp_per_hour = hours > 0.0 ? static_cast<double>(earned) / hours : 0.0;
 		const hunt_counters& hunt = agent->brain->counters();
 		const motion_stats& motions = session.navigation().total_stats();
-		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{},{},{},{:.1f},{},{},{},{},{},{},{},{}\n", (now - m_started_ms) / 1000,
+		const stat_block& stats = character.stats;
+		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{},{},{},{:.1f},{},{},{},{},{},{},{},{},{},{},{}/{}/{}/{}/{}/{}\n",
+			(now - m_started_ms) / 1000,
 			session.account(), session.character_name(), build_name(agent->brain->build()), character.level, character.exp,
 			m_context.data.exp_to_next(character.level), exp_per_hour, character.gold(), session.navigation().map_name(), session.deaths(),
 			online_ms / 1000, agent->task ? agent->task->name() : "none", hunt.kills, hours > 0.0 ? hunt.kills / hours : 0.0, hunt.items,
 			hunt.items_left, hunt.courtesy_skips, motions.swings_sent, motions.pickups_sent,
-			motions.rejected[hb::shared::action::motion_reject::too_fast], character.combat_mode_code(), character.bag_used());
+			motions.rejected[hb::shared::action::motion_reject::too_fast], character.combat_mode_code(), character.bag_used(),
+			character.location.empty() ? "?" : character.location, character.stat_points, stats.str, stats.vit, stats.dex, stats.intel, stats.mag,
+			stats.chr);
 	}
 	m_progress.flush();
 }

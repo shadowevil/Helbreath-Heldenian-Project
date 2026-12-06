@@ -83,6 +83,7 @@ struct bot_character
 	int cannot_carry = 0;
 	int not_enough_gold = 0;
 	int settings_failed = 0;
+	int civil_refused = 0;               // ResponseCivilRight code 0 (HH-0665)
 	int study_failed = 0;
 	int items_sold = 0;
 	int items_obtained = 0;              // ItemObtained notifies (a pickup, a level-up's gold, a reward)

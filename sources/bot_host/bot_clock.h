@@ -27,6 +27,12 @@ inline bool reached(bot_time now, bot_time at)
 	return now >= at;
 }
 
+/// <summary>The system clock in whole seconds since 1970: for times kept in files across runs (brain files, back-offs).</summary>
+inline std::int64_t unix_seconds()
+{
+	return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
 /// <summary>The 32-bit millisecond stamp the wire carries (keepalives, motion requests): the bot clock, wrapping as the client's does.</summary>
 inline std::uint32_t wire_ms(bot_time now)
 {
