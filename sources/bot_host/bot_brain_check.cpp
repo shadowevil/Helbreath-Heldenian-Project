@@ -2,6 +2,8 @@
 
 #include "bot_brain_check.h"
 #include "bot_character.h"
+#include "bot_config.h"
+#include "bot_errands.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_planner.h"
@@ -20,6 +22,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <optional>
 #include <random>
 #include <string>
@@ -451,6 +454,8 @@ static void check_weapon(check_list& checks, const game_data& data)
 	character.bag[0].durability = 0;   // the live bots' dagger: worn to 0 and taken off (300 landed hits)
 	checks.expect(equipped_weapon(data, character) == 0 && usable_weapon_slot(data, character) < 0, "weapon: a broken dagger is no usable weapon");
 	character.bag[0].durability = 120;
+	checks.expect(usable_weapon_slot(data, character) < 0, "weapon: a dagger whose skill (short sword) is at 0 is not wielded (HH-0667)");
+	character.skill_mastery[7] = 7;   // short sword, as seeded at character creation
 	checks.expect(usable_weapon_slot(data, character) == 0, "weapon: an unequipped dagger with durability left is equipped");
 	checks.expect(usable_weapon_slot(data, character, {0}) < 0, "weapon: a slot the server refused this session is not tried again");
 	// The dagger's effect values 4-6 (1d4) are its dice against large monsters, not a STR need: STR 3 carries its weight (2)
@@ -999,6 +1004,7 @@ static void check_knowledge_file(check_list& checks, const bot_config& config, c
 	written.progress() = {stat_block{1, 2, 0, 9, 8, 0}, 4, 1};
 	written.citizenship() = {"elvine", 5, 1765000000, 0, 0};
 	written.deaths().push_back({"arefarm", 120, 85, "npc.giant_ant.name", 2, 3600.5, 3, 1765000100});
+	written.errands() = {3, 450, 320, 1200, 1765000200};
 	const bool saved = written.save(dir);
 	bot_knowledge read("brain-check-000000", 1, config.brain);
 	const bool loaded = read.load(dir);
@@ -1007,8 +1013,387 @@ static void check_knowledge_file(check_list& checks, const bot_config& config, c
 		"citizenship survive a save and a load", written.plan() ? written.plan()->describe() : std::string("no plan"));
 	checks.expect(loaded && read.deaths() == written.deaths(), "brain file: a death (map, tile, killer and its config, level, play and unix "
 		"time) survives a save and a load");
+	checks.expect(loaded && read.errands() == written.errands(), "brain file: the errand totals survive a save and a load");
 	std::error_code ec;
 	std::filesystem::remove(dir / "brain-check-000000.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
+/// <summary>A bag slot holding one item at durability (its items row's full durability when -1).</summary>
+static item_slot bag_item(const game_data& data, int item_id, int durability = -1, bool equipped = false)
+{
+	const item_info* info = data.item(item_id);
+	return item_slot{.item_id = item_id, .count = 1, .durability = durability >= 0 ? durability : (info ? info->durability : 0), .equipped = equipped};
+}
+
+static void check_errand_prices(check_list& checks, const game_data& data)
+{
+	const item_info* dagger = data.item(1);
+	const item_info* potion = data.item(91);
+	if (!dagger || !potion)
+	{
+		checks.expect(false, "errand prices: the dagger (1) and the health potion (91) are in the game data");
+		return;
+	}
+	// item_manager.cpp: discount (CHR - 10) / 4 percent, never half; CHR 10 pays full, CHR 30 5%
+	checks.expect(buy_price(10, 10) == 10 && buy_price(180, 10) == 180 && buy_price(180, 30) == 171 && buy_price(180, 9) == 180,
+		"errand prices: purchase price with the charisma discount", std::format("{} {}", buy_price(180, 30), buy_price(180, 9)));
+	checks.expect(buy_price(3, 200) == 3 && buy_price(100, 250) == 51, "errand prices: the discount never reaches half the price",
+		std::format("{} {}", buy_price(3, 200), buy_price(100, 250)));
+	// Sale: half the price times the wear left, halved for a traveller; broken and gold sell for nothing
+	const item_slot full = bag_item(data, 1);
+	item_slot half = full;
+	half.durability = dagger->durability / 2;
+	checks.expect(sale_price(*dagger, full, false) == dagger->sell_price / 2 && sale_price(*dagger, half, false) == dagger->sell_price / 4
+		&& sale_price(*dagger, full, true) == dagger->sell_price / 4, "errand prices: sale price by wear and for a traveller",
+		std::format("{} {} {}", sale_price(*dagger, full, false), sale_price(*dagger, half, false), sale_price(*dagger, full, true)));
+	checks.expect(sale_price(*dagger, bag_item(data, 1, 0), false) == 0 && sale_price(*potion, bag_item(data, 91), false) == potion->sell_price / 2,
+		"errand prices: a broken item cannot be sold; a potion sells for half");
+	if (const item_info* gold = data.item(hb::shared::item::ItemId::Gold))
+	{
+		checks.expect(sale_price(*gold, bag_item(data, hb::shared::item::ItemId::Gold), false) == 0, "errand prices: gold is never sold");
+	}
+	// Repair: half the price when broken, the worn share of half otherwise, nothing for an item that does not wear
+	checks.expect(repair_price(*dagger, 0) == dagger->sell_price / 2 && repair_price(*dagger, dagger->durability) == 0
+		&& repair_price(*dagger, dagger->durability / 2) == static_cast<int>(dagger->sell_price / 2 - 0.25 * dagger->sell_price)
+		&& (!data.item(386) || repair_price(*data.item(386), 0) == -1), "errand prices: repair price (a manual does not wear)", std::format("broken {} half {}", repair_price(*dagger, 0),
+		repair_price(*dagger, dagger->durability / 2)));
+	checks.expect(errand_buildings("aresden", "gshop") == std::vector<std::string>{"gshop_1", "gshop_1f"}
+		&& errand_buildings("elvine", "wrhus") == std::vector<std::string>{"wrhus_2", "wrhus_2f"} && errand_buildings("default", "gshop").empty(),
+		"errand buildings: the town's and its farm's");
+	const auto stock = data.shop_of_npc(errand_keeper::shop);
+	const bool potions = std::any_of(stock.begin(), stock.end(), [](const shop_entry& e) { return e.item_id == 91; });
+	const auto smith = data.shop_of_npc(errand_keeper::blacksmith);
+	const bool daggers = std::any_of(smith.begin(), smith.end(), [](const shop_entry& e) { return e.item_id == 1; });
+	checks.expect(potions && daggers, "errand keepers: the shopkeeper sells health potions, the blacksmith daggers (world.db)");
+}
+
+static void check_errand_choices(check_list& checks, const game_data& data, const errand_settings& settings)
+{
+	bot_character character = level_one(data);
+	character.gender = 1;
+	character.skill_mastery[7] = 7;   // short sword, as seeded
+	character.bag[0] = item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 1000};
+	character.bag[1] = bag_item(data, 1, -1, true);   // the starter dagger, wielded
+
+	// Supplies: a cautious bot carries more; a mage carries mana
+	const supply_targets bold = supply_targets_for(settings, build_kind::warrior, 0.0);
+	const supply_targets careful = supply_targets_for(settings, build_kind::warrior, 1.0);
+	const supply_targets mage = supply_targets_for(settings, build_kind::mage, 0.5);
+	checks.expect(careful.health > bold.health && bold.mana == 0 && mage.mana > 0 && bold.recall == 0 && careful.recall == settings.recall_count,
+		"errand supplies: caution raises the targets, mages carry mana, the cautious a recall scroll",
+		std::format("health {}..{}, mana {}", bold.health, careful.health, mage.mana));
+	std::vector<int> shop_ids;
+	for (const shop_entry& entry : data.shop_of_npc(errand_keeper::shop)) shop_ids.push_back(entry.item_id);
+	const auto plan = plan_supplies(data, character, careful, shop_ids, {1000, 40, 0, 0});
+	const auto health = std::find_if(plan.begin(), plan.end(), [](const purchase& p) { return p.use == item_use::health; });
+	checks.expect(health != plan.end() && health->item_id == 91 && health->quantity == careful.health,
+		"errand supplies: the cheapest health potion, as many as the target");
+	const auto tight = plan_supplies(data, character, careful, shop_ids, {1000, 2, 0, 0});
+	int bought = 0;
+	for (const purchase& p : tight) bought += p.quantity;
+	const auto bought_for = [](const std::vector<purchase>& plan, item_use::type use)
+	{
+		return std::any_of(plan.begin(), plan.end(), [use](const purchase& p) { return p.use == use; });
+	};
+	checks.expect(bought == 2 && bought_for(tight, item_use::health) && bought_for(tight, item_use::food),
+		"errand supplies: short of slots, one of each kind first, never past the slots");
+	const auto big = plan_supplies(data, character, careful, shop_ids, {1000, 6, 0, 0});
+	checks.expect(std::any_of(big.begin(), big.end(), [](const purchase& p) { return p.item_id == 92; }),
+		"errand supplies: short of slots for the target it takes the big potion");
+	const auto poor = plan_supplies(data, character, careful, shop_ids, {25, 40, 0, 0});
+	std::int64_t spent = 0;
+	for (const purchase& p : poor) spent += static_cast<std::int64_t>(p.quantity) * p.unit_price;
+	checks.expect(spent <= 25 && bought_for(poor, item_use::food), "errand supplies: never past the budget, and a poor bot still buys food",
+		std::format("{} gold", spent));
+	// The keeps bind the top-up only: with nothing past them it still buys one of each kind it lacks
+	const auto kept = plan_supplies(data, character, careful, shop_ids, {1000, 3, 8, 1000});
+	int kept_count = 0;
+	for (const purchase& p : kept) kept_count += p.quantity;
+	checks.expect(kept_count == 3 && bought_for(kept, item_use::health) && bought_for(kept, item_use::food),
+		"errand supplies: past the gold and slot keeps, one of each kind and no more", std::format("{} bought", kept_count));
+	const auto floor = plan_supplies(data, character, bold, shop_ids, {200, 40, 0, 150});
+	std::int64_t floor_spent = 0;
+	for (const purchase& p : floor) floor_spent += static_cast<std::int64_t>(p.quantity) * p.unit_price;
+	checks.expect(floor_spent > 0 && floor_spent <= 50 && bought_for(floor, item_use::food),
+		"errand supplies: the top-up never spends into the kept gold", std::format("{} of 200 gold spent, 150 kept", floor_spent));
+	// Hunger: food enough to eat back up to food_hunger_target on top of the target
+	character.hunger = 0;
+	const supply_targets hungry = errand_targets(settings, data, character, build_kind::warrior, 1.0);
+	character.hunger = -1;
+	const supply_targets unknown = errand_targets(settings, data, character, build_kind::warrior, 1.0);
+	checks.expect(hungry.food > careful.food && unknown.food == careful.food && hungry.health == careful.health,
+		"errand supplies: a hungry bot buys the food it will eat too; an unknown hunger adds none",
+		std::format("food {} hungry, {} at the target", hungry.food, careful.food));
+	checks.expect(supply_estimate(data, character, careful, {1000, 40, 0, 0}) > 0 && weapon_budget(settings, 1000, 200, 0.5) ==
+		static_cast<std::int64_t>(800 * std::max(0.0, settings.weapon_budget_share - settings.weapon_budget_greed_cut * 0.5)),
+		"errand budgets: the supplies' estimate, and the weapon budget of the gold past them");
+
+	// Bag verdicts: worn kept, supplies kept up to the factor, loot sold, attributed banked, a better weapon kept
+	character.bag[2] = bag_item(data, 91);
+	character.bag[3] = bag_item(data, 15);   // a gradius: 30% more damage a second than the dagger, same skill
+	character.bag[4] = bag_item(data, 79);   // a wood shield: nothing on the left hand
+	character.bag[5] = bag_item(data, 315);  // a gold necklace: loot
+	character.bag[6] = bag_item(data, 23);   // a sabre: long-sword skill at 0, no manual
+	character.bag[7] = bag_item(data, 332);
+	character.bag[7].prefix_type = 3;       // an attributed ring
+	const auto verdicts = judge_bag(settings, data, character, careful, {});
+	const auto verdict_of = [&](int slot)
+	{
+		const auto it = std::find_if(verdicts.begin(), verdicts.end(), [slot](const bag_entry& e) { return e.slot == slot; });
+		return it == verdicts.end() ? std::optional<bag_verdict>{} : std::optional<bag_verdict>{it->verdict};
+	};
+	checks.expect(!verdict_of(0) && verdict_of(1) == bag_verdict::keep && verdict_of(2) == bag_verdict::keep && verdict_of(3) == bag_verdict::keep
+		&& verdict_of(5) == bag_verdict::sell && verdict_of(6) == bag_verdict::sell && verdict_of(7) == bag_verdict::bank,
+		"errand bag: gold aside; worn, supplies and a better weapon kept; loot and an unusable weapon sold; attributed banked");
+	// The bank verdicts count only while the bank can take them (review: an unbankable item sent full bags to town)
+	const int emptiable = emptiable_slots(settings, character, verdicts);
+	character.max_bank_items = 1;
+	character.bank = {item_slot{.item_id = 91, .count = 1}};
+	const int bank_full = emptiable_slots(settings, character, verdicts);
+	character.bank.clear();
+	errand_settings no_banking = settings;
+	no_banking.max_bank_items = 0;
+	const int banking_off = emptiable_slots(no_banking, character, verdicts);
+	character.max_bank_items = 0;
+	checks.expect(bank_full == emptiable - 1 && banking_off == emptiable - 1 && can_bank(settings, character) && !can_bank(no_banking, character),
+		"errand bag: an attributed item counts only while the bank has room and max_bank_items is above 0",
+		std::format("{} emptiable, {} with the bank full, {} with banking off", emptiable, bank_full, banking_off));
+	const bool shield_wearable = data.item(79) && can_wear(*data.item(79), character);
+	checks.expect(!shield_wearable || verdict_of(4) == bag_verdict::keep, "errand bag: armour for an empty place is kept to wear");
+	for (int i = 0; i < 12; ++i) character.bag[static_cast<std::size_t>(10 + i)] = bag_item(data, 91);
+	const auto stocked = judge_bag(settings, data, character, bold, {});
+	const int surplus = static_cast<int>(std::count_if(stocked.begin(), stocked.end(), [](const bag_entry& e) { return e.reason == "surplus supplies"; }));
+	checks.expect(surplus == 13 - std::max(1, static_cast<int>(std::lround(bold.health * settings.keep_supplies_factor))),
+		"errand bag: supplies past the factor are sold", std::format("{} surplus", surplus));
+	for (int i = 2; i < 22; ++i) character.bag[static_cast<std::size_t>(i)] = {};
+
+	// Weapons: an upgrade beats the current by the margin; a skill at 0 needs its manual from the same stock
+	const auto smith = world_stock(data, errand_keeper::blacksmith);
+	const double dagger_rate = current_weapon_rate(data, character, {});
+	const auto offer = choose_weapon(settings, data, character, smith, 1000, dagger_rate);
+	checks.expect(offer && offer->rate >= dagger_rate * settings.upgrade_margin && offer->total() <= 1000
+		&& data.item(offer->item_id) && can_wear(*data.item(offer->item_id), character), "errand weapon: an affordable upgrade it can wield",
+		offer ? std::format("{} {} gold (manual {}), {:.2f} vs {:.2f}", data.item(offer->item_id)->name, offer->total(), offer->manual_id, offer->rate,
+		dagger_rate) : std::string("none"));
+	const double fists = weapon_rate(nullptr, character.stats.str);
+	const auto needs_manual = choose_weapon(settings, data, character, {{23, 0}, {109, 0}}, 1000, fists);
+	const auto no_manual = choose_weapon(settings, data, character, {{23, 0}}, 1000, fists);
+	checks.expect(needs_manual && needs_manual->manual_id == 109 && needs_manual->total() == buy_price(150, 10) + buy_price(100, 10) && !no_manual,
+		"errand weapon: a long sword skill at 0 buys the long sword manual with the sabre, or not at all");
+	checks.expect(!choose_weapon(settings, data, character, smith, 20, dagger_rate), "errand weapon: nothing past the budget");
+	checks.expect(!choose_weapon(settings, data, character, {{8, 0}}, 1000, weapon_rate(data.item(8), character.stats.str)),
+		"errand weapon: the same weapon is no upgrade");
+	errand_settings even = settings;
+	even.upgrade_margin = 1.0;
+	checks.expect(!choose_weapon(even, data, character, {{1, 0}}, 1000, dagger_rate), "errand weapon: at a margin of 1 the dagger it wields is no upgrade");
+	character.bag[3] = bag_item(data, 15, 0);   // a broken gradius: better than the wielded dagger
+	character.bag[4] = bag_item(data, 1, 0);    // a broken dagger: no better
+	checks.expect(spare_repair_target(data, character, {}) == 3 && spare_repair_target(data, character, {3}) == -1,
+		"errand repair: a broken spare better than the wielded weapon is repaired; a worse one is not");
+	character.bag[3] = {};
+	character.bag[4] = {};
+	character.stats.str = 10;
+	const auto weak = choose_weapon(settings, data, character, {{17, 0}, {109, 0}}, 1000, fists);
+	character.stats.str = 14;
+	const auto strong = choose_weapon(settings, data, character, {{17, 0}, {109, 0}}, 1000, fists);
+	checks.expect(!weak && strong, "errand weapon: a long sword wants STR 14");
+	const int armour = choose_armour(data, character, smith, 200, false);
+	checks.expect(armour != 0 && data.item(armour) && can_wear(*data.item(armour), character) && buy_price(data.item(armour)->sell_price, 10) <= 200,
+		"errand armour: one piece it can wear within the budget", armour ? data.item(armour)->name : std::string("none"));
+	character.gender = 0;
+	const int ungendered = choose_armour(data, character, smith, 2000, false);
+	checks.expect(ungendered == 0 || (data.item(ungendered) && data.item(ungendered)->gender_requirement == 0),
+		"errand armour: an unknown gender buys nothing gendered");
+	character.gender = 1;
+
+	// Gold: the pocket stays, the surplus is banked; the bank slot that covers a shortfall is the smallest that does
+	checks.expect(pocket_gold(settings, 10) == settings.pocket_gold_base + 10 * settings.pocket_gold_per_level, "errand gold: pocket by level");
+	const std::int64_t pocket = pocket_gold(settings, 1);
+	checks.expect(deposit_amount(settings, pocket + 50, 1, 0.5) == 0 && deposit_amount(settings, pocket + 2000, 1, 0.5) == 2000
+		&& deposit_amount(settings, pocket + settings.deposit_min_base + 10, 1, 1.0) > 0 && deposit_amount(settings, pocket + settings.deposit_min_base + 10, 1, 0.0) == 0,
+		"errand gold: banks the surplus past the minimum; a thrifty (greedy) bot banks smaller sums");
+	character.bank = {item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 500}, item_slot{.item_id = 91, .count = 1},
+		item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 80}, item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 200}};
+	checks.expect(bank_gold(character) == 780 && bank_gold_slot(character, 150) == 3 && bank_gold_slot(character, 600) == 0 && bank_gold_slot(character, 50) == 2,
+		"errand gold: bank gold and the slot to take back");
+	character.bank.clear();
+}
+
+static void check_errand_trigger(check_list& checks, const game_data& data, const errand_settings& settings)
+{
+	errand_state state;
+	state.free_slots = 30;
+	state.gold = 500;
+	state.supply_price = 10;
+	checks.expect(errand_due(settings, state).score == 0.0, "errand trigger: nothing due with room, supplies and a whole weapon");
+	state.free_slots = settings.bag_full_free_slots;
+	state.sellable = settings.min_sellable_full;
+	const errand_call full = errand_due(settings, state);
+	checks.expect(full.urgent && full.score == settings.score_bag_full && full.reason == "bag full", "errand trigger: a full bag with loot is urgent");
+	state.sellable = settings.min_sellable_full - 1;
+	checks.expect(!errand_due(settings, state).urgent, "errand trigger: a full bag with nothing to sell is no errand (it could not fix it)");
+	state = {};
+	state.free_slots = 30;
+	state.weapon_broken = true;
+	state.fix_price = 12;
+	state.gold = 5;
+	checks.expect(errand_due(settings, state).score == 0.0, "errand trigger: a broken weapon it cannot pay to fix is no errand");
+	state.gold = 50;
+	checks.expect(errand_due(settings, state).urgent && errand_due(settings, state).reason == "weapon broken", "errand trigger: a broken weapon, no spare, is urgent");
+	state.spare_weapon = true;
+	checks.expect(!errand_due(settings, state).urgent, "errand trigger: a spare weapon makes a broken one no hurry");
+	state = {};
+	state.free_slots = 30;
+	state.out_of_supplies = true;
+	state.supply_price = 10;
+	state.gold = 50;
+	const errand_call supplies = errand_due(settings, state);
+	checks.expect(!supplies.urgent && supplies.score == settings.score_out_of_supplies, "errand trigger: out of potions or food, not urgent");
+	state.weapon_wear = settings.weapon_worn_share / 2;
+	checks.expect(errand_due(settings, state).reason == "out of supplies", "errand trigger: the strongest reason wins");
+	state.out_of_supplies = false;
+	checks.expect(errand_due(settings, state).reason == "weapon worn", "errand trigger: a worn weapon");
+	state = {};
+	state.free_slots = 30;
+	state.out_of_supplies = true;
+	state.starving = true;
+	state.supply_price = 5;
+	state.food_price = 5;
+	state.gold = 4;
+	checks.expect(errand_due(settings, state).score == 0.0, "errand trigger: starving with no gold for food is no errand");
+	state.gold = 5;
+	const errand_call starving = errand_due(settings, state);
+	checks.expect(starving.urgent && starving.reason == "starving" && starving.score == settings.score_starving,
+		"errand trigger: starving with no food is urgent (the hunt stops for it)");
+	state.food_run_failed = true;
+	const errand_call held = errand_due(settings, state);
+	checks.expect(held.reason == "starving" && !held.urgent
+		&& !errand_may_start(settings, held, 100 * 60000, 100 * 60000 - (settings.urgent_spacing_minutes + 1) * 60000, std::nullopt)
+		&& errand_may_start(settings, held, 100 * 60000, 100 * 60000 - (settings.spacing_minutes + 1) * 60000, std::nullopt),
+		"errand trigger: after a trip that bought no food, starving waits the normal spacing, not the urgent one");
+
+	// Back-off: a non-urgent errand waits the spacing, any errand the failure back-off
+	const bot_time minute = 60000;
+	const bot_time now = 100 * minute;
+	checks.expect(errand_may_start(settings, supplies, now, std::nullopt, std::nullopt)
+		&& !errand_may_start(settings, supplies, now, now - minute, std::nullopt)
+		&& errand_may_start(settings, supplies, now, now - (settings.spacing_minutes + 1) * minute, std::nullopt)
+		&& errand_may_start(settings, full, now, now - (settings.urgent_spacing_minutes + 1) * minute, std::nullopt)
+		&& (settings.urgent_spacing_minutes == 0 || !errand_may_start(settings, full, now, now - 10, std::nullopt))
+		&& !errand_may_start(settings, full, now, std::nullopt, now - minute)
+		&& !errand_may_start(settings, errand_call{settings.min_score / 2, false, "x"}, now, std::nullopt, std::nullopt),
+		"errand trigger: spacing for the non-urgent, back-off after a failure, the minimum score");
+
+	// From a character: a starter with a broken dagger and gold
+	bot_character character = level_one(data);
+	character.skill_mastery[7] = 7;
+	character.bag[0] = item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 100};
+	character.bag[1] = bag_item(data, 1, 0);
+	const supply_targets targets = supply_targets_for(settings, build_kind::warrior, 0.5);
+	const errand_state seen = errand_state_of(settings, data, character, targets, {}, false);
+	checks.expect(seen.weapon_broken && !seen.spare_weapon && seen.out_of_supplies && seen.fix_price == repair_price(*data.item(1), 0)
+		&& errand_due(settings, seen).urgent, "errand trigger: a broken starter dagger sends it to town",
+		std::format("fix {} gold, supplies from {}", seen.fix_price, seen.supply_price));
+	checks.expect(repair_target(data, character, settings.repair_below_share) == 1, "errand repair: the broken weapon is the one to repair");
+	character.hunger = settings.starving_hunger;
+	const errand_state hungry = errand_state_of(settings, data, character, targets, {}, false);
+	character.hunger = settings.starving_hunger + 1;
+	const errand_state fed = errand_state_of(settings, data, character, targets, {}, false);
+	checks.expect(hungry.starving && hungry.food_price > 0 && !fed.starving && hungry.supply_price > 0 && hungry.supply_price <= hungry.food_price,
+		"errand trigger: no food at starving_hunger is starving; the supply price is the cheaper of what it lacks",
+		std::format("food {} gold, supplies from {}", hungry.food_price, hungry.supply_price));
+}
+
+static void check_errand_parser(check_list& checks, const game_data& data)
+{
+	bot_character character;
+	character_parser parser(character, data, "brain-check");
+	const auto feed = [&parser](const std::vector<char>& message) { parser.apply(message.data(), message.size()); };
+	std::vector<char> shop;
+	hb::net::PacketShopResponseHeader header{};
+	header.header.msg_id = MSGID_RESPONSE_SHOP_CONTENTS;
+	header.npcConfigId = errand_keeper::blacksmith;
+	header.shopId = 2;
+	header.itemCount = 2;
+	append(shop, header);
+	append(shop, hb::net::PacketShopItem{1, 0});
+	append(shop, hb::net::PacketShopItem{23, 1});
+	feed(shop);
+	checks.expect(character.shop_npc == errand_keeper::blacksmith && character.shop_items == std::vector<std::pair<int, int>>{{1, 0}, {23, 1}}
+		&& character.shop_replies == 1, "errand parser: the shop list");
+	shop.pop_back();
+	feed(shop);
+	checks.expect(character.shop_replies == 1, "errand parser: a short shop list is ignored");
+
+	character.bag[3] = bag_item(data, 1, 0);
+	auto quote = notify<hb::net::PacketNotifyRepairQuote>(net::Notify::RepairItemPrice);
+	quote.item_index = 3;
+	quote.price = 12;
+	feed(packet_bytes(quote));
+	auto repaired = notify<hb::net::PacketNotifyItemRepaired>(net::Notify::ItemRepaired);
+	repaired.item_id = 3;
+	repaired.life = 300;
+	feed(packet_bytes(repaired));
+	checks.expect(character.repair_quote_slot == 3 && character.repair_quote_price == 12 && character.repair_quotes == 1
+		&& character.bag[3].durability == 300 && character.items_repaired == 1 && !character.bag[3].equipped,
+		"errand parser: a repair quote, then the repair (the weapon stays off)");
+	auto trained = notify<hb::net::PacketNotifySkillTrainSuccess>(net::Notify::SkillTrainSuccess);
+	trained.skill_num = 8;
+	trained.skill_level = 20;
+	feed(packet_bytes(trained));
+	checks.expect(character.skill_mastery[8] == 20 && character.skills_trained == 1, "errand parser: a manual sets its skill");
+}
+
+static void check_carried_reviews(check_list& checks)
+{
+	// HH-0664 review 1: a rise in the target's hits is its own only when it swung since the last and nobody else hits it
+	checks.expect(own_landed_hit(5, 4, false) && !own_landed_hit(5, 5, false) && !own_landed_hit(6, 4, true),
+		"own landed hit: swung since the last rise, nobody else hitting");
+	// HH-0664 review 2: a weapon that wore out on its first counted hit was worn, not refused
+	checks.expect(equip_worn_in(true, 299, 300) && equip_worn_in(false, 0, 1) && !equip_worn_in(true, 300, 300) && !equip_worn_in(false, 120, 300),
+		"equip watch: wear confirms, a break on the hit confirms, no wear or a release does not");
+	// HH-0664 review 3: refusals are kept by (slot, item id); a refilled slot may be tried
+	bot_character character;
+	character.bag[2].item_id = 1;
+	character.bag[4].item_id = 8;
+	checks.expect(refused_slots(character, {{2, 1}, {4, 1}, {60, 1}}) == std::vector<int>{2}, "refused equips: only slots still holding the refused item");
+	using hb::shared::item::EquipPos;
+	const auto displaces = [](EquipPos a, EquipPos b) { return equip_displaces(static_cast<int>(a), static_cast<int>(b)); };
+	checks.expect(displaces(EquipPos::RightHand, EquipPos::RightHand) && displaces(EquipPos::TwoHand, EquipPos::LeftHand)
+		&& displaces(EquipPos::RightHand, EquipPos::TwoHand) && displaces(EquipPos::FullBody, EquipPos::Leggings)
+		&& displaces(EquipPos::Body, EquipPos::FullBody) && !displaces(EquipPos::RightHand, EquipPos::LeftHand) && !displaces(EquipPos::Head, EquipPos::Boots),
+		"equip displaces: same place, two hands and hands, a robe and armour pieces");
+}
+
+static void check_errand_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: a bad errand key fails the load, naming the key; a scratch folder of the config folder, removed afterwards
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	{
+		std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+		out << "{\"errands\": {\"upgrade_margin\": 0.5, \"min_score\": 2.0, \"browse_min_ms\": 9000, \"browse_max_ms\": 1000}}\n";
+	}
+	const auto bad = load_or_create_config(dir);
+	{
+		std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+		out << "{\"errands\": {\"upgrade_margin\": 1.5, \"health_base\": 6}}\n";
+	}
+	const auto good = load_or_create_config(dir);
+	{
+		std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+		out << "{\"errands\": {\"weapon_worn_share\": 0.6, \"repair_below_share\": 0.5}}\n";
+	}
+	const auto crossed = load_or_create_config(dir);
+	// The good file predates the hunger keys: a bots.json without them loads with their defaults (an existing file is never rewritten)
+	const errand_settings defaults;
+	checks.expect(!bad && !crossed && good && good->errands.upgrade_margin == 1.5 && good->errands.health_base == 6
+		&& good->errands.min_score == defaults.min_score && good->errands.supply_keep_gold == defaults.supply_keep_gold
+		&& good->errands.starving_hunger == defaults.starving_hunger,
+		"errand config: a key out of range or a worn share above the repair share fails the load; good keys are read, missing ones keep their defaults");
+	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
 
@@ -1031,7 +1416,13 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_survival_items(checks, *data);
 		check_death_memory(checks, *data);
 		check_survival_parser(checks, *data);
+		check_errand_prices(checks, *data);
+		check_errand_choices(checks, *data, config.errands);
+		check_errand_trigger(checks, *data, config.errands);
+		check_errand_parser(checks, *data);
 	}
+	check_carried_reviews(checks);
+	check_errand_config(checks, config_dir);
 	check_survival_thresholds(checks);
 	check_survival_choices(checks);
 	check_personalities(checks, config.brain);

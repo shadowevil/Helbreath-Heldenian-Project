@@ -76,6 +76,69 @@ static void for_each_trait(ranges_type& ranges, visitor&& visit)
 	visit("pause_scale", ranges.pause_scale);
 }
 
+/// <summary>The errand keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).</summary>
+/// <tags>bots.json, errands</tags>
+template <typename settings_type, typename visitor>
+static void for_each_errand_key(settings_type& s, visitor&& visit)
+{
+	visit("bag_full_free_slots", s.bag_full_free_slots, 0, 50);
+	visit("bag_full_weight_share", s.bag_full_weight_share, 0.1, 1.0);
+	visit("bag_nearly_full_free_slots", s.bag_nearly_full_free_slots, 0, 50);
+	visit("min_sellable_full", s.min_sellable_full, 1, 50);
+	visit("min_sellable_nearly_full", s.min_sellable_nearly_full, 1, 50);
+	visit("weapon_worn_share", s.weapon_worn_share, 0.0, 1.0);
+	visit("score_bag_full", s.score_bag_full, 0.0, 1.0);
+	visit("score_weapon_broken", s.score_weapon_broken, 0.0, 1.0);
+	visit("score_out_of_supplies", s.score_out_of_supplies, 0.0, 1.0);
+	visit("score_weapon_worn", s.score_weapon_worn, 0.0, 1.0);
+	visit("score_upgrade", s.score_upgrade, 0.0, 1.0);
+	visit("score_nearly_full", s.score_nearly_full, 0.0, 1.0);
+	visit("min_score", s.min_score, 0.0, 1.0);
+	visit("spacing_minutes", s.spacing_minutes, 0, 1440);
+	visit("urgent_spacing_minutes", s.urgent_spacing_minutes, 0, 1440);
+	visit("failure_backoff_minutes", s.failure_backoff_minutes, 0, 1440);
+	visit("urgent_check_seconds", s.urgent_check_seconds, 1, 600);
+	visit("health_base", s.health_base, 0, 40);
+	visit("health_per_caution", s.health_per_caution, 0.0, 40.0);
+	visit("mana_base", s.mana_base, 0, 40);
+	visit("mana_per_caution", s.mana_per_caution, 0.0, 40.0);
+	visit("revitalizing_base", s.revitalizing_base, 0, 40);
+	visit("revitalizing_per_caution", s.revitalizing_per_caution, 0.0, 40.0);
+	visit("food_base", s.food_base, 0, 40);
+	visit("food_per_caution", s.food_per_caution, 0.0, 40.0);
+	visit("recall_min_caution", s.recall_min_caution, 0.0, 1.0);
+	visit("recall_count", s.recall_count, 0, 10);
+	visit("keep_supplies_factor", s.keep_supplies_factor, 1.0, 10.0);
+	visit("free_slots_after_buying", s.free_slots_after_buying, 0, 50);
+	visit("weapon_budget_share", s.weapon_budget_share, 0.0, 1.0);
+	visit("weapon_budget_greed_cut", s.weapon_budget_greed_cut, 0.0, 1.0);
+	visit("armour_budget_share", s.armour_budget_share, 0.0, 1.0);
+	visit("upgrade_margin", s.upgrade_margin, 1.0, 10.0);
+	visit("pocket_gold_base", s.pocket_gold_base, 0, 1000000);
+	visit("pocket_gold_per_level", s.pocket_gold_per_level, 0, 100000);
+	visit("deposit_min_base", s.deposit_min_base, 0, 1000000);
+	visit("deposit_min_thrift", s.deposit_min_thrift, 0, 1000000);
+	visit("repair_below_share", s.repair_below_share, 0.0, 1.0);
+	visit("max_sell_batches", s.max_sell_batches, 1, 10);
+	visit("max_bank_items", s.max_bank_items, 0, 50);
+	visit("browse_min_ms", s.browse_min_ms, 0, 60000);
+	visit("browse_max_ms", s.browse_max_ms, 0, 60000);
+	visit("action_min_ms", s.action_min_ms, 0, 60000);
+	visit("action_max_ms", s.action_max_ms, 0, 60000);
+	visit("answer_timeout_ms", s.answer_timeout_ms, 1000, 60000);
+	visit("keeper_search_tries", s.keeper_search_tries, 0, 10);
+	visit("keeper_wait_ms", s.keeper_wait_ms, 500, 30000);
+	visit("walk_in_min_tiles", s.walk_in_min_tiles, 1, 15);
+	visit("walk_in_max_tiles", s.walk_in_max_tiles, 1, 15);
+	visit("approach_min_tiles", s.approach_min_tiles, 1, 8);
+	visit("approach_max_tiles", s.approach_max_tiles, 1, 8);
+	visit("task_timeout_minutes", s.task_timeout_minutes, 1, 240);
+	visit("starving_hunger", s.starving_hunger, 0, 100);
+	visit("score_starving", s.score_starving, 0.0, 1.0);
+	visit("food_hunger_target", s.food_hunger_target, 0, 100);
+	visit("supply_keep_gold", s.supply_keep_gold, 0, 1000000);
+}
+
 /// <summary>bots.json as written on first run, from default_config().</summary>
 /// <tags>bots.json, defaults, serialization</tags>
 static ordered_json to_json(const bot_config& config)
@@ -93,6 +156,8 @@ static ordered_json to_json(const bot_config& config)
 	}
 	ordered_json personality = ordered_json::object();
 	for_each_trait(config.brain.personality, [&personality](const char* name, const trait_range& range) { personality[name] = range_json(range); });
+	ordered_json errands = ordered_json::object();
+	for_each_errand_key(config.errands, [&errands](const char* name, const auto& field, auto, auto) { errands[name] = field; });
 
 	return {
 		{"server", {
@@ -163,6 +228,7 @@ static ordered_json to_json(const bot_config& config)
 			{"knowledge_dir", config.brain.knowledge_dir},
 			{"decision_log", config.brain.decision_log},
 		}},
+		{"errands", errands},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -299,6 +365,23 @@ static bot_config from_json(const ordered_json& root)
 	}
 	read_key(brain, "knowledge_dir", config.brain.knowledge_dir);
 	read_key(brain, "decision_log", config.brain.decision_log);
+
+	// Every bad errand key is named, then the load fails once
+	const ordered_json errands = section("errands");
+	std::string bad;
+	for_each_errand_key(config.errands, [&errands, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(errands, name, field);
+		if (field < low || field > high) bad += std::format("{}errands.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	const errand_settings& e = config.errands;
+	if (e.browse_min_ms > e.browse_max_ms) bad += std::format("{}errands.browse_min_ms is above browse_max_ms", bad.empty() ? "" : "; ");
+	if (e.action_min_ms > e.action_max_ms) bad += std::format("{}errands.action_min_ms is above action_max_ms", bad.empty() ? "" : "; ");
+	if (e.walk_in_min_tiles > e.walk_in_max_tiles) bad += std::format("{}errands.walk_in_min_tiles is above walk_in_max_tiles", bad.empty() ? "" : "; ");
+	if (e.approach_min_tiles > e.approach_max_tiles) bad += std::format("{}errands.approach_min_tiles is above approach_max_tiles", bad.empty() ? "" : "; ");
+	// A weapon worn enough to send it to town must also be worn enough for the blacksmith to repair
+	if (e.weapon_worn_share > e.repair_below_share) bad += std::format("{}errands.weapon_worn_share is above repair_below_share", bad.empty() ? "" : "; ");
+	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;
 }
 

@@ -121,16 +121,41 @@ public:
 	/// <summary>Stops trusting the flag (a target took no damage from a run of swings): the mode becomes unknown and any request is
 	/// dropped, so the next set_combat_mode (on or off) toggles once and the server's echo settles the real mode.</summary>
 	void distrust_combat_mode();
-	/// <summary>Equips a bag slot's item with the client's equip request and marks it in the bag at once, as the client does. False
-	/// when not in the game or the slot is empty.</summary>
+	/// <summary>Equips a bag slot's item with the client's equip request and marks it in the bag at once, as the client does
+	/// (inventory_manager.cpp): whatever it displaces (the same position; a two-hander and the hands; a full-body robe and the armour
+	/// pieces) is unmarked too, since the server releases those without a word (equip_item_handler's release_item_handler(..., false)).
+	/// False when not in the game or the slot is empty.</summary>
 	/// <remarks>The server sends nothing on success, and nothing for most refusals either (item_manager.cpp equip_item_handler's
-	/// early returns; client_common_handler.cpp drops its result); only a few send ItemReleased. So the mark is checked against wear:
-	/// note_landed_hit takes it back, and remembers the slot as refused, when equip_confirm_hits landed hits bring no CurDurability.</remarks>
+	/// early returns; client_common_handler.cpp drops its result); only a few send ItemReleased. So a weapon's mark is checked against
+	/// wear: note_landed_hit takes it back, and remembers the slot and item as refused, when equip_confirm_hits landed hits bring no
+	/// CurDurability. Armour has no such check: the caller checks the server's requirements first (bot_errands.h can_wear).</remarks>
 	bool equip_item(int slot);
-	/// <summary>One of the bot's hits landed: confirms or refuses a pending equip (see equip_item).</summary>
+	/// <summary>One of the bot's own hits landed: confirms or refuses a pending weapon equip (see equip_item). A weapon that broke on that
+	/// hit (durability 0, unequipped by ItemDurabilityEnd) was worn, so it confirms.</summary>
 	void note_landed_hit();
-	/// <summary>Bag slots the server refused to equip this session (not tried again).</summary>
-	const std::vector<int>& refused_equips() const { return m_refused_equips; }
+	/// <summary>The bag slots whose item the server refused to equip this session (not tried again); a slot that now holds another
+	/// item is not listed.</summary>
+	std::vector<int> refused_equips() const;
+	/// <summary>Asks for a shop's list as the client does when its shop opens (shop_manager.cpp): 0x0FA31500 with the keeper's npc config
+	/// id. The answer is bot_character::shop_items.</summary>
+	bool request_shop_contents(int npc_config_id);
+	/// <summary>Buys quantity of an item (+made_plus) from the keeper npc_object_id, as the shop's buy button (dialog_box_shop.cpp):
+	/// CommandCommon ReqPurchaseItem. The server answers each unit with ItemPurchased, or NotEnoughGold / CannotCarryMoreItem and stops.</summary>
+	bool purchase_item(int item_id, int quantity, int made_plus, std::uint16_t npc_object_id);
+	/// <summary>Sells up to 12 bag slots at once as the shop's sell list (dialog_box_sell_list.cpp): RequestSellItemList, unused entries
+	/// index 0xFF (the client's -1, which the server skips). Each sale answers ItemSold, the item's removal and its gold.</summary>
+	bool sell_items(const std::vector<std::pair<int, int>>& slots_and_amounts);
+	/// <summary>Asks the blacksmith what a repair costs (ReqRepairItem with the keeper's object id); RepairItemPrice or CannotRepairItem answers.</summary>
+	bool repair_quote(int slot, std::uint16_t npc_object_id);
+	/// <summary>Confirms the quoted repair (ReqRepairItemConfirm); ItemRepaired, NotEnoughGold or CannotRepairItem answers.</summary>
+	bool repair_confirm(int slot);
+	/// <summary>Gives amount of a bag slot to an NPC or player (GiveItemToChar): a deposit when the target is the warehouse keeper
+	/// (config 58); answered by GiveItemFinEraseItem (or set_item_count for part of a stack) and ItemToBank. Never to a shopkeeper:
+	/// the server drops what it is given on the floor (item_manager.cpp give_item_handler).</summary>
+	bool give_item(int slot, int amount, std::uint16_t target_object_id);
+	/// <summary>Takes a bank slot back as the bank window does (dialog_box_bank.cpp): RequestRetrieveItem, msg_type Confirm, the whole slot.
+	/// ResponseRetrieveItem Confirm or Reject answers, or CannotCarryMoreItem when it is too heavy.</summary>
+	bool retrieve_item(int bank_slot);
 	/// <summary>True only the first time in a session: for the once-a-session "no usable weapon" line.</summary>
 	bool first_no_weapon_notice() { return !std::exchange(m_no_weapon_noted, true); }
 	static constexpr bot_time toggle_spacing_ms = 2000;
@@ -266,7 +291,7 @@ private:
 	};
 	static constexpr int equip_confirm_hits = 3;   // CurDurability follows the hit's damage entry, so allow a few
 	std::optional<equip_watch> m_equip_watch;
-	std::vector<int> m_refused_equips;
+	std::vector<std::pair<int, int>> m_refused_equips;   // (bag slot, item id) the server would not equip
 	bool m_dead = false;
 	int m_deaths = 0;
 	std::optional<death_note> m_last_death;

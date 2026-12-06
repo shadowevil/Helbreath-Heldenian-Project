@@ -124,6 +124,7 @@ void character_parser::apply(const char* data, std::size_t size)
 	case net::MsgId::ResponseCivilRight:      on_civil_right(code, data, size); return;
 	case net::MsgId::ResponseRetrieveItem:    on_retrieve_item(code, data, size); return;
 	case net::MsgId::Notify:                  on_notify(code, data, size); return;
+	case MSGID_RESPONSE_SHOP_CONTENTS:        on_shop_contents(data, size); return;
 	default:                                  return;
 	}
 }
@@ -161,6 +162,11 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::CannotCarryMoreItem:    on_counted(m_character.cannot_carry, data, size, code); return;
 	case net::Notify::NotEnoughGold:          on_counted(m_character.not_enough_gold, data, size, code); return;
 	case net::Notify::ItemSold:               on_counted(m_character.items_sold, data, size, code); return;
+	case net::Notify::CannotSellItem:         on_counted(m_character.cannot_sell, data, size, code); return;
+	case net::Notify::CannotRepairItem:       on_counted(m_character.cannot_repair, data, size, code); return;
+	case net::Notify::RepairItemPrice:        on_repair_quote(data, size); return;
+	case net::Notify::ItemRepaired:           on_item_repaired(data, size); return;
+	case net::Notify::SkillTrainSuccess:      on_skill_trained(data, size); return;
 	case net::Notify::TravelerLimitedLevel:   m_character.traveller_capped = true; return;
 	case net::Notify::MagicEffectOn:
 	case net::Notify::MagicEffectOff:         on_magic_effect(code, data, size); return;
@@ -183,6 +189,7 @@ void character_parser::on_character_contents(const char* data, std::size_t size)
 	m_character.location = read_fixed(contents->location);
 	m_character.max_stat_value = contents->max_stats;
 	m_character.max_level = contents->max_level;
+	m_character.max_bank_items = contents->max_bank_items;
 	m_character.have_contents = true;
 	update_maxima();
 }
@@ -228,6 +235,9 @@ void character_parser::on_init_data(const char* data, std::size_t size)
 	if (!init) return malformed(net::MsgId::ResponseInitData, 0, size);
 	// cur_location is the map's town, not the character's citizenship: location stays as contents and civil right say
 	m_character.combat_mode = init->appearance.is_walking;
+	// Player types 1-3 are male, 4-6 female (item_manager.cpp equip_item_handler's gender check)
+	const int type = init->player_type;
+	m_character.gender = type >= 1 && type <= 3 ? 1 : type >= 4 && type <= 6 ? 2 : 0;
 }
 
 void character_parser::on_civil_right(std::uint16_t code, const char* data, std::size_t size)
@@ -248,9 +258,14 @@ void character_parser::on_civil_right(std::uint16_t code, const char* data, std:
 
 void character_parser::on_retrieve_item(std::uint16_t code, const char* data, std::size_t size)
 {
-	if (code == net::MsgType::Reject) return;
+	if (code == net::MsgType::Reject)
+	{
+		++m_character.retrieves_refused;
+		return;
+	}
 	const auto* retrieved = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(data, size);
 	if (!retrieved) return malformed(net::MsgId::ResponseRetrieveItem, code, size);
+	++m_character.retrieves;
 	const std::size_t bank_slot = retrieved->bank_index;
 	const int slot = bag_index(retrieved->item_index);
 	if (slot < 0 || bank_slot >= m_character.bank.size() || m_character.bank[bank_slot].empty()) return;
@@ -383,6 +398,7 @@ void character_parser::on_item_bought(const char* data, std::size_t size)
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemBought>(data, size);
 	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemPurchased, size);
 	place(item_slot::from_wire(notify->item), true);
+	++m_character.items_bought;
 }
 
 void character_parser::on_item_count(const char* data, std::size_t size)
@@ -453,6 +469,50 @@ void character_parser::on_item_banked(const char* data, std::size_t size)
 	item_slot& slot = m_character.bank[index];
 	// As the client (HandleItemToBank): an empty slot takes it; an occupied one is refreshed only when is_new is 0
 	if (slot.empty() || notify->is_new == 0) slot = item_slot::from_wire(notify->item);
+	if (notify->is_new != 0) ++m_character.items_banked;
+}
+
+void character_parser::on_shop_contents(const char* data, std::size_t size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketShopResponseHeader>(data, size);
+	if (!header || size < sizeof(*header) + std::size_t{header->itemCount} * sizeof(hb::net::PacketShopItem))
+	{
+		return malformed(MSGID_RESPONSE_SHOP_CONTENTS, 0, size);
+	}
+	const auto* sold = reinterpret_cast<const hb::net::PacketShopItem*>(data + sizeof(*header));
+	m_character.shop_items.clear();
+	for (std::size_t i = 0; i < header->itemCount; ++i) m_character.shop_items.emplace_back(sold[i].item_id, sold[i].made_plus);
+	m_character.shop_npc = header->npcConfigId;
+	++m_character.shop_replies;
+}
+
+void character_parser::on_repair_quote(const char* data, std::size_t size)
+{
+	const auto* quote = hb::net::PacketCast<hb::net::PacketNotifyRepairQuote>(data, size);
+	if (!quote) return malformed(net::MsgId::Notify, net::Notify::RepairItemPrice, size);
+	m_character.repair_quote_slot = quote->item_index;
+	m_character.repair_quote_price = static_cast<int>(quote->price);
+	++m_character.repair_quotes;
+}
+
+void character_parser::on_item_repaired(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemRepaired>(data, size);
+	const int slot = notify ? bag_index(static_cast<int>(notify->item_id)) : -1;
+	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::ItemRepaired, size);
+	m_character.bag[static_cast<std::size_t>(slot)].durability = static_cast<int>(notify->life);
+	++m_character.items_repaired;
+}
+
+void character_parser::on_skill_trained(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifySkillTrainSuccess>(data, size);
+	if (!notify || notify->skill_num >= m_character.skill_mastery.size()) return malformed(net::MsgId::Notify, net::Notify::SkillTrainSuccess, size);
+	m_character.skill_mastery[notify->skill_num] = notify->skill_level;
+	++m_character.skills_trained;
+	const skill_info* skill = m_data.skill(notify->skill_num);
+	const int level = notify->skill_level;   // a copy: std::format cannot bind a packed field
+	hb::logger::log<hb::log_channel::brain>("{}: learned {} at {}", m_account, skill ? skill->name : std::format("skill {}", static_cast<int>(notify->skill_num)), level);
 }
 
 void character_parser::on_magic_effect(std::uint16_t code, const char* data, std::size_t size)

@@ -188,6 +188,7 @@ void bot_knowledge::reset()
 	m_plan.reset();
 	m_progress = {};
 	m_citizenship = {};
+	m_errands = {};
 }
 
 /// <summary>A stat block as a JSON object keyed by the stats' short names.</summary>
@@ -333,6 +334,11 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 			m_citizenship = {entry.value("location", std::string()), entry.value("joined_level", 0), entry.value("joined_unix", std::int64_t{0}),
 				std::max(entry.value("refusals", 0), 0), entry.value("retry_after_unix", std::int64_t{0})};
 		});
+		read_key(root, "errands", m_account, [this](const json& entry)
+		{
+			m_errands = {std::max(entry.value("errands", 0), 0), entry.value("sold_gold", std::int64_t{0}), entry.value("spent_gold", std::int64_t{0}),
+				entry.value("banked_gold", std::int64_t{0}), entry.value("last_unix", std::int64_t{0})};
+		});
 	}
 	catch (const std::exception& failure)
 	{
@@ -404,6 +410,8 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 	root["stat_progress"] = {{"spent", stats_to_json(m_progress.spent)}, {"batches", m_progress.batches}, {"refused", m_progress.refused}};
 	root["citizenship"] = {{"location", m_citizenship.location}, {"joined_level", m_citizenship.joined_level},
 		{"joined_unix", m_citizenship.joined_unix}, {"refusals", m_citizenship.refusals}, {"retry_after_unix", m_citizenship.retry_after_unix}};
+	root["errands"] = {{"errands", m_errands.errands}, {"sold_gold", m_errands.sold_gold}, {"spent_gold", m_errands.spent_gold},
+		{"banked_gold", m_errands.banked_gold}, {"last_unix", m_errands.last_unix}};
 
 	std::error_code ec;
 	std::filesystem::create_directories(dir, ec);

@@ -1,0 +1,267 @@
+// bot_errands.h: town errands' pure decisions (HH-0667): the server's shop, repair and bank prices, what a bot keeps, sells or banks,
+// what it buys, which weapon is an upgrade, and when an errand is due. No network and no clock of their own: --brain-check runs them
+// on made-up characters against the real game data. Every behaviour number comes from bots.json's errands section (d-167).
+
+#pragma once
+
+#include "bot_clock.h"
+#include "bot_config.h"
+#include "bot_knowledge.h"
+#include "bot_survival.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+class game_data;
+struct bot_character;
+struct item_info;
+struct item_slot;
+
+/// <summary>The npc_configs ids of the keepers an errand visits (world.db map_npcs: one of each in every gshop, bsmith and wrhus map).</summary>
+namespace errand_keeper
+{
+	constexpr int shop = 56;          // shop_keeper, type 15, shop 1: potions, food, scrolls
+	constexpr int blacksmith = 62;    // blacksmith_keeper, type 24, shop 2: weapons, armour, manuals; repairs
+	constexpr int warehouse = 58;     // warehouse_keeper, type 20: the bank (never give a shopkeeper anything: it lands on the floor)
+}
+
+/// <summary>The building maps of a kind ("gshop", "bsmith", "wrhus") a citizen of town may use: the town's and its farm's
+/// (gshop_1, gshop_1f for aresden; _2 for elvine). Empty for any other town.</summary>
+/// <tags>errands, buildings</tags>
+/// <remarks>The server sells only on a map whose location is the buyer's own town (a traveller anywhere); every one of these maps is
+/// located in its town (world.db maps), and buying needs m_is_processing_allowed, which bsmith and gshop maps set (player_modes.cpp).</remarks>
+std::vector<std::string> errand_buildings(std::string_view town, std::string_view kind);
+
+/// <summary>What one unit costs (item_manager.cpp req_purchase_item_handler): the price less (CHR - 10) / 4 percent, the discount
+/// never below 0 nor at half the price.</summary>
+/// <tags>errands, shop, price</tags>
+int buy_price(int sell_price, int charisma);
+
+/// <summary>What a shop pays for a bag slot (item_manager.cpp sale_price): half the price times the wear left (half the price for an
+/// item that does not wear), times the count, halved for a traveller; 0 when it cannot be sold (gold, no price, broken). Attributes
+/// add to the real price; this is the floor.</summary>
+/// <tags>errands, shop, sell, price</tags>
+int sale_price(const item_info& info, const item_slot& slot, bool traveller);
+
+/// <summary>What the blacksmith asks to repair (item_manager.cpp req_repair_item_handler): half the price when broken, else half the
+/// price less the share left of it; -1 for an item that does not wear.</summary>
+/// <tags>errands, repair, price</tags>
+int repair_price(const item_info& info, int durability);
+
+/// <summary>Whether the server would let the character wear or wield an item (item_manager.cpp equip_item_handler): equipment, level,
+/// gender (an unknown gender wears nothing gendered), STR for its weight, and for head, body, arms and boots the stat named by effect
+/// value 4 (10 STR .. 15 CHR) at effect value 5.</summary>
+/// <tags>errands, equip</tags>
+bool can_wear(const item_info& info, const bot_character& character);
+
+/// <summary>A weapon's average damage a second for this STR: its dice (value1 x (value2 + 1) / 2 + value3) over the swing time of its
+/// attack delay; fists (no item) by fist_damage over the bare swing.</summary>
+/// <tags>errands, weapon</tags>
+double weapon_rate(const item_info* info, int str);
+
+/// <summary>How many of each supply a bot carries, from its build and caution (errand settings: base + per_caution x caution).</summary>
+/// <tags>errands, supplies</tags>
+struct supply_targets
+{
+	int health = 0;
+	int mana = 0;            // mages
+	int revitalizing = 0;    // SP potions: stamina and the poison cure
+	int food = 0;
+	int recall = 0;
+	/// <summary>The target of a use kind; 0 for any other.</summary>
+	int of(item_use::type use) const;
+};
+
+/// <summary>The supplies a bot of this build and caution carries: base + per_caution x caution of each kind, rounded; mana for a
+/// mage only; recall scrolls from recall_min_caution.</summary>
+/// <tags>errands, supplies</tags>
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution);
+
+/// <summary>The supplies an errand buys towards now: supply_targets_for plus the food that brings a known hunger up to
+/// food_hunger_target (the bot eats it while it shops), by the average effect of the general shop's cheapest food.</summary>
+/// <tags>errands, supplies, hunger</tags>
+supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
+	double caution);
+
+/// <summary>One purchase: quantity of an item at its unit price; use is the supply kind it fills (none for a weapon or armour).</summary>
+struct purchase
+{
+	int item_id = 0;
+	int quantity = 0;
+	int unit_price = 0;
+	std::optional<item_use::type> use;
+};
+
+/// <summary>What a supply plan may spend: the gold and the free slots, and what the top-up past one of each kind leaves of both.</summary>
+struct supply_limits
+{
+	std::int64_t budget = 0;
+	int free_slots = 0;
+	int keep_slots = 0;           // free_slots_after_buying
+	std::int64_t keep_gold = 0;   // supply_keep_gold
+};
+
+/// <summary>The supplies to buy from a stock (item ids for sale): first one of each kind it lacks, within the whole budget and every
+/// free slot (a poor or laden bot still buys food), then each up to its target less what is held, keeping keep_gold and keep_slots,
+/// in the order health, food, revitalizing, mana, recall. The cheapest item of a use, or, when slots are fewer than wanted, the one of
+/// the largest effect it can afford (a big potion saves a slot).</summary>
+/// <tags>errands, supplies, shop</tags>
+std::vector<purchase> plan_supplies(const game_data& data, const bot_character& character, const supply_targets& targets,
+	const std::vector<int>& stock, const supply_limits& limits);
+
+/// <summary>What to do with a bag slot on an errand.</summary>
+enum class bag_verdict : std::uint8_t
+{
+	keep,
+	sell,
+	bank,
+};
+
+/// <summary>judge_bag's verdict on one bag slot, with the reason the logs show.</summary>
+struct bag_entry
+{
+	int slot = -1;
+	bag_verdict verdict = bag_verdict::keep;
+	std::string_view reason;
+};
+
+/// <summary>A verdict for every bag item but gold: keep what it wears, its supplies (up to keep_supplies_factor x the target), a
+/// better weapon to equip, a broken weapon to repair when nothing is wielded, armour for an empty place, a manual it should read, and
+/// what cannot be sold; bank attributed items; sell the rest.</summary>
+/// <tags>errands, bag, sell, bank</tags>
+std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const supply_targets& targets, const std::vector<int>& refused);
+
+/// <summary>Whether this errand may bank an item: max_bank_items above 0 and room in the bank (a capacity not yet told counts as room).
+/// Bank verdicts count towards an errand only while this holds, so an item the bank cannot take never sends a bot to town.</summary>
+/// <tags>errands, bank</tags>
+bool can_bank(const errand_settings& settings, const bot_character& character);
+
+/// <summary>The bag slots judge_bag would empty on an errand: every sell verdict, and the bank verdicts while can_bank holds.</summary>
+/// <tags>errands, bag</tags>
+int emptiable_slots(const errand_settings& settings, const bot_character& character, const std::vector<bag_entry>& verdicts);
+
+/// <summary>A weapon on offer: the item and its price, and the manual it needs first (0 none) with its price.</summary>
+struct weapon_offer
+{
+	int item_id = 0;
+	int price = 0;
+	int manual_id = 0;
+	int manual_price = 0;
+	double rate = 0.0;
+	int total() const { return price + manual_price; }
+};
+
+/// <summary>The best weapon of a stock ((item id, +N) pairs) the bot could wield, within budget: +0 only, right hand or two hands,
+/// an attack weapon, no bow; its skill known, or its manual in the same stock (bought too). An upgrade only when its weapon_rate beats
+/// current_rate by upgrade_margin; the highest rate wins, the cheaper on a tie. nullopt when none.</summary>
+/// <tags>errands, weapon, upgrade</tags>
+std::optional<weapon_offer> choose_weapon(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const std::vector<std::pair<int, int>>& stock, std::int64_t budget, double current_rate);
+
+/// <summary>One cheap armour piece for a place it wears nothing on (body, legs, boots, arms, head; a shield unless two_handed): the
+/// highest defence it can wear within budget, the cheaper on a tie. 0 when none.</summary>
+/// <tags>errands, armour</tags>
+int choose_armour(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock, std::int64_t budget,
+	bool two_handed);
+
+/// <summary>What a bot with this much gold spends on a weapon at most: the gold past the supplies' cost, times weapon_budget_share
+/// less weapon_budget_greed_cut x greed. The one rule for the errand check, the plan and the counter.</summary>
+std::int64_t weapon_budget(const errand_settings& settings, std::int64_t gold, std::int64_t supplies, double greed);
+
+/// <summary>What the supplies it lacks cost at the general shop's world.db prices, within the limits (plan_supplies summed).</summary>
+std::int64_t supply_estimate(const game_data& data, const bot_character& character, const supply_targets& targets, const supply_limits& limits);
+
+/// <summary>The gold kept on hand after an errand: pocket_gold_base + pocket_gold_per_level x level.</summary>
+std::int64_t pocket_gold(const errand_settings& settings, int level);
+/// <summary>The gold to bank: what is carried past the pocket, when that passes deposit_min_base + deposit_min_thrift x (1 - greed);
+/// else 0. A greedy (thrifty) bot banks smaller sums.</summary>
+std::int64_t deposit_amount(const errand_settings& settings, std::int64_t carried, int level, double greed);
+/// <summary>The gold in the bank, over every gold slot.</summary>
+std::uint64_t bank_gold(const bot_character& character);
+/// <summary>The bank gold slot to take back for a shortfall: the smallest that covers it, else the largest; -1 when none.</summary>
+int bank_gold_slot(const bot_character& character, std::int64_t shortfall);
+
+/// <summary>What an errand-due check reads of the bot.</summary>
+struct errand_state
+{
+	int free_slots = 0;
+	double weight_share = 0.0;      // carried over the carry limit
+	bool cannot_carry = false;      // a CannotCarryMoreItem since the last errand
+	int sellable = 0;               // bag slots an errand would empty (emptiable_slots)
+	bool weapon_broken = false;     // nothing wielded and a broken weapon in the bag
+	bool spare_weapon = false;      // another weapon it could wield now
+	double weapon_wear = 1.0;       // the wielded weapon's durability share
+	int fix_price = 0;              // repairing the broken or worn weapon
+	bool out_of_supplies = false;   // no health potion or no food while its targets want some
+	bool starving = false;          // no food and hunger at starving_hunger or lower
+	bool food_run_failed = false;   // the last errand ended with it starving and no food bought: starving is not urgent again
+	std::int64_t gold = 0;          // carried and banked
+	int supply_price = 0;           // the cheapest of what it is out of (a health potion or food): the least a supply run costs
+	int food_price = 0;             // the cheapest food
+	bool upgrade = false;           // an affordable weapon upgrade in the blacksmith's world.db stock
+};
+
+/// <summary>An errand-due verdict: the score of the strongest reason, whether it is urgent (a hunt is stopped for it) and why.</summary>
+struct errand_call
+{
+	double score = 0.0;
+	bool urgent = false;
+	std::string_view reason;
+};
+
+/// <summary>Why to go to town now, the strongest reason first: the bag full with enough to sell (urgent), the weapon broken with no
+/// spare and the fix affordable (urgent), starving with no food and able to buy some (urgent, unless the last errand could buy none:
+/// then it waits the normal spacing), out of potions or food and able to buy one, the weapon worn, an affordable upgrade, the bag nearly
+/// full. Every reason is one the errand can fix.</summary>
+/// <tags>errands, trigger</tags>
+errand_call errand_due(const errand_settings& settings, const errand_state& state);
+
+/// <summary>Whether an errand may start: its score reaches min_score, no errand failed within failure_backoff_minutes, and the last
+/// ended spacing_minutes ago (urgent_spacing_minutes for an urgent one, so an errand that could not fix its cause does not repeat at once).</summary>
+/// <tags>errands, trigger, back-off</tags>
+bool errand_may_start(const errand_settings& settings, const errand_call& call, bot_time now, std::optional<bot_time> last_errand_ms,
+	std::optional<bot_time> last_failure_ms);
+
+/// <summary>The errand state of a character now; upgrade is the caller's (choose_weapon on the blacksmith's world.db stock).</summary>
+errand_state errand_state_of(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const supply_targets& targets, const std::vector<int>& refused, bool upgrade);
+
+/// <summary>The damage a second of the weapon it fights with or soon will: the wielded one, else a broken one it would repair, else
+/// the best it could wield (refused slots aside), else its fists. What an upgrade is measured against.</summary>
+double current_weapon_rate(const game_data& data, const bot_character& character, const std::vector<int>& refused);
+
+/// <summary>A keeper's world.db stock as (item id, +N) pairs, the shape of the server's shop list (which may hold fewer: seasons).</summary>
+std::vector<std::pair<int, int>> world_stock(const game_data& data, int npc_config_id);
+
+/// <summary>What one errand came to, for its summary line, the brain file and the progress CSV.</summary>
+struct errand_totals
+{
+	std::int64_t sold_gold = 0;
+	std::int64_t spent_gold = 0;
+	std::int64_t banked_gold = 0;   // deposited less withdrawn
+	int items_sold = 0;
+	int items_bought = 0;
+	int food_bought = 0;
+	int items_banked = 0;
+	int repaired = 0;
+	int equipped = 0;
+	int skills_read = 0;
+};
+
+/// <summary>The bag slot of the weapon an errand would repair: the best broken weapon when nothing is wielded, else the wielded one
+/// below share of its durability; -1 for none.</summary>
+int repair_target(const game_data& data, const bot_character& character, double share);
+
+/// <summary>A broken spare weapon worth repairing: unequipped, not repair_target's, one it can wield with its skill known and a better
+/// weapon_rate than the wielded one's; the best of them, slots in skip aside. -1 for none. A broken item cannot be sold, so a worse
+/// broken weapon stays in the bag.</summary>
+int spare_repair_target(const game_data& data, const bot_character& character, const std::vector<int>& skip);
+
+} // namespace hb::bot_host

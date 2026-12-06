@@ -111,6 +111,18 @@ struct citizenship_record
 	bool operator==(const citizenship_record&) const = default;
 };
 
+/// <summary>What the bot's town errands came to over its life (HH-0667), in the brain file as "errands"; a file without it starts at 0.</summary>
+/// <tags>brain, errands, persistence</tags>
+struct errand_record
+{
+	int errands = 0;                  // errands finished
+	std::int64_t sold_gold = 0;       // gold the shops paid
+	std::int64_t spent_gold = 0;      // gold spent on purchases and repairs
+	std::int64_t banked_gold = 0;     // gold deposited less gold withdrawn
+	std::int64_t last_unix = 0;       // when the last errand ended (system clock seconds)
+	bool operator==(const errand_record&) const = default;
+};
+
 /// <summary>splitmix64: a fixed, portable 64-bit mixer (the same numbers on every compiler); advances state.</summary>
 std::uint64_t next_mix(std::uint64_t& state);
 /// <summary>A number in [0, 1) from the mixer's top 53 bits.</summary>
@@ -241,6 +253,8 @@ public:
 	const stat_progress& progress() const { return m_progress; }
 	citizenship_record& citizenship() { return m_citizenship; }
 	const citizenship_record& citizenship() const { return m_citizenship; }
+	errand_record& errands() { return m_errands; }
+	const errand_record& errands() const { return m_errands; }
 
 private:
 	std::filesystem::path file_in(const std::filesystem::path& dir) const;
@@ -261,6 +275,7 @@ private:
 	std::optional<stat_plan> m_plan;
 	stat_progress m_progress;
 	citizenship_record m_citizenship;
+	errand_record m_errands;
 };
 
 } // namespace hb::bot_host

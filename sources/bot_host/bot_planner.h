@@ -13,6 +13,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace hb::bot_host
@@ -20,6 +21,7 @@ namespace hb::bot_host
 
 class game_data;
 struct bot_character;
+struct item_info;
 struct map_info;
 struct monster_stats;
 struct npc_info;
@@ -72,6 +74,12 @@ double fist_damage(int str);
 /// dice against large monsters, not a stat need. HH-0664: the starter dagger wears 1 durability a landed hit (300 in all,
 /// combat_manager.cpp attack_wear_weapon) and is unequipped when it breaks.</remarks>
 int usable_weapon_slot(const game_data& data, const bot_character& character, const std::vector<int>& refused = {});
+
+/// <summary>Whether the character has the weapon's skill (items.related_skill) above 0, or the weapon needs none (-1). A skill at 0 never
+/// trains (skill_manager.cpp calculate_ssn_skill_index) and adds nothing to the hit ratio (item_manager.cpp calc_total_item_effect), so
+/// such a weapon wants its manual first (bot_errands.h).</summary>
+/// <tags>planner, weapon, skill</tags>
+bool knows_weapon_skill(const bot_character& character, const item_info& weapon);
 
 /// <summary>The equipped weapon (right hand or both hands) by its items row; 0 for fists.</summary>
 /// <tags>planner, weapon</tags>
@@ -161,6 +169,29 @@ namespace give_up
 /// of place or HP (lost, retreat, ending). The others hold, or an attacker would undo the give-up on every hit (HH-0664 review 3).</summary>
 /// <tags>planner, combat, give up</tags>
 bool attacker_overrides(give_up::type why);
+
+/// <summary>Whether a rise in the target's damage entries may be the bot's own landed hit, which should wear its weapon (an equip's
+/// confirmation, bot_session::note_landed_hit): it swung since the last rise, and nobody else (a player's signs, damage beyond its own
+/// swings) hit the target in the courtesy window.</summary>
+/// <tags>planner, combat, equip</tags>
+/// <remarks>HH-0664 review 1: another attacker's hits once read as its own, so a working weapon was refused for the session.</remarks>
+bool own_landed_hit(int swings, int swings_at_last_hit, bool others_hitting);
+
+/// <summary>Whether a watched weapon equip is confirmed by wear: its durability moved since the equip, and it is still equipped or wore
+/// out on that hit (durability 0: ItemDurabilityEnd took it off, which is no refusal; HH-0664 review 2).</summary>
+/// <tags>planner, equip</tags>
+bool equip_worn_in(bool equipped, int durability, int durability_at_equip);
+
+/// <summary>The bag slots of refused equips, kept as (slot, item id), whose slot still holds that item: a slot refilled with another
+/// item may be tried (HH-0664 review 3).</summary>
+/// <tags>planner, equip</tags>
+std::vector<int> refused_slots(const bot_character& character, const std::vector<std::pair<int, int>>& refused);
+
+/// <summary>Whether equipping at position (hb::shared::item::EquipPos) takes off an item worn at worn, as the client's unequip_slot
+/// calls and the server's equip_item_handler release: the same position; a two-hander and either hand; a full-body robe and the armour
+/// pieces.</summary>
+/// <tags>planner, equip</tags>
+bool equip_displaces(int position, int worn);
 
 /// <summary>A target score factor from the bot's record against a monster kind on this hunt: (damaged + 1) / (damaged + undamaged +
 /// 1), where damaged counts monsters its hits hurt and undamaged those it left because its hits did nothing.</summary>

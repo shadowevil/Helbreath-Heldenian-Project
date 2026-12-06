@@ -192,8 +192,13 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		m_last_hit_ms = now;   // wait the lock out again
 		return;
 	}
-	// Something on it again: run on rather than stand under attack
-	if (m_last_hit_ms && !reached(now, *m_last_hit_ms + hit_memory_ms) && monster_attacks_me(session, now) && flee_leg(context, now)) return;
+	// Something on it again: run on rather than stand under attack; never while a defence runs, which would resume against a gone target
+	// after the leg (HH-0666 review)
+	if (!m_hits.active() && m_last_hit_ms && !reached(now, *m_last_hit_ms + hit_memory_ms) && monster_attacks_me(session, now)
+		&& flee_leg(context, now))
+	{
+		return;
+	}
 	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up)
 	if (m_hits.update(context, name(), now) == hit_answer::result::defending) return;
 	if (count_for(context.data, character, item_use::recall) == 0)
@@ -246,7 +251,8 @@ void survival_task::start_rest(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
 	m_phase = phase::rest;
-	if (!m_rest_started_ms)
+	const bool first_rest = !m_rest_started_ms;
+	if (first_rest)
 	{
 		m_rest_started_ms = now;   // the limit runs from the first rest, through any defence and settle after it
 		context.brain.note_rest();
@@ -258,6 +264,7 @@ void survival_task::start_rest(task_context& context, bot_time now)
 	m_next_shuffle_ms = now + static_cast<bot_time>(random_between(context.random, shuffle_min_s, shuffle_max_s)) * 1000;
 	m_hits.reset(session);
 	session.set_combat_mode(false);   // a resting player puts the weapon away
+	if (!first_rest) return;   // once a task: a rest resumed after a defence or a settle says nothing new (HH-0666 review)
 	const navigator& nav = session.navigation();
 	hb::logger::log<hb::log_channel::brain>("{}: rests on {} ({},{}) from {}/{} HP, hunger {}{}", session.account(), nav.map_name(), nav.position().x,
 		nav.position().y, session.hp(), session.character().max_hp, session.character().hunger, session.character().poisoned ? ", poisoned" : "");

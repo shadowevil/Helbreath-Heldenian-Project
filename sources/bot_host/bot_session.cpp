@@ -4,10 +4,12 @@
 #include "bot_clock.h"
 #include "bot_handshake.h"
 #include "bot_log_channels.h"
+#include "bot_planner.h"
 #include "bot_wire.h"
 #include "entity/action_id.h"
 #include "entity/character_class.h"
 #include "entity/character_look.h"
+#include "item/item_enums.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
@@ -233,11 +235,119 @@ bool bot_session::equip_item(int slot)
 	request.header.msg_type = net::CommonType::equip_item;
 	request.item_index = static_cast<std::uint8_t>(slot);
 	send_game(&request, sizeof(request));
-	// As the client; the server confirms nothing and most refusals are silent, so wear decides (note_landed_hit)
+	// As the client: what it displaces comes off at once, the server says nothing of it
+	using hb::shared::item::EquipPos;
+	const item_info* info = m_context.data.item(m_stats.bag[slot].item_id);
+	const auto position = info ? static_cast<EquipPos>(info->equip_pos) : EquipPos::None;
+	for (std::size_t i = 0; i < m_stats.bag.size(); ++i)
+	{
+		item_slot& worn = m_stats.bag[i];
+		if (static_cast<int>(i) == slot || worn.empty() || !worn.equipped) continue;
+		const item_info* worn_info = m_context.data.item(worn.item_id);
+		if (worn_info && equip_displaces(static_cast<int>(position), worn_info->equip_pos)) worn.equipped = false;
+	}
 	m_stats.bag[slot].equipped = true;
-	m_equip_watch = equip_watch{slot, m_stats.bag[slot].durability, 0};
+	// The server confirms nothing and most refusals are silent: for a weapon its wear decides (note_landed_hit)
+	if (position == EquipPos::RightHand || position == EquipPos::TwoHand) m_equip_watch = equip_watch{slot, m_stats.bag[slot].durability, 0};
 	hb::logger::log<hb::log_channel::sessions>("{}: equips bag slot {} (item {}, durability {})", m_account, slot, m_stats.bag[slot].item_id,
 		m_stats.bag[slot].durability);
+	return true;
+}
+
+std::vector<int> bot_session::refused_equips() const
+{
+	return refused_slots(m_stats, m_refused_equips);
+}
+
+bool bot_session::request_shop_contents(int npc_config_id)
+{
+	if (m_state != state::in_game || m_dead) return false;
+	hb::net::PacketShopRequest request{};
+	request.header.msg_id = MSGID_REQUEST_SHOP_CONTENTS;
+	request.header.msg_type = net::MsgType::Confirm;
+	request.npcConfigId = static_cast<std::int16_t>(npc_config_id);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::purchase_item(int item_id, int quantity, int made_plus, std::uint16_t npc_object_id)
+{
+	if (m_state != state::in_game || m_dead || quantity < 1) return false;
+	hb::net::PacketRequestPurchaseItem request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ReqPurchaseItem;
+	request.item_id = static_cast<std::int16_t>(item_id);
+	request.quantity = quantity;
+	request.made_plus = static_cast<std::uint8_t>(made_plus);
+	request.npc_object_id = npc_object_id;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::sell_items(const std::vector<std::pair<int, int>>& slots_and_amounts)
+{
+	if (m_state != state::in_game || m_dead || slots_and_amounts.empty()) return false;
+	hb::net::PacketRequestSellItemList request{};
+	request.header.msg_id = net::MsgId::RequestSellItemList;
+	request.header.msg_type = 0;   // as the sell list's button
+	constexpr std::size_t entries = sizeof(request.entries) / sizeof(request.entries[0]);
+	for (std::size_t i = 0; i < entries; ++i)
+	{
+		const bool used = i < slots_and_amounts.size();
+		request.entries[i].index = used ? static_cast<std::uint8_t>(slots_and_amounts[i].first) : std::uint8_t{0xFF};
+		request.entries[i].amount = used ? slots_and_amounts[i].second : 0;
+	}
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::repair_quote(int slot, std::uint16_t npc_object_id)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size())) return false;
+	hb::net::PacketRequestRepairQuote request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ReqRepairItem;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	request.npc_object_id = npc_object_id;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::repair_confirm(int slot)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size())) return false;
+	hb::net::PacketRequestItemIndex request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ReqRepairItemConfirm;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::give_item(int slot, int amount, std::uint16_t target_object_id)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size()) || m_stats.bag[slot].empty() || amount < 1)
+	{
+		return false;
+	}
+	hb::net::PacketRequestGiveItem request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::GiveItemToChar;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	request.amount = amount;
+	request.target_object_id = target_object_id;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::retrieve_item(int bank_slot)
+{
+	if (m_state != state::in_game || m_dead || bank_slot < 0 || bank_slot >= hb::shared::limits::MaxBankItems) return false;
+	hb::net::PacketRequestRetrieveItem request{};
+	request.header.msg_id = net::MsgId::RequestRetrieveItem;
+	request.header.msg_type = net::MsgType::Confirm;
+	request.item_slot = static_cast<std::uint16_t>(bank_slot);
+	send_game(&request, sizeof(request));
 	return true;
 }
 
@@ -285,15 +395,16 @@ void bot_session::note_landed_hit()
 {
 	if (!m_equip_watch) return;
 	item_slot& item = m_stats.bag[static_cast<std::size_t>(m_equip_watch->slot)];
-	if (item.equipped && item.durability != m_equip_watch->durability)
+	// It wears (or wore out on this very hit, which unequipped it: HH-0664 review 2): the server equipped it
+	if (equip_worn_in(item.equipped, item.durability, m_equip_watch->durability))
 	{
-		m_equip_watch.reset();   // it wears: the server equipped it
+		m_equip_watch.reset();
 		return;
 	}
 	if (item.equipped && ++m_equip_watch->landed < equip_confirm_hits) return;
 	// Taken off (ItemReleased), or no wear after equip_confirm_hits hits: the server refused it
 	item.equipped = false;
-	m_refused_equips.push_back(m_equip_watch->slot);
+	m_refused_equips.emplace_back(m_equip_watch->slot, item.item_id);
 	hb::logger::warn<hb::log_channel::sessions>("{}: the server did not equip bag slot {} (item {}); not tried again this session", m_account,
 		m_equip_watch->slot, item.item_id);
 	m_equip_watch.reset();

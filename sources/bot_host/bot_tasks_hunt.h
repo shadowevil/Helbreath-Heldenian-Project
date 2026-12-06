@@ -201,7 +201,8 @@ private:
 	int m_swings = 0;
 	int m_dry_swings = 0;
 	int m_hits_seen = 0;
-	int m_hits_at_pick = 0;                       // its damage entries when it was picked: more since than own swings is a player
+	int m_swings_at_hit = 0;                      // its swings when the target's damage entries last rose (own_landed_hit)
+	int m_hits_at_pick = 0;                      // its damage entries when it was picked: more since than own swings is a player
 	std::optional<bot_time> m_extra_since_ms;     // damage beyond its own swings (a spell, an arrow): a player sign run
 	std::optional<bot_time> m_extra_last_ms;
 	int m_idle_hp = 0;                             // HP at the last idle check: a fall means something hits it

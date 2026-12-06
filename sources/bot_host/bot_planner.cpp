@@ -57,6 +57,12 @@ int equipped_weapon(const game_data& data, const bot_character& character)
 	return 0;
 }
 
+bool knows_weapon_skill(const bot_character& character, const item_info& weapon)
+{
+	const int skill = weapon.related_skill;
+	return skill < 0 || skill >= static_cast<int>(character.skill_mastery.size()) || character.skill_mastery[static_cast<std::size_t>(skill)] > 0;
+}
+
 int usable_weapon_slot(const game_data& data, const bot_character& character, const std::vector<int>& refused)
 {
 	int best = -1;
@@ -72,6 +78,7 @@ int usable_weapon_slot(const game_data& data, const bot_character& character, co
 		const int str = character.stats.str;
 		const int weight_str = (info->weight + hb::shared::balance::weight_units_per_stone - 1) / hb::shared::balance::weight_units_per_stone;
 		if (info->level_requirement > character.level || weight_str > str) continue;
+		if (!knows_weapon_skill(character, *info)) continue;   // a skill at 0 never trains (HH-0667): its hits would rarely land
 		if (std::find(refused.begin(), refused.end(), static_cast<int>(i)) != refused.end()) continue;   // the server would not
 		const auto& values = info->effect_values;
 		const double damage = values.size() >= 3 ? values[0] * (values[1] + 1) / 2.0 + values[2] : 0.0;
@@ -180,6 +187,47 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds)
 bool attacker_overrides(give_up::type why)
 {
 	return why == give_up::lost || why == give_up::retreat || why == give_up::ending;
+}
+
+bool own_landed_hit(int swings, int swings_at_last_hit, bool others_hitting)
+{
+	return swings > swings_at_last_hit && !others_hitting;
+}
+
+bool equip_worn_in(bool equipped, int durability, int durability_at_equip)
+{
+	return (equipped || durability == 0) && durability != durability_at_equip;
+}
+
+std::vector<int> refused_slots(const bot_character& character, const std::vector<std::pair<int, int>>& refused)
+{
+	std::vector<int> slots;
+	for (const auto& [slot, item_id] : refused)
+	{
+		if (slot >= 0 && slot < static_cast<int>(character.bag.size()) && character.bag[static_cast<std::size_t>(slot)].item_id == item_id)
+		{
+			slots.push_back(slot);
+		}
+	}
+	return slots;
+}
+
+bool equip_displaces(int position, int worn)
+{
+	using item_ids::EquipPos;
+	const auto pos = static_cast<EquipPos>(position);
+	const auto other = static_cast<EquipPos>(worn);
+	if (pos == other) return true;
+	const auto armour_piece = [](EquipPos p)
+	{
+		return p == EquipPos::Head || p == EquipPos::Body || p == EquipPos::Arms || p == EquipPos::Leggings || p == EquipPos::Boots
+			|| p == EquipPos::Back;
+	};
+	const auto hand = [](EquipPos p) { return p == EquipPos::LeftHand || p == EquipPos::RightHand; };
+	if (pos == EquipPos::TwoHand) return hand(other);
+	if (hand(pos)) return other == EquipPos::TwoHand;
+	if (pos == EquipPos::FullBody) return armour_piece(other);
+	return armour_piece(pos) && other == EquipPos::FullBody;
 }
 
 double damage_record_factor(int damaged, int undamaged)

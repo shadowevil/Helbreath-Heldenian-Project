@@ -510,6 +510,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_first_swing_ms.reset();
 	m_last_swing_ms.reset();
 	m_swings = 0;
+	m_swings_at_hit = 0;
 	m_dry_swings = 0;
 	m_hits_seen = best->hits_taken;
 	m_damage_seen = best->damage_taken;
@@ -733,7 +734,11 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	{
 		const int landed = target->hits_taken - m_hits_seen;
 		m_hits_seen = target->hits_taken;
-		session.note_landed_hit();   // its weapon should wear now (a pending equip is checked against that)
+		// Its weapon should wear now (a pending equip is checked against that), but only for a hit that can be its own (HH-0664 review 1)
+		const bool others_hitting = (seen.player_last_ms && now - *seen.player_last_ms < courtesy_ms)
+			|| (m_extra_last_ms && now - *m_extra_last_ms < courtesy_ms);
+		if (own_landed_hit(m_swings, m_swings_at_hit, others_hitting)) session.note_landed_hit();
+		m_swings_at_hit = m_swings;
 		m_dry_swings = 0;
 		if (target->damage_taken > m_damage_seen)
 		{

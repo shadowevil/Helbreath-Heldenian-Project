@@ -136,6 +136,76 @@ struct brain_settings
 	bool decision_log = true;               // one line per decision on the brain log
 };
 
+/// <summary>Town errands (HH-0667, d-167: every part of a bot's behaviour is tunable): when a bot goes to town, what it keeps, buys,
+/// repairs and banks, and how it paces itself there. Each key has its range; a value outside it fails the load with one line per bad key.</summary>
+/// <tags>bots.json, errands, shops, bank</tags>
+/// <remarks>Server limits stay in code (12 sell entries, 1..50 a purchase, the client's 8-tile deposit reach). Shares are of the
+/// maximum (slots, weight, durability); scores are 0..1 against min_score.</remarks>
+struct errand_settings
+{
+	// When to go (bot_errands.h errand_due)
+	int bag_full_free_slots = 5;           // this few free bag slots or fewer: the bag is full (urgent)
+	double bag_full_weight_share = 0.9;    // or this share of the carry weight
+	int bag_nearly_full_free_slots = 10;   // nearly full (not urgent)
+	int min_sellable_full = 3;             // a full bag sends it to town only when this many slots can be sold or banked
+	int min_sellable_nearly_full = 5;
+	double weapon_worn_share = 0.1;        // the worn weapon's durability below this share: repair (not urgent)
+	double score_bag_full = 1.0;
+	double score_weapon_broken = 0.95;
+	double score_out_of_supplies = 0.7;
+	double score_weapon_worn = 0.6;
+	double score_upgrade = 0.5;
+	double score_nearly_full = 0.5;
+	double min_score = 0.5;                // an errand below this score is not due
+	int spacing_minutes = 15;              // between errands that are not urgent
+	int urgent_spacing_minutes = 3;        // between urgent ones (an errand that could not empty the bag does not repeat at once)
+	int failure_backoff_minutes = 10;      // no errand at all after one failed
+	int urgent_check_seconds = 5;          // how often a hunt is checked for an urgent errand (it stops between fights)
+	// What to carry (supply_targets_for: base + per_caution x caution, rounded)
+	int health_base = 4;
+	double health_per_caution = 6.0;
+	int mana_base = 4;                     // mages only
+	double mana_per_caution = 4.0;
+	int revitalizing_base = 1;             // the poison cure
+	double revitalizing_per_caution = 2.0;
+	int food_base = 2;
+	double food_per_caution = 2.0;
+	double recall_min_caution = 0.3;       // a bot this cautious or more carries recall scrolls
+	int recall_count = 1;
+	double keep_supplies_factor = 2.0;     // supplies past this times the target are sold
+	int free_slots_after_buying = 8;       // purchases never fill the bag past this many free slots
+	// Spending (greed is thrift: a greedy bot spends less and banks sooner)
+	double weapon_budget_share = 0.8;      // of the gold left after supplies, less weapon_budget_greed_cut x greed
+	double weapon_budget_greed_cut = 0.5;
+	double armour_budget_share = 0.25;     // of the gold left after the weapon, for one cheap armour piece
+	double upgrade_margin = 1.2;           // a weapon is an upgrade when its damage a second beats the current by this factor
+	int pocket_gold_base = 100;            // kept on hand: base + per_level x level
+	int pocket_gold_per_level = 20;
+	int deposit_min_base = 100;            // a surplus past the pocket is banked from base + thrift x (1 - greed)
+	int deposit_min_thrift = 400;
+	double repair_below_share = 0.5;       // at the blacksmith, a worn weapon below this share is repaired
+	int max_sell_batches = 4;              // sell lists at one stop (12 items each)
+	int max_bank_items = 5;                // items deposited on one errand (gold aside)
+	// Pacing
+	int browse_min_ms = 2000;              // standing at a counter before the first action
+	int browse_max_ms = 6000;
+	int action_min_ms = 800;               // between actions
+	int action_max_ms = 3000;
+	int answer_timeout_ms = 5000;          // a request with no answer this long has failed (never sent again)
+	int keeper_search_tries = 3;           // walks further in when the keeper is not in view
+	int keeper_wait_ms = 3000;             // looks for the keeper this long after a door or a walk in (NPCs arrive with the entity batches)
+	int walk_in_min_tiles = 3;             // how far each walk further in goes
+	int walk_in_max_tiles = 6;
+	int approach_min_tiles = 2;            // how close it walks to a keeper
+	int approach_max_tiles = 3;
+	int task_timeout_minutes = 20;         // the whole errand
+	// Hunger and the supplies' gold (after the HH-0667 live run: bots starved on a hunt that a non-urgent errand never stopped)
+	int starving_hunger = 30;              // no food and hunger this low or lower: an urgent errand (at 0 nothing regenerates)
+	double score_starving = 0.9;
+	int food_hunger_target = 50;           // food bought on top of the target to bring hunger up to this (it eats them as it shops)
+	int supply_keep_gold = 20;             // supplies past one of each kind never spend the last of this much gold
+};
+
 /// <summary>How the bots walk (HH-0653).</summary>
 /// <tags>bots.json, movement, pacing</tags>
 struct movement_settings
@@ -166,6 +236,7 @@ struct bot_config
 	movement_settings movement;
 	report_settings reports;
 	brain_settings brain;
+	errand_settings errands;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

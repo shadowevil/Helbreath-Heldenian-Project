@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:32Z",
-  "updated": "2026-12-06T17:10:31Z",
+  "updated": "2026-12-06T18:13:41Z",
   "links": {
     "commits": [],
     "files": [
@@ -27,6 +27,23 @@
     ]
   },
   "body": "shop list/buy/sell, bank deposit/withdraw, equip_item with requirement checks, a full bag triggers a return. Verify the weapon-skill manual behaviour first.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a full-bag bot sells, banks its surplus, buys potions and a better weapon, equips it and returns to hunt, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From the HH-0664 final review, 2026-12-06 (carry into B5):** (1) note_landed_hit (bot_tasks_hunt.cpp:730, bot_world_view.cpp:215) treats any rise in the target's hits_taken as the bot's own hit, so another attacker's hits can falsely refuse a working weapon for the session; call it only when the bot swung since the last rise and skip while a player is engaged (Damage entry attacker_weapon is a second check). (2) bot_session.cpp:248 - a weapon that breaks on its first counted hit is logged as an equip refusal; check durability 0 first. (3) refused equips are keyed by bag slot; refilled slots get skipped. Also: bots wear out the 300-durability starter dagger in ~300 hits and then fight bare-handed (7 of 10 by level 12 in the 2026-12-06 runs) - B5 must repair or buy.\n\n**From the HH-0666 final review, 2026-12-06 (carry into B5):** bot_tasks_survival.cpp:196 - the recall-wait flight check runs before m_hits.update (:198), so a flight leg can cut off a running defence that later resumes against a gone target; guard :196 with !m_hits.active() or reset the defence when a leg starts. Nit: 'rests on' (:262) logs after each defence; log it on the first rest only.\n\n**d-167, 2026-12-06:** every new behaviour constant B5 adds (errand triggers, price and thrift rules, repair thresholds, upgrade margins) is read from bots.json with its default, validated on load; existing B1-B4 constants move in B9 (HH-0671).\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-06T17:32:12Z",
+      "body": "Editor (B5) report, 2026-12-06: implemented and built; ready for review.\n\n- New: bot_errands.h/.cpp (pure: server prices for buy, sell and repair; supply targets; bag verdicts; weapon and armour choice; gold plan; errand trigger and back-off) and bot_tasks_errand.h/.cpp (errand_task: warehouse withdraw, blacksmith, general shop, warehouse deposit).\n- Brain: an errand is scored before the hunt; a hunt is stopped between fights for an urgent errand (bag full, or weapon broken with no spare). The brain file gets an \"errands\" key; the progress CSV gets 8 new columns.\n- d-167: a new bots.json \"errands\" section with 49 keys, each range-checked; every bad key is named and the load then fails.\n- Carry-overs done: own_landed_hit guard; durability 0 checked first; refused equips keyed by (slot, item id); the flee leg guarded by !m_hits.active(); \"rests on\" logged once.\n- Builds: Windows and Linux clean. Brain-check 219 of 219 on both (Linux on a scratch copy of world.db).\n- Server bugs found: none. Protocol and releases unchanged."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-06T17:45:08Z",
+      "body": "Editor update after the advisor pass, 2026-12-06:\n\n- A stop request now finishes the errand instead of failing it, so there is no back-off.\n- The new weapon is equipped only when its skill is above 0. If the purchase failed, the old weapon's repair runs instead.\n- One weapon budget rule (weapon_budget) is used by the errand check, the plan and the counter. The withdrawal takes as many bank gold slots as the plan needs.\n- Supplies: one of each kind it lacks comes first, so a poor bot still buys food.\n- The deposit stop is skipped when there is nothing to bank.\n- The equip watch, the refused-equip filter and the displacement rule are now pure planner helpers with their own brain-check cases.\n- d-167: the errands section now has 52 keys, after adding keeper_wait_ms, walk_in_min_tiles and walk_in_max_tiles. This replaces the 49 in my earlier comment.\n- Builds: Windows and Linux both clean.\n- Brain-check: 224 of 224 on both platforms.\n- Gaps:\n  - A cause the errand cannot fix repeats every spacing interval (for example, an item missing from the seasonal list, or sales refused).\n  - Bank gold slots are not consolidated.\n  - /simplify was run inline, because agents may not spawn agents."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-06T18:13:41Z",
+      "body": "Review fixes (checkpoint 9d83281e for the errand files; config/brain/population/brain-check under the earlier checkpoints):\n1. m_stops out-of-bounds: stops_over() checked after every begin_stop in update(); keeper() and act() guarded; a skipped deposit is no failure.\n2. The bought weapon and manual are tracked by the bag slot they landed in (bag diff) and never sold on the errand; equip() takes that exact slot.\n3. Bank verdicts count (trigger, plan, deposit stop) only while can_bank: max_bank_items > 0 and room in the bank.\n4. upgrade_margin uses <=; load cross-check weapon_worn_share <= repair_below_share.\n5. Nits: better broken spares repaired (gold past supplies) and wielded; errand_urgent shares make_errand's town check; supply_keep_gold floor on the top-up only; purchase.use optional; dead shop check removed; to_json forward decl removed; docs; update() approach/pause in named handlers.\nStarving (live bots 8, 12): new urgent \"starving\" trigger (no food, hunger <= starving_hunger) and food bought up to food_hunger_target.\nNew keys: starving_hunger 30, score_starving 0.9, food_hunger_target 50, supply_keep_gold 20.\nLinux build clean, brain-check 233/233. Windows build waits for the live run to release BotHost.exe."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -36,16 +53,16 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T16:48:22Z",
-          "done": null
+          "done": "2026-12-06T17:32:03Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T17:32:04Z",
+          "done": "2026-12-06T17:32:04Z"
         },
         {
           "id": "S3",

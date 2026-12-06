@@ -145,6 +145,8 @@
     <ClCompile Include="bot_planner.cpp" />
     <ClCompile Include="bot_stat_plan.cpp" />
     <ClCompile Include="bot_tasks_town.cpp" />
+    <ClCompile Include="bot_errands.cpp" />
+    <ClCompile Include="bot_tasks_errand.cpp" />
     <ClCompile Include="bot_walk_test.cpp" />
     <ClCompile Include="bot_world_db.cpp" />
     <ClCompile Include="bot_world_view.cpp" />
@@ -190,6 +192,8 @@
     <ClInclude Include="bot_planner.h" />
     <ClInclude Include="bot_stat_plan.h" />
     <ClInclude Include="bot_tasks_town.h" />
+    <ClInclude Include="bot_errands.h" />
+    <ClInclude Include="bot_tasks_errand.h" />
     <ClInclude Include="bot_walk_test.h" />
     <ClInclude Include="bot_world_db.h" />
     <ClInclude Include="bot_world_view.h" />

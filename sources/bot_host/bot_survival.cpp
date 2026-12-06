@@ -48,6 +48,7 @@ std::string_view item_use_name(item_use::type use)
 	case item_use::cure:    return "cure (revitalizing potion)";
 	case item_use::food:    return "food";
 	case item_use::recall:  return "recall scroll";
+	case item_use::manual:  return "manual";
 	}
 	return "item";
 }
@@ -64,6 +65,7 @@ bool serves(const item_info& item, item_use::type use)
 	case item_use::cure:    return effect == item_ids::ItemEffectType::SP;
 	case item_use::food:    return effect == item_ids::ItemEffectType::HPStock;
 	case item_use::recall:  return effect == item_ids::ItemEffectType::Magic && !item.effect_values.empty() && item.effect_values[0] == recall_effect_value;
+	case item_use::manual:  return effect == item_ids::ItemEffectType::StudySkill;
 	}
 	return false;
 }
@@ -335,7 +337,8 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 	case item_use::stamina: need = view.max_sp - view.sp; break;
 	case item_use::food:    need = 100 - std::max(view.hunger, 0); break;
 	case item_use::cure:
-	case item_use::recall:  break;
+	case item_use::recall:
+	case item_use::manual:  break;
 	}
 	const int slot = pick_item(data, character, *wanted, need);
 	if (slot >= 0 && send(session, slot, *wanted, now))
@@ -353,6 +356,11 @@ bool survival_guard::use_recall(bot_session& session, const game_data& data, bot
 	if (m_pending || !reached(now, m_next_use_ms)) return false;
 	const int slot = pick_item(data, session.character(), item_use::recall, 0);
 	return slot >= 0 && send(session, slot, item_use::recall, now);
+}
+
+bool survival_guard::use_manual(bot_session& session, int slot, bot_time now)
+{
+	return !busy(now) && send(session, slot, item_use::manual, now);
 }
 
 bool survival_guard::send(bot_session& session, int slot, item_use::type use, bot_time now)
@@ -378,6 +386,7 @@ void survival_guard::follow(const bot_session& session, std::mt19937& random, bo
 		case item_use::food:   ++m_used.food; break;
 		case item_use::cure:   ++m_used.cures; break;
 		case item_use::recall: ++m_used.recalls; break;
+		case item_use::manual: ++m_used.manuals; break;
 		default:               ++m_used.potions; break;
 		}
 	}

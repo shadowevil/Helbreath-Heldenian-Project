@@ -1,0 +1,562 @@
+// bot_errands.cpp: town errands' pure decisions. Notes: bot_errands.h.
+
+#include "bot_errands.h"
+#include "bot_character.h"
+#include "bot_game_data.h"
+#include "bot_planner.h"
+#include "game/balance_constants.h"
+#include "item/item_enums.h"
+#include "shared_calculations.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <format>
+
+namespace hb::bot_host
+{
+
+namespace calc = hb::shared::calc;
+namespace item_ids = hb::shared::item;
+using item_ids::EquipPos;
+using item_ids::ItemEffectType;
+
+/// <summary>The items row's place.</summary>
+static EquipPos position_of(const item_info& info)
+{
+	return static_cast<EquipPos>(info.equip_pos);
+}
+
+/// <summary>Whether an items row is a weapon a bot swings: right hand or two hands, an attack effect, no bow.</summary>
+static bool is_melee_weapon(const item_info& info)
+{
+	const EquipPos pos = position_of(info);
+	return (pos == EquipPos::RightHand || pos == EquipPos::TwoHand) && info.weapon_class != item_ids::weapon_class::bow
+		&& static_cast<ItemEffectType>(info.effect_type) == ItemEffectType::Attack;
+}
+
+/// <summary>Whether the item in a slot wears and is worn out.</summary>
+static bool broken(const item_info& info, const item_slot& slot)
+{
+	return info.durability > 0 && slot.durability <= 0;
+}
+
+/// <summary>A value rounded to a whole count, never below 0.</summary>
+static int whole(double value)
+{
+	return std::max(0, static_cast<int>(std::lround(value)));
+}
+
+std::vector<std::string> errand_buildings(std::string_view town, std::string_view kind)
+{
+	const std::string_view number = town == "aresden" ? "1" : town == "elvine" ? "2" : "";
+	if (number.empty()) return {};
+	return {std::format("{}_{}", kind, number), std::format("{}_{}f", kind, number)};
+}
+
+int buy_price(int sell_price, int charisma)
+{
+	const int cost = sell_price;
+	const int ratio = (charisma - 10) / 4;   // C++ truncation, as the server's int division
+	int discount = static_cast<int>(static_cast<double>(cost) * (static_cast<double>(ratio) / 100.0));
+	if (discount >= cost / 2) discount = cost / 2 - 1;
+	discount = std::max(discount, 0);
+	return cost - discount;
+}
+
+int sale_price(const item_info& info, const item_slot& slot, bool traveller)
+{
+	if (info.id == item_ids::ItemId::Gold || info.sell_price <= 0 || broken(info, slot)) return 0;
+	const bool wears = info.durability > 0;
+	const double wear = wears ? static_cast<double>(slot.durability) / info.durability : 1.0;
+	const std::int64_t unit = wears ? static_cast<std::int64_t>(wear * 0.5 * info.sell_price) : info.sell_price / 2;
+	std::int64_t price = unit * static_cast<std::int64_t>(std::max<std::uint64_t>(slot.count, 1));
+	if (traveller) price /= 2;
+	return static_cast<int>(std::clamp<std::int64_t>(price, 1, 1000000));
+}
+
+int repair_price(const item_info& info, int durability)
+{
+	if (info.durability <= 0) return -1;
+	if (durability <= 0) return info.sell_price / 2;
+	const double left = static_cast<double>(durability) / info.durability * 0.5 * info.sell_price;
+	return std::max(0, static_cast<int>(static_cast<double>(info.sell_price / 2) - left));
+}
+
+bool can_wear(const item_info& info, const bot_character& character)
+{
+	if (info.type != item_ids::item_type::equipment || info.level_requirement > character.level) return false;
+	if (info.gender_requirement != 0 && info.gender_requirement != character.gender) return false;
+	const int strength = (info.weight + hb::shared::balance::weight_units_per_stone - 1) / hb::shared::balance::weight_units_per_stone;
+	if (strength > character.stats.str) return false;
+	const EquipPos pos = position_of(info);
+	if (pos != EquipPos::Body && pos != EquipPos::Boots && pos != EquipPos::Arms && pos != EquipPos::Head) return true;
+	if (info.effect_values.size() < 5) return true;
+	const int need = info.effect_values[4];
+	switch (info.effect_values[3])
+	{
+	case 10: return character.stats.str >= need;
+	case 11: return character.stats.dex >= need;
+	case 12: return character.stats.vit >= need;
+	case 13: return character.stats.intel >= need;
+	case 14: return character.stats.mag >= need;
+	case 15: return character.stats.chr >= need;
+	default: return true;
+	}
+}
+
+double weapon_rate(const item_info* info, int str)
+{
+	if (!info)
+	{
+		return fist_damage(str) * 1000.0 / calc::swing_time(0);
+	}
+	return average_effect(*info) * 1000.0 / calc::swing_time(calc::attack_delay(info->swing_speed, str, 0));
+}
+
+int supply_targets::of(item_use::type use) const
+{
+	switch (use)
+	{
+	case item_use::health:  return health;
+	case item_use::mana:    return mana;
+	case item_use::stamina:
+	case item_use::cure:    return revitalizing;
+	case item_use::food:    return food;
+	case item_use::recall:  return recall;
+	case item_use::manual:  return 0;
+	}
+	return 0;
+}
+
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution)
+{
+	const double c = std::clamp(caution, 0.0, 1.0);
+	supply_targets targets;
+	targets.health = whole(settings.health_base + settings.health_per_caution * c);
+	targets.mana = build == build_kind::mage ? whole(settings.mana_base + settings.mana_per_caution * c) : 0;
+	targets.revitalizing = whole(settings.revitalizing_base + settings.revitalizing_per_caution * c);
+	targets.food = whole(settings.food_base + settings.food_per_caution * c);
+	targets.recall = c >= settings.recall_min_caution ? settings.recall_count : 0;
+	return targets;
+}
+
+/// <summary>The cheapest item of a use in the general shop's world.db stock at this CHR; nullptr when it sells none.</summary>
+static const item_info* cheapest_supply(const game_data& data, const bot_character& character, item_use::type use)
+{
+	const item_info* cheapest = nullptr;
+	for (const shop_entry& entry : data.shop_of_npc(errand_keeper::shop))
+	{
+		const item_info* info = data.item(entry.item_id);
+		if (!info || entry.made_plus != 0 || !serves(*info, use)) continue;
+		if (!cheapest || buy_price(info->sell_price, character.stats.chr) < buy_price(cheapest->sell_price, character.stats.chr)) cheapest = info;
+	}
+	return cheapest;
+}
+
+supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
+	double caution)
+{
+	supply_targets targets = supply_targets_for(settings, build, caution);
+	const int deficit = character.hunger < 0 ? 0 : settings.food_hunger_target - character.hunger;
+	const item_info* food = deficit > 0 ? cheapest_supply(data, character, item_use::food) : nullptr;
+	const double effect = food ? average_effect(*food) : 0.0;
+	if (effect > 0.0) targets.food += static_cast<int>(std::ceil(deficit / effect));
+	return targets;
+}
+
+std::vector<purchase> plan_supplies(const game_data& data, const bot_character& character, const supply_targets& targets,
+	const std::vector<int>& stock, const supply_limits& limits)
+{
+	std::vector<purchase> plan;
+	std::int64_t spent = 0;
+	int used = 0;
+	const auto fill = [&](item_use::type use, int target, std::int64_t money, int room)
+	{
+		int planned = 0;
+		for (const purchase& p : plan)
+		{
+			if (p.use == use) planned += p.quantity;
+		}
+		const int wanted = target - count_for(data, character, use) - planned;
+		const std::int64_t budget = money - spent;
+		const int slots = room - used;
+		if (wanted <= 0 || slots <= 0 || budget <= 0) return;
+		const item_info* cheapest = nullptr;
+		const item_info* biggest = nullptr;
+		for (const int id : stock)
+		{
+			const item_info* info = data.item(id);
+			if (!info || !serves(*info, use)) continue;
+			const int price = buy_price(info->sell_price, character.stats.chr);
+			if (price <= 0 || price > budget) continue;
+			if (!cheapest || price < buy_price(cheapest->sell_price, character.stats.chr)) cheapest = info;
+			if (!biggest || average_effect(*info) > average_effect(*biggest)) biggest = info;
+		}
+		const item_info* pick = slots < wanted && biggest ? biggest : cheapest;
+		if (!pick) return;
+		const int price = buy_price(pick->sell_price, character.stats.chr);
+		const int quantity = static_cast<int>(std::min<std::int64_t>({wanted, slots, budget / price}));
+		if (quantity <= 0) return;
+		const auto same = std::find_if(plan.begin(), plan.end(), [&](const purchase& p) { return p.item_id == pick->id; });
+		if (same != plan.end()) same->quantity += quantity;
+		else plan.push_back({pick->id, quantity, price, use});
+		spent += static_cast<std::int64_t>(quantity) * price;
+		used += quantity;
+	};
+	constexpr std::array<item_use::type, 5> order{item_use::health, item_use::food, item_use::stamina, item_use::mana, item_use::recall};
+	// One of each kind it lacks first, with all it has (a poor or laden bot still eats), then each kind up to its target within the keeps
+	for (const item_use::type use : order) fill(use, std::min(targets.of(use), 1), limits.budget, limits.free_slots);
+	for (const item_use::type use : order) fill(use, targets.of(use), limits.budget - limits.keep_gold, limits.free_slots - limits.keep_slots);
+	return plan;
+}
+
+/// <summary>Whether something is worn on a place (a full-body robe covers body, arms and legs).</summary>
+static bool worn_on(const game_data& data, const bot_character& character, EquipPos place)
+{
+	for (const item_slot& slot : character.bag)
+	{
+		if (slot.empty() || !slot.equipped) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (!info) continue;
+		const EquipPos pos = position_of(*info);
+		if (pos == place) return true;
+		if (pos == EquipPos::FullBody && (place == EquipPos::Body || place == EquipPos::Arms || place == EquipPos::Leggings)) return true;
+		if (pos == EquipPos::TwoHand && (place == EquipPos::RightHand || place == EquipPos::LeftHand)) return true;
+	}
+	return false;
+}
+
+/// <summary>The best broken weapon's slot (by rate) when nothing is wielded; -1 otherwise.</summary>
+static int broken_main_weapon(const game_data& data, const bot_character& character)
+{
+	if (equipped_weapon(data, character) != 0) return -1;
+	int best = -1;
+	double best_rate = 0.0;
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		const item_info* info = slot.empty() ? nullptr : data.item(slot.item_id);
+		if (!info || !is_melee_weapon(*info) || !broken(*info, slot) || !knows_weapon_skill(character, *info)) continue;
+		const double rate = weapon_rate(info, character.stats.str);
+		if (best < 0 || rate > best_rate)
+		{
+			best = static_cast<int>(i);
+			best_rate = rate;
+		}
+	}
+	return best;
+}
+
+int repair_target(const game_data& data, const bot_character& character, double share)
+{
+	if (const int broken_slot = broken_main_weapon(data, character); broken_slot >= 0) return broken_slot;
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		const item_info* info = slot.empty() || !slot.equipped ? nullptr : data.item(slot.item_id);
+		if (!info || !is_melee_weapon(*info) || info->durability <= 0) continue;
+		if (static_cast<double>(slot.durability) < share * info->durability) return static_cast<int>(i);
+	}
+	return -1;
+}
+
+int spare_repair_target(const game_data& data, const bot_character& character, const std::vector<int>& skip)
+{
+	const int main = broken_main_weapon(data, character);
+	const double wielded_rate = weapon_rate(data.item(equipped_weapon(data, character)), character.stats.str);
+	int best = -1;
+	double best_rate = wielded_rate;
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		const int index = static_cast<int>(i);
+		const item_info* info = slot.empty() || slot.equipped ? nullptr : data.item(slot.item_id);
+		if (!info || index == main || std::find(skip.begin(), skip.end(), index) != skip.end()) continue;
+		if (!is_melee_weapon(*info) || !broken(*info, slot) || !knows_weapon_skill(character, *info) || !can_wear(*info, character)) continue;
+		const double rate = weapon_rate(info, character.stats.str);
+		if (rate > best_rate)
+		{
+			best = index;
+			best_rate = rate;
+		}
+	}
+	return best;
+}
+
+double current_weapon_rate(const game_data& data, const bot_character& character, const std::vector<int>& refused)
+{
+	const int str = character.stats.str;
+	if (const item_info* wielded = data.item(equipped_weapon(data, character))) return weapon_rate(wielded, str);
+	int slot = broken_main_weapon(data, character);
+	if (slot < 0) slot = usable_weapon_slot(data, character, refused);
+	if (slot >= 0) return weapon_rate(data.item(character.bag[static_cast<std::size_t>(slot)].item_id), str);
+	return weapon_rate(nullptr, str);
+}
+
+std::vector<std::pair<int, int>> world_stock(const game_data& data, int npc_config_id)
+{
+	std::vector<std::pair<int, int>> stock;
+	for (const shop_entry& entry : data.shop_of_npc(npc_config_id)) stock.emplace_back(entry.item_id, entry.made_plus);
+	return stock;
+}
+
+std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const supply_targets& targets, const std::vector<int>& refused)
+{
+	std::vector<bag_entry> verdicts;
+	const item_info* wielded = data.item(equipped_weapon(data, character));
+	const double wielded_rate = weapon_rate(wielded, character.stats.str);
+	const int best_spare = usable_weapon_slot(data, character, refused);
+	const int to_repair = broken_main_weapon(data, character);
+	std::array<int, item_use::manual + 1> supplies{};
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		if (slot.empty() || slot.item_id == item_ids::ItemId::Gold) continue;
+		const int index = static_cast<int>(i);
+		const item_info* info = data.item(slot.item_id);
+		const auto verdict = [&](bag_verdict v, std::string_view why) { verdicts.push_back({index, v, why}); };
+		if (slot.equipped) { verdict(bag_verdict::keep, "worn"); continue; }
+		if (!info) { verdict(bag_verdict::keep, "unknown item"); continue; }
+		if (slot.prefix_type != 0 || slot.secondary_type != 0) { verdict(bag_verdict::bank, "attributed"); continue; }
+
+		std::optional<item_use::type> use;
+		for (const item_use::type u : {item_use::health, item_use::mana, item_use::stamina, item_use::food, item_use::recall})
+		{
+			if (serves(*info, u)) use = u;
+		}
+		if (use)
+		{
+			supplies[*use] += static_cast<int>(std::max<std::uint64_t>(slot.count, 1));
+			const int keep = std::max(1, whole(targets.of(*use) * settings.keep_supplies_factor));
+			verdict(supplies[*use] <= keep || info->sell_price <= 0 ? bag_verdict::keep : bag_verdict::sell,
+				supplies[*use] <= keep ? "supplies" : "surplus supplies");
+			continue;
+		}
+		if (serves(*info, item_use::manual))
+		{
+			// A weapon skill at 0 whose weapon it carries: read it on this errand
+			const int skill = info->effect_values.empty() ? -1 : info->effect_values[0];
+			const bool unread = skill >= 0 && skill < static_cast<int>(character.skill_mastery.size())
+				&& character.skill_mastery[static_cast<std::size_t>(skill)] == 0;
+			const bool has_weapon = unread && std::any_of(character.bag.begin(), character.bag.end(), [&](const item_slot& other)
+			{
+				const item_info* weapon = other.empty() ? nullptr : data.item(other.item_id);
+				return weapon && is_melee_weapon(*weapon) && weapon->related_skill == skill;
+			});
+			verdict(has_weapon ? bag_verdict::keep : bag_verdict::sell, has_weapon ? "manual to read" : "manual it needs not");
+			continue;
+		}
+		if (index == to_repair) { verdict(bag_verdict::keep, "weapon to repair"); continue; }
+		if (index == best_spare && weapon_rate(info, character.stats.str) > wielded_rate) { verdict(bag_verdict::keep, "weapon to wield"); continue; }
+		if (info->sell_price <= 0) { verdict(bag_verdict::keep, "cannot be sold"); continue; }
+		if (broken(*info, slot)) { verdict(bag_verdict::keep, "broken: cannot be sold"); continue; }
+		const EquipPos pos = position_of(*info);
+		const bool armour = static_cast<ItemEffectType>(info->effect_type) == ItemEffectType::Defense && pos != EquipPos::None;
+		if (armour && can_wear(*info, character) && !worn_on(data, character, pos)) { verdict(bag_verdict::keep, "armour to wear"); continue; }
+		verdict(bag_verdict::sell, "loot");
+	}
+	return verdicts;
+}
+
+bool can_bank(const errand_settings& settings, const bot_character& character)
+{
+	return settings.max_bank_items > 0 && (character.max_bank_items <= 0 || character.bank_used() < character.max_bank_items);
+}
+
+int emptiable_slots(const errand_settings& settings, const bot_character& character, const std::vector<bag_entry>& verdicts)
+{
+	const bool bank = can_bank(settings, character);
+	return static_cast<int>(std::count_if(verdicts.begin(), verdicts.end(), [bank](const bag_entry& e)
+	{
+		return e.verdict == bag_verdict::sell || (bank && e.verdict == bag_verdict::bank);
+	}));
+}
+
+std::optional<weapon_offer> choose_weapon(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const std::vector<std::pair<int, int>>& stock, std::int64_t budget, double current_rate)
+{
+	std::optional<weapon_offer> best;
+	for (const auto& [id, plus] : stock)
+	{
+		const item_info* info = data.item(id);
+		if (plus != 0 || !info || !is_melee_weapon(*info) || !can_wear(*info, character)) continue;
+		weapon_offer offer{id, buy_price(info->sell_price, character.stats.chr), 0, 0, weapon_rate(info, character.stats.str)};
+		if (offer.rate <= current_rate * settings.upgrade_margin) continue;   // at a margin of 1 the weapon it holds is no upgrade
+		if (!knows_weapon_skill(character, *info))
+		{
+			// Its manual from the same counter, or not at all
+			for (const auto& [manual_id, manual_plus] : stock)
+			{
+				const item_info* manual = data.item(manual_id);
+				if (manual_plus == 0 && manual && serves(*manual, item_use::manual) && !manual->effect_values.empty()
+					&& manual->effect_values[0] == info->related_skill)
+				{
+					offer.manual_id = manual_id;
+					offer.manual_price = buy_price(manual->sell_price, character.stats.chr);
+					break;
+				}
+			}
+			if (offer.manual_id == 0) continue;
+		}
+		if (offer.total() > budget) continue;
+		if (!best || offer.rate > best->rate || (offer.rate == best->rate && offer.total() < best->total())) best = offer;
+	}
+	return best;
+}
+
+int choose_armour(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock, std::int64_t budget,
+	bool two_handed)
+{
+	int best = 0;
+	int best_defence = 0;
+	int best_price = 0;
+	for (const auto& [id, plus] : stock)
+	{
+		const item_info* info = data.item(id);
+		if (plus != 0 || !info || static_cast<ItemEffectType>(info->effect_type) != ItemEffectType::Defense || info->effect_values.empty()) continue;
+		const EquipPos pos = position_of(*info);
+		const bool place = pos == EquipPos::Body || pos == EquipPos::Leggings || pos == EquipPos::Boots || pos == EquipPos::Arms
+			|| pos == EquipPos::Head || (pos == EquipPos::LeftHand && !two_handed);
+		if (!place || worn_on(data, character, pos) || !can_wear(*info, character)) continue;
+		const int price = buy_price(info->sell_price, character.stats.chr);
+		const int defence = info->effect_values[0];
+		if (price > budget || defence <= 0) continue;
+		if (best == 0 || defence > best_defence || (defence == best_defence && price < best_price))
+		{
+			best = id;
+			best_defence = defence;
+			best_price = price;
+		}
+	}
+	return best;
+}
+
+std::int64_t weapon_budget(const errand_settings& settings, std::int64_t gold, std::int64_t supplies, double greed)
+{
+	const double share = std::max(0.0, settings.weapon_budget_share - settings.weapon_budget_greed_cut * std::clamp(greed, 0.0, 1.0));
+	return static_cast<std::int64_t>(static_cast<double>(std::max<std::int64_t>(gold - supplies, 0)) * share);
+}
+
+std::int64_t supply_estimate(const game_data& data, const bot_character& character, const supply_targets& targets, const supply_limits& limits)
+{
+	std::vector<int> stock;
+	for (const shop_entry& entry : data.shop_of_npc(errand_keeper::shop))
+	{
+		if (entry.made_plus == 0) stock.push_back(entry.item_id);
+	}
+	std::int64_t cost = 0;
+	for (const purchase& p : plan_supplies(data, character, targets, stock, limits)) cost += static_cast<std::int64_t>(p.quantity) * p.unit_price;
+	return cost;
+}
+
+std::int64_t pocket_gold(const errand_settings& settings, int level)
+{
+	return settings.pocket_gold_base + static_cast<std::int64_t>(settings.pocket_gold_per_level) * std::max(level, 1);
+}
+
+std::int64_t deposit_amount(const errand_settings& settings, std::int64_t carried, int level, double greed)
+{
+	const std::int64_t surplus = carried - pocket_gold(settings, level);
+	const double minimum = settings.deposit_min_base + settings.deposit_min_thrift * (1.0 - std::clamp(greed, 0.0, 1.0));
+	return static_cast<double>(surplus) >= minimum && surplus > 0 ? surplus : 0;
+}
+
+std::uint64_t bank_gold(const bot_character& character)
+{
+	std::uint64_t total = 0;
+	for (const item_slot& slot : character.bank)
+	{
+		if (slot.item_id == item_ids::ItemId::Gold) total += slot.count;
+	}
+	return total;
+}
+
+int bank_gold_slot(const bot_character& character, std::int64_t shortfall)
+{
+	int covering = -1;
+	int largest = -1;
+	for (std::size_t i = 0; i < character.bank.size(); ++i)
+	{
+		const item_slot& slot = character.bank[i];
+		if (slot.item_id != item_ids::ItemId::Gold || slot.count == 0) continue;
+		const int index = static_cast<int>(i);
+		if (static_cast<std::int64_t>(slot.count) >= shortfall && (covering < 0 || slot.count < character.bank[static_cast<std::size_t>(covering)].count))
+		{
+			covering = index;
+		}
+		if (largest < 0 || slot.count > character.bank[static_cast<std::size_t>(largest)].count) largest = index;
+	}
+	return covering >= 0 ? covering : largest;
+}
+
+errand_call errand_due(const errand_settings& settings, const errand_state& state)
+{
+	errand_call best;
+	const auto consider = [&best](bool applies, double score, bool urgent, std::string_view reason)
+	{
+		if (applies && score > best.score) best = {score, urgent, reason};
+	};
+	const bool full = state.free_slots <= settings.bag_full_free_slots || state.weight_share >= settings.bag_full_weight_share || state.cannot_carry;
+	consider(full && state.sellable >= settings.min_sellable_full, settings.score_bag_full, true, "bag full");
+	consider(state.weapon_broken && !state.spare_weapon && state.gold >= state.fix_price, settings.score_weapon_broken, true, "weapon broken");
+	consider(state.starving && state.food_price > 0 && state.gold >= state.food_price, settings.score_starving, !state.food_run_failed,
+		"starving");
+	consider(state.out_of_supplies && state.supply_price > 0 && state.gold >= state.supply_price, settings.score_out_of_supplies, false,
+		"out of supplies");
+	consider(!state.weapon_broken && state.weapon_wear < settings.weapon_worn_share && state.fix_price >= 0 && state.gold >= state.fix_price,
+		settings.score_weapon_worn, false, "weapon worn");
+	consider(state.upgrade, settings.score_upgrade, false, "weapon upgrade affordable");
+	consider(state.free_slots <= settings.bag_nearly_full_free_slots && state.sellable >= settings.min_sellable_nearly_full,
+		settings.score_nearly_full, false, "bag nearly full");
+	return best;
+}
+
+bool errand_may_start(const errand_settings& settings, const errand_call& call, bot_time now, std::optional<bot_time> last_errand_ms,
+	std::optional<bot_time> last_failure_ms)
+{
+	if (call.score <= 0.0 || call.score < settings.min_score) return false;
+	if (last_failure_ms && !reached(now, *last_failure_ms + static_cast<bot_time>(settings.failure_backoff_minutes) * 60000)) return false;
+	const int spacing = call.urgent ? settings.urgent_spacing_minutes : settings.spacing_minutes;
+	return !last_errand_ms || reached(now, *last_errand_ms + static_cast<bot_time>(spacing) * 60000);
+}
+
+errand_state errand_state_of(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const supply_targets& targets, const std::vector<int>& refused, bool upgrade)
+{
+	errand_state state;
+	state.free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
+	const long long limit = static_cast<long long>(character.max_load) * hb::shared::balance::weight_units_per_stone;
+	state.weight_share = limit > 0 ? static_cast<double>(carried_weight(data, character)) / static_cast<double>(limit) : 0.0;
+	state.sellable = emptiable_slots(settings, character, judge_bag(settings, data, character, targets, refused));
+	const int broken_slot = broken_main_weapon(data, character);
+	state.weapon_broken = broken_slot >= 0;
+	state.spare_weapon = usable_weapon_slot(data, character, refused) >= 0;
+	const int fix_slot = repair_target(data, character, 1.0);
+	if (fix_slot >= 0)
+	{
+		const item_slot& slot = character.bag[static_cast<std::size_t>(fix_slot)];
+		const item_info* info = data.item(slot.item_id);
+		state.fix_price = info ? repair_price(*info, slot.durability) : -1;
+		if (info && info->durability > 0 && slot.equipped) state.weapon_wear = static_cast<double>(slot.durability) / info->durability;
+	}
+	const bool no_health = targets.health > 0 && count_for(data, character, item_use::health) == 0;
+	const bool no_food = targets.food > 0 && count_for(data, character, item_use::food) == 0;
+	state.out_of_supplies = no_health || no_food;
+	state.starving = no_food && character.hunger >= 0 && character.hunger <= settings.starving_hunger;
+	state.gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
+	// The cheapest of what it is out of at the general shop: the least a supply run costs
+	const auto price_of = [&](item_use::type use)
+	{
+		const item_info* info = cheapest_supply(data, character, use);
+		return info ? buy_price(info->sell_price, character.stats.chr) : 0;
+	};
+	state.food_price = price_of(item_use::food);
+	const int health_price = no_health ? price_of(item_use::health) : 0;
+	const int food_price = no_food ? state.food_price : 0;
+	state.supply_price = health_price > 0 && food_price > 0 ? std::min(health_price, food_price) : std::max(health_price, food_price);
+	state.upgrade = upgrade;
+	return state;
+}
+
+} // namespace hb::bot_host

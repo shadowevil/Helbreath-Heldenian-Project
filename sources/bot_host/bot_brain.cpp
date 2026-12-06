@@ -9,6 +9,7 @@
 #include "bot_tasks.h"
 #include "bot_tasks_hunt.h"
 #include "bot_tasks_survival.h"
+#include "bot_tasks_errand.h"
 #include "bot_tasks_town.h"
 #include "log.h"
 #include <algorithm>
@@ -64,6 +65,12 @@ void bot_brain::on_login()
 	m_logout_rest_done = false;
 	m_starving_warned = false;
 	m_last_escape_ms.reset();
+	m_last_errand_ms.reset();
+	m_errand_failed_ms.reset();
+	m_cannot_carry_seen = 0;
+	m_next_urgent_check_ms = 0;
+	m_urgent_errand = false;
+	m_food_run_failed = false;
 }
 
 void bot_brain::update(const bot_session& session, bot_time now)
@@ -336,7 +343,7 @@ std::unique_ptr<bot_task> bot_brain::make_survival(task_context& context, bool l
 		log_decision(context, std::format("rest 1.00 ({})", reason));
 		return std::make_unique<survival_task>(context, survival_task::mode::rest, reason);
 	}
-	// At hunger 0 nothing regenerates: without food the bot can only go on as it is (buying food is B5)
+	// At hunger 0 nothing regenerates: without food the bot can only go on as it is until an errand buys some (HH-0667)
 	if (view.hunger == 0 && view.food_items == 0 && view.hp < view.max_hp * limits.rest_below_hp && !m_starving_warned)
 	{
 		m_starving_warned = true;
@@ -385,6 +392,14 @@ std::unique_ptr<bot_task> bot_brain::next_task(task_context& context, bool leavi
 		{
 			m_last_was_wander = false;
 			return civil;
+		}
+	}
+	if (m_character_known)
+	{
+		if (auto errand = make_errand(context, civil_note))
+		{
+			m_last_was_wander = false;
+			return errand;
 		}
 	}
 	// A player now and then walks about town between hunts, a sociable one more often; never two walks running
@@ -437,6 +452,87 @@ std::unique_ptr<bot_task> bot_brain::make_civil_right(task_context& context, std
 	log_decision(context, std::format("civil_right({}) {:.2f}{}", cityhall_of(context.home_town), score,
 		near_cap ? ", near the traveller cap" : home_side ? ", in its home town" : ""));
 	return std::make_unique<civil_right_task>(context);
+}
+
+errand_call bot_brain::assess_errand(const bot_session& session) const
+{
+	const errand_settings& settings = m_config.errands;
+	const bot_character& character = session.character();
+	const personality& traits = m_knowledge.traits();
+	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), traits.caution);
+	const std::vector<int> refused = session.refused_equips();
+	errand_state state = errand_state_of(settings, m_data, character, targets, refused, false);
+	state.cannot_carry = character.cannot_carry > m_cannot_carry_seen;
+	state.food_run_failed = m_food_run_failed;
+	// An upgrade the blacksmith's world.db stock offers within the weapon budget, by the same rule the errand plans with (the real
+	// list may lack it: seasons)
+	const std::int64_t gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
+	const std::int64_t supplies = supply_estimate(m_data, character, targets,
+		{gold, state.free_slots + state.sellable, settings.free_slots_after_buying, settings.supply_keep_gold});
+	state.upgrade = choose_weapon(settings, m_data, character, world_stock(m_data, errand_keeper::blacksmith),
+		weapon_budget(settings, gold, supplies, traits.greed), current_weapon_rate(m_data, character, refused)).has_value();
+	return errand_due(settings, state);
+}
+
+/// <summary>Whether the bot has a town to run errands in: its side's, else its home town, with shops (aresden or elvine).</summary>
+static bool has_errand_town(std::string_view home_town, const bot_session& session)
+{
+	const std::string side = session.character().side();
+	return !errand_buildings(side != "none" ? std::string_view(side) : home_town, "gshop").empty();
+}
+
+std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::string& note)
+{
+	if (!has_errand_town(context.home_town, context.session)) return nullptr;
+	const errand_call call = assess_errand(context.session);
+	if (call.score <= 0.0) return nullptr;
+	const bot_time now = now_ms();
+	if (!errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms))
+	{
+		note += std::format(" | errand {:.2f} waits ({})", call.score, call.reason);
+		return nullptr;
+	}
+	log_decision(context, std::format("errand {:.2f} ({}{}){}", call.score, call.reason, call.urgent ? ", urgent" : "", note));
+	m_urgent_errand = false;
+	return std::make_unique<errand_task>(context, std::string(call.reason));
+}
+
+bool bot_brain::errand_urgent(const bot_session& session, std::string_view home_town, bot_time now)
+{
+	if (!m_character_known || !has_errand_town(home_town, session)) return false;
+	if (!reached(now, m_next_urgent_check_ms)) return m_urgent_errand;
+	m_next_urgent_check_ms = now + static_cast<bot_time>(m_config.errands.urgent_check_seconds) * 1000;
+	const errand_call call = assess_errand(session);
+	m_urgent_errand = call.urgent && errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms);
+	return m_urgent_errand;
+}
+
+void bot_brain::note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now)
+{
+	m_last_errand_ms = now;
+	m_cannot_carry_seen = session.character().cannot_carry;
+	if (ok) ++m_counters.errands;
+	else
+	{
+		++m_counters.errands_failed;
+		m_errand_failed_ms = now;
+	}
+	m_counters.sold_gold += totals.sold_gold;
+	m_counters.spent_gold += totals.spent_gold;
+	m_counters.banked_gold += totals.banked_gold;
+	errand_record& record = m_knowledge.errands();
+	if (ok) ++record.errands;
+	record.sold_gold += totals.sold_gold;
+	record.spent_gold += totals.spent_gold;
+	record.banked_gold += totals.banked_gold;
+	record.last_unix = unix_seconds();
+	m_urgent_errand = false;
+	m_next_urgent_check_ms = now + static_cast<bot_time>(m_config.errands.urgent_check_seconds) * 1000;
+	// Starving still with nothing bought (none sold, no slot or gold): another trip would not help, so it waits the normal spacing
+	const bot_character& character = session.character();
+	m_food_run_failed = totals.food_bought == 0 && character.hunger >= 0 && character.hunger <= m_config.errands.starving_hunger
+		&& count_for(m_data, character, item_use::food) == 0;
+	m_knowledge.save(m_knowledge_dir);
 }
 
 std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wander_score, std::string_view note)

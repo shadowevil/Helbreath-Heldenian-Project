@@ -5,6 +5,7 @@
 
 #include "bot_clock.h"
 #include "bot_config.h"
+#include "bot_errands.h"
 #include "bot_knowledge.h"
 #include "bot_survival.h"
 #include <cstdint>
@@ -34,6 +35,11 @@ struct hunt_counters
 	int escapes = 0;          // fights it ran from (HH-0666)
 	int rests = 0;            // rests begun (between fights, after an escape, before a logout)
 	int recalls = 0;          // recalls that took it away
+	int errands = 0;          // town errands finished (HH-0667)
+	int errands_failed = 0;
+	std::int64_t sold_gold = 0;     // what its errands sold, spent and banked (deposits less withdrawals) this session
+	std::int64_t spent_gold = 0;
+	std::int64_t banked_gold = 0;
 };
 
 /// <summary>A bot's brain: lives as long as the run, across its sessions; the scheduler asks it for the next task.</summary>
@@ -103,6 +109,12 @@ public:
 	survival_guard& survival() { return m_survival; }
 	void note_recall() { ++m_counters.recalls; }
 	void note_rest() { ++m_counters.rests; }
+	/// <summary>Whether an urgent errand is due (HH-0667: the bag full, the weapon broken with no spare, starving), checked once every
+	/// errands.urgent_check_seconds: a hunt is asked to stop for it between fights. Never for a bot with no errand town.</summary>
+	bool errand_urgent(const bot_session& session, std::string_view home_town, bot_time now);
+	/// <summary>An errand ended (errand_task): its totals counted this session and in the brain file, which is saved; a failure backs
+	/// off errands for errands.failure_backoff_minutes.</summary>
+	void note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now);
 	/// <summary>The survival view of the character now: mage by build, the threat of the monsters next to it.</summary>
 	survival_view view_of(const bot_session& session, bool fighting) const;
 	/// <summary>The thresholds its caution sets.</summary>
@@ -159,6 +171,10 @@ private:
 	/// <summary>What a task wants before the next goal (HH-0666): a rest when hurt, or the logout's rest when hurt or poisoned; nullptr
 	/// otherwise.</summary>
 	std::unique_ptr<bot_task> make_survival(task_context& context, bool leaving);
+	/// <summary>The errand-due verdict now (errand_due on errand_state_of, the upgrade judged on the blacksmith's world.db stock).</summary>
+	errand_call assess_errand(const bot_session& session) const;
+	/// <summary>A town errand when one is due and may start (errand_may_start); nullptr otherwise, note saying why not.</summary>
+	std::unique_ptr<bot_task> make_errand(task_context& context, std::string& note);
 
 	/// <summary>A stat request out: what it added and the character before it.</summary>
 	struct stat_request
@@ -199,6 +215,14 @@ private:
 	bool m_logout_rest_done = false;              // a leave rests at most once
 	bool m_starving_warned = false;
 	std::optional<bot_time> m_last_escape_ms;     // the last escape's start (may_escape_again's cooldown)
+
+	// Errands (HH-0667); reset at each login
+	std::optional<bot_time> m_last_errand_ms;     // the last errand's end
+	std::optional<bot_time> m_errand_failed_ms;   // the last failed errand's end
+	int m_cannot_carry_seen = 0;                  // the session's CannotCarryMoreItem count when the last errand ended
+	bot_time m_next_urgent_check_ms = 0;
+	bool m_urgent_errand = false;
+	bool m_food_run_failed = false;   // the last errand left it starving with no food bought (errand_state::food_run_failed)
 };
 
 } // namespace hb::bot_host

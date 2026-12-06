@@ -2,7 +2,10 @@
 
 #include "bot_population.h"
 #include "bot_clock.h"
+#include "bot_errands.h"
+#include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_planner.h"
 #include "game/action/action_result.h"
 #include "log.h"
 #include <algorithm>
@@ -102,7 +105,8 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	if (!m_progress) hb::logger::warn("Population: cannot write {}; the run goes on without it", progress_file.string());
 	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s,task,kills,kills_per_hour,"
 		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used,citizen,points_unspent,stats,"
-		"hp,max_hp,hunger,poisoned,potions,food,cures,escapes,recalls,rests,deaths_remembered\n";
+		"hp,max_hp,hunger,poisoned,potions,food,cures,escapes,recalls,rests,deaths_remembered,"
+		"errands,errands_failed,sold_gold,spent_gold,banked_gold,bank_gold,weapon,weapon_durability\n";
 	m_started_ms = now_ms();
 	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
@@ -296,6 +300,11 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
+		agent.task->request_stop();
+	}
+	else if (agent.task->name() == "hunt" && !agent.task->busy_fighting() && agent.brain->errand_urgent(session, agent.home_town, now))
+	{
+		// A full bag or a broken weapon (HH-0667): the hunt ends at its next safe point and the brain sends it to town
 		agent.task->request_stop();
 	}
 #ifndef NDEBUG
@@ -593,8 +602,15 @@ void bot_population::write_progress_rows(bot_time now)
 			character.location.empty() ? "?" : character.location, character.stat_points, stats.str, stats.vit, stats.dex, stats.intel, stats.mag,
 			stats.chr);
 		const survival_guard::counters& used = agent->brain->survival().used();
-		m_progress << std::format(",{},{},{},{},{},{},{},{},{},{},{}\n", session.hp(), character.max_hp, character.hunger, character.poisoned ? 1 : 0,
+		m_progress << std::format(",{},{},{},{},{},{},{},{},{},{},{}", session.hp(), character.max_hp, character.hunger, character.poisoned ? 1 : 0,
 			used.potions, used.food, used.cures, hunt.escapes, hunt.recalls, hunt.rests, agent->brain->knowledge().deaths().size());
+		// The wielded weapon (0: fists) and its durability, -1 for fists
+		const int weapon = equipped_weapon(m_context.data, character);
+		const auto wielded = std::find_if(character.bag.begin(), character.bag.end(),
+			[weapon](const item_slot& slot) { return weapon != 0 && slot.equipped && slot.item_id == weapon; });
+		const int weapon_durability = wielded != character.bag.end() ? wielded->durability : -1;
+		m_progress << std::format(",{},{},{},{},{},{},{},{}\n", hunt.errands, hunt.errands_failed, hunt.sold_gold, hunt.spent_gold, hunt.banked_gold,
+			bank_gold(character), weapon, weapon_durability);
 	}
 	m_progress.flush();
 }

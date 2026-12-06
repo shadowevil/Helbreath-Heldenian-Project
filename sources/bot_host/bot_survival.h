@@ -55,6 +55,7 @@ namespace item_use
 		cure,      // also SP (6): the server cures poison only in the SP potion's use (item_manager.cpp use_item_handler)
 		food,      // HPStock (7): baguette, meat, fish; raises hunger
 		recall,    // Magic (11) with effect value 1: the recall scroll
+		manual,    // StudySkill (9): a skill manual, read on an errand (HH-0667) through use_manual, never by next_item_use
 	};
 }
 
@@ -198,6 +199,7 @@ public:
 		int food = 0;
 		int cures = 0;
 		int recalls = 0;     // scrolls the server spent (a teleport followed)
+		int manuals = 0;     // skill manuals read (HH-0667)
 		int refused = 0;     // uses the server kept the item for
 	};
 
@@ -219,6 +221,11 @@ public:
 		std::mt19937& random, bot_time now);
 	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
 	bool use_recall(bot_session& session, const game_data& data, bot_time now);
+	/// <summary>Reads the manual in a bag slot now when no use is out (on the potions' channel, so their pacing holds); true when the
+	/// request went out. SkillTrainSuccess and ItemDepletedEraseItem answer it.</summary>
+	bool use_manual(bot_session& session, int slot, bot_time now);
+	/// <summary>Whether a use is out or the pause after the last one runs (an errand waits before reading a manual).</summary>
+	bool busy(bot_time now) const { return m_pending.has_value() || !reached(now, m_next_use_ms); }
 	/// <summary>Whether a health potion is out now (an escape waits for its answer).</summary>
 	bool drinking_health() const { return m_pending && m_pending->use == item_use::health; }
 	const counters& used() const { return m_used; }
@@ -241,7 +248,7 @@ private:
 	std::optional<item_use::type> m_wanted;   // a need seen, waiting out the reaction time
 	bot_time m_act_at_ms = 0;
 	bot_time m_next_use_ms = 0;
-	std::array<bot_time, item_use::recall + 1> m_blocked_until{};
+	std::array<bot_time, item_use::manual + 1> m_blocked_until{};
 	bot_time m_next_refusal_log_ms = 0;
 	counters m_used;
 };

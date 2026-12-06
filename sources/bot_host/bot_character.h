@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace hb::bot_host
@@ -78,6 +79,17 @@ struct bot_character
 	std::array<std::uint8_t, hb::shared::limits::MaxSkillType> skill_mastery{};
 	bool have_contents = false;          // PlayerCharacterContents came
 	bool have_items = false;             // PlayerItemListContents came
+	int gender = 0;                      // 1 male, 2 female (init data player_type 1-3, 4-6), as items' gender_requirement; 0 unknown
+	int max_bank_items = 0;              // the server's bank size (contents); the client checks it before a deposit
+
+	/// <summary>The last shop list the server sent (0x0FA31501): the keeper's npc config id and its stock in season, (item id, +N).</summary>
+	int shop_npc = 0;
+	std::vector<std::pair<int, int>> shop_items;
+	int shop_replies = 0;
+	/// <summary>The last repair quote (RepairItemPrice): the bag slot and its price.</summary>
+	int repair_quote_slot = -1;
+	int repair_quote_price = 0;
+	int repair_quotes = 0;
 
 	// Refusals and answers a planner reacts to, counted since login
 	int cannot_carry = 0;
@@ -90,6 +102,15 @@ struct bot_character
 	int items_used = 0;                  // ItemDepletedEraseItem answering a use (HH-0666)
 	int uses_refused = 0;                // set_item_count use_refused: the use would do nothing and the item stays (d-131)
 	int recalls_refused = 0;             // the notice notice.recall.restricted (hit in the last 10 s, or a map that forbids it)
+	// Town errands (HH-0667)
+	int items_bought = 0;                // ItemPurchased: one per unit bought
+	int cannot_sell = 0;                 // CannotSellItem
+	int cannot_repair = 0;               // CannotRepairItem
+	int items_repaired = 0;              // ItemRepaired
+	int items_banked = 0;                // ItemToBank of a new bank item (a deposit)
+	int retrieves = 0;                   // ResponseRetrieveItem confirmed
+	int retrieves_refused = 0;           // ResponseRetrieveItem rejected
+	int skills_trained = 0;              // SkillTrainSuccess (a manual read)
 
 	/// <summary>Poisoned as the server last said (HH-0666): MagicEffectOn/Off for poison and the poison notices; a death clears it.
 	/// Unknown at login until the first poison tick's notice.</summary>
@@ -154,6 +175,14 @@ private:
 	/// <summary>ItemDurabilityEnd: the item broke (durability 0) and the server took it off.</summary>
 	void on_item_broken(const char* data, std::size_t size);
 	void on_item_banked(const char* data, std::size_t size);
+	/// <summary>The shop list (0x0FA31501): kept whole, as the client's shop_manager reads it.</summary>
+	void on_shop_contents(const char* data, std::size_t size);
+	/// <summary>RepairItemPrice: the quote a repair confirm answers.</summary>
+	void on_repair_quote(const char* data, std::size_t size);
+	/// <summary>ItemRepaired: the slot (sent as item_id) is whole again; a broken weapon stays unequipped (client HandleItemRepaired).</summary>
+	void on_item_repaired(const char* data, std::size_t size);
+	/// <summary>SkillTrainSuccess: a manual set a skill (skill_manager.cpp train_skill_response).</summary>
+	void on_skill_trained(const char* data, std::size_t size);
 	/// <summary>MagicEffectOn/Off: only poison is tracked (the server's poison and its cure, combat_manager.cpp, item_manager.cpp).</summary>
 	void on_magic_effect(std::uint16_t code, const char* data, std::size_t size);
 	/// <summary>NoticeMsg: the poison tick and cure notices (they also tell a bot that logged in poisoned) and the recall refusal.</summary>
