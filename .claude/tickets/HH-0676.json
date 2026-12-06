@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T18:49:18Z",
-  "updated": "2026-12-06T19:12:37Z",
+  "updated": "2026-12-06T20:46:16Z",
   "links": {
     "commits": [],
     "files": [],
@@ -22,6 +22,13 @@
     ]
   },
   "body": "The user asked for a `/online` chat command (2026-12-06). The user's words: \"Also implement a /online command which brings up a dialog on the calling client which lists the players online split between 3 columns. Aresden (Left), Traveler (middle), Elvine (Right). So it should be a wide dialog, and if it's a GM viewing with /gm on - we should show a hover of coordinates, map, vitals, level and stats. Clicking on them should offer a teleportation option via the already built command of /go <playername>\"\n\nRequirements:\n- `/online` opens a wide dialog on the calling client only. It lists online players in three columns: Aresden (left), Traveller (middle), Elvine (right).\n- For a GM with `/gm` on, hovering a name shows that player's map, coordinates, vitals (HP/MP/SP), level and stats.\n- A GM with `/gm` on can click a name for a teleport option, which runs the existing `/go <playername>`.\n- A non-GM sees names only. Detail is sent only to a GM in GM mode (server-enforced, never just hidden on the client).\n- Bots (bot- accounts) are players and are listed.\n\nUnknown: the protocol for the list (a new message, and whether protocol_version must move, which needs the user's decision); where in-game dialogs live; whether `/go <name>` exists as described.\n\n**Done when:** live, a player sees the three-column list; a GM in GM mode sees hover details and teleports by clicking; a non-GM gets no details from the server.\n\nSource: user request in chat, 2026-12-06.\n\n**Requirement added by the user, 2026-12-06:** \"If a player is listed that is a GM - GM's should see other GM's and players should see them only if they are not in the admin invisible status.\" GMs always see other GMs in the list. Players see a GM only when that GM is not in admin-invisible status. The server enforces this when it builds the list.\n\n**Requirement added by the user, 2026-12-06:** \"Also we should use the GM overlay in the top left chat and history chat. Prefixing the player in question. This should only show when not in admin invisible and gm is on\". In the top-left chat feed and in the chat history, the existing GM overlay is drawn as a prefix before a GM speaker's name. It is drawn only while that GM has GM mode on and is not admin-invisible.\n\n**Requirement added by the user, 2026-12-06:** \"Show the GM overlay in the /online list too\". In the `/online` list, the GM overlay is drawn as a prefix before a GM's name, under the same rule as chat: only while that GM has GM mode on and is not admin-invisible.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-12-06T20:21:38Z",
+      "body": "Editor round 3 (client, server, shared). Changes in this round:\n\n- `/online` cache: within 30 s of the last list, the client reopens the dialog from its cache and sends nothing. Past 30 s it shows the stale list and asks the server again. The server drops an early request silently; the notice and its localization row are gone.\n- Pushed snapshot: a subscribed viewer's own `/gm` or `/invis` change now pushes a fresh snapshot at once. It carries the new `refresh` flag, so the client updates the list and never opens the dialog for it. This is the fix for no hover after `/gm on`.\n- Detail tooltip redrawn in the item-tooltip look:\n  - name with the GM tag\n  - \"Level N, side\"\n  - map and position\n  - HP/MP/SP as current / max, aligned\n  - STR VIT DEX and INT MAG CHR in an aligned grid\n  - the action line\n- The detail entry now carries max_hp, max_mp and max_sp: 66 bytes instead of 54. There is no second protocol bump.\n- The teleport question is now a modal box over the list, at the dialog's centre, styled like the system menu's display question. While it is open the list beneath takes no input: no hover, wheel, click or drag. Esc means No."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -45,9 +52,9 @@
         {
           "id": "S3",
           "title": "Client: wide three-column dialog, GM hover and click-to-/go",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T19:03:34Z",
-          "done": null
+          "done": "2026-12-06T19:44:09Z"
         },
         {
           "id": "S4",
@@ -62,6 +69,13 @@
           "status": "pending",
           "started": null,
           "done": null
+        },
+        {
+          "id": "S6",
+          "title": "Round 3: cache, pushed snapshot, formatted tooltip, modal teleport box",
+          "status": "done",
+          "started": "2026-12-06T20:21:38Z",
+          "done": "2026-12-06T20:46:16Z"
         }
       ]
     }

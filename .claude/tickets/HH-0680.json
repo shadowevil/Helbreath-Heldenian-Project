@@ -1,0 +1,24 @@
+{
+  "id": "HH-0680",
+  "summary": "Dialog transparency: F11 toggles it again (3.82), screenshot on Print Screen, every dialog frame follows it",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-12-06T20:49:12Z",
+  "updated": "2026-12-06T20:49:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0681"
+    ]
+  },
+  "body": "Dialog transparency is incomplete, and the toggle is on the wrong key (d-176, 2026-12-06).\n\n**Key:** our client moved screenshots to F11 (`screen_on_game_hotkeys.cpp:258`, `game.cpp:694`), leaving transparency on Ctrl+W only (`screen_on_game_hotkeys.cpp:76-83`). The 3.82 client toggles `m_bDialogTrans` on VK_F11 (with Ctrl+W as a copy) and takes screenshots on VK_SNAPSHOT (Original-Helbreath/History `community/3.82-bundle/Sources/Client/Game.cpp`: 26222, 26448, 26527). Our input layer has no Print Screen key code (grep, 2026-12-06).\n\n**Coverage (audit, 2026-12-06, read from code):** of 48 `dialog_box_*.cpp` files, 8 honour the setting, 3 partly, 34 ignore it, and 3 have no frame.\n- No shared helper reads the setting. `draw_tall_frame` (`dialog_box.cpp:419`) and `draw_notice_frame` (`:367`) use 1.0f.\n- `draw_kit_background`, `draw_text_button`, `draw_new_dialog_box` and the `kit_dialog` constructors default to opaque.\n- The commander, constructor and soldier dialogs hard-code some pieces translucent or opaque.\n\n**Fix (d-176):**\n- F11 toggles transparency again, and Ctrl+W stays.\n- Screenshots go to Print Screen. If the input library cannot see it on a platform, report that before choosing anything else.\n- A no-argument `dialog_alpha()` and `IDialogBox::frame_alpha()` read the setting inside the shared helpers, so every in-game dialog frame follows it at 0.25. Text stays opaque, and front-end notices stay opaque.\n- Remove the per-dialog reads. Fix the crusade dialog pieces. Remove `DialogBox_Text`'s recolour workaround if it is no longer needed.\n\n**Done when:** live, with F11 on, every in-game dialog frame is translucent and text stays readable. F11 off makes them opaque. Print Screen saves a screenshot. No new hotkey exists.\n\nSource: user, 2026-12-06; dialog audit by a researcher, same day.\n"
+}

@@ -1,7 +1,7 @@
 {
   "id": "HH-0675",
   "summary": "Bot host: bots run by default, walk only where a player would (d-171)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-06T18:41:49Z",
-  "updated": "2026-12-06T19:12:56Z",
+  "updated": "2026-12-06T20:30:07Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "575e50a3"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0660"
     ]
   },
-  "body": "Bots only ever walk; players run almost everywhere. The user watched the bots in game on 2026-12-06 and ruled d-171: bots run by default and walk only where a player would (while invisible, sneaking or hidden behind a building, out of stamina, and similar). The bot host has no run motion at all today; `sources/bot_host/` has no reference to running (grep, 2026-12-06).\n\nUnknowns: the run motion message and its server timing floor, the stamina (SP) cost of running in this server, and how the server's speed checks treat run steps.\n\n**Done when:** in a live run, bots run for most travel and walk only under the d-171 conditions. Every condition and threshold is in bots.json (d-167). No step is refused for speed. Stamina never strands a bot.\n\nSource: user observation in game, 2026-12-06; d-171.\n",
+  "body": "Bots only ever walk; players run almost everywhere. The user watched the bots in game on 2026-12-06 and ruled d-171: bots run by default and walk only where a player would (while invisible, sneaking or hidden behind a building, out of stamina, and similar). The bot host has no run motion at all today; `sources/bot_host/` has no reference to running (grep, 2026-12-06).\n\nUnknowns: the run motion message and its server timing floor, the stamina (SP) cost of running in this server, and how the server's speed checks treat run steps.\n\n**Done when:** in a live run, bots run for most travel and walk only under the d-171 conditions. Every condition and threshold is in bots.json (d-167). No step is refused for speed. Stamina never strands a bot.\n\nSource: user observation in game, 2026-12-06; d-171.\n\nLive 2026-12-06 (protocol 21 server): 16 bots, 20 min, 14256 steps, 42% runs, 0 too_fast, 0 deaths, no-path repeats 6 -> 1. Brain-check 242/242 Windows. Opus review passed with fixes applied.\n",
   "comments": [
     {
       "author": "tooling",

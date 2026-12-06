@@ -1,0 +1,24 @@
+{
+  "id": "HH-0681",
+  "summary": "Hotkeys page in the System menu: list and rebind every game hotkey, conflicts, reset to 3.82 defaults",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    12
+  ],
+  "author": "pm",
+  "created": "2026-12-06T20:49:24Z",
+  "updated": "2026-12-06T20:49:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0680"
+    ]
+  },
+  "body": "The user asked for a hotkey dialog in the system menu (2026-12-06). The user's words: \"While those agents are working can we work on a hotkey dialog in system?\" and \"Where we can modify hotkeys\".\n\nScope (PM reading; the user may adjust):\n- **The page:** a Hotkeys page or dialog opened from the System menu (F10). It lists every game hotkey (function keys, Ctrl combos, dialog toggles), each with its action and current key.\n- **Rebinding:** the player rebinds a key by clicking it and pressing a new key or combo. A conflict with another binding is shown and must be resolved: swap or cancel.\n- **Reset:** reset to defaults, per key and for all. The defaults are the 3.82 keys (d-176: no new hotkeys are invented; F11 is transparency and Print Screen is screenshot).\n- **Saving:** bindings are saved in the client's `settings.json` (runtime state, never overwritten by deploy) and applied at once, with no restart.\n- **One registry:** every hotkey the client registers (`screen_on_game_hotkeys.cpp`, `HotkeyManager`) reads its key from the binding table, so the dialog and the game always agree.\n- **Look:** CControls rules apply if this is a menu-style screen. Otherwise use the in-game dialog kit (d-037, d-082), matching the System menu.\n- **Text input:** typing in chat or other text inputs never triggers rebound keys.\n\nDepends on HH-0680 (F11 and Print Screen defaults).\n\n**Done when:** live, a player rebinds a hotkey, the new key works at once and survives a restart, a conflict is caught, and reset restores the 3.82 key.\n\nSource: user request in chat, 2026-12-06.\n"
+}
