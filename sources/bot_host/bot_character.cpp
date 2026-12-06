@@ -159,6 +159,7 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::ItemPosList:            on_item_positions(data, size); return;
 	case net::Notify::SettingFailed:          on_counted(m_character.settings_failed, data, size, code); return;
 	case net::Notify::MagicStudyFail:         on_counted(m_character.study_failed, data, size, code); return;
+	case net::Notify::SpellInterrupted:       on_counted(m_character.spells_interrupted, data, size, code); return;
 	case net::Notify::CannotCarryMoreItem:    on_counted(m_character.cannot_carry, data, size, code); return;
 	case net::Notify::NotEnoughGold:          on_counted(m_character.not_enough_gold, data, size, code); return;
 	case net::Notify::ItemSold:               on_counted(m_character.items_sold, data, size, code); return;
@@ -288,7 +289,9 @@ void character_parser::on_mp(const char* data, std::size_t size)
 {
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyMP>(data, size);
 	if (!notify) return malformed(net::MsgId::Notify, net::Notify::Mp, size);
-	m_character.mp = static_cast<int>(notify->mp);
+	const int mp = static_cast<int>(notify->mp);
+	if (mp < m_character.mp) ++m_character.mp_falls;   // a cast paid (player_magic_finish sends Mp after it takes the mana)
+	m_character.mp = mp;
 }
 
 void character_parser::on_sp(const char* data, std::size_t size)
@@ -530,6 +533,12 @@ void character_parser::on_magic_effect(std::uint16_t code, const char* data, std
 		m_character.invisible = on;
 		return;
 	}
+	if (notify->magic_type == hb::shared::magic::Protect)
+	{
+		// The kind is the spell's value4 (magic_manager.cpp player_magic_protect): 1 arrows, 2 and 5 magic, 3 and 4 the defence shield
+		m_character.protect_kind = on ? static_cast<int>(notify->effect) : 0;
+		return;
+	}
 	if (notify->magic_type != hb::shared::magic::Poison || on == m_character.poisoned) return;
 	m_character.poisoned = on;
 	hb::logger::log<hb::log_channel::brain>("{}: {} at {} HP", m_account, on ? "poisoned" : "poison cured", m_character.hp);
@@ -541,6 +550,7 @@ void character_parser::on_killed()
 	m_character.poisoned = false;
 	m_character.frozen = false;
 	m_character.invisible = false;
+	m_character.protect_kind = 0;
 }
 
 void character_parser::on_notice(const char* data, std::size_t size)
@@ -561,6 +571,10 @@ void character_parser::on_notice(const char* data, std::size_t size)
 	else if (key == "notice.recall.restricted")
 	{
 		++m_character.recalls_refused;
+	}
+	else if (key == "notice.magic_study.insufficient_gold_or_intelligence" || key == "notice.magic_study.failed")
+	{
+		++m_character.study_failed;   // the server sends no MagicStudyFail, only these (magic_manager.cpp request_study_magic_handler)
 	}
 }
 

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "bot_magic.h"
 #include "bot_planner.h"
 #include "bot_tasks.h"
 #include <cstdint>
@@ -25,7 +26,9 @@ namespace hb::bot_host
 ///   record_damage_time), so it waits that out (with a human's extra moment) after its last hit; then survival_guard::use_recall. The
 ///   teleport arrives as init data (session.placements() moves): a traveller lands on default, a citizen of level 80 or less on its
 ///   farm, above that in its town. A refusal (kept scroll, notice.recall.restricted) waits again, at most max_recall_tries. With no
-///   scroll it rests where the flight ended (the recall spell needs a cast: B6).
+///   scroll a mage that knows the recall spell (magic.recall_spell, its hands free, the MP for it) casts it (HH-0668: precast, frames,
+///   release; a cast cut off by a hit waits the lock out again); else it rests where the flight ended.
+/// - A mage with free hands heals by spell while it rests (heal_to_cast), standing still for each cast.
 /// - Rest: off from any monster within rest_clearance tiles first (settle legs), combat mode off, then stand, now and then a step or
 ///   two, until HP reaches the rest share (the logout share for a logout's rest, and no poison). Its HP must rise between checks
 ///   progress_check_ms apart (two regeneration ticks of 15 s): after max_stalls checks without, it gives up (hunger 0 stops all
@@ -103,6 +106,12 @@ private:
 	/// <summary>Whether the rest's goal is met: the HP share, and for a logout no poison.</summary>
 	bool rested(const task_context& context) const;
 	void finish(task_context& context, bot_time now, std::string_view why);
+	/// <summary>Drives a cast out (the recall spell, a heal): its release starts the recall's answer wait; a recall that went nowhere
+	/// before its release spent a try (max_recall_tries, then it settles) and waits the recall lock out again. Every outcome goes to the brain.</summary>
+	void update_cast(task_context& context, bot_time now);
+	/// <summary>Whether it would cast the recall spell (no scroll): it knows it, recall_spell is on, it has the MP (held items are
+	/// released before the cast, spell_caster::free_hands).</summary>
+	bool can_cast_recall(const task_context& context) const;
 
 	mode m_mode;
 	std::string m_reason;
@@ -130,6 +139,7 @@ private:
 	int m_stalls = 0;
 	int m_hp_at_rest = 0;
 	hit_answer m_hits;
+	spell_caster m_caster;   // the recall spell or a heal (HH-0668)
 };
 
 } // namespace hb::bot_host

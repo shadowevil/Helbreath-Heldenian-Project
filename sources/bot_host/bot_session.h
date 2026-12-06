@@ -156,6 +156,18 @@ public:
 	/// <summary>Takes a bank slot back as the bank window does (dialog_box_bank.cpp): RequestRetrieveItem, msg_type Confirm, the whole slot.
 	/// ResponseRetrieveItem Confirm or Reject answers, or CannotCarryMoreItem when it is too heavy.</summary>
 	bool retrieve_item(int bank_slot);
+	/// <summary>Takes off a worn item as the client's unequip does (CommandCommon ReleaseItem with the slot): the server answers
+	/// ItemReleased, which unmarks it; it says nothing when the item was not worn there (item_manager.cpp release_item_handler).</summary>
+	bool release_item(int slot);
+	/// <summary>Unmarks a worn item the server did not answer a release for: it was not worn there (a silent equip refusal).</summary>
+	void drop_equip_mark(int slot);
+	/// <summary>Releases a spell after its precast as the client's click does (player_controller.cpp point_command_handler): CommandCommon
+	/// Magic, PacketRequestCastMagic with the aimed tile, the spell and the object under the cursor (the server snaps the aim to it). The
+	/// server answers a paid cast with Mp, a fizzle with a MagicFailed event, a refusal with nothing.</summary>
+	bool cast_magic(tile_pos target, int magic_id, std::uint16_t target_object_id);
+	/// <summary>Learns a spell at the wizard tower as its magic shop does: CommandCommon ReqStudyMagic with the spell's id. The server
+	/// answers MagicStudySuccess, or its refusal notices (bot_character::study_failed); nothing for a spell already known.</summary>
+	bool study_magic(int magic_id);
 	/// <summary>True only the first time in a session: for the once-a-session "no usable weapon" line.</summary>
 	bool first_no_weapon_notice() { return !std::exchange(m_no_weapon_noted, true); }
 	static constexpr bot_time toggle_spacing_ms = 2000;

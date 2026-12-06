@@ -1,7 +1,7 @@
 {
   "id": "HH-0668",
   "summary": "Bot brain B6: magic - learn at the wizard tower and cast",
-  "status": "open",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:33Z",
-  "updated": "2026-12-06T08:45:33Z",
+  "updated": "2026-12-06T22:38:45Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,5 +26,70 @@
       "HH-0667"
     ]
   },
-  "body": "study_task at wzdtwr_1/2, precast then cast (at most one per second), the mage combat loop and mana thresholds.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a mage-build bot learns magic missile and kills monsters with it, with no dropped casts, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "study_task at wzdtwr_1/2, precast then cast (at most one per second), the mage combat loop and mana thresholds.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a mage-build bot learns magic missile and kills monsters with it, with no dropped casts, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Status, 2026-12-06:** editor done (S1-S4): builds clean, brain-check 268/268 (26 new). Brief changes: warriors learn no magic (server refuses casts with weapon or shield held), casters keep hands free, no spell manuals, cast counts in the brain log. Opus review and a 25-minute 16-bot live run started.\n\n**Live run 1 (pre-review-fix build), 2026-12-06 15:45-16:10, 16 bots, 25 min:** 15 spells learned at the wizard tower; 144 kills by spell; per-bot session totals e.g. 227 landed / 71 fizzled / 0 refused / 113 interrupted, and 205 / 92 / 3 / 99; 0 precasts refused; 0 'Spell release refused' or 'Fast cast detection' lines in game/server/gamelogs (grep). Interrupts are high (about a third of attempts); recheck after the review fixes. A second run follows the fix build.\n\n**Live run 2 (review-fix build), 2026-12-06 16:12-16:32, 16 bots, 20 min:** 4 spells learned, 100 kills by spell; summed hunt-end cast lines 284 landed / 39 fizzled / 0 unpaid / 60 interrupted / 0 precasts refused (interrupts about 16% of attempts, down from about 27%); 0 'unanswered' report candidates; 0 'Spell release refused' or 'Fast cast detection' lines in gamelogs; 10 death lines. Review fixes accepted (M1, L1-L6), Windows and Linux builds clean, brain-check 270/270.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-06T22:11:44Z",
+      "body": "Review fixes (M1, L1-L6) applied in sources/bot_host, not committed. Checkpoint 10a0814c (forced after this round's first edits: config keys and ranges, protect_kind constants, wants_shield were already in).\n\n- M1: dry_cast_limit = ceil(dry_cast_hits / (cast chance x hit chance)), dry_cast_hits 7 in bots.json; fizzles and resists no longer end a fight early.\n- L1: cast_distance_min/max capped at cast_range::rows_down (8); in_cast_reach used at the pick, approach and fight.\n- L2: release_gap floor 1100 (config) and 1000 + 100 margin in release_gap().\n- L3: recall_jitter_max_ms, kite_slack_tiles in bots.json; protect_kind constants.\n- L4: shield comments say the mana is paid.\n- L5: pre-release recall-spell failures count against max_recall_tries; survival frees hands before a recall cast.\n- L6: fizzle resets unpaid run; ready phase checks magic_id; mixed kill counted by spell (m_casts); <limits> dropped; circle_of doc; study_id rename; spell_caster::update dispatches to per-phase functions.\n\nMeasured: Windows Debug 0 warnings 0 errors; Linux debug exit 0, 0 warnings; brain-check 270/270.\nUnverified: M1, L1, L5 in a live run."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Magic: learn and cast",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Research server magic/learning pipeline",
+          "status": "done",
+          "started": "2026-12-06T20:30:57Z",
+          "done": "2026-12-06T20:40:24Z"
+        },
+        {
+          "id": "S2",
+          "title": "Implement learning, casting, MP, errands, planner",
+          "status": "done",
+          "started": "2026-12-06T20:40:24Z",
+          "done": "2026-12-06T21:10:49Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain-check cases",
+          "status": "done",
+          "started": "2026-12-06T21:10:49Z",
+          "done": "2026-12-06T21:27:56Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build Windows and Linux, brain-check",
+          "status": "done",
+          "started": "2026-12-06T21:27:56Z",
+          "done": "2026-12-06T21:27:56Z"
+        },
+        {
+          "id": "S5",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-06T21:39:31Z",
+          "done": "2026-12-06T22:38:45Z"
+        },
+        {
+          "id": "S6",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S7",
+          "title": "Check live",
+          "status": "active",
+          "started": "2026-12-06T21:39:31Z",
+          "done": null
+        }
+      ]
+    }
+  ]
 }

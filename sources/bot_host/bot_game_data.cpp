@@ -76,7 +76,7 @@ bool game_data::read_tables(sqlite3* db)
 			})
 		&& for_each_row(db, "npc_configs",
 			"SELECT npc_id, unique_name, npc_type, hp_min, hp_max, exp_min, exp_max, gold_min, gold_max, min_damage, max_damage, side, "
-			"attack_range, magic_level FROM npc_configs",
+			"attack_range, magic_level, resist_magic FROM npc_configs",
 			[this](sqlite3_stmt* row)
 			{
 				npc_info npc;
@@ -94,6 +94,7 @@ bool game_data::read_tables(sqlite3* db)
 				npc.side = sqlite3_column_int(row, 11);
 				npc.attack_range = sqlite3_column_int(row, 12);
 				npc.magic_level = sqlite3_column_int(row, 13);
+				npc.resist_magic = sqlite3_column_int(row, 14);
 				m_npcs[npc.id] = std::move(npc);
 			})
 		&& for_each_row(db, "shop_items", "SELECT shop_id, item_id, made_plus FROM shop_items ORDER BY shop_id, sort_order",
@@ -104,7 +105,8 @@ bool game_data::read_tables(sqlite3* db)
 		&& for_each_row(db, "npc_shop_mapping", "SELECT npc_config_id, shop_id FROM npc_shop_mapping",
 			[this](sqlite3_stmt* row) { m_npc_shops[sqlite3_column_int(row, 0)] = sqlite3_column_int(row, 1); })
 		&& for_each_row(db, "magic_configs",
-			"SELECT magic_id, unique_name, magic_type, delay_time, value1, int_limit, gold_cost, category FROM magic_configs",
+			"SELECT magic_id, unique_name, magic_type, delay_time, value1, int_limit, gold_cost, category, last_time, value1, value2, value3, "
+			"value4, value5, value6, value7, value8, value9, value10, value11, value12 FROM magic_configs",
 			[this](sqlite3_stmt* row)
 			{
 				magic_info magic;
@@ -116,6 +118,8 @@ bool game_data::read_tables(sqlite3* db)
 				magic.int_limit = sqlite3_column_int(row, 5);
 				magic.gold_cost = sqlite3_column_int(row, 6);
 				magic.category = sqlite3_column_int(row, 7);
+				magic.last_time = sqlite3_column_int(row, 8);
+				magic.values = int_columns(row, 9, 12);
 				m_magics[magic.id] = std::move(magic);
 			})
 		&& for_each_row(db, "skill_configs", "SELECT skill_id, unique_name, skill_type, is_useable, use_method FROM skill_configs",

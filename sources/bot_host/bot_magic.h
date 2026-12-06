@@ -1,0 +1,270 @@
+// bot_magic.h: magic (HH-0668): which spells a mage learns at the wizard tower, which it casts at a monster, the server's cast and hit
+// chances, and the cast itself (precast, the cast's frames, the release, its answer). The decisions are pure (--brain-check runs them on
+// made-up characters against the real game data); spell_caster drives one cast on the session. Every behaviour number comes from
+// bots.json's magic section (d-167).
+
+#pragma once
+
+#include "bot_clock.h"
+#include "bot_config.h"
+#include "bot_knowledge.h"
+#include "bot_map.h"
+#include <cstdint>
+#include <optional>
+#include <random>
+#include <string_view>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+class bot_session;
+class game_data;
+struct bot_character;
+struct magic_info;
+struct npc_info;
+
+/// <summary>The fixed ids a mage's errands and escapes look for (magic_configs).</summary>
+namespace spell_id
+{
+	constexpr int recall = 12;   // Teleport (8): to the town or farm, as the scroll (teleport_handler.cpp)
+}
+
+/// <summary>The npc_configs id of the wizard tower's sorcerer (world.db map_npcs: one in wzdtwr_1 and wzdtwr_2).</summary>
+constexpr int tower_keeper = 57;
+
+/// <summary>The wizard tower of a town: wzdtwr_1 for aresden, wzdtwr_2 for elvine; empty for any other. The server lets a spell be
+/// bought only on a map named wzdtwr (player_modes.cpp m_is_inside_wizard_tower; magic_manager.cpp request_study_magic_handler).</summary>
+/// <tags>magic, wizard tower</tags>
+std::string_view tower_of(std::string_view town);
+
+/// <summary>The kinds of a Protect spell (its value4; MagicEffectOn's effect while it holds).</summary>
+namespace protect_kind
+{
+	constexpr int none = 0;
+	constexpr int arrows = 1;
+	constexpr int magic = 2;
+	constexpr int defense_shield = 3;
+	constexpr int great_defense_shield = 4;
+	constexpr int absolute_magic = 5;
+}
+
+/// <summary>What a bot uses a spell for.</summary>
+/// <tags>magic, spells</tags>
+namespace spell_role
+{
+	enum type : std::uint8_t
+	{
+		none,      // not cast by bots
+		attack,    // DamageSpot (1), DamageArea (3), DamageAreaNoSpot (21)
+		heal,      // HpUpSpot (2)
+		shield,    // Protect (11) of kind 3 or 4: the defence shield (kinds 1, 2 and 5 guard against arrows and magic)
+		recall,    // the recall spell
+	};
+}
+
+/// <summary>A spell's role for a bot (see spell_role).</summary>
+spell_role::type role_of(const magic_info& spell);
+
+/// <summary>Whether a spell hits an area round its target (DamageArea, DamageAreaNoSpot), and the area's half width (max of value2 and
+/// value3, magic_manager.cpp player_magic_damage_area); 0 for a spot spell.</summary>
+int area_reach(const magic_info& spell);
+
+/// <summary>A spell's average damage to the monster it is aimed at, before resistance: the spot dice (value4 x (value5 + 1) / 2 + value6)
+/// for DamageSpot and DamageArea, plus the area dice (values 7-9) on the same tile for DamageArea and DamageAreaNoSpot, each raised by
+/// MAG / 3.3 percent (combat_manager.cpp effect_damage_spot, effect_damage_spot_damage_move). 0 for a spell that does no damage.</summary>
+/// <tags>magic, damage</tags>
+double spell_damage(const magic_info& spell, int mag);
+
+/// <summary>The server's chance that a cast of this spell goes off (magic_manager.cpp player_magic_cast_chance): the Magic skill
+/// (skill 4, at least 1) over 100 times the circle's base (300 for circle 1 down to 40), plus (INT - 50) / 2 above 50, less the
+/// circle's level penalty (more when the circle is above level / 10, plus 5 a circle below it); weather and weapons aside. 0..1.</summary>
+/// <tags>magic, cast chance</tags>
+double cast_chance(const bot_character& character, const magic_info& spell);
+
+/// <summary>The server's chance that a monster does not resist the spell (combat_manager.cpp check_resisting_magic_success, magic_manager.cpp
+/// player_magic_power): hit ratio = the Magic skill + (MAG - 50) above 50, with the same circle penalty; then hit / resist x 50 percent,
+/// held within the server's min and max hit ratios (settings mirror them). 0..1.</summary>
+/// <tags>magic, hit chance, resist</tags>
+double spell_hit_chance(const magic_settings& settings, const bot_character& character, const magic_info& spell, const npc_info& npc);
+
+/// <summary>The gap a cast needs between two releases (or a swing and a release): release_gap_ms, never below the server's 1000 ms
+/// plus a tick of margin (magic_manager.cpp player_magic_gate refuses a release sooner, with a security warning).</summary>
+bot_time release_gap(const magic_settings& settings);
+
+/// <summary>The casts at a target with no damage entry before it is left: ceil(dry_cast_hits / landing_chance), landing_chance being
+/// cast chance x hit chance (at least 0.05), so fizzles and resists the chances expect never end a fight.</summary>
+int dry_cast_limit(const magic_settings& settings, double landing_chance);
+
+/// <summary>The time one cast takes, precast to precast: the cast's frames plus the release jitter on average, never below the release
+/// gap. What a fight by spell is timed by.</summary>
+bot_time cast_cycle_ms(const magic_settings& settings, bot_time cast_frames_ms);
+
+/// <summary>Whether the character knows a spell id (its magic mastery list).</summary>
+bool knows_spell(const bot_character& character, int id);
+
+/// <summary>Whether a mage casts at all: a mage build that knows an attack spell.</summary>
+bool is_caster(const game_data& data, const bot_character& character, build_kind build);
+
+/// <summary>The spell to learn next: the first of learn_order it does not know with a magic_configs row, sold by the tower (gold_cost 0 or
+/// more), its INT at the spell's int_limit and cast_chance at min_cast_chance; a shield only for a citizen (the server takes a traveller's
+/// mana and puts up no shield, magic_manager.cpp player_magic_protect); a mage build only (the server refuses a cast with a weapon or shield in hand, player_magic_gate, so a
+/// warrior uses no magic). nullopt when none. Gold is the caller's (can_afford_spell): a bot saves for this one rather than buy a later
+/// one.</summary>
+/// <tags>magic, learning, wizard tower</tags>
+std::optional<int> next_spell_to_learn(const magic_settings& settings, const game_data& data, const bot_character& character, build_kind build);
+
+/// <summary>Whether a bot carrying gold can pay the tower for a spell and keep learn_gold_reserve. The tower charges the price as it is,
+/// from the gold carried (no CHR discount, the bank aside).</summary>
+bool can_afford_spell(const magic_settings& settings, const magic_info& spell, std::int64_t gold);
+
+/// <summary>An attack spell chosen for a monster: its id, mana, expected damage a cast (after the cast and hit chances) and the casts it
+/// expects to need.</summary>
+struct spell_choice
+{
+	int magic_id = -1;
+	int mana = 0;
+	double damage = 0.0;      // average damage a cast, cast chance and hit chance included
+	int casts = 0;            // to kill a monster of its average HP
+};
+
+/// <summary>The attack spell to cast at a monster: among the known attack spells it has the mana for, whose cast_chance reaches
+/// min_cast_chance (an area spell only when area_ok and area_spells), the fewest casts to kill a monster of its average HP, then the
+/// least mana for that kill (kill time first, then mana: HH-0668's kill time per MP). nullopt when none.</summary>
+/// <tags>magic, spell choice, target</tags>
+std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, bool area_ok);
+
+/// <summary>The mana of the cheapest attack spell it knows and could cast (cast_chance at min_cast_chance); 0 when none.</summary>
+int cheapest_attack_mana(const magic_settings& settings, const game_data& data, const bot_character& character);
+
+/// <summary>The known spell of a role it would cast now: the strongest heal (great heal before heal), the defence shield, recall; with
+/// cast_chance at min_cast_chance. nullopt when none.</summary>
+std::optional<int> known_spell(const magic_settings& settings, const game_data& data, const bot_character& character, spell_role::type role);
+
+/// <summary>What a target is worth to a caster with its mana: 1 when its MP (and mana_potion_mp, what its mana potions would give) covers
+/// the casts the kill needs, else (cover)^mana_weight: a target that needs more MP than it has falls down the list.</summary>
+/// <tags>magic, target score, mana</tags>
+double spell_target_factor(const magic_settings& settings, int mana_needed, int mp, int mana_potion_mp);
+
+/// <summary>Whether to fight by spell now (a caster's mana mode, with hysteresis): it stops when its MP holds fewer than
+/// melee_below_casts casts of its cheapest attack spell and it has no mana potion, and starts again from resume_casting_mp_share of its
+/// MP (or once it holds a mana potion).</summary>
+/// <tags>magic, mana, weapon</tags>
+bool casting_mode(const magic_settings& settings, bool casting_now, int mp, int max_mp, int cheapest_mana, int mana_potions);
+
+/// <summary>Whether to heal by spell: out of a fight, HP below heal_below_hp_share, and the heal leaves MP for heal_mp_reserve_casts
+/// casts of its cheapest attack spell.</summary>
+bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp, int heal_mana, int cheapest_mana);
+
+/// <summary>Whether to cast the defence shield before a fight: a citizen with no protection on (protection is its protect_kind), MP for it plus protect_mp_reserve_casts
+/// casts, and the draw (roll 0..1) under protect_chance.</summary>
+bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, double roll);
+
+/// <summary>The heal spell to cast on itself now (known_spell heal and wants_heal_spell at hp); nullopt for none.</summary>
+std::optional<int> heal_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, int hp);
+
+/// <summary>The defence shield to cast on itself before a fight (known_spell shield and wants_shield with the roll); nullopt for none.</summary>
+std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, double roll);
+
+/// <summary>The MP its mana potions would give: each one's average effect times its count.</summary>
+int mana_in_potions(const game_data& data, const bot_character& character);
+
+/// <summary>Whether a caster at from may cast at target: within its drawn distance and the server's cast range (cast_range.h; the rows
+/// down are one short of the rows up).</summary>
+bool in_cast_reach(tile_pos from, tile_pos target, int distance);
+
+/// <summary>Whether an area spell at target may go off: the caster outside its reach, and no other tile in others (players and other
+/// monsters in view) within reach + clearance of it, so it hits nobody else's monster and no player (d-159).</summary>
+bool area_clear(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others);
+
+/// <summary>Whether the character's hands let it cast: the right hand empty or a wand, the left hand and both hands empty
+/// (magic_manager.cpp player_magic_gate refuses anything else, after the release has used the precast).</summary>
+bool hands_free_for_casting(const game_data& data, const bot_character& character);
+
+/// <summary>The bag slots worn in a place that stops a cast (a weapon that is no wand, a shield, a two-hander); empty when its hands are free.</summary>
+std::vector<int> slots_blocking_cast(const game_data& data, const bot_character& character);
+
+/// <summary>What became of one cast (spell_caster).</summary>
+enum class cast_outcome : std::uint8_t
+{
+	none,          // nothing finished this tick
+	released,      // the release went out this tick (a swing for the hunt's kill credit); landed or unpaid follows
+	landed,        // released and paid: the MP fell (a hit or a resisted spell; the spell went off)
+	fizzled,       // released and failed its roll: the server's magic_failed event on the caster (the cast chance at work, no MP)
+	unpaid,        // released, no MP fell and no fizzle within the answer time: refused (report candidate)
+	interrupted,   // a hit cut the cast off (SpellInterrupted): no release was sent
+	refused,       // the precast was refused (a motion reject) or never answered
+	abandoned,     // given up before the release (the target gone, the bot moved)
+};
+
+/// <summary>An outcome's name for the logs.</summary>
+std::string_view cast_outcome_name(cast_outcome outcome);
+
+/// <summary>One cast at a time on the session (HH-0668): precast, the cast's frames, the release, the answer.</summary>
+/// <tags>magic, cast, precast, timing</tags>
+/// <remarks>
+/// - begin: the precast (navigator::precast, CommandMotion Magic) when the hands are free and the motion channel is ready.
+/// - Its MotionConfirm opens the release. The release goes no sooner than the cast's frames (action_timing.h) plus release jitter
+///   after the precast, and release_gap after the last release or swing (the server's 1000 ms, player_magic_gate), from the precast's
+///   tile, with the same spell and the target's object id (the server snaps the aim to it, magic_manager.cpp player_magic_aim).
+/// - A hit while casting (SpellInterrupted) makes the server refuse the release: none is sent; the outcome is interrupted. The bot
+///   must not move between the precast and the release: the owner holds still while holding() (any step uses the precast up).
+/// - The answer: the MP falls (landed), a magic_failed event on itself (fizzled), else after cast_answer_ms unpaid (refused).
+/// </remarks>
+class spell_caster
+{
+public:
+	/// <summary>Starts a cast at target (its object id, 0 for a tile) when nothing is cast now, the hands are free and the motion channel
+	/// is ready; false otherwise (nothing sent).</summary>
+	bool begin(bot_session& session, const game_data& data, int magic_id, tile_pos target, std::uint16_t target_id, bot_time now);
+	/// <summary>Moves the aim to where the target stands now (it may walk during the cast).</summary>
+	void aim(tile_pos target) { m_target = target; }
+	/// <summary>Drives the cast; returns what finished this tick.</summary>
+	cast_outcome update(bot_session& session, const magic_settings& settings, std::mt19937& random, bot_time now);
+	/// <summary>Gives the cast up before its release (the target died or went): the precast is used; abandoned when one was out. A cast
+	/// already released runs on to its answer (update).</summary>
+	cast_outcome abandon(bot_session& session);
+	/// <summary>Whether a cast is out: the bot must not move nor swing (holding) until it ends.</summary>
+	bool active() const { return m_phase != phase::idle; }
+	/// <summary>Whether the bot must stand still: a precast is out or open.</summary>
+	bool holding() const { return m_phase == phase::precasting || m_phase == phase::ready; }
+	int magic_id() const { return m_magic_id; }
+
+	/// <summary>Frees the hands for casting (HH-0668): releases one blocking slot a time and waits for ItemReleased; an item the server
+	/// did not answer for within hands_answer_ms was not worn there (a silent equip refusal) and is unmarked. True when the hands are free.</summary>
+	bool free_hands(bot_session& session, const magic_settings& settings, const game_data& data, bot_time now);
+
+private:
+	enum class phase : std::uint8_t
+	{
+		idle,
+		precasting,   // the precast is out
+		ready,        // accepted: waiting for the frames, the jitter and the gap
+		released,     // the release is out: waiting for the MP to fall
+	};
+
+	cast_outcome finish(cast_outcome outcome);
+	/// <summary>Drops the session's held precast, then finishes with the outcome.</summary>
+	cast_outcome drop_precast(bot_session& session, cast_outcome outcome);
+	/// <summary>The precast is out: ready on its MotionConfirm, refused on a timeout or a rejection, interrupted on SpellInterrupted.</summary>
+	cast_outcome update_precasting(bot_session& session, const magic_settings& settings, std::mt19937& random, bot_time now);
+	/// <summary>Holding the precast: releases once the frames, the jitter and the gap are spent; abandons if the hold was lost or moved.</summary>
+	cast_outcome update_ready(bot_session& session, const magic_settings& settings, bot_time now);
+	/// <summary>The release is out: landed on an MP fall, fizzled on a magic_failed entry, unpaid when neither comes.</summary>
+	cast_outcome update_released(bot_session& session, const magic_settings& settings, bot_time now);
+
+	phase m_phase = phase::idle;
+	int m_magic_id = -1;
+	tile_pos m_target;
+	std::uint16_t m_target_id = 0;
+	bot_time m_sent_ms = 0;          // the precast, then the release
+	bot_time m_release_at_ms = 0;    // the earliest release (the frames and the jitter; the gap is checked as it goes)
+	int m_interrupts_before = 0;
+	int m_mp_falls_before = 0;
+	int m_fizzles_before = 0;
+	int m_release_slot = -1;         // a slot released for free hands, waiting for ItemReleased
+	bot_time m_release_sent_ms = 0;
+};
+
+} // namespace hb::bot_host

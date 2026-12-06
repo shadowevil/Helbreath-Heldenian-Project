@@ -64,6 +64,7 @@ std::string_view navigator::motion_kind_name(motion_kind kind)
 	case motion_kind::step:   return "step";
 	case motion_kind::swing:  return "swing";
 	case motion_kind::pickup: return "pickup";
+	case motion_kind::precast: return "precast";
 	}
 	return "motion";
 }
@@ -233,6 +234,7 @@ motion_result navigator::attack(std::uint16_t target_id, tile_pos target, bot_ti
 
 	if (dir != 0) m_dir = dir;
 	note_sent(motion_kind::swing, request.base.seq, target, now, std::max(interval_ms, honest_swing_ms));
+	m_last_attack_ms = now;
 	count(&motion_stats::swings_sent);
 	return motion_result::sent;
 }
@@ -258,8 +260,42 @@ motion_result navigator::pick_up(bot_time interval_ms)
 	return motion_result::sent;
 }
 
+motion_result navigator::precast(int magic_id, tile_pos aim)
+{
+	const bot_time now = now_ms();
+	const motion_result ready = prepare_motion(now);
+	if (ready != motion_result::sent) return ready;
+	const int dir = facing_direction(m_pos, aim);
+
+	hb::net::PacketCommandMotionMagic request{};
+	request.base.header.msg_id = net::MsgId::CommandMotion;
+	request.base.header.msg_type = static_cast<std::uint16_t>(action::Type::Magic);
+	request.base.seq = m_next_seq++;
+	request.base.x = static_cast<std::int16_t>(m_pos.x);
+	request.base.y = static_cast<std::int16_t>(m_pos.y);
+	request.base.dir = static_cast<std::uint8_t>(dir != 0 ? dir : m_dir);   // 1..8: the server refuses a Magic motion without one
+	request.base.time_ms = wire_ms(now);
+	request.magic_type = static_cast<std::int16_t>(magic_id);
+	m_send(&request, sizeof(request));
+
+	if (dir != 0) m_dir = dir;
+	note_sent(motion_kind::precast, request.base.seq, m_pos, now, cast_frames_ms());
+	m_precast_sent = {magic_id, m_pos, m_map_name, now, 0};
+	count(&motion_stats::precasts_sent);
+	return motion_result::sent;
+}
+
+bot_time navigator::cast_frames_ms() const
+{
+	// fixed: the server's honest minimum for the cast (action_timing.h; never the 100-mastery frames, so it is never early)
+	return action::honest_minimum_ms(action::Type::Magic, 0, false, body().frozen);
+}
+
 void navigator::note_sent(motion_kind kind, std::uint16_t seq, tile_pos target, bot_time now, bot_time interval_ms)
 {
+	// Any motion but a turn ends the targeting a precast opened (action_state.h): a new motion uses it up
+	m_precast.reset();
+	if (kind != motion_kind::precast) m_precast_sent.reset();
 	m_pending = true;
 	m_pending_kind = kind;
 	m_pending_seq = seq;
@@ -520,6 +556,8 @@ void navigator::on_init_data(const char* data, std::size_t size)
 	m_teleport_in_flight = false;
 	m_path.clear();
 	m_last_action_ms = now;
+	m_precast.reset();   // a precast is bound to its map and tile
+	m_precast_sent.reset();
 
 	if (m_status != task_status::running) return;
 	if (m_kind == task_kind::door && m_door_phase != door_phase::walking && m_map_name == m_dest_map)
@@ -550,6 +588,12 @@ void navigator::on_motion_reply(const char* data, std::size_t size)
 			reply && m_pending && reply->seq == m_pending_seq)
 		{
 			m_pending = false;
+			if (m_pending_kind == motion_kind::precast && m_precast_sent)
+			{
+				// Accepted: one release may follow, from this tile, once the cast's frames have run from the precast
+				m_precast = *m_precast_sent;
+				m_precast->confirmed_ms = now;
+			}
 			m_consecutive_rejects = 0;
 			m_consecutive_too_fast = 0;
 		}

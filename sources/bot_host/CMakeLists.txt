@@ -25,6 +25,7 @@ set(BOT_HOST_SOURCES
     bot_gait.cpp
     bot_game_data.cpp
     bot_knowledge.cpp
+    bot_magic.cpp
     bot_sqlite.cpp
     bot_config.cpp
     bot_credentials.cpp

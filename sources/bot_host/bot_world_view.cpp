@@ -161,6 +161,9 @@ void world_view::apply_own_entry(const hb::net::entity_entry& entry)
 {
 	// The owner hears its own state (after a combat-mode toggle), damage, death and appear (entity_stream.cpp owner_receives)
 	if (entry.has_body && entry.kind == hb::shared::entity_kind::player) m_own_war_mode = entry.player_body.appearance.is_walking;
+	// A cast that failed its roll comes back as a damage event on the caster marked magic_failed (magic_manager.cpp; HH-0668)
+	const bool damage = entry.op == hb::net::entity_op::damage || entry.op == hb::net::entity_op::damage_move;
+	if (damage && entry.damage.flags == hb::shared::action::damage_flag::magic_failed) ++m_own_fizzles;
 }
 
 void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)

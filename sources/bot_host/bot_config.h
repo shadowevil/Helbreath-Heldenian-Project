@@ -206,6 +206,55 @@ struct errand_settings
 	int supply_keep_gold = 20;             // supplies past one of each kind never spend the last of this much gold
 };
 
+/// <summary>Magic (HH-0668, d-167): which spells a mage learns at the wizard tower and when, how it casts (distance, the pause after the
+/// cast's frames, the gap between releases), when it falls back to its weapon, and when it heals and shields itself. Each key has its
+/// range; a value outside it fails the load with one line per bad key.</summary>
+/// <tags>bots.json, magic, spells, wizard tower</tags>
+/// <remarks>Server rules stay in code (bot_magic.h): the cast's frames (action_timing.h), the 1000 ms between releases
+/// (magic_manager.cpp player_magic_gate), the hands a cast needs, the cast and hit chance formulas. server_min_hit_ratio and
+/// server_max_hit_ratio mirror the server's server.json combat.min_hit_ratio and max_hit_ratio: change them together.</remarks>
+struct magic_settings
+{
+	// Learning (bot_magic.h next_spell_to_learn)
+	std::vector<int> learn_order{0, 1, 12, 10, 20, 13, 21, 30, 43, 60, 74, 81, 91};   // magic_configs ids, the first learnable unknown one next
+	double min_cast_chance = 0.4;          // a spell is learned and cast only when the server's cast chance for it reaches this share
+	int learn_gold_reserve = 100;          // gold kept after paying the tower
+	double score_learn_spell = 0.6;        // the errand score of a spell to learn (never urgent)
+	int study_backoff_minutes = 30;        // after the tower refuses (or does not answer) a purchase, no other spell this long
+	// Casting (bot_tasks_hunt.cpp, spell_caster)
+	int cast_distance_min = 2;             // a caster casts from this many tiles from its target ...
+	int cast_distance_max = 6;             // ... to this many (drawn per target); at most 8, the cast range's rows down (cast_range.h)
+	int release_jitter_min_ms = 60;        // after the cast's frames, before the release (a player's click)
+	int release_jitter_max_ms = 300;
+	int release_gap_ms = 1100;             // from the last release or swing to the next release; at least 1100 (the server's 1000 and a margin)
+	int dry_cast_hits = 7;                 // a target is left after the casts that should have landed this many hits with no damage entry
+	                                       // (ceil(dry_cast_hits / (cast chance x hit chance)) casts: fizzles and resists are expected)
+	int kite_slack_tiles = 1;              // a step back looks this far past kite_tiles
+	int max_failed_casts = 6;              // releases in a row refused (no MP fall, no fizzle) before it fights with its weapon a while
+	int cast_backoff_seconds = 60;         // that while
+	int kite_after_interrupts = 2;         // casts cut off by hits in a row before it steps back from what hits it (0: never)
+	int kite_tiles = 3;                    // how far it steps back
+	bool area_spells = true;               // area spells (energy bolt, fire ball) when no player or other monster stands in reach of the area
+	int area_clearance_tiles = 1;          // tiles past the area that must be clear too
+	double resume_casting_mp_share = 0.35; // a mage fighting with its weapon puts it away and casts again from this share of its MP
+	int melee_below_casts = 1;             // it takes its weapon out when its MP holds fewer casts of its cheapest attack spell (no mana potion)
+	int server_min_hit_ratio = 15;         // server.json combat.min_hit_ratio
+	int server_max_hit_ratio = 99;         // server.json combat.max_hit_ratio
+	int precast_answer_ms = 5000;          // a precast with no MotionConfirm (nor reject) this long is given up
+	int cast_answer_ms = 1500;             // a release whose MP has not fallen this long fizzled or was refused (unpaid)
+	int hands_answer_ms = 2000;            // a weapon or shield released for casting with no ItemReleased this long was not worn there
+	// Heal, shield and recall
+	double heal_below_hp_share = 0.6;      // out of a fight (a rest, a pause between fights), a heal spell below this share of its HP
+	int heal_mp_reserve_casts = 2;         // MP left after a heal for this many casts of its cheapest attack spell
+	double protect_chance = 0.6;           // the chance it casts its defence shield before a fight (a citizen only: the server takes a
+	                                       // traveller's mana and puts up no shield)
+	int protect_mp_reserve_casts = 3;
+	bool recall_spell = true;              // an escape with no recall scroll casts the recall spell when it knows it
+	int recall_jitter_max_ms = 1500;       // past the server's recall lock, a recall (scroll or spell) waits up to this much more (a human's moment)
+	// The planner (bot_magic.h spell_target_factor)
+	double mana_weight = 1.0;              // how much a target that needs more MP than it has (with its potions) is marked down
+};
+
 /// <summary>A whole-number range in bots.json, [min, max].</summary>
 /// <tags>bots.json, range</tags>
 struct count_range
@@ -263,6 +312,7 @@ struct bot_config
 	report_settings reports;
 	brain_settings brain;
 	errand_settings errands;
+	magic_settings magic;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

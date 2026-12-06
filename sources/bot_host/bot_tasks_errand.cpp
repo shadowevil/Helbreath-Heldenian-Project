@@ -54,6 +54,7 @@ std::string_view errand_task::stop_name(stop s) const
 	{
 	case stop::withdraw:   return "warehouse (withdraw)";
 	case stop::blacksmith: return "blacksmith";
+	case stop::tower:      return "wizard tower";
 	case stop::shop:       return "general shop";
 	case stop::deposit:    return "warehouse (deposit)";
 	}
@@ -73,6 +74,7 @@ std::string_view errand_task::request_name(request r) const
 	case request::repair_confirm: return "repair";
 	case request::retrieve:       return "withdrawal";
 	case request::deposit:        return "deposit";
+	case request::study:          return "spell";
 	}
 	return "?";
 }
@@ -191,24 +193,30 @@ void errand_task::plan(task_context& context)
 		if (const item_info* info = context.data.item(slot.item_id)) repair_cost = std::max(0, repair_price(*info, slot.durability));
 	}
 	m_weapon_budget = weapon_budget(settings, carried + banked, m_supply_estimate, traits.greed);
-	const auto offer = choose_weapon(settings, context.data, character, world_stock(context.data, errand_keeper::blacksmith), m_weapon_budget,
-		current_weapon_rate(context.data, character, refused));
-	const std::int64_t planned = m_supply_estimate + (offer ? offer->total() : repair_cost);
+	// A caster's weapon is its fallback: repaired, never upgraded (HH-0668)
+	const bool caster = is_caster(context.data, character, context.brain.build());
+	const auto offer = caster ? std::optional<weapon_offer>{} : choose_weapon(settings, context.data, character,
+		world_stock(context.data, errand_keeper::blacksmith), m_weapon_budget, current_weapon_rate(context.data, character, refused));
+	const std::optional<int> study_id = context.brain.spell_to_learn(context.session, context.home_town);
+	const magic_info* spell = study_id ? context.data.magic(*study_id) : nullptr;
+	const std::int64_t spell_cost = spell ? spell->gold_cost + context.config.magic.learn_gold_reserve : 0;
+	const std::int64_t planned = m_supply_estimate + (offer ? offer->total() : repair_cost) + spell_cost;
 	m_planned_spend = planned;
 
 	if (planned > carried && banked > 0) m_stops.push_back(stop::withdraw);
 	const bool smith = repair_slot >= 0 || offer || sells > 0;
 	if (smith) m_stops.push_back(stop::blacksmith);
+	if (spell) m_stops.push_back(stop::tower);
 	if (m_supply_estimate > 0) m_stops.push_back(stop::shop);
 	if (!m_stops.empty() || any_bankable(settings, character, verdicts) || deposit_amount(settings, carried, character.level, traits.greed) > 0) m_stops.push_back(stop::deposit);
 
 	std::string stops;
 	for (const stop s : m_stops) stops += std::format("{}{}", stops.empty() ? "" : ", ", stop_name(s));
-	hb::logger::log<hb::log_channel::brain>("{}: errand ({}): {}; {} to sell, supplies ~{} gold, {}, gold {} carried + {} banked", context.session.account(),
+	hb::logger::log<hb::log_channel::brain>("{}: errand ({}): {}; {} to sell, supplies ~{} gold, {}{}, gold {} carried + {} banked", context.session.account(),
 		m_reason, stops.empty() ? "no stops" : stops, sells, m_supply_estimate,
 		offer ? std::format("upgrade {} ~{} gold{}", context.data.item(offer->item_id)->name, offer->total(), offer->manual_id ? " with its manual" : "")
 			: repair_slot >= 0 ? std::format("repair ~{} gold", repair_cost) : std::string("no weapon work"),
-		carried, banked);
+		spell ? std::format(", spell {} {} gold", spell->name, spell->gold_cost) : std::string(), carried, banked);
 }
 
 void errand_task::begin_stop(task_context& context)
@@ -234,12 +242,13 @@ void errand_task::begin_stop(task_context& context)
 			return;
 		}
 	}
-	const std::string_view kind = current == stop::blacksmith ? "bsmith" : current == stop::shop ? "gshop" : "wrhus";
-	// The nearest building of the kind by doors (the farm's when it hunts there)
+	const std::string_view kind = current == stop::blacksmith ? "bsmith" : current == stop::shop ? "gshop" : current == stop::tower ? "wzdtwr" : "wrhus";
+	// The nearest building of the kind by doors (the farm's when it hunts there); the town has one wizard tower
 	const navigator& nav = context.session.navigation();
 	std::optional<std::size_t> best_doors;
 	m_building.clear();
-	for (const std::string& building : errand_buildings(town, kind))
+	const std::vector<std::string> buildings = current == stop::tower ? std::vector<std::string>{std::string(tower_of(town))} : errand_buildings(town, kind);
+	for (const std::string& building : buildings)
 	{
 		const auto route = find_map_route(context.data.world(), nav.map_name(), building, std::max(character.level, 1));
 		if (route && (!best_doors || route->size() < *best_doors))
@@ -302,7 +311,8 @@ const seen_entity* errand_task::keeper(task_context& context) const
 {
 	if (stops_over()) return nullptr;
 	const stop current = m_stops[m_stop_index];
-	const int config = current == stop::blacksmith ? errand_keeper::blacksmith : current == stop::shop ? errand_keeper::shop : errand_keeper::warehouse;
+	const int config = current == stop::blacksmith ? errand_keeper::blacksmith : current == stop::shop ? errand_keeper::shop
+		: current == stop::tower ? tower_keeper : errand_keeper::warehouse;
 	for (const seen_entity* npc : context.session.navigation().view().npcs())
 	{
 		if (npc->config_id == config) return npc;
@@ -387,7 +397,7 @@ void errand_task::sent(task_context& context, request what, bot_time now, int ex
 {
 	const bot_character& c = context.session.character();
 	m_base = {c.items_sold, c.cannot_sell, c.items_bought, c.not_enough_gold, c.cannot_carry, c.shop_replies, c.repair_quotes, c.cannot_repair,
-		c.items_repaired, c.skills_trained, c.items_banked, c.retrieves, c.retrieves_refused, static_cast<std::int64_t>(c.gold())};
+		c.items_repaired, c.skills_trained, c.items_banked, c.retrieves, c.retrieves_refused, c.study_failed, static_cast<std::int64_t>(c.gold())};
 	m_request = what;
 	m_last = what;
 	m_expected = expected;
@@ -410,6 +420,7 @@ bool errand_task::answered(const bot_character& c) const
 	case request::retrieve:
 		return c.retrieves > m_base.retrieves || c.retrieves_refused > m_base.retrieves_refused || c.cannot_carry > m_base.cannot_carry;
 	case request::deposit:        return c.items_banked > m_base.items_banked;
+	case request::study:          return knows_spell(c, m_study_id) || c.study_failed > m_base.study_failed;
 	}
 	return true;
 }
@@ -480,6 +491,13 @@ void errand_task::update_waiting(task_context& context, bot_time now)
 		if (!done) m_deposit_failed = true;
 		else m_totals.items_banked += c.items_banked - m_base.items_banked;
 		break;
+	case request::study:
+	{
+		const bool learned = knows_spell(c, m_study_id);
+		m_study_refused = !learned;
+		context.brain.note_spell_study(learned, m_study_id, now);
+		break;
+	}
 	case request::none:
 		break;
 	}
@@ -495,6 +513,7 @@ void errand_task::settle(const bot_character& character)
 	{
 	case request::sell:           m_totals.sold_gold += std::max<std::int64_t>(delta, 0); break;
 	case request::buy:
+	case request::study:
 	case request::repair_quote:
 	case request::repair_confirm: m_totals.spent_gold += std::max<std::int64_t>(-delta, 0); break;
 	case request::retrieve:       m_totals.banked_gold -= std::max<std::int64_t>(delta, 0); break;
@@ -512,6 +531,7 @@ errand_task::step errand_task::act(task_context& context, bot_time now)
 	{
 	case stop::withdraw:   return act_withdraw(context);
 	case stop::blacksmith: return act_blacksmith(context, now);
+	case stop::tower:      return act_tower(context, now);
 	case stop::shop:       return act_shop(context, now);
 	case stop::deposit:    return act_deposit(context, now);
 	}
@@ -620,6 +640,8 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 		return step::sent;
 	}
 	const bool list_ok = m_listed && character.shop_npc == errand_keeper::blacksmith;
+	const bool caster = is_caster(context.data, character, context.brain.build());   // repairs only, no upgrade, no shield (HH-0668)
+	if (!m_weapon_decided && list_ok && caster) m_weapon_decided = true;
 	if (!m_weapon_decided && list_ok)
 	{
 		m_weapon_decided = true;
@@ -688,7 +710,8 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 	{
 		m_armour_done = true;
 		const std::int64_t spare = static_cast<std::int64_t>(character.gold()) - m_supply_estimate - pocket_gold(settings, character.level);
-		const bool two_handed = [&]
+		// Two hands taken (or a caster's kept free) means no shield
+		const bool two_handed = caster || [&]
 		{
 			const item_info* weapon = context.data.item(equipped_weapon(context.data, character));
 			return weapon && static_cast<item_ids::EquipPos>(weapon->equip_pos) == item_ids::EquipPos::TwoHand;
@@ -734,6 +757,23 @@ errand_task::step errand_task::act_shop(task_context& context, bot_time now)
 			{static_cast<std::int64_t>(character.gold()), free_slots, settings.free_slots_after_buying, settings.supply_keep_gold});
 	}
 	return buy_next(context);
+}
+
+errand_task::step errand_task::act_tower(task_context& context, bot_time now)
+{
+	if (m_study_refused || !keeper(context)) return step::done;
+	bot_session& session = context.session;
+	const bot_character& character = session.character();
+	const std::optional<int> id = context.brain.spell_to_learn(session, context.home_town);
+	const magic_info* spell = id ? context.data.magic(*id) : nullptr;
+	// From the gold it carries (the tower takes none from the bank), the supplies still to buy kept back
+	const std::int64_t spare = static_cast<std::int64_t>(character.gold()) - m_supply_estimate;
+	if (!spell || *id == m_study_id || !can_afford_spell(context.config.magic, *spell, spare) || !session.study_magic(*id)) return step::done;
+	m_study_id = *id;
+	hb::logger::log<hb::log_channel::brain>("{}: errand: asks the sorcerer for {} ({} gold, INT {})", session.account(), spell->name, spell->gold_cost,
+		spell->int_limit);
+	sent(context, request::study, now);
+	return step::sent;
 }
 
 errand_task::step errand_task::act_withdraw(task_context& context)

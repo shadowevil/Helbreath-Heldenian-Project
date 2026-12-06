@@ -1,6 +1,7 @@
 // bot_config.cpp: bots.json defaults, generation and parsing (d-151, d-006 pattern).
 
 #include "bot_config.h"
+#include "game/action/cast_range.h"
 #include "log.h"
 #include "json.hpp"
 #include "net/bot_handshake.h"
@@ -140,6 +141,47 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("supply_keep_gold", s.supply_keep_gold, 0, 1000000);
 }
 
+/// <summary>The magic keys with their ranges (d-167, HH-0668), in one place for writing, reading and checking: visit(name, field, low,
+/// high). learn_order, a list, is read on its own.</summary>
+/// <tags>bots.json, magic</tags>
+template <typename settings_type, typename visitor>
+static void for_each_magic_key(settings_type& s, visitor&& visit)
+{
+	visit("min_cast_chance", s.min_cast_chance, 0.0, 1.0);
+	visit("learn_gold_reserve", s.learn_gold_reserve, 0, 1000000);
+	visit("score_learn_spell", s.score_learn_spell, 0.0, 1.0);
+	visit("study_backoff_minutes", s.study_backoff_minutes, 0, 1440);
+	// fixed: the cast range's rows down (its shortest side), the farthest a cast reaches in every direction
+	constexpr int cast_distance_limit = hb::shared::action::cast_range::rows_down;
+	visit("cast_distance_min", s.cast_distance_min, 1, cast_distance_limit);
+	visit("cast_distance_max", s.cast_distance_max, 1, cast_distance_limit);
+	visit("release_jitter_min_ms", s.release_jitter_min_ms, 0, 5000);
+	visit("release_jitter_max_ms", s.release_jitter_max_ms, 0, 5000);
+	visit("release_gap_ms", s.release_gap_ms, 1100, 10000);
+	visit("dry_cast_hits", s.dry_cast_hits, 1, 50);
+	visit("kite_slack_tiles", s.kite_slack_tiles, 0, 5);
+	visit("max_failed_casts", s.max_failed_casts, 1, 100);
+	visit("cast_backoff_seconds", s.cast_backoff_seconds, 0, 3600);
+	visit("kite_after_interrupts", s.kite_after_interrupts, 0, 20);
+	visit("kite_tiles", s.kite_tiles, 1, 8);
+	visit("area_spells", s.area_spells, false, true);
+	visit("area_clearance_tiles", s.area_clearance_tiles, 0, 5);
+	visit("resume_casting_mp_share", s.resume_casting_mp_share, 0.0, 1.0);
+	visit("melee_below_casts", s.melee_below_casts, 0, 20);
+	visit("server_min_hit_ratio", s.server_min_hit_ratio, 0, 100);
+	visit("server_max_hit_ratio", s.server_max_hit_ratio, 0, 100);
+	visit("precast_answer_ms", s.precast_answer_ms, 500, 30000);
+	visit("cast_answer_ms", s.cast_answer_ms, 300, 10000);
+	visit("hands_answer_ms", s.hands_answer_ms, 300, 10000);
+	visit("heal_below_hp_share", s.heal_below_hp_share, 0.0, 1.0);
+	visit("heal_mp_reserve_casts", s.heal_mp_reserve_casts, 0, 20);
+	visit("protect_chance", s.protect_chance, 0.0, 1.0);
+	visit("protect_mp_reserve_casts", s.protect_mp_reserve_casts, 0, 20);
+	visit("recall_spell", s.recall_spell, false, true);
+	visit("recall_jitter_max_ms", s.recall_jitter_max_ms, 0, 10000);
+	visit("mana_weight", s.mana_weight, 0.0, 10.0);
+}
+
 /// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
 /// The [min, max] keys are for_each_movement_range.</summary>
 /// <tags>bots.json, movement</tags>
@@ -204,6 +246,9 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json movement = ordered_json::object();
 	for_each_movement_key(config.movement, [&movement](const char* name, const auto& field, auto, auto) { movement[name] = field; });
 	for_each_movement_range(config.movement, [&movement](const char* name, const auto& range, auto, auto) { movement[name] = range_json(range); });
+	ordered_json magic = ordered_json::object();
+	magic["learn_order"] = config.magic.learn_order;
+	for_each_magic_key(config.magic, [&magic](const char* name, const auto& field, auto, auto) { magic[name] = field; });
 
 	return {
 		{"server", {
@@ -272,6 +317,7 @@ static ordered_json to_json(const bot_config& config)
 			{"decision_log", config.brain.decision_log},
 		}},
 		{"errands", errands},
+		{"magic", magic},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -437,6 +483,29 @@ static bot_config from_json(const ordered_json& root)
 	if (m.run_stop_sp_share.max >= m.run_resume_sp_share.min)
 	{
 		bad += std::format("{}movement.run_stop_sp_share must end below where run_resume_sp_share starts", bad.empty() ? "" : "; ");
+	}
+
+	// The magic keys the same way (HH-0668)
+	const ordered_json magic = section("magic");
+	read_key(magic, "learn_order", config.magic.learn_order);
+	for (const int id : config.magic.learn_order)
+	{
+		if (id < 0 || id > 99) bad += std::format("{}magic.learn_order holds {}, outside 0..99", bad.empty() ? "" : "; ", id);
+	}
+	for_each_magic_key(config.magic, [&magic, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(magic, name, field);
+		if (field < low || field > high) bad += std::format("{}magic.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	const magic_settings& g = config.magic;
+	if (g.cast_distance_min > g.cast_distance_max) bad += std::format("{}magic.cast_distance_min is above cast_distance_max", bad.empty() ? "" : "; ");
+	if (g.release_jitter_min_ms > g.release_jitter_max_ms)
+	{
+		bad += std::format("{}magic.release_jitter_min_ms is above release_jitter_max_ms", bad.empty() ? "" : "; ");
+	}
+	if (g.server_min_hit_ratio > g.server_max_hit_ratio)
+	{
+		bad += std::format("{}magic.server_min_hit_ratio is above server_max_hit_ratio", bad.empty() ? "" : "; ");
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

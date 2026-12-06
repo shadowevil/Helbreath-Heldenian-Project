@@ -53,6 +53,11 @@ task_result survival_task::update(task_context& context, bot_time now)
 	if (session.dead()) return task_result::running;
 	if (m_phase == phase::starting) begin(context, now);
 	track_hits(context, now);
+	if (m_caster.active())
+	{
+		update_cast(context, now);
+		if (m_caster.holding()) return task_result::running;   // still to its release
+	}
 	if (m_stop_requested && (m_mode == mode::rest || (m_mode == mode::escape && !running_away())))
 	{
 		finish(context, now, "stopped");
@@ -201,10 +206,12 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	}
 	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up)
 	if (m_hits.update(context, name(), now) == hit_answer::result::defending) return;
-	if (count_for(context.data, character, item_use::recall) == 0)
+	const bool scroll = count_for(context.data, character, item_use::recall) > 0;
+	const bool by_spell = !scroll && can_cast_recall(context);
+	if (!scroll && !by_spell)
 	{
 		hb::logger::log<hb::log_channel::brain>("{}: no recall scroll{}; rests where it fled to", session.account(),
-			character.magic_mastery[12] != 0 ? " (it knows the recall spell; casting comes with B6)" : "");
+			knows_spell(character, spell_id::recall) ? " (it knows the recall spell but cannot cast it now)" : "");
 		settle(context, now);
 		return;
 	}
@@ -216,13 +223,24 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	if (m_last_hit_ms && !reached(now, *m_last_hit_ms + m_recall_wait_ms)) return;
 	if (nav.status() == task_status::running) nav.cancel();   // the teleport's init data would fail a walk
 	if (nav.busy()) return;
+	if (by_spell && !m_caster.free_hands(session, context.config.magic, context.data, now)) return;   // a held weapon or shield blocks the cast
 	m_placements_before = session.placements();
 	m_refused_before = character.uses_refused;
 	m_restricted_before = character.recalls_refused;
+	if (by_spell)
+	{
+		// The answer wait starts at the release (update_cast)
+		if (!m_caster.begin(session, context.data, spell_id::recall, nav.position(), nav.view().own_id(), now)) return;
+		++m_recall_tries;
+		m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
+		hb::logger::log<hb::log_channel::brain>("{}: casts the recall spell at {} HP, {} MP (try {})", session.account(), session.hp(), character.mp,
+			m_recall_tries);
+		return;
+	}
 	if (!context.brain.survival().use_recall(session, context.data, now)) return;   // a potion's answer is still out: next tick
 	++m_recall_tries;
 	m_recall_sent_ms = now;
-	m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, 1500);
+	m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
 	hb::logger::log<hb::log_channel::brain>("{}: reads a recall scroll at {} HP (try {})", session.account(), session.hp(), m_recall_tries);
 }
 
@@ -314,6 +332,16 @@ void survival_task::update_rest(task_context& context, bot_time now)
 		}
 	}
 	navigator& nav = session.navigation();
+	if (nav.status() != task_status::running && !nav.busy() && hands_free_for_casting(context.data, session.character()))
+	{
+		const std::optional<int> heal = heal_to_cast(context.config.magic, context.data, session.character(), session.hp());
+		if (heal && m_caster.begin(session, context.data, *heal, nav.position(), nav.view().own_id(), now))
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}: heals by spell while it rests at {}/{} HP", session.account(), session.hp(),
+				session.character().max_hp);
+			return;
+		}
+	}
 	if (!reached(now, m_next_shuffle_ms) || nav.status() == task_status::running || nav.busy()) return;
 	m_next_shuffle_ms = now + static_cast<bot_time>(random_between(context.random, shuffle_min_s, shuffle_max_s)) * 1000;
 	if (!chance(context.random, shuffle_chance)) return;
@@ -324,8 +352,42 @@ void survival_task::update_rest(task_context& context, bot_time now)
 	if (tile != from && !in_danger(m_zones, nav.map_name(), tile) && standable(*grid, nav, from, tile)) nav.walk_to(nav.map_name(), tile.x, tile.y, travel_pace::stroll);
 }
 
+void survival_task::update_cast(task_context& context, bot_time now)
+{
+	const cast_outcome outcome = m_caster.update(context.session, context.config.magic, context.random, now);
+	if (outcome == cast_outcome::none) return;
+	if (outcome == cast_outcome::released)
+	{
+		if (m_phase == phase::recall) m_recall_sent_ms = now;   // the teleport (init data) or nothing: update_recall follows it
+		return;
+	}
+	context.brain.note_cast(outcome, now);
+	const magic_info* spell = context.data.magic(m_caster.magic_id());
+	hb::logger::debug<hb::log_channel::brain>("{}: cast of {} {}", context.session.account(), spell ? spell->name : "?", cast_outcome_name(outcome));
+	// A recall that went nowhere before its release counts as a try (begun at update_recall): the lock is waited out again, or it
+	// settles once the tries are spent
+	if (m_phase != phase::recall || m_recall_sent_ms) return;
+	if (m_recall_tries >= max_recall_tries)
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: recall spell {} (try {} of {})", context.session.account(), cast_outcome_name(outcome), m_recall_tries,
+			max_recall_tries);
+		settle(context, now);
+		return;
+	}
+	m_last_hit_ms = now;
+}
+
+bool survival_task::can_cast_recall(const task_context& context) const
+{
+	const bot_character& character = context.session.character();
+	const magic_settings& magic = context.config.magic;
+	const magic_info* spell = context.data.magic(spell_id::recall);
+	return magic.recall_spell && spell && known_spell(magic, context.data, character, spell_role::recall) && character.mp >= spell->mana_cost;   // held items are released first (update_recall)
+}
+
 void survival_task::finish(task_context& context, bot_time now, std::string_view why)
 {
+	m_caster.abandon(context.session);
 	const bot_session& session = context.session;
 	hb::logger::log<hb::log_channel::brain>("{}: {} over after {:.0f} s: {} ({} HP{}{}{})", session.account(), name(),
 		(now - m_started_ms) / 1000.0, why, session.hp(), m_phase == phase::rest ? std::format(", from {}", m_hp_at_rest) : std::string(),

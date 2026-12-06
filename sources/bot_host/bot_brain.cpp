@@ -71,6 +71,10 @@ void bot_brain::on_login()
 	m_next_urgent_check_ms = 0;
 	m_urgent_errand = false;
 	m_food_run_failed = false;
+	m_casting = true;
+	m_unpaid_in_row = 0;
+	m_cast_backoff_until_ms = 0;
+	m_study_refused_ms.reset();
 }
 
 void bot_brain::update(const bot_session& session, bot_time now)
@@ -469,8 +473,10 @@ errand_call bot_brain::assess_errand(const bot_session& session) const
 	const std::int64_t gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
 	const std::int64_t supplies = supply_estimate(m_data, character, targets,
 		{gold, state.free_slots + state.sellable, settings.free_slots_after_buying, settings.supply_keep_gold});
-	state.upgrade = choose_weapon(settings, m_data, character, world_stock(m_data, errand_keeper::blacksmith),
-		weapon_budget(settings, gold, supplies, traits.greed), current_weapon_rate(m_data, character, refused)).has_value();
+	// A caster fights by spell: its weapon is the fallback, never worth a trip to the blacksmith (HH-0668)
+	state.upgrade = !is_caster(m_data, character, m_knowledge.build()) && choose_weapon(settings, m_data, character,
+		world_stock(m_data, errand_keeper::blacksmith), weapon_budget(settings, gold, supplies, traits.greed),
+		current_weapon_rate(m_data, character, refused)).has_value();
 	return errand_due(settings, state);
 }
 
@@ -484,7 +490,12 @@ static bool has_errand_town(std::string_view home_town, const bot_session& sessi
 std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::string& note)
 {
 	if (!has_errand_town(context.home_town, context.session)) return nullptr;
-	const errand_call call = assess_errand(context.session);
+	errand_call call = assess_errand(context.session);
+	// A spell it can learn and pay for: a trip to the wizard tower, never urgent (HH-0668)
+	if (call.score < m_config.magic.score_learn_spell && spell_to_learn(context.session, context.home_town))
+	{
+		call = {m_config.magic.score_learn_spell, false, "learn a spell"};
+	}
 	if (call.score <= 0.0) return nullptr;
 	const bot_time now = now_ms();
 	if (!errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms))
@@ -577,10 +588,83 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000);
 }
 
-void bot_brain::note_kill(int config_id, int swings, int damage_taken, int hits_taken)
+void bot_brain::note_kill(int config_id, int swings, int damage_taken, int hits_taken, bool by_spell)
 {
 	++m_counters.kills;
-	m_knowledge.learn_kill(config_id, swings, hits_taken > 0 ? static_cast<double>(damage_taken) / hits_taken : 0.0, hits_taken > 0);
+	m_knowledge.learn_kill(config_id, swings, hits_taken > 0 ? static_cast<double>(damage_taken) / hits_taken : 0.0, hits_taken > 0, by_spell);
+}
+
+bool bot_brain::casting(const bot_session& session, bot_time now)
+{
+	const bot_character& character = session.character();
+	if (!m_character_known || !reached(now, m_cast_backoff_until_ms) || !is_caster(m_data, character, m_knowledge.build())) return false;
+	const magic_settings& magic = m_config.magic;
+	// A mana potion keeps it casting only where survival_guard drinks one; above that it would wait for MP it never gets
+	const bool drinks = character.max_mp > 0 && character.mp < character.max_mp * thresholds().mana;
+	const int potions = drinks ? count_for(m_data, character, item_use::mana) : 0;
+	const bool now_casting = casting_mode(magic, m_casting, character.mp, character.max_mp, cheapest_attack_mana(magic, m_data, character), potions);
+	if (now_casting != m_casting)
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: {} at {}/{} MP", m_knowledge.account(), now_casting ? "casts again" : "fights with its weapon",
+			character.mp, character.max_mp);
+		m_casting = now_casting;
+	}
+	return m_casting;
+}
+
+void bot_brain::note_cast(cast_outcome outcome, bot_time now)
+{
+	switch (outcome)
+	{
+	case cast_outcome::landed:      ++m_counters.casts_landed; m_unpaid_in_row = 0; break;
+	case cast_outcome::fizzled:     ++m_counters.casts_fizzled; m_unpaid_in_row = 0; break;   // the server answered: not a lost release
+	case cast_outcome::unpaid:      ++m_counters.casts_unpaid; ++m_unpaid_in_row; break;
+	case cast_outcome::interrupted: ++m_counters.casts_interrupted; break;
+	case cast_outcome::refused:     ++m_counters.casts_refused; break;
+	case cast_outcome::none:
+	case cast_outcome::released:
+	case cast_outcome::abandoned:   break;
+	}
+	if (m_unpaid_in_row < m_config.magic.max_failed_casts) return;
+	m_unpaid_in_row = 0;
+	m_cast_backoff_until_ms = now + static_cast<bot_time>(m_config.magic.cast_backoff_seconds) * 1000;
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {} releases in a row went unanswered (no MP, no fizzle: refused); fights with its weapon "
+		"for {} s", m_knowledge.account(), m_config.magic.max_failed_casts, m_config.magic.cast_backoff_seconds);
+}
+
+std::optional<int> bot_brain::spell_to_learn(const bot_session& session, std::string_view home_town) const
+{
+	const bot_time backoff_ms = static_cast<bot_time>(m_config.magic.study_backoff_minutes) * 60000;
+	if (m_study_refused_ms && !reached(now_ms(), *m_study_refused_ms + backoff_ms)) return std::nullopt;
+	const bot_character& character = session.character();
+	const std::string side = character.side();
+	if (tower_of(side != "none" ? std::string_view(side) : home_town).empty()) return std::nullopt;
+	const std::optional<int> id = next_spell_to_learn(m_config.magic, m_data, character, m_knowledge.build());
+	const magic_info* spell = id ? m_data.magic(*id) : nullptr;
+	if (!spell) return std::nullopt;
+	// What the errand would buy first comes off the gold, as the tower stop reckons it (errand_task::act_tower)
+	const errand_settings& settings = m_config.errands;
+	const std::int64_t gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
+	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), m_knowledge.traits().caution);
+	const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
+	const std::int64_t supplies = supply_estimate(m_data, character, targets, {gold, free_slots, settings.free_slots_after_buying, settings.supply_keep_gold});
+	if (!can_afford_spell(m_config.magic, *spell, gold - supplies)) return std::nullopt;
+	return id;
+}
+
+void bot_brain::note_spell_study(bool learned, int magic_id, bot_time now)
+{
+	const magic_info* spell = m_data.magic(magic_id);
+	const std::string name = spell ? spell->name : std::format("spell {}", magic_id);
+	if (learned)
+	{
+		++m_counters.spells_learned;
+		hb::logger::log<hb::log_channel::brain>("{}: learned {} at the wizard tower", m_knowledge.account(), name);
+		return;
+	}
+	m_study_refused_ms = now;
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: the wizard tower refused {} (or did not answer); no other spell for {} min",
+		m_knowledge.account(), name, m_config.magic.study_backoff_minutes);
 }
 
 void bot_brain::note_items(int picked_up, int left)

@@ -25,7 +25,6 @@ constexpr int stone_golem_config = 13;
 constexpr int stone_golem_safe_level = 6;
 constexpr int giant_ant_config = 3;
 constexpr int giant_ant_safe_level = 4;               // HH-0654: low-level bots died to them and their poison
-constexpr double prior_hit_chance = 0.6;          // the bot's swings that land, before it has learnt a monster
 constexpr double monster_swing_seconds = 1.2;     // one monster swing per this long, landing half the time
 constexpr double monster_hit_chance = 0.5;
 constexpr double walk_seconds_per_tile = 0.56;

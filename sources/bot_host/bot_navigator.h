@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,6 +43,7 @@ struct motion_stats
 	int teleports = 0;
 	int swings_sent = 0;            // Attack motions
 	int pickups_sent = 0;           // GetItem motions
+	int precasts_sent = 0;          // Magic motions (HH-0668)
 
 	int rejected_total() const;
 	/// <summary>"too_fast 1, blocked_entity 2" for the reasons that occurred; "none" when nothing was refused.</summary>
@@ -135,6 +137,33 @@ public:
 	/// cancelled first. The next motion waits at least interval_ms, never less than the GetItem animation (4 frames of 75 ms).</summary>
 	motion_result pick_up(bot_time interval_ms);
 
+	/// <summary>Starts a cast (CommandMotion Magic with the spell's id, HH-0668) from the bot's tile, facing aim; a running walk is
+	/// cancelled first. The next motion waits cast_frames_ms. Its MotionConfirm opens precast(): one release may follow from this tile.</summary>
+	motion_result precast(int magic_id, tile_pos aim);
+	/// <summary>An accepted precast not yet used: its spell, tile and map, and when it was sent and confirmed.</summary>
+	struct precast_state
+	{
+		int magic_id = -1;
+		tile_pos tile;
+		std::string map;
+		bot_time sent_ms = 0;
+		bot_time confirmed_ms = 0;
+	};
+	/// <summary>The accepted precast a release may follow; nullopt when none, or when another motion, a teleport or take_precast used it.</summary>
+	const std::optional<precast_state>& precast_ready() const { return m_precast; }
+	/// <summary>A release went out (or the cast is given up): the precast is used.</summary>
+	void take_precast() { m_precast.reset(); m_precast_sent.reset(); }
+	/// <summary>A spell release went out now: the server times the next release from it (and from swings, last_attack_ms).</summary>
+	void note_release(bot_time now) { m_last_attack_ms = now; }
+	/// <summary>When the last swing or spell release went out (both set the server's m_recent_attack_time, which a release must be
+	/// 1000 ms past, magic_manager.cpp player_magic_gate); nullopt before either.</summary>
+	std::optional<bot_time> last_attack_ms() const { return m_last_attack_ms; }
+	/// <summary>Whether a precast is out and not yet answered.</summary>
+	bool precast_pending() const { return m_pending && m_pending_kind == motion_kind::precast; }
+	/// <summary>The cast's frames the server times (action_timing.h honest minimum for Magic, frozen or not): the release waits this from
+	/// the precast.</summary>
+	bot_time cast_frames_ms() const;
+
 	/// <summary>Whether a swing or pickup sent now would go out: nothing in flight and the last motion's time has passed.</summary>
 	bool motion_ready(bot_time now) const;
 	/// <summary>The bot's facing (1..8), as its last step or swing left it.</summary>
@@ -185,6 +214,7 @@ private:
 		step,
 		swing,
 		pickup,
+		precast,
 	};
 	/// <summary>A motion's name for the logs.</summary>
 	static std::string_view motion_kind_name(motion_kind kind);
@@ -264,6 +294,9 @@ private:
 	int m_dir = 5;   // facing: south until a step or swing turns it
 	bot_time m_pending_sent_ms = 0;
 	std::uint16_t m_next_seq = 1;
+	std::optional<precast_state> m_precast_sent;   // the precast out, until its confirm opens m_precast
+	std::optional<precast_state> m_precast;
+	std::optional<bot_time> m_last_attack_ms;   // the last swing or release (the server's release gate)
 
 	// A teleport asked for (auth sent) and not yet answered by init data, a refusal or a timeout; outlives a cancelled task
 	bool m_teleport_in_flight = false;

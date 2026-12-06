@@ -7,6 +7,7 @@
 #include "bot_config.h"
 #include "bot_errands.h"
 #include "bot_knowledge.h"
+#include "bot_magic.h"
 #include "bot_survival.h"
 #include <cstdint>
 #include <filesystem>
@@ -40,6 +41,12 @@ struct hunt_counters
 	std::int64_t sold_gold = 0;     // what its errands sold, spent and banked (deposits less withdrawals) this session
 	std::int64_t spent_gold = 0;
 	std::int64_t banked_gold = 0;
+	int casts_landed = 0;     // releases whose MP fell (HH-0668)
+	int casts_fizzled = 0;    // releases that failed the cast roll (magic_failed)
+	int casts_unpaid = 0;     // releases with no MP fall and no fizzle: refused
+	int casts_interrupted = 0;
+	int casts_refused = 0;    // precasts refused or unanswered
+	int spells_learned = 0;
 };
 
 /// <summary>A bot's brain: lives as long as the run, across its sessions; the scheduler asks it for the next task.</summary>
@@ -72,8 +79,21 @@ public:
 	/// when leaving, else a hunt (or now and then a wander).</summary>
 	std::unique_ptr<bot_task> next_task(task_context& context, bool leaving);
 
-	/// <summary>A kill of its own: counted, and folded into what it knows of the monster.</summary>
-	void note_kill(int config_id, int swings, int damage_taken, int hits_taken);
+	/// <summary>A kill of its own: counted, and folded into what it knows of the monster (a kill by spell teaches the hits taken only).</summary>
+	void note_kill(int config_id, int swings, int damage_taken, int hits_taken, bool by_spell = false);
+	/// <summary>Whether to fight by spell now (HH-0668): a caster (is_caster) not backing off after max_failed_casts unpaid releases in a
+	/// row, in casting_mode's hysteresis on its MP (its mana potions count only below the share survival_guard drinks at). A change of mode
+	/// is logged.</summary>
+	bool casting(const bot_session& session, bot_time now);
+	/// <summary>What a cast came to: counted; max_failed_casts unpaid (refused) releases in a row back casting off for
+	/// cast_backoff_seconds (logged as a report candidate). A fizzle is the cast chance at work: counted, never a refusal.</summary>
+	void note_cast(cast_outcome outcome, bot_time now);
+	/// <summary>The spell to buy at the tower on an errand: next_spell_to_learn, affordable from its carried and banked gold past what its
+	/// supplies would cost (can_afford_spell; the errand pays the supplies first), a tower in its town, no refusal within
+	/// magic.study_backoff_minutes. nullopt otherwise.</summary>
+	std::optional<int> spell_to_learn(const bot_session& session, std::string_view home_town) const;
+	/// <summary>A tower purchase answered: learned (counted, logged) or refused (no other for magic.study_backoff_minutes).</summary>
+	void note_spell_study(bool learned, int magic_id, bot_time now);
 	void note_items(int picked_up, int left);
 	void note_courtesy() { ++m_counters.courtesy_skips; }
 	const hunt_counters& counters() const { return m_counters; }
@@ -223,6 +243,12 @@ private:
 	bot_time m_next_urgent_check_ms = 0;
 	bool m_urgent_errand = false;
 	bool m_food_run_failed = false;   // the last errand left it starving with no food bought (errand_state::food_run_failed)
+
+	// Magic (HH-0668); reset at each login
+	bool m_casting = true;                        // casting_mode's state: fights by spell (else with its weapon)
+	int m_unpaid_in_row = 0;
+	bot_time m_cast_backoff_until_ms = 0;
+	std::optional<bot_time> m_study_refused_ms;
 };
 
 } // namespace hb::bot_host

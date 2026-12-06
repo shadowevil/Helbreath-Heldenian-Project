@@ -21,6 +21,10 @@ namespace hb::bot_host
 ///   the blacksmith when it has loot to sell, a weapon to repair or an upgrade within reach (world.db stock); the general shop for
 ///   supplies; last the warehouse again when its gold passes the pocket by the deposit minimum or it carries attributed items the
 ///   bank can take (can_bank). Each stop goes to the nearest building of its kind of the bot's town (town or farm) by doors.
+/// - The wizard tower (HH-0668) after the blacksmith, when the brain has a spell to learn (bot_brain::spell_to_learn): its price is in
+///   the withdrawal; at the sorcerer it buys spell after spell (ReqStudyMagic) while it carries the price past the supplies. An answer is
+///   the spell in its mastery list or a refusal notice (the server sends no MagicStudyFail); a caster never buys a weapon upgrade, nor a
+///   shield (its hands stay free for casting).
 /// - The weapon it buys and its manual are kept from every sell to the end of the errand, even when the manual could not be read. A
 ///   broken spare that beats the wielded weapon is repaired (from the gold past the supplies) and wielded.
 /// - At a stop: it finds the keeper in view (walking further in up to keeper_search_tries), walks up to it, stands a moment (browse),
@@ -47,6 +51,7 @@ private:
 	{
 		withdraw,     // the warehouse, for gold
 		blacksmith,
+		tower,        // the wizard tower: spells (HH-0668)
 		shop,
 		deposit,      // the warehouse, for the surplus (decided on the way)
 	};
@@ -72,6 +77,7 @@ private:
 		repair_confirm,
 		retrieve,
 		deposit,
+		study,        // a spell at the wizard tower
 	};
 
 	/// <summary>What a stop's next action did.</summary>
@@ -99,6 +105,7 @@ private:
 		int items_banked = 0;
 		int retrieves = 0;
 		int retrieves_refused = 0;
+		int study_failed = 0;
 		std::int64_t gold = 0;
 	};
 
@@ -133,6 +140,9 @@ private:
 	step act_shop(task_context& context, bot_time now);
 	step act_withdraw(task_context& context);
 	step act_deposit(task_context& context, bot_time now);
+	/// <summary>At the wizard tower: buys the next spell (bot_brain::spell_to_learn) while it carries its price past the supplies; one
+	/// refusal ends the stop.</summary>
+	step act_tower(task_context& context, bot_time now);
 	/// <summary>Sends a sell list of the slots judge_bag sells (12 at most), the bought weapon and its manual aside; done when there are none.</summary>
 	step sell(task_context& context);
 	/// <summary>Buys the front of the purchase queue.</summary>
@@ -204,6 +214,10 @@ private:
 	int m_manual_slot = -1;
 	bool m_manual_read = false;
 	bool m_weapon_equipped = false;
+
+	// The wizard tower (HH-0668)
+	int m_study_id = -1;                  // the spell asked for
+	bool m_study_refused = false;
 
 	// Across the errand
 	std::int64_t m_supply_estimate = 0;   // what the planned supplies cost (world.db prices)

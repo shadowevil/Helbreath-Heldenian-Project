@@ -127,6 +127,7 @@
     <ClCompile Include="bot_gait.cpp" />
     <ClCompile Include="bot_game_data.cpp" />
     <ClCompile Include="bot_knowledge.cpp" />
+    <ClCompile Include="bot_magic.cpp" />
     <ClCompile Include="bot_sqlite.cpp" />
     <ClCompile Include="bot_credentials.cpp" />
     <ClCompile Include="bot_handshake.cpp" />
@@ -173,6 +174,7 @@
     <ClInclude Include="bot_gait.h" />
     <ClInclude Include="bot_game_data.h" />
     <ClInclude Include="bot_knowledge.h" />
+    <ClInclude Include="bot_magic.h" />
     <ClInclude Include="bot_sqlite.h" />
     <ClInclude Include="bot_wire.h" />
     <ClInclude Include="bot_config.h" />

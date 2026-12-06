@@ -33,6 +33,10 @@ class world_data;
 /// centaur 39, abaddon 48 (HH-0655 plan section 2).</remarks>
 bool is_prey(const npc_info& npc);
 
+/// <summary>The share of its swings score_target takes as hits before it has learnt a monster (a spell's damage, which carries its own
+/// chances, is divided by it, HH-0668).</summary>
+constexpr double prior_hit_chance = 0.6;
+
 /// <summary>The bot as a fighter, as the target score needs it.</summary>
 /// <tags>planner, target score</tags>
 struct fighter

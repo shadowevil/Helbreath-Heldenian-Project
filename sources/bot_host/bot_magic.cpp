@@ -1,0 +1,442 @@
+// bot_magic.cpp: magic decisions and the cast. Notes: bot_magic.h.
+
+#include "bot_magic.h"
+#include "bot_character.h"
+#include "bot_game_data.h"
+#include "bot_session.h"
+#include "bot_survival.h"
+#include "bot_tasks.h"
+#include "game/action/cast_range.h"
+#include "game/magic_types.h"
+#include "item/item_enums.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+
+namespace hb::bot_host
+{
+
+namespace magic_type = hb::shared::magic;
+namespace item_ids = hb::shared::item;
+
+// fixed: the server's tables by magic circle 1..10 (magic_manager.cpp _tmp_iMCProb, _tmp_iMLevelPenalty)
+constexpr std::array<int, 11> circle_base{0, 300, 250, 200, 150, 100, 80, 70, 60, 50, 40};
+constexpr std::array<int, 11> circle_penalty{0, 5, 5, 8, 8, 10, 14, 28, 32, 36, 40};
+constexpr int magic_skill = 4;            // fixed: skill_mastery[4] is Magic (magic_manager.cpp)
+constexpr double mag_damage_divisor = 330.0;   // fixed: damage x (1 + MAG / 3.3 / 100) (combat_manager.cpp)
+constexpr int server_release_gate_ms = 1000;   // fixed: magic_manager.cpp player_magic_gate
+constexpr int release_gate_margin_ms = 100;    // fixed: a server tick of margin past that gate (its clock and ours differ)
+
+std::string_view tower_of(std::string_view town)
+{
+	if (town == "aresden") return "wzdtwr_1";
+	if (town == "elvine") return "wzdtwr_2";
+	return {};
+}
+
+/// <summary>Whether a Protect kind is the defence shield (or the great one).</summary>
+static bool is_defense_shield(int kind)
+{
+	return kind == protect_kind::defense_shield || kind == protect_kind::great_defense_shield;
+}
+
+spell_role::type role_of(const magic_info& spell)
+{
+	switch (spell.type)
+	{
+	case magic_type::DamageSpot:
+	case magic_type::DamageArea:
+	case magic_type::DamageAreaNoSpot: return spell_role::attack;
+	case magic_type::HpUpSpot:         return spell_role::heal;
+	case magic_type::Protect:          return is_defense_shield(spell.value(4)) ? spell_role::shield : spell_role::none;
+	case magic_type::Teleport:         return spell.id == spell_id::recall ? spell_role::recall : spell_role::none;
+	default:                           return spell_role::none;
+	}
+}
+
+int area_reach(const magic_info& spell)
+{
+	if (spell.type != magic_type::DamageArea && spell.type != magic_type::DamageAreaNoSpot) return 0;
+	return std::max(spell.value(2), spell.value(3));
+}
+
+/// <summary>The average of dice(count, sides) + bonus.</summary>
+static double dice_average(int count, int sides, int bonus)
+{
+	return count * (sides + 1) / 2.0 + bonus;
+}
+
+double spell_damage(const magic_info& spell, int mag)
+{
+	double damage = 0.0;
+	if (spell.type == magic_type::DamageSpot || spell.type == magic_type::DamageArea) damage += dice_average(spell.value(4), spell.value(5), spell.value(6));
+	if (spell.type == magic_type::DamageArea || spell.type == magic_type::DamageAreaNoSpot) damage += dice_average(spell.value(7), spell.value(8), spell.value(9));
+	return std::max(damage, 0.0) * (1.0 + std::max(mag, 0) / mag_damage_divisor);
+}
+
+/// <summary>A spell's magic circle, 1..10: its id / 10 + 1, as the server reckons it (magic_manager.cpp).</summary>
+static int circle_of(const magic_info& spell)
+{
+	return std::clamp(spell.id / 10 + 1, 1, 10);
+}
+
+/// <summary>The server's circle adjustment for a caster's level (magic_manager.cpp, the same in the cast chance and the hit ratio).</summary>
+static int level_adjust(int level, int circle)
+{
+	const int level_magic = level / 10;
+	if (circle == level_magic) return 0;
+	const int gap = std::abs(circle - level_magic);
+	if (circle < level_magic) return 5 * gap;
+	const double into = static_cast<double>(level - level_magic * 10);
+	const double penalty = static_cast<double>(gap * circle_penalty[static_cast<std::size_t>(circle)]);
+	const double scaled = into / (gap * 10.0) * penalty;
+	return -std::abs(gap * circle_penalty[static_cast<std::size_t>(circle)] - static_cast<int>(scaled));
+}
+
+double cast_chance(const bot_character& character, const magic_info& spell)
+{
+	const int circle = circle_of(spell);
+	const int skill = character.skill_mastery[magic_skill];
+	const double skill_share = (skill == 0 ? 1.0 : static_cast<double>(skill)) / 100.0;
+	int result = static_cast<int>(skill_share * circle_base[static_cast<std::size_t>(circle)]);
+	if (character.stats.intel > 50) result += (character.stats.intel - 50) / 2;
+	result += level_adjust(character.level, circle);
+	if (result <= 0) result = 1;
+	return std::min(result, 100) / 100.0;
+}
+
+double spell_hit_chance(const magic_settings& settings, const bot_character& character, const magic_info& spell, const npc_info& npc)
+{
+	int hit = character.skill_mastery[magic_skill];
+	if (character.stats.mag > 50) hit += character.stats.mag - 50;
+	hit += level_adjust(character.level, circle_of(spell));
+	if (hit <= 0) hit = 1;
+	const int resist = std::max(npc.resist_magic, 1);
+	const int ratio = std::clamp(static_cast<int>(static_cast<double>(hit) / resist * 50.0), settings.server_min_hit_ratio, settings.server_max_hit_ratio);
+	return ratio >= 100 ? 1.0 : ratio / 100.0;
+}
+
+bot_time release_gap(const magic_settings& settings)
+{
+	return std::max<bot_time>(settings.release_gap_ms, server_release_gate_ms + release_gate_margin_ms);
+}
+
+int dry_cast_limit(const magic_settings& settings, double landing_chance)
+{
+	return static_cast<int>(std::ceil(settings.dry_cast_hits / std::max(landing_chance, 0.05)));
+}
+
+bot_time cast_cycle_ms(const magic_settings& settings, bot_time cast_frames_ms)
+{
+	const bot_time jitter = (settings.release_jitter_min_ms + settings.release_jitter_max_ms) / 2;
+	return std::max(cast_frames_ms + jitter, release_gap(settings));
+}
+
+bool knows_spell(const bot_character& character, int id)
+{
+	return id >= 0 && static_cast<std::size_t>(id) < character.magic_mastery.size() && character.magic_mastery[static_cast<std::size_t>(id)] != 0;
+}
+
+/// <summary>Whether the server would let it cast a spell it knows now: INT at the spell's limit and the cast chance at the setting.</summary>
+static bool castable(const magic_settings& settings, const bot_character& character, const magic_info& spell)
+{
+	return knows_spell(character, spell.id) && spell.int_limit <= character.stats.intel && cast_chance(character, spell) >= settings.min_cast_chance;
+}
+
+bool is_caster(const game_data& data, const bot_character& character, build_kind build)
+{
+	if (build != build_kind::mage) return false;
+	return std::any_of(data.magics().begin(), data.magics().end(),
+		[&](const auto& entry) { return knows_spell(character, entry.first) && role_of(entry.second) == spell_role::attack; });
+}
+
+std::optional<int> next_spell_to_learn(const magic_settings& settings, const game_data& data, const bot_character& character, build_kind build)
+{
+	if (build != build_kind::mage) return std::nullopt;
+	for (const int id : settings.learn_order)
+	{
+		const magic_info* spell = data.magic(id);
+		if (!spell || knows_spell(character, id) || spell->gold_cost < 0) continue;
+		const spell_role::type role = role_of(*spell);
+		if (role == spell_role::none) continue;
+		if (spell->int_limit > character.stats.intel) continue;
+		if (cast_chance(character, *spell) < settings.min_cast_chance) continue;
+		if (role == spell_role::shield && character.location == "NONE") continue;
+		return id;
+	}
+	return std::nullopt;
+}
+
+bool can_afford_spell(const magic_settings& settings, const magic_info& spell, std::int64_t gold)
+{
+	return spell.gold_cost >= 0 && gold >= static_cast<std::int64_t>(spell.gold_cost) + settings.learn_gold_reserve;
+}
+
+std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, bool area_ok)
+{
+	const double hp = std::max((npc.hp_min + npc.hp_max) / 2.0, 1.0);
+	std::optional<spell_choice> best;
+	for (const auto& [id, spell] : data.magics())
+	{
+		if (role_of(spell) != spell_role::attack || !castable(settings, character, spell) || spell.mana_cost > character.mp) continue;
+		if (area_reach(spell) > 0 && !(area_ok && settings.area_spells)) continue;
+		const double damage = spell_damage(spell, character.stats.mag) * cast_chance(character, spell) * spell_hit_chance(settings, character, spell, npc);
+		if (damage <= 0.0) continue;
+		const int casts = static_cast<int>(std::ceil(hp / damage));
+		const bool better = !best || casts < best->casts || (casts == best->casts && casts * spell.mana_cost < best->casts * best->mana);
+		if (better) best = spell_choice{id, spell.mana_cost, damage, casts};
+	}
+	return best;
+}
+
+int cheapest_attack_mana(const magic_settings& settings, const game_data& data, const bot_character& character)
+{
+	int cheapest = 0;
+	for (const auto& [id, spell] : data.magics())
+	{
+		if (role_of(spell) != spell_role::attack || !castable(settings, character, spell)) continue;
+		if (cheapest == 0 || spell.mana_cost < cheapest) cheapest = spell.mana_cost;
+	}
+	return cheapest;
+}
+
+std::optional<int> known_spell(const magic_settings& settings, const game_data& data, const bot_character& character, spell_role::type role)
+{
+	std::optional<int> found;
+	for (const auto& [id, spell] : data.magics())
+	{
+		if (role_of(spell) == role && castable(settings, character, spell)) found = id;   // the highest id: great heal before heal
+	}
+	return found;
+}
+
+double spell_target_factor(const magic_settings& settings, int mana_needed, int mp, int mana_potion_mp)
+{
+	if (mana_needed <= 0) return 1.0;
+	const double cover = static_cast<double>(std::max(mp, 0) + std::max(mana_potion_mp, 0)) / mana_needed;
+	return cover >= 1.0 ? 1.0 : std::pow(std::max(cover, 0.01), settings.mana_weight);
+}
+
+bool casting_mode(const magic_settings& settings, bool casting_now, int mp, int max_mp, int cheapest_mana, int mana_potions)
+{
+	if (cheapest_mana <= 0) return false;
+	if (mana_potions > 0) return true;   // it drinks and casts on (survival_guard drinks below its mana share)
+	if (casting_now) return mp >= std::max(settings.melee_below_casts, 1) * cheapest_mana;
+	return mp >= cheapest_mana && mp >= max_mp * settings.resume_casting_mp_share;
+}
+
+bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp, int heal_mana, int cheapest_mana)
+{
+	if (heal_mana <= 0 || max_hp <= 0 || hp >= max_hp * settings.heal_below_hp_share) return false;
+	return mp >= heal_mana + settings.heal_mp_reserve_casts * cheapest_mana;
+}
+
+bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, double roll)
+{
+	// Any protection on (a shield already, or another kind): the server takes the mana and puts up no second (player_magic_protect)
+	if (traveller || shield_mana <= 0 || protection != protect_kind::none) return false;
+	return mp >= shield_mana + settings.protect_mp_reserve_casts * cheapest_mana && roll < settings.protect_chance;
+}
+
+/// <summary>The mana of a known spell; 0 when it has no magic_configs row.</summary>
+static int mana_of(const game_data& data, std::optional<int> id)
+{
+	const magic_info* spell = id ? data.magic(*id) : nullptr;
+	return spell ? spell->mana_cost : 0;
+}
+
+std::optional<int> heal_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, int hp)
+{
+	const std::optional<int> heal = known_spell(settings, data, character, spell_role::heal);
+	if (!heal || !wants_heal_spell(settings, hp, character.max_hp, character.mp, mana_of(data, heal), cheapest_attack_mana(settings, data, character)))
+	{
+		return std::nullopt;
+	}
+	return heal;
+}
+
+std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, double roll)
+{
+	const std::optional<int> shield = known_spell(settings, data, character, spell_role::shield);
+	if (!shield || !wants_shield(settings, character.location == "NONE", character.protect_kind, character.mp, mana_of(data, shield),
+		cheapest_attack_mana(settings, data, character), roll))
+	{
+		return std::nullopt;
+	}
+	return shield;
+}
+
+int mana_in_potions(const game_data& data, const bot_character& character)
+{
+	double total = 0.0;
+	for (const item_slot& slot : character.bag)
+	{
+		const item_info* info = slot.empty() ? nullptr : data.item(slot.item_id);
+		if (info && serves(*info, item_use::mana)) total += average_effect(*info) * static_cast<double>(std::max<std::uint64_t>(slot.count, 1));
+	}
+	return static_cast<int>(total);
+}
+
+bool in_cast_reach(tile_pos from, tile_pos target, int distance)
+{
+	return chebyshev(from, target) <= distance && hb::shared::action::in_cast_range(target.x - from.x, target.y - from.y);
+}
+
+bool area_clear(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others)
+{
+	if (chebyshev(self, target) <= reach) return false;
+	return std::none_of(others.begin(), others.end(), [&](tile_pos tile) { return chebyshev(tile, target) <= reach + clearance; });
+}
+
+std::vector<int> slots_blocking_cast(const game_data& data, const bot_character& character)
+{
+	std::vector<int> slots;
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		if (slot.empty() || !slot.equipped) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (!info) continue;
+		const auto pos = static_cast<item_ids::EquipPos>(info->equip_pos);
+		const bool blocks = pos == item_ids::EquipPos::LeftHand || pos == item_ids::EquipPos::TwoHand
+			|| (pos == item_ids::EquipPos::RightHand && info->weapon_class != item_ids::weapon_class::wand);
+		if (blocks) slots.push_back(static_cast<int>(i));
+	}
+	return slots;
+}
+
+bool hands_free_for_casting(const game_data& data, const bot_character& character)
+{
+	return slots_blocking_cast(data, character).empty();
+}
+
+std::string_view cast_outcome_name(cast_outcome outcome)
+{
+	switch (outcome)
+	{
+	case cast_outcome::none:        return "none";
+	case cast_outcome::released:    return "released";
+	case cast_outcome::landed:      return "landed";
+	case cast_outcome::fizzled:     return "fizzled";
+	case cast_outcome::unpaid:      return "unpaid (refused)";
+	case cast_outcome::interrupted: return "interrupted";
+	case cast_outcome::refused:     return "precast refused";
+	case cast_outcome::abandoned:   return "abandoned";
+	}
+	return "?";
+}
+
+bool spell_caster::begin(bot_session& session, const game_data& data, int magic_id, tile_pos target, std::uint16_t target_id, bot_time now)
+{
+	if (active() || !hands_free_for_casting(data, session.character())) return false;
+	if (session.navigation().precast(magic_id, target) != motion_result::sent) return false;
+	m_phase = phase::precasting;
+	m_magic_id = magic_id;
+	m_target = target;
+	m_target_id = target_id;
+	m_sent_ms = now;
+	m_interrupts_before = session.character().spells_interrupted;
+	return true;
+}
+
+cast_outcome spell_caster::finish(cast_outcome outcome)
+{
+	m_phase = phase::idle;
+	return outcome;
+}
+
+cast_outcome spell_caster::abandon(bot_session& session)
+{
+	if (!holding()) return cast_outcome::none;   // idle, or released: the answer still counts
+	return drop_precast(session, cast_outcome::abandoned);
+}
+
+cast_outcome spell_caster::update(bot_session& session, const magic_settings& settings, std::mt19937& random, bot_time now)
+{
+	switch (m_phase)
+	{
+	case phase::idle:       return cast_outcome::none;
+	case phase::precasting: return update_precasting(session, settings, random, now);
+	case phase::ready:      return update_ready(session, settings, now);
+	case phase::released:   return update_released(session, settings, now);
+	}
+	return cast_outcome::none;
+}
+
+cast_outcome spell_caster::drop_precast(bot_session& session, cast_outcome outcome)
+{
+	session.navigation().take_precast();
+	return finish(outcome);
+}
+
+cast_outcome spell_caster::update_precasting(bot_session& session, const magic_settings& settings, std::mt19937& random, bot_time now)
+{
+	navigator& nav = session.navigation();
+	if (session.character().spells_interrupted > m_interrupts_before) return drop_precast(session, cast_outcome::interrupted);
+	const auto& ready = nav.precast_ready();
+	if (ready && ready->magic_id == m_magic_id)   // only this caster precasts on the session
+	{
+		m_phase = phase::ready;
+		const int low = std::min(settings.release_jitter_min_ms, settings.release_jitter_max_ms);
+		const int high = std::max(settings.release_jitter_min_ms, settings.release_jitter_max_ms);
+		m_release_at_ms = ready->sent_ms + nav.cast_frames_ms() + std::uniform_int_distribution<int>(low, high)(random);
+		return cast_outcome::none;
+	}
+	if (!nav.precast_pending() || reached(now, m_sent_ms + settings.precast_answer_ms)) return finish(cast_outcome::refused);
+	return cast_outcome::none;
+}
+
+cast_outcome spell_caster::update_ready(bot_session& session, const magic_settings& settings, bot_time now)
+{
+	navigator& nav = session.navigation();
+	const bot_character& character = session.character();
+	if (character.spells_interrupted > m_interrupts_before) return drop_precast(session, cast_outcome::interrupted);
+	const auto& ready = nav.precast_ready();
+	if (!ready || ready->magic_id != m_magic_id || ready->tile != nav.position() || ready->map != nav.map_name())
+		return drop_precast(session, cast_outcome::abandoned);
+	if (!reached(now, m_release_at_ms)) return cast_outcome::none;
+	if (const auto last = nav.last_attack_ms(); last && !reached(now, *last + release_gap(settings))) return cast_outcome::none;
+	if (!session.cast_magic(m_target, m_magic_id, m_target_id)) return drop_precast(session, cast_outcome::abandoned);
+	nav.take_precast();
+	nav.note_release(now);
+	m_mp_falls_before = character.mp_falls;
+	m_fizzles_before = nav.view().own_fizzles();
+	m_sent_ms = now;
+	m_phase = phase::released;
+	return cast_outcome::released;
+}
+
+cast_outcome spell_caster::update_released(bot_session& session, const magic_settings& settings, bot_time now)
+{
+	if (session.character().mp_falls > m_mp_falls_before) return finish(cast_outcome::landed);
+	if (session.navigation().view().own_fizzles() > m_fizzles_before) return finish(cast_outcome::fizzled);
+	if (reached(now, m_sent_ms + settings.cast_answer_ms)) return finish(cast_outcome::unpaid);
+	return cast_outcome::none;
+}
+
+bool spell_caster::free_hands(bot_session& session, const magic_settings& settings, const game_data& data, bot_time now)
+{
+	const std::vector<int> blocking = slots_blocking_cast(data, session.character());
+	if (blocking.empty())
+	{
+		m_release_slot = -1;
+		return true;
+	}
+	if (m_release_slot >= 0 && std::find(blocking.begin(), blocking.end(), m_release_slot) != blocking.end())
+	{
+		if (!reached(now, m_release_sent_ms + settings.hands_answer_ms)) return false;
+		session.drop_equip_mark(m_release_slot);   // no ItemReleased: the server did not have it worn there
+		m_release_slot = -1;
+		return false;
+	}
+	if (session.release_item(blocking.front()))
+	{
+		m_release_slot = blocking.front();
+		m_release_sent_ms = now;
+	}
+	return false;
+}
+
+} // namespace hb::bot_host

@@ -7,6 +7,7 @@
 #include "bot_gait.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
+#include "bot_magic.h"
 #include "bot_planner.h"
 #include "bot_routes.h"
 #include "bot_stat_plan.h"
@@ -1536,6 +1537,266 @@ static void check_movement_config(check_list& checks, const std::filesystem::pat
 	std::filesystem::remove(dir, ec);
 }
 
+/// <summary>A mage of a level and INT with the Magic skill at its seed (20) and the given spells known.</summary>
+static bot_character mage(int level, int intel, const std::vector<int>& known, std::string_view location = "aresden")
+{
+	bot_character character;
+	character.level = level;
+	character.stats.intel = intel;
+	character.stats.mag = 10;
+	character.skill_mastery[4] = 20;
+	character.location = std::string(location);
+	character.max_hp = 100;
+	character.max_mp = 100;
+	character.mp = 100;
+	for (const int id : known) character.magic_mastery[static_cast<std::size_t>(id)] = 1;
+	return character;
+}
+
+static void check_magic_formulas(check_list& checks, const game_data& data, const magic_settings& settings)
+{
+	const magic_info* missile = data.magic(0);
+	const magic_info* bolt = data.magic(10);
+	const magic_info* heal = data.magic(1);
+	const magic_info* recall = data.magic(spell_id::recall);
+	const magic_info* shield = data.magic(13);
+	const magic_info* fire_ball = data.magic(20);
+	checks.expect(missile && bolt && heal && recall && shield && fire_ball, "magic: magic_configs holds missile, energy bolt, heal, recall, shield, fire ball");
+	if (!missile || !bolt || !heal || !recall || !shield || !fire_ball) return;
+	checks.expect(tower_of("aresden") == "wzdtwr_1" && tower_of("elvine") == "wzdtwr_2" && tower_of("NONE").empty(), "magic: the wizard tower of each town");
+	checks.expect(role_of(*missile) == spell_role::attack && role_of(*heal) == spell_role::heal && role_of(*recall) == spell_role::recall
+		&& role_of(*shield) == spell_role::shield && role_of(*fire_ball) == spell_role::attack && area_reach(*missile) == 0 && area_reach(*fire_ball) > 0,
+		"magic: spell roles and area reach from magic_configs", std::format("fire ball reach {}", area_reach(*fire_ball)));
+	// Missile: 1d8 at MAG 10 is 4.5 x (1 + 10 / 330)
+	checks.expect(std::abs(spell_damage(*missile, 10) - 4.5 * (1.0 + 10.0 / 330.0)) < 1e-9 && spell_damage(*heal, 10) == 0.0,
+		"magic: spell damage is the dice average raised by MAG / 3.3 percent", std::format("missile {:.3f}", spell_damage(*missile, 10)));
+
+	// The server's cast chance (player_magic_cast_chance), worked by hand: skill 20 of circle 1's 300 is 60, less 5 a circle above level 0
+	const bot_character novice = mage(1, 18, {0});
+	const bot_character veteran = mage(30, 18, {0});
+	const double c1 = cast_chance(novice, *missile);
+	const double c2 = cast_chance(novice, *bolt);
+	const double c30 = cast_chance(veteran, *missile);
+	checks.expect(std::abs(c1 - 0.55) < 1e-9 && std::abs(c2 - 0.40) < 1e-9 && std::abs(c30 - 0.70) < 1e-9,
+		"magic: cast chance by the server's formula (circle base, INT, level penalty)", std::format("level 1: {:.2f} {:.2f}, level 30: {:.2f}", c1, c2, c30));
+	npc_info stone;
+	stone.resist_magic = 1;
+	npc_info wall;
+	wall.resist_magic = 100000;
+	checks.expect(spell_hit_chance(settings, novice, *missile, stone) == settings.server_max_hit_ratio / 100.0
+		&& spell_hit_chance(settings, novice, *missile, wall) == settings.server_min_hit_ratio / 100.0,
+		"magic: the hit chance is held within the server's min and max hit ratios");
+	magic_settings gaps = settings;
+	gaps.release_gap_ms = 1100;
+	gaps.release_jitter_min_ms = 60;
+	gaps.release_jitter_max_ms = 300;
+	checks.expect(release_gap(gaps) == 1100 && cast_cycle_ms(gaps, 1408) == 1408 + 180 && cast_cycle_ms(gaps, 500) == 1100,
+		"magic: the release gap and the cast cycle (frames plus the jitter average, never below the gap)");
+	gaps.release_gap_ms = 1000;   // under the config floor: release_gap still keeps the margin past the server's gate
+	checks.expect(release_gap(gaps) == 1100, "magic: the release gap never under the server's 1000 ms gate plus its margin",
+		std::format("{} ms", release_gap(gaps)));
+	magic_settings dry = settings;
+	dry.dry_cast_hits = 7;
+	const int sure = dry_cast_limit(dry, 1.0);
+	const int even = dry_cast_limit(dry, 0.5);
+	const int novice_missile = dry_cast_limit(dry, c1 * settings.server_max_hit_ratio / 100.0);
+	const int hopeless = dry_cast_limit(dry, 0.0);
+	checks.expect(sure == 7 && even == 14 && novice_missile == 13 && hopeless == 140,
+		"magic: the dry-cast give-up allows the fizzles and resists its chances expect (dry_cast_hits / landing chance, floor 0.05)",
+		std::format("sure {}, even {}, novice missile {}, hopeless {}", sure, even, novice_missile, hopeless));
+}
+
+static void check_magic_learning(check_list& checks, const game_data& data, const magic_settings& settings)
+{
+	// Missile at INT 18; heal and recall need INT 20; a warrior learns nothing (a weapon in hand refuses every cast)
+	const auto next = [&](const bot_character& character, build_kind build) { return next_spell_to_learn(settings, data, character, build).value_or(-1); };
+	const int first = next(mage(1, 18, {}), build_kind::mage);
+	const int stuck = next(mage(1, 18, {0}), build_kind::mage);
+	const int heal = next(mage(1, 20, {0}), build_kind::mage);
+	const int warrior = next(mage(1, 40, {}), build_kind::warrior);
+	checks.expect(first == 0 && stuck == -1 && heal == 1 && warrior == -1, "magic learning: the first of learn_order its INT and cast chance allow; none for a warrior",
+		std::format("first {}, at INT 18 knowing missile {}, at INT 20 {}, warrior {}", first, stuck, heal, warrior));
+	// The shield only for a citizen: the server takes a traveller's mana and puts up no shield
+	const std::vector<int> known{0, 1, 12, 10, 20};
+	const int citizen = next(mage(40, 26, known), build_kind::mage);
+	const int traveller = next(mage(40, 26, known, "NONE"), build_kind::mage);
+	// A circle far above its level falls under min_cast_chance: fire ball (circle 3) at level 1 is not learned
+	const int low_level = next(mage(1, 26, {0, 1, 12, 10}), build_kind::mage);
+	checks.expect(citizen == 13 && traveller == -1 && low_level == 13, "magic learning: the shield for a citizen only; a spell its level cannot cast is skipped",
+		std::format("citizen {}, traveller {}, level 1 {}", citizen, traveller, low_level));
+	const magic_info* missile = data.magic(0);
+	checks.expect(missile && can_afford_spell(settings, *missile, missile->gold_cost + settings.learn_gold_reserve)
+		&& !can_afford_spell(settings, *missile, missile->gold_cost + settings.learn_gold_reserve - 1), "magic learning: the price and the gold reserve");
+}
+
+static void check_magic_choices(check_list& checks, const game_data& data, const bot_config& config)
+{
+	const magic_settings& settings = config.magic;
+	// A monster of the data with some HP, by the same rules the hunt uses
+	const npc_info* prey = nullptr;
+	for (const auto& [id, npc] : data.npcs())
+	{
+		if (is_prey(npc) && npc.hp_max >= 20 && (!prey || npc.hp_max < prey->hp_max)) prey = &npc;
+	}
+	checks.expect(prey != nullptr, "magic choice: a prey monster in the data");
+	if (!prey) return;
+	bot_character caster = mage(20, 24, {0, 10, 20});
+	const auto choice = choose_attack_spell(settings, data, caster, *prey, false);
+	const bool no_area = choice && choice->magic_id != 20 && choice->casts > 0 && choice->damage > 0.0;
+	caster.mp = 10;   // energy bolt costs 15: only the missile
+	const auto poor = choose_attack_spell(settings, data, caster, *prey, false);
+	caster.mp = 0;
+	const auto empty = choose_attack_spell(settings, data, caster, *prey, true);
+	checks.expect(no_area && poor && poor->magic_id == 0 && !empty, "magic choice: no area spell unless allowed, only what its MP pays for, none at 0 MP",
+		std::format("mage on {}: {} ({:.1f} a cast, {} casts); at 10 MP {}", prey->name, choice ? choice->magic_id : -1, choice ? choice->damage : 0.0,
+			choice ? choice->casts : 0, poor ? poor->magic_id : -1));
+	checks.expect(cheapest_attack_mana(settings, data, mage(20, 24, {0, 10})) == data.magic(0)->mana_cost && cheapest_attack_mana(settings, data, mage(20, 24, {1})) == 0,
+		"magic choice: the cheapest attack spell's mana; 0 with none");
+	checks.expect(is_caster(data, mage(1, 18, {0}), build_kind::mage) && !is_caster(data, mage(1, 18, {1}), build_kind::mage)
+		&& !is_caster(data, mage(1, 18, {0}), build_kind::warrior), "magic choice: a caster is a mage build that knows an attack spell");
+
+	// The planner: a target needing more MP than it has (with its potions) falls down the list
+	magic_settings weighted = settings;
+	weighted.mana_weight = 1.0;
+	checks.expect(spell_target_factor(weighted, 100, 50, 0) == 0.5 && spell_target_factor(weighted, 100, 50, 50) == 1.0 && spell_target_factor(weighted, 0, 0, 0) == 1.0,
+		"magic planner: the mana factor of a target");
+
+	// MP management: hysteresis between casting and the weapon
+	magic_settings modes = settings;
+	modes.melee_below_casts = 1;
+	modes.resume_casting_mp_share = 0.35;
+	std::string trail;
+	bool casting = true;
+	for (const int mp : {10, 7, 20, 34, 35, 8})
+	{
+		casting = casting_mode(modes, casting, mp, 100, 8, 0);
+		trail += std::format("{}{}:{}", trail.empty() ? "" : " ", mp, casting ? "cast" : "weapon");
+	}
+	checks.expect(trail == "10:cast 7:weapon 20:weapon 34:weapon 35:cast 8:cast" && casting_mode(modes, false, 0, 100, 8, 2) && !casting_mode(modes, true, 50, 100, 0, 0),
+		"magic MP: casts down to its cheapest spell, then the weapon until the resume share; a mana potion keeps it casting; no spell, no casting", trail);
+
+	// Heal and shield
+	magic_settings rules = settings;
+	rules.heal_below_hp_share = 0.6;
+	rules.heal_mp_reserve_casts = 2;
+	rules.protect_mp_reserve_casts = 3;
+	rules.protect_chance = 0.6;
+	checks.expect(wants_heal_spell(rules, 50, 100, 31, 15, 8) && !wants_heal_spell(rules, 50, 100, 30, 15, 8) && !wants_heal_spell(rules, 60, 100, 99, 15, 8),
+		"magic heal: below the HP share, with MP left for its reserve casts");
+	checks.expect(wants_shield(rules, false, 0, 43, 19, 8, 0.5) && !wants_shield(rules, false, 0, 43, 19, 8, 0.7) && !wants_shield(rules, true, 0, 99, 19, 8, 0.0)
+		&& !wants_shield(rules, false, 3, 99, 19, 8, 0.0) && !wants_shield(rules, false, 1, 99, 19, 8, 0.0) && !wants_shield(rules, false, 0, 42, 19, 8, 0.0),
+		"magic shield: a citizen with no protection on, MP for it and its reserve, under the draw");
+	checks.expect(area_clear({10, 10}, 1, 1, {14, 10}, {}) && !area_clear({10, 10}, 1, 1, {11, 10}, {}) && !area_clear({10, 10}, 1, 1, {14, 10}, {{12, 12}})
+		&& area_clear({10, 10}, 1, 1, {14, 10}, {{13, 10}}), "magic area: clear of the caster and of anyone within reach plus clearance");
+
+	// The hands: a weapon that is no wand, or anything in the left hand, stops a cast
+	using hb::shared::item::EquipPos;
+	int sword = 0;
+	int buckler = 0;
+	int potion = 0;
+	for (const auto& [id, info] : data.items())
+	{
+		const auto pos = static_cast<EquipPos>(info.equip_pos);
+		if (!sword && pos == EquipPos::RightHand && info.weapon_class != hb::shared::item::weapon_class::wand) sword = id;
+		if (!buckler && pos == EquipPos::LeftHand) buckler = id;
+		if (!potion && serves(info, item_use::mana) && average_effect(info) > 0.0) potion = id;
+	}
+	bot_character armed = mage(1, 18, {0});
+	armed.bag[2] = bag_item(data, sword, -1, true);
+	armed.bag[5] = bag_item(data, buckler, -1, true);
+	armed.bag[7] = bag_item(data, sword);
+	const std::vector<int> blocking = slots_blocking_cast(data, armed);
+	checks.expect(sword && buckler && blocking == std::vector<int>{2, 5} && hands_free_for_casting(data, mage(1, 18, {0})),
+		"magic hands: a worn weapon and shield block a cast, one in the bag does not");
+	bot_character stocked = mage(1, 18, {0});
+	stocked.bag[3] = item_slot{.item_id = potion, .count = 3};
+	const item_info* potion_info = data.item(potion);
+	checks.expect(potion_info && mana_in_potions(data, stocked) == static_cast<int>(average_effect(*potion_info) * 3.0), "magic MP: the MP its mana potions hold",
+		std::format("{} MP", mana_in_potions(data, stocked)));
+
+	// A kill by spell teaches the hits it took, never the swing record
+	bot_knowledge knowledge("brain-check-000000", 1, config.brain);
+	knowledge.learn_kill(prey->id, 6, 4.0, true);
+	knowledge.learn_kill(prey->id, 0, 8.0, true, true);
+	const monster_stats* record = knowledge.monster(prey->id);
+	checks.expect(record && record->samples == 1 && record->swings_to_kill == 6.0 && record->damage_per_hit > 4.0,
+		"magic knowledge: a kill by spell leaves the swings and their samples, and folds in the hits taken");
+}
+
+static void check_magic_parser(check_list& checks, const game_data& data)
+{
+	bot_character character;
+	character_parser parser(character, data, "brain-check");
+	const auto feed = [&parser](const std::vector<char>& message) { parser.apply(message.data(), message.size()); };
+	auto mp = notify<hb::net::PacketNotifyMP>(net::Notify::Mp);
+	for (const std::uint32_t value : {50u, 42u, 60u, 45u})
+	{
+		mp.mp = value;
+		feed(packet_bytes(mp));
+	}
+	hb::net::PacketHeader interrupted{};
+	interrupted.msg_id = net::MsgId::Notify;
+	interrupted.msg_type = net::Notify::SpellInterrupted;
+	feed(packet_bytes(interrupted));
+	checks.expect(character.mp == 45 && character.mp_falls == 2 && character.spells_interrupted == 1,
+		"magic parser: a falling MP is a paid cast; SpellInterrupted is counted", std::format("falls {}", character.mp_falls));
+
+	auto effect = notify<hb::net::PacketNotifyMagicEffect>(net::Notify::MagicEffectOn);
+	effect.magic_type = hb::shared::magic::Protect;
+	effect.effect = protect_kind::defense_shield;
+	feed(packet_bytes(effect));
+	const bool shielded = character.protect_kind == protect_kind::defense_shield;
+	effect.header.msg_type = net::Notify::MagicEffectOff;
+	feed(packet_bytes(effect));
+	const bool off = character.protect_kind == protect_kind::none;
+	effect.header.msg_type = net::Notify::MagicEffectOn;
+	feed(packet_bytes(effect));
+	feed(packet_bytes(notify<hb::net::PacketNotifyKilled>(net::Notify::Killed)));
+	checks.expect(shielded && off && character.protect_kind == protect_kind::none, "magic parser: the defence shield on and off; a death clears it");
+
+	auto learned = notify<hb::net::PacketNotifyMagicStudySuccess>(net::Notify::MagicStudySuccess);
+	learned.magic_id = 10;
+	feed(packet_bytes(learned));
+	auto notice = notify<hb::net::PacketNotifyNoticeMsg>(net::Notify::NoticeMsg);
+	const std::string key = "notice.magic_study.insufficient_gold_or_intelligence";
+	notice.key_size = static_cast<std::uint16_t>(key.size());
+	std::vector<char> message = packet_bytes(notice);
+	message.insert(message.end(), key.begin(), key.end());
+	feed(message);
+	checks.expect(knows_spell(character, 10) && character.study_failed == 1, "magic parser: a spell learned, and the tower's refusal notice counted");
+}
+
+static void check_magic_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: the magic keys are range-checked; a bots.json without them loads the defaults
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"errands\": {\"health_base\": 6}}");
+	const auto tuned = load("{\"magic\": {\"learn_order\": [0, 12], \"cast_distance_max\": 4, \"release_gap_ms\": 1500, \"area_spells\": false, \"dry_cast_hits\": 9}}");
+	const auto crossed = load("{\"magic\": {\"cast_distance_min\": 5, \"cast_distance_max\": 3}}");
+	const auto bad_id = load("{\"magic\": {\"learn_order\": [0, 120]}}");
+	const auto too_fast = load("{\"magic\": {\"release_gap_ms\": 1000}}");   // the gate itself: no margin
+	const auto too_far = load("{\"magic\": {\"cast_distance_max\": 9}}");     // past the server's 8 rows down
+	const magic_settings defaults;
+	const bool missing_ok = missing && missing->magic.learn_order == defaults.learn_order && missing->magic.release_gap_ms == defaults.release_gap_ms
+		&& missing->magic.cast_answer_ms == defaults.cast_answer_ms && missing->magic.min_cast_chance == defaults.min_cast_chance;
+	const bool tuned_ok = tuned && tuned->magic.learn_order == std::vector<int>{0, 12} && tuned->magic.cast_distance_max == 4 && tuned->magic.release_gap_ms == 1500
+		&& !tuned->magic.area_spells && tuned->magic.dry_cast_hits == 9 && tuned->magic.kite_tiles == defaults.kite_tiles;
+	checks.expect(missing_ok && tuned_ok && !crossed && !bad_id && !too_fast && !too_far,
+		"magic config: missing keys keep their defaults, tuned keys are read; crossed distances, a spell id past 99, a release gap under 1100 ms or a cast distance past 8 fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -1560,7 +1821,12 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_errand_trigger(checks, *data, config.errands);
 		check_errand_parser(checks, *data);
 		check_gait_parser(checks, *data);
+		check_magic_formulas(checks, *data, config.magic);
+		check_magic_learning(checks, *data, config.magic);
+		check_magic_choices(checks, *data, config);
+		check_magic_parser(checks, *data);
 	}
+	check_magic_config(checks, config_dir);
 	check_gait(checks);
 	check_failed_goals(checks);
 	check_movement_config(checks, config_dir);

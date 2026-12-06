@@ -382,6 +382,50 @@ bool bot_session::use_item(int slot)
 	return true;
 }
 
+bool bot_session::release_item(int slot)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size()) || m_stats.bag[slot].empty()) return false;
+	hb::net::PacketRequestItemIndex request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ReleaseItem;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	send_game(&request, sizeof(request));
+	if (m_equip_watch && m_equip_watch->slot == slot) m_equip_watch.reset();   // taken off before any wear: nothing to confirm
+	hb::logger::log<hb::log_channel::sessions>("{}: releases bag slot {} (item {})", m_account, slot, m_stats.bag[slot].item_id);
+	return true;
+}
+
+void bot_session::drop_equip_mark(int slot)
+{
+	if (slot < 0 || slot >= static_cast<int>(m_stats.bag.size())) return;
+	m_stats.bag[slot].equipped = false;
+}
+
+bool bot_session::cast_magic(tile_pos target, int magic_id, std::uint16_t target_object_id)
+{
+	if (m_state != state::in_game || m_dead || magic_id < 0 || magic_id >= hb::shared::limits::MaxMagicType) return false;
+	hb::net::PacketRequestCastMagic request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::Magic;
+	request.target_x = static_cast<std::int16_t>(target.x);
+	request.target_y = static_cast<std::int16_t>(target.y);
+	request.magic_type = static_cast<std::int16_t>(magic_id);
+	request.target_object_id = target_object_id;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::study_magic(int magic_id)
+{
+	if (m_state != state::in_game || m_dead || magic_id < 0 || magic_id >= hb::shared::limits::MaxMagicType) return false;
+	hb::net::PacketRequestStudyMagic request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ReqStudyMagic;
+	request.magic_id = static_cast<std::uint8_t>(magic_id);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
 bool bot_session::send_level_up_settings(const stat_block& added)
 {
 	if (m_state != state::in_game || m_dead || added.total() <= 0) return false;

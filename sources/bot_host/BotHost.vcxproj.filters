@@ -38,6 +38,7 @@
     <ClCompile Include="bot_gait.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_game_data.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_knowledge.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_magic.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_sqlite.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_world_view.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -79,6 +80,7 @@
     <ClInclude Include="bot_gait.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_game_data.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_knowledge.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_magic.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_sqlite.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_wire.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_world_view.h"><Filter>Source Files</Filter></ClInclude>

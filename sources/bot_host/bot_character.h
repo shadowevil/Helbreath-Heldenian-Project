@@ -96,7 +96,9 @@ struct bot_character
 	int not_enough_gold = 0;
 	int settings_failed = 0;
 	int civil_refused = 0;               // ResponseCivilRight code 0 (HH-0665)
-	int study_failed = 0;
+	int study_failed = 0;                // a study the tower refused (its notices: the server sends no MagicStudyFail)
+	int spells_interrupted = 0;          // SpellInterrupted: a hit cut a cast off, and the server refuses its release (HH-0668)
+	int mp_falls = 0;                    // Mp notifies lower than the last: a cast paid its mana
 	int items_sold = 0;
 	int items_obtained = 0;              // ItemObtained notifies (a pickup, a level-up's gold, a reward)
 	int items_used = 0;                  // ItemDepletedEraseItem answering a use (HH-0666)
@@ -119,6 +121,9 @@ struct bot_character
 	/// Invisibility (the bot walks); a death clears both.</summary>
 	bool frozen = false;
 	bool invisible = false;
+	/// <summary>The protection on it (HH-0668): MagicEffectOn Protect's kind (1 arrows, 2 and 5 magic, 3 and 4 the defence shield), 0
+	/// when none; MagicEffectOff and a death clear it.</summary>
+	int protect_kind = 0;
 
 	/// <summary>The gold carried: the counts of every Gold (item 90) slot.</summary>
 	std::uint64_t gold() const;

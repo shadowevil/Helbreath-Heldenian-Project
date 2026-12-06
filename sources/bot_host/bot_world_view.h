@@ -85,6 +85,8 @@ public:
 
 	/// <summary>The bot's own object id.</summary>
 	std::uint16_t own_id() const { return m_own_id; }
+	/// <summary>Its own casts that failed their roll (a magic_failed damage event on itself), over the session (HH-0668).</summary>
+	int own_fizzles() const { return m_own_fizzles; }
 
 	/// <summary>Forgets everything: a new map (init data). own_id is the bot's own object id, never a blocker.</summary>
 	void reset(std::uint16_t own_id);
@@ -175,6 +177,7 @@ private:
 	std::deque<seen_death> m_deaths;
 	std::unordered_map<std::uint16_t, std::uint32_t> m_lives;   // object id -> deaths seen of it (dying, or a corpse), for seen_entity.life
 	std::optional<bool> m_own_war_mode;
+	int m_own_fizzles = 0;
 	std::vector<hb::net::entity_entry> m_entries;   // decode buffer, reused for every EntityUpdates
 };
 

@@ -256,7 +256,7 @@ const monster_stats* bot_knowledge::monster(int config_id) const
 	return found != m_monsters.end() ? &*found : nullptr;
 }
 
-void bot_knowledge::learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit)
+void bot_knowledge::learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit, bool by_spell)
 {
 	constexpr double weight_cap = 10.0;   // after ten kills each new one moves the average by a tenth
 	auto found = std::find_if(m_monsters.begin(), m_monsters.end(), [config_id](const monster_stats& entry) { return entry.config_id == config_id; });
@@ -266,6 +266,13 @@ void bot_knowledge::learn_kill(int config_id, int swings, double damage_per_hit_
 		found = std::prev(m_monsters.end());
 	}
 	monster_stats& entry = *found;
+	if (by_spell)
+	{
+		// The hits it took still teach the monster's damage; the swing record (and its sample count) stays the weapon's
+		if (was_hit) entry.damage_per_hit = entry.damage_per_hit > 0.0 ? entry.damage_per_hit + (damage_per_hit_taken - entry.damage_per_hit) / weight_cap
+			: damage_per_hit_taken;
+		return;
+	}
 	++entry.samples;
 	const double share = 1.0 / std::min(static_cast<double>(entry.samples), weight_cap);
 	entry.swings_to_kill += (swings - entry.swings_to_kill) * share;

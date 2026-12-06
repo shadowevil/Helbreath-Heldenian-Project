@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "bot_magic.h"
 #include "bot_planner.h"
 #include "bot_tasks.h"
 #include <cstdint>
@@ -25,7 +26,7 @@ namespace hb::bot_host
 ///   player clearly struck first, and then leaves it unlooted.
 /// - Fighting: combat mode on first (the server ignores a swing outside it, combat_manager.cpp swing_admitted; the flag follows the
 ///   server's echo); walk next to the target, swing each weapon swing time plus 40-250 ms; re-approach when it moves. Given up: no
-///   damage entry in max_dry_swings swings, max_zero_damage_hits landed hits in a row that carried 0 damage (an absorbing monster;
+///   damage entry in max_dry_swings swings (dry_cast_limit casts by spell), max_zero_damage_hits landed hits in a row that carried 0 damage (an absorbing monster;
 ///   that kind then scores lower, damage_record_factor), or too_fast_give_up timing refusals in a row (no new target for
 ///   too_fast_rest_ms). A monster hitting the bot may be taken again only after a give-up of place or HP (attacker_overrides).
 ///   Unarmed, it equips the best usable weapon in the bag (check_weapon), else hunts bare-handed and says so once.
@@ -45,6 +46,15 @@ namespace hb::bot_host
 ///   a fight or a loot run gets stop_grace_ms to finish, then is left. It turns combat mode off and finishes.
 /// - Defence (defend()): the logout task's answer to a hit (HH-0664). A short hunt round the bot that takes only a monster hitting
 ///   it, when it can beat it, and else walks away from it; it ends once the attacker is dead or left behind.
+/// - Magic (HH-0668): a caster in casting mode (bot_brain::casting) scores prey by its best attack spell (choose_attack_spell: the
+///   damage a cast after the cast and hit chances, the cast cycle as its swing time, spell_target_factor for its mana), closes to a
+///   distance drawn from cast_distance_min..max inside the server's cast range (in_cast_reach), frees its hands
+///   (spell_caster::free_hands) and casts (precast, frames, release). Its defence shield goes up before the first cast
+///   (shield_to_cast); an area spell only when area_clear. A release counts as a swing for the kill credit and the courtesy rules; a
+///   kill with any cast in it teaches the hits taken only. By spell the dry give-up is dry_cast_limit casts (the fizzles and resists
+///   its chances expect), not max_dry_swings. kite_after_interrupts casts cut off in a row with the target next to it: it steps
+///   kite_tiles back (up to kite_slack_tiles more). While a cast holds (precast out or open) it never moves. A pause heals by
+///   spell (heal_to_cast) when its hands are free. Out of casting mode, or with a weapon in hand, it fights as above.
 /// - Logs: target choices, swings and steps on debug; kills, loot, courtesy and give-ups on the brain log at info.
 /// </remarks>
 class hunt_task : public bot_task
@@ -106,6 +116,9 @@ private:
 	/// <summary>Walks to a random standable tile of the spot out of every danger zone, at least min_from tiles from away_from when given;
 	/// pauses instead when none is found.</summary>
 	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0);
+	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone (a few tries); false when none
+	/// could start.</summary>
+	bool walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace);
 	/// <summary>Breaks off the fight on low HP (should_retreat) and walks away from the target.</summary>
 	void retreat(task_context& context, bot_time now, tile_pos from_target);
 	/// <summary>Forgets kills, loot and ignored monsters: after a death or on another map they name other things.</summary>
@@ -147,6 +160,19 @@ private:
 	bool grace_over(bot_time now);
 	/// <summary>Leaves a target on fight_overrun: it does not die for the bot (logged as a report candidate).</summary>
 	void give_up_unkillable(task_context& context, bot_time now, tile_pos tile);
+	/// <summary>Follows the target's damage entries: its own landed hits and the zero-damage run (a weapon's wear only for a swing). False
+	/// when the target was left (its hits do nothing, or no damage in dry_limit swings or casts: max_dry_swings, dry_cast_limit).</summary>
+	bool follow_target_hits(task_context& context, const seen_entity& target, const engagement& seen, int dry_limit, bot_time now);
+	/// <summary>Whether the target is in reach to fight from here: next to it for the weapon, in_cast_reach of the drawn distance by spell.</summary>
+	bool in_reach(tile_pos from, tile_pos target) const;
+	/// <summary>The fight by spell (see remarks): one step a tick.</summary>
+	void fight_by_spell(task_context& context, const seen_entity& target, const engagement& seen, bot_time now);
+	/// <summary>Starts a cast of a spell on itself (a heal, the shield); false when none was sent.</summary>
+	bool cast_on_self(task_context& context, std::optional<int> magic_id, bot_time now);
+	/// <summary>What a cast came to: the release counts as a swing on the target; the outcome goes to the brain.</summary>
+	void on_cast(task_context& context, cast_outcome outcome, bot_time now);
+	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
+	void abandon_cast(task_context& context);
 
 	/// <summary>A monster left alone: until when, and whether one hitting the bot may be fought before then.</summary>
 	struct ignore_entry
@@ -198,7 +224,8 @@ private:
 	double m_expected_kill_s = 0.0;               // score_target's seconds to kill, for fight_overrun
 	std::optional<bot_time> m_first_swing_ms;
 	std::optional<bot_time> m_last_swing_ms;
-	int m_swings = 0;
+	int m_swings = 0;                             // swings and releases at the target
+	int m_casts = 0;                              // of them, releases (a kill with any is a kill by spell)
 	int m_dry_swings = 0;
 	int m_hits_seen = 0;
 	int m_swings_at_hit = 0;                      // its swings when the target's damage entries last rose (own_landed_hit)
@@ -211,6 +238,14 @@ private:
 	int m_last_hp = 0;
 	int m_damage_taken = 0;
 	int m_hits_taken = 0;
+
+	// Magic (HH-0668)
+	spell_caster m_caster;
+	bool m_by_spell = false;          // the target is fought by spell
+	bool m_cast_at_target = false;    // the cast out is aimed at the target (else a heal or shield on itself)
+	bool m_shield_tried = false;      // the shield draw was made for this target
+	int m_cast_distance = 1;          // drawn per target
+	int m_interrupts_in_row = 0;
 
 	// Loot
 	std::vector<own_kill> m_kills;

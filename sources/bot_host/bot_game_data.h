@@ -5,6 +5,7 @@
 
 #include "bot_world_db.h"
 #include "formula_engine.h"
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -55,6 +56,7 @@ struct npc_info
 	int side = 0;
 	int attack_range = 0;
 	int magic_level = 0;
+	int resist_magic = 0;            // against a spell's hit ratio (combat_manager.cpp check_resisting_magic_success)
 };
 
 /// <summary>A magic_configs row.</summary>
@@ -69,6 +71,12 @@ struct magic_info
 	int int_limit = 0;
 	int gold_cost = 0;               // -1: not for sale
 	int category = 0;
+	int last_time = 0;               // seconds an effect lasts (protect, hold)
+	std::vector<int> values;         // value1..value12; value(n) reads them (magic_manager.cpp: 4-6 the spot dice, 7-9 the area dice,
+	                                 // 2 and 3 the area's half width and height)
+
+	/// <summary>valueN (1-based) of the row; 0 past the end.</summary>
+	int value(std::size_t n) const { return n >= 1 && n <= values.size() ? values[n - 1] : 0; }
 };
 
 /// <summary>A skill_configs row.</summary>

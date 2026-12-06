@@ -108,6 +108,8 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	{
 		forget_area(context);   // a door on the way: kills and loot of the last map are out of reach
 	}
+	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
+	if (m_caster.holding() && m_phase != phase::fight) return task_result::running;   // a heal stands still to its release
 
 	switch (m_phase)
 	{
@@ -146,6 +148,7 @@ void hunt_task::give_up_unkillable(task_context& context, bot_time now, tile_pos
 
 void hunt_task::forget_area(task_context& context)
 {
+	abandon_cast(context);
 	m_map = context.session.navigation().map_name();
 	m_target = 0;
 	m_kills.clear();
@@ -237,21 +240,32 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 		// Walking away and the spot is too small: any tile round the bot, out of the danger zones (never stand still under attack)
 		if (away_from)
 		{
-			auto tiles = walk_away_tiles(from, *away_from, min_from, min_from + walk_away_slack,
-				[&](tile_pos tile) { return !in_danger(m_zones, m_spot.map, tile) && standable(*grid, nav, from, tile); });
-			std::shuffle(tiles.begin(), tiles.end(), context.random);
-			for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
+			if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace))
 			{
-				if (nav.walk_to(m_spot.map, tiles[attempt].x, tiles[attempt].y, pace))
-				{
-					m_phase = phase::roam;
-					return;
-				}
+				m_phase = phase::roam;
+				return;
 			}
 			hb::logger::debug<hb::log_channel::brain>("{}: nowhere to walk away to from ({},{})", context.session.account(), from.x, from.y);
 		}
 	}
 	pause(context, now);
+}
+
+bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace)
+{
+	navigator& nav = context.session.navigation();
+	const map_grid* grid = context.world.maps.get(nav.map_name());
+	if (!grid) return false;
+	const tile_pos from = nav.position();
+	const std::string map = nav.map_name();
+	auto tiles = walk_away_tiles(from, away_from, min_from, reach,
+		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile); });
+	std::shuffle(tiles.begin(), tiles.end(), context.random);
+	for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
+	{
+		if (nav.walk_to(map, tiles[attempt].x, tiles[attempt].y, pace)) return true;
+	}
+	return false;
 }
 
 void hunt_task::retreat(task_context& context, bot_time now, tile_pos from_target)
@@ -323,6 +337,8 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 		if (scan(context, now)) return;
 	}
 	// At hunger 0 nothing regenerates and the brain would choose no rest: it stands here as before rather than wander between hunts
+	// A mage with free hands heals by spell between fights (a weapon in hand would make the server refuse it)
+	if (cast_on_self(context, heal_to_cast(context.config.magic, context.data, context.session.character(), context.session.hp()), now)) return;
 	if (m_hurt_since_ms && !too_hurt(context)) m_hurt_since_ms.reset();   // healed (a scan skipped for the swing budget does not clear it)
 	if (m_hurt_since_ms && !m_defend && context.session.character().hunger != 0 && reached(now, *m_hurt_since_ms + hurt_pause_limit_ms))
 	{
@@ -401,6 +417,7 @@ void hunt_task::check_weapon(task_context& context, bot_time now)
 	if (!reached(now, m_next_weapon_check_ms)) return;
 	m_next_weapon_check_ms = now + weapon_check_ms;
 	bot_session& session = context.session;
+	if (context.brain.casting(session, now)) return;   // a caster's hands stay free (spell_caster::free_hands)
 	if (equipped_weapon(context.data, session.character()) != 0) return;
 	if (const int slot = usable_weapon_slot(context.data, session.character(), session.refused_equips()); slot >= 0)
 	{
@@ -454,6 +471,12 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	me.swing_ms = arm.swing_ms + (swing_jitter_min_ms + swing_jitter_max_ms) / 2;
 	me.caution = context.brain.knowledge().traits().caution;
 
+	// A caster scores each monster by its best spell for it (HH-0668)
+	const magic_settings& magic = context.config.magic;
+	const bool by_spell = context.brain.casting(session, now);
+	const bot_time cast_cycle = cast_cycle_ms(magic, nav.cast_frames_ms());
+	const int potion_mp = by_spell ? mana_in_potions(context.data, character) : 0;
+
 	const tile_pos from = nav.position();
 	const seen_entity* best = nullptr;
 	target_score best_score;
@@ -478,7 +501,25 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (!info) continue;
 		// The others next to the bot: the sum less this one's own share when it is one of them
 		const int others = threat_next_to_it - (distance <= 1 && is_prey(*info) ? info->max_damage : 0);
-		const prey_check check = check_prey(*info, context.brain.knowledge().monster(npc->config_id), me, distance, others);
+		fighter mine = me;
+		const monster_stats* learned = context.brain.knowledge().monster(npc->config_id);
+		monster_stats cast_record;
+		double mana_factor = 1.0;
+		const auto choice = by_spell ? choose_attack_spell(magic, context.data, character, *info, magic.area_spells) : std::nullopt;
+		if (choice)
+		{
+			// The planner takes prior_hit_chance of swings as hits; a spell's damage already carries its cast and hit chances
+			mine.damage_per_swing = choice->damage / prior_hit_chance;
+			mine.swing_ms = cast_cycle;
+			if (learned)
+			{
+				cast_record = *learned;
+				cast_record.swings_to_kill = 0.0;   // learned by the weapon: not the casts
+				learned = &cast_record;
+			}
+			mana_factor = spell_target_factor(magic, choice->casts * choice->mana, character.mp, potion_mp);
+		}
+		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
 		if (!check.score.eligible || player_engaged(engagement_of(context, *npc), now)) continue;
 		// One hitting the bot is fought back first, when it can be beaten (a player turns on what attacks them)
@@ -487,7 +528,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		// A kind that killed it lately is worth less while the memory lasts (HH-0666)
 		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
 			context.brain.knowledge().play_seconds()), me.caution);
-		const double value = check.score.value * hurts * remembered * (attacker ? attacker_bonus : 1.0);
+		const double value = check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
 		if (!best || value > best_value)
 		{
 			best = npc;
@@ -511,6 +552,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_first_swing_ms.reset();
 	m_last_swing_ms.reset();
 	m_swings = 0;
+	m_casts = 0;
 	m_swings_at_hit = 0;
 	m_dry_swings = 0;
 	m_hits_seen = best->hits_taken;
@@ -526,10 +568,14 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_last_hp = session.hp();
 	m_prey_seen_ms = now;
 	m_hit_pending = false;   // it turns to fight: an idle hit before this is answered
-	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill",
+	m_by_spell = by_spell;   // no spell affordable now (a potion is due): fight_by_spell waits for the MP or turns to the weapon
+	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
+	m_shield_tried = false;
+	m_interrupts_in_row = 0;
+	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill{}",
 		session.account(), npc_name(context.data, m_target_config), m_target, best->tile.x, best->tile.y, chebyshev(from, best->tile),
-		best_score.value, best_score.risk, best_score.seconds_to_kill);
-	m_phase = chebyshev(from, best->tile) <= 1 ? phase::fight : phase::approach;
+		best_score.value, best_score.risk, best_score.seconds_to_kill, m_by_spell ? std::format(", by spell from {} tiles", m_cast_distance) : "");
+	m_phase = in_reach(from, best->tile) ? phase::fight : phase::approach;
 	return true;
 }
 
@@ -554,6 +600,7 @@ const seen_death* hunt_task::target_death(const world_view& view) const
 
 void hunt_task::drop_target(task_context& context, bot_time now, bot_time ignore_ms, give_up::type kind, std::string_view why)
 {
+	abandon_cast(context);
 	if (m_target != 0)
 	{
 		m_ignored[m_target] = ignore_entry{now + ignore_ms, attacker_overrides(kind), m_target_life};
@@ -613,7 +660,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		return;
 	}
 	const tile_pos from = nav.position();
-	if (chebyshev(from, target->tile) <= 1)
+	if (in_reach(from, target->tile))
 	{
 		if (nav.status() == task_status::running) nav.cancel();
 		m_phase = phase::fight;
@@ -717,6 +764,12 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		m_pause_until_ms = m_too_fast_rest_until_ms;
 		return;
 	}
+	if (m_by_spell)
+	{
+		fight_by_spell(context, *target, seen, now);
+		return;
+	}
+	if (m_caster.active()) return;   // a cast on itself still out: no swing before its answer
 	if (chebyshev(nav.position(), target->tile) > 1)
 	{
 		m_target_since_ms = now;   // a fresh approach time: it stepped away
@@ -729,39 +782,7 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		session.set_combat_mode(true);
 		return;
 	}
-	if (!nav.motion_ready(now)) return;
-
-	if (target->hits_taken > m_hits_seen)
-	{
-		const int landed = target->hits_taken - m_hits_seen;
-		m_hits_seen = target->hits_taken;
-		// Its weapon should wear now (a pending equip is checked against that), but only for a hit that can be its own (HH-0664 review 1)
-		const bool others_hitting = (seen.player_last_ms && now - *seen.player_last_ms < courtesy_ms)
-			|| (m_extra_last_ms && now - *m_extra_last_ms < courtesy_ms);
-		if (own_landed_hit(m_swings, m_swings_at_hit, others_hitting)) session.note_landed_hit();
-		m_swings_at_hit = m_swings;
-		m_dry_swings = 0;
-		if (target->damage_taken > m_damage_seen)
-		{
-			m_damage_seen = target->damage_taken;
-			m_zero_hits = 0;
-		}
-		else if ((m_zero_hits += landed) >= max_zero_damage_hits)
-		{
-			// Its hits land and do nothing (it absorbs them, or bare hands round down to 0): it will not die for this bot
-			++m_damage_record[m_target_config].second;
-			const tile_pos tile = target->tile;
-			drop_target(context, now, unkillable_ignore_ms, give_up::dry_swings, std::format("{} hits in a row did no damage", m_zero_hits));
-			roam(context, now, tile, retreat_distance);
-			return;
-		}
-	}
-	else if (m_swings > 0 && ++m_dry_swings >= max_dry_swings)
-	{
-		drop_target(context, now, ignore_gave_up_ms, give_up::dry_swings, std::format("{} swings without damage", m_dry_swings));
-		session.distrust_combat_mode();   // the swings may never have counted: toggle again and let the echo say
-		return;
-	}
+	if (!nav.motion_ready(now) || !follow_target_hits(context, *target, seen, max_dry_swings, now)) return;
 	const weapon_arm arm = weapon_of(context.data, session.character());
 	const bot_time interval = arm.swing_ms + random_between(context.random, swing_jitter_min_ms, swing_jitter_max_ms);
 	if (nav.attack(m_target, target->tile, interval) != motion_result::sent) return;
@@ -772,8 +793,168 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		npc_name(context.data, m_target_config), m_target, target->tile.x, target->tile.y, interval);
 }
 
+bool hunt_task::in_reach(tile_pos from, tile_pos target) const
+{
+	return m_by_spell ? in_cast_reach(from, target, m_cast_distance) : chebyshev(from, target) <= 1;
+}
+
+bool hunt_task::follow_target_hits(task_context& context, const seen_entity& target, const engagement& seen, int dry_limit, bot_time now)
+{
+	bot_session& session = context.session;
+	if (target.hits_taken > m_hits_seen)
+	{
+		const int landed = target.hits_taken - m_hits_seen;
+		m_hits_seen = target.hits_taken;
+		// Its weapon should wear now (a pending equip is checked against that), but only for a swing's hit that can be its own (HH-0664
+		// review 1); a spell wears nothing
+		const bool others_hitting = (seen.player_last_ms && now - *seen.player_last_ms < courtesy_ms)
+			|| (m_extra_last_ms && now - *m_extra_last_ms < courtesy_ms);
+		if (!m_by_spell && own_landed_hit(m_swings, m_swings_at_hit, others_hitting)) session.note_landed_hit();
+		m_swings_at_hit = m_swings;
+		m_dry_swings = 0;
+		if (target.damage_taken > m_damage_seen)
+		{
+			m_damage_seen = target.damage_taken;
+			m_zero_hits = 0;
+		}
+		else if ((m_zero_hits += landed) >= max_zero_damage_hits)
+		{
+			// Its hits land and do nothing (it absorbs them, or bare hands round down to 0): it will not die for this bot
+			++m_damage_record[m_target_config].second;
+			const tile_pos tile = target.tile;
+			drop_target(context, now, unkillable_ignore_ms, give_up::dry_swings, std::format("{} hits in a row did no damage", m_zero_hits));
+			roam(context, now, tile, retreat_distance);
+			return false;
+		}
+	}
+	else if (m_swings > 0 && ++m_dry_swings >= dry_limit)
+	{
+		drop_target(context, now, ignore_gave_up_ms, give_up::dry_swings, std::format("{} {} without damage", m_dry_swings, m_by_spell ? "casts" : "swings"));
+		if (!m_by_spell) session.distrust_combat_mode();   // the swings may never have counted: toggle again and let the echo say
+		return false;
+	}
+	return true;
+}
+
+void hunt_task::fight_by_spell(task_context& context, const seen_entity& target, const engagement& seen, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	const magic_settings& magic = context.config.magic;
+	if (m_caster.active())
+	{
+		if (m_caster.holding() && m_cast_at_target) m_caster.aim(target.tile);   // the server snaps the aim to the target's id anyway
+		return;
+	}
+	if (nav.status() == task_status::running || nav.busy()) return;   // stepping back from what cuts its casts off
+	if (!context.brain.casting(session, now))
+	{
+		// Out of MP (or backing off): the weapon from here, out of the bag now rather than at the next scan
+		m_by_spell = false;
+		m_next_weapon_check_ms = now;
+		check_weapon(context, now);
+		return;
+	}
+	const tile_pos from = nav.position();
+	const int distance = chebyshev(from, target.tile);
+	if (magic.kite_after_interrupts > 0 && m_interrupts_in_row >= magic.kite_after_interrupts && distance <= 1)
+	{
+		m_interrupts_in_row = 0;
+		if (walk_away(context, target.tile, magic.kite_tiles, magic.kite_tiles + magic.kite_slack_tiles, travel_pace::flee))
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}: steps back from {} ({}): its casts were cut off", session.account(),
+				npc_name(context.data, m_target_config), m_target);
+			return;
+		}
+	}
+	if (!in_reach(from, target.tile))
+	{
+		m_target_since_ms = now;   // a fresh approach time: it moved off
+		m_walk_target_tile.reset();
+		m_phase = phase::approach;
+		return;
+	}
+	if (session.character().combat_mode != true)
+	{
+		session.set_combat_mode(true);
+		return;
+	}
+	if (!m_caster.free_hands(session, magic, context.data, now) || !nav.motion_ready(now)) return;
+	const bot_character& character = session.character();
+	if (!m_shield_tried)
+	{
+		m_shield_tried = true;
+		const double roll = std::uniform_real_distribution<double>(0.0, 1.0)(context.random);
+		if (cast_on_self(context, shield_to_cast(magic, context.data, character, roll), now)) return;
+	}
+	const npc_info* info = context.data.npc(target.config_id);
+	if (!info) return;
+	auto choice = choose_attack_spell(magic, context.data, character, *info, true);
+	const magic_info* spell = choice ? context.data.magic(choice->magic_id) : nullptr;
+	if (const int reach = spell ? area_reach(*spell) : 0; reach > 0)
+	{
+		// No area spell where it would hit a player or another monster (d-159), nor the caster
+		std::vector<tile_pos> others = nav.view().player_tiles();
+		for (const seen_entity* npc : nav.view().npcs())
+		{
+			if (npc->id != target.id) others.push_back(npc->tile);
+		}
+		if (!area_clear(target.tile, reach, magic.area_clearance_tiles, from, others)) choice = choose_attack_spell(magic, context.data, character, *info, false);
+	}
+	if (!choice) return;   // no MP for one: survival_guard drinks, or casting() turns to the weapon
+	const magic_info& chosen = *context.data.magic(choice->magic_id);
+	// A fizzle or a resist leaves no damage entry: the give-up allows the misses its chances expect (HH-0668 review M1)
+	const int dry_limit = dry_cast_limit(magic, cast_chance(character, chosen) * spell_hit_chance(magic, character, chosen, *info));
+	if (!follow_target_hits(context, target, seen, dry_limit, now)) return;
+	if (!m_caster.begin(session, context.data, choice->magic_id, target.tile, target.id, now)) return;
+	m_cast_at_target = true;
+	hb::logger::debug<hb::log_channel::brain>("{}: casts {} at {} ({}) on ({},{}), {} tiles, {} MP", session.account(),
+		chosen.name, npc_name(context.data, m_target_config), m_target, target.tile.x, target.tile.y, distance, character.mp);
+}
+
+bool hunt_task::cast_on_self(task_context& context, std::optional<int> magic_id, bot_time now)
+{
+	bot_session& session = context.session;
+	if (!magic_id || m_caster.active() || !hands_free_for_casting(context.data, session.character())) return false;
+	const navigator& nav = session.navigation();
+	if (!m_caster.begin(session, context.data, *magic_id, nav.position(), nav.view().own_id(), now)) return false;
+	m_cast_at_target = false;
+	const magic_info* spell = context.data.magic(*magic_id);
+	hb::logger::debug<hb::log_channel::brain>("{}: casts {} on itself at {}/{} HP, {} MP", session.account(), spell ? spell->name : "?", session.hp(),
+		session.character().max_hp, session.character().mp);
+	return true;
+}
+
+void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time now)
+{
+	if (outcome == cast_outcome::none) return;
+	if (outcome == cast_outcome::released)
+	{
+		// A release at the target is a swing: kill credit and the courtesy count run from it
+		if (m_cast_at_target && m_target != 0)
+		{
+			if (!m_first_swing_ms) m_first_swing_ms = now;
+			m_last_swing_ms = now;
+			++m_swings;
+			++m_casts;
+		}
+		return;
+	}
+	if (outcome == cast_outcome::interrupted) ++m_interrupts_in_row;
+	else if (outcome == cast_outcome::landed) m_interrupts_in_row = 0;
+	context.brain.note_cast(outcome, now);
+	const magic_info* spell = context.data.magic(m_caster.magic_id());
+	hb::logger::debug<hb::log_channel::brain>("{}: cast of {} {}", context.session.account(), spell ? spell->name : "?", cast_outcome_name(outcome));
+}
+
+void hunt_task::abandon_cast(task_context& context)
+{
+	m_caster.abandon(context.session);
+}
+
 void hunt_task::on_target_died(task_context& context, const seen_death& death, bot_time now)
 {
+	abandon_cast(context);
 	m_fought_ms.erase(m_target);   // dead: its id may come back as another monster
 	const std::string& account = context.session.account();
 	const bool credited = m_swings > 0 && m_last_swing_ms && death.at_ms - *m_last_swing_ms <= kill_credit_ms;
@@ -788,11 +969,12 @@ void hunt_task::on_target_died(task_context& context, const seen_death& death, b
 	}
 	m_kills.push_back({m_target, m_target_config, death.tile, death.at_ms});
 	++m_kill_count;
-	context.brain.note_kill(m_target_config, m_swings, m_damage_taken, m_hits_taken);
+	// Any cast at it (spells, then the weapon once the MP ran out) makes it a kill by spell: its swing count is not a weapon's
+	context.brain.note_kill(m_target_config, m_swings, m_damage_taken, m_hits_taken, m_casts > 0);
 	++m_damage_record[m_target_config].first;
-	hb::logger::log<hb::log_channel::brain>("{}: killed {} ({}) at ({},{}) in {} swings, {:.1f} s, took {} damage in {} hits (kill {} this hunt)",
-		account, name, m_target, death.tile.x, death.tile.y, m_swings, (now - m_target_since_ms) / 1000.0, m_damage_taken, m_hits_taken,
-		m_kill_count);
+	const std::string blows = m_casts == m_swings ? "casts" : m_casts > 0 ? std::format("swings and casts ({} casts)", m_casts) : "swings";
+	hb::logger::log<hb::log_channel::brain>("{}: killed {} ({}) at ({},{}) in {} {}, {:.1f} s, took {} damage in {} hits (kill {} this hunt)",
+		account, name, m_target, death.tile.x, death.tile.y, m_swings, blows, (now - m_target_since_ms) / 1000.0, m_damage_taken, m_hits_taken, m_kill_count);
 	m_target = 0;
 	m_loot_tile.reset();
 	m_idle_hp = context.session.hp();   // hits from the fight are not hits on the loot run
@@ -930,6 +1112,8 @@ task_result hunt_task::update_ending(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
 	navigator& nav = session.navigation();
+	abandon_cast(context);
+	if (m_caster.active()) return task_result::running;   // a release out: its answer first
 	if (nav.status() == task_status::running) nav.cancel();
 	if (nav.busy()) return task_result::running;
 	settle_pickups(context);
@@ -942,8 +1126,12 @@ task_result hunt_task::update_ending(task_context& context, bot_time now)
 		session.set_combat_mode(false);
 		return task_result::running;
 	}
-	hb::logger::log<hb::log_channel::brain>("{}: {} over at {} after {:.1f} min: {} kills, {} items picked up", session.account(), name(),
-		m_spot.map, (now - m_started_ms) / 60000.0, m_kill_count, m_item_count);
+	const hunt_counters& counters = context.brain.counters();
+	const int casts = counters.casts_landed + counters.casts_fizzled + counters.casts_unpaid + counters.casts_interrupted + counters.casts_refused;
+	hb::logger::log<hb::log_channel::brain>("{}: {} over at {} after {:.1f} min: {} kills, {} items picked up{}", session.account(), name(),
+		m_spot.map, (now - m_started_ms) / 60000.0, m_kill_count, m_item_count, casts == 0 ? std::string()
+		: std::format("; casts this session: {} landed, {} fizzled, {} unpaid (refused), {} interrupted, {} precasts refused", counters.casts_landed,
+			counters.casts_fizzled, counters.casts_unpaid, counters.casts_interrupted, counters.casts_refused));
 	return task_result::finished;
 }
 

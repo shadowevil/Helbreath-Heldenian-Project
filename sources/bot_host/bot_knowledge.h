@@ -241,8 +241,9 @@ public:
 	/// <summary>What it learned of a monster type; nullptr when it never killed one.</summary>
 	const monster_stats* monster(int config_id) const;
 	/// <summary>Folds one kill into the monster's record (created on its first kill): swings it took and the average damage of the
-	/// hits it took, as moving averages that weigh the last ten kills most.</summary>
-	void learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit);
+	/// hits it took, as moving averages that weigh the last ten kills most. A kill by spell (swings 0, by_spell) teaches the hits taken
+	/// only: casts and swings take different times (HH-0668).</summary>
+	void learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit, bool by_spell = false);
 	std::vector<death_record>& deaths() { return m_deaths; }
 	const std::vector<death_record>& deaths() const { return m_deaths; }
 
