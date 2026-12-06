@@ -76,6 +76,37 @@ namespace hb::server::config
 		return !seasonal;
 	}
 
+	/// <summary>Most bands the level_up_gold.bands list takes.</summary>
+	/// <tags>level up, gold, config</tags>
+	inline constexpr int max_level_up_gold_bands = 64;
+
+	/// <summary>Most gold one level-up band pays: the item count travels as an int16_t on the wire (item.h count_to_v2).</summary>
+	/// <tags>level up, gold, config</tags>
+	inline constexpr int max_level_up_gold = 32767;
+
+	/// <summary>One level-up gold band: levels up to max_level (and above the previous band) are paid gold each.</summary>
+	/// <tags>level up, gold, config</tags>
+	struct level_up_gold_band
+	{
+		int max_level = 0;
+		int gold = 0;
+	};
+
+	/// <summary>Gold given on reaching level: the first band whose max_level is at least level pays; 0 above every band or when disabled (d-162, HH-0659).</summary>
+	/// <tags>level up, gold, config</tags>
+	/// <remarks>The bands are validated ascending by max_level on load.</remarks>
+	[[nodiscard]] inline int level_up_gold_for(bool enabled, const std::vector<level_up_gold_band>& bands, int level)
+	{
+		if (!enabled)
+			return 0;
+		for (const level_up_gold_band& band : bands)
+		{
+			if (level <= band.max_level)
+				return band.gold;
+		}
+		return 0;
+	}
+
 	// The values the game reads. Defaults live in the key table, not here.
 	struct server_config
 	{
@@ -150,6 +181,12 @@ namespace hb::server::config
 		{
 			std::vector<seasonal_window> seasonal_stock;
 		} shops;
+
+		struct
+		{
+			bool enabled = false;
+			std::vector<level_up_gold_band> bands;
+		} level_up_gold;
 
 		struct
 		{

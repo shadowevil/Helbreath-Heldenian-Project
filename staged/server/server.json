@@ -109,6 +109,16 @@
 			{"item_id": 1107, "first_month": 12, "last_month": 12}
 		]
 	},
+	// Gold given on reaching a new level (d-162): the 2.20 amounts by default.
+	"level_up_gold": {
+		// Whether reaching a new level gives gold. [live]
+		"enabled": true,
+		// Gold per level reached: the first band whose max_level is at least the new level pays; bands go in ascending max_level order, and a level above the last band pays nothing. Each entry: max_level (1 to 998), gold (0 to 32767). At most 64 entries. [live]
+		"bands": [
+			{"max_level": 5, "gold": 100},
+			{"max_level": 20, "gold": 300}
+		]
+	},
 	// The chat and audit logs in logistics.db (HH-0148).
 	"logistics": {
 		// Chat and audit rows in logistics.db older than this are purged (at boot, then hourly). Unit: days. Range: 1 to 3650. [live]

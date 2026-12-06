@@ -43,6 +43,8 @@ bool check_level_up(CGame& game, int client_h)
 
 	if (game.m_client_list[client_h] == 0) return false;
 
+	// True when at least one level was gained, as 2.20's bCheckLevelUp returns; the level-up gold depends on it (HH-0659)
+	bool leveled_up = false;
 	while (game.m_client_list[client_h]->m_exp >= game.m_client_list[client_h]->m_next_level_exp)
 	{
 		if (game.m_client_list[client_h]->m_level < game.m_max_level)
@@ -61,6 +63,7 @@ bool check_level_up(CGame& game, int client_h)
 
 			game.m_client_list[client_h]->m_level++;
 			game.m_client_list[client_h]->m_levelup_pool += game.m_levelup_stat_gain;
+			leveled_up = true;
 
 			if (game.m_client_list[client_h]->m_str > CharPointLimit)      game.m_client_list[client_h]->m_str = CharPointLimit;
 			if (game.m_client_list[client_h]->m_dex > CharPointLimit)      game.m_client_list[client_h]->m_dex = CharPointLimit;
@@ -92,7 +95,7 @@ bool check_level_up(CGame& game, int client_h)
 		}
 	}
 
-	return false;
+	return leveled_up;
 }
 
 void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size)
@@ -356,10 +359,26 @@ void request_civil_right_handler(CGame& game, int client_h, char* data)
 	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
+/// <summary>Gives the player the gold the level_up_gold setting pays for the level just reached (d-162, HH-0659).</summary>
+/// <tags>level up, gold, config</tags>
+static void give_level_up_gold(CGame& game, int client_h)
+{
+	const auto& setting = game.m_loaded_server_config.values.level_up_gold;
+	const int gold = level_up_gold_for(setting.enabled, setting.bands, game.m_client_list[client_h]->m_level);
+	if (gold <= 0) return;
+
+	CItem* item = new CItem;
+	if (game.m_item_manager->init_item_attr(item, hb::shared::item::ItemId::Gold) == false) {
+		delete item;
+		return;
+	}
+	item->m_instance.count = static_cast<uint64_t>(gold);
+	game.m_item_manager->add_item(client_h, item, 0);
+}
+
 void calc_exp_stock(CGame& game, int client_h)
 {
 	bool is_level_up;
-	CItem* item;
 
 	if (game.m_client_list[client_h] == 0) return;
 	if (game.m_client_list[client_h]->m_is_init_complete == false) return;
@@ -380,25 +399,7 @@ void calc_exp_stock(CGame& game, int client_h)
 		game.send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
 	}
 
-	if ((is_level_up) && (game.m_client_list[client_h]->m_level <= 5)) {
-		item = new CItem;
-		if (game.m_item_manager->init_item_attr(item, hb::shared::item::ItemId::Gold) == false) {
-			delete item;
-			return;
-		}
-		else item->m_instance.count = 100;   // 2.20: 100 gold per level-up up to level 5 (HH-0659)
-		game.m_item_manager->add_item(client_h, item, 0);
-	}
-
-	if ((is_level_up) && (game.m_client_list[client_h]->m_level > 5) && (game.m_client_list[client_h]->m_level <= 20)) {
-		item = new CItem;
-		if (game.m_item_manager->init_item_attr(item, hb::shared::item::ItemId::Gold) == false) {
-			delete item;
-			return;
-		}
-		else item->m_instance.count = 300;   // 2.20: 300 gold per level-up at levels 6-20 (HH-0659)
-		game.m_item_manager->add_item(client_h, item, 0);
-	}
+	if (is_level_up) give_level_up_gold(game, client_h);
 }
 
 void restore_player_rating(CGame& game, int client_h)

@@ -187,6 +187,12 @@ namespace hb::server::config
 				{{"item_id", 1, max_seasonal_item_id}, month("first_month"), month("last_month")}, max_seasonal_stock,
 				"Items the shops sell only in these months, server local date; 1 = January, a window may wrap past December. An item not listed is sold all year."),
 
+			boolean_key("level_up_gold.enabled", true, live, "Whether reaching a new level gives gold."),
+			// the default is 2.20's grant: 100 gold up to level 5, 300 gold up to level 20
+			list_key("level_up_gold.bands", json::array({{{"max_level", 5}, {"gold", 100}}, {{"max_level", 20}, {"gold", 300}}}),
+				{{"max_level", 1, max_level_cap}, {"gold", 0, max_level_up_gold}}, max_level_up_gold_bands,
+				"Gold per level reached: the first band whose max_level is at least the new level pays; bands go in ascending max_level order, and a level above the last band pays nothing."),
+
 			integer_key("logistics.retention_days", 7, 1, 3650, "days", live,
 				"Chat and audit rows in logistics.db older than this are purged (at boot, then hourly)."),
 
@@ -221,6 +227,7 @@ namespace hb::server::config
 		static const key_table instance(server_keys(), {
 			{"events", "Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here)."},
 			{"shops", "Shop stock sold only in some months (d-088)."},
+			{"level_up_gold", "Gold given on reaching a new level (d-162): the 2.20 amounts by default."},
 			{"logistics", "The chat and audit logs in logistics.db (HH-0148)."},
 			{"notices", "Notice texts stay files; paths are relative to the server folder."},
 			{"realm", "The realm's name and sockets: read once at boot."},
@@ -289,6 +296,18 @@ namespace hb::server::config
 		if (key_table::value_at(document, "bots.enabled")->get<bool>()
 			&& (at("bots.port") == at("realm.login_listen_port") || at("bots.port") == at("realm.game_listen_port")))
 			faults.push_back(std::format("{}: 'bots.port' is the login or game port", source));
+
+		int previous_max_level = 0;
+		for (const json& band : *key_table::value_at(document, "level_up_gold.bands"))
+		{
+			const int max_level = band["max_level"].get<int>();
+			if (max_level <= previous_max_level)
+			{
+				faults.push_back(std::format("{}: 'level_up_gold.bands' must be in ascending 'max_level' order with no repeats ({} follows {})", source, max_level, previous_max_level));
+				break;
+			}
+			previous_max_level = max_level;
+		}
 
 		// The four database files are distinct, and none is a legacy store: the generated gamedata.db / mapinfo.db,
 		// or the per-account files player.db replaced (HH-0146), kept untouched until the user retires them.
@@ -384,6 +403,10 @@ namespace hb::server::config
 			cfg.shops.seasonal_stock.push_back({entry["item_id"].get<int>(), entry["first_month"].get<int>(),
 				entry["last_month"].get<int>()});
 		}
+
+		cfg.level_up_gold.enabled = at("level_up_gold.enabled").get<bool>();
+		for (const json& entry : at("level_up_gold.bands"))
+			cfg.level_up_gold.bands.push_back({entry["max_level"].get<int>(), entry["gold"].get<int>()});
 
 		cfg.logistics.retention_days = number("logistics.retention_days");
 
