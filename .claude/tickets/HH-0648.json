@@ -1,7 +1,7 @@
 {
   "id": "HH-0648",
   "summary": "Item tooltips wrap long rows with an indent",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,21 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:09:09Z",
-  "updated": "2026-12-06T05:09:15Z",
+  "updated": "2026-12-06T05:30:27Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "2e2a9a60"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0581"
     ]
   },
-  "body": "Long item tooltip rows (the gem absorption lines from HH-0581) run off the screen. User, 2026-12-05: \"Can we wrap and indent?\" Change: item_tooltip word-wraps any row wider than 260 px and insets continuation rows by 12 px (item_tooltip.cpp/.h); label and value keep their colours across the break.\n\n**Done when:** the Magic Sapphire and Emerald tooltips show on two rows, the second indented, seen in game; short rows unchanged.\n\nSource: user, 2026-12-05, after the HH-0581 captures.\n",
+  "body": "Long item tooltip rows (the gem absorption lines from HH-0581) run off the screen. User, 2026-12-05: \"Can we wrap and indent?\" Change: item_tooltip word-wraps any row wider than 260 px and insets continuation rows by 12 px (item_tooltip.cpp/.h); label and value keep their colours across the break.\n\n**Done when:** the Magic Sapphire and Emerald tooltips show on two rows, the second indented, seen in game; short rows unchanged.\n\nSource: user, 2026-12-05, after the HH-0581 captures.\n\nSeen in game 2026-12-05 (tester hh0581_tip, .claude/scratch/tester/hh0581_tip/tip_wrap_sheet.png): Sapphire, Emerald and Diamond rows wrap at word breaks with indented continuations, nothing off screen, short rows unchanged; user approved ('Keep it, commit'). The later review fix only turns wrapping off for the two hint popups.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Wrap tooltip rows",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -37,30 +39,30 @@
         {
           "id": "S2",
           "title": "Build",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T05:09:15Z",
-          "done": null
+          "done": "2026-12-06T05:30:10Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T05:30:10Z",
+          "done": "2026-12-06T05:30:10Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T05:30:10Z",
+          "done": "2026-12-06T05:30:10Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T05:30:22Z",
+          "done": "2026-12-06T05:30:22Z"
         }
       ]
     }

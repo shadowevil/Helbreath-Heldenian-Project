@@ -232,6 +232,35 @@ void remove_flag_object(CGame& game, int map_index, int object_index, int x, int
 	objects[object_index] = nullptr;
 }
 
+heldenian_destination heldenian_destination_for(const CGame& game, const CClient& client)
+{
+	if ((game.m_is_heldenian_mode != 1) || client.m_is_player_civil || ((client.m_side != 1) && (client.m_side != 2))) return {};
+
+	if (game.m_heldenian_mode_type == 1)
+	{
+		if (client.m_side == 1) return {1, "btfield", 68, 225};
+		return {2, "btfield", 202, 70};
+	}
+	if (game.m_heldenian_mode_type == 2)
+	{
+		if (client.m_side == game.m_last_heldenian_winner) return {3, "hrampart", 81, 42};
+		return {4, "hrampart", 156, 153};
+	}
+	return {};
+}
+
+bool is_in_own_command_hall(const CGame& game, const CClient& client)
+{
+	if (client.m_is_player_civil || (client.m_map_index < 0) || (game.m_map_list[client.m_map_index] == nullptr)) return false;
+
+	// cmdhall_1 is Aresden's (side 1), cmdhall_2 Elvine's (side 2), as map.cpp's side table has it.
+	std::string_view hall;
+	if (client.m_side == 1) hall = "cmdhall_1";
+	else if (client.m_side == 2) hall = "cmdhall_2";
+	else return false;
+	return hb::server::wire_text(game.m_map_list[client.m_map_index]->m_name) == hall;
+}
+
 } // namespace
 
 void WarManager::crusade_war_starter()
@@ -1596,9 +1625,7 @@ namespace hb::server::war
 
 void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg_size)
 {
-	char txt[512], map_name[11]{};
-	short tX = 0, tY = 0, loc = 0;
-	int ret, why_return = 0;
+	char txt[512];
 
 	if (m_game->m_client_list[client_h] == 0) return;
 
@@ -1617,38 +1644,7 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 
 	// Header-only: the request once named the NPC ("Gail"), which only Gail's menu sends.
 	if (m_game->packet_or_refuse<hb::net::PacketRequestHeaderOnly>(client_h, data, msg_size) == nullptr) return;
-	{
-		std::memset(txt, 0, sizeof(txt));
-		if ((m_game->m_is_heldenian_mode == 1) && (m_game->m_client_list[client_h]->m_is_player_civil != true) && (m_game->m_client_list[client_h]->m_side == 2 || m_game->m_client_list[client_h]->m_side == 1)) {
-			if (m_game->m_heldenian_mode_type == 1) {
-				std::memcpy(map_name, "btfield", 7);
-				if (m_game->m_client_list[client_h]->m_side == 1) {
-					tX = 68;
-					tY = 225;
-					loc = 1;
-				}
-				else if (m_game->m_client_list[client_h]->m_side == 2) {
-					tX = 202;
-					tY = 70;
-					loc = 2;
-				}
-			}
-			else if (m_game->m_heldenian_mode_type == 2) {
-				std::memcpy(map_name, "hrampart", 8);
-				if (m_game->m_client_list[client_h]->m_side == m_game->m_last_heldenian_winner) {
-					tX = 81;
-					tY = 42;
-					loc = 3;
-				}
-				else {
-					tX = 156;
-					tY = 153;
-					loc = 4;
-				}
-			}
-			why_return = 0;
-		}
-	}
+	const hb::server::war::heldenian_destination destination = hb::server::war::heldenian_destination_for(*m_game, *m_game->m_client_list[client_h]);
 
 	// Build response into txt buffer: a teleport list the client reads with the header's msg_id (3.82 never set it)
 	std::memset(txt, 0, sizeof(txt));
@@ -1657,14 +1653,14 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 	header.msg_type = 0;
 	auto& resp = *reinterpret_cast<hb::net::HeldenianTeleportResponse*>(txt + sizeof(hb::net::PacketHeader));
 	// One list entry follows (3.82 wrote 4, which the client's length check refuses); none when no destination was found.
-	resp.count = (loc != 0) ? 1 : 0;
-	resp.location = loc;
-	hb::server::db::copy_text(resp.map_name, hb::server::wire_text(map_name));
-	resp.x = tX;
-	resp.y = tY;
-	resp.why_return = why_return;
+	resp.count = (destination.loc != 0) ? 1 : 0;
+	resp.location = destination.loc;
+	hb::server::db::copy_text(resp.map_name, destination.map_name);
+	resp.x = destination.x;
+	resp.y = destination.y;
+	resp.why_return = 0;
 
-	ret = m_game->m_client_list[client_h]->m_socket->send_msg(txt, static_cast<int>(sizeof(hb::net::PacketHeader) + sizeof(hb::net::HeldenianTeleportResponse)));
+	const int ret = m_game->m_client_list[client_h]->m_socket->send_msg(txt, static_cast<int>(sizeof(hb::net::PacketHeader) + sizeof(hb::net::HeldenianTeleportResponse)));
 	switch (ret) {
 	case sock::Event::QueueFull:
 	case sock::Event::SocketError:
@@ -1673,6 +1669,111 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 		m_game->delete_client(client_h, true, true);
 		break;
 	}
+}
+
+void WarManager::request_heldenian_teleport_now(int client_h, const char* data, size_t msg_size)
+{
+	CClient* client = m_game->m_client_list[client_h];
+	if ((client == nullptr) || !client->m_is_init_complete || client->m_is_killed || client->m_is_on_waiting_process) return;
+
+	const auto* request = m_game->packet_or_refuse<hb::net::PacketRequestTeleportId>(client_h, data, msg_size);
+	if (request == nullptr) return;
+
+	// Only from the player's own command hall, and only to the destination the list offered it (3.82 checked neither).
+	constexpr int16_t refused_unavailable = 7;
+	const hb::server::war::heldenian_destination destination = hb::server::war::heldenian_destination_for(*m_game, *client);
+	const bool forged_index = (destination.loc != 0) && (request->teleport_id != destination.loc);
+	if (forged_index)
+	{
+		const hb::server::refusal_log_limiter::verdict logged = hb::server::war::heldenian_teleport_refusal_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+			hb::logger::warn<log_channel::security>("{} further heldenian-teleport refusal(s) not logged", logged.suppressed);
+		if (logged.log)
+			hb::logger::warn<log_channel::security>("Heldenian teleport refused: {} asked for destination {}, offered {}, from {}",
+				client->m_char_name, request->teleport_id, destination.loc, client->m_ip_address);
+	}
+	const int map_index = (destination.loc != 0) ? hb::server::map::get_map_index(*m_game, destination.map_name) : -1;
+	if ((destination.loc == 0) || forged_index || (map_index < 0) || !hb::server::war::is_in_own_command_hall(*m_game, *client))
+	{
+		hb::net::PacketResponseChargedTeleport reply{};
+		reply.header.msg_id = hb::shared::net::MsgId::ResponseChargedTeleport;
+		reply.header.msg_type = MsgType::Reject;
+		reply.reason = refused_unavailable;
+		client->m_socket->send_msg(reinterpret_cast<char*>(&reply), static_cast<int>(sizeof(reply)));
+		return;
+	}
+
+	// A server-made teleport: it calls the handler directly, as the charged city-hall teleport does.
+	hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", m_game->m_map_list[map_index]->m_name,
+		destination.x, destination.y);
+}
+
+void WarManager::request_heldenian_scroll(int client_h, const char* data, size_t msg_size)
+{
+	CClient* client = m_game->m_client_list[client_h];
+	if ((client == nullptr) || !client->m_is_init_complete || client->m_is_killed) return;
+
+	const auto* request = m_game->packet_or_refuse<hb::net::PacketRequestHeldenianScroll>(client_h, data, msg_size);
+	if (request == nullptr) return;
+
+	const short item_id = static_cast<short>(request->item_id);
+	const int cost = hb::shared::item::heldenian_scroll_cost(item_id);
+	if ((m_game->m_is_heldenian_mode != 1) || (m_game->m_heldenian_guid == 0) || (cost == 0)) return;
+	// Sold only at Gail's menu: a non-civilian of side 1 or 2 in its own command hall.
+	if (!hb::server::war::is_in_own_command_hall(*m_game, *client)) return;
+	// Refused while the points are short: 3.82 made the scroll anyway.
+	if (client->m_construction_point < cost) return;
+	if (m_game->m_item_manager->get_item_space_left(client_h) == 0)
+	{
+		m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
+		return;
+	}
+
+	auto* item = new CItem;
+	if (!m_game->m_item_manager->init_item_attr(item, item_id))
+	{
+		delete item;
+		return;
+	}
+	// Bound to the player and to this war: is_current_war_scroll reads these back.
+	item->set_touch_effect_type(TouchEffectType::UniqueOwner);
+	item->m_instance.touch_effect_value1 = client->m_char_id_num1;
+	item->m_instance.touch_effect_value2 = client->m_char_id_num2;
+	item->m_instance.touch_effect_value3 = client->m_char_id_num3;
+	item->m_instance.special_effect_value1 = static_cast<int16_t>(m_game->m_heldenian_guid & 0xFFFF);
+	item->m_instance.special_effect_value2 = static_cast<int16_t>(m_game->m_heldenian_guid >> 16);
+
+	const auto send_failed = [](int ret)
+	{
+		return (ret == sock::Event::QueueFull) || (ret == sock::Event::SocketError) || (ret == sock::Event::CriticalError) || (ret == sock::Event::SocketClosed);
+	};
+
+	int erase_req = 0;
+	if (!m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req))
+	{
+		delete item;
+		hb::server::player_stats::calc_total_weight(*m_game, client_h);
+		if (send_failed(m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0)))
+			m_game->delete_client(client_h, true, true);
+		return;
+	}
+
+	// Paid only once the scroll is in the bag.
+	client->m_construction_point -= cost;
+	if (client->m_cur_weight_load < 0) client->m_cur_weight_load = 0;
+	hb::logger::log<log_channel::events>("Heldenian scroll bought: player={} item={} cost={} points_left={}", client->m_char_name, item_id, cost,
+		client->m_construction_point);
+
+	const int ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+	if (erase_req == 1) delete item;
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
+	if (send_failed(ret))
+	{
+		m_game->delete_client(client_h, true, true);
+		return;
+	}
+
+	m_game->send_notify_msg(0, client_h, Notify::ConstructionPoint, client->m_construction_point, client->m_war_contribution, 0, 0);
 }
 
 bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
@@ -1992,25 +2093,25 @@ bool WarManager::check_energy_sphere_destination(int npc_h, short attacker_h, ch
 void WarManager::get_occupy_flag_handler(int client_h)
 {
 	int   num, ret, erase_req, ek_num;
-	char item_name[hb::shared::limits::ItemNameLen];
 	CItem* item;
-	constexpr int most_flag_kills = 10;
+	// A flag holds at most 12 enemy kills (2.20, d-146).
+	constexpr int most_flag_kills = 12;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_enemy_kill_count < 3) return;
-	if (m_game->m_client_list[client_h]->m_side == 0) return;
 
-	std::memset(item_name, 0, sizeof(item_name));
+	short flag_id = 0;
 	switch (m_game->m_client_list[client_h]->m_side) {
-	case 1: strcpy(item_name, "¾Æ·¹½ºµ§±ê¹ß"); break;
-	case 2: strcpy(item_name, "¿¤¹ÙÀÎ±ê¹ß");   break;
+	case 1: flag_id = ItemId::AresdenFlag; break;
+	case 2: flag_id = ItemId::ElvineFlag; break;
+	default: return;
 	}
 
 	num = 1;
 	for(int i = 1; i <= num; i++) {
 
 		item = new CItem;
-		if (m_game->m_item_manager->init_item_attr(item, item_name) == false) {
+		if (m_game->m_item_manager->init_item_attr(item, flag_id) == false) {
 			delete item;
 		}
 		else {

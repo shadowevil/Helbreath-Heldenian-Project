@@ -16,9 +16,12 @@
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include "item/item_enums.h"
 
 
 using namespace hb::shared::net;
+using hb::shared::item::heldenian_scroll_cost;
+namespace ItemId = hb::shared::item::ItemId;
 using namespace hb::client::sprite_id;
 DialogBox_CommandHallMenu::DialogBox_CommandHallMenu(CGame* game)
 	: IDialogBox(DialogBoxId::CommandHallMenu, game)
@@ -83,12 +86,12 @@ void DialogBox_CommandHallMenu::draw_teleport(short sX, short sY, short size_x)
 void DialogBox_CommandHallMenu::draw_hire_soldier(short sX, short sY, short size_x)
 {
 	put_aligned_string(sX, sX + size_x, sY + 45, hb::client::tr("ui.command_hall.hire.instructions"), hb::client::dialog_text::role::value);
-	draw_hire(link_1, sX, sY + 70, size_x, 2000, hb::client::server_text::text("npc.sorceress.name"));
-	draw_hire(link_2, sX, sY + 95, size_x, 3000, hb::client::server_text::text("npc.ancient_temple_knight.name"));
-	draw_hire(link_3, sX, sY + 120, size_x, 1500, hb::client::server_text::text("npc.elf_master.name"));
-	draw_hire(link_4, sX, sY + 145, size_x, 3000, hb::client::server_text::text("npc.dark_shadow_knight.name"));
-	draw_hire(link_5, sX, sY + 170, size_x, 4000, hb::client::server_text::text("npc.heavy_battle_tank.name"));
-	draw_hire(link_6, sX, sY + 195, size_x, 3000, hb::client::server_text::text("npc.barbarian.name"));
+	draw_hire(link_1, sX, sY + 70, size_x, ItemId::SorceressSummonScroll, hb::client::server_text::text("npc.sorceress.name"));
+	draw_hire(link_2, sX, sY + 95, size_x, ItemId::AncientTempleKnightSummonScroll, hb::client::server_text::text("npc.ancient_temple_knight.name"));
+	draw_hire(link_3, sX, sY + 120, size_x, ItemId::ElfMasterSummonScroll, hb::client::server_text::text("npc.elf_master.name"));
+	draw_hire(link_4, sX, sY + 145, size_x, ItemId::DarkShadowKnightSummonScroll, hb::client::server_text::text("npc.dark_shadow_knight.name"));
+	draw_hire(link_5, sX, sY + 170, size_x, ItemId::HeavyBattleTankSummonScroll, hb::client::server_text::text("npc.heavy_battle_tank.name"));
+	draw_hire(link_6, sX, sY + 195, size_x, ItemId::BarbarianSummonScroll, hb::client::server_text::text("npc.barbarian.name"));
 
 	put_aligned_string(sX, sX + size_x, sY + 220, hb::client::tr("ui.command_hall.hire.guild_required"), hb::client::dialog_text::role::button);
 	put_aligned_string(sX, sX + size_x, sY + 250, hb::client::tr("ui.command_hall.hire.summon_points", {{"points", std::format("{}", player().m_construction_point)}}), hb::client::dialog_text::role::value);
@@ -124,8 +127,9 @@ void DialogBox_CommandHallMenu::draw_link(const ui_rect& area, short sX, int y, 
 	else put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::button);
 }
 
-void DialogBox_CommandHallMenu::draw_hire(const ui_rect& area, short sX, int y, short size_x, int cost, std::string_view unit_name)
+void DialogBox_CommandHallMenu::draw_hire(const ui_rect& area, short sX, int y, short size_x, short scroll_id, std::string_view unit_name)
 {
+	const int cost = heldenian_scroll_cost(scroll_id);
 	const auto text = hb::client::tr("ui.command_hall.hire.soldier_label", {
 		{"unit", std::format("{:<22}", unit_name)},
 		{"cost", std::to_string(cost)},
@@ -206,8 +210,13 @@ bool DialogBox_CommandHallMenu::click_teleport()
 		{
 			if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
 			{
+				hb::net::PacketRequestTeleportId req{};
+				req.header.msg_id = MsgId::RequestHeldenianTp;
+				req.header.msg_type = 0;
+				req.teleport_id = teleport_manager::get().get_list()[i].index;
+				send_game_packet(req);
 				disable_dialog_box(DialogBoxId::CommandHallMenu);
-				return false;
+				return true;
 			}
 		}
 	}
@@ -216,12 +225,12 @@ bool DialogBox_CommandHallMenu::click_teleport()
 
 void DialogBox_CommandHallMenu::click_hire_soldier()
 {
-	click_hire(link_1, 2000);
-	click_hire(link_2, 3000);
-	click_hire(link_3, 1500);
-	click_hire(link_4, 3000);
-	click_hire(link_5, 4000);
-	click_hire(link_6, 3000);
+	click_hire(link_1, ItemId::SorceressSummonScroll);
+	click_hire(link_2, ItemId::AncientTempleKnightSummonScroll);
+	click_hire(link_3, ItemId::ElfMasterSummonScroll);
+	click_hire(link_4, ItemId::DarkShadowKnightSummonScroll);
+	click_hire(link_5, ItemId::HeavyBattleTankSummonScroll);
+	click_hire(link_6, ItemId::BarbarianSummonScroll);
 }
 
 void DialogBox_CommandHallMenu::click_take_flag()
@@ -242,11 +251,16 @@ void DialogBox_CommandHallMenu::click_tutelary_angel()
 	click_angel(link_angel_mag, 4);
 }
 
-void DialogBox_CommandHallMenu::click_hire(const ui_rect& area, int cost)
+void DialogBox_CommandHallMenu::click_hire(const ui_rect& area, short scroll_id)
 {
 	if (mouse_in(area)
-		&& (player().m_construction_point >= cost) && (m_game->on_game()->m_is_crusade_mode == false))
+		&& (player().m_construction_point >= heldenian_scroll_cost(scroll_id)) && (m_game->on_game()->m_is_crusade_mode == false))
 	{
+		hb::net::PacketRequestHeldenianScroll req{};
+		req.header.msg_id = MsgId::RequestHeldenianScroll;
+		req.header.msg_type = 0;
+		req.item_id = static_cast<uint16_t>(scroll_id);
+		send_game_packet(req);
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 	}
 }

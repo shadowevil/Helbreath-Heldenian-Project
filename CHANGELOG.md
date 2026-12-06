@@ -1147,3 +1147,4 @@ Live checks verified an online character is protected from deletion and retains 
 Completed the live dialog clipping sweep, including wrapped Crusade Job text and the three-row Character Info layout.
 - **HH-0499:** the world map loader passes each map name with its full length, so a name with an embedded NUL is refused at boot instead of being cut to another map's name.
 - **HH-0648:** long item tooltip rows wrap at word breaks with the continuation indented, so gem absorption lines no longer run off the screen.
+- **HH-0442:** the Heldenian command hall hire links give the owner-bound summon scrolls (875-880) for construction points, refused when points are short and charged only once the scroll is in the bag; its teleport rows send the Heldenian teleport; both work only in your own command hall. Flags are made from items 247/248, at most 12, and the page says 3 EK per flag (d-146).

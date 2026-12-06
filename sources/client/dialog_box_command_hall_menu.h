@@ -31,9 +31,9 @@ private:
 	/// <summary>Draws a menu link, lit under the mouse.</summary>
 	/// <tags>command hall, menu link</tags>
 	void draw_link(const ui_rect& area, short sX, int y, short size_x, std::string_view text);
-	/// <summary>Draws a soldier's link, greyed out during a crusade or without its cost in summon points.</summary>
+	/// <summary>Draws a soldier's link with its summon scroll's cost, greyed out during a crusade or without the cost in summon points.</summary>
 	/// <tags>command hall, hire, menu link</tags>
-	void draw_hire(const ui_rect& area, short sX, int y, short size_x, int cost, std::string_view text);
+	void draw_hire(const ui_rect& area, short sX, int y, short size_x, short scroll_id, std::string_view text);
 	void draw_angel(const ui_rect& area, short sX, int y, short size_x, std::string_view text);
 
 	bool click_main_menu();
@@ -41,7 +41,9 @@ private:
 	void click_hire_soldier();
 	void click_take_flag();
 	void click_tutelary_angel();
-	void click_hire(const ui_rect& area, int cost);
+	/// <summary>Asks the server for the soldier's summon scroll (item 875-880), which it sells for construction points during a Heldenian (d-146).</summary>
+	/// <tags>command hall, hire, summon scroll</tags>
+	void click_hire(const ui_rect& area, short scroll_id);
 	void click_angel(const ui_rect& area, uint8_t angel_id);
 
 	// Menu link rows (shared X range, 25px row spacing)

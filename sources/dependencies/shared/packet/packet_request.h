@@ -306,6 +306,14 @@ namespace net {
 		uint8_t angel_id;
 	};
 
+	/// <summary>MsgId::RequestHeldenianScroll: the summon scroll (item 875-880) a player buys with construction points at the command hall.</summary>
+	/// <tags>heldenian, summon scroll, command hall</tags>
+	/// <remarks>3.82 also sent the NPC's name ("Gail"), which its server never read; it is dropped.</remarks>
+	struct HB_PACKED PacketRequestHeldenianScroll : packet_base {
+		PacketHeader header;
+		uint16_t item_id;
+	};
+
 	/// <summary>MsgId::RequestInitPlayer: binds the game connection to the character.</summary>
 	/// <tags>login, enter game, bind</tags>
 	/// <remarks>The password stays: it binds the game-entry record.</remarks>
@@ -359,6 +367,7 @@ namespace net {
 	static_assert(sizeof(PacketRequestTesterCommand) == 60, "PacketRequestTesterCommand wire size changed");
 #endif // TESTER_ONLY
 	static_assert(sizeof(PacketRequestAngelPendant) == 7, "PacketRequestAngelPendant wire size changed");
+	static_assert(sizeof(PacketRequestHeldenianScroll) == 8, "PacketRequestHeldenianScroll wire size changed");
 	static_assert(sizeof(PacketRequestPlayerBind) == 39, "PacketRequestPlayerBind wire size changed");
 }
 }

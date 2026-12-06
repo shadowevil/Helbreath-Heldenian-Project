@@ -1207,7 +1207,7 @@
 {"key": "ui.command_hall.angel.magic", "enUS": "Tutelary Angel (MAG) will be given out."}
 {"key": "ui.command_hall.angel.strength", "enUS": "Tutelary Angel (STR) will be given out."}
 {"key": "ui.command_hall.flag.instructions", "enUS": "You may acquire Flags with EK points."}
-{"key": "ui.command_hall.flag.price", "enUS": "Price is 10 EK per Flag."}
+{"key": "ui.command_hall.flag.price", "enUS": "Price is 3 EK per Flag."}
 {"key": "ui.command_hall.flag.take", "enUS": "Take a Flag"}
 {"key": "ui.command_hall.flags", "enUS": "Taking Flags"}
 {"key": "ui.command_hall.hire.guild_required", "enUS": "You should join a guild to hire soldiers."}

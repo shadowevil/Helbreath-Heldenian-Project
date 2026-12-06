@@ -271,6 +271,8 @@ namespace ItemId
     constexpr short GuildAdmissionTicket = 88;
     constexpr short GuildSecessionTicket = 89;
     constexpr short Gold = 90;
+    constexpr short AresdenFlag = 247;
+    constexpr short ElvineFlag = 248;
     constexpr short MagicWandMShield = 259;
     constexpr short MagicWandMS30 = 291;
     constexpr short MagicNecklaceRM10 = 300;
@@ -338,6 +340,12 @@ namespace ItemId
     constexpr short DarkExecutor = 847;
     constexpr short TheDevastator = 846;
     constexpr short LightingBlade = 848;
+    constexpr short SorceressSummonScroll = 875;
+    constexpr short AncientTempleKnightSummonScroll = 876;
+    constexpr short ElfMasterSummonScroll = 877;
+    constexpr short DarkShadowKnightSummonScroll = 878;
+    constexpr short HeavyBattleTankSummonScroll = 879;
+    constexpr short BarbarianSummonScroll = 880;
     constexpr short MagicNecklaceDFp15 = 1086;
     constexpr short MagicNecklaceRM30 = 1101;
     constexpr short MagicDiamond = 1081;
@@ -363,6 +371,21 @@ namespace ItemId
 inline bool is_purity_material(short item_id)
 {
     return item_id >= ItemId::IronBar && item_id <= ItemId::MithralBar;
+}
+
+/// <summary>The construction points the command hall charges for a Heldenian summon scroll (3.82), or 0 when item_id is not one (d-146).</summary>
+constexpr int heldenian_scroll_cost(short item_id)
+{
+    switch (item_id)
+    {
+    case ItemId::SorceressSummonScroll: return 2000;
+    case ItemId::AncientTempleKnightSummonScroll: return 3000;
+    case ItemId::ElfMasterSummonScroll: return 1500;
+    case ItemId::DarkShadowKnightSummonScroll: return 3000;
+    case ItemId::HeavyBattleTankSummonScroll: return 4000;
+    case ItemId::BarbarianSummonScroll: return 3000;
+    default: return 0;
+    }
 }
 
 /// <summary>True for the four angelic pendants, whose stat bonus is raised with majestic points (d-123).</summary>

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 class CClient;
 class CGame;
@@ -40,6 +41,22 @@ namespace hb::server::war
 	/// <summary>Removes a flag's object from the map, when it still stands on that tile, and frees the tile for walking.</summary>
 	/// <tags>heldenian, flag, dynamic object</tags>
 	void remove_flag_object(CGame& game, int map_index, int object_index, int x, int y);
+
+	/// <summary>Where Gail's teleport sends a player in the running Heldenian; loc is 0 when there is nowhere to go.</summary>
+	/// <tags>heldenian, teleport</tags>
+	struct heldenian_destination
+	{
+		int loc = 0;
+		std::string_view map_name;
+		short x = 0;
+		short y = 0;
+	};
+	/// <summary>The player's Heldenian teleport (3.82): type 1 sends each side to its btfield entry (loc 1, 2), type 2 sends the last winner and the loser to their hrampart entries (loc 3, 4). Civilians and neutrals get none.</summary>
+	/// <tags>heldenian, teleport</tags>
+	heldenian_destination heldenian_destination_for(const CGame& game, const CClient& client);
+	/// <summary>Whether a non-civilian player of side 1 or 2 stands in its own side's command hall (cmdhall_1 or cmdhall_2), where Gail's menu is.</summary>
+	/// <tags>heldenian, command hall</tags>
+	bool is_in_own_command_hall(const CGame& game, const CClient& client);
 }
 
 class WarManager
@@ -117,6 +134,12 @@ public:
 	void manual_end_heldenian_mode(int client_h, int winner_side);
 	void remove_heldenian_npc(int npc_h);
 	void request_heldenian_teleport(int client_h, char* data, size_t msg_size);
+	/// <summary>Moves the player to its Heldenian teleport destination (the RequestHeldenianTp request); an index other than the one heldenian_destination_for gives is refused with reason 7.</summary>
+	/// <tags>heldenian, teleport</tags>
+	void request_heldenian_teleport_now(int client_h, const char* data, size_t msg_size);
+	/// <summary>Sells a Heldenian summon scroll (875-880) for construction points (the RequestHeldenianScroll request, d-146): refused when the points are short, charged only once the scroll is in the bag, and bound to the player and the running war.</summary>
+	/// <tags>heldenian, summon scroll, construction points</tags>
+	void request_heldenian_scroll(int client_h, const char* data, size_t msg_size);
 	bool check_heldenian_map(int attacker_h, int map_index, char type);
 	void check_heldenian_result_calculation(int client_h);
 	void remove_occupy_flags(int map_index);

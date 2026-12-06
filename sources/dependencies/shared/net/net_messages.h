@@ -78,6 +78,8 @@ namespace MsgId
 		ResponseChargedTeleport                 = 0x0EA03205, // server to client
 		RequestHeldenianTpList                  = 0x0EA03206, // client to server
 		ResponseHeldenianTpList                 = 0x0EA03207, // server to client
+		RequestHeldenianTp                      = 0x0EA03208, // client to server: PacketRequestTeleportId, the list entry's index
+		RequestHeldenianScroll                  = 0x3D001244, // client to server: PacketRequestHeldenianScroll
 		LevelUpSettings                        = 0x11A01000,
 		DynamicObject                           = 0x12A01001,
 		RequestSetItemPos                       = 0x180ACE0A,

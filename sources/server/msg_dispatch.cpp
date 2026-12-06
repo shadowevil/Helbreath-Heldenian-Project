@@ -236,6 +236,14 @@ static void process_client_message(CGame& game, int client_h, char* data, size_t
 		game.m_war_manager->request_heldenian_teleport(client_h, data, msg_size);
 		break;
 
+	case MsgId::RequestHeldenianTp:
+		game.m_war_manager->request_heldenian_teleport_now(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestHeldenianScroll:
+		game.m_war_manager->request_heldenian_scroll(client_h, data, msg_size);
+		break;
+
 	case MsgId::RequestTeleportList:
 		// The city hall teleport menu asks for its list (HH-0280).
 		game.m_teleport_list_manager.request_teleport_list_handler(client_h, data, msg_size);
