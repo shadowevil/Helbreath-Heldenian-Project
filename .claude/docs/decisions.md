@@ -10,7 +10,7 @@
 
 Sidecars are under `.claude/docs/decisions/`. Each line: path, ids, what it covers; read it before touching that area.
 
-- `decisions/versioning-and-database.md` - d-001, d-002, d-008, d-017, d-018, d-019, d-020: Versioning, build proof and databases. SDL versioning, build proof, login clock-skew and game-port gate, operator-state tables. Before version, login-proof or `build_databases.py` work.
+- `decisions/versioning-and-database.md` - d-001, d-002, d-008, d-017, d-018, d-019, d-020, d-173: Versioning, build proof and databases. SDL versioning, build proof, login clock-skew and game-port gate, operator-state tables. Before version, login-proof or `build_databases.py` work.
 - `decisions/build-layout.md` - d-003, d-004, d-005, d-006, d-007, d-128: Build layout, deploy and generated files. sources/bin/build/staged/game layout, deploy, generated client and server configs. Before moving build output, editing under `game/` or changing deploy.
 - `decisions/asset-layout.md` - d-141: the asset layout: master manifest, packs, names, archive. Before adding, moving or naming an asset.
 - `decisions/naming-and-phase-r.md` - d-009, d-010, d-013, d-021, d-080, d-081, d-089, d-090, d-091, d-092, d-095: Naming, comments, strings, code layout and the Phase R rename. snake_case files, Phase R rename scripts and naming choices, W7 hook, comment style, wire-struct names. Before naming, renaming, bulk-scripting or writing comments.

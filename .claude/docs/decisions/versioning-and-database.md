@@ -11,6 +11,7 @@
 - d-018 Build tools may run read-only git. Before adding git calls to a build tool.
 - d-019 Clock-skew retry: a skew-refused login gets the server window and retries once. Before changing login retry.
 - d-020 Game-port gate bypass closed: versioned enter-game, same address and password. Before changing the game-port gate.
+- d-173 protocol_version 20 to 21 for /online and the chat GM tag (HH-0676). Before another protocol bump or changing those messages.
 
 ## d-001 Adopt SDL's versioning and a SQL source directory
 
@@ -67,3 +68,10 @@
 - Quote (selected answer): "Fix it".
 - Decided: the game port admits a player only after a versioned enter-game from the same address with the same password.
 - Recorded in: `.claude/docs/versioning/build-proof.md`.
+
+## d-173 protocol_version 21: /online and the chat GM tag
+
+- Date: 2026-12-06.
+- Quote: "Yes, bump to 21 (Recommended)" (asked whether to bump protocol_version once for the new /online list message and the GM flag added to chat messages, HH-0676).
+- Decided: protocol_version goes from 20 to 21 once, covering the new OnlineList notify and the GM-tag flag on the chat relay; client and server are rebuilt together. No release is bumped.
+- Recorded in: HH-0676.
