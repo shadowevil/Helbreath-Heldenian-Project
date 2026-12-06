@@ -1,9 +1,10 @@
 # Unified Build Script for Helbreath 3.82
-# Usage: build.ps1 [-Target <Game|Server|All>] [-Config <Debug|Release>]
+# Usage: build.ps1 [-Target <Game|Server|BotHost|All>] [-Config <Debug|Release>]
 #
 # Examples:
 #   build.ps1                           # Build Game with Debug-SFML x64 (default)
 #   build.ps1 -Target Server            # Build Server
+#   build.ps1 -Target BotHost           # Build the bot host (sources\bot_host, not in the solution; never deployed)
 #   build.ps1 -Target Game -Config Release
 #   build.ps1 -Target All               # Build all projects
 #   build.ps1 -Target All -Config Release -Environment TEST -FreshSource
@@ -18,7 +19,7 @@
 # <repo>\game\client and/or <repo>\game\server (it never overwrites runtime state); -NoDeploy skips it,
 # -DeployDryRun only prints what it would do.
 param(
-    [ValidateSet("Game", "Server", "All")]
+    [ValidateSet("Game", "Server", "BotHost", "All")]
     [string]$Target = "Game",
 
     [ValidateSet("Debug", "Release")]
@@ -74,9 +75,10 @@ if (-not $msbuildPath) {
 # Configuration string matches the solution configs (Debug|x64, Release|x64)
 $configString = $Config
 switch ($Target) {
-    "Server" { $logFile = Join-Path $logDir "build_server.log" }
-    "All"    { $logFile = Join-Path $logDir "build_all.log" }
-    default  { $logFile = Join-Path $logDir "build_game.log" }
+    "Server"  { $logFile = Join-Path $logDir "build_server.log" }
+    "BotHost" { $logFile = Join-Path $logDir "build_bot_host.log" }
+    "All"     { $logFile = Join-Path $logDir "build_all.log" }
+    default   { $logFile = Join-Path $logDir "build_game.log" }
 }
 
 # Delete old log
@@ -116,12 +118,13 @@ if ($Environment -ne "DEV") {
     $verifiedHead = $Matches[1]
 }
 
-# Determine MSBuild target
-$msbuildTarget = if ($Target -eq "All") { "" } else { "/t:$Target" }
+# Determine MSBuild target. The bot host is not in Helbreath.sln: its project is built directly.
+$buildPath = if ($Target -eq "BotHost") { Join-Path $scriptDir "bot_host\BotHost.vcxproj" } else { $solutionPath }
+$msbuildTarget = if ($Target -eq "All" -or $Target -eq "BotHost") { "" } else { "/t:$Target" }
 
 # Run MSBuild
 $msbuildArgs = @(
-    $solutionPath
+    $buildPath
     "/p:Configuration=$configString"
     "/p:Platform=$Platform"
     "/p:HbEnvironment=$Environment"
@@ -164,7 +167,7 @@ if ($exitCode -eq 0) {
 
 # Client archives: pack staged\client\data into build\hba\client\*.hba (only packs whose manifest changed), which
 # deploy ships as the client's data\. Only after a good build, and only when the client is deployed.
-if ($exitCode -eq 0 -and -not $NoDeploy -and $Target -ne "Server") {
+if ($exitCode -eq 0 -and -not $NoDeploy -and $Target -ne "Server" -and $Target -ne "BotHost") {
     Write-Host ""
     & $pythonPath "$scriptDir\build_tools\hba\build_archives.py"
     if ($LASTEXITCODE -ne 0) {
@@ -174,7 +177,8 @@ if ($exitCode -eq 0 -and -not $NoDeploy -and $Target -ne "Server") {
 }
 
 # Deploy: assemble game\<target> from bin\, staged\ and (later) the generated DBs. Only after a good build.
-if ($exitCode -eq 0 -and -not $NoDeploy) {
+# deploy.py has no bot host target yet, so a BotHost build is never deployed.
+if ($exitCode -eq 0 -and -not $NoDeploy -and $Target -ne "BotHost") {
     $deployTarget = switch ($Target) { "Server" { "server" } "All" { "all" } default { "client" } }
     $deployArgs = @("$scriptDir\build_tools\deploy.py", "--target", $deployTarget, "--config", $configString, "--platform", "windows")
     if ($DeployDryRun) { $deployArgs += "--dry-run" }

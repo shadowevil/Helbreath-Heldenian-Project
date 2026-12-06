@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{3374E399-B011-4052-B315-8CCEA63168AA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{822E8D99-9670-434A-B3F6-C356CD415239}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="bot_config.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_credentials.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_handshake.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_log.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_names.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_net.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_session.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\shared\log\log_backend.cpp"><Filter>Shared</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\shared\util\hmac.cpp"><Filter>Shared</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\shared\util\sha256.cpp"><Filter>Shared</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\shared\version.cpp"><Filter>Shared</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="bot_clock.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_config.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_credentials.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_handshake.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_log_channels.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_names.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_net.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_session.h"><Filter>Source Files</Filter></ClInclude>
+  </ItemGroup>
+</Project>

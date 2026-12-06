@@ -1,0 +1,656 @@
+// bot_session.cpp: one bot's login, stay and logout through the player protocol. Design notes: bot_session.h.
+
+#include "bot_session.h"
+#include "bot_clock.h"
+#include "bot_handshake.h"
+#include "bot_log_channels.h"
+#include "entity/character_class.h"
+#include "entity/character_look.h"
+#include "log.h"
+#include "net_messages.h"
+#include "packet/shared_packets.h"
+#include "version.h"
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <format>
+#include <numeric>
+#include <optional>
+#include <string_view>
+
+namespace hb::bot_host
+{
+
+namespace net = hb::shared::net;
+namespace version = hb::shared::version;
+
+constexpr std::string_view world_name = "WS1";                  // the only world the login server answers (login_server.cpp WORLDNAMELS)
+constexpr int max_login_steps = 12;                             // login-server requests one login may take, name retries aside
+constexpr int max_name_attempts = 32;                           // taken names tried before giving up (not login steps)
+constexpr std::uint32_t keepalive_interval_ms = 1000;           // as the client (send_connection_check)
+constexpr std::uint32_t login_request_timeout_ms = 60000;       // an enter-game request may be held while a body leaves
+constexpr std::uint32_t init_timeout_ms = 30000;
+constexpr int min_logout_idle_seconds = 11;                     // the client's logout count (screen_on_game_hotkeys.cpp)
+
+/// <summary>Copies text into a fixed wire field, cut to leave its terminating NUL; the rest of the field stays zero.</summary>
+template <std::size_t field_size>
+static void write_fixed(char (&field)[field_size], std::string_view text)
+{
+	const std::size_t count = std::min(text.size(), field_size - 1);
+	std::copy_n(text.data(), count, field);
+	field[count] = '\0';
+}
+
+/// <summary>The text of a fixed wire field, up to its first NUL.</summary>
+template <std::size_t field_size>
+static std::string read_fixed(const char (&field)[field_size])
+{
+	return std::string(field, std::find(field, field + field_size, '\0'));
+}
+
+/// <summary>Fills the version gate of a login or enter-game request, after its msg_id is set (the proof signs it).</summary>
+/// <tags>protocol, build token, login</tags>
+/// <remarks>The same as client/login_version.h fill_login_version, which the bot host cannot include.</remarks>
+template <typename request_type>
+static void fill_version(request_type& request, std::int32_t window_offset)
+{
+	request.protocol_version = version::protocol_version;
+	request.reserved[0] = 0;
+	request.reserved[1] = 0;
+	const auto token = version::make_build_token(static_cast<std::uint32_t>(request.header.msg_id), window_offset);
+	request.build_id = token.build_id;
+	request.build_window = token.window;
+	std::memcpy(request.build_proof, token.proof.data(), sizeof(request.build_proof));
+}
+
+template <typename packet_type>
+static std::vector<char> packet_bytes(const packet_type& packet)
+{
+	const char* bytes = reinterpret_cast<const char*>(&packet);
+	return std::vector<char>(bytes, bytes + sizeof(packet));
+}
+
+/// <summary>A closed event in words, for the session log.</summary>
+static std::string describe_close(const net_event& event)
+{
+	switch (event.code)
+	{
+	case close_code::handshake_failed: return std::format("handshake refused: {}", event.reason);
+	case close_code::handshake_timeout: return "no handshake challenge from the server";
+	case close_code::connect_failed: return std::format("could not connect (os error {})", event.os_error);
+	case net::socket::Event::SocketClosed: return "the server closed the connection";
+	default: return std::format("socket error {} (os error {})", event.code, event.os_error);
+	}
+}
+
+/// <summary>The reason byte of a refused login reply, when the reply carries one.</summary>
+static int refusal_reason(const char* data, std::size_t size)
+{
+	const auto* result = hb::net::PacketCast<hb::net::PacketLogResult>(data, size);
+	return result ? static_cast<int>(result->reason) : -1;
+}
+
+/// <summary>The step through the names on name_taken: per account, in 1..count-1, and coprime with count so a full cycle visits every name once.</summary>
+/// <tags>bot names, name collision</tags>
+/// <remarks>1 for a list of fewer than two names, which is never retried (on_create_character_reply).</remarks>
+static std::size_t name_stride(int number, std::size_t count)
+{
+	if (count < 2) return 1;
+	std::size_t stride = 1 + (static_cast<std::size_t>(number) * 7919u) % (count - 1);
+	while (std::gcd(stride, count) != 1)
+	{
+		stride = stride % (count - 1) + 1;   // stays in 1..count-1; 1 is coprime with every count, so this ends
+	}
+	return stride;
+}
+
+bot_session::bot_session(const session_context& context, int number)
+	: m_context(context)
+	, m_account(bot_account_name(context.config.accounts, number))
+	, m_password(bot_password(*context.secret, m_account))
+	, m_name_index(static_cast<std::size_t>(number) % context.names.size())
+	, m_name_stride(name_stride(number, context.names.size()))
+	, m_random(static_cast<std::mt19937::result_type>(number))
+{
+}
+
+void bot_session::start()
+{
+	// Account first: a login to a missing account would spend 127.0.0.1's failed-login allowance (10 per 30 s), which
+	// every bot shares; creation on the bot channel has no rate limit and answers name_taken when it exists (HH-0651)
+	hb::logger::log<hb::log_channel::sessions>("{}: logging in to {}:{}", m_account, m_context.config.server.host,
+		m_context.config.server.port);
+	send_login_request(login_request::create_account);
+}
+
+void bot_session::update()
+{
+	pump_login_link();
+	pump_game_link();
+
+	const std::uint32_t now = now_ms();
+	if (m_game && m_game->is_connected() && now - m_last_keepalive_ms >= keepalive_interval_ms)
+	{
+		send_keepalive();
+	}
+
+	const std::uint32_t in_state = now - m_state_since_ms;
+	switch (m_state)
+	{
+	case state::logging_in:
+		if (in_state > login_request_timeout_ms) fail("no reply from the login server");
+		break;
+	case state::awaiting_init_player:
+	case state::awaiting_init_data:
+		if (in_state > init_timeout_ms) fail(std::format("no reply from the game server while {}", state_name()));
+		break;
+	case state::logging_out:
+		if (static_cast<std::int32_t>(now - m_logout_at_ms) >= 0)
+		{
+			m_game->close();
+			hb::logger::log<hb::log_channel::sessions>("{}: logged out of {} ({},{}) after standing {} s", m_account, m_map_name,
+				m_x, m_y, (now - m_last_action_ms) / 1000);
+			enter_state(state::done);
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+void bot_session::request_logout()
+{
+	switch (m_state)
+	{
+	case state::in_game:
+	{
+		const int idle_seconds = std::max(m_context.config.logout.idle_seconds, min_logout_idle_seconds);
+		const std::uint32_t now = now_ms();
+		m_logout_at_ms = m_last_action_ms + static_cast<std::uint32_t>(idle_seconds) * 1000;
+		if (static_cast<std::int32_t>(m_logout_at_ms - now) < 0) m_logout_at_ms = now;
+		hb::logger::log<hb::log_channel::sessions>("{}: logging out, standing until {} s untouched", m_account, idle_seconds);
+		enter_state(state::logging_out);
+		break;
+	}
+	case state::logging_out:
+	case state::done:
+	case state::failed:
+		break;
+	default:
+		hb::logger::log<hb::log_channel::sessions>("{}: login abandoned while {}", m_account, state_name());
+		if (m_login) m_login->close();
+		if (m_game) m_game->close();
+		enter_state(state::done);
+		break;
+	}
+}
+
+void bot_session::send_login_request(login_request request)
+{
+	// A retry with the next name is bounded by max_name_attempts instead
+	const bool name_retry = request == login_request::create_character && m_name_attempts > 0;
+	if (!name_retry && ++m_login_steps > max_login_steps)
+	{
+		fail("too many login-server requests for one login");
+		return;
+	}
+	m_request = request;
+	m_pending_request = build_login_request(request);
+	if (m_pending_request.empty()) return;   // build_login_request failed the session
+
+	if (!m_login) m_login = m_context.net.create_link();
+	m_login->open(m_context.config.server.host, m_context.config.server.port,
+		std::make_unique<bot_handshake_client>(bot_role::login, m_context.secret));
+	enter_state(state::logging_in);
+}
+
+std::vector<char> bot_session::build_login_request(login_request request)
+{
+	switch (request)
+	{
+	case login_request::login:
+	{
+		hb::net::LoginRequest packet{};
+		packet.header.msg_id = net::MsgId::request_login;
+		write_fixed(packet.account_name, m_account);
+		write_fixed(packet.password, m_password);
+		write_fixed(packet.world_name, world_name);
+		fill_version(packet, m_window_offset);
+		return packet_bytes(packet);
+	}
+
+	case login_request::create_account:
+	{
+		hb::net::CreateAccountRequest packet{};
+		packet.header.msg_id = net::MsgId::RequestCreateNewAccount;
+		write_fixed(packet.account_name, m_account);
+		write_fixed(packet.password, m_password);
+		write_fixed(packet.email, m_account + "@bots.local");
+		return packet_bytes(packet);
+	}
+
+	case login_request::create_character:
+	{
+		// Each stat starts at the base and the creation points go one at a time to a random stat under its cap,
+		// so the total is what the server expects (base * 6 + points, login_server.cpp response_character)
+		std::array<int, 6> stats{};
+		stats.fill(m_base_stat);
+		const int cap = m_base_stat + m_max_creation_stat;
+		if (!m_have_stat_rules || m_creation_points < 0 || m_creation_points > 6 * m_max_creation_stat)
+		{
+			fail("the login server sent no usable character creation rules");
+			return {};
+		}
+		for (int left = m_creation_points; left > 0;)
+		{
+			int& stat = stats[std::uniform_int_distribution<std::size_t>(0, stats.size() - 1)(m_random)];
+			if (stat < cap)
+			{
+				++stat;
+				--left;
+			}
+		}
+
+		const auto pick = [this](int low, int high)
+		{
+			return static_cast<std::uint8_t>(std::uniform_int_distribution<int>(low, high)(m_random));
+		};
+		namespace look = hb::shared::character_look;
+		hb::net::CreateCharacterRequest packet{};
+		packet.header.msg_id = net::MsgId::RequestCreateNewCharacter;
+		write_fixed(packet.character_name, m_character);
+		write_fixed(packet.account_name, m_account);
+		write_fixed(packet.password, m_password);
+		write_fixed(packet.world_name, world_name);
+		packet.gender = pick(look::first_gender, look::last_gender);
+		packet.skin = pick(look::first_skin, look::last_skin);
+		packet.hairstyle = pick(look::first_hair_style, look::last_hair_style);
+		packet.haircolor = pick(look::first_hair_color, look::last_hair_color);
+		packet.underware = pick(look::first_underwear, look::last_underwear);
+		packet.str = static_cast<std::uint8_t>(stats[0]);
+		packet.vit = static_cast<std::uint8_t>(stats[1]);
+		packet.dex = static_cast<std::uint8_t>(stats[2]);
+		packet.intl = static_cast<std::uint8_t>(stats[3]);
+		packet.mag = static_cast<std::uint8_t>(stats[4]);
+		packet.chr = static_cast<std::uint8_t>(stats[5]);
+		packet.class_type = pick(hb::shared::character_class::warrior, hb::shared::character_class::master);
+		return packet_bytes(packet);
+	}
+
+	case login_request::enter_game:
+	{
+		hb::net::PacketRequestEnterGame packet{};
+		packet.header.msg_id = net::MsgId::request_enter_game;
+		write_fixed(packet.character_name, m_character);
+		write_fixed(packet.account_name, m_account);
+		write_fixed(packet.password, m_password);
+		write_fixed(packet.world_name, world_name);
+		packet.force_login = m_force_login ? 1 : 0;
+		fill_version(packet, m_window_offset);
+		return packet_bytes(packet);
+	}
+	}
+	return {};
+}
+
+void bot_session::pump_login_link()
+{
+	net_event event;
+	while (m_login && m_login->pop(event))
+	{
+		switch (event.type)
+		{
+		case net_event::kind::connected:
+			if (!m_pending_request.empty())
+			{
+				m_login->send(m_pending_request.data(), m_pending_request.size(), random_key());
+				m_pending_request.clear();
+			}
+			break;
+
+		case net_event::kind::packet:
+			on_login_packet(reinterpret_cast<const char*>(event.packet.data.data()), event.packet.size());
+			break;
+
+		case net_event::kind::closed:
+			if (m_state == state::logging_in) fail(std::format("login connection: {}", describe_close(event)));
+			break;
+		}
+	}
+}
+
+void bot_session::on_login_packet(const char* data, std::size_t size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
+	if (!header) return;
+
+	// The config messages come before the reply on a successful login; only the creation rules matter to a bot
+	switch (header->msg_id)
+	{
+	case net::MsgId::ServerConfigUpdate:
+		if (const auto* rules = hb::net::PacketCast<hb::net::PacketServerConfigUpdate>(data, size))
+		{
+			m_base_stat = rules->base_stat_value;
+			m_max_creation_stat = rules->max_creation_stat_value;
+			m_creation_points = rules->creation_stat_points;
+			m_have_stat_rules = true;
+		}
+		return;
+	case net::MsgId::BalanceConfigContents:
+	case net::MsgId::ColorPaletteConfigContents:
+	case net::MsgId::AttributeTypeConfigContents:
+		return;
+	default:
+		break;
+	}
+
+	// The reply ends the login connection (the server closes it after one message)
+	m_login->close();
+	const std::uint16_t code = header->msg_type;
+
+	if (code == net::LogResMsg::ClockSkew)
+	{
+		const auto* skew = hb::net::PacketCast<hb::net::PacketLogClockSkew>(data, size);
+		const auto offset = skew ? version::learn_window_offset(skew->server_window) : std::optional<std::int32_t>{};
+		if (m_clock_skew_retried || !offset)
+		{
+			fail("the login server refused our clock window twice (clock skew)");
+			return;
+		}
+		m_clock_skew_retried = true;
+		m_window_offset = *offset;
+		hb::logger::warn<hb::log_channel::sessions>("{}: clock skew, retrying with window offset {}", m_account, m_window_offset);
+		send_login_request(m_request);
+		return;
+	}
+	m_clock_skew_retried = false;
+
+	if (code == net::LogResMsg::VersionMismatch)
+	{
+		fail("the login server refused our version (protocol or build)");
+		return;
+	}
+
+	switch (m_request)
+	{
+	case login_request::login:            on_login_reply(code, data, size); break;
+	case login_request::create_account:   on_account_reply(code, data, size); break;
+	case login_request::create_character: on_create_character_reply(code, data, size); break;
+	case login_request::enter_game:       on_enter_game_reply(code, data, size); break;
+	}
+}
+
+void bot_session::on_login_reply(std::uint16_t code, const char* data, std::size_t size)
+{
+	switch (code)
+	{
+	case net::LogResMsg::Confirm:
+	{
+		const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(data, size);
+		if (!list)
+		{
+			fail("short character list");
+			return;
+		}
+		const std::size_t entries_size = size - sizeof(hb::net::PacketLogCharacterListHeader);
+		if (list->total_chars <= 0 || entries_size < sizeof(hb::net::PacketLogCharacterEntry))
+		{
+			m_character = m_context.names[m_name_index];
+			hb::logger::log<hb::log_channel::sessions>("{}: no character, creating '{}'", m_account, m_character);
+			send_login_request(login_request::create_character);
+			return;
+		}
+		hb::net::PacketLogCharacterEntry first{};
+		std::memcpy(&first, data + sizeof(hb::net::PacketLogCharacterListHeader), sizeof(first));
+		m_character = read_fixed(first.name);
+		send_login_request(login_request::enter_game);
+		return;
+	}
+
+	case net::LogResMsg::NotExistingAccount:
+		fail("the account was created but the login server does not find it");
+		return;
+
+	case net::LogResMsg::PasswordMismatch:
+		// Never retried: every bot shares 127.0.0.1's failed-login allowance
+		fail(std::format("login refused: password mismatch, reason {} (was the secret replaced?)", refusal_reason(data, size)));
+		return;
+
+	default:
+		fail(std::format("login refused: reply 0x{:X}", code));
+		return;
+	}
+}
+
+void bot_session::on_account_reply(std::uint16_t code, const char* data, std::size_t size)
+{
+	const int reason = refusal_reason(data, size);
+	if (code == net::LogResMsg::NewAccountCreated
+		|| (code == net::LogResMsg::NewAccountFailed && reason == net::login_fail_reason::name_taken))
+	{
+		if (code == net::LogResMsg::NewAccountCreated)
+		{
+			hb::logger::log<hb::log_channel::sessions>("{}: account created", m_account);
+		}
+		send_login_request(login_request::login);
+		return;
+	}
+	fail(std::format("account creation refused: reply 0x{:X}, reason {}", code, reason));
+}
+
+void bot_session::on_create_character_reply(std::uint16_t code, const char* data, std::size_t size)
+{
+	if (code == net::LogResMsg::NewCharacterCreated)
+	{
+		const auto* created = hb::net::PacketCast<hb::net::PacketLogNewCharacterCreatedHeader>(data, size);
+		if (created) m_character = read_fixed(created->character_name);
+		hb::logger::log<hb::log_channel::sessions>("{}: character '{}' created", m_account, m_character);
+		send_login_request(login_request::enter_game);
+		return;
+	}
+
+	// The stride is coprime with the name count, so no name repeats before every one was tried; a list of one name
+	// has nothing to retry with
+	const int name_limit = static_cast<int>(std::min<std::size_t>(max_name_attempts, m_context.names.size()));
+	const int reason = refusal_reason(data, size);
+	if (code == net::LogResMsg::NewCharacterFailed && reason == net::login_fail_reason::name_taken
+		&& ++m_name_attempts < name_limit)
+	{
+		// A per-account stride, so bots whose names are taken do not all queue for the same next name
+		m_name_index = (m_name_index + m_name_stride) % m_context.names.size();
+		hb::logger::log<hb::log_channel::sessions>("{}: name '{}' is taken, trying '{}'", m_account, m_character,
+			m_context.names[m_name_index]);
+		m_character = m_context.names[m_name_index];
+		send_login_request(login_request::create_character);
+		return;
+	}
+	fail(std::format("character creation refused: reply 0x{:X}, reason {}", code, reason));
+}
+
+void bot_session::on_enter_game_reply(std::uint16_t code, const char* data, std::size_t size)
+{
+	switch (code)
+	{
+	case net::EnterGameRes::Confirm:
+	{
+		if (size < sizeof(hb::net::PacketHeader) + sizeof(hb::net::EnterGameResponseData))
+		{
+			fail("short enter-game reply");
+			return;
+		}
+		hb::net::EnterGameResponseData reply{};
+		std::memcpy(&reply, data + sizeof(hb::net::PacketHeader), sizeof(reply));
+		// As the client (connect_to_game_server): the login host with the reply's port, which on the bot channel is the
+		// bot port (HH-0651). The reply's address may be a bind-all 0.0.0.0, and the bot socket listens on 127.0.0.1 only.
+		const std::string& address = m_context.config.server.host;
+		const int port = reply.server_port;   // a copy: std::format cannot bind a packed field
+		hb::logger::log<hb::log_channel::sessions>("{}: entering the game as '{}' at {}:{}", m_account, m_character, address, port);
+
+		if (!m_game) m_game = m_context.net.create_link();
+		m_game->open(address, port, std::make_unique<bot_handshake_client>(bot_role::game, m_context.secret));
+		enter_state(state::awaiting_init_player);
+		return;
+	}
+
+	case net::EnterGameRes::AccountInUse:
+		if (!m_force_login)
+		{
+			// A session of this account is still in the game (an earlier run that did not log out): take it over
+			hb::logger::warn<hb::log_channel::sessions>("{}: account in use, retrying with force login", m_account);
+			m_force_login = true;
+			send_login_request(login_request::enter_game);
+			return;
+		}
+		fail("enter game refused: account in use even with force login");
+		return;
+
+	default:
+		fail(std::format("enter game refused: reply 0x{:X}, reason {}", code, refusal_reason(data, size)));
+		return;
+	}
+}
+
+void bot_session::pump_game_link()
+{
+	net_event event;
+	while (m_game && m_game->pop(event))
+	{
+		switch (event.type)
+		{
+		case net_event::kind::connected:
+		{
+			hb::net::PacketRequestPlayerBind bind{};
+			bind.header.msg_id = net::MsgId::RequestInitPlayer;
+			write_fixed(bind.player, m_character);
+			write_fixed(bind.account, m_account);
+			write_fixed(bind.password, m_password);
+			send_game(&bind, sizeof(bind));
+			send_keepalive();
+			break;
+		}
+
+		case net_event::kind::packet:
+			on_game_packet(reinterpret_cast<const char*>(event.packet.data.data()), event.packet.size());
+			break;
+
+		case net_event::kind::closed:
+			if (m_state != state::done && m_state != state::failed)
+			{
+				fail(std::format("game connection lost while {}: {}", state_name(), describe_close(event)));
+			}
+			break;
+		}
+	}
+}
+
+void bot_session::on_game_packet(const char* data, std::size_t size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
+	if (!header) return;
+
+	switch (header->msg_id)
+	{
+	case net::MsgId::ResponseInitPlayer:
+		if (m_state != state::awaiting_init_player) return;
+		if (header->msg_type != net::MsgType::Confirm)
+		{
+			fail("the game server refused the character (init player)");
+			return;
+		}
+		send_init_data_request();
+		enter_state(state::awaiting_init_data);
+		return;
+
+	case net::MsgId::ResponseInitData:
+	{
+		if (m_state != state::awaiting_init_data) return;
+		const auto* init = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size);
+		if (!init)
+		{
+			fail("short init data");
+			return;
+		}
+		m_map_name = read_fixed(init->map_name);
+		m_x = init->pivot_x + hb::shared::view::PlayerPivotOffsetX;
+		m_y = init->pivot_y + hb::shared::view::PlayerPivotOffsetY;
+		m_last_action_ms = now_ms();
+		hb::logger::log<hb::log_channel::sessions>("{}: '{}' is in the game on {} at ({},{})", m_account, m_character, m_map_name,
+			m_x, m_y);
+		enter_state(state::in_game);
+		return;
+	}
+
+	default:
+		return;   // the world as a player sees it; standing bots need none of it yet
+	}
+}
+
+void bot_session::send_init_data_request()
+{
+	// Empty hashes ask for every config set, as a client with no cache does
+	hb::net::PacketRequestInitDataHashes request{};
+	request.header.msg_id = net::MsgId::RequestInitData;
+	request.localization_language = hb::shared::localization_language::english;
+	send_game(&request, sizeof(request));
+}
+
+void bot_session::send_keepalive()
+{
+	static_assert(version::client_release.major <= 255 && version::client_release.minor <= 255
+		&& version::client_release.patch <= 255, "the CheckConnection packet carries the client release as three u8 fields");
+
+	m_last_keepalive_ms = now_ms();
+	hb::net::PacketCommandCheckConnection packet{};
+	packet.header.msg_id = net::MsgId::CommandCheckConnection;
+	packet.time_ms = m_last_keepalive_ms;   // stamped at send time on the steady clock, so never ahead of the server
+	packet.client_major = static_cast<std::uint8_t>(version::client_release.major);
+	packet.client_minor = static_cast<std::uint8_t>(version::client_release.minor);
+	packet.client_patch = static_cast<std::uint8_t>(version::client_release.patch);
+	packet.build_id_high = version::build_id_high();
+	packet.build_id_low = version::build_id_low();
+	send_game(&packet, sizeof(packet));
+}
+
+void bot_session::send_game(const void* data, std::size_t size)
+{
+	const int result = m_game->send(static_cast<const char*>(data), size, random_key());
+	if (result < 0) fail(std::format("game send failed: {}", result));
+}
+
+void bot_session::fail(const std::string& why)
+{
+	if (finished()) return;
+	hb::logger::error<hb::log_channel::sessions>("{}: {}", m_account, why);
+	if (m_login) m_login->close();
+	if (m_game) m_game->close();
+	enter_state(state::failed);
+}
+
+void bot_session::enter_state(state next)
+{
+	m_state = next;
+	m_state_since_ms = now_ms();
+}
+
+std::string bot_session::state_name() const
+{
+	switch (m_state)
+	{
+	case state::idle: return "idle";
+	case state::logging_in: return "logging in";
+	case state::awaiting_init_player: return "waiting for init player";
+	case state::awaiting_init_data: return "waiting for init data";
+	case state::in_game: return "in game";
+	case state::logging_out: return "logging out";
+	case state::done: return "done";
+	case state::failed: return "failed";
+	}
+	return "unknown";
+}
+
+char bot_session::random_key()
+{
+	return static_cast<char>(std::uniform_int_distribution<int>(1, 255)(m_random));
+}
+
+} // namespace hb::bot_host
