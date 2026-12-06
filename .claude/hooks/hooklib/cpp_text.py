@@ -20,3 +20,24 @@ def code_only(text):
         return re.sub(r"[^\n]", " ", m.group(0))
 
     return _SCAN.sub(blank, text)
+
+
+def comments_only(text):
+    """`text` with everything except comments replaced by blanks (newlines kept): code and string
+    literals vanish, so a tag quoted in a string is not seen."""
+    if not text:
+        return ""
+
+    def keep(m):
+        if m.group("lc") is not None or m.group("bc") is not None:
+            return m.group(0)
+        return re.sub(r"[^\n]", " ", m.group(0))
+
+    out = []
+    pos = 0
+    for m in _SCAN.finditer(text):
+        out.append(re.sub(r"[^\n]", " ", text[pos:m.start()]))
+        out.append(keep(m))
+        pos = m.end()
+    out.append(re.sub(r"[^\n]", " ", text[pos:]))
+    return "".join(out)

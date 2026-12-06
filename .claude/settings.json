@@ -112,6 +112,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -S \"C:/Users/ShadowEvil/source/Helbreath-Heldenian-Project/.claude/hooks/bot_guard.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }
