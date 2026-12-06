@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T17:35:48Z",
-  "updated": "2026-12-06T18:09:53Z",
+  "updated": "2026-12-06T18:18:52Z",
   "links": {
     "commits": [
       "559110fa"
@@ -38,6 +38,11 @@
       "author": "pm",
       "at": "2026-12-06T17:58:06Z",
       "body": "**Needs the user's ruling, 2026-12-06:** the research table behind d-169 was wrong about rules 2, 3 and 4.\n\nThe 2.20 GlobalDef.h ships with DEF_CHINESE on. DEF_KOREA and DEF_USA are commented out (lines 14-18). Jail-anywhere (DEF_PKPENALTY), same-side town protection (DEF_SAMESIDETOWNPROTECT) and the consumables-only drop (DEF_ITEMDROP) exist only under DEF_CONSULTATION, which only DEF_KOREA turns on. That is the Korean ratings-review build. DEF_USA also turns on same-side town protection.\n\n| Rule | Chinese (as shipped) | USA | Korea |\n|---|---|---|---|\n| 2 Jail | jail only for a PK on a map whose location_name is the attacker's town (by side) | as Chinese | jail anywhere |\n| 3 Drop filter | none (ours matches) | none | consumables/food only for an innocent killed by an enemy |\n| 4 Same-side town protection | none (ours matches) | yes | yes |\n\nRule 2 needs a code change whichever way this goes. Our town-map list misses aresdend1, elvined1, huntzone3 and huntzone4, and it checks the location string instead of the side.\n\nHunter protection (rule 5) is not \"none\" in 2.20 either. The research said it was. 2.20 has hunter gates, and it also makes hunters immune to poison, ice freeze and invisibility removal. We have the gates but not the immunities.\n\n**Question:** which region build is \"2.20\" for these rules: Chinese (as shipped), USA or Korea? Also: should hunters get the 2.20 immunities?\n\nDone so far (in review): innocent-traveller PK counts, hunter damage-move gate, crusade rewards r / r*5, and the deathmatch double count fixed."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-06T18:18:52Z",
+      "body": "Server editor, part 2 under d-170 (the USA build). Checkpoints: b53cd265 (loot_manager.cpp, combat_manager.cpp, magic_manager.cpp, entity_manager.cpp, player_modes.cpp), 3b9a8d5e (loot_manager.h), af7904a7 (combat_manager.h). Windows build clean; Linux build result is in the PM report.\n\n- **Jail:** keyed on side. The PK is jailed when the map's location_name is the attacker's town (2.20 Game.cpp:28028-28050), and the jail is logged on the pvp channel. This now covers aresdend1, elvined1 and huntzone1-4 plus the town interiors.\n- **Drops:** no filter, as the USA build has. Ours keeps one 3.82 exemption 2.20 lacks: items with id 400-428 other than 402 never drop. Not changed.\n- **Same-side town protection:** ported into all three attack paths (2.20 Game.cpp:12590, 31206, 31763). \"Own town\" is now computed from the map's location name (Game.cpp:52866-52890), as 2.20 does, so the existing traveller protection widens to the same maps. In the damage-move path, the traveller town protection tested Civilian status where 2.20 (31766) tests own town; fixed.\n- **Civilian immunities:** no invisibility removal (22256), no spell poison (22595), no freeze from the player Ice spell (22729) or the NPC Ice spell (23170). The support-spell list is now 2.20's (21060-21083), with Resurrection kept.\n- **Kill dispatch:** client_killed_handler now compares sides, not location strings."
     }
   ],
   "goals": [

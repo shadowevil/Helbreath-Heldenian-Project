@@ -2248,7 +2248,10 @@ void CEntityManager::npc_magic_ice(npc_cast_context& c)
 			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
 			if (m_game->m_combat_manager->check_resisting_magic_success(static_cast<direction>(-1), c.owner_h, c.owner_type, c.result) == false)
 				m_game->m_combat_manager->effect_damage_spot_damage_move(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, c.sX, c.sY, cfg.m_value_4, cfg.m_value_5, cfg.m_value_6 + c.whether_bonus, false, c.magic_attr);
-			if (!npc_magic_freeze_owner(c)) continue;
+			// 2.20 Game.cpp:23170-23172: neither a Civilian (d-170) nor a traveller (d-169) is frozen by a monster's Ice spell.
+			const bool freeze_immune = (c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+				(m_game->m_client_list[c.owner_h]->m_is_player_civil || (m_game->m_client_list[c.owner_h]->m_side == 0));
+			if (!freeze_immune && !npc_magic_freeze_owner(c)) continue;
 
 			// A dead player's body takes the damage and the freeze too.
 			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, ix, iy);

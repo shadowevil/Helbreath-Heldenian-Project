@@ -62,6 +62,9 @@ public:
 
 	bool analyze_criminal_action(int client_h, short dX, short dY, bool is_check = false);
 	bool get_is_player_hostile(int client_h, int owner_h);
+	/// <summary>Whether a player attacker may not harm this innocent player because they share a side and the target stands in its own town (2.20 DEF_SAMESIDETOWNPROTECT, USA build, d-170). Travellers count as one side, as in 2.20.</summary>
+	/// <tags>same side, town, protection, pvp</tags>
+	bool is_same_side_town_protected(int target_h, char attacker_type, char attacker_side) const;
 	int  get_player_relationship_raw(int client_h, int opponent_h);
 	EntityRelationship get_player_relationship(int owner_h, int viewer_h);
 

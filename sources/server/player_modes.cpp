@@ -1,6 +1,7 @@
 #include "player_modes.h"
 
 #include <cstring>
+#include <string_view>
 #include "game.h"
 #include "client.h"
 #include "map.h"
@@ -76,36 +77,32 @@ void request_change_play_mode(CGame& game, int client_h)
 
 void set_playing_status(CGame& game, int client_h)
 {
-	char map_name[11], location[11];
-
 	if (game.m_client_list[client_h] == 0) return;
 
-	std::memset(map_name, 0, sizeof(map_name));
-	std::memset(location, 0, sizeof(location));
-
-	strcpy(location, game.m_client_list[client_h]->m_location);
-	strcpy(map_name, game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_name);
+	const std::string_view location = game.m_client_list[client_h]->m_location;
 
 	game.m_client_list[client_h]->m_side = 0;
 	game.m_client_list[client_h]->m_is_own_location = false;
 	game.m_client_list[client_h]->m_is_player_civil = false;
 
-	if (memcmp(location, map_name, 3) == 0) {
+	// "In own town" follows the map's location name, not its map name (2.20 Game.cpp:52866-52890, d-170): farms, barracks, huntzones and town dungeons count.
+	const std::string_view map_location = game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name;
+	if (location.substr(0, 3) == map_location.substr(0, 3)) {
 		game.m_client_list[client_h]->m_is_own_location = true;
 	}
 
-	if (memcmp(location, "are", 3) == 0)
+	if (location.starts_with("are"))
 		game.m_client_list[client_h]->m_side = 1;
-	else if (memcmp(location, "elv", 3) == 0)
+	else if (location.starts_with("elv"))
 		game.m_client_list[client_h]->m_side = 2;
 	else {
-		if (strcmp(map_name, "elvine") == 0 || strcmp(map_name, "aresden") == 0) {
+		if (map_location == "elvine" || map_location == "aresden") {
 			game.m_client_list[client_h]->m_is_own_location = true;
 		}
 		game.m_client_list[client_h]->m_is_neutral = true;
 	}
 
-	if (memcmp(location, "arehunter", 9) == 0 || memcmp(location, "elvhunter", 9) == 0) {
+	if (location.starts_with("arehunter") || location.starts_with("elvhunter")) {
 		game.m_client_list[client_h]->m_is_player_civil = true;
 	}
 

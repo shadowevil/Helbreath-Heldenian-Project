@@ -628,26 +628,27 @@ void MagicManager::player_magic_reveal_caster(player_cast_context& c)
 	}
 }
 
-/// <summary>Refuses spells between civilians and combatants of opposing sides outside a crusade.</summary>
+/// <summary>Refuses spells between Civilians and others outside a crusade (2.20 PlayerMagicHandler, Game.cpp:21060-21083, d-170): nothing crosses sides when either is a Civilian, and a Civilian casts none of the listed spells on a Combatant.</summary>
 /// <tags>civilian, combatant, crusade</tags>
+/// <remarks>Resurrection (type 32) has no 2.20 counterpart; it stays refused from a Civilian onto a Combatant, as 3.82 had it.</remarks>
 bool MagicManager::player_magic_civil_rules(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if ((m_game->m_is_crusade_mode == false) && (c.owner_type == hb::shared::owner_class::Player)) {
-		if ((m_game->m_client_list[c.client_h]->m_is_player_civil != true) && (m_game->m_client_list[c.owner_h]->m_is_player_civil)) {
-			if (m_game->m_client_list[c.client_h]->m_side != m_game->m_client_list[c.owner_h]->m_side) return false;
-		}
-		else if ((m_game->m_client_list[c.client_h]->m_is_player_civil) && (m_game->m_client_list[c.owner_h]->m_is_player_civil == false)) {
+		const CClient& caster = *m_game->m_client_list[c.client_h];
+		const CClient& owner = *m_game->m_client_list[c.owner_h];
+		if ((caster.m_is_player_civil || owner.m_is_player_civil) && (caster.m_side != owner.m_side)) return false;
+		if (caster.m_is_player_civil && !owner.m_is_player_civil) {
 			switch (m_game->m_magic_config_list[c.type]->m_type) {
-			case 1:  // hb::shared::magic::DamageSpot
-			case 4:  // hb::shared::magic::SpDownSpot 4
-			case 8:  // hb::shared::magic::Teleport 8
-			case 10: // hb::shared::magic::Create 10
-			case 11: // hb::shared::magic::Protect 11
-			case 12: // hb::shared::magic::HoldObject 12
-			case 16: // hb::shared::magic::Confuse
-			case 17: // hb::shared::magic::Poison
-			case 32: // hb::shared::magic::Resurrection
+			case hb::shared::magic::HpUpSpot:
+			case hb::shared::magic::SpDownArea:
+			case hb::shared::magic::Summon:
+			case hb::shared::magic::Protect:
+			case hb::shared::magic::HoldObject:
+			case hb::shared::magic::Invisibility:
+			case hb::shared::magic::Poison:
+			case hb::shared::magic::Berserk:
+			case hb::shared::magic::Resurrection:
 				return false;
 			}
 		}
@@ -2237,6 +2238,7 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 					case hb::shared::owner_class::Player:
 						if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 						if (hb::server::forced_logout::is_untouchable(*m_game, c.owner_h, c.owner_type)) break;
+						if (m_game->m_client_list[c.owner_h]->m_is_player_civil) break; // 2.20 Game.cpp:22256: a Civilian's invisibility is not removed (d-170)
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
 							m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, false);
@@ -2485,6 +2487,8 @@ bool MagicManager::player_magic_poison(player_cast_context& c)
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 			if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) { player_magic_finish(c); return false; }
 			if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) { player_magic_finish(c); return false; }
+			if (m_game->m_client_list[c.owner_h]->m_is_player_civil) { player_magic_finish(c); return false; } // 2.20 Game.cpp:22595: a Civilian cannot be poisoned by a spell (d-170)
+			if (m_game->m_client_list[c.owner_h]->m_side == 0) { player_magic_finish(c); return false; } // 2.20 Game.cpp:22597: nor can a traveller (d-169)
 
 			m_game->m_combat_manager->analyze_criminal_action(c.client_h, c.dX, c.dY);
 
@@ -2639,6 +2643,8 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
+					if (m_game->m_client_list[c.owner_h]->m_is_player_civil) break; // 2.20 Game.cpp:22729: a Civilian is not frozen by the Ice spell (d-170)
+					if (m_game->m_client_list[c.owner_h]->m_side == 0) break; // 2.20 Game.cpp:22731: nor is a traveller (d-169)
 					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, spell_ice_attack_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;

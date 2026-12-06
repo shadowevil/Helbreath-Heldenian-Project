@@ -243,49 +243,37 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		}
 
 		if (attacker_h == client_h) return;
-		if (memcmp(m_game->m_client_list[client_h]->m_location, "NONE", 4) == 0) {
+		// Sides, not location strings, decide friend or enemy (2.20 ClientKilledHandler, d-170): a Civilian (arehunter) and a Combatant (aresden) are the same side.
+		const char victim_side = m_game->m_client_list[client_h]->m_side;
+		const char attacker_side = m_game->m_client_list[attacker_h]->m_side;
+		if (victim_side == 0) {
 			if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
-
 				m_game->m_loot_manager->apply_pk_penalty(attacker_h, client_h);
 			}
 			else {
-
+				m_game->m_loot_manager->pk_kill_reward_handler(attacker_h, client_h);
+			}
+		}
+		else if (attacker_side == 0) {
+			if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
+				m_game->m_loot_manager->apply_pk_penalty(attacker_h, client_h);
+			}
+		}
+		else if (victim_side == attacker_side) {
+			if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
+				m_game->m_loot_manager->apply_pk_penalty(attacker_h, client_h);
+			}
+			else {
 				m_game->m_loot_manager->pk_kill_reward_handler(attacker_h, client_h);
 			}
 		}
 		else {
-			if (memcmp(m_game->m_client_list[attacker_h]->m_location, "NONE", 4) == 0) {
-				if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
-					m_game->m_loot_manager->apply_pk_penalty(attacker_h, client_h);
-				}
-				else {
-
-				}
-			}
-			else {
-				if (memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[attacker_h]->m_location, 10) == 0) {
-					if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
-						m_game->m_loot_manager->apply_pk_penalty(attacker_h, client_h);
-					}
-					else {
-						m_game->m_loot_manager->pk_kill_reward_handler(attacker_h, client_h);
-					}
-				}
-				else {
-					m_game->m_loot_manager->enemy_kill_reward_handler(attacker_h, client_h);
-				}
-			}
+			m_game->m_loot_manager->enemy_kill_reward_handler(attacker_h, client_h);
 		}
 
 		if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
-			if (memcmp(m_game->m_client_list[attacker_h]->m_location, "NONE", 4) == 0) {
-			}
-			else {
-				if (memcmp(m_game->m_client_list[attacker_h]->m_location, m_game->m_client_list[client_h]->m_location, 10) == 0) {
-				}
-				else {
-					m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 2, is_s_aattacked);
-				}
+			if ((attacker_side != 0) && (attacker_side != victim_side)) {
+				m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 2, is_s_aattacked);
 			}
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 1) && (m_game->m_client_list[client_h]->m_player_kill_count <= 3)) {
@@ -481,6 +469,8 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_is_crusade_mode == false) &&
 			(m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_player_civil)) return;
+
+		if (is_same_side_town_protected(target_h, attacker_type, attacker_side)) return;
 
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_neutral) &&
 			(m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_own_location)) return;
@@ -946,7 +936,8 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		if ((m_game->m_is_crusade_mode == false) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_player_civil)) return;
 		if ((m_game->m_is_crusade_mode == false) && (attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_player_civil)) return; // 2.20 Effect_Damage_Spot_DamageMove: a hunter hits no player, PK or not (d-169)
 
-		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_player_civil)) return;
+		if (is_same_side_town_protected(target_h, attacker_type, attacker_side)) return;
+		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_own_location)) return; // 2.20 DEF_BEGINNERTOWNPROTECT (Game.cpp:31766)
 
 		if ((m_game->m_client_list[target_h]->m_party_id != 0) && (party_id == m_game->m_client_list[target_h]->m_party_id)) return;
 
@@ -1541,6 +1532,13 @@ bool CombatManager::analyze_criminal_action(int client_h, short dX, short dY, bo
 		}
 	}
 	return false;
+}
+
+bool CombatManager::is_same_side_town_protected(int target_h, char attacker_type, char attacker_side) const
+{
+	if (attacker_type != hb::shared::owner_class::Player) return false;
+	const CClient& target = *m_game->m_client_list[target_h];
+	return (target.m_player_kill_count == 0) && (target.m_side == attacker_side) && target.m_is_own_location;
 }
 
 bool CombatManager::get_is_player_hostile(int client_h, int owner_h)
@@ -2579,6 +2577,8 @@ bool CombatManager::attack_target(attack_context& c)
 
 		if ((c.attacker_type == hb::shared::owner_class::Player) && (m_game->m_is_crusade_mode == false) &&
 			(m_game->m_client_list[c.target_h]->m_player_kill_count == 0) && (m_game->m_client_list[c.target_h]->m_is_player_civil)) return false;
+
+		if (is_same_side_town_protected(c.target_h, c.attacker_type, c.attacker_side)) return false;
 
 		if ((c.attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.target_h]->m_is_neutral) &&
 			(m_game->m_client_list[c.target_h]->m_player_kill_count == 0) && (m_game->m_client_list[c.target_h]->m_is_own_location)) return false;

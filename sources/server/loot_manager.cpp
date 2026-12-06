@@ -11,6 +11,8 @@
 #include "player_stats.h"
 #include "player_progression.h"
 #include "teleport_handler.h"
+#include "db/text_copy.h"
+#include <string_view>
 
 using namespace hb::shared::net;
 
@@ -57,43 +59,40 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 	if (m_game->m_client_list[attacker_h]->m_rating > 10000)  m_game->m_client_list[attacker_h]->m_rating = 10000;
 	if (m_game->m_client_list[attacker_h]->m_rating < -10000) m_game->m_client_list[attacker_h]->m_rating = -10000;
 
-	if (strcmp(m_game->m_client_list[attacker_h]->m_location, "aresden") == 0) {
-		if ((strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arebrk11") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arebrk12") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arebrk21") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arebrk22") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "aresden") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "huntzone2") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "areuni") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "arefarm") == 0)) {
+	jail_pk_in_home_town(attacker_h);
+}
 
-			if (!hb::server::teleport_handler::is_map_loaded(*m_game, "arejail")) return; // no jail, no lock
-			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
-			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "arejail");
-			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
-			hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", "arejail", -1, -1);
-			return;
-		}
+/// <summary>Jails a PK for 3 minutes when the crime happened on a map whose location is the attacker's own town (2.20 ApplyPKpenalty without DEF_PKPENALTY, the USA build, d-170); a crime anywhere else is not jailed.</summary>
+/// <tags>pk, jail, home town</tags>
+/// <remarks>Keyed on side, so a Civilian is jailed like a Combatant. The jail map must be loaded (ours; 2.20 teleported regardless).</remarks>
+void LootManager::jail_pk_in_home_town(short attacker_h)
+{
+	auto& attacker = *m_game->m_client_list[attacker_h];
+	std::string_view town;
+	std::string_view jail;
+	if (attacker.m_side == 1)
+	{
+		town = "aresden";
+		jail = "arejail";
+	}
+	else if (attacker.m_side == 2)
+	{
+		town = "elvine";
+		jail = "elvjail";
+	}
+	else
+	{
+		return;
 	}
 
-	if (strcmp(m_game->m_client_list[attacker_h]->m_location, "elvine") == 0) {
-		if ((strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvbrk11") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvbrk12") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvbrk21") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvbrk22") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvine") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "huntzone1") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvuni") == 0) ||
-			(strcmp(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name, "elvfarm") == 0)) {
+	const std::string_view map_location = m_game->m_map_list[attacker.m_map_index]->m_location_name;
+	if (map_location != town) return;
+	if (!hb::server::teleport_handler::is_map_loaded(*m_game, jail)) return;
 
-			if (!hb::server::teleport_handler::is_map_loaded(*m_game, "elvjail")) return; // no jail, no lock
-			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
-			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "elvjail");
-			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
-			hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", "elvjail", -1, -1);
-			return;
-		}
-	}
+	hb::server::db::copy_text(attacker.m_locked_map_name, jail);
+	attacker.m_locked_map_time = 60 * 3;
+	hb::logger::log<log_channel::pvp>("PK jailed: {} sent to {} for 180 s after a PK on {}", attacker.m_char_name, jail, m_game->m_map_list[attacker.m_map_index]->m_name);
+	hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", jail.data(), -1, -1); // jail views a string literal, so data() is NUL-terminated
 }
 
 void LootManager::pk_kill_reward_handler(short attacker_h, short victum_h)

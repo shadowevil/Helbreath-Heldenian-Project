@@ -21,5 +21,7 @@ public:
 	void penalty_item_drop(int client_h, int total, bool is_s_aattacked = false);
 
 private:
+	void jail_pk_in_home_town(short attacker_h);
+
 	CGame* m_game = nullptr;
 };
