@@ -1,7 +1,7 @@
 {
   "id": "HH-0652",
   "summary": "Bot host: program skeleton, bots.json, one bot logs in and out",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:00Z",
-  "updated": "2026-12-06T05:52:00Z",
+  "updated": "2026-12-06T06:33:27Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,7 +26,7 @@
       "HH-0651"
     ]
   },
-  "body": "New program sources/bot_host/ (C++20, shared/ only, Windows and Linux builds, hb::logger per d-157). Generates game/server/bots/bots.json and bot-names.json (1000 names, d-154) on first run; handshake; creates or reuses a bot-NNNNNN account and character; LoginRequest, EnterGame, RequestInitPlayer; keepalive; clean logout.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** one bot logs in, stands in town, logs out and is saved, seen in the server log and player.db, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n",
+  "body": "New program sources/bot_host/ (C++20, shared/ only, Windows and Linux builds, hb::logger per d-157). Generates game/server/bots/bots.json and bot-names.json (1000 names, d-154) on first run; handshake; creates or reuses a bot-NNNNNN account and character; LoginRequest, EnterGame, RequestInitPlayer; keepalive; clean logout.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** one bot logs in, stands in town, logs out and is saved, seen in the server log and player.db, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**Implement and build, 2026-12-06 (pm):** editor (Opus) done: sources/bot_host/ (config + names generation, credentials, handshake against HH-0651, net thread, login session), build.ps1 -Target BotHost, build_bot_host_linux.sh. Windows and Linux Debug 0 errors 0 warnings; handshake checked against a fake listener; not yet run against the real server. In Opus review.\n",
   "goals": [
     {
       "id": "G1",
@@ -36,22 +36,22 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T05:52:00Z",
-          "done": null
+          "done": "2026-12-06T06:33:26Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T06:33:26Z",
+          "done": "2026-12-06T06:33:26Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-06T06:33:27Z",
           "done": null
         },
         {
