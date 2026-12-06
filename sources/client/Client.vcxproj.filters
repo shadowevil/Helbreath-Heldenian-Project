@@ -225,6 +225,12 @@
     <ClInclude Include="dialog_box_online_list.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="dialog_box_spectate_bar.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="spectate_view.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="dialog_box_city_hall_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
@@ -350,6 +356,9 @@
     </ClInclude>
     <ClInclude Include="menu_tab_kit.h">
       <Filter>DialogBox</Filter>
+    </ClInclude>
+    <ClInclude Include="hotkey_bindings.h">
+      <Filter>Managers</Filter>
     </ClInclude>
     <ClInclude Include="dialog_box_text.h">
       <Filter>DialogBox</Filter>
@@ -1002,6 +1011,12 @@
     <ClCompile Include="dialog_box_online_list.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
+    <ClCompile Include="dialog_box_spectate_bar.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="spectate_view.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
     <ClCompile Include="dialog_box_city_hall_menu.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
@@ -1178,6 +1193,9 @@
       <Filter>Shared\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="hotkey_manager.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="hotkey_bindings.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box.cpp">

@@ -3,6 +3,7 @@
 #include "notify_sender.h"
 #include "entity_stream.h"
 #include "online_list.h"
+#include "spectate.h"
 
 /// <summary>Toggles the GM's admin invisibility and tells the GM which state is now active.</summary>
 /// <tags>gm command, invisibility, entity stream</tags>
@@ -22,6 +23,8 @@ bool GameCmdInvis::execute(CGame* game, int client_h, const char* args)
 	hb::server::entity_stream::publish(*game, self, {hb::shared::action::Type::NullAction});
 	hb::server::online_list::player_changed(*game, client_h, !now_invisible);
 	hb::server::online_list::viewer_changed(*game, client_h);
+	// A GM watching this one that may not see invisible GMs moves on (HH-0679)
+	hb::server::spectate::on_privilege_changed(*game, client_h);
 
 	hb::server::notify_sender::send_notice(*game, client_h,
 		now_invisible ? "notice.gm.invis_enabled" : "notice.gm.invis_disabled");

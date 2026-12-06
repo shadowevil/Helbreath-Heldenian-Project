@@ -30,6 +30,7 @@
 #include "dialog_box_npc_talk.h"
 #include "dialog_box_chat_history.h"
 #include "dialog_box_online_list.h"
+#include "dialog_box_spectate_bar.h"
 #include "dialog_box_city_hall_menu.h"
 #include "dialog_box_shop.h"
 #include "dialog_box_item_upgrade.h"
@@ -99,6 +100,7 @@ void DialogBoxManager::initialize_dialog_boxes()
 	register_dialog_box(std::make_unique<DialogBox_NpcTalk>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ChatHistory>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_OnlineList>(&m_game));
+	register_dialog_box(std::make_unique<DialogBox_SpectateBar>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_CityHallMenu>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Shop>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ItemUpgrade>(&m_game));
@@ -128,6 +130,8 @@ void DialogBoxManager::initialize_dialog_boxes()
 	set_z_layer(DialogBoxId::StatusOverlay, z_layer::underlay);
 	// HudPanel is always topmost — drawn last, not draggable
 	set_z_layer(DialogBoxId::HudPanel, z_layer::topmost);
+	// The spectate bar stands in for it, with its layer
+	set_z_layer(DialogBoxId::SpectateBar, z_layer::topmost);
 }
 
 void DialogBoxManager::register_dialog_box(std::unique_ptr<IDialogBox> dialog_box)
@@ -274,6 +278,7 @@ std::string DialogBoxManager::agent_dialog_name(DialogBoxId::Type id)
 		{Help, "help"}, {CrusadeCommander, "crusade_commander"}, {CrusadeConstructor, "crusade_constructor"},
 		{CrusadeSoldier, "crusade_soldier"}, {GiveItem, "give_item"}, {Slates, "slates"},
 		{ConfirmExchange, "confirm_exchange"}, {ChangeStatsMajestic, "change_stats_majestic"}, {OnlineList, "online_list"},
+		{SpectateBar, "spectate_bar"},
 		{StatusOverlay, "status_overlay"}, {Resurrect, "resurrect"}, {CommandHallMenu, "command_hall_menu"},
 		{RepairAll, "repair_all"}, {DebugMenu, "debug_menu"},
 #ifdef TESTER_ONLY

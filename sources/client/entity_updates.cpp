@@ -22,6 +22,7 @@
 #include "packet/shared_packets.h"
 #include "screen_on_game.h"
 #include "server_text.h"
+#include "spectate_view.h"
 
 #include <algorithm>
 #include <array>
@@ -112,6 +113,8 @@ namespace hb::client
 		if (hb::shared::object_id::IsNpcID(object_id)) {
 			game->m_last_npc_event_time = GameClock::get_time_ms();
 		}
+		// A spectating GM's "me" moves only by the stream
+		hb::client::spectate::follow_self(game, ev);
 
 		if ((event_type == Type::NullAction) && (name == game->m_player->m_player_name))
 		{

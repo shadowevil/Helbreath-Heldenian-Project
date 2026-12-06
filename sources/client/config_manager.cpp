@@ -103,6 +103,7 @@ void config_manager::set_defaults()
 	m_anti_aliasing = {};    // world 0%, UI 50%, as Helbreath-SDL
 	m_toggle_to_chat = true; // ON = current behavior (Enter required to chat)
 	m_minimap_zoom_level = 1; // Mid tier by default
+	m_hotkeys.clear();        // every hotkey on its default
 
 	m_dirty = false;
 }
@@ -344,6 +345,32 @@ bool config_manager::load(const char* filename)
 				m_minimap_zoom_level = clamp(display["minimapZoomLevel"].get<int>(), 0, minimap_zoom_max);
 			}
 		}
+
+		// Hotkeys: every field type-checked, so one bad entry is skipped rather than failing the whole file
+		m_hotkeys.clear();
+		const auto hotkeys = j.find("hotkeys");
+		if (hotkeys != j.end() && hotkeys->is_object())
+		{
+			for (const auto& [id, entry] : hotkeys->items())
+			{
+				if (!entry.is_object())
+					continue;
+				const auto key = entry.find("key");
+				if (key == entry.end() || !key->is_string())
+					continue;
+				const auto flag = [&entry](const std::string& name)
+				{
+					const auto field = entry.find(name);
+					return field != entry.end() && field->is_boolean() && field->get<bool>();
+				};
+				hotkey_setting setting;
+				setting.key = key->get<std::string>();
+				setting.ctrl = flag("ctrl");
+				setting.shift = flag("shift");
+				setting.alt = flag("alt");
+				m_hotkeys[id] = std::move(setting);
+			}
+		}
 	}
 	catch (const json::exception&)
 	{
@@ -407,6 +434,12 @@ bool config_manager::save(const char* filename)
 	j["display"]["reducedMotion"] = m_reduced_motion;
 	j["display"]["toggleToChat"] = m_toggle_to_chat;
 	j["display"]["minimapZoomLevel"] = m_minimap_zoom_level;
+
+	j["hotkeys"] = json::object();
+	for (const auto& [id, setting] : m_hotkeys)
+	{
+		j["hotkeys"][id] = {{"key", setting.key}, {"ctrl", setting.ctrl}, {"shift", setting.shift}, {"alt", setting.alt}};
+	}
 
 	if (m_backup_pending)
 	{
@@ -729,6 +762,13 @@ void config_manager::set_toggle_to_chat_enabled(bool enabled)
 		m_dirty = true;
 		save();
 	}
+}
+
+void config_manager::set_hotkeys(std::map<std::string, hotkey_setting> hotkeys)
+{
+	m_hotkeys = std::move(hotkeys);
+	m_dirty = true;
+	save();
 }
 
 void config_manager::set_minimap_zoom_level(int level)

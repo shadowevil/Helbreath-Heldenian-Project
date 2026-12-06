@@ -79,6 +79,8 @@ set(SERVER_SOURCES
     game_cmd_invis.cpp
     game_cmd_online.cpp
     online_list.cpp
+    game_cmd_spectate.cpp
+    spectate.cpp
     game_cmd_regen.cpp
     game_cmd_save_all.cpp
     game_cmd_spawn.cpp

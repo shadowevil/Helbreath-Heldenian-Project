@@ -15,7 +15,9 @@ void fill_player_map_object(CGame& game, hb::net::PacketMapDataObjectPlayer& obj
 
 void fill_npc_map_object(CGame& game, hb::net::PacketMapDataObjectNpc& obj, short owner_h, int viewer_h);
 
-int  compose_init_map_data(CGame& game, short sX, short sY, int client_h, char * data);
+/// <summary>Writes the init map data of the window at sX, sY as the client sees it. records_known (the default) restarts
+/// the client's known entity set from what this writes; false leaves it alone (a /spectate snapshot of another client).</summary>
+int  compose_init_map_data(CGame& game, short sX, short sY, int client_h, char * data, bool records_known = true);
 
 int compose_move_map_data(CGame& game, short sX, short sY, int client_h, hb::shared::direction::direction dir, char * data);
 

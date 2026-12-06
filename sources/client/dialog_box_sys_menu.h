@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "control_collection.h"
 #include "display_settings.h"
+#include "hotkey_bindings.h"
 #include "menu_tab_kit.h"
 #include <cstdint>
 #include <functional>
@@ -19,15 +20,16 @@ namespace cc
 	class label;
 }
 
-// The system menu (mockup b2, HH-0119): a tab column (General, Graphics, Audio, Gameplay, then Log Out and
+// The system menu (mockup b2, HH-0119): a tab column (General, Graphics, Audio, Gameplay, Hotkeys, then Log Out and
 // Restart), a settings pane of labelled dropdowns, check boxes and sliders, and a footer. Every control is a
 // CControls control; the frame panel follows the dialog. The display rows are staged (HH-0118): Apply applies
-// them and a popup keeps them or reverts after 15 s; VSync and the window border apply at once.
+// them and a popup keeps them or reverts after 15 s; VSync and the window border apply at once. The Hotkeys page
+// (HH-0681) rebinds the game's hotkeys: click a key, press the new one; a conflict or a refused key asks in a popup.
 class DialogBox_SysMenu : public IDialogBox
 {
 public:
 	DialogBox_SysMenu(CGame* game);
-	~DialogBox_SysMenu() override = default;
+	~DialogBox_SysMenu() override;
 
 	void on_update() override;
 	void on_draw() override;
@@ -35,8 +37,14 @@ public:
 	PressResult on_press() override;
 	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
-	// Leaving the game or a map reset is not a Keep: an applied, unconfirmed display change goes back
-	void discard_unconfirmed_display() { revert_display(); }
+	// Leaving the game or a map reset is not a Keep: an applied, unconfirmed display change goes back; a waiting
+	// key capture and a hotkey question end too (these paths skip on_disable)
+	void discard_unconfirmed_display()
+	{
+		revert_display();
+		cancel_capture();
+		m_prompt = {};
+	}
 	// The keep-or-revert popup is up: the display is not the player's to change meanwhile
 	bool is_display_confirm_active() const { return m_confirm.active; }
 
@@ -49,8 +57,33 @@ private:
 			graphics,
 			audio,
 			gameplay,
+			hotkeys,
 			count
 		};
+	};
+
+	// A Hotkeys page row: the action, its key field (click to capture) and its reset button
+	struct hotkey_row
+	{
+		hb::client::hotkey_action::type action = hb::client::hotkey_action::help;
+		cc::button* key = nullptr;
+		cc::button* reset = nullptr;
+	};
+
+	// The Hotkeys page's popup: a conflict (Swap or Cancel) or a refused key (Ok)
+	struct hotkey_prompt
+	{
+		enum mode_type
+		{
+			none,
+			conflict,
+			refused
+		};
+		mode_type mode = none;
+		hb::client::hotkey_action::type action = hb::client::hotkey_action::help;
+		hb::client::hotkey_action::type other = hb::client::hotkey_action::help;   // the conflict's (or the taken variant's) owner
+		hb::client::key_combo combo;
+		hb::client::hotkey_refusal::type refusal = hb::client::hotkey_refusal::none;
 	};
 
 	// A volume row: its on/off box and slider, read from and written to the audio manager
@@ -68,7 +101,20 @@ private:
 	void build_graphics(cc::panel* page);
 	void build_audio(cc::panel* page);
 	void build_gameplay(cc::panel* page);
+	void build_hotkeys(cc::panel* page);
 	void build_popup();
+	void build_hotkey_popup();
+
+	/// <summary>Starts or stops capturing a row's new key (a second click on the same field stops it).</summary>
+	/// <tags>system menu, hotkeys, key capture</tags>
+	void toggle_capture(hb::client::hotkey_action::type action);
+	void cancel_capture();
+	/// <summary>The capture's result: clear, refuse, ask about a conflict, or bind; the hotkeys are registered again at once.</summary>
+	/// <tags>system menu, hotkeys, conflict, rebinding</tags>
+	void on_captured(hb::client::hotkey_action::type action, hb::client::hotkey_capture_result::type result, const hb::client::key_combo& combo);
+	/// <summary>Registers the game's hotkeys again from the changed bindings.</summary>
+	void apply_hotkeys();
+	bool is_hotkey_prompt_active() const { return m_prompt.mode != hotkey_prompt::none; }
 
 	// The rows and tab column are the shared menu_tab_kit's (HH-0208); the volume and anti-aliasing rows are this menu's
 	void add_volume(cc::panel* page, std::string_view text, volume_row row);
@@ -126,6 +172,14 @@ private:
 	cc::button* m_debug = nullptr;   // opens the debug menu (testing builds only, HH-0622)
 #endif
 	std::vector<volume_row> m_volumes;
+	std::vector<hotkey_row> m_hotkey_rows;
+	cc::button* m_reset_all = nullptr;
+	cc::panel* m_hotkey_popup = nullptr;
+	cc::button* m_prompt_swap = nullptr;
+	cc::button* m_prompt_cancel = nullptr;
+	cc::button* m_prompt_ok = nullptr;
+	hotkey_prompt m_prompt;
+	int m_capturing = -1;   // the action whose new key is awaited, -1 none
 
 	cc::dropdown* m_window_mode = nullptr;
 	cc::dropdown* m_resolution = nullptr;

@@ -770,11 +770,11 @@
 {"key": "notice.hotkey.ability.untouchable.cooldown_minutes.other", "enUS": "Ability that makes character untouchable: Can be used after {count} minutes"}
 {"key": "notice.hotkey.ability.untouchable.cooldown_seconds.one", "enUS": "Ability that makes character untouchable: Can be used after {count} sec"}
 {"key": "notice.hotkey.ability.untouchable.cooldown_seconds.other", "enUS": "Ability that makes character untouchable: Can be used after {count} sec"}
-{"key": "notice.hotkey.cast_magic_first", "enUS": " Cast a spell first then press the [control]-[F{function_key}] to set as a hotkey"}
-{"key": "notice.hotkey.equip_item_or_magic", "enUS": " To Equip an item, weapon, or magic in the F{function_key} Key"}
-{"key": "notice.hotkey.item_assigned", "enUS": "Item({item_name} {item_effect} {item_details}) : set to [F{function_key}]."}
+{"key": "notice.hotkey.cast_magic_first", "enUS": " Cast a spell first then press [{assign_key}] to set it as a hotkey"}
+{"key": "notice.hotkey.equip_item_or_magic", "enUS": " To Equip an item, weapon, or magic in the {function_key} Key"}
+{"key": "notice.hotkey.item_assigned", "enUS": "Item({item_name} {item_effect} {item_details}) : set to [{function_key}]."}
 {"key": "notice.hotkey.item_removed", "enUS": "Item ({item_name} {item_effect} {item_details}) : has been released from hotkey [F{function_key}]."}
-{"key": "notice.hotkey.magic_assigned", "enUS": "Magic({spell_name}) : set to [F{function_key}]."}
+{"key": "notice.hotkey.magic_assigned", "enUS": "Magic({spell_name}) : set to [{function_key}]."}
 {"key": "notice.inventory.item_equipped", "enUS": "You equipped {item_name}."}
 {"key": "notice.inventory.item_unequipped", "enUS": "Item {item_name}: equipment has been released."}
 {"key": "notice.logout.countdown", "enUS": "Logging out...{seconds}"}
@@ -1191,6 +1191,21 @@
 {"key": "ui.online.hint.teleport", "enUS": "Click to teleport to this player"}
 {"key": "ui.online.confirm_teleport", "enUS": "Teleport to {name}?"}
 {"key": "ui.online.teleport_not_sent", "enUS": "The teleport could not be sent yet. Try again in a moment."}
+{"key": "notice.spectate.watching", "enUS": "Spectating {name}."}
+{"key": "notice.spectate.end.left", "enUS": "You stopped spectating."}
+{"key": "notice.spectate.end.no_players", "enUS": "There is no one left to spectate."}
+{"key": "notice.spectate.end.gm_mode_off", "enUS": "Spectating needs GM mode on."}
+{"key": "notice.spectate.end.teleported", "enUS": "Your teleport ended the spectate."}
+{"key": "notice.spectate.end.not_found", "enUS": "No player by that name is online."}
+{"key": "notice.spectate.end.usage", "enUS": "Usage: /spectate <name>, next, prev or leave"}
+{"key": "notice.spectate.end.cannot_watch", "enUS": "That player cannot be spectated."}
+{"key": "ui.spectate.prev", "enUS": "<"}
+{"key": "ui.spectate.next", "enUS": ">"}
+{"key": "ui.spectate.leave", "enUS": "Leave"}
+{"key": "ui.spectate.side.traveller", "enUS": "Traveller"}
+{"key": "ui.spectate.side.aresden", "enUS": "Aresden"}
+{"key": "ui.spectate.side.elvine", "enUS": "Elvine"}
+{"key": "ui.spectate.place", "enUS": " - {position} of {count}"}
 {"key": "ui.citizenship.aresden_civilian", "enUS": "Aresden Civilian"}
 {"key": "ui.citizenship.aresden_combatant", "enUS": "Aresden Combatant"}
 {"key": "ui.citizenship.elvine_civilian", "enUS": "Elvine Civilian"}
@@ -1478,3 +1493,108 @@
 {"key": "ui.inventory.button.manufacture", "enUS": "Manufacture"}
 {"key": "ui.system_menu.general.language", "enUS": "Language"}
 {"key": "ui.system_menu.general.language_hint", "enUS": "Language changes apply the next time you log in."}
+{"key": "ui.system_menu.tab.hotkeys", "enUS": "Hotkeys"}
+{"key": "ui.button.swap", "enUS": "Swap"}
+{"key": "ui.button.reset_all", "enUS": "Reset All"}
+{"key": "ui.system_menu.hotkeys.group.windows", "enUS": "Windows"}
+{"key": "ui.system_menu.hotkeys.group.combat", "enUS": "Combat and Magic"}
+{"key": "ui.system_menu.hotkeys.group.interface", "enUS": "Interface"}
+{"key": "ui.system_menu.hotkeys.group.fixed", "enUS": "Fixed Keys"}
+{"key": "ui.system_menu.hotkeys.unbound", "enUS": "None"}
+{"key": "ui.system_menu.hotkeys.press_key", "enUS": "Press a key..."}
+{"key": "ui.system_menu.hotkeys.capture_hint", "enUS": "Esc cancels, Backspace clears"}
+{"key": "ui.system_menu.hotkeys.conflict.title", "enUS": "{key} is already in use"}
+{"key": "ui.system_menu.hotkeys.conflict.question", "enUS": "Used by {action}. Swap the keys?"}
+{"key": "ui.system_menu.hotkeys.refused.title", "enUS": "{key} cannot be used"}
+{"key": "ui.system_menu.hotkeys.refused.reserved", "enUS": "It is reserved by the game."}
+{"key": "ui.system_menu.hotkeys.refused.fixed", "enUS": "It is one of the fixed keys."}
+{"key": "ui.system_menu.hotkeys.refused.ctrl_assigns", "enUS": "Ctrl with this key assigns the shortcut."}
+{"key": "ui.system_menu.hotkeys.refused.types_text", "enUS": "It types text: add Ctrl or Alt."}
+{"key": "ui.system_menu.hotkeys.refused.taken", "enUS": "{action} uses it with Ctrl or Shift."}
+{"key": "ui.system_menu.hotkeys.refused.unsupported", "enUS": "This key is not supported."}
+{"key": "ui.system_menu.hotkeys.modifier.ctrl", "enUS": "Ctrl"}
+{"key": "ui.system_menu.hotkeys.modifier.shift", "enUS": "Shift"}
+{"key": "ui.system_menu.hotkeys.modifier.alt", "enUS": "Alt"}
+{"key": "ui.system_menu.hotkeys.fixed.chat", "enUS": "Chat"}
+{"key": "ui.system_menu.hotkeys.fixed.full_screen", "enUS": "Full Screen"}
+{"key": "ui.system_menu.hotkeys.fixed.log_out", "enUS": "Log Out"}
+{"key": "ui.system_menu.hotkeys.fixed.cancel", "enUS": "Cancel"}
+{"key": "ui.system_menu.hotkeys.fixed.whisper_recall", "enUS": "Whisper Recall"}
+{"key": "ui.system_menu.hotkeys.fixed.whisper_recall_keys", "enUS": "Up / Down"}
+{"key": "ui.system_menu.hotkeys.fixed.text_editing", "enUS": "Editing in Chat"}
+{"key": "ui.system_menu.hotkeys.fixed.text_editing_keys", "enUS": "Ctrl+C / V / X / A"}
+{"key": "ui.system_menu.hotkeys.action.help", "enUS": "Help"}
+{"key": "ui.system_menu.hotkeys.action.help_alt", "enUS": "Help (alt)"}
+{"key": "ui.system_menu.hotkeys.action.character", "enUS": "Character"}
+{"key": "ui.system_menu.hotkeys.action.inventory", "enUS": "Inventory"}
+{"key": "ui.system_menu.hotkeys.action.magic", "enUS": "Magic"}
+{"key": "ui.system_menu.hotkeys.action.skills", "enUS": "Skills"}
+{"key": "ui.system_menu.hotkeys.action.chat_history", "enUS": "Chat History"}
+{"key": "ui.system_menu.hotkeys.action.system_menu", "enUS": "System Menu"}
+{"key": "ui.system_menu.hotkeys.action.system_menu_alt", "enUS": "System Menu (alt)"}
+{"key": "ui.system_menu.hotkeys.action.system_menu_alt2", "enUS": "System Menu (alt 2)"}
+{"key": "ui.system_menu.hotkeys.action.guide_map", "enUS": "Guide Map"}
+{"key": "ui.system_menu.hotkeys.action.shortcut_f2", "enUS": "Shortcut 1"}
+{"key": "ui.system_menu.hotkeys.action.shortcut_f3", "enUS": "Shortcut 2"}
+{"key": "ui.system_menu.hotkeys.action.cast_magic", "enUS": "Magic Shortcut"}
+{"key": "ui.system_menu.hotkeys.action.special_ability", "enUS": "Special Ability"}
+{"key": "ui.system_menu.hotkeys.action.combat_mode", "enUS": "Combat Mode"}
+{"key": "ui.system_menu.hotkeys.action.safe_attack", "enUS": "Safe Attack"}
+{"key": "ui.system_menu.hotkeys.action.force_attack", "enUS": "Force Attack"}
+{"key": "ui.system_menu.hotkeys.action.health_potion", "enUS": "Health Potion"}
+{"key": "ui.system_menu.hotkeys.action.mana_potion", "enUS": "Mana Potion"}
+{"key": "ui.system_menu.hotkeys.action.transparency", "enUS": "Transparency"}
+{"key": "ui.system_menu.hotkeys.action.transparency_alt", "enUS": "Transparency (alt)"}
+{"key": "ui.system_menu.hotkeys.action.detail_level", "enUS": "Detail Level"}
+{"key": "ui.system_menu.hotkeys.action.sound_toggle", "enUS": "Sound and Music"}
+{"key": "ui.system_menu.hotkeys.action.running_mode", "enUS": "Running Mode"}
+{"key": "ui.system_menu.hotkeys.action.map_zoom_in", "enUS": "Map Zoom In"}
+{"key": "ui.system_menu.hotkeys.action.map_zoom_in_alt", "enUS": "Map Zoom In (alt)"}
+{"key": "ui.system_menu.hotkeys.action.map_zoom_out", "enUS": "Map Zoom Out"}
+{"key": "ui.system_menu.hotkeys.action.map_zoom_out_alt", "enUS": "Map Zoom Out (alt)"}
+{"key": "ui.system_menu.hotkeys.action.whisper_target", "enUS": "Whisper Target"}
+{"key": "ui.system_menu.hotkeys.action.recall_chat", "enUS": "Recall Last Chat"}
+{"key": "ui.system_menu.hotkeys.action.screenshot", "enUS": "Screenshot"}
+{"key": "ui.system_menu.hotkeys.action.debug_menu", "enUS": "Debug Menu"}
+{"key": "ui.system_menu.hotkeys.key.print_screen", "enUS": "Print Screen"}
+{"key": "ui.system_menu.hotkeys.key.insert", "enUS": "Insert"}
+{"key": "ui.system_menu.hotkeys.key.delete", "enUS": "Delete"}
+{"key": "ui.system_menu.hotkeys.key.home", "enUS": "Home"}
+{"key": "ui.system_menu.hotkeys.key.end", "enUS": "End"}
+{"key": "ui.system_menu.hotkeys.key.page_up", "enUS": "Page Up"}
+{"key": "ui.system_menu.hotkeys.key.page_down", "enUS": "Page Down"}
+{"key": "ui.system_menu.hotkeys.key.tab", "enUS": "Tab"}
+{"key": "ui.system_menu.hotkeys.key.space", "enUS": "Space"}
+{"key": "ui.system_menu.hotkeys.key.escape", "enUS": "Esc"}
+{"key": "ui.system_menu.hotkeys.key.enter", "enUS": "Enter"}
+{"key": "ui.system_menu.hotkeys.key.numpad_multiply", "enUS": "Num *"}
+{"key": "ui.system_menu.hotkeys.key.numpad_add", "enUS": "Num +"}
+{"key": "ui.system_menu.hotkeys.key.numpad_separator", "enUS": "Num Separator"}
+{"key": "ui.system_menu.hotkeys.key.numpad_subtract", "enUS": "Num -"}
+{"key": "ui.system_menu.hotkeys.key.numpad_decimal", "enUS": "Num ."}
+{"key": "ui.system_menu.hotkeys.key.numpad_divide", "enUS": "Num /"}
+{"key": "ui.system_menu.hotkeys.key.num_lock", "enUS": "Num Lock"}
+{"key": "ui.system_menu.hotkeys.key.scroll_lock", "enUS": "Scroll Lock"}
+{"key": "ui.system_menu.hotkeys.key.grave", "enUS": "`"}
+{"key": "ui.system_menu.hotkeys.key.hyphen", "enUS": "-"}
+{"key": "ui.system_menu.hotkeys.key.equal", "enUS": "="}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_1", "enUS": "Magic Circle 1"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_2", "enUS": "Magic Circle 2"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_3", "enUS": "Magic Circle 3"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_4", "enUS": "Magic Circle 4"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_5", "enUS": "Magic Circle 5"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_6", "enUS": "Magic Circle 6"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_7", "enUS": "Magic Circle 7"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_8", "enUS": "Magic Circle 8"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_9", "enUS": "Magic Circle 9"}
+{"key": "ui.system_menu.hotkeys.action.magic_circle_10", "enUS": "Magic Circle 10"}
+{"key": "ui.system_menu.hotkeys.key.numpad_0", "enUS": "Num 0"}
+{"key": "ui.system_menu.hotkeys.key.numpad_1", "enUS": "Num 1"}
+{"key": "ui.system_menu.hotkeys.key.numpad_2", "enUS": "Num 2"}
+{"key": "ui.system_menu.hotkeys.key.numpad_3", "enUS": "Num 3"}
+{"key": "ui.system_menu.hotkeys.key.numpad_4", "enUS": "Num 4"}
+{"key": "ui.system_menu.hotkeys.key.numpad_5", "enUS": "Num 5"}
+{"key": "ui.system_menu.hotkeys.key.numpad_6", "enUS": "Num 6"}
+{"key": "ui.system_menu.hotkeys.key.numpad_7", "enUS": "Num 7"}
+{"key": "ui.system_menu.hotkeys.key.numpad_8", "enUS": "Num 8"}
+{"key": "ui.system_menu.hotkeys.key.numpad_9", "enUS": "Num 9"}

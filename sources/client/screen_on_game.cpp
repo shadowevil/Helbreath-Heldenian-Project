@@ -37,6 +37,7 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "spell_aoe.h"
+#include "spectate_view.h"
 #include "magic.h"
 #include "dialog_box_item_drop_amount.h"
 #include "dialog_box_party.h"
@@ -116,6 +117,7 @@ void Screen_OnGame::on_initialize()
     combat_system::get().set_player(*s_player);
 
     reset_session();
+    hb::client::spectate::reset();
 
     s_player->m_player_name = m_game->m_selected_char_name;
     s_player->m_level = m_game->m_selected_char_level;
@@ -286,6 +288,8 @@ bool Screen_OnGame::world_ready() const
 
 void Screen_OnGame::on_uninitialize()
 {
+    // Leaving the game (log out, a lost connection) leaves any spectate behind: the next login is the GM's own
+    hb::client::spectate::reset();
     text_input_manager::get().end_input();
     audio_manager::get().stop_music();
     // Every way out of the game (Log Out's countdown, a lost connection) ends here: an applied but unconfirmed
@@ -389,6 +393,8 @@ void Screen_OnGame::on_update()
         if (!update_logout_countdown()) hb::client::check_config_wait(m_game);
         return;
     }
+    // The spectate bar in place of the HUD panel while watching, the HUD panel back after
+    hb::client::spectate::keep_bar(m_game);
 
     audio_manager::get().set_listener_position(m_game->m_player->m_player_x, m_game->m_player->m_player_y);
 

@@ -1,4 +1,5 @@
 #include "dialog_box_skill.h"
+#include "spectate_view.h"
 #include "game.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -108,6 +109,8 @@ void DialogBox_Skill::on_draw()
 
 bool DialogBox_Skill::on_click()
 {
+	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
+	if (hb::client::spectate::is_active()) return false;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	int i;

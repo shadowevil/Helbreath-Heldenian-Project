@@ -186,7 +186,7 @@ void fill_npc_map_object(CGame& game, hb::net::PacketMapDataObjectNpc& obj, shor
 	std::memcpy(obj.name, npc->m_name, sizeof(obj.name));
 }
 
-int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* data)
+int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* data, bool records_known)
 {
 	int size, tile_exists;
 	class CTile* tile;
@@ -197,7 +197,8 @@ int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* d
 
 	// Init data replaces everything the client held (its init() wipes the window), so its known set starts again
 	// from what this writes (HH-0248)
-	game.m_client_list[client_h]->m_known_entities.clear();
+	if (records_known)
+		game.m_client_list[client_h]->m_known_entities.clear();
 
 	cp = data + sizeof(hb::net::PacketMapDataHeader);
 	size = sizeof(hb::net::PacketMapDataHeader);
@@ -265,7 +266,8 @@ int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* d
 				size += sizeof(entryHeader);
 
 				if ((ucHeader & 0x01) != 0) {
-					hb::server::entity_stream::mark_known(*game.m_client_list[client_h], client_h, {tile->m_owner, tile->m_owner_class});
+					if (records_known)
+						hb::server::entity_stream::mark_known(*game.m_client_list[client_h], client_h, {tile->m_owner, tile->m_owner_class});
 					switch (tile->m_owner_class) {
 					case hb::shared::owner_class::Player:
 					{
@@ -293,7 +295,8 @@ int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* d
 				}
 
 				if ((ucHeader & 0x02) != 0) {
-					hb::server::entity_stream::mark_known(*game.m_client_list[client_h], client_h, {tile->m_dead_owner, tile->m_dead_owner_class});
+					if (records_known)
+						hb::server::entity_stream::mark_known(*game.m_client_list[client_h], client_h, {tile->m_dead_owner, tile->m_dead_owner_class});
 					switch (tile->m_dead_owner_class) {
 					case hb::shared::owner_class::Player:
 					{

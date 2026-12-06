@@ -1,4 +1,5 @@
 #include "dialog_box_inventory.h"
+#include "spectate_view.h"
 #include "cursor_target.h"
 #include "dialog_box_manufacture.h"
 #include "game.h"
@@ -215,6 +216,8 @@ void DialogBox_Inventory::on_draw()
 
 bool DialogBox_Inventory::on_click()
 {
+	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
+	if (hb::client::spectate::is_active()) return false;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short sX = m_x;
@@ -275,6 +278,8 @@ bool DialogBox_Inventory::on_click()
 
 bool DialogBox_Inventory::on_double_click()
 {
+	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
+	if (hb::client::spectate::is_active()) return false;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (m_game->on_game()->m_item_using_status)
@@ -495,6 +500,8 @@ bool DialogBox_Inventory::on_double_click()
 
 PressResult DialogBox_Inventory::on_press()
 {
+	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
+	if (hb::client::spectate::is_active()) return PressResult::Normal;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal)) return PressResult::Normal;
@@ -549,6 +556,8 @@ PressResult DialogBox_Inventory::on_press()
 
 bool DialogBox_Inventory::on_item_drop()
 {
+	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
+	if (hb::client::spectate::is_active()) return false;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (player().m_Controller.get_command() < 0) return false;

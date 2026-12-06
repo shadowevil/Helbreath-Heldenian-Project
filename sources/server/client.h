@@ -28,6 +28,7 @@
 #include "db/player_store.h"
 #include "db/saved_rows.h"
 #include "forced_logout.h"
+#include "spectate.h"
 using hb::shared::direction::direction;
 using namespace std;
 
@@ -408,6 +409,9 @@ public:
 	int m_admin_level = 0;
 	std::optional<uint32_t> m_last_online_list_time; // when the last /online list was sent (HH-0676); none yet
 	std::optional<uint32_t> m_last_online_push_time; // when the last pushed /online snapshot was sent (viewer_changed); none yet
+	std::optional<hb::server::spectate::link> m_spectating; // the player this GM watches (HH-0679); none when not spectating
+	bool m_spectate_was_invisible = false;                  // the GM's admin invisibility before its spectate began
+	std::vector<hb::server::spectate::link> m_spectators;   // the GMs watching this player
 
 	// The entity wire ids this client holds (HH-0248): set when it is sent an entity's body, cleared with a leave
 	hb::server::entity_stream::known_entities m_known_entities;

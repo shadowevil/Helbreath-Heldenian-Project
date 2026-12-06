@@ -32,6 +32,7 @@
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
+#include "spectate_view.h"
 #include "teleport_manager.h"
 #include "text_field_renderer.h"
 #include "text_input_manager.h"
@@ -571,12 +572,235 @@ namespace hb::client
 		CursorTarget::set_cursor_status(CursorStatus::AwaitRelease);
 	}
 
+	/// <summary>Dialog input only, nothing pressed: a left press goes to the dialogs (read_only: an item it picks up is let
+	/// go at once), a right press closes the dialog under it.</summary>
+	/// <tags>mouse, dialog input, spectate, text input</tags>
+	static void dialog_input_idle(CGame* game, char left_button, char right_button, bool read_only)
+	{
+		DialogBoxManager& dialogs = game->get_dialog_box_manager();
+		if (left_button != 0)
+		{
+			const int result = dialogs.handle_mouse_down();
+			if (read_only && (CursorTarget::GetSelectedType() == SelectedObjectType::Item))
+			{
+				CursorTarget::clear_selection();
+				CursorTarget::set_cursor_status(CursorStatus::AwaitRelease);
+			}
+			else
+				CursorTarget::set_cursor_status((result != 0) ? CursorStatus::Selected : CursorStatus::Pressed);
+		}
+		else if (right_button != 0)
+			dialogs.handle_right_click(GameClock::get_time_ms());
+	}
+
+	/// <summary>Dialog input only, a held item let go: it lands on the dialog under the mouse, or goes back; never on the
+	/// world.</summary>
+	/// <tags>mouse, dialog input, item drag, text input</tags>
+	static void dialog_input_release_item(CGame* game)
+	{
+		if (CursorTarget::GetSelectedType() == SelectedObjectType::Item)
+			game->get_dialog_box_manager().handle_dragging_item_release();
+	}
+
+	/// <summary>Dialog input only, a press on a dialog: released, a click (a double-click too unless read_only, as the full
+	/// processor reads it); moved, a dialog drag (an item drag too unless read_only).</summary>
+	/// <tags>mouse, dialog input, dialog drag</tags>
+	static void dialog_input_selected(CGame* game, short mouse_x, short mouse_y, char left_button, bool read_only)
+	{
+		DialogBoxManager& dialogs = game->get_dialog_box_manager();
+		if (left_button == 0)
+		{
+			CursorTarget::set_cursor_status(CursorStatus::Null);
+			const uint32_t current_time = GameClock::get_time_ms();
+			const bool stat_dialog = (dialogs.is_enabled(DialogBoxId::LevelUpSetting) && (CursorTarget::get_selected_id() == 12))
+				|| (dialogs.is_enabled(DialogBoxId::ChangeStatsMajestic) && (CursorTarget::get_selected_id() == 42));
+			const bool double_click = !read_only && !stat_dialog
+				&& ((current_time - CursorTarget::get_selection_click_time()) < input_config::double_click_time_ms)
+				&& (abs(mouse_x - CursorTarget::get_selection_click_x()) <= input_config::double_click_tolerance)
+				&& (abs(mouse_y - CursorTarget::get_selection_click_y()) <= input_config::double_click_tolerance);
+			bool double_click_consumed = false;
+			if (double_click)
+			{
+				CursorTarget::reset_selection_click_time();
+				double_click_consumed = dialogs.handle_double_click();
+			}
+			if (!double_click_consumed)
+				dialogs.handle_click();
+			CursorTarget::record_selection_click(mouse_x, mouse_y, current_time);
+			if (!read_only && !double_click_consumed)
+				dialog_input_release_item(game);
+			CursorTarget::clear_selection();
+			return;
+		}
+		const bool draggable = (CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
+			|| (!read_only && (CursorTarget::GetSelectedType() == SelectedObjectType::Item));
+		if (draggable &&
+			((abs(CursorTarget::get_prev_x() - mouse_x) > input_config::double_click_tolerance) ||
+			(abs(CursorTarget::get_prev_y() - mouse_y) > input_config::double_click_tolerance)))
+		{
+			CursorTarget::set_cursor_status(CursorStatus::Dragging);
+			CursorTarget::set_prev_position(mouse_x, mouse_y);
+		}
+	}
+
+	/// <summary>Dialog input only, a drag: held, a dialog follows the mouse (not the fixed HUD panel); released, the dialog
+	/// lands, or the item lands on a dialog or goes back.</summary>
+	/// <tags>mouse, dialog input, dialog drag, item drag</tags>
+	static void dialog_input_dragging(CGame* game, short mouse_x, short mouse_y, char left_button)
+	{
+		DialogBoxManager& dialogs = game->get_dialog_box_manager();
+		if (left_button != 0)
+		{
+			if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) && (CursorTarget::get_selected_id() != DialogBoxId::HudPanel))
+			{
+				if (auto* drag_dlg = dialogs.get_dialog_box(CursorTarget::get_selected_id()))
+				{
+					drag_dlg->m_x = mouse_x - CursorTarget::get_drag_dist_x();
+					drag_dlg->m_y = mouse_y - CursorTarget::get_drag_dist_y();
+					dialogs.clamp_position(drag_dlg);
+				}
+			}
+			CursorTarget::set_prev_position(mouse_x, mouse_y);
+			return;
+		}
+		CursorTarget::set_cursor_status(CursorStatus::Null);
+		if (CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
+			finish_dialog_drag(game, mouse_x, mouse_y);
+		dialog_input_release_item(game);
+		CursorTarget::clear_selection();
+	}
+
+	/// <summary>command_processor when only dialogs take input: while spectating (HH-0679, read_only: no double-click,
+	/// no item drag) and while a chat or other text input is active (d-178). Dialogs take presses, clicks and
+	/// right-clicks and their windows drag; nothing reaches the world.</summary>
+	/// <tags>mouse, dialog input, spectate, text input, read-only</tags>
+	static void dialog_input_only(CGame* game, short mouse_x, short mouse_y, char left_button, char right_button, bool read_only)
+	{
+		switch (CursorTarget::GetCursorStatus())
+		{
+		case CursorStatus::Null: dialog_input_idle(game, left_button, right_button, read_only); return;
+		case CursorStatus::AwaitRelease: if (!hb::client::mouse_button_held()) CursorTarget::set_cursor_status(CursorStatus::Null); return;
+		case CursorStatus::Pressed: if (left_button == 0) CursorTarget::set_cursor_status(CursorStatus::Null); return;
+		case CursorStatus::Selected: dialog_input_selected(game, mouse_x, mouse_y, left_button, read_only); return;
+		case CursorStatus::Dragging: dialog_input_dragging(game, mouse_x, mouse_y, left_button); return;
+		}
+	}
+
+	/// <summary>The world input and the motion of command_processor, after the cursor states: a click while a step runs
+	/// (quick actions), a turn while locked, a knockback, a waiting teleport, a world click, then the motion under way.
+	/// With no buttons down it only plays what is already under way.</summary>
+	/// <tags>mouse, world input, motion</tags>
+	static void process_world_input_and_motion(CGame* game, short mouse_x, short mouse_y, short tile_x, short tile_y,
+		char left_button, char right_button, uint32_t current_time)
+	{
+		uint16_t action_type = 0;
+		direction move_dir = direction{};
+
+		if (game->m_player->m_Controller.is_command_available() == false)
+		{
+			char cmd = game->m_player->m_Controller.get_command();
+			if (config_manager::get().is_quick_actions_enabled() && is_step(cmd))
+			{
+				if (left_button != 0)
+				{
+					if (game->m_mc_name == game->m_player->m_player_name)
+					{
+						if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6))
+						{
+							game->m_player->m_Controller.set_command(Type::GetItem);
+							game->m_player->m_Controller.set_destination(game->m_player->m_player_x, game->m_player->m_player_y);
+							return;
+						}
+					}
+					// A bow's walk-in keeps its target while the button is still down on it, so a click that outlasts its
+					// first frame still stops at range
+					const uint16_t walk_target_id = game->m_player->m_Controller.get_walk_target_id();
+					if (game->m_player->m_Controller.stops_in_cast_range() && (walk_target_id != 0)
+						&& (CursorTarget::GetFocusedObject().m_object_id == walk_target_id))
+						game->m_player->m_Controller.set_destination(game->m_mcx, game->m_mcy, true, walk_target_id);
+					else
+						game->m_player->m_Controller.set_destination(tile_x, tile_y);
+					game->m_player->m_Controller.action().reset_retries();
+				}
+				else if (right_button != 0)
+				{
+					if (game->m_mc_name == game->m_player->m_player_name)
+					{
+						if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6))
+						{
+							game->m_player->m_Controller.set_command(Type::GetItem);
+							game->m_player->m_Controller.set_destination(game->m_player->m_player_x, game->m_player->m_player_y);
+							return;
+						}
+					}
+					game->m_player->m_Controller.set_destination(game->m_player->m_player_x, game->m_player->m_player_y);
+					direction pending_dir = CMisc::get_next_move_dir(game->m_player->m_player_x, game->m_player->m_player_y, tile_x, tile_y);
+					if (pending_dir != 0) game->m_player->m_Controller.set_pending_stop_dir(pending_dir);
+				}
+			}
+			else if (config_manager::get().is_quick_actions_enabled() && right_button != 0 && cmd == Type::stop && !game->on_game()->m_is_get_pointing_mode)
+			{
+				// The shared table's blocking rows (attack, cast, pickup, hit) are the actions a turn may not cut
+				if (!game->m_player->m_Controller.action().can_turn_while_locked())
+					return;
+				move_dir = CMisc::get_next_move_dir(game->m_player->m_player_x, game->m_player->m_player_y, tile_x, tile_y);
+				if (move_dir != 0 && game->m_player->m_player_dir != move_dir)
+				{
+					game->m_player->m_player_dir = move_dir;
+					hb::client::action::send_motion(game, Type::stop, move_dir);
+					game->m_map_data->set_owner(game->m_player->m_player_object_id, game->m_player->m_player_x, game->m_player->m_player_y,
+						game->m_player->m_player_type, move_dir, game->m_player->m_playerAppearance,
+						game->m_player->m_playerStatus, game->m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
+					game->m_player->m_Controller.action().begin_turn_while_locked(current_time);
+				}
+			}
+			return;
+		}
+		if (game->m_player->m_hp <= 0) return;
+
+		if (teleport_manager::get().is_active())
+			return;
+
+		if (game->m_player->m_damage_move != 0)
+		{
+			game->m_player->m_Controller.set_command(Type::DamageMove);
+			hb::client::action::process_motion_commands(game, action_type); return;
+		}
+
+		if (teleport_awaits_request(game))
+			teleport_manager::get().request_teleport_and_wait_data();
+
+		if (left_button != 0)
+		{
+			if (process_left_click(game, mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
+		}
+		else if (right_button != 0)
+		{
+			if (process_right_click(game, mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
+		}
+
+		hb::client::action::process_motion_commands(game, action_type);
+	}
+
 	void command_processor(CGame* game, short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button)
 	{
+		// Spectating: only the dialogs take input, and nothing of the watched player's moves here (HH-0679)
+		if (spectate::is_active())
+		{
+			dialog_input_only(game, mouse_x, mouse_y, left_button, right_button, true);
+			return;
+		}
 		uint32_t current_time = GameClock::get_time_ms();
+		// Typing in chat or another text field: only the dialogs take input (d-178); a walk, knockback or teleport already
+		// under way still plays
+		if (text_input_manager::get().is_active())
+		{
+			dialog_input_only(game, mouse_x, mouse_y, left_button, right_button, false);
+			process_world_input_and_motion(game, mouse_x, mouse_y, tile_x, tile_y, 0, 0, current_time);
+			return;
+		}
 		uint16_t action_type = 0;
 		int result = 0;
-		direction move_dir = direction{};
 
 		if (hb::shared::input::is_alt_down()) // [ALT]
 			game->m_player->m_super_attack_mode = true;
@@ -744,89 +968,6 @@ namespace hb::client
 			break;
 		}
 
-		if (game->m_player->m_Controller.is_command_available() == false)
-		{
-			char cmd = game->m_player->m_Controller.get_command();
-			if (config_manager::get().is_quick_actions_enabled() && is_step(cmd))
-			{
-				if (left_button != 0)
-				{
-					if (game->m_mc_name == game->m_player->m_player_name)
-					{
-						if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6))
-						{
-							game->m_player->m_Controller.set_command(Type::GetItem);
-							game->m_player->m_Controller.set_destination(game->m_player->m_player_x, game->m_player->m_player_y);
-							return;
-						}
-					}
-					// A bow's walk-in keeps its target while the button is still down on it, so a click that outlasts its
-					// first frame still stops at range
-					const uint16_t walk_target_id = game->m_player->m_Controller.get_walk_target_id();
-					if (game->m_player->m_Controller.stops_in_cast_range() && (walk_target_id != 0)
-						&& (CursorTarget::GetFocusedObject().m_object_id == walk_target_id))
-						game->m_player->m_Controller.set_destination(game->m_mcx, game->m_mcy, true, walk_target_id);
-					else
-						game->m_player->m_Controller.set_destination(tile_x, tile_y);
-					game->m_player->m_Controller.action().reset_retries();
-				}
-				else if (right_button != 0)
-				{
-					if (game->m_mc_name == game->m_player->m_player_name)
-					{
-						if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6))
-						{
-							game->m_player->m_Controller.set_command(Type::GetItem);
-							game->m_player->m_Controller.set_destination(game->m_player->m_player_x, game->m_player->m_player_y);
-							return;
-						}
-					}
-					game->m_player->m_Controller.set_destination(game->m_player->m_player_x, game->m_player->m_player_y);
-					direction pending_dir = CMisc::get_next_move_dir(game->m_player->m_player_x, game->m_player->m_player_y, tile_x, tile_y);
-					if (pending_dir != 0) game->m_player->m_Controller.set_pending_stop_dir(pending_dir);
-				}
-			}
-			else if (config_manager::get().is_quick_actions_enabled() && right_button != 0 && cmd == Type::stop && !game->on_game()->m_is_get_pointing_mode)
-			{
-				// The shared table's blocking rows (attack, cast, pickup, hit) are the actions a turn may not cut
-				if (!game->m_player->m_Controller.action().can_turn_while_locked())
-					return;
-				move_dir = CMisc::get_next_move_dir(game->m_player->m_player_x, game->m_player->m_player_y, tile_x, tile_y);
-				if (move_dir != 0 && game->m_player->m_player_dir != move_dir)
-				{
-					game->m_player->m_player_dir = move_dir;
-					hb::client::action::send_motion(game, Type::stop, move_dir);
-					game->m_map_data->set_owner(game->m_player->m_player_object_id, game->m_player->m_player_x, game->m_player->m_player_y,
-						game->m_player->m_player_type, move_dir, game->m_player->m_playerAppearance,
-						game->m_player->m_playerStatus, game->m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
-					game->m_player->m_Controller.action().begin_turn_while_locked(current_time);
-				}
-			}
-			return;
-		}
-		if (game->m_player->m_hp <= 0) return;
-
-		if (teleport_manager::get().is_active())
-			return;
-
-		if (game->m_player->m_damage_move != 0)
-		{
-			game->m_player->m_Controller.set_command(Type::DamageMove);
-			hb::client::action::process_motion_commands(game, action_type); return;
-		}
-
-		if (teleport_awaits_request(game))
-			teleport_manager::get().request_teleport_and_wait_data();
-
-		if (left_button != 0)
-		{
-			if (process_left_click(game, mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
-		}
-		else if (right_button != 0)
-		{
-			if (process_right_click(game, mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
-		}
-
-		hb::client::action::process_motion_commands(game, action_type);
+		process_world_input_and_motion(game, mouse_x, mouse_y, tile_x, tile_y, left_button, right_button, current_time);
 	}
 }

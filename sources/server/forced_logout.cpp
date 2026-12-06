@@ -12,6 +12,7 @@
 #include "player_session.h"
 #include "server_log_channels.h"
 #include "random_util.h"
+#include "spectate.h"
 #include "status_effect_manager.h"
 
 #include <algorithm>
@@ -159,6 +160,9 @@ namespace hb::server::forced_logout
 					game.m_party_manager->release_join_request(client_h);
 				}
 			}
+
+			// A lost connection ends its spectate, and the GMs watching it move on (HH-0679)
+			hb::server::spectate::on_leave(game, client_h);
 
 			// 0 is no connection's id: what the old one still has queued is dropped
 			client.m_connection_id = 0;

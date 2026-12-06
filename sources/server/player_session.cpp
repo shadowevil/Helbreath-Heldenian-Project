@@ -21,6 +21,7 @@
 #include "entity_stream.h"
 #include "packet/packet_party_op.h"
 #include "online_list.h"
+#include "spectate.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -209,6 +210,9 @@ void remove_summons(CGame& game, int client_h)
 void delete_client_leave_world(CGame& game, int client_h, bool notify)
 {
 	int ex_h;
+
+	// Its spectate ends; the GMs watching it move on (HH-0679)
+	hb::server::spectate::on_leave(game, client_h);
 
 	if (game.m_client_list[client_h]->m_is_init_complete) {
 		hb::server::online_list::player_left(game, client_h);

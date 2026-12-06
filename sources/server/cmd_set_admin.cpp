@@ -12,6 +12,7 @@
 #include "entity_stream.h"
 #include "server_command.h"
 #include "online_list.h"
+#include "spectate.h"
 using namespace hb::server::config;
 
 /// <summary>Sets an online player's admin level and re-runs the visibility sets of both sides.</summary>
@@ -21,6 +22,8 @@ static void apply_online_admin_level(CGame* game, int client_h, int admin_level)
 {
 	CClient* client = game->m_client_list[client_h];
 	client->m_admin_level = admin_level;
+	// A GM demoted below GameMaster stops spectating at once (HH-0679)
+	hb::server::spectate::on_privilege_changed(*game, client_h);
 	if (client->m_is_admin_invisible)
 		hb::server::entity_stream::reconcile_subject(*game, {client_h, hb::shared::owner_class::Player});
 	hb::server::entity_stream::reconcile_viewer(*game, client_h);

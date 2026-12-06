@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <string>
 #include <cstring>
+#include <vector>
 #include "force_recall.h"
 #include "notice_manager.h"
 #include "notify_sender.h"
@@ -63,9 +64,153 @@ static void send_kept_items_notice(CGame& game, int client_h)
 /// <summary>Caps the init-data refusal warnings a peer can force on the game port.</summary>
 static hb::server::refusal_log_limiter init_data_refusal_log;
 
+/// <summary>Fills PlayerCharacterContents from the player as it is; reads m_levelup_pool, which init data sets first.</summary>
+/// <tags>init data, snapshot, stats</tags>
+static void fill_character_contents(const CGame& game, const CClient& client, hb::net::PacketResponsePlayerCharacterContents& pkt)
+{
+	pkt.header.msg_id = MsgId::PlayerCharacterContents;
+	pkt.header.msg_type = MsgType::Confirm;
+	pkt.hp = client.m_hp;
+	pkt.mp = client.m_mp;
+	pkt.sp = client.m_sp;
+	pkt.ac = client.m_defense_ratio;
+	pkt.thac0 = client.m_hit_ratio;
+	pkt.level = client.m_level;
+	pkt.str = client.m_str;
+	pkt.intel = client.m_int;
+	pkt.vit = client.m_vit;
+	pkt.dex = client.m_dex;
+	pkt.mag = client.m_mag;
+	pkt.chr = client.m_charisma;
+	pkt.lu_point = static_cast<std::uint16_t>(client.m_levelup_pool);
+	pkt.lu_unused[0] = static_cast<std::uint8_t>(client.m_var);
+	pkt.lu_unused[1] = 0;
+	pkt.lu_unused[2] = 0;
+	pkt.lu_unused[3] = 0;
+	pkt.lu_unused[4] = 0;
+	pkt.exp = client.m_exp;
+	pkt.enemy_kills = client.m_enemy_kill_count;
+	pkt.pk_count = client.m_player_kill_count;
+	pkt.reward_gold = client.m_reward_gold;
+	hb::server::db::copy_text(pkt.location, hb::server::wire_text(client.m_location));
+	pkt.super_attack_left = static_cast<std::uint8_t>(client.m_super_attack_left);
+	pkt.max_stats = game.m_max_stat_value;
+	pkt.max_level = game.m_max_level;
+	pkt.max_bank_items = game.m_max_bank_items;
+}
+
+/// <summary>Appends PlayerItemListContents: the bag, the bank and the mastery. False (logged) when a list has a hole
+/// before its count, a broken character the caller must not send.</summary>
+/// <tags>init data, snapshot, items, bank</tags>
+static bool append_item_lists(const CGame& game, int client_h, hb::net::PacketWriter& writer)
+{
+	const CClient& client = *game.m_client_list[client_h];
+	auto* item_header = writer.Append<hb::net::PacketResponseItemListHeader>();
+	item_header->header.msg_id = MsgId::PlayerItemListContents;
+	item_header->header.msg_type = MsgType::Confirm;
+
+	int total_item_a = 0;
+	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		if (client.m_item_list[i] != 0)
+			total_item_a++;
+	item_header->item_count = static_cast<std::uint8_t>(total_item_a);
+
+	for (int i = 0; i < total_item_a; i++) {
+		if (client.m_item_list[i] == 0) {
+			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Item({})", client.m_char_name, i);
+			return false;
+		}
+		auto* entry = writer.Append<hb::net::PacketItemListEntry>();
+		entry->item = ItemManager::item_instance_of(*client.m_item_list[i]);
+		entry->is_equipped = static_cast<std::uint8_t>(client.m_is_item_equipped[i]);
+	}
+
+	int total_item_b = 0;
+	for (int i = 0; i < hb::shared::limits::MaxBankItems; i++)
+		if (client.m_item_in_bank_list[i] != 0)
+			total_item_b++;
+
+	auto* bank_header = writer.Append<hb::net::PacketResponseBankItemListHeader>();
+	bank_header->bank_item_count = static_cast<std::uint16_t>(total_item_b);
+
+	for (int i = 0; i < total_item_b; i++) {
+		if (client.m_item_in_bank_list[i] == 0) {
+			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Bank-Item({})", client.m_char_name, i);
+			return false;
+		}
+		auto* entry = writer.Append<hb::net::PacketBankListEntry>();
+		entry->item = ItemManager::item_instance_of(*client.m_item_in_bank_list[i]);
+	}
+
+	auto* mastery = writer.Append<hb::net::PacketResponseMasteryData>();
+	std::memcpy(mastery->magic_mastery, client.m_magic_mastery, hb::shared::limits::MaxMagicType);
+	std::memcpy(mastery->skill_mastery, client.m_skill_mastery, hb::shared::limits::MaxSkillType);
+	return true;
+}
+
+/// <summary>Fills the ResponseInitData header from the player where it stands (its tile already set on the map).</summary>
+/// <tags>init data, snapshot, map</tags>
+static void fill_init_data_header(CGame& game, int client_h, hb::net::PacketResponseInitDataHeader& init_header)
+{
+	const CClient& client = *game.m_client_list[client_h];
+	const CMap& map = *game.m_map_list[client.m_map_index];
+	init_header.header.msg_id = MsgId::ResponseInitData;
+	init_header.header.msg_type = MsgType::Confirm;
+	init_header.player_object_id = static_cast<std::int16_t>(client_h);
+	init_header.pivot_x = static_cast<std::int16_t>(client.m_x - hb::shared::view::PlayerPivotOffsetX);
+	init_header.pivot_y = static_cast<std::int16_t>(client.m_y - hb::shared::view::PlayerPivotOffsetY);
+	init_header.player_type = client.m_type;
+	init_header.appearance = hb::server::map_data_compose::build_broadcast_appearance(game, client_h);
+	init_header.status = client.m_status;
+	hb::server::db::copy_text(init_header.map_name, hb::server::wire_text(client.m_map_name));
+	hb::server::db::copy_text(init_header.cur_location, hb::server::wire_text(map.m_location_name));
+	init_header.sprite_alpha = map.m_is_fixed_day_mode ? 1 : game.m_day_or_night;
+	init_header.weather_status = map.m_is_fixed_day_mode ? 0 : map.m_weather_status;
+	init_header.contribution = client.m_contribution;
+	init_header.reserved_slot = 0;
+	init_header.rating = client.m_rating;
+	init_header.hp = client.m_hp;
+	init_header.discount = 0;
+}
+
+bool send_snapshot(CGame& game, int client_h, bool records_known)
+{
+	CClient* client = game.m_client_list[client_h];
+	if (client == nullptr || !client->m_is_init_complete) return false;
+	auto& socket = *client->m_socket;
+	hb::net::PacketWriter writer;
+
+	fill_character_contents(game, *client, *writer.Append<hb::net::PacketResponsePlayerCharacterContents>());
+	if (socket.send_msg(writer.Data(), static_cast<int>(writer.size())) < 0) return false;
+
+	writer.Reset();
+	if (!append_item_lists(game, client_h, writer)) return false;
+	if (socket.send_msg(writer.Data(), static_cast<int>(writer.size())) < 0) return false;
+	game.send_notify_msg(0, client_h, Notify::ItemPosList, 0, 0, 0, 0);
+
+	writer.Reset();
+	fill_init_data_header(game, client_h, *writer.Append<hb::net::PacketResponseInitDataHeader>());
+	std::vector<char> map_data(hb::shared::limits::MsgBufferSize + 1);
+	const int size = hb::server::map_data_compose::compose_init_map_data(game, client->m_x - hb::shared::view::CenterX,
+		client->m_y - hb::shared::view::CenterY, client_h, map_data.data(), records_known);
+	writer.AppendBytes(map_data.data(), static_cast<std::size_t>(size));
+	if (socket.send_msg(writer.Data(), static_cast<int>(writer.size())) < 0) return false;
+
+	game.send_notify_msg(0, client_h, Notify::SafeAttackMode, 0, 0, 0, 0);
+	game.send_notify_msg(0, client_h, Notify::DownSkillIndexSet, client->m_down_skill_index, 0, 0, 0);
+	game.m_quest_manager->send_quest_contents(client_h);
+	if (game.m_is_crusade_mode)
+		hb::server::notify_sender::send_crusade_state(game, client_h, true, client->m_crusade_duty);
+	game.send_notify_msg(0, client_h, Notify::ConstructionPoint, client->m_construction_point, client->m_war_contribution, 1, 0);
+	game.send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, client->m_gizon_item_upgrade_left, 0, 0, 0);
+	game.send_notify_msg(0, client_h, Notify::Hunger, client->m_hunger_status, 0, 0, 0);
+	game.send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
+	return true;
+}
+
 void request_init_data_handler(CGame& game, int client_h, char* data, char key, size_t msg_size)
 {
-	int total_item_a, total_item_b, size, ret, stats;
+	int size, ret;
 	hb::time::local_time SysTime{};
 	hb::net::PacketWriter writer;
 	char initMapData[hb::shared::limits::MsgBufferSize + 1];
@@ -143,49 +288,19 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	// A failed config send disconnects the client and frees its slot; the senders after it then send nothing
 	if (game.m_client_list[client_h] == nullptr) return;
 
+	CClient& player = *game.m_client_list[client_h];
+	const int stats = player.m_str + player.m_dex + player.m_vit + player.m_int + player.m_mag + player.m_charisma;
+	player.m_levelup_pool = (player.m_level - 1) * game.m_levelup_stat_gain - (stats - game.m_base_stat_total);
+
 	writer.Reset();
-	auto* char_pkt = writer.Append<hb::net::PacketResponsePlayerCharacterContents>();
-	char_pkt->header.msg_id = MsgId::PlayerCharacterContents;
-	char_pkt->header.msg_type = MsgType::Confirm;
-	char_pkt->hp = game.m_client_list[client_h]->m_hp;
-	char_pkt->mp = game.m_client_list[client_h]->m_mp;
-	char_pkt->sp = game.m_client_list[client_h]->m_sp;
-	char_pkt->ac = game.m_client_list[client_h]->m_defense_ratio;
-	char_pkt->thac0 = game.m_client_list[client_h]->m_hit_ratio;
-	char_pkt->level = game.m_client_list[client_h]->m_level;
-	char_pkt->str = game.m_client_list[client_h]->m_str;
-	char_pkt->intel = game.m_client_list[client_h]->m_int;
-	char_pkt->vit = game.m_client_list[client_h]->m_vit;
-	char_pkt->dex = game.m_client_list[client_h]->m_dex;
-	char_pkt->mag = game.m_client_list[client_h]->m_mag;
-	char_pkt->chr = game.m_client_list[client_h]->m_charisma;
+	fill_character_contents(game, player, *writer.Append<hb::net::PacketResponsePlayerCharacterContents>());
 
-	stats = (game.m_client_list[client_h]->m_str + game.m_client_list[client_h]->m_dex + game.m_client_list[client_h]->m_vit +
-		game.m_client_list[client_h]->m_int + game.m_client_list[client_h]->m_mag + game.m_client_list[client_h]->m_charisma);
+	player.is_force_set = false;
+	player.m_party_id = 0;
+	player.m_party_status = PartyStatus::Null;
+	player.m_req_join_party_client_h = 0;
 
-	game.m_client_list[client_h]->m_levelup_pool = (game.m_client_list[client_h]->m_level - 1) * game.m_levelup_stat_gain - (stats - game.m_base_stat_total);
-	char_pkt->lu_point = static_cast<std::uint16_t>(game.m_client_list[client_h]->m_levelup_pool);
-	char_pkt->lu_unused[0] = static_cast<std::uint8_t>(game.m_client_list[client_h]->m_var);
-	char_pkt->lu_unused[1] = 0;
-	char_pkt->lu_unused[2] = 0;
-	char_pkt->lu_unused[3] = 0;
-	char_pkt->lu_unused[4] = 0;
-	char_pkt->exp = game.m_client_list[client_h]->m_exp;
-	char_pkt->enemy_kills = game.m_client_list[client_h]->m_enemy_kill_count;
-	char_pkt->pk_count = game.m_client_list[client_h]->m_player_kill_count;
-	char_pkt->reward_gold = game.m_client_list[client_h]->m_reward_gold;
-	hb::server::db::copy_text(char_pkt->location, hb::server::wire_text(game.m_client_list[client_h]->m_location));
-	char_pkt->super_attack_left = static_cast<std::uint8_t>(game.m_client_list[client_h]->m_super_attack_left);
-	char_pkt->max_stats = game.m_max_stat_value;
-	char_pkt->max_level = game.m_max_level;
-	char_pkt->max_bank_items = game.m_max_bank_items;
-
-	game.m_client_list[client_h]->is_force_set = false;
-	game.m_client_list[client_h]->m_party_id = 0;
-	game.m_client_list[client_h]->m_party_status = PartyStatus::Null;
-	game.m_client_list[client_h]->m_req_join_party_client_h = 0;
-
-	ret = game.m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+	ret = player.m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
 	switch (ret) {
 	case sock::Event::QueueFull:
 	case sock::Event::SocketError:
@@ -196,51 +311,11 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	}
 
 	writer.Reset();
-	auto* item_header = writer.Append<hb::net::PacketResponseItemListHeader>();
-	item_header->header.msg_id = MsgId::PlayerItemListContents;
-	item_header->header.msg_type = MsgType::Confirm;
-
-	total_item_a = 0;
-	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-		if (game.m_client_list[client_h]->m_item_list[i] != 0)
-			total_item_a++;
-
-	item_header->item_count = static_cast<std::uint8_t>(total_item_a);
-
-	for(int i = 0; i < total_item_a; i++) {
-		if (game.m_client_list[client_h]->m_item_list[i] == 0) {
-			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Item({})", game.m_client_list[client_h]->m_char_name, i);
-
-			game.delete_client(client_h, false, true);
-			return;
-		}
-		auto* entry = writer.Append<hb::net::PacketItemListEntry>();
-		entry->item = ItemManager::item_instance_of(*game.m_client_list[client_h]->m_item_list[i]);
-		entry->is_equipped = static_cast<std::uint8_t>(game.m_client_list[client_h]->m_is_item_equipped[i]);
+	if (!append_item_lists(game, client_h, writer))
+	{
+		game.delete_client(client_h, false, true);
+		return;
 	}
-
-	total_item_b = 0;
-	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++)
-		if (game.m_client_list[client_h]->m_item_in_bank_list[i] != 0)
-			total_item_b++;
-
-	auto* bank_header = writer.Append<hb::net::PacketResponseBankItemListHeader>();
-	bank_header->bank_item_count = static_cast<std::uint16_t>(total_item_b);
-
-	for(int i = 0; i < total_item_b; i++) {
-		if (game.m_client_list[client_h]->m_item_in_bank_list[i] == 0) {
-			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Bank-Item({})", game.m_client_list[client_h]->m_char_name, i);
-
-			game.delete_client(client_h, false, true);
-			return;
-		}
-		auto* entry = writer.Append<hb::net::PacketBankListEntry>();
-		entry->item = ItemManager::item_instance_of(*game.m_client_list[client_h]->m_item_in_bank_list[i]);
-	}
-
-	auto* mastery = writer.Append<hb::net::PacketResponseMasteryData>();
-	std::memcpy(mastery->magic_mastery, game.m_client_list[client_h]->m_magic_mastery, hb::shared::limits::MaxMagicType);
-	std::memcpy(mastery->skill_mastery, game.m_client_list[client_h]->m_skill_mastery, hb::shared::limits::MaxSkillType);
 
 	ret = game.m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
 	switch (ret) {
@@ -256,11 +331,6 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	// while items are still freshly initialized
 	game.send_notify_msg(0, client_h, Notify::ItemPosList, 0, 0, 0, 0);
 
-	writer.Reset();
-	auto* init_header = writer.Append<hb::net::PacketResponseInitDataHeader>();
-	init_header->header.msg_id = MsgId::ResponseInitData;
-	init_header->header.msg_type = MsgType::Confirm;
-
 	// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
 	// so get_empty_position searches near a valid point instead of (-1,-1).
 	// Use the destination map's location_name (not player's m_location) to ensure
@@ -273,34 +343,13 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	}
 	hb::server::map::get_empty_position(game, &game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y, game.m_client_list[client_h]->m_map_index);
 
-	init_header->player_object_id = static_cast<std::int16_t>(client_h);
-	init_header->pivot_x = static_cast<std::int16_t>(game.m_client_list[client_h]->m_x - hb::shared::view::PlayerPivotOffsetX);
-	init_header->pivot_y = static_cast<std::int16_t>(game.m_client_list[client_h]->m_y - hb::shared::view::PlayerPivotOffsetY);
-	init_header->player_type = game.m_client_list[client_h]->m_type;
-	init_header->appearance = hb::server::map_data_compose::build_broadcast_appearance(game, client_h);
-	init_header->status = game.m_client_list[client_h]->m_status;
-	hb::server::db::copy_text(init_header->map_name, hb::server::wire_text(game.m_client_list[client_h]->m_map_name));
-	hb::server::db::copy_text(init_header->cur_location, hb::server::wire_text(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name));
-
-	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
-		init_header->sprite_alpha = 1;
-	else init_header->sprite_alpha = game.m_day_or_night;
-
-	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
-		init_header->weather_status = 0;
-	else init_header->weather_status = game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_weather_status;
-
-	init_header->contribution = game.m_client_list[client_h]->m_contribution;
-
 	game.m_map_list[game.m_client_list[client_h]->m_map_index]->set_owner(client_h,
 		hb::shared::owner_class::Player,
 		game.m_client_list[client_h]->m_x,
 		game.m_client_list[client_h]->m_y);
 
-	init_header->reserved_slot = 0;
-	init_header->rating = game.m_client_list[client_h]->m_rating;
-	init_header->hp = game.m_client_list[client_h]->m_hp;
-	init_header->discount = 0;
+	writer.Reset();
+	fill_init_data_header(game, client_h, *writer.Append<hb::net::PacketResponseInitDataHeader>());
 
 	size = hb::server::map_data_compose::compose_init_map_data(game, game.m_client_list[client_h]->m_x - hb::shared::view::CenterX, game.m_client_list[client_h]->m_y - hb::shared::view::CenterY, client_h, initMapData);
 	writer.AppendBytes(initMapData, static_cast<std::size_t>(size));

@@ -215,6 +215,12 @@
     <ClInclude Include="online_list.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
+    <ClInclude Include="game_cmd_spectate.h">
+      <Filter>Game Chat\Commands</Filter>
+    </ClInclude>
+    <ClInclude Include="spectate.h">
+      <Filter>Game Chat\Commands</Filter>
+    </ClInclude>
     <ClInclude Include="game_cmd_regen.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
@@ -729,6 +735,12 @@
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
     <ClCompile Include="online_list.cpp">
+      <Filter>Game Chat\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="game_cmd_spectate.cpp">
+      <Filter>Game Chat\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="spectate.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
     <ClCompile Include="game_cmd_regen.cpp">

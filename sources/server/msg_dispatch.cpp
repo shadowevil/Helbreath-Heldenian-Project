@@ -29,6 +29,7 @@
 #include <chrono>
 #include <cstring>
 #include "client_common_handler.h"
+#include "spectate.h"
 
 namespace hb::server::msg_dispatch
 {
@@ -115,6 +116,9 @@ static void process_client_message(CGame& game, int client_h, char* data, size_t
 	game.m_client_list[client_h]->m_last_msg_id = header->msg_id;
 	game.m_client_list[client_h]->m_last_msg_time = time;
 	game.m_client_list[client_h]->m_last_msg_size = msg_size;
+
+	// A spectating GM controls nothing (HH-0679): only the pings and /spectate pass
+	if (!hb::server::spectate::admits(game, client_h, data, msg_size)) return;
 
 	// Update AFK activity timer for all messages except keepalive and chat
 	// (chat is handled separately in chat_msg_handler to exclude whispers)

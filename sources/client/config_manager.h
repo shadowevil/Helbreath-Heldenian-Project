@@ -3,6 +3,9 @@
 #include "display_settings.h"
 #include "game/localization_language.h"
 #include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
 
 class CGame;
 
@@ -138,6 +141,23 @@ public:
 	int get_minimap_zoom_level() const { return m_minimap_zoom_level; }
 	void set_minimap_zoom_level(int level);
 
+	/// <summary>One saved hotkey: a key by its stored name (hb::client::key_name, or unbound_hotkey_name) and its modifiers.</summary>
+	/// <tags>hotkeys, settings.json</tags>
+	struct hotkey_setting
+	{
+		std::string key;
+		bool ctrl = false;
+		bool shift = false;
+		bool alt = false;
+	};
+	static constexpr std::string_view unbound_hotkey_name = "none";
+
+	/// <summary>The saved hotkeys by action id: only those that differ from the default (HH-0681). hotkey_bindings
+	/// validates them and writes the whole set back on a change.</summary>
+	/// <tags>hotkeys, rebinding, settings.json</tags>
+	const std::map<std::string, hotkey_setting>& get_hotkeys() const { return m_hotkeys; }
+	void set_hotkeys(std::map<std::string, hotkey_setting> hotkeys);
+
 	/// <summary>Quick Actions are always on: pickup during movement, 95% action unlock and responsive stops.</summary>
 	/// <tags>quick actions, movement, pickup</tags>
 	bool is_quick_actions_enabled() const { return true; }
@@ -189,6 +209,7 @@ private:
 	hb::shared::render::anti_aliasing m_anti_aliasing;
 	bool m_toggle_to_chat;
 	int m_minimap_zoom_level;
+	std::map<std::string, hotkey_setting> m_hotkeys;
 
 	bool m_dirty;
 	bool m_initialized;

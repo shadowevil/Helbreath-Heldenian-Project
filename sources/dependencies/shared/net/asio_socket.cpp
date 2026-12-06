@@ -645,9 +645,36 @@ void ASIOSocket::discard_sends()
 	m_discards_sends = true;
 }
 
-int ASIOSocket::send_payload(char* data, size_t size, char key)
+void ASIOSocket::set_own_sends_muted(bool muted, SendFilter passes)
+{
+	m_batch.clear();
+	m_batch_count = 0;
+	m_own_sends_muted = muted;
+	m_mute_passes = muted ? std::move(passes) : SendFilter{};
+}
+
+int ASIOSocket::send_past_mute(const char* data, size_t size, char key)
 {
 	if (m_discards_sends) return static_cast<int>(size);
+	return send_frame(data, size, key);
+}
+
+int ASIOSocket::send_payload(char* data, size_t size, char key)
+{
+	if (m_divert)
+	{
+		m_divert(data, size, key);
+		return static_cast<int>(size);
+	}
+	// The tap sees every payload the session sends, whatever the discard and the mute then do with it
+	if (m_send_tap) m_send_tap(data, size, key);
+	if (m_discards_sends) return static_cast<int>(size);
+	if (m_own_sends_muted && !(m_mute_passes && m_mute_passes(data, size))) return static_cast<int>(size);
+	return send_frame(data, size, key);
+}
+
+int ASIOSocket::send_frame(const char* data, size_t size, char key)
+{
 	if (size > m_buffer_size) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;
 	if (m_type == 0) return sock::Event::NotInitialized;
@@ -684,7 +711,7 @@ int ASIOSocket::send_payload(char* data, size_t size, char key)
 // send_msg_async - async send (posts to strand, builds frame per-message)
 // Called from game thread. Errors come via error callback.
 
-int ASIOSocket::send_msg_async(char* data, size_t size, char key)
+int ASIOSocket::send_msg_async(const char* data, size_t size, char key)
 {
 	if (size > m_buffer_size || size > UINT16_MAX - 3) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;

@@ -18,6 +18,8 @@
 #include "localization.h"
 #include "screen_on_game.h"
 #include "server_text.h"
+#include "spectate_view.h"
+#include "hotkey_bindings.h"
 #include <cstdint>
 #include <format>
 #include <string>
@@ -96,6 +98,8 @@ int magic_casting_system::get_mana_cost(int magic_no)
 void magic_casting_system::begin_cast(int magic_no)
 {
 	if (!m_game) return;
+	// A spectating GM casts nothing, not even the local targeting (HH-0679)
+	if (hb::client::spectate::is_active()) return;
 	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Magic)) return;
 	if (magic_no < 0 || magic_no >= 100) return;
 	if ((m_game->m_player->m_magic_mastery[magic_no] == 0) || (m_game->m_magic_cfg_list[magic_no] == 0)) return;
@@ -140,21 +144,30 @@ namespace hb::client
 		game->send_game_packet(hb::net::make_cast_magic(target_x, target_y, magic_type, target_object_id), false);
 	}
 
+	/// <summary>The key bound to shortcut num (F2 or F3 by default) as the player reads it; with assign, the Ctrl
+	/// combination that sets it. Read from the binding table, so a rebound shortcut is named by its own key.</summary>
+	/// <tags>hotkey, shortcut, key name</tags>
+	static std::string shortcut_key_text(int num, bool assign)
+	{
+		key_combo combo = hotkey_bindings::get().combo((num == 3) ? hotkey_action::shortcut_f3 : hotkey_action::shortcut_f2);
+		if (assign && !combo.empty()) combo.ctrl = true;
+		return combo_text(combo);
+	}
+
 	void use_shortcut(CGame* game, int num)
 	{
 		std::string G_cTxt;
-		int index;
-		if (num < 4) index = num;
-		else index = num + 7;
 		if (GameModeManager::get_mode() != GameMode::MainGame) return;
+		const std::string key_text = shortcut_key_text(num, false);
+		const std::string assign_text = shortcut_key_text(num, true);
 		if (hb::shared::input::is_ctrl_down() == true)
 		{
 			if (game->m_recent_short_cut == -1)
 			{
 				event_list_manager::get().add_event(hb::client::tr("notice.magic.hotkey_unassigned"), 10);
-				G_cTxt = hb::client::tr("notice.hotkey.equip_item_or_magic", {{"function_key", std::format("{}", index)}});// [F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.equip_item_or_magic", {{"function_key", key_text}});
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
-				G_cTxt = hb::client::tr("notice.hotkey.cast_magic_first", {{"function_key", std::format("{}", index)}});// [Control]-[F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.cast_magic_first", {{"assign_key", assign_text}});
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 			else
@@ -177,7 +190,7 @@ namespace hb::client
 						{{"item_name", std::format("{}", itemInfo2.name.c_str())},
 						 {"item_effect", std::format("{}", effect2.c_str())},
 						 {"item_details", std::format("{}", extra2.c_str())},
-						 {"function_key", std::format("{}", index)}});// (%s %s %s) [F%d]
+						 {"function_key", key_text}});
 					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				}
 				else if (game->m_short_cut[num] >= 100)
@@ -191,7 +204,7 @@ namespace hb::client
 					}
 					G_cTxt = hb::client::tr("notice.hotkey.magic_assigned",
 						{{"spell_name", hb::client::server_text::text(magic->m_name_key)},
-						 {"function_key", std::to_string(index)}});
+						 {"function_key", key_text}});
 					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				}
 			}
@@ -201,9 +214,9 @@ namespace hb::client
 			if (game->m_short_cut[num] == -1)
 			{
 				event_list_manager::get().add_event(hb::client::tr("notice.magic.hotkey_unassigned"), 10);
-				G_cTxt = hb::client::tr("notice.hotkey.equip_item_or_magic", {{"function_key", std::format("{}", index)}});// [F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.equip_item_or_magic", {{"function_key", key_text}});
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
-				G_cTxt = hb::client::tr("notice.hotkey.cast_magic_first", {{"function_key", std::format("{}", index)}});// [Control]-[F%d]
+				G_cTxt = hb::client::tr("notice.hotkey.cast_magic_first", {{"assign_key", assign_text}});
 				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 			else if (game->m_short_cut[num] < 100)

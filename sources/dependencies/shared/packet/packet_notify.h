@@ -866,6 +866,43 @@ namespace net {
 		PacketOnlineListEntry entry;
 	};
 
+	/// <summary>SpectateBegin: the GM now watches this player (HH-0679), sent before the player's snapshot on every start
+	/// and switch. position (1-based) and count place it among the players the GM can cycle through.</summary>
+	/// <tags>spectate, game master, notify</tags>
+	struct HB_PACKED PacketNotifySpectateBegin {
+		PacketHeader header;
+		char name[hb::shared::limits::CharNameLen];
+		uint8_t side;                    // 0 Traveller, 1 Aresden, 2 Elvine
+		int16_t object_id;               // the watched player's object id, the snapshot's player_object_id
+		uint16_t position;
+		uint16_t count;
+	};
+
+	/// <summary>Why a spectate ended or a /spectate was refused (PacketNotifySpectateEnd::reason).</summary>
+	/// <tags>spectate, notify</tags>
+	namespace spectate_end_reason
+	{
+		enum : uint8_t
+		{
+			left = 0,           // the GM left (/spectate leave, the bar's leave button)
+			no_players = 1,     // nobody else to watch, or the watched player left with nobody to move on to
+			gm_mode_off = 2,    // the GM is no longer a GM in GM mode
+			teleported = 3,     // the GM's own body was teleported (/goto)
+			not_found = 4,      // refused: no such player online
+			usage = 5,          // refused: /spectate <name> | next | prev | leave
+			cannot_watch = 6    // refused: the GM itself, a GM who is spectating, or a player not visible to the GM
+		};
+	}
+
+	/// <summary>SpectateEnd: ends is 1 when the GM's spectate (if any) is over and its own snapshot follows; 0 when only a
+	/// /spectate command was refused and any spectate goes on.</summary>
+	/// <tags>spectate, notify</tags>
+	struct HB_PACKED PacketNotifySpectateEnd {
+		PacketHeader header;
+		uint8_t reason;                  // spectate_end_reason
+		uint8_t ends;
+	};
+
 	/// <summary>One player of the /online list with the GM detail: position, vitals (current and max), level and stats.</summary>
 	/// <tags>online list, entry, game master</tags>
 	struct HB_PACKED PacketOnlineListDetailEntry {
@@ -1001,6 +1038,8 @@ namespace net {
 	static_assert(sizeof(PacketOnlineListEntry) == 13, "PacketOnlineListEntry wire size changed");
 	static_assert(sizeof(PacketNotifyOnlineListDelta) == 20, "PacketNotifyOnlineListDelta wire size changed");
 	static_assert(sizeof(PacketOnlineListDetailEntry) == 66,"PacketOnlineListDetailEntry wire size changed");
+	static_assert(sizeof(PacketNotifySpectateBegin) == 24, "PacketNotifySpectateBegin wire size changed");
+	static_assert(sizeof(PacketNotifySpectateEnd) == 8, "PacketNotifySpectateEnd wire size changed");
 	static_assert(sizeof(PacketNotifyOnlineList) + online_list_page_entries * sizeof(PacketOnlineListDetailEntry)
 		<= static_cast<std::size_t>(hb::shared::limits::MsgBufferSize), "an OnlineList page must fit one message");
 	static_assert(sizeof(PacketNotifyCrusadeState) == 8, "PacketNotifyCrusadeState wire size changed");

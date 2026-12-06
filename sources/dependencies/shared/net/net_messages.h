@@ -308,6 +308,8 @@ namespace Notify
 		TeleportRejected                        = 0x0BFD, // PacketNotifyTeleportRejected: a refused teleport auth
 		OnlineList                              = 0x0BFE, // PacketNotifyOnlineList + entries: one page of the /online list
 		OnlineListDelta                         = 0x0BFF, // PacketNotifyOnlineListDelta: one player joined, left or changed
+		SpectateBegin                           = 0x0C00, // PacketNotifySpectateBegin: a GM now watches this player (HH-0679)
+		SpectateEnd                             = 0x0C01, // PacketNotifySpectateEnd: a spectate ended, or a /spectate was refused
 		RepairAllPrices                         = 0x0F11,
 		Contribution                            = 0x0A69,
 #ifdef TESTER_ONLY

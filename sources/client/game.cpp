@@ -47,6 +47,8 @@
 #include "combat_system.h"
 #include "inventory_manager.h"
 #include "screenshot.h"
+#include "hotkey_bindings.h"
+#include "text_input_manager.h"
 #include "sprite_residency.h"
 #include "magic_casting_system.h"
 #include "build_item_manager.h"
@@ -405,9 +407,10 @@ void CGame::on_event(const hb::shared::render::event& e)
 }
 
 /// <summary>Routes a key press or release to handle_key_down or handle_key_up, ignoring modifier keys and Enter.</summary>
-/// <tags>input, keyboard, modifier keys, enter</tags>
+/// <tags>input, keyboard, modifier keys, enter, hotkey capture</tags>
 /// <remarks>Named handle_key_down/up (not on_key_down/up) so they do not override the virtual
-/// application::on_key_down/up from IWindowEventHandler, which routes key events to the IInput edge-detect system.</remarks>
+/// application::on_key_down/up from IWindowEventHandler, which routes key events to the IInput edge-detect system.
+/// A Hotkeys-page key capture takes every key first (Enter included, so it can be refused), and nothing reaches the game.</remarks>
 void CGame::on_key_event(KeyCode key, bool pressed)
 {
 	// Skip modifier keys — handled purely through IInput polling
@@ -415,6 +418,9 @@ void CGame::on_key_event(KeyCode key, bool pressed)
 		key == KeyCode::LShift || key == KeyCode::RShift ||
 		key == KeyCode::LControl || key == KeyCode::RControl ||
 		key == KeyCode::LAlt || key == KeyCode::RAlt)
+		return;
+
+	if (hb::client::hotkey_capture::get().route_key_event(key, pressed))
 		return;
 
 	if (pressed)
@@ -478,6 +484,9 @@ bool CGame::on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	// character, must not reach a screen or a text field
 	if (m_alt_enter_latched && codepoint == '\r')
 		return true;
+	// A key taken by the Hotkeys page's capture types nothing
+	if (hb::client::hotkey_capture::get().swallows_text())
+		return true;
 
 	IGameScreen* screen = GameModeManager::get_active_screen();
 	if (screen) screen->on_text_input(codepoint);
@@ -518,6 +527,7 @@ void CGame::on_update()
 	hb::client::update_holiday_tiles(this);
 
 	hb::client::update_alt_enter(this);
+	hb::client::hotkey_capture::get().update(m_alt_enter_latched);
 	FrameTiming::begin_profile(ProfileStage::update);
 	GameModeManager::update_screens();
 	FrameTiming::end_profile(ProfileStage::update);
@@ -679,13 +689,17 @@ floating_text_manager& CGame::get_floating_text()
 	return screen->get_floating_text();
 }
 
-/// <summary>Passes a key release to the active screen; Print Screen takes a screenshot on any screen, overlay or not (Windows sends only its release).</summary>
-/// <tags>input, keyboard, screenshot, print screen</tags>
+/// <summary>Passes a key release to the active screen; the screenshot key (Print Screen unless rebound) takes a screenshot on any screen, overlay or not (Windows sends only Print Screen's release), except while typing in chat (d-178).</summary>
+/// <tags>input, keyboard, screenshot, print screen, hotkey</tags>
 void CGame::handle_key_up(KeyCode _key)
 {
-	if (_key == KeyCode::PrintScreen)
+	// Matched as HotkeyManager matches the press, so the two agree
+	const hb::client::key_combo& shot = hb::client::hotkey_bindings::get().combo(hb::client::hotkey_action::screenshot);
+	if (hb::client::combo_matches(shot, hb::client::hotkey_info_of(hb::client::hotkey_action::screenshot).trigger, _key,
+		hb::shared::input::is_ctrl_down(), hb::shared::input::is_shift_down(), hb::shared::input::is_alt_down()))
 	{
-		hb::client::create_screen_shot(this);
+		if (!text_input_manager::get().is_active())
+			hb::client::create_screen_shot(this);
 		return;
 	}
 	auto* screen = GameModeManager::get().get_active_screen();

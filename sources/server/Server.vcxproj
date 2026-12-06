@@ -290,6 +290,8 @@
     <ClInclude Include="game_cmd_invis.h" />
     <ClInclude Include="game_cmd_online.h" />
     <ClInclude Include="online_list.h" />
+    <ClInclude Include="game_cmd_spectate.h" />
+    <ClInclude Include="spectate.h" />
     <ClInclude Include="game_cmd_save_all.h" />
     <ClInclude Include="game_cmd_event.h" />
     <ClInclude Include="cmd_set_admin.h" />
@@ -504,6 +506,8 @@
     <ClCompile Include="game_cmd_invis.cpp" />
     <ClCompile Include="game_cmd_online.cpp" />
     <ClCompile Include="online_list.cpp" />
+    <ClCompile Include="game_cmd_spectate.cpp" />
+    <ClCompile Include="spectate.cpp" />
     <ClCompile Include="game_cmd_save_all.cpp" />
     <ClCompile Include="game_cmd_event.cpp" />
     <ClCompile Include="cmd_set_admin.cpp" />

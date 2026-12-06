@@ -2,6 +2,7 @@
 #include "random_util.h"
 #include "game.h"
 #include "client.h"
+#include "spectate.h"
 #include "entity_manager.h"
 #include "combat_manager.h"
 #include "object_id_range.h"
@@ -406,10 +407,14 @@ void publish_entity(CGame& game, action::entity_ref subject, entity_op::type op,
 	{
 		if (is_self(*who, viewer_h))
 		{
-			if (!to_owner || !viewer.m_is_init_complete) return;
+			// The owner never gets its own motion; a GM watching it does (HH-0679)
+			if (!viewer.m_is_init_complete || (!to_owner && !hb::server::spectate::has_spectators(viewer))) return;
 			auto entry = shared;
 			if (hb::net::entity_op_needs_body(op)) attach_body(game, entry, *who, body_of(), viewer_h, entry_dead);
-			append_entry(game, viewer_h, entry, key);
+			if (to_owner)
+				append_entry(game, viewer_h, entry, key);
+			else
+				hb::server::spectate::mirror_self_entry(game, viewer_h, entry, key);
 			return;
 		}
 		if (op == entity_op::leave)

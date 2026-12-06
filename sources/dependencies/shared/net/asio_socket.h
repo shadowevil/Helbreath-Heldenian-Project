@@ -215,6 +215,10 @@ struct UnsentBlock {
 using MessageCallback = std::function<void(int socketIndex, const char* data, size_t size, char key)>;
 using ErrorCallback = std::function<void(int socketIndex, int errorCode)>;
 using AcceptCallback = std::function<void(asio::ip::tcp::socket peer)>;
+/// <summary>Takes one plaintext payload a socket sends on the game thread (a /spectate mirror, HH-0679).</summary>
+using SendTap = std::function<void(const char* data, size_t size, char key)>;
+/// <summary>Picks the payloads a muted socket still sends (a spectating GM's own whispers and config pages, HH-0679).</summary>
+using SendFilter = std::function<bool(const char* data, size_t size)>;
 
 /// <summary>A server socket in polling mode (login sockets) or async mode (game sockets), on an io_context from IOServicePool.</summary>
 /// <tags>network, socket, asio</tags>
@@ -263,7 +267,32 @@ public:
 	/// <summary>Sends a message on the async path: posts to the strand, builds the frame and chains async_write.</summary>
 	/// <tags>network, send, async</tags>
 	/// <remarks>Only on a shared_ptr-owned socket in async mode: with async mode off (closing, or never started) the frame is dropped.</remarks>
-	int send_msg_async(char* data, size_t size, char key = 0);
+	int send_msg_async(const char* data, size_t size, char key = 0);
+
+	/// <summary>Sets the tap that sees every payload this socket sends on the game thread (send_msg and closed batches),
+	/// after the divert (a diverted payload is not tapped) and before the discard and the mute; an empty tap removes it.
+	/// Game thread only.</summary>
+	/// <tags>network, send, spectate, mirror</tags>
+	/// <remarks>The I/O-thread replies (send_msg_async called directly: the ping and server-time answers) are not tapped.</remarks>
+	void set_send_tap(SendTap tap) { m_send_tap = std::move(tap); }
+	bool has_send_tap() const { return static_cast<bool>(m_send_tap); }
+
+	/// <summary>While muted, every game-thread send is dropped and reports success (the tap still sees it), except a
+	/// payload the passes filter accepts. Any change discards the open batch, whose entries belong to the stream before
+	/// it. Game thread only.</summary>
+	/// <tags>network, send, spectate, mute</tags>
+	void set_own_sends_muted(bool muted, SendFilter passes = {});
+
+	/// <summary>While a divert is set, every game-thread send goes to it instead of the wire, the tap and the mute; an empty
+	/// divert removes it. Game thread only.</summary>
+	/// <tags>network, send, spectate, snapshot</tags>
+	/// <remarks>The /spectate snapshot runs the senders of a player with its socket diverted to the watching GM.</remarks>
+	void set_divert(SendTap divert) { m_divert = std::move(divert); }
+
+	/// <summary>Sends one payload past the mute, the tap and the divert, leaving the open batch alone; game thread only.</summary>
+	/// <tags>network, send, spectate</tags>
+	/// <remarks>For what a spectating GM must still receive: the mirrored stream and the spectate messages.</remarks>
+	int send_past_mute(const char* data, size_t size, char key = 0);
 
 	/// <summary>The received message on the synchronous path (polling mode).</summary>
 	/// <tags>network, receive, polling</tags>
@@ -307,6 +336,8 @@ private:
 	int on_read();
 	/// <summary>send_msg's body, after the batch is closed.</summary>
 	int send_payload(char* data, size_t size, char key);
+	/// <summary>send_payload's frame and send, past the tap, the mute and the divert.</summary>
+	int send_frame(const char* data, size_t size, char key);
 	int send(const char* data, size_t size, bool save_flag);
 	int send_for_internal_use(const char* data, size_t size);
 	int send_unsent_data();
@@ -349,6 +380,10 @@ private:
 	// The open batch (append_batch_entry): empty when none is open. Game thread only: no lock guards it.
 	std::vector<char> m_batch;
 	bool m_discards_sends = false; // game thread only
+	bool m_own_sends_muted = false; // game thread only (set_own_sends_muted)
+	SendFilter m_mute_passes;       // game thread only: what the mute lets through
+	SendTap m_send_tap;             // game thread only
+	SendTap m_divert;               // game thread only
 	uint32_t m_batch_msg_id = 0;
 	uint16_t m_batch_count = 0;
 	char m_batch_key = 0;

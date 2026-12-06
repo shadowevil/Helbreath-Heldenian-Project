@@ -21,6 +21,7 @@
 #include "map.h"
 #include "map_data_compose.h"
 #include "entity_stream.h"
+#include "spectate.h"
 #include "player_modes.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
@@ -263,6 +264,8 @@ bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_
 	int dest_map_index = hb::server::map::get_map_index(game, dest_map);
 	if (dest_map_index == -1) return false;
 
+	// A moved GM is back in its own body: its spectate ends first (HH-0679)
+	hb::server::spectate::end(game, client_h, hb::net::spectate_end_reason::teleported);
 	move_player_to_map(game, client_h, dest_map_index, dest_x, dest_y);
 
 	int ret = send_teleport_init_data(game, client_h);

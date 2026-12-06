@@ -19,6 +19,7 @@
 #include "common_types.h"
 #include "text_lib.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -72,6 +73,12 @@ constexpr int popup_w = 315;
 constexpr int popup_h = 120;
 constexpr uint32_t confirm_ms = 15000;
 
+// ---- The Hotkeys page's rows: the key field in the control column, the reset button after it, inside the scrollbar
+constexpr int hotkey_field_w = 86;
+constexpr int hotkey_reset_x = ctl_x + hotkey_field_w + 4;
+constexpr int hotkey_reset_w = 40;
+constexpr int hotkey_control_h = 16;
+
 // ---- Text: the shared dialog text styles (d-046)
 namespace role = hb::client::dialog_text::role;
 using hb::client::dialog_text::draw;
@@ -94,6 +101,11 @@ namespace hb::client::sys_menu_controls
 #ifdef DEF_CLAUDE_TESTING
 			debug,
 #endif
+			reset_all,
+			hotkey_popup,
+			prompt_swap,
+			prompt_cancel,
+			prompt_ok,
 		};
 	}
 }
@@ -230,6 +242,12 @@ DialogBox_SysMenu::DialogBox_SysMenu(CGame* game)
 	build_controls();
 }
 
+DialogBox_SysMenu::~DialogBox_SysMenu()
+{
+	// The capture's handler points here: a waiting capture must not outlive the menu
+	cancel_capture();
+}
+
 // =============================================================================
 // BUILDING
 // =============================================================================
@@ -310,6 +328,7 @@ void DialogBox_SysMenu::build_controls()
 	m_tabs->add_tab(hb::client::tr("ui.button.graphics"), [this](cc::panel* page) { build_graphics(page); });
 	m_tabs->add_tab(hb::client::tr("ui.button.audio"), [this](cc::panel* page) { build_audio(page); });
 	m_tabs->add_tab(hb::client::tr("ui.system_menu.tab.gameplay"), [this](cc::panel* page) { build_gameplay(page); });
+	m_tabs->add_tab(hb::client::tr("ui.system_menu.tab.hotkeys"), [this](cc::panel* page) { build_hotkeys(page); });
 	m_tabs->finish();
 
 	// Footer: Revert and Apply while a display change is staged
@@ -321,8 +340,19 @@ void DialogBox_SysMenu::build_controls()
 		hb::client::regular_button.x, hb::client::regular_button.y});
 	m_apply->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.apply"); }, [] { return true; }, &m_alpha));
 	m_apply->set_on_click([this](int) { apply_pending(); });
+	// Reset All, on the Hotkeys page where Revert sits (a staged display change takes the footer back)
+	m_reset_all = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::reset_all, cc::rect{dlg_w - 14 - hb::client::regular_button.x - 80, footer_button_y,
+		hb::client::regular_button.x, hb::client::regular_button.y});
+	m_reset_all->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.reset_all"); }, nullptr, &m_alpha));
+	m_reset_all->set_on_click([this](int)
+	{
+		cancel_capture();
+		hb::client::hotkey_bindings::get().reset_all();
+		apply_hotkeys();
+	});
 
 	build_popup();
+	build_hotkey_popup();
 }
 
 void DialogBox_SysMenu::build_popup()
@@ -352,6 +382,68 @@ void DialogBox_SysMenu::build_popup()
 		hb::client::regular_button.x, hb::client::regular_button.y});
 	revert->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.revert"); }, nullptr, nullptr));
 	revert->set_on_click([this](int) { revert_display(); });
+}
+
+/// <summary>The second line of a refused key's popup: why it cannot be bound.</summary>
+/// <tags>system menu, hotkeys, refusal</tags>
+static std::string refusal_text(hb::client::hotkey_refusal::type refusal, hb::client::hotkey_action::type owner)
+{
+	namespace refused = hb::client::hotkey_refusal;
+	switch (refusal)
+	{
+	case refused::reserved: return hb::client::tr("ui.system_menu.hotkeys.refused.reserved");
+	case refused::fixed: return hb::client::tr("ui.system_menu.hotkeys.refused.fixed");
+	case refused::ctrl_assigns: return hb::client::tr("ui.system_menu.hotkeys.refused.ctrl_assigns");
+	case refused::types_text: return hb::client::tr("ui.system_menu.hotkeys.refused.types_text");
+	case refused::taken:
+		return hb::client::tr("ui.system_menu.hotkeys.refused.taken", {{"action", hb::client::tr(hb::client::hotkey_info_of(owner).label_key)}});
+	default: return hb::client::tr("ui.system_menu.hotkeys.refused.unsupported");
+	}
+}
+
+void DialogBox_SysMenu::build_hotkey_popup()
+{
+	const hb::client::panel_kit& kit = m_game->get_panel_kit();
+	namespace control_id = hb::client::sys_menu_controls::control_id;
+	m_hotkey_popup = m_frame->add<cc::panel>(control_id::hotkey_popup, cc::rect{(dlg_w - popup_w) / 2, (dlg_h - popup_h) / 2, popup_w, popup_h});
+	m_hotkey_popup->set_visible(false);
+	// The keep-or-revert popup's look: the key and who holds it, then the question or the reason
+	m_hotkey_popup->set_render_handler([this, &kit](const cc::control& c)
+	{
+		const cc::rect sb = c.screen_bounds();
+		const hb::client::kit_dialog popup(kit, hb::client::kit_point{popup_w, popup_h}, hb::client::kit_point{sb.x, sb.y}, 1.0f,
+			hb::client::panel_style{"stone_cloth", "wood_light", "rivet"});
+		popup.inset({14, 14, 287, 58});
+		const int cx = sb.x + popup_w / 2;
+		const std::string key = hb::client::combo_text(m_prompt.combo);
+		const bool conflict = m_prompt.mode == hotkey_prompt::conflict;
+		const std::string title = hb::client::tr(conflict ? "ui.system_menu.hotkeys.conflict.title" : "ui.system_menu.hotkeys.refused.title", {{"key", key}});
+		const std::string detail = conflict
+			? hb::client::tr("ui.system_menu.hotkeys.conflict.question", {{"action", hb::client::tr(hb::client::hotkey_info_of(m_prompt.other).label_key)}})
+			: refusal_text(m_prompt.refusal, m_prompt.other);
+		// The text is clipped to the inset (d-082): a long key or action name never runs past the popup
+		render::IRenderer* renderer = render::Renderer::get();
+		const hb::shared::geometry::GameRectangle outer = renderer->get_clip_area();
+		renderer->set_clip_area(sb.x + 16, sb.y + 16, 283, 54);
+		draw(kit, "section_title", title, cx, sb.y + 32, hb::client::text_anchor::cap, role::heading);
+		draw(kit, "row_value", detail, cx, sb.y + 54, hb::client::text_anchor::cap, role::label);
+		renderer->set_clip_area(outer.x, outer.y, outer.width, outer.height);
+	});
+	const auto add_button = [this, &kit](int id, int x, std::string_view label_key, std::function<void()> on_click)
+	{
+		auto* button = m_hotkey_popup->add<cc::button>(id, cc::rect{x, 84, hb::client::regular_button.x, hb::client::regular_button.y});
+		button->set_render_handler(kit_button_handler(kit, [label_key] { return hb::client::tr(label_key); }, nullptr, nullptr));
+		button->set_on_click([on_click = std::move(on_click)](int) { on_click(); });
+		return button;
+	};
+	m_prompt_swap = add_button(control_id::prompt_swap, popup_w / 2 - 80, "ui.button.swap", [this]
+	{
+		hb::client::hotkey_bindings::get().swap(m_prompt.action, m_prompt.other, m_prompt.combo);
+		apply_hotkeys();
+		m_prompt = {};
+	});
+	m_prompt_cancel = add_button(control_id::prompt_cancel, popup_w / 2 + 6, "ui.button.cancel", [this] { m_prompt = {}; });
+	m_prompt_ok = add_button(control_id::prompt_ok, (popup_w - hb::client::regular_button.x) / 2, "ui.button.ok", [this] { m_prompt = {}; });
 }
 
 cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, std::string_view text, const char* hint,
@@ -616,6 +708,143 @@ void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 	});
 }
 
+void DialogBox_SysMenu::build_hotkeys(cc::panel* page)
+{
+	const hb::client::panel_kit& kit = m_game->get_panel_kit();
+	namespace hotkey_action = hb::client::hotkey_action;
+	constexpr std::array<std::string_view, hb::client::hotkey_group::count> group_titles{
+		"ui.system_menu.hotkeys.group.windows",
+		"ui.system_menu.hotkeys.group.combat",
+		"ui.system_menu.hotkeys.group.interface",
+	};
+	// The rebindable actions by group: label | key field | Reset (shown while the key is not the default)
+	for (int group = 0; group < hb::client::hotkey_group::count; group++)
+	{
+		m_rows.add_heading(page, hb::client::tr(group_titles[group]));
+		for (int i = 0; i < hotkey_action::count; i++)
+		{
+			const auto action = static_cast<hotkey_action::type>(i);
+			const hb::client::hotkey_info& info = hb::client::hotkey_info_of(action);
+			if (info.group != group)
+				continue;
+			hotkey_row row;
+			row.action = action;
+			cc::label* label = m_rows.add_label(page, hb::client::tr(info.label_key));
+			row.key = page->add<cc::button>(m_rows.next_id(), cc::rect{ctl_x, m_rows.row_y() - 8, hotkey_field_w, hotkey_control_h});
+			// A field like a collapsed list's: the key, or the prompt while it waits for one
+			row.key->set_render_handler([this, &kit, action](const cc::control& c)
+			{
+				const cc::rect sb = c.screen_bounds();
+				const hb::client::form_style style;
+				const bool capturing = m_capturing == action;
+				const hb::client::key_combo& combo = hb::client::hotkey_bindings::get().combo(action);
+				kit.inset({sb.x, sb.y, sb.w, sb.h}, style.field, style.field_darken, m_alpha);
+				const std::string text = capturing ? hb::client::tr("ui.system_menu.hotkeys.press_key")
+					: combo.empty() ? hb::client::tr("ui.system_menu.hotkeys.unbound") : hb::client::combo_text(combo);
+				const Color& color = capturing ? style.text_open : (c.is_highlighted() ? style.text_current : style.text);
+				kit.clipped_text({sb.x + style.text_x, sb.y, sb.w - style.text_x, sb.h}, text, color);
+			});
+			row.key->set_on_click([this, action](int) { toggle_capture(action); });
+			m_rows.link(label, row.key);
+			row.reset = page->add<cc::button>(m_rows.next_id(), cc::rect{hotkey_reset_x, m_rows.row_y() - 8, hotkey_reset_w, hotkey_control_h});
+			row.reset->set_render_handler([this, &kit](const cc::control& c)
+			{
+				if (!c.is_effectively_enabled())
+					return;
+				const cc::rect sb = c.screen_bounds();
+				kit.button(kit.style_of(hb::client::button_layout::small), hb::client::tr("ui.button.reset"), {sb.x, sb.y, sb.w, sb.h},
+					c.is_highlighted(), m_alpha);
+			});
+			row.reset->set_on_click([this, action](int)
+			{
+				cancel_capture();
+				hb::client::hotkey_bindings::get().reset(action);
+				apply_hotkeys();
+			});
+			m_hotkey_rows.push_back(row);
+			m_rows.skip_row();
+		}
+	}
+
+	// The fixed keys, shown but not bindable
+	m_rows.add_heading(page, hb::client::tr("ui.system_menu.hotkeys.group.fixed"));
+	const auto fixed = [this, page](std::string_view label_key, hb::client::key_combo combo)
+	{
+		m_rows.add_info(page, hb::client::tr(label_key), [combo] { return hb::client::combo_text(combo); });
+	};
+	fixed("ui.system_menu.hotkeys.fixed.chat", {KeyCode::Enter});
+	fixed("ui.system_menu.hotkeys.fixed.full_screen", {KeyCode::Enter, false, false, true});
+	fixed("ui.system_menu.hotkeys.fixed.log_out", {KeyCode::F4, false, false, true});
+	fixed("ui.system_menu.hotkeys.fixed.cancel", {KeyCode::Escape});
+	m_rows.add_info(page, hb::client::tr("ui.system_menu.hotkeys.fixed.whisper_recall"),
+		[] { return hb::client::tr("ui.system_menu.hotkeys.fixed.whisper_recall_keys"); });
+	m_rows.add_info(page, hb::client::tr("ui.system_menu.hotkeys.fixed.text_editing"),
+		[] { return hb::client::tr("ui.system_menu.hotkeys.fixed.text_editing_keys"); });
+}
+
+void DialogBox_SysMenu::toggle_capture(hb::client::hotkey_action::type action)
+{
+	if (m_capturing == action)
+	{
+		cancel_capture();
+		return;
+	}
+	m_capturing = action;
+	hb::client::hotkey_capture::get().begin([this, action](hb::client::hotkey_capture_result::type result, const hb::client::key_combo& combo)
+	{
+		on_captured(action, result, combo);
+	});
+}
+
+void DialogBox_SysMenu::cancel_capture()
+{
+	if (m_capturing < 0)
+		return;
+	m_capturing = -1;
+	hb::client::hotkey_capture::get().cancel();
+}
+
+void DialogBox_SysMenu::on_captured(hb::client::hotkey_action::type action, hb::client::hotkey_capture_result::type result,
+	const hb::client::key_combo& combo)
+{
+	namespace refusal = hb::client::hotkey_refusal;
+	m_capturing = -1;
+	hb::client::hotkey_bindings& bindings = hb::client::hotkey_bindings::get();
+	if (result == hb::client::hotkey_capture_result::cancelled)
+		return;
+	if (result == hb::client::hotkey_capture_result::cleared)
+	{
+		bindings.assign(action, {});
+		apply_hotkeys();
+		return;
+	}
+	if (combo == bindings.combo(action))
+		return;
+	if (const refusal::type why = bindings.check_assignable(action, combo); why != refusal::none)
+	{
+		m_prompt = {hotkey_prompt::refused, action, action, combo, why};
+		return;
+	}
+	if (const auto taken = bindings.variant_owner_of(action, combo))
+	{
+		m_prompt = {hotkey_prompt::refused, action, *taken, combo, refusal::taken};
+		return;
+	}
+	if (const auto owner = bindings.owner_of(combo, action))
+	{
+		m_prompt = {hotkey_prompt::conflict, action, *owner, combo, refusal::none};
+		return;
+	}
+	bindings.assign(action, combo);
+	apply_hotkeys();
+}
+
+void DialogBox_SysMenu::apply_hotkeys()
+{
+	if (Screen_OnGame* screen = m_game->on_game())
+		screen->register_hotkeys();
+}
+
 // =============================================================================
 // PER FRAME
 // =============================================================================
@@ -651,12 +880,22 @@ cc::input_state DialogBox_SysMenu::controls_input()
 void DialogBox_SysMenu::sync_controls()
 {
 	const bool confirming = m_confirm.active;
+	const bool prompting = is_hotkey_prompt_active();
 	show_control(*m_popup, confirming);
-	enable_control(*m_main, !confirming);
+	show_control(*m_hotkey_popup, prompting);
+	show_control(*m_prompt_swap, m_prompt.mode == hotkey_prompt::conflict);
+	show_control(*m_prompt_cancel, m_prompt.mode == hotkey_prompt::conflict);
+	show_control(*m_prompt_ok, m_prompt.mode == hotkey_prompt::refused);
+	enable_control(*m_main, !confirming && !prompting);
 	show_control(*m_restart, player().m_hp <= 0 && m_game->m_restart_count == -1);
 	const bool pending = is_display_pending();
 	show_control(*m_apply, pending);
 	show_control(*m_revert, pending);
+	// Reset All while a key is rebound; the capture's hint takes the footer while it waits
+	const hb::client::hotkey_bindings& bindings = hb::client::hotkey_bindings::get();
+	show_control(*m_reset_all, m_tabs->active() == tab::hotkeys && !pending && m_capturing < 0 && !bindings.all_default());
+	for (const hotkey_row& row : m_hotkey_rows)
+		enable_control(*row.reset, !bindings.is_default(row.action));
 #ifdef DEF_CLAUDE_TESTING
 	show_control(*m_debug, !pending);   // Apply takes the corner while a display change is staged
 #endif
@@ -747,15 +986,25 @@ void DialogBox_SysMenu::update_controls()
 	sync_controls();
 	m_tabs->layout();
 
+	const bool was_left = m_prev_left;
 	m_input = controls_input();
 	if (!m_input.mouse_left_down)
 		m_is_scroll_selected = false;
+	// A waiting capture ends on another tab or a press anywhere but its own field (whose click ends it itself)
+	if (m_capturing >= 0)
+	{
+		const auto row = std::ranges::find(m_hotkey_rows, m_capturing, [](const hotkey_row& r) { return static_cast<int>(r.action); });
+		const bool pressed = m_prev_left && !was_left;
+		const bool on_field = row != m_hotkey_rows.end() && row->key->is_hovered();
+		if (m_tabs->active() != tab::hotkeys || (pressed && !on_field))
+			cancel_capture();
+	}
 	// The wheel: an open list scrolls itself (the collection hands it the wheel); otherwise this dialog's own
 	const bool list_open = any_list_open();
 	const int wheel = m_wheel_delta;
 	m_controls.update(m_input, GameClock::get_time_ms());
 	handle_drags();
-	if (wheel != 0 && !list_open && !any_list_open() && !m_confirm.active)
+	if (wheel != 0 && !list_open && !any_list_open() && !m_confirm.active && !is_hotkey_prompt_active())
 		m_tabs->handle_wheel(wheel > 0 ? 1 : -1);
 }
 
@@ -879,7 +1128,10 @@ bool DialogBox_SysMenu::on_enable(int, int64_t, int, std::string_view)
 	// Every way out without Keep reverts, so a confirm still marked active on a reopen is stale: drop it, never
 	// revert. (enable_dialog_box also calls this on an open menu; its popup stays.)
 	if (!is_enabled())
+	{
 		m_confirm = {};
+		m_prompt = {};
+	}
 	rebuild_display_options();
 	m_staged = current_display();
 	// The click that opened the menu is not a click on its controls
@@ -889,8 +1141,10 @@ bool DialogBox_SysMenu::on_enable(int, int64_t, int, std::string_view)
 
 bool DialogBox_SysMenu::on_disable()
 {
-	// Closing the menu while the popup asks is not a Keep
+	// Closing the menu while the popup asks is not a Keep; a waiting capture or a hotkey question ends with it
 	revert_display();
+	cancel_capture();
+	m_prompt = {};
 	m_rows.close_lists();
 	return true;
 }
@@ -924,6 +1178,8 @@ void DialogBox_SysMenu::on_draw()
 	// opaque under dialog transparency, as the sprite menu's did
 	if (is_display_pending())
 		draw(kit, "row_value", hb::client::tr("ui.system_menu.display.pending"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
+	else if (m_capturing >= 0)
+		draw(kit, "row_value", hb::client::tr("ui.system_menu.hotkeys.capture_hint"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::label);
 	else if (m_tabs->active() != tab::general && !m_confirm.active)
 		draw(kit, "row_value", hb::client::tr("ui.system_menu.display.applies_immediately"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
@@ -950,7 +1206,7 @@ bool DialogBox_SysMenu::on_click()
 PressResult DialogBox_SysMenu::on_press()
 {
 	// A press on a control, an open list or the popup is not the start of a dialog drag
-	if (m_confirm.active || any_list_open())
+	if (m_confirm.active || is_hotkey_prompt_active() || any_list_open())
 		return PressResult::ScrollClaimed;
 	const int mx = hb::shared::input::get_mouse_x();
 	const int my = hb::shared::input::get_mouse_y();

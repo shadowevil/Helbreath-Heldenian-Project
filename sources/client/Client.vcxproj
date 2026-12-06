@@ -272,12 +272,15 @@
     <ClInclude Include="dialog_box_sys_menu.h" />
     <ClInclude Include="dialog_box_debug_menu.h" />
     <ClInclude Include="menu_tab_kit.h" />
+    <ClInclude Include="hotkey_bindings.h" />
     <ClInclude Include="dialog_box_text.h" />
     <ClInclude Include="dialog_text_content.h" />
     <ClInclude Include="dialog_box_magic_shop.h" />
     <ClInclude Include="dialog_box_npc_talk.h" />
     <ClInclude Include="dialog_box_chat_history.h" />
     <ClInclude Include="dialog_box_online_list.h" />
+    <ClInclude Include="dialog_box_spectate_bar.h" />
+    <ClInclude Include="spectate_view.h" />
     <ClInclude Include="dialog_box_city_hall_menu.h" />
     <ClInclude Include="dialog_box_shop.h" />
     <ClInclude Include="dialog_box_item_upgrade.h" />
@@ -540,6 +543,8 @@
     <ClCompile Include="dialog_box_npc_talk.cpp" />
     <ClCompile Include="dialog_box_chat_history.cpp" />
     <ClCompile Include="dialog_box_online_list.cpp" />
+    <ClCompile Include="dialog_box_spectate_bar.cpp" />
+    <ClCompile Include="spectate_view.cpp" />
     <ClCompile Include="dialog_box_city_hall_menu.cpp" />
     <ClCompile Include="dialog_box_shop.cpp" />
     <ClCompile Include="dialog_box_item_upgrade.cpp" />
@@ -563,6 +568,7 @@
     <ClCompile Include="dialog_box_manufacture.cpp" />
     <ClCompile Include="performance_monitor.cpp" />
     <ClCompile Include="hotkey_manager.cpp" />
+    <ClCompile Include="hotkey_bindings.cpp" />
     <ClCompile Include="screen_on_game_hotkeys.cpp" />
     <ClCompile Include="screen_on_game_draw_objects.cpp" />
     <ClCompile Include="equipment_indices.cpp" />

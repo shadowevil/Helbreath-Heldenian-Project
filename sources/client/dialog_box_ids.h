@@ -50,6 +50,7 @@ namespace DialogBoxId
 		ConfirmExchange = 41,
 		ChangeStatsMajestic = 42,
 		OnlineList = 43,   // the /online list (HH-0676)
+		SpectateBar = 44,  // the /spectate player cycle bar, in place of the HUD panel (HH-0679)
 		StatusOverlay = 49,
 		Resurrect = 50,
 		CommandHallMenu = 51,

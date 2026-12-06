@@ -13,6 +13,7 @@
 #include "agent_journal.h"
 #include "config_sync.h"
 #include "game_timer.h"
+#include "spectate_view.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -314,6 +315,8 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		// Online list
 		case Notify::OnlineList: NetworkMessageHandlers::HandleOnlineList(m_game, data, msg_size); return true;
 		case Notify::OnlineListDelta: NetworkMessageHandlers::HandleOnlineListDelta(m_game, data, msg_size); return true;
+		case Notify::SpectateBegin: hb::client::spectate::on_begin(m_game, data, msg_size); return true;
+		case Notify::SpectateEnd: hb::client::spectate::on_end(m_game, data, msg_size); return true;
 
 		// Apocalypse
 		case Notify::ApocGateOpen: NetworkMessageHandlers::HandleApocGateOpen(m_game, data, msg_size); return true;

@@ -11,6 +11,7 @@
 #include "window.h"
 #include "net_constants.h"
 #include "log.h"
+#include "spectate_view.h"
 #include <atomic>
 #include <chrono>
 #include <exception>
@@ -614,6 +615,8 @@ static void dispatch_link_events(CGame* game, ServerType server)
 		switch (event.type)
 		{
 		case hb::client::net_event::kind::connected:
+			// A new game session starts outside any spectate: its login requests must pass the send gate
+			if (is_game) spectate::reset();
 			NetworkMessageHandlers::connection_establish_handler(game, static_cast<char>(server));
 			break;
 
@@ -626,6 +629,7 @@ static void dispatch_link_events(CGame* game, ServerType server)
 			{
 				hb::logger::error("{} socket error: event {}, os error {}", is_game ? "Game" : "Login", event.code, event.os_error);
 			}
+			if (is_game) spectate::reset();
 			hb::client::change_game_mode(game, GameMode::ConnectionLost);
 			link.close();
 			return;
@@ -667,11 +671,13 @@ bool check_send_result(CGame* game, int result)
 	case sock::Event::SocketClosed:
 	case sock::Event::SocketError:
 	case sock::Event::QueueFull:
+		spectate::reset();
 		hb::client::change_game_mode(game, GameMode::ConnectionLost);
 		game->game_link().close();
 		return false;
 
 	case sock::Event::CriticalError:
+		spectate::reset();
 		game->game_link().close();
 		hb::shared::render::Window::close();
 		return false;
@@ -682,6 +688,8 @@ bool check_send_result(CGame* game, int result)
 bool send_game_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t size, bool encrypt)
 {
 	if (!game->game_link().is_open()) return false;
+	// A spectating GM sends only the pings and /spectate (the server drops anything else)
+	if (!spectate::admits_packet(reinterpret_cast<const char*>(&pkt), size)) return false;
 	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
 	int result = game->game_link().send(reinterpret_cast<const char*>(&pkt), size, static_cast<char>(key));
 #ifdef DEF_CLAUDE_TESTING
@@ -693,6 +701,7 @@ bool send_game_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t 
 bool send_game_packet_raw(CGame* game, const char* data, uint32_t size, bool encrypt)
 {
 	if (!game->game_link().is_open()) return false;
+	if (!spectate::admits_packet(data, size)) return false;
 	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
 	int result = game->game_link().send(data, size, static_cast<char>(key));
 #ifdef DEF_CLAUDE_TESTING
