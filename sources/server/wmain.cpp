@@ -12,6 +12,7 @@
 
 #include "game.h"
 #include "login_server.h"
+#include "bot_admission.h"
 #include "server_console.h"
 #include "server_command.h"
 #include "game_chat_command.h"
@@ -155,6 +156,9 @@ void DrainAcceptQueues()
 	while (G_loginAcceptQueue.pop(loginPeer)) {
 		hb::server::login::accept_login_from_async(*G_pGame, std::move(loginPeer));
 	}
+
+	// The bot port's peers join the login and game connections once their handshake passes (HH-0651)
+	hb::server::bot_admission::poll(*G_pGame);
 }
 
 void DrainErrorQueue()
@@ -395,7 +399,7 @@ static bool create_game(hb::server::db::database_set& schemata_databases, hb::se
 	return true;
 }
 
-/// <summary>Initializes the command managers, opens the game and login listeners and starts the IO pool.</summary>
+/// <summary>Initializes the command managers, opens the game and login listeners (and the bot port when bots.enabled) and starts the IO pool.</summary>
 static void start_listening()
 {
 	ServerCommandManager::get().initialize(G_pGame);
@@ -413,6 +417,9 @@ static void start_listening()
 	G_pLoginSock->start_async_accept([](asio::ip::tcp::socket peer) {
 		G_loginAcceptQueue.push(std::move(peer));
 	});
+
+	const auto& bots = G_pGame->m_loaded_server_config.values.bots;
+	hb::server::bot_admission::start(bots.enabled, bots.port);
 
 	G_pIOPool->start();
 }
@@ -460,6 +467,8 @@ static void shut_down_game(hb::server::db::database_set& schemata_databases)
 	hb::server::player_persistence::save_all_at_stop(*G_pGame, close_deadline);
 
 	G_pIOPool->stop();
+
+	hb::server::bot_admission::stop();
 
 	delete G_pListenSock;
 	G_pListenSock = nullptr;

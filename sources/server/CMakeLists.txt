@@ -89,6 +89,7 @@ set(SERVER_SOURCES
     item_manager.cpp
     login_server.cpp
     login_attempts.cpp
+    bot_admission.cpp
     loot_manager.cpp
     magic_manager.cpp
     map.cpp

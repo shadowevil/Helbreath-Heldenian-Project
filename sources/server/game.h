@@ -247,6 +247,7 @@ struct LoginClient
 	std::uint64_t connection_id = 0;
 	std::uint32_t accept_time = 0;	// GameClock ms at accept; bounds the wait for the first message (HH-0193)
 	bool is_held = false;	// its enter-game request waits for the account's body to leave the world (HH-0465)
+	bool is_bot_channel = false;	// came through the bot port's handshake (HH-0651)
 	~LoginClient();
 	hb::shared::net::ASIOSocket* sock;
 	char ip[21];
@@ -336,6 +337,7 @@ public:
 		std::string ip;        // the login connection's peer address
 		hb::shared::util::sha256_digest password_hash{}; // keyed by a per-process random key; never the password
 		uint32_t admitted_ms = 0;
+		bool is_bot = false; // opened by a bot login connection; only a bot game connection may use it (HH-0651)
 	};
 	// Covers the client's hop from the login reply to RequestInitPlayer on the game port.
 	static constexpr uint32_t game_entry_ttl_ms = 60000;

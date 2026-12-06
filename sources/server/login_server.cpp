@@ -23,6 +23,8 @@
 #include "player_persistence.h"
 #include "net_constants.h"
 #include "msg_dispatch.h"
+#include "bot_admission.h"
+#include "net/bot_handshake.h"
 using namespace std;
 
 #include "shared_calculations.h"
@@ -141,6 +143,7 @@ namespace hb::server::login
 	static capped_line too_many_logins_lines{"address out of logins"};
 	static capped_line too_many_accounts_lines{"address out of account creations"};
 	static capped_line too_many_connections_lines{"address with too many game connections"};
+	static capped_line wrong_channel_lines{"account refused on its channel"};
 
 	/// <summary>Counts one line of the kind, reports the dropped ones once, and returns whether to write this one.</summary>
 	[[nodiscard]] static bool note_line(capped_line& kind)
@@ -153,8 +156,24 @@ namespace hb::server::login
 		return logged.log;
 	}
 
+	/// <summary>Whether the login connection came through the bot port's handshake (HH-0651).</summary>
+	static bool is_bot_login(int h)
+	{
+		return G_pGame->_lclients[h] != nullptr && G_pGame->_lclients[h]->is_bot_channel;
+	}
+
+	/// <summary>Logs, capped, an account refused because it does not belong on the connection's channel (d-158).</summary>
+	static void log_wrong_channel(std::string_view stage, std::string_view account, bool is_bot_channel, std::string_view address)
+	{
+		if (note_line(wrong_channel_lines))
+			hb::logger::warn<hb::log_channel::security>("{} refused: account '{}' from {} on the {} channel", stage,
+				hb::server::escape_log_text(account), address, is_bot_channel ? "bot" : "normal");
+	}
+
 	// Per address, on the game thread; a restart clears them (d-098)
 	static hb::server::login_attempts::address_allowance failed_logins{"failed logins", hb::server::login_attempts::failed_login_limit};
+	// The bot channel's own, same limit: the bots and a player on the server machine share 127.0.0.1 but never each other's allowance (HH-0651)
+	static hb::server::login_attempts::address_allowance bot_failed_logins{"bot failed logins", hb::server::login_attempts::failed_login_limit};
 	// A taken name spends no creation; its own allowance still stops an address probing which names exist
 	static hb::server::login_attempts::address_allowance taken_names{"taken account names", hb::server::login_attempts::failed_login_limit};
 	static hb::server::login_attempts::address_allowance account_creations{"account creations", hb::server::login_attempts::account_creation_limit};
@@ -322,18 +341,31 @@ void LoginServer::get_char_list(string acc, char*& cp2, const std::vector<charac
 LogIn LoginServer::AccountLogIn(int h, const std::string& account, const std::string& password, std::vector<character_summary>& chars)
 {
 	const std::string address = hb::server::login::login_address(h);
+
+	// Before the database: a bot- account on a normal connection, or any other on a bot connection, is answered
+	// as an unknown account (d-158)
+	const bool bot_channel = hb::server::login::is_bot_login(h);
+	if (!hb::server::login::account_fits_channel(account, bot_channel))
+	{
+		hb::server::login::log_wrong_channel("Login", account, bot_channel, address);
+		return LogIn::NoAcc;
+	}
+
+	hb::server::login_attempts::address_allowance& allowance =
+		bot_channel ? hb::server::login::bot_failed_logins : hb::server::login::failed_logins;
 	const auto now = std::chrono::steady_clock::now();
-	if (!hb::server::login::failed_logins.permits(address, now))
+	if (!allowance.permits(address, now))
 	{
 		if (hb::server::login::note_line(hb::server::login::too_many_logins_lines))
-			hb::logger::warn<hb::log_channel::security>("Login refused: too many failed logins from {}", address);
+			hb::logger::warn<hb::log_channel::security>("Login refused: too many failed logins from {}{}", address,
+				bot_channel ? " on the bot channel" : "");
 		return LogIn::TooManyAttempts;
 	}
 
 	const LogIn status = check_account(account, password, chars);
 	if (status == LogIn::NoAcc || status == LogIn::NoPass)
 	{
-		hb::server::login::failed_logins.spend(address, now);
+		allowance.spend(address, now);
 	}
 	return status;
 }
@@ -967,8 +999,14 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	const std::string password(hb::server::wire_text(req->password));
 	const std::string_view email_addr = hb::server::wire_text(req->email);
 
-	if (!hb::shared::credentials::is_valid_new_name(name))
+	// The bot channel creates only bot-NNNNNN accounts; the normal rules keep refusing the hyphen, so no user can (d-158)
+	const bool bot_channel = hb::server::login::is_bot_login(h);
+	const bool name_allowed = bot_channel ? hb::shared::net::bot::is_bot_account_name(name)
+		: hb::shared::credentials::is_valid_new_name(name);
+	if (!name_allowed)
 	{
+		if (bot_channel)
+			hb::server::login::log_wrong_channel("Account creation", name, true, hb::server::login::login_address(h));
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::invalid_name, h);
 		return;
 	}
@@ -987,7 +1025,9 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 
 	const std::string address = hb::server::login::login_address(h);
 	const auto now = std::chrono::steady_clock::now();
-	if (!hb::server::login::account_creations.permits(address, now) || !hb::server::login::taken_names.permits(address, now))
+	// The bot channel proved the shared secret: its creations spend none of the address's allowances (HH-0651)
+	if (!bot_channel
+		&& (!hb::server::login::account_creations.permits(address, now) || !hb::server::login::taken_names.permits(address, now)))
 	{
 		if (hb::server::login::note_line(hb::server::login::too_many_accounts_lines))
 			hb::logger::warn<hb::log_channel::security>("Account creation refused: too many from {}", address);
@@ -1007,7 +1047,8 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	{
 	case row_lookup::missing: break;
 	case row_lookup::found:
-		hb::server::login::taken_names.spend(address, now);
+		if (!bot_channel)
+			hb::server::login::taken_names.spend(address, now);
 		if (hb::server::login::note_line(hb::server::login::account_taken_lines))
 			hb::logger::log("Account creation failed: '{}' already exists", hb::server::escape_log_text(name));
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::name_taken, h);
@@ -1050,7 +1091,8 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	hb::server::login::account_creations.spend(address, now);
+	if (!bot_channel)
+		hb::server::login::account_creations.spend(address, now);
 	send_login_result(LogResMsg::NewAccountCreated, login_fail_reason::none, h);
 }
 
@@ -1302,9 +1344,19 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 		}
 	}
 
+	// A bot is sent back to the bot port, where its game connection passes the handshake again (HH-0651)
+	const bool bot_channel = hb::server::login::is_bot_login(h);
 	hb::net::EnterGameResponseData enterResp{};
-	hb::server::db::copy_text(enterResp.server_ip, hb::server::wire_text(G_pGame->m_game_listen_ip));
-	enterResp.server_port = static_cast<uint16_t>(G_pGame->m_game_listen_port);
+	if (bot_channel)
+	{
+		hb::server::db::copy_text(enterResp.server_ip, hb::server::bot_admission::listen_ip);
+		enterResp.server_port = hb::server::bot_admission::listen_port();
+	}
+	else
+	{
+		hb::server::db::copy_text(enterResp.server_ip, hb::server::wire_text(G_pGame->m_game_listen_ip));
+		enterResp.server_port = static_cast<uint16_t>(G_pGame->m_game_listen_port);
+	}
 	std::snprintf(enterResp.server_name, sizeof(enterResp.server_name), "%s", WORLDNAMELS2);
 
 	// copied now: a failed send deletes the login client
@@ -1317,7 +1369,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	// The record admits this account, character, source IP and password once, within CGame::game_entry_ttl_ms.
 	if (G_pGame->_lclients[h] && !source_ip.empty())
 	{
-		hb::server::login::admit_game_entry(*G_pGame, acc, name, source_ip, pass);
+		hb::server::login::admit_game_entry(*G_pGame, acc, name, source_ip, pass, bot_channel);
 	}
 }
 
@@ -1435,7 +1487,7 @@ namespace hb::server::login
 namespace sock = hb::shared::net::socket;
 using namespace hb::server::msg;
 
-bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer)
+bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer, bool is_bot)
 {
 	if (game.m_is_game_started == false) return false;
 
@@ -1447,6 +1499,7 @@ bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 			p = new LoginClient(G_pIOPool->get_context());
 			p->connection_id = ++game.m_last_connection_id;
 			p->accept_time = GameClock::GetTimeMS();
+			p->is_bot_channel = is_bot;
 			p->sock->accept_from_socket(std::move(peer));
 			std::memset(p->ip, 0, sizeof(p->ip));
 			p->sock->get_peer_address(p->ip);
@@ -1457,7 +1510,12 @@ bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 	return false;
 }
 
-bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
+bool account_fits_channel(std::string_view account, bool is_bot_channel)
+{
+	return is_bot_channel ? hb::shared::net::bot::is_bot_account_name(account) : !hb::shared::net::bot::has_bot_prefix(account);
+}
+
+bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer, bool is_bot)
 {
 	int totalip = 0, a;
 	bool close_conn = false;
@@ -1479,6 +1537,7 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 
 			std::memset(game.m_client_list[i]->m_ip_address, 0, sizeof(game.m_client_list[i]->m_ip_address));
 			game.m_client_list[i]->m_socket->get_peer_address(game.m_client_list[i]->m_ip_address);
+			game.m_client_list[i]->m_is_bot_channel = is_bot;
 
 			a = i;
 
@@ -1491,9 +1550,11 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 				}
 			}
 
-			if (!close_conn) {
+			// The cap is for player connections: a bot skips it, and the bots on 127.0.0.1 do not count against a
+			// player there (HH-0651)
+			if (!close_conn && !is_bot) {
 				for(int j = 0; j < MaxClients; j++) {
-					if (game.m_client_list[j] != 0) {
+					if (game.m_client_list[j] != 0 && !game.m_client_list[j]->m_is_bot_channel) {
 						if (strcmp(game.m_client_list[j]->m_ip_address, game.m_client_list[i]->m_ip_address) == 0) totalip++;
 					}
 				}
@@ -1625,8 +1686,15 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 
 	// The game port admits only a connection that request_enter_game let through the version gate and the
 	// password check, from the same address with the same password, before any duplicate-session handling can
-	// act on what it claims.
-	if (!consume_game_entry(game, account_name, char_name, game.m_client_list[client_h]->m_ip_address, account_password)) {
+	// act on what it claims. The record's bot flag must be this connection's, and the account must belong on its
+	// channel (d-158), so a bot record never opens a normal game connection nor the reverse.
+	const bool bot_channel = game.m_client_list[client_h]->m_is_bot_channel;
+	if (!account_fits_channel(account_name, bot_channel)) {
+		log_wrong_channel("Init player", account_name, bot_channel, game.m_client_list[client_h]->m_ip_address);
+		game.delete_client(client_h, false, false, false);
+		return;
+	}
+	if (!consume_game_entry(game, account_name, char_name, game.m_client_list[client_h]->m_ip_address, account_password, bot_channel)) {
 		const hb::server::refusal_log_limiter::verdict logged = init_player_refusal_log.note(std::chrono::steady_clock::now());
 		if (logged.suppressed > 0)
 			hb::logger::warn<log_channel::security>("{} further init-player refusal(s) not logged", logged.suppressed);
@@ -1756,22 +1824,13 @@ static hb::shared::util::sha256_digest hash_entry_password(std::string_view pass
 		std::span(reinterpret_cast<const std::uint8_t*>(password.data()), password.size()));
 }
 
-// Equal-time compare: the loop never stops early, so timing tells a guesser nothing.
-static bool digests_equal(const hb::shared::util::sha256_digest& first, const hb::shared::util::sha256_digest& second)
-{
-	std::uint8_t difference = 0;
-	for (std::size_t index = 0; index < first.size(); ++index)
-		difference |= static_cast<std::uint8_t>(first[index] ^ second[index]);
-	return difference == 0;
-}
-
 static bool entry_expired(const CGame::pending_game_entry& entry, uint32_t now)
 {
 	return now - entry.admitted_ms >= CGame::game_entry_ttl_ms;
 }
 
 void admit_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip,
-	std::string_view password)
+	std::string_view password, bool is_bot)
 {
 	const uint32_t now = GameClock::GetTimeMS();
 	std::string lowered_account = lowercase_copy(account);
@@ -1789,7 +1848,8 @@ void admit_game_entry(CGame& game, std::string_view account, std::string_view ch
 		.character = lowercase_copy(character),
 		.ip = std::string(ip),
 		.password_hash = hash_entry_password(password),
-		.admitted_ms = now});
+		.admitted_ms = now,
+		.is_bot = is_bot});
 }
 
 void drop_game_entries(CGame& game, std::string_view account, std::string_view character)
@@ -1802,7 +1862,7 @@ void drop_game_entries(CGame& game, std::string_view account, std::string_view c
 }
 
 bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip,
-	std::string_view password)
+	std::string_view password, bool is_bot)
 {
 	const uint32_t now = GameClock::GetTimeMS();
 	std::erase_if(game.m_pending_game_entries, [&](const CGame::pending_game_entry& entry) { return entry_expired(entry, now); });
@@ -1813,9 +1873,9 @@ bool consume_game_entry(CGame& game, std::string_view account, std::string_view 
 	// a record is removed only on a full match, so a wrong guess cannot burn the player's record
 	const auto match = std::find_if(game.m_pending_game_entries.begin(), game.m_pending_game_entries.end(),
 		[&](const CGame::pending_game_entry& entry) {
-			const bool password_matches = digests_equal(entry.password_hash, password_hash);
+			const bool password_matches = hb::shared::util::digests_equal(entry.password_hash, password_hash);
 			return entry.account == lowered_account && entry.character == lowered_character && entry.ip == ip
-				&& password_matches;
+				&& entry.is_bot == is_bot && password_matches;
 		});
 	if (match == game.m_pending_game_entries.end())
 		return false;

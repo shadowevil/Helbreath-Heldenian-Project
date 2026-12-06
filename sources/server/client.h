@@ -209,6 +209,7 @@ public:
 	std::uint64_t m_connection_id = 0;
 	hb::server::forced_logout::body_state m_body;
 	bool m_is_init_player_requested = false; // a connection binds one character, once
+	bool m_is_bot_channel = false; // came through the bot port's handshake (HH-0651)
 
 	int   m_rating;
 

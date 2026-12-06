@@ -172,6 +172,13 @@ namespace hb::server::config
 			int game_listen_port = 0;
 		} realm;
 
+		/// <summary>The bot host's loopback admission port (HH-0651, d-153): off unless the server's host turns it on.</summary>
+		struct
+		{
+			bool enabled = false;
+			int port = 0;
+		} bots;
+
 		struct
 		{
 			// gamedata, player, world, logistics (hb::server::db::schema_kind order)

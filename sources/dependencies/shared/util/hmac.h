@@ -19,4 +19,14 @@ namespace hb::shared::util
 	/// <remarks>A key longer than the 64-byte block is hashed first, as the RFC requires.</remarks>
 	[[nodiscard]] sha256_digest hmac_sha256(std::span<const std::uint8_t> key, std::span<const std::uint8_t> data);
 
+	/// <summary>Equal-time compare of two digests: the loop never stops early, so timing tells a guesser nothing.</summary>
+	/// <tags>login gate, bot handshake, security</tags>
+	[[nodiscard]] inline bool digests_equal(const sha256_digest& first, const sha256_digest& second)
+	{
+		std::uint8_t difference = 0;
+		for (std::size_t index = 0; index < first.size(); ++index)
+			difference |= static_cast<std::uint8_t>(first[index] ^ second[index]);
+		return difference == 0;
+	}
+
 } // namespace hb::shared::util

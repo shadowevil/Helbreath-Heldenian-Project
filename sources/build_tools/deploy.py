@@ -77,9 +77,10 @@ PLATFORMS = ("windows", "linux")
 
 # Paths are matched case-insensitively, relative to game/<target>/, with forward slashes.
 # Whole top-level folders that hold runtime state.
+# server bots/: the bot port's secret bot_secret.key (HH-0651) and the bot host's own files; never shipped or pruned.
 PROTECTED_DIRS = {
 	"client": {"cache", "save", "logs", STATE_DIR},
-	"server": {"accounts", "gamelogs", "gameconfigs", "gamedata", "logs", STATE_DIR},
+	"server": {"accounts", "bots", "gamelogs", "gameconfigs", "gamedata", "logs", STATE_DIR},
 }
 # Individual files (relative paths) that the programs generate and keep between runs.
 PROTECTED_FILES = {

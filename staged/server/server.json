@@ -136,6 +136,13 @@
 		// Port the game server listens on. Range: 1 to 65535. [needs a restart]
 		"game_listen_port": 9907
 	},
+	// The bot host's admission port (d-153): off unless the server's host turns it on.
+	"bots": {
+		// Opens the bot host's port on 127.0.0.1 (and writes bots/bot_secret.key when missing). [needs a restart]
+		"enabled": false,
+		// Port the bot host connects to, on 127.0.0.1 only; differs from the login and game ports. Range: 1 to 65535. [needs a restart]
+		"port": 9909
+	},
 	// Files the server opens at boot.
 	"paths": {
 		"databases": {

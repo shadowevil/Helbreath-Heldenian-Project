@@ -248,9 +248,9 @@
     <ClInclude Include="server_config.h" />
     <ClInclude Include="global_def.h" />
     <ClInclude Include="db\map_loaders.h" />
-
     <ClInclude Include="item.h" />
     <ClInclude Include="login_server.h" />
+    <ClInclude Include="bot_admission.h" />
     <ClInclude Include="magic.h" />
     <ClInclude Include="map.h" />
     <ClInclude Include="message_index.h" />
@@ -329,6 +329,7 @@
     <ClInclude Include="..\dependencies\shared\game\magic_types.h" />
     <ClInclude Include="..\dependencies\shared\net\net_constants.h" />
     <ClInclude Include="..\dependencies\shared\net\net_messages.h" />
+    <ClInclude Include="..\dependencies\shared\net\bot_handshake.h" />
     <ClInclude Include="..\dependencies\shared\game\credential_rules.h" />
     <ClInclude Include="..\dependencies\shared\render\null_sprite.h" />
     <ClInclude Include="..\dependencies\shared\packet\packet_calc_socket.h" />
@@ -458,6 +459,7 @@
     <ClCompile Include="server_config.cpp" />
     <ClCompile Include="db\map_loaders.cpp" />
     <ClCompile Include="login_server.cpp" />
+    <ClCompile Include="bot_admission.cpp" />
     <ClCompile Include="login_attempts.cpp" />
     <ClCompile Include="map.cpp" />
     <ClCompile Include="npc.cpp" />

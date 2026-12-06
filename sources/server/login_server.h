@@ -76,17 +76,24 @@ extern LoginServer* g_login;
 namespace hb::server::login
 {
 
-bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer);
+/// <summary>Takes an accepted login connection; is_bot marks one the bot port's handshake admitted (HH-0651).</summary>
+bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer, bool is_bot = false);
 
-bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer);
+/// <summary>Takes an accepted game connection; is_bot marks one the bot port's handshake admitted, which the per-IP cap skips (HH-0651).</summary>
+bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer, bool is_bot = false);
+
+/// <summary>Whether an account may be used on a connection: a bot connection only for bot-NNNNNN accounts, a normal one never for a bot- account (d-158).</summary>
+/// <tags>bot host, login, security</tags>
+[[nodiscard]] bool account_fits_channel(std::string_view account, bool is_bot_channel);
 
 bool allowed_before_init_data(std::uint32_t msg_id);
 
 void request_init_player_handler(CGame& game, int client_h, char* data, char key, std::size_t msg_size);
 
-void admit_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password);
+void admit_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password, bool is_bot);
 
-[[nodiscard]] bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password);
+/// <remarks>The record's bot flag must equal is_bot, the game connection's (HH-0651).</remarks>
+[[nodiscard]] bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password, bool is_bot);
 
 /// <summary>Drops the account's pending entry records, or only those of one character.</summary>
 /// <tags>login, password change, character delete, game entry, security</tags>

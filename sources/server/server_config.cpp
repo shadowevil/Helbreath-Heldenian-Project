@@ -71,6 +71,17 @@ namespace hb::server::config
 		return spec;
 	}
 
+	key_spec boolean_key(std::string path, bool fallback, reload_class reload, std::string description)
+	{
+		key_spec spec;
+		spec.path = std::move(path);
+		spec.kind = value_kind::boolean;
+		spec.fallback = fallback;
+		spec.reload = reload;
+		spec.description = std::move(description);
+		return spec;
+	}
+
 	key_spec number_key(std::string path, double fallback, double low, double high, std::string description)
 	{
 		key_spec spec = integer_key(std::move(path), 0, low, high, {}, live, std::move(description));
@@ -191,6 +202,11 @@ namespace hb::server::config
 			integer_key("realm.login_listen_port", 2500, 1, 65535, {}, restart, "Port the login server listens on."),
 			text_key("realm.game_listen_ip", "0.0.0.0", restart, "Address the game server listens on.", {}, 15),
 			integer_key("realm.game_listen_port", 9907, 1, 65535, {}, restart, "Port the game server listens on."),
+
+			boolean_key("bots.enabled", false, restart,
+				"Opens the bot host's port on 127.0.0.1 (and writes bots/bot_secret.key when missing)."),
+			integer_key("bots.port", 9909, 1, 65535, {}, restart,
+				"Port the bot host connects to, on 127.0.0.1 only; differs from the login and game ports."),
 		};
 		for (std::string_view kind : database_keys)
 		{
@@ -208,6 +224,7 @@ namespace hb::server::config
 			{"logistics", "The chat and audit logs in logistics.db (HH-0148)."},
 			{"notices", "Notice texts stay files; paths are relative to the server folder."},
 			{"realm", "The realm's name and sockets: read once at boot."},
+			{"bots", "The bot host's admission port (d-153): off unless the server's host turns it on."},
 			{"paths", "Files the server opens at boot."},
 		}, {
 			// the pre-HH-0145 server_config.json layout and the gamedata.db table the schedule came from
@@ -269,6 +286,9 @@ namespace hb::server::config
 			faults.push_back(std::format("{}: ('character.max_level' - 1) x 'character.levelup_stat_gain' + 'character.creation_stat_points' is {}, above {}, the most the stat pool can send", source, pool, level_up_pool_cap));
 		if (at("character.creation_stat_points") > 6 * at("character.max_creation_stat_value"))
 			faults.push_back(std::format("{}: 'character.creation_stat_points' is above six times 'character.max_creation_stat_value', so no creation could spend them", source));
+		if (key_table::value_at(document, "bots.enabled")->get<bool>()
+			&& (at("bots.port") == at("realm.login_listen_port") || at("bots.port") == at("realm.game_listen_port")))
+			faults.push_back(std::format("{}: 'bots.port' is the login or game port", source));
 
 		// The four database files are distinct, and none is a legacy store: the generated gamedata.db / mapinfo.db,
 		// or the per-account files player.db replaced (HH-0146), kept untouched until the user retires them.
@@ -376,6 +396,9 @@ namespace hb::server::config
 		cfg.realm.login_listen_port = number("realm.login_listen_port");
 		cfg.realm.game_listen_ip = text("realm.game_listen_ip");
 		cfg.realm.game_listen_port = number("realm.game_listen_port");
+
+		cfg.bots.enabled = at("bots.enabled").get<bool>();
+		cfg.bots.port = number("bots.port");
 
 		for (std::size_t i = 0; i < database_keys.size(); ++i)
 			cfg.paths.databases[i] = text(std::format("paths.databases.{}", database_keys[i]));

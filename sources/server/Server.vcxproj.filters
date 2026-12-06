@@ -234,11 +234,13 @@
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="global_def.h" />
-
     <ClInclude Include="item.h">
       <Filter>Data Types</Filter>
     </ClInclude>
     <ClInclude Include="login_server.h">
+      <Filter>Networking</Filter>
+    </ClInclude>
+    <ClInclude Include="bot_admission.h">
       <Filter>Networking</Filter>
     </ClInclude>
     <ClInclude Include="magic.h">
@@ -398,6 +400,9 @@
       <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\net\net_messages.h">
+      <Filter>Shared\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\net\bot_handshake.h">
       <Filter>Shared\Network</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\game\credential_rules.h">
@@ -739,6 +744,9 @@
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="login_server.cpp">
+      <Filter>Networking</Filter>
+    </ClCompile>
+    <ClCompile Include="bot_admission.cpp">
       <Filter>Networking</Filter>
     </ClCompile>
     <ClCompile Include="login_attempts.cpp">
