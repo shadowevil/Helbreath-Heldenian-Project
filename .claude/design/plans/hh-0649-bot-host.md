@@ -8,7 +8,7 @@ A separate C++20 program, `sources/bot_host/`, that runs on the server machine a
 
 ## Parts
 
-1. **Server admission hook** (the only server change). A third listener beside game and login in `start_listening()` (`wmain.cpp:398-418`), opened only when `bots.enabled` is true in `server.local.json` and never when player.db says PROD. It binds to 127.0.0.1 and checks the peer is loopback. The server sends a 16-byte challenge, and the bot answers with its bot protocol version, its role and HMAC-SHA256(challenge, role) keyed by the secret, compared in constant time. Any failure is refused with one rate-capped security log line. A bot flag then rides on the connection, the pending entry and the client. It skips the per-IP cap and the creation limit, admits only `^bot-[0-9]{6}$` accounts on this channel, and refuses bot- accounts on the normal ports. Handlers and saves are unchanged.
+1. **Server admission hook** (the only server change). A third listener beside game and login in `start_listening()` (`wmain.cpp:398-418`), opened only when `bots.enabled` is true in `server.local.json` (off by default on every environment; d-153). It binds to 127.0.0.1 and checks the peer is loopback. The server sends a 16-byte challenge, and the bot answers with its bot protocol version, its role and HMAC-SHA256(challenge, role) keyed by the secret, compared in constant time. Any failure is refused with one rate-capped security log line. A bot flag then rides on the connection, the pending entry and the client. It skips the per-IP cap and the creation limit, admits only `^bot-[0-9]{6}$` accounts on this channel, and refuses bot- accounts on the normal ports. Handlers and saves are unchanged.
 2. **Secret.** 32 random bytes generated on first start into `game/server/bots/bot_secret.key`, protected from deploy, never committed, printed or logged.
 3. **Bot host core.** Shared/ only (frame format and cipher in `asio_socket.h`, packet structs, build proof). Its own network thread modelled on `client/net_link.cpp`. Login is LoginRequest, then EnterGame, then RequestInitPlayer. Keepalives and motion are paced like a real client (`packet_guard.cpp`).
 4. **World model.** Reads map tile files and world.db read-only. Its own A* pathing (neither side has real pathfinding). Building entrances come from `map_teleport_locations`.
@@ -22,7 +22,7 @@ A separate C++20 program, `sources/bot_host/`, that runs on the server machine a
    - `behaviours`: weights, maps, level ranges.
    - `logout`: buildings, idle seconds, task timeout.
    - `reports`.
-   - `safety`: allowed environments.
+   - `safety`: an opt-in reminder; the server side decides (d-153).
 
 ## Build order (each its own ticket, blocking in order)
 
@@ -34,13 +34,13 @@ A separate C++20 program, `sources/bot_host/`, that runs on the server machine a
 6. Bug detection and reports.
 7. Scale run: 200 bots on DEV. Measure the tick time and fix hot spots.
 
-## Open questions (user)
+## Settled by the user (2026-12-05)
 
-1. Environments: DEV only, or DEV and TEST?
-2. Bot character names: what pattern? No hyphen is allowed, and players see these names.
-3. May bots trade, party and fight real players?
-4. May the bot host use the project logging library (today limited to client and server)?
-5. Reports: files under `game/server/bots/reports/`, or filed automatically as HH- tickets?
+- d-153: any environment, opt-in by the server's host (`bots.enabled` false by default everywhere; no PROD refusal).
+- d-154: character names drawn from `bot-names.json` (1000 names, generated beside bots.json, editable).
+- d-155: full interaction with real players.
+- d-156: reports to `game/server/bots/reports/`; the coordinator triages them into HH- tickets.
+- d-157: the bot host uses hb::logger.
 
 ## Not verified
 

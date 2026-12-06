@@ -18,6 +18,11 @@
 - d-150 The bots are a separate program, not code inside the server. Before deciding where bot code lives.
 - d-151 The bot program is configured by a bots.json. Before adding bot settings.
 - d-152 The bot program connects to a server socket whose handshake requires a local peer and a shared secret. Before building bot admission.
+- d-153 Bots may run on any environment, only when the server's host opts in. Before gating the bot socket.
+- d-154 Bot character names come from a configurable bot-names.json of 1000 names. Before naming bot characters.
+- d-155 Bots interact fully with real players. Before limiting what bots may do with players.
+- d-156 Bot bug reports go to files; the coordinator triages them into tickets. Before wiring bot reports.
+- d-157 The bot host may use the project logging library. Before adding logging to the bot host.
 
 ## d-014 Git follows the global rules
 
@@ -135,3 +140,38 @@
 - Quote, same day: "Add a secret then" (after being told localhost alone admits any local process or tunnel).
 - Decided: the handshake also needs a shared secret from the server's local config; either failure refuses it.
 - Recorded in: HH-0649.
+
+## d-153 Bots run where the hoster opts in
+
+- Date: 2026-12-05.
+- Quote: "Any, opt in by server hoster" (answering which environments may run bots; DEV only was recommended).
+- Decided: the bot socket is off by default on every environment, PROD included; the server's host turns it on in the server's config.
+- Recorded in: HH-0649, `.claude/design/plans/hh-0649-bot-host.md`.
+
+## d-154 Bot names come from bot-names.json
+
+- Date: 2026-12-05.
+- Quote: "Create a list of 1000 names in a json called bot-names.json so it's configurable as well".
+- Decided: a bot-names.json holds 1000 character names the bot program draws from; the hoster can edit it.
+- Recorded in: HH-0649, `.claude/design/plans/hh-0649-bot-host.md`.
+
+## d-155 Bots interact fully with real players
+
+- Date: 2026-12-05.
+- Quote: "Full interaction" (answering whether bots may trade, party and fight real players).
+- Decided: bots behave like players toward everyone: trade, party and fight real players, with real saves on both sides.
+- Recorded in: HH-0649, `.claude/design/plans/hh-0649-bot-host.md`.
+
+## d-156 Bot reports go to files, triaged by the coordinator
+
+- Date: 2026-12-05.
+- Quote: "Files, PM triages (Recommended)".
+- Decided: reports are written under game/server/bots/reports/; the coordinator reviews them and files real bugs as HH- tickets.
+- Recorded in: HH-0649, `.claude/design/plans/hh-0649-bot-host.md`.
+
+## d-157 The bot host may use hb::logger
+
+- Date: 2026-12-05.
+- Quote: "Yes, allow bot host (Recommended)" (the logging library was limited to client and server).
+- Decided: the bot host uses hb::logger like client and server; CLAUDE.md's logging rule names it.
+- Recorded in: HH-0649, `.claude/design/plans/hh-0649-bot-host.md`.

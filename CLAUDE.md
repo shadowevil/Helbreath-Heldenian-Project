@@ -82,7 +82,7 @@ SDL's standard; index and sidecars `.claude/docs/versioning.md` (read before any
 
 ## Logging
 
-`#include "log.h"` -> `hb::logger::error`, `warn`, `log`, `debug`; channels via `hb::logger::log<log_channel::security>(...)`. **Client and Server only:** `shared/` must not use the logging system (use `std::printf` or standard I/O).
+`#include "log.h"` -> `hb::logger::error`, `warn`, `log`, `debug`; channels via `hb::logger::log<log_channel::security>(...)`. **Client, Server and the bot host only** (d-157): `shared/` must not use the logging system (use `std::printf` or standard I/O).
 
 ## Agent Teams
 
