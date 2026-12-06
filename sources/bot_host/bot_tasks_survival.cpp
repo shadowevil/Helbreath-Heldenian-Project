@@ -1,0 +1,329 @@
+// bot_tasks_survival.cpp: the escape and rest task. Notes: bot_tasks_survival.h.
+
+#include "bot_tasks_survival.h"
+#include "bot_tasks_hunt.h"
+#include "bot_brain.h"
+#include "bot_game_data.h"
+#include "bot_log_channels.h"
+#include "bot_survival.h"
+#include "log.h"
+#include <algorithm>
+#include <format>
+#include <utility>
+
+namespace hb::bot_host
+{
+
+constexpr int flee_slack = 3;               // a flight leg looks this far past the distance it wants
+constexpr std::size_t walk_tries = 5;
+constexpr int shuffle_min_s = 40;           // a resting player shifts a step now and then
+constexpr int shuffle_max_s = 120;
+constexpr double shuffle_chance = 0.35;
+
+survival_task::survival_task(task_context& context, mode kind, std::string reason)
+	: m_mode(kind)
+	, m_reason(std::move(reason))
+	, m_seen_deaths(context.session.deaths())
+{
+}
+
+std::string_view survival_task::phase_name() const
+{
+	switch (m_phase)
+	{
+	case phase::starting: return "starting";
+	case phase::flee:     return "flee";
+	case phase::recall:   return "recall";
+	case phase::settle:   return "settle";
+	case phase::rest:     return "rest";
+	case phase::done:     return "done";
+	}
+	return "unknown";
+}
+
+task_result survival_task::update(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	if (session.current_state() != bot_session::state::in_game) return task_result::running;
+	if (session.deaths() != m_seen_deaths)
+	{
+		finish(context, now, "it died (the restart heals)");
+		return task_result::finished;
+	}
+	if (session.dead()) return task_result::running;
+	if (m_phase == phase::starting) begin(context, now);
+	track_hits(context, now);
+	if (m_stop_requested && (m_mode == mode::rest || (m_mode == mode::escape && !running_away())))
+	{
+		finish(context, now, "stopped");
+		return task_result::finished;
+	}
+	switch (m_phase)
+	{
+	case phase::flee:     update_flee(context, now); break;
+	case phase::recall:   update_recall(context, now); break;
+	case phase::settle:   update_settle(context, now); break;
+	case phase::rest:     update_rest(context, now); break;
+	case phase::starting:
+	case phase::done:     break;
+	}
+	return m_phase == phase::done ? task_result::finished : task_result::running;
+}
+
+void survival_task::begin(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	const bot_character& character = session.character();
+	m_started_ms = now;
+	m_checked_hp = session.hp();
+	m_zones = danger_zones(context.data, {session.navigation().map_name()}, character.level, character.max_hp);
+	m_hits.reset(session);
+	hb::logger::log<hb::log_channel::brain>("{}: {} on {} ({},{}) at {}/{} HP{}: {}", session.account(), m_mode == mode::escape ? "escapes"
+		: m_mode == mode::logout_rest ? "rests before logging out" : "rests", session.navigation().map_name(), session.navigation().position().x,
+		session.navigation().position().y, session.hp(), character.max_hp, character.poisoned ? ", poisoned" : "", m_reason);
+	if (m_mode == mode::escape)
+	{
+		m_last_hit_ms = now;   // it was attacked just now: the recall waits from here at least
+		// A leg may not start yet (the cancelled walk's step in flight): update_flee retries while it is pressed
+		if (!flee_leg(context, now)) m_phase = phase::flee;
+		return;
+	}
+	settle(context, now);
+}
+
+void survival_task::track_hits(const task_context& context, bot_time now)
+{
+	const int hp = context.session.hp();
+	// An attack restarts the server's recall lock; a poison tick does not (it names no monster next to the bot)
+	if (hp < m_checked_hp && (!context.session.character().poisoned || monster_attacks_me(context.session, now))) m_last_hit_ms = now;
+	m_checked_hp = hp;
+}
+
+std::optional<tile_pos> survival_task::nearest_monster(const task_context& context, int reach) const
+{
+	const navigator& nav = context.session.navigation();
+	std::optional<tile_pos> nearest;
+	int best = reach + 1;
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		const npc_info* info = context.data.npc(npc->config_id);
+		if (!info || !is_prey(*info)) continue;
+		const int distance = chebyshev(npc->tile, nav.position());
+		if (distance < best)
+		{
+			best = distance;
+			nearest = npc->tile;
+		}
+	}
+	return nearest;
+}
+
+bool survival_task::walk_away(task_context& context, tile_pos away_from, int min_from)
+{
+	navigator& nav = context.session.navigation();
+	const map_grid* grid = context.world.maps.get(nav.map_name());
+	if (!grid || nav.busy()) return false;
+	const tile_pos from = nav.position();
+	const std::string map = nav.map_name();
+	auto tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack,
+		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile); });
+	std::shuffle(tiles.begin(), tiles.end(), context.random);
+	for (std::size_t i = 0; i < std::min(tiles.size(), walk_tries); ++i)
+	{
+		if (nav.walk_to(map, tiles[i].x, tiles[i].y)) return true;
+	}
+	return false;
+}
+
+bool survival_task::flee_leg(task_context& context, bot_time now)
+{
+	const navigator& nav = context.session.navigation();
+	std::optional<tile_pos> away;
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (hunt_task::attacks_me(*npc, nav.position(), now)) away = npc->tile;
+	}
+	if (!away) away = nearest_monster(context, 4);
+	if (!away || m_flee_legs >= max_flee_legs || !walk_away(context, *away, flee_distance)) return false;
+	++m_flee_legs;
+	m_phase = phase::flee;
+	return true;
+}
+
+void survival_task::update_flee(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (nav.status() == task_status::running || nav.busy()) return;
+	// Still hit, or something close: another leg; else stand and wait out the recall lock
+	const bool pressed = (m_last_hit_ms && !reached(now, *m_last_hit_ms + hit_memory_ms)) || nearest_monster(context, 3);
+	if (pressed && flee_leg(context, now)) return;
+	m_phase = phase::recall;
+	hb::logger::log<hb::log_channel::brain>("{}: fled {} legs to {} ({},{}) at {} HP", context.session.account(), m_flee_legs, nav.map_name(),
+		nav.position().x, nav.position().y, context.session.hp());
+}
+
+void survival_task::update_recall(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	const bot_character& character = session.character();
+	if (m_recall_sent_ms)
+	{
+		if (session.placements() != m_placements_before)
+		{
+			m_recalled = true;
+			context.brain.note_recall();
+			hb::logger::log<hb::log_channel::brain>("{}: recalled to {} ({},{}) at {} HP", session.account(), nav.map_name(), nav.position().x,
+				nav.position().y, session.hp());
+			m_zones = danger_zones(context.data, {nav.map_name()}, character.level, character.max_hp);
+			settle(context, now);
+			return;
+		}
+		const bool refused = character.uses_refused > m_refused_before || character.recalls_refused > m_restricted_before;
+		if (!refused && !reached(now, *m_recall_sent_ms + recall_answer_ms)) return;
+		m_recall_sent_ms.reset();
+		hb::logger::log<hb::log_channel::brain>("{}: recall {} (try {} of {})", session.account(), refused ? "refused" : "unanswered", m_recall_tries,
+			max_recall_tries);
+		if (m_recall_tries >= max_recall_tries)
+		{
+			settle(context, now);
+			return;
+		}
+		m_last_hit_ms = now;   // wait the lock out again
+		return;
+	}
+	// Something on it again: run on rather than stand under attack
+	if (m_last_hit_ms && !reached(now, *m_last_hit_ms + hit_memory_ms) && monster_attacks_me(session, now) && flee_leg(context, now)) return;
+	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up)
+	if (m_hits.update(context, name(), now) == hit_answer::result::defending) return;
+	if (count_for(context.data, character, item_use::recall) == 0)
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: no recall scroll{}; rests where it fled to", session.account(),
+			character.magic_mastery[12] != 0 ? " (it knows the recall spell; casting comes with B6)" : "");
+		settle(context, now);
+		return;
+	}
+	if (reached(now, m_started_ms + escape_limit_ms))
+	{
+		settle(context, now);
+		return;
+	}
+	if (m_last_hit_ms && !reached(now, *m_last_hit_ms + m_recall_wait_ms)) return;
+	if (nav.status() == task_status::running) nav.cancel();   // the teleport's init data would fail a walk
+	if (nav.busy()) return;
+	m_placements_before = session.placements();
+	m_refused_before = character.uses_refused;
+	m_restricted_before = character.recalls_refused;
+	if (!context.brain.survival().use_recall(session, context.data, now)) return;   // a potion's answer is still out: next tick
+	++m_recall_tries;
+	m_recall_sent_ms = now;
+	m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, 1500);
+	hb::logger::log<hb::log_channel::brain>("{}: reads a recall scroll at {} HP (try {})", session.account(), session.hp(), m_recall_tries);
+}
+
+void survival_task::settle(task_context& context, bot_time now)
+{
+	m_phase = phase::settle;
+	const auto monster = nearest_monster(context, rest_clearance);
+	const navigator& nav = context.session.navigation();
+	const bool in_zone = in_danger(m_zones, nav.map_name(), nav.position());
+	if ((monster || in_zone) && m_settle_legs < max_settle_legs && walk_away(context, monster.value_or(nav.position()), rest_clearance + 2))
+	{
+		++m_settle_legs;
+		return;
+	}
+	start_rest(context, now);
+}
+
+void survival_task::update_settle(task_context& context, bot_time now)
+{
+	const navigator& nav = context.session.navigation();
+	if (nav.status() == task_status::running || nav.busy()) return;
+	settle(context, now);
+}
+
+void survival_task::start_rest(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	m_phase = phase::rest;
+	if (!m_rest_started_ms)
+	{
+		m_rest_started_ms = now;   // the limit runs from the first rest, through any defence and settle after it
+		context.brain.note_rest();
+	}
+	m_check_hp = session.hp();
+	m_hp_at_rest = session.hp();
+	m_stalls = 0;
+	m_next_check_ms = now + progress_check_ms;
+	m_next_shuffle_ms = now + static_cast<bot_time>(random_between(context.random, shuffle_min_s, shuffle_max_s)) * 1000;
+	m_hits.reset(session);
+	session.set_combat_mode(false);   // a resting player puts the weapon away
+	const navigator& nav = session.navigation();
+	hb::logger::log<hb::log_channel::brain>("{}: rests on {} ({},{}) from {}/{} HP, hunger {}{}", session.account(), nav.map_name(), nav.position().x,
+		nav.position().y, session.hp(), session.character().max_hp, session.character().hunger, session.character().poisoned ? ", poisoned" : "");
+}
+
+bool survival_task::rested(const task_context& context) const
+{
+	const bot_character& character = context.session.character();
+	const survival_thresholds limits = context.brain.thresholds();
+	const int max_hp = std::max(character.max_hp, 1);
+	if (m_mode == mode::logout_rest) return !character.poisoned && context.session.hp() >= max_hp * limits.logout_hp;
+	return context.session.hp() >= std::min(max_hp * limits.rest_until_hp, static_cast<double>(max_hp));
+}
+
+void survival_task::update_rest(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	switch (m_hits.update(context, name(), now))
+	{
+	case hit_answer::result::defending: return;
+	case hit_answer::result::done:
+		settle(context, now);   // from wherever the defence left it
+		return;
+	case hit_answer::result::none: break;
+	}
+	if (rested(context))
+	{
+		finish(context, now, "rested");
+		return;
+	}
+	const bot_time limit = m_mode == mode::logout_rest ? logout_rest_limit_ms : rest_limit_ms;
+	if (reached(now, *m_rest_started_ms + limit))
+	{
+		finish(context, now, std::format("{} min up", limit / 60000));
+		return;
+	}
+	if (reached(now, m_next_check_ms))
+	{
+		m_next_check_ms = now + progress_check_ms;
+		m_stalls = session.hp() > m_check_hp ? 0 : m_stalls + 1;
+		m_check_hp = session.hp();
+		// A poisoned bot resting for its logout waits for the cure (a chance every tick), whatever its HP does
+		if (m_stalls >= max_stalls && !(m_mode == mode::logout_rest && session.character().poisoned))
+		{
+			finish(context, now, std::format("its HP does not come back (hunger {}: regeneration stops at 0 until it eats)", session.character().hunger));
+			return;
+		}
+	}
+	navigator& nav = session.navigation();
+	if (!reached(now, m_next_shuffle_ms) || nav.status() == task_status::running || nav.busy()) return;
+	m_next_shuffle_ms = now + static_cast<bot_time>(random_between(context.random, shuffle_min_s, shuffle_max_s)) * 1000;
+	if (!chance(context.random, shuffle_chance)) return;
+	const map_grid* grid = context.world.maps.get(nav.map_name());
+	if (!grid) return;
+	const tile_pos from = nav.position();
+	const tile_pos tile{from.x + random_between(context.random, -2, 2), from.y + random_between(context.random, -2, 2)};
+	if (tile != from && !in_danger(m_zones, nav.map_name(), tile) && standable(*grid, nav, from, tile)) nav.walk_to(nav.map_name(), tile.x, tile.y);
+}
+
+void survival_task::finish(task_context& context, bot_time now, std::string_view why)
+{
+	const bot_session& session = context.session;
+	hb::logger::log<hb::log_channel::brain>("{}: {} over after {:.0f} s: {} ({} HP{}{}{})", session.account(), name(),
+		(now - m_started_ms) / 1000.0, why, session.hp(), m_phase == phase::rest ? std::format(", from {}", m_hp_at_rest) : std::string(),
+		m_mode == mode::escape ? std::format(", {} flight legs", m_flee_legs) : std::string(), m_recalled ? ", recalled" : "");
+	m_phase = phase::done;
+}
+
+} // namespace hb::bot_host

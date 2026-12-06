@@ -101,7 +101,8 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	m_progress.open(progress_file, std::ios::binary | std::ios::trunc);
 	if (!m_progress) hb::logger::warn("Population: cannot write {}; the run goes on without it", progress_file.string());
 	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s,task,kills,kills_per_hour,"
-		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used,citizen,points_unspent,stats\n";
+		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used,citizen,points_unspent,stats,"
+		"hp,max_hp,hunger,poisoned,potions,food,cures,escapes,recalls,rests,deaths_remembered\n";
 	m_started_ms = now_ms();
 	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
@@ -253,7 +254,9 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		++m_entered;
 	}
 	agent.brain->update(session, now);
-	agent.brain->update_stats(session, agent.task && agent.task->busy_fighting(), now);
+	const bool fighting = agent.task && agent.task->busy_fighting();
+	agent.brain->update_stats(session, fighting, now);
+	agent.brain->update_survival(session, fighting, now);
 	// A citizen's home is its town, whatever its number says (one that joined the other town before HH-0665 would be recalled from it)
 	if (const std::string side = session.character().side(); side != "none" && side != agent.home_town)
 	{
@@ -280,9 +283,16 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		else
 		{
 			agent.task = choose_task(context, agent.leaving);
-			agent.logout_assigned = agent.leaving;
+			agent.logout_assigned = agent.task->name() == "logout";   // a leaving bot may rest first (HH-0666)
 		}
 		agent.recovering = false;
+	}
+	else if (agent.brain->wants_escape(session, *agent.task, now))
+	{
+		// Losing a fight: whatever it was doing, it runs (a leaving bot too; its logout is chosen again afterwards)
+		if (session.navigation().status() == task_status::running) session.navigation().cancel();
+		agent.task = agent.brain->escape_task(context);
+		agent.logout_assigned = false;
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
@@ -573,7 +583,7 @@ void bot_population::write_progress_rows(bot_time now)
 		const hunt_counters& hunt = agent->brain->counters();
 		const motion_stats& motions = session.navigation().total_stats();
 		const stat_block& stats = character.stats;
-		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{},{},{},{:.1f},{},{},{},{},{},{},{},{},{},{},{}/{}/{}/{}/{}/{}\n",
+		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{},{},{},{:.1f},{},{},{},{},{},{},{},{},{},{},{}/{}/{}/{}/{}/{}",
 			(now - m_started_ms) / 1000,
 			session.account(), session.character_name(), build_name(agent->brain->build()), character.level, character.exp,
 			m_context.data.exp_to_next(character.level), exp_per_hour, character.gold(), session.navigation().map_name(), session.deaths(),
@@ -582,6 +592,9 @@ void bot_population::write_progress_rows(bot_time now)
 			motions.rejected[hb::shared::action::motion_reject::too_fast], character.combat_mode_code(), character.bag_used(),
 			character.location.empty() ? "?" : character.location, character.stat_points, stats.str, stats.vit, stats.dex, stats.intel, stats.mag,
 			stats.chr);
+		const survival_guard::counters& used = agent->brain->survival().used();
+		m_progress << std::format(",{},{},{},{},{},{},{},{},{},{},{}\n", session.hp(), character.max_hp, character.hunger, character.poisoned ? 1 : 0,
+			used.potions, used.food, used.cures, hunt.escapes, hunt.recalls, hunt.rests, agent->brain->knowledge().deaths().size());
 	}
 	m_progress.flush();
 }

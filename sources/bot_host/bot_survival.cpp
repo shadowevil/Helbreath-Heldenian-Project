@@ -1,0 +1,406 @@
+// bot_survival.cpp: survival thresholds, item choice, the survival guard and the death memory. Notes: bot_survival.h.
+
+#include "bot_survival.h"
+#include "bot_character.h"
+#include "bot_game_data.h"
+#include "bot_knowledge.h"
+#include "bot_log_channels.h"
+#include "bot_planner.h"
+#include "bot_session.h"
+#include "bot_tasks.h"
+#include "item/item_enums.h"
+#include "log.h"
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <limits>
+
+namespace hb::bot_host
+{
+
+namespace item_ids = hb::shared::item;
+
+constexpr int consumable_type = 1;    // items.item_type of potions, food and scrolls
+constexpr int recall_effect_value = 1;   // the Magic effect's value1 the server teleports for (item_manager.cpp use_item_handler)
+
+survival_thresholds survival_thresholds_for(double caution)
+{
+	const double c = std::clamp(caution, 0.0, 1.0);
+	survival_thresholds limits;
+	limits.potion_hp = 0.40 + 0.20 * c;
+	limits.flee_hp = 0.25 + 0.10 * c;
+	limits.rest_below_hp = 0.55 + 0.25 * c;
+	limits.rest_until_hp = 0.85 + 0.10 * c;
+	limits.logout_hp = 0.60 + 0.20 * c;
+	limits.mana = 0.30;
+	limits.stamina = 0.15;
+	limits.eat_hunger = 25 + static_cast<int>(std::lround(15.0 * c));
+	return limits;
+}
+
+std::string_view item_use_name(item_use::type use)
+{
+	switch (use)
+	{
+	case item_use::health:  return "health potion";
+	case item_use::mana:    return "mana potion";
+	case item_use::stamina: return "revitalizing potion";
+	case item_use::cure:    return "cure (revitalizing potion)";
+	case item_use::food:    return "food";
+	case item_use::recall:  return "recall scroll";
+	}
+	return "item";
+}
+
+bool serves(const item_info& item, item_use::type use)
+{
+	if (item.type != consumable_type) return false;
+	const auto effect = static_cast<item_ids::ItemEffectType>(item.effect_type);
+	switch (use)
+	{
+	case item_use::health:  return effect == item_ids::ItemEffectType::HP;
+	case item_use::mana:    return effect == item_ids::ItemEffectType::MP;
+	case item_use::stamina:
+	case item_use::cure:    return effect == item_ids::ItemEffectType::SP;
+	case item_use::food:    return effect == item_ids::ItemEffectType::HPStock;
+	case item_use::recall:  return effect == item_ids::ItemEffectType::Magic && !item.effect_values.empty() && item.effect_values[0] == recall_effect_value;
+	}
+	return false;
+}
+
+double average_effect(const item_info& item)
+{
+	const auto& v = item.effect_values;
+	if (v.size() < 3 || v[0] <= 0 || v[1] <= 0) return 0.0;
+	return v[0] * (v[1] + 1) / 2.0 + v[2];
+}
+
+int count_for(const game_data& data, const bot_character& character, item_use::type use)
+{
+	int count = 0;
+	for (const item_slot& slot : character.bag)
+	{
+		if (slot.empty()) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (info && serves(*info, use)) count += static_cast<int>(std::max<std::uint64_t>(slot.count, 1));
+	}
+	return count;
+}
+
+int pick_item(const game_data& data, const bot_character& character, item_use::type use, int need)
+{
+	const bool by_price = use == item_use::cure || use == item_use::recall;
+	int best = -1;
+	double best_gap = std::numeric_limits<double>::max();
+	double best_size = 0.0;
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		if (slot.empty()) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (!info || !serves(*info, use)) continue;
+		// The cheapest for a cure or a scroll; else the nearest the need, the smaller on a tie
+		const double size = by_price ? info->sell_price : average_effect(*info);
+		const double gap = by_price ? size : std::abs(size - need);
+		if (best < 0 || gap < best_gap || (gap == best_gap && size < best_size))
+		{
+			best = static_cast<int>(i);
+			best_gap = gap;
+			best_size = size;
+		}
+	}
+	return best;
+}
+
+survival_view survival_view_of(const game_data& data, const bot_character& character, bool mage, bool fighting, int threat)
+{
+	survival_view view;
+	view.hp = character.hp;
+	view.max_hp = std::max(character.max_hp, 1);
+	view.mp = character.mp;
+	view.max_mp = character.max_mp;
+	view.sp = character.sp;
+	view.max_sp = character.max_sp;
+	view.hunger = character.hunger;
+	view.poisoned = character.poisoned;
+	view.mage = mage;
+	view.fighting = fighting;
+	view.threat = threat;
+	// One pass over the bag (it runs every tick for every bot)
+	for (const item_slot& slot : character.bag)
+	{
+		if (slot.empty()) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (!info) continue;
+		const int count = static_cast<int>(std::max<std::uint64_t>(slot.count, 1));
+		if (serves(*info, item_use::health))
+		{
+			view.health_items += count;
+			const double effect = average_effect(*info);
+			if (view.smallest_health == 0.0 || effect < view.smallest_health) view.smallest_health = effect;
+		}
+		else if (serves(*info, item_use::mana)) view.mana_items += count;
+		else if (serves(*info, item_use::stamina)) view.stamina_items += count;
+		else if (serves(*info, item_use::food)) view.food_items += count;
+		else if (serves(*info, item_use::recall)) view.recall_items += count;
+	}
+	return view;
+}
+
+std::optional<item_use::type> next_item_use(const survival_view& view, const survival_thresholds& limits, std::uint8_t blocked)
+{
+	const auto open = [blocked](item_use::type use) { return (blocked & use_bit(use)) == 0; };
+	const bool fight_wound = view.fighting && view.threat > 0 && view.hp < 2.5 * view.threat && view.max_hp - view.hp >= view.smallest_health / 2.0;
+	const bool low_hp = view.hp < view.max_hp * limits.potion_hp || fight_wound;
+	if (open(item_use::health) && view.health_items > 0 && view.hp < view.max_hp && low_hp) return item_use::health;
+	if (open(item_use::cure) && view.poisoned && view.stamina_items > 0) return item_use::cure;
+	if (open(item_use::stamina) && view.fighting && view.stamina_items > 0 && view.max_sp > 0 && view.sp < view.max_sp * limits.stamina)
+	{
+		return item_use::stamina;
+	}
+	if (open(item_use::mana) && view.mage && view.mana_items > 0 && view.max_mp > 0 && view.mp < view.max_mp * limits.mana) return item_use::mana;
+	if (open(item_use::food) && !view.fighting && view.food_items > 0 && view.hunger >= 0 && view.hunger <= limits.eat_hunger) return item_use::food;
+	return std::nullopt;
+}
+
+bool should_escape(const survival_view& view, const survival_thresholds& limits, bool attacked)
+{
+	if (!attacked || view.hp <= 0) return false;
+	const double flee_at = view.max_hp * limits.flee_hp;
+	return view.hp < flee_at && (view.health_items == 0 || view.hp < flee_at / 2.0);
+}
+
+bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot_time> resting_since_ms, std::optional<bot_time> last_escape_ms,
+	bot_time now)
+{
+	if (last_escape_ms && !reached(now, *last_escape_ms + escape_cooldown_ms)) return false;
+	if (!task_is_escape) return true;
+	return broke_contact && resting_since_ms && reached(now, *resting_since_ms + escape_min_rest_ms);
+}
+
+bool wants_rest(const survival_view& view, const survival_thresholds& limits)
+{
+	return !view.fighting && view.hunger != 0 && view.hp > 0 && view.hp < view.max_hp * limits.rest_below_hp;
+}
+
+bool hurt_for_logout(const survival_view& view, const survival_thresholds& limits)
+{
+	return view.poisoned || view.hp < view.max_hp * limits.logout_hp;
+}
+
+int adjacent_threat(const bot_session& session, const game_data& data, std::uint16_t except)
+{
+	const navigator& nav = session.navigation();
+	int total = 0;
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (npc->id == except || chebyshev(npc->tile, nav.position()) > 1) continue;
+		// Monsters only: a guard or a shopkeeper next to it (no exp, never hostile to it) is no threat
+		const npc_info* info = data.npc(npc->config_id);
+		if (info && is_prey(*info)) total += info->max_damage;
+	}
+	return total;
+}
+
+double death_weight(const death_record& death, double play_seconds)
+{
+	const double age = std::max(play_seconds - death.play_seconds, 0.0);
+	return std::exp(-age / death_memory_seconds);
+}
+
+double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds)
+{
+	double danger = 0.0;
+	for (const death_record& death : deaths)
+	{
+		if (death.map != map) continue;
+		if (death.x < x - death_reach || death.y < y - death_reach || death.x > x + width - 1 + death_reach || death.y > y + height - 1 + death_reach) continue;
+		danger += death_weight(death, play_seconds);
+	}
+	return danger;
+}
+
+double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds)
+{
+	if (config_id < 0) return 0.0;
+	double danger = 0.0;
+	for (const death_record& death : deaths)
+	{
+		if (death.killer_config == config_id) danger += death_weight(death, play_seconds);
+	}
+	return danger * killer_kind_share;
+}
+
+double danger_factor(double danger, double caution)
+{
+	return 1.0 / (1.0 + (20.0 + 20.0 * std::clamp(caution, 0.0, 1.0)) * std::max(danger, 0.0));
+}
+
+std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
+	double caution)
+{
+	std::vector<double> factors;
+	factors.reserve(spots.size());
+	for (const hunting_spot& spot : spots)
+	{
+		const double danger = area_danger(deaths, spot.map, spot.x, spot.y, spot.width, spot.height, play_seconds)
+			+ kind_danger(deaths, spot.npc_config_id, play_seconds);
+		factors.push_back(danger_factor(danger, caution));
+	}
+	return factors;
+}
+
+void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds)
+{
+	std::erase_if(deaths, [play_seconds](const death_record& death) { return death_weight(death, play_seconds) < min_death_weight; });
+	if (deaths.size() > max_deaths_kept) deaths.erase(deaths.begin(), deaths.end() - static_cast<std::ptrdiff_t>(max_deaths_kept));
+}
+
+int killer_config(const game_data& data, std::string_view killer)
+{
+	constexpr std::string_view prefix = "npc.";
+	constexpr std::string_view suffix = ".name";
+	if (!killer.starts_with(prefix) || !killer.ends_with(suffix) || killer.size() <= prefix.size() + suffix.size()) return -1;
+	const std::string_view name = killer.substr(prefix.size(), killer.size() - prefix.size() - suffix.size());
+	for (const auto& [id, npc] : data.npcs())
+	{
+		if (npc.name == name) return id;
+	}
+	return -1;
+}
+
+void survival_guard::reset()
+{
+	m_pending.reset();
+	m_wanted.reset();
+	m_act_at_ms = 0;
+	m_next_use_ms = 0;
+	m_blocked_until = {};
+	m_next_refusal_log_ms = 0;
+	m_used = {};
+}
+
+std::uint8_t survival_guard::blocked(bot_time now) const
+{
+	std::uint8_t mask = 0;
+	for (std::size_t use = 0; use < m_blocked_until.size(); ++use)
+	{
+		if (!reached(now, m_blocked_until[use])) mask |= use_bit(static_cast<item_use::type>(use));
+	}
+	return mask;
+}
+
+void survival_guard::update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
+	std::mt19937& random, bot_time now)
+{
+	if (session.dead() || session.current_state() != bot_session::state::in_game)
+	{
+		m_wanted.reset();
+		m_pending.reset();   // a use out at a death: the restart's bag is no answer to it
+		return;
+	}
+	if (m_pending)
+	{
+		follow(session, random, now);
+		return;
+	}
+	if (!reached(now, m_next_use_ms)) return;
+
+	const bot_character& character = session.character();
+	const survival_view view = survival_view_of(data, character, mage, fighting, threat);
+	const survival_thresholds limits = survival_thresholds_for(traits.caution);
+	const auto wanted = next_item_use(view, limits, blocked(now));
+	if (!wanted)
+	{
+		m_wanted.reset();
+		return;
+	}
+	if (m_wanted != wanted)
+	{
+		// A player sees the need, then reaches for the item: quicker when it is bad
+		m_wanted = wanted;
+		const bool critical = view.hp < view.max_hp * limits.flee_hp;
+		const int low = critical ? 150 : 300;
+		const int high = critical ? 450 : 1200;
+		const double scale = critical ? 1.0 : std::clamp(traits.pause_scale, 0.5, 3.0);
+		m_act_at_ms = now + static_cast<bot_time>(std::uniform_int_distribution<int>(low, high)(random) * scale);
+	}
+	if (!reached(now, m_act_at_ms)) return;
+
+	int need = 0;
+	switch (*wanted)
+	{
+	case item_use::health:  need = view.max_hp - view.hp; break;
+	case item_use::mana:    need = view.max_mp - view.mp; break;
+	case item_use::stamina: need = view.max_sp - view.sp; break;
+	case item_use::food:    need = 100 - std::max(view.hunger, 0); break;
+	case item_use::cure:
+	case item_use::recall:  break;
+	}
+	const int slot = pick_item(data, character, *wanted, need);
+	if (slot >= 0 && send(session, slot, *wanted, now))
+	{
+		const item_info* info = data.item(character.bag[static_cast<std::size_t>(slot)].item_id);
+		hb::logger::log<hb::log_channel::brain>("{}: uses {} ({}, slot {}) at hp {}/{} mp {}/{} sp {}/{} hunger {}{}; {} of that kind left after it",
+			session.account(), item_use_name(*wanted), info ? info->name : "?", slot, view.hp, view.max_hp, view.mp, view.max_mp, view.sp, view.max_sp,
+			view.hunger, view.poisoned ? ", poisoned" : "", count_for(data, character, *wanted) - 1);
+	}
+	m_wanted.reset();
+}
+
+bool survival_guard::use_recall(bot_session& session, const game_data& data, bot_time now)
+{
+	if (m_pending || !reached(now, m_next_use_ms)) return false;
+	const int slot = pick_item(data, session.character(), item_use::recall, 0);
+	return slot >= 0 && send(session, slot, item_use::recall, now);
+}
+
+bool survival_guard::send(bot_session& session, int slot, item_use::type use, bot_time now)
+{
+	const bot_character& character = session.character();
+	if (!session.use_item(slot)) return false;
+	m_pending = pending_use{slot, character.bag[static_cast<std::size_t>(slot)].item_id, use, character.items_used, character.uses_refused, now};
+	return true;
+}
+
+void survival_guard::follow(const bot_session& session, std::mt19937& random, bot_time now)
+{
+	const bot_character& character = session.character();
+	const pending_use& use = *m_pending;
+	const bool spent = character.items_used > use.used_before || character.bag[static_cast<std::size_t>(use.slot)].item_id != use.item_id;
+	const bool refused = character.uses_refused > use.refused_before;
+	const bool timed_out = reached(now, use.sent_ms + answer_timeout_ms);
+	if (!spent && !refused && !timed_out) return;
+	if (spent)
+	{
+		switch (use.use)
+		{
+		case item_use::food:   ++m_used.food; break;
+		case item_use::cure:   ++m_used.cures; break;
+		case item_use::recall: ++m_used.recalls; break;
+		default:               ++m_used.potions; break;
+		}
+	}
+	else
+	{
+		// Kept or unanswered: the same use would be kept again (a max HP it misjudges, say), so that kind waits
+		++m_used.refused;
+		const int backoff_s = std::uniform_int_distribution<int>(refusal_backoff_min_s, refusal_backoff_max_s)(random);
+		block(use.use, now + static_cast<bot_time>(backoff_s) * 1000);
+		const auto line = std::format("{}: {} in slot {} {}; no {} for {} s ({} refused this session)", session.account(), item_use_name(use.use),
+			use.slot, refused ? "kept by the server (it would do nothing now)" : "unanswered", item_use_name(use.use), backoff_s, m_used.refused);
+		if (reached(now, m_next_refusal_log_ms))
+		{
+			m_next_refusal_log_ms = now + refusal_log_ms;
+			hb::logger::log<hb::log_channel::brain>("{}", line);
+		}
+		else
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}", line);
+		}
+	}
+	m_pending.reset();
+	m_next_use_ms = now + after_answer_ms + std::uniform_int_distribution<bot_time>(150, 500)(random);
+}
+
+} // namespace hb::bot_host

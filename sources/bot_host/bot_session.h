@@ -142,6 +142,24 @@ public:
 	/// <summary>Asks for citizenship as the city hall menu does: RequestCivilRight (0x0FC9420E) header only, msg_type Confirm. The
 	/// caller checks the map first (citizenship_refusal). False when not in the game or dead.</summary>
 	bool request_civil_right();
+	/// <summary>Uses a bag item as the client does for a potion, food or scroll (dialog_box_inventory.cpp, screen_on_game_hotkeys.cpp):
+	/// CommandCommon ReqUseItem with the slot, target 0,0 and dest_item_index -1. False when not in the game, dead or the slot is empty.</summary>
+	/// <remarks>The server drops a use sooner than 100 ms after the last with no reply (d-076); otherwise it answers with
+	/// ItemDepletedEraseItem (spent) or set_item_count use_refused (kept, d-131). A recall scroll's teleport comes as init data
+	/// (teleport_handler.cpp request_teleport_handler: no auth step). The caller paces its uses (survival_guard).</remarks>
+	bool use_item(int slot);
+	/// <summary>Where and by whom the bot was last killed, taken when the Killed notify came (the restart moves it 3 s later).</summary>
+	struct death_note
+	{
+		std::string killer;   // the NPC's localization key (npc.giant_ant.name) or a player's name; "unknown" when neither came
+		std::string map;
+		tile_pos tile;
+		int level = 0;
+	};
+	const std::optional<death_note>& last_death() const { return m_last_death; }
+	/// <summary>Init data while already in the game: a door, a recall, a restart, a force recall (HH-0666: a recall to the same map is seen
+	/// by this count moving, not by the map name).</summary>
+	int placements() const { return m_placements; }
 	/// <summary>The server's base stat value (ServerConfigUpdate at login); 10, the server's default, before it came.</summary>
 	int base_stat() const { return m_have_stat_rules ? m_base_stat : default_base_stat; }
 	static constexpr int default_base_stat = 10;
@@ -251,6 +269,8 @@ private:
 	std::vector<int> m_refused_equips;
 	bool m_dead = false;
 	int m_deaths = 0;
+	std::optional<death_note> m_last_death;
+	int m_placements = 0;
 	bot_time m_restart_at_ms = 0;   // when the next RequestRestart goes out while dead
 	std::optional<bot_time> m_last_toggle_ms;   // the last ToggleCombatMode sent
 	std::optional<bool> m_combat_requested;     // the mode a toggle asked for, until the echo shows it

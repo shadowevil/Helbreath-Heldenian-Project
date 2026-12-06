@@ -175,16 +175,20 @@ struct monster_stats
 	int samples = 0;
 };
 
-/// <summary>One death and where it happened (filled from B4).</summary>
+/// <summary>One death and where it happened (HH-0666): spot choice and target scores weigh it, less as play time passes
+/// (bot_survival.h death memory).</summary>
 /// <tags>brain, knowledge, death</tags>
 struct death_record
 {
 	std::string map;
 	int x = 0;
 	int y = 0;
-	std::string killer;
+	std::string killer;          // the Killed notify's NPC key (npc.giant_ant.name) or a player's name
 	int level = 0;
 	double play_seconds = 0.0;   // the bot's play time when it died: danger decays over play, not wall time
+	int killer_config = -1;      // the killer's npc_configs id; -1 a player or not known
+	std::int64_t unix_time = 0;  // when it died (system clock), for whoever reads the file
+	bool operator==(const death_record&) const = default;
 };
 
 /// <summary>One bot's brain file: build, personality, play totals and its learned records, versioned.</summary>
@@ -228,6 +232,7 @@ public:
 	/// hits it took, as moving averages that weigh the last ten kills most.</summary>
 	void learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit);
 	std::vector<death_record>& deaths() { return m_deaths; }
+	const std::vector<death_record>& deaths() const { return m_deaths; }
 
 	/// <summary>The stat plan once chosen (HH-0665); nullopt before the first, or when the file had none.</summary>
 	const std::optional<stat_plan>& plan() const { return m_plan; }

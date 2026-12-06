@@ -5,6 +5,7 @@
 #include "bot_log_channels.h"
 #include "bot_planner.h"
 #include "bot_wire.h"
+#include "game/magic_types.h"
 #include "item/item_enums.h"
 #include "log.h"
 #include "net_messages.h"
@@ -161,6 +162,10 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::NotEnoughGold:          on_counted(m_character.not_enough_gold, data, size, code); return;
 	case net::Notify::ItemSold:               on_counted(m_character.items_sold, data, size, code); return;
 	case net::Notify::TravelerLimitedLevel:   m_character.traveller_capped = true; return;
+	case net::Notify::MagicEffectOn:
+	case net::Notify::MagicEffectOff:         on_magic_effect(code, data, size); return;
+	case net::Notify::NoticeMsg:              on_notice(data, size); return;
+	case net::Notify::Killed:                 m_character.poisoned = false; return;   // a death clears it (combat_manager.cpp)
 	default:                                  return;
 	}
 }
@@ -387,6 +392,7 @@ void character_parser::on_item_count(const char* data, std::size_t size)
 	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::set_item_count, size);
 	item_slot& item = m_character.bag[static_cast<std::size_t>(slot)];
 	if (!item.empty()) item.count = notify->count;
+	if (notify->notify == hb::net::item_count_reply::use_refused) ++m_character.uses_refused;
 }
 
 void character_parser::on_item_depleted(const char* data, std::size_t size)
@@ -394,6 +400,7 @@ void character_parser::on_item_depleted(const char* data, std::size_t size)
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemDepletedEraseItem>(data, size);
 	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemDepletedEraseItem, size);
 	erase_slot(notify->item_index);
+	if (notify->use_result != 0) ++m_character.items_used;   // 1 when a use spent it (item_manager.cpp item_deplete_handler)
 }
 
 void character_parser::on_item_dropped(const char* data, std::size_t size)
@@ -446,6 +453,38 @@ void character_parser::on_item_banked(const char* data, std::size_t size)
 	item_slot& slot = m_character.bank[index];
 	// As the client (HandleItemToBank): an empty slot takes it; an occupied one is refreshed only when is_new is 0
 	if (slot.empty() || notify->is_new == 0) slot = item_slot::from_wire(notify->item);
+}
+
+void character_parser::on_magic_effect(std::uint16_t code, const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyMagicEffect>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, code, size);
+	if (notify->magic_type != hb::shared::magic::Poison) return;
+	const bool poisoned = code == net::Notify::MagicEffectOn;
+	if (poisoned == m_character.poisoned) return;
+	m_character.poisoned = poisoned;
+	hb::logger::log<hb::log_channel::brain>("{}: {} at {} HP", m_account, poisoned ? "poisoned" : "poison cured", m_character.hp);
+}
+
+void character_parser::on_notice(const char* data, std::size_t size)
+{
+	const auto* notice = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(data, size);
+	if (!notice || size < sizeof(*notice) + notice->key_size) return malformed(net::MsgId::Notify, net::Notify::NoticeMsg, size);
+	const std::string_view key(data + sizeof(*notice), notice->key_size);
+	// The server's keys (combat_manager.cpp poison_effect, item_manager.cpp, notify_sender.cpp NoRecall)
+	if (key == "notice.combat.poison_damage")
+	{
+		if (!m_character.poisoned) hb::logger::log<hb::log_channel::brain>("{}: poisoned (a poison tick) at {} HP", m_account, m_character.hp);
+		m_character.poisoned = true;
+	}
+	else if (key == "notice.combat.poison_cured")
+	{
+		m_character.poisoned = false;
+	}
+	else if (key == "notice.recall.restricted")
+	{
+		++m_character.recalls_refused;
+	}
 }
 
 void character_parser::on_item_positions(const char* data, std::size_t size)

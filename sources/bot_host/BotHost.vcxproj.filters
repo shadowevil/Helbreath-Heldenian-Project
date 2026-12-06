@@ -23,6 +23,8 @@
     <ClCompile Include="bot_session.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_hunt.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_tasks_survival.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_survival.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_planner.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_stat_plan.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_town.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -59,6 +61,8 @@
     <ClInclude Include="bot_session.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks_hunt.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_tasks_survival.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_survival.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_planner.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_stat_plan.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks_town.h"><Filter>Source Files</Filter></ClInclude>

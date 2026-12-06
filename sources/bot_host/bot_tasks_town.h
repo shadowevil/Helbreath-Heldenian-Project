@@ -35,6 +35,8 @@ public:
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
 	bool busy_fighting() const override { return m_hits.active(); }
+	/// <summary>Whether its citizenship request is out (dropping the task now would lose the refusal's back-off).</summary>
+	bool awaiting_answer() const { return m_phase == phase::waiting; }
 
 private:
 	enum class phase : std::uint8_t

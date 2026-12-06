@@ -241,6 +241,20 @@ bool bot_session::equip_item(int slot)
 	return true;
 }
 
+bool bot_session::use_item(int slot)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size()) || m_stats.bag[slot].empty()) return false;
+	hb::net::PacketRequestUseItem request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ReqUseItem;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	request.target_x = 0;
+	request.target_y = 0;
+	request.dest_item_index = -1;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
 bool bot_session::send_level_up_settings(const stat_block& added)
 {
 	if (m_state != state::in_game || m_dead || added.total() <= 0) return false;
@@ -697,6 +711,7 @@ void bot_session::on_init_data(const char* data, std::size_t size)
 	}
 	m_nav.on_init_data(data, size);
 	set_hp(init->hp, true);
+	if (m_state != state::awaiting_init_data) ++m_placements;
 	if (m_dead)
 	{
 		m_dead = false;   // the restart's teleport
@@ -782,8 +797,10 @@ void bot_session::on_killed(const char* data, std::size_t size)
 		}
 	}
 	const tile_pos pos = m_nav.position();
-	hb::logger::warn<hb::log_channel::sessions>("{}: killed by {} on {} ({},{}) (death {}, hp was {})", m_account, killer.empty() ? "nobody named" : killer,
-		m_nav.map_name(), pos.x, pos.y, m_deaths, hp_before);
+	if (killer.empty()) killer = "unknown";
+	m_last_death = death_note{killer, m_nav.map_name(), pos, m_stats.level};
+	hb::logger::warn<hb::log_channel::sessions>("{}: killed by {} on {} ({},{}) (death {}, hp was {})", m_account, killer, m_nav.map_name(), pos.x,
+		pos.y, m_deaths, hp_before);
 	if (m_state == state::logging_out)
 	{
 		// Closing while dead would save the character on its respawn map: stand up first, then the caller logs out again

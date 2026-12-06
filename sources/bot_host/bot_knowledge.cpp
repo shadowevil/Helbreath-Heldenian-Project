@@ -313,7 +313,7 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 		for (const auto& entry : root.value("deaths", json::array()))
 		{
 			m_deaths.push_back({entry.at("map").get<std::string>(), entry.value("x", 0), entry.value("y", 0), entry.value("killer", std::string()),
-				entry.value("level", 0), entry.value("play_seconds", 0.0)});
+				entry.value("level", 0), entry.value("play_seconds", 0.0), entry.value("killer_config", -1), entry.value("unix", std::int64_t{0})});
 		}
 		read_key(root, "stat_plan", m_account, [this](const json& entry)
 		{
@@ -370,7 +370,7 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 	for (const death_record& death : m_deaths)
 	{
 		deaths.push_back({{"map", death.map}, {"x", death.x}, {"y", death.y}, {"killer", death.killer}, {"level", death.level},
-			{"play_seconds", death.play_seconds}});
+			{"play_seconds", death.play_seconds}, {"killer_config", death.killer_config}, {"unix", death.unix_time}});
 	}
 	json root = {
 		{"version", file_version},

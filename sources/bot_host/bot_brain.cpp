@@ -8,6 +8,7 @@
 #include "bot_stat_plan.h"
 #include "bot_tasks.h"
 #include "bot_tasks_hunt.h"
+#include "bot_tasks_survival.h"
 #include "bot_tasks_town.h"
 #include "log.h"
 #include <algorithm>
@@ -58,6 +59,11 @@ void bot_brain::on_login()
 	m_odd_location_warned = false;
 	m_stat_refusals = 0;
 	m_civil_trip_after_ms = 0;
+	m_survival.reset();
+	m_seen_deaths = -1;
+	m_logout_rest_done = false;
+	m_starving_warned = false;
+	m_last_escape_ms.reset();
 }
 
 void bot_brain::update(const bot_session& session, bot_time now)
@@ -68,6 +74,8 @@ void bot_brain::update(const bot_session& session, bot_time now)
 		on_character_known(session, now);
 	}
 	if (m_character_known) record_citizenship(session);
+	if (m_character_known && m_seen_deaths >= 0 && session.deaths() > m_seen_deaths) record_death(session, now);
+	m_seen_deaths = session.deaths();
 	if (m_character_known && reached(now, m_next_save_ms))
 	{
 		note(session, now);
@@ -249,6 +257,95 @@ void bot_brain::note_citizenship_trip_failed(std::string_view why)
 		trip_backoff_ms / 60000);
 }
 
+survival_view bot_brain::view_of(const bot_session& session, bool fighting) const
+{
+	return survival_view_of(m_data, session.character(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data));
+}
+
+void bot_brain::update_survival(bot_session& session, bool fighting, bot_time now)
+{
+	if (!m_character_known) return;
+	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data),
+		m_random, now);
+}
+
+bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, bot_time now) const
+{
+	if (!m_character_known || session.dead() || m_survival.drinking_health()) return false;
+	// Not soon after the last escape; an escape now is replaced only once it got away and rested (a cornered one defends instead)
+	const auto* escape = dynamic_cast<const survival_task*>(&task);
+	const bool is_escape = escape && escape->name() == "escape";
+	if (!may_escape_again(is_escape, is_escape && escape->broke_contact(), is_escape ? escape->resting_since() : std::nullopt, m_last_escape_ms, now))
+	{
+		return false;
+	}
+	const bot_character& character = session.character();
+	const auto last_drop = session.last_hp_drop_ms();
+	const bool attacked = monster_attacks_me(session, now) || (!character.poisoned && last_drop && !reached(now, *last_drop + attacked_window_ms));
+	if (!attacked) return false;   // the view (a bag scan) only when attacked
+	const survival_view view = view_of(session, true);
+	const survival_thresholds limits = thresholds();
+	// A citizenship request out loses its refusal back-off if dropped: it holds unless the HP is critical
+	if (const auto* civil = dynamic_cast<const civil_right_task*>(&task); civil && civil->awaiting_answer() && view.hp >= view.max_hp * limits.flee_hp / 2.0)
+	{
+		return false;
+	}
+	return should_escape(view, limits, true);
+}
+
+std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
+{
+	++m_counters.escapes;
+	m_last_escape_ms = now_ms();
+	const survival_view view = view_of(context.session, true);
+	const std::string reason = std::format("HP {}/{} under {:.0f}%, {} health potions, {} recall scrolls, threat {}", view.hp, view.max_hp,
+		thresholds().flee_hp * 100.0, view.health_items, view.recall_items, view.threat);
+	log_decision(context, std::format("escape 1.00 ({})", reason));
+	return std::make_unique<survival_task>(context, survival_task::mode::escape, reason);
+}
+
+void bot_brain::record_death(const bot_session& session, bot_time now)
+{
+	const auto& last = session.last_death();
+	if (!last) return;
+	note(session, now);   // the play time up to the death
+	const int config = killer_config(m_data, last->killer);
+	auto& deaths = m_knowledge.deaths();
+	deaths.push_back({last->map, last->tile.x, last->tile.y, last->killer, last->level, m_knowledge.play_seconds(), config, unix_seconds()});
+	forget_old_deaths(deaths, m_knowledge.play_seconds());
+	hb::logger::log<hb::log_channel::brain>("{}: died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered", m_knowledge.account(),
+		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size());
+	m_knowledge.save(m_knowledge_dir);
+}
+
+std::unique_ptr<bot_task> bot_brain::make_survival(task_context& context, bool leaving)
+{
+	const survival_view view = view_of(context.session, false);
+	const survival_thresholds limits = thresholds();
+	if (leaving)
+	{
+		if (m_logout_rest_done || !hurt_for_logout(view, limits)) return nullptr;
+		m_logout_rest_done = true;
+		const std::string reason = std::format("HP {}/{}{}, before its logout", view.hp, view.max_hp, view.poisoned ? ", poisoned" : "");
+		log_decision(context, std::format("rest 1.00 | logout waits ({})", reason));
+		return std::make_unique<survival_task>(context, survival_task::mode::logout_rest, reason);
+	}
+	if (wants_rest(view, limits))
+	{
+		const std::string reason = std::format("HP {}/{} under {:.0f}%", view.hp, view.max_hp, limits.rest_below_hp * 100.0);
+		log_decision(context, std::format("rest 1.00 ({})", reason));
+		return std::make_unique<survival_task>(context, survival_task::mode::rest, reason);
+	}
+	// At hunger 0 nothing regenerates: without food the bot can only go on as it is (buying food is B5)
+	if (view.hunger == 0 && view.food_items == 0 && view.hp < view.max_hp * limits.rest_below_hp && !m_starving_warned)
+	{
+		m_starving_warned = true;
+		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: starving (hunger 0, no food) at {}/{} HP: it cannot regenerate until it eats",
+			m_knowledge.account(), view.hp, view.max_hp);
+	}
+	return nullptr;
+}
+
 void bot_brain::on_logout(const bot_session& session, bot_time now)
 {
 	if (!m_character_known) return;   // never reached the game: nothing new to keep
@@ -272,6 +369,10 @@ void bot_brain::note(const bot_session& session, bot_time now)
 
 std::unique_ptr<bot_task> bot_brain::next_task(task_context& context, bool leaving)
 {
+	if (m_character_known)
+	{
+		if (auto survival = make_survival(context, leaving)) return survival;
+	}
 	if (leaving)
 	{
 		log_decision(context, "logout 1.00 | hunt 0.00 | wander 0.00, leaving");
@@ -347,7 +448,11 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	const std::vector<std::string> maps = maps_for_side(m_data.world(), starter_maps(), character.location);
 	const std::vector<hunting_spot> spots = hunting_spots(m_data, maps, level, character.max_hp);
 	const std::vector<std::optional<int>> doors = spot_doors(m_data.world(), nav.map_name(), spots, level);
-	const auto choice = choose_spot(spots, doors, nav.map_name(), home_farm_of(context.home_town), m_knowledge.traits().curiosity, context.random);
+	// Where it died lately, and to what, weighs against a spot while the memory lasts (HH-0666)
+	const std::vector<double> factors = spot_death_factors(spots, m_knowledge.deaths(), m_knowledge.play_seconds(), m_knowledge.traits().caution);
+	const auto penalised = std::count_if(factors.begin(), factors.end(), [](double factor) { return factor < 0.99; });
+	const auto choice = choose_spot(spots, doors, nav.map_name(), home_farm_of(context.home_town), m_knowledge.traits().curiosity, context.random,
+		factors);
 	if (!choice)
 	{
 		// Once per no_spot_warning_ms at warn (it holds until the bot levels or moves); the repeats on debug
@@ -370,8 +475,9 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	const double length_scale = std::clamp(m_knowledge.traits().session_minutes / 90.0, 0.5, 2.0);
 	const int minutes = static_cast<int>(random_between(context.random, 10, 40) * length_scale);
 	const npc_info* npc = m_data.npc(spot.npc_config_id);
-	log_decision(context, std::format("hunt({} {},{} {} x{}) {:.2f} | wander {:.2f}{} ({} spots, {} doors away, {} min)", spot.map, spot.x, spot.y,
-		npc ? npc->name : "?", spot.max_mobs, spot.value, wander_score, note, spots.size(), doors[*choice].value_or(0), minutes));
+	const std::string memory = penalised > 0 ? std::format(", {} spots under death memory, this one x{:.2f}", penalised, factors[*choice]) : "";
+	log_decision(context, std::format("hunt({} {},{} {} x{}) {:.2f} | wander {:.2f}{} ({} spots, {} doors away, {} min{})", spot.map, spot.x, spot.y,
+		npc ? npc->name : "?", spot.max_mobs, spot.value, wander_score, note, spots.size(), doors[*choice].value_or(0), minutes, memory));
 	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000);
 }
 

@@ -39,6 +39,8 @@ set(BOT_HOST_SOURCES
     bot_session.cpp
     bot_tasks.cpp
     bot_tasks_hunt.cpp
+    bot_tasks_survival.cpp
+    bot_survival.cpp
     bot_planner.cpp
     bot_stat_plan.cpp
     bot_tasks_town.cpp

@@ -23,6 +23,8 @@ namespace item_ids = hb::shared::item;
 constexpr std::array<int, 4> boss_configs{34, 38, 39, 48};   // dragon, gargoyle, centaur, abaddon
 constexpr int stone_golem_config = 13;
 constexpr int stone_golem_safe_level = 6;
+constexpr int giant_ant_config = 3;
+constexpr int giant_ant_safe_level = 4;               // HH-0654: low-level bots died to them and their poison
 constexpr double prior_hit_chance = 0.6;          // the bot's swings that land, before it has learnt a monster
 constexpr double monster_swing_seconds = 1.2;     // one monster swing per this long, landing half the time
 constexpr double monster_hit_chance = 0.5;
@@ -289,10 +291,11 @@ static bool map_admits(const game_data& data, const std::string& map, int level)
 	return info->upper_level_limit <= 0 || level <= info->upper_level_limit;
 }
 
-/// <summary>Whether a monster is too strong to go near: two hits at its maximum kill the bot, or the stone golem override.</summary>
+/// <summary>Whether a monster is too strong to go near: two hits at its maximum kill the bot, or the stone golem and giant ant overrides.</summary>
 static bool dangerous(const npc_info& npc, int level, int max_hp)
 {
 	if (npc.id == stone_golem_config && level < stone_golem_safe_level) return true;
+	if (npc.id == giant_ant_config && level < giant_ant_safe_level) return true;
 	return npc.max_damage * 2 >= std::max(max_hp, 1);
 }
 
@@ -348,7 +351,7 @@ std::vector<std::optional<int>> spot_doors(const world_data& world, std::string_
 }
 
 std::optional<std::size_t> choose_spot(const std::vector<hunting_spot>& spots, const std::vector<std::optional<int>>& doors,
-	std::string_view current_map, std::string_view home_farm, double curiosity, std::mt19937& random)
+	std::string_view current_map, std::string_view home_farm, double curiosity, std::mt19937& random, const std::vector<double>& factors)
 {
 	constexpr double current_map_bonus = 1.5;   // a player hunts where they stand before travelling
 	constexpr double home_farm_bonus = 1.25;
@@ -362,6 +365,7 @@ std::optional<std::size_t> choose_spot(const std::vector<hunting_spot>& spots, c
 		double score = spots[i].value / (1.0 + *doors[i] * 0.5);
 		if (spots[i].map == current_map) score *= current_map_bonus;
 		if (!home_farm.empty() && spots[i].map == home_farm) score *= home_farm_bonus;
+		if (i < factors.size()) score *= factors[i];
 		score *= stretch(random);
 		if (!best || score > best_score)
 		{

@@ -87,6 +87,13 @@ struct bot_character
 	int study_failed = 0;
 	int items_sold = 0;
 	int items_obtained = 0;              // ItemObtained notifies (a pickup, a level-up's gold, a reward)
+	int items_used = 0;                  // ItemDepletedEraseItem answering a use (HH-0666)
+	int uses_refused = 0;                // set_item_count use_refused: the use would do nothing and the item stays (d-131)
+	int recalls_refused = 0;             // the notice notice.recall.restricted (hit in the last 10 s, or a map that forbids it)
+
+	/// <summary>Poisoned as the server last said (HH-0666): MagicEffectOn/Off for poison and the poison notices; a death clears it.
+	/// Unknown at login until the first poison tick's notice.</summary>
+	bool poisoned = false;
 
 	/// <summary>The gold carried: the counts of every Gold (item 90) slot.</summary>
 	std::uint64_t gold() const;
@@ -147,6 +154,10 @@ private:
 	/// <summary>ItemDurabilityEnd: the item broke (durability 0) and the server took it off.</summary>
 	void on_item_broken(const char* data, std::size_t size);
 	void on_item_banked(const char* data, std::size_t size);
+	/// <summary>MagicEffectOn/Off: only poison is tracked (the server's poison and its cure, combat_manager.cpp, item_manager.cpp).</summary>
+	void on_magic_effect(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>NoticeMsg: the poison tick and cure notices (they also tell a bot that logged in poisoned) and the recall refusal.</summary>
+	void on_notice(const char* data, std::size_t size);
 	void on_item_positions(const char* data, std::size_t size);
 	void on_counted(int& counter, const char* data, std::size_t size, std::uint16_t code);
 

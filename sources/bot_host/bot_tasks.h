@@ -213,6 +213,7 @@ private:
 		travel,       // to a parent map
 		door,         // through the chosen building's door
 		walk_off,     // a few steps in from the door strip
+		poison_wait,  // inside, waiting for the poison to pass: the client refuses a logout while poisoned (HH-0666); bounded by the timeout
 		logging_out,  // the session is standing out its idle time
 	};
 

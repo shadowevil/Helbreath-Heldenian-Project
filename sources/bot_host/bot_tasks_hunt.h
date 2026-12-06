@@ -86,6 +86,7 @@ private:
 	static constexpr bot_time scan_interval_ms = 500;
 	static constexpr bot_time approach_timeout_ms = 20000;
 	static constexpr bot_time no_prey_timeout_ms = 120000;
+	static constexpr bot_time hurt_pause_limit_ms = 20000;   // too hurt to take prey this long: the hunt ends so the brain can rest it (HH-0666)
 	static constexpr bot_time ending_timeout_ms = 6000;
 	static constexpr bot_time stop_grace_ms = 15000;          // a fight or loot run in hand when the stop comes may finish this long
 	static constexpr bot_time unkillable_ignore_ms = 600000;  // a monster left on fight_overrun is not taken again for this long
@@ -113,8 +114,6 @@ private:
 	bool too_hurt(const task_context& context) const;
 	/// <summary>should_retreat against the target's best hit plus those of every other monster next to the bot.</summary>
 	bool should_retreat_now(const task_context& context, const seen_entity& target) const;
-	/// <summary>The summed best hits of the monsters next to the bot, but except.</summary>
-	int adjacent_threat(const task_context& context, std::uint16_t except) const;
 	/// <summary>Keeps a hit taken since the last idle check (roam or pause), walking or not; the check moves on.</summary>
 	void note_hit(const task_context& context);
 	/// <summary>note_hit, then whether a hit is pending; the mark is cleared.</summary>
@@ -185,6 +184,7 @@ private:
 	bot_time m_pause_until_ms = 0;
 	bot_time m_next_scan_ms = 0;
 	bot_time m_prey_seen_ms = 0;        // the last time it had a target (or arrived)
+	std::optional<bot_time> m_hurt_since_ms;   // when scan first found it too hurt for prey, this run
 	std::map<std::uint16_t, ignore_entry> m_ignored;   // npc id -> left alone until
 
 	// The target

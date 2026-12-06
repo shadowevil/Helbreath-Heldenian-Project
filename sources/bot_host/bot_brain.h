@@ -6,6 +6,7 @@
 #include "bot_clock.h"
 #include "bot_config.h"
 #include "bot_knowledge.h"
+#include "bot_survival.h"
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -30,13 +31,18 @@ struct hunt_counters
 	int items = 0;            // items picked up from its own kills
 	int courtesy_skips = 0;   // monsters left because a player had them
 	int items_left = 0;       // own drops judge_item left on the ground
+	int escapes = 0;          // fights it ran from (HH-0666)
+	int rests = 0;            // rests begun (between fights, after an escape, before a logout)
+	int recalls = 0;          // recalls that took it away
 };
 
 /// <summary>A bot's brain: lives as long as the run, across its sessions; the scheduler asks it for the next task.</summary>
 /// <tags>brain, planner, knowledge</tags>
 /// <remarks>Goals: hunt (B2, on the starter maps, at a spot chosen by bot_planner choose_spot), wander (now and then, more for a
 /// sociable bot, never twice running), civil right (B3: join the home town at level 5, make_civil_right) and logout (when the scheduler
-/// sends the bot home). Stat points are spent beside the tasks (update_stats). Each choice is one line on the brain log
+/// sends the bot home). B4 (HH-0666): a rest when hurt, an escape (flee, recall, rest) that replaces any task when losing a fight
+/// (wants_escape), potions and food beside the tasks (update_survival), and deaths kept in the brain file that weigh against spots and
+/// kinds (spot_death_factors). Stat points are spent beside the tasks (update_stats). Each choice is one line on the brain log
 /// when brain.decision_log is set. The brain file is read at login, written once the character is known (its build may have been
 /// inferred), every save_interval while online, and at logout. The build comes from the file, else from an existing character's
 /// stats, else from the personality.</remarks>
@@ -56,7 +62,8 @@ public:
 	/// <summary>When the session ended (logged out or failed): logs the character and writes the brain file.</summary>
 	void on_logout(const bot_session& session, bot_time now);
 
-	/// <summary>The next task, logged as a decision: logout when leaving, else a hunt (or now and then a wander).</summary>
+	/// <summary>The next task, logged as a decision: a rest first when hurt (before a logout also when poisoned, once a leave), then logout
+	/// when leaving, else a hunt (or now and then a wander).</summary>
 	std::unique_ptr<bot_task> next_task(task_context& context, bool leaving);
 
 	/// <summary>A kill of its own: counted, and folded into what it knows of the monster.</summary>
@@ -85,6 +92,22 @@ public:
 	/// <summary>A city hall trip that could not be made: no new one this session for trip_backoff_ms.</summary>
 	void note_citizenship_trip_failed(std::string_view why);
 
+	/// <summary>Every tick in the game while alive (HH-0666): potions, food and the cure by survival_guard, beside the task.</summary>
+	void update_survival(bot_session& session, bool fighting, bot_time now);
+	/// <summary>Whether to drop the task and run (should_escape): not while dead, while a health potion's answer is out, or when
+	/// may_escape_again says no (the cooldown; an escape that has not got away and rested). Attacked means a monster next to it swung
+	/// just now, or its HP fell within attacked_window_ms while not poisoned.</summary>
+	bool wants_escape(const bot_session& session, const bot_task& task, bot_time now) const;
+	/// <summary>The escape task (flee, recall, rest), logged as a decision and counted.</summary>
+	std::unique_ptr<bot_task> escape_task(task_context& context);
+	survival_guard& survival() { return m_survival; }
+	void note_recall() { ++m_counters.recalls; }
+	void note_rest() { ++m_counters.rests; }
+	/// <summary>The survival view of the character now: mage by build, the threat of the monsters next to it.</summary>
+	survival_view view_of(const bot_session& session, bool fighting) const;
+	/// <summary>The thresholds its caution sets.</summary>
+	survival_thresholds thresholds() const { return survival_thresholds_for(m_knowledge.traits().caution); }
+
 	static constexpr bot_time spend_after_level_up_min_ms = 4000;
 	static constexpr bot_time spend_after_level_up_max_ms = 40000;
 	static constexpr bot_time spend_after_login_min_ms = 15000;
@@ -100,6 +123,7 @@ public:
 	static constexpr std::int64_t citizenship_backoff_max_s = 24 * 60 * 60;
 	static constexpr bot_time trip_backoff_ms = 10 * 60 * 1000;
 	static constexpr int traveller_soon_level = 15;   // from here a traveller goes to join at its next choice (exp stops at 19)
+	static constexpr bot_time attacked_window_ms = 1500;
 
 	/// <summary>The build creation spends by: the file's, else the personality's.</summary>
 	build_kind build() const { return m_knowledge.build(); }
@@ -129,6 +153,12 @@ private:
 	void send_stat_batch(bot_session& session, bot_time now);
 	/// <summary>A delay low..high stretched by the pause trait.</summary>
 	bot_time paced(bot_time low, bot_time high);
+	/// <summary>A death the session saw since the last tick: kept in the brain file (map, tile, killer, level, play time), the old
+	/// forgotten, and the file saved at once.</summary>
+	void record_death(const bot_session& session, bot_time now);
+	/// <summary>What a task wants before the next goal (HH-0666): a rest when hurt, or the logout's rest when hurt or poisoned; nullptr
+	/// otherwise.</summary>
+	std::unique_ptr<bot_task> make_survival(task_context& context, bool leaving);
 
 	/// <summary>A stat request out: what it added and the character before it.</summary>
 	struct stat_request
@@ -162,6 +192,13 @@ private:
 	bool m_odd_location_warned = false;           // the "neither NONE nor a town" line was logged this session
 	int m_stat_refusals = 0;                      // this session
 	bot_time m_civil_trip_after_ms = 0;           // no city hall trip before this (a failed trip)
+
+	// Survival (HH-0666); reset at each login
+	survival_guard m_survival;
+	int m_seen_deaths = -1;                       // the session's death count already recorded; -1 before the first tick
+	bool m_logout_rest_done = false;              // a leave rests at most once
+	bool m_starving_warned = false;
+	std::optional<bot_time> m_last_escape_ms;     // the last escape's start (may_escape_again's cooldown)
 };
 
 } // namespace hb::bot_host

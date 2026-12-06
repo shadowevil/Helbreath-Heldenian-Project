@@ -7,13 +7,16 @@
 #include "bot_planner.h"
 #include "bot_routes.h"
 #include "bot_stat_plan.h"
+#include "bot_survival.h"
 #include "bot_wire.h"
+#include "game/magic_types.h"
 #include "item/item_enums.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -543,6 +546,258 @@ static void check_spots(check_list& checks, const game_data& data)
 	checks.expect(!choose_spot(spots, unreachable, "default", "", 0.5, random), "spots: nothing chosen when no spot is reachable");
 }
 
+static void check_survival_thresholds(check_list& checks)
+{
+	const survival_thresholds bold = survival_thresholds_for(0.0);
+	const survival_thresholds mid = survival_thresholds_for(0.5);
+	const survival_thresholds careful = survival_thresholds_for(1.0);
+	const survival_thresholds over = survival_thresholds_for(2.0);
+	const auto close_to = [](double a, double b) { return std::abs(a - b) < 1e-9; };
+	checks.expect(close_to(bold.potion_hp, 0.4) && close_to(careful.potion_hp, 0.6) && close_to(bold.flee_hp, 0.25) && close_to(careful.flee_hp, 0.35),
+		"survival: a potion at 40-60% HP, flight at 25-35% by caution", std::format("mid: potion {:.2f} flee {:.2f}", mid.potion_hp, mid.flee_hp));
+	bool ordered = true;
+	for (const survival_thresholds& t : {bold, mid, careful})
+	{
+		ordered = ordered && t.flee_hp < t.potion_hp && t.potion_hp < t.rest_below_hp && t.rest_below_hp < t.rest_until_hp && t.rest_until_hp <= 1.0;
+	}
+	checks.expect(ordered, "survival: flee < potion < rest start < rest goal at every caution");
+	checks.expect(bold.potion_hp < mid.potion_hp && mid.potion_hp < careful.potion_hp && bold.rest_below_hp < careful.rest_below_hp
+		&& bold.logout_hp < careful.logout_hp && bold.eat_hunger < careful.eat_hunger, "survival: a cautious bot drinks, rests and eats sooner");
+	checks.expect(over.potion_hp == careful.potion_hp && over.eat_hunger == careful.eat_hunger, "survival: caution is clamped to 0..1");
+}
+
+static void check_survival_choices(check_list& checks)
+{
+	const survival_thresholds limits = survival_thresholds_for(0.5);   // potion 50%, flee 30%
+	survival_view view;
+	view.max_hp = 48;
+	view.hp = 48;
+	view.max_mp = 30;
+	view.mp = 30;
+	view.max_sp = 30;
+	view.sp = 30;
+	view.hunger = 80;
+	view.health_items = 1;
+	checks.expect(!next_item_use(view, limits), "survival: nothing to use at full health");
+	view.hp = 20;
+	checks.expect(next_item_use(view, limits) == item_use::health, "survival: a health potion below the potion share");
+	view.hp = 30;
+	view.fighting = true;
+	view.threat = 15;
+	checks.expect(next_item_use(view, limits) == item_use::health, "survival: in a fight, below 2.5 of the threat's best hits (30 < 37.5)");
+	view.smallest_health = 23.0;   // a health potion (91)
+	view.hp = 44;
+	view.threat = 20;
+	checks.expect(!next_item_use(view, limits), "survival: in a fight, no potion for a 4 HP scratch (under half a 23 HP potion)");
+	view.hp = 30;
+	checks.expect(next_item_use(view, limits) == item_use::health, "survival: in a fight, an 18 HP wound under the threat rule takes the potion");
+	view.fighting = false;
+	view.threat = 0;
+	view.hp = 20;
+	view.poisoned = true;
+	view.stamina_items = 1;
+	checks.expect(next_item_use(view, limits, use_bit(item_use::health)) == item_use::cure,
+		"survival: a health potion blocked after a refusal is passed over (the cure comes next)");
+	checks.expect(!next_item_use(view, limits, use_bit(item_use::health) | use_bit(item_use::cure)), "survival: every wanted kind blocked: nothing");
+	survival_guard guard;
+	guard.block(item_use::health, 10000);
+	checks.expect(guard.blocked(9999) == use_bit(item_use::health) && guard.blocked(10000) == 0, "survival: a refusal's block lasts until its time");
+	checks.expect(survival_guard::refusal_backoff_min_s >= 10 && survival_guard::refusal_backoff_max_s <= 30
+		&& survival_guard::refusal_backoff_min_s < survival_guard::refusal_backoff_max_s, "survival: the refusal back-off is 10-30 s");
+	checks.expect(may_escape_again(false, false, std::nullopt, std::nullopt, 0) && !may_escape_again(false, false, std::nullopt, 1000, 5000)
+		&& may_escape_again(false, false, std::nullopt, 1000, 1000 + escape_cooldown_ms), "survival: a new escape waits out the cooldown after the last");
+	checks.expect(!may_escape_again(true, false, 100000, 1000, 200000), "survival: a cornered escape (no leg, no recall) is never replaced: it defends");
+	checks.expect(!may_escape_again(true, true, std::nullopt, 1000, 200000) && !may_escape_again(true, true, 195000, 1000, 200000)
+		&& may_escape_again(true, true, 190000, 1000, 200000), "survival: an escape that got away is replaced only after resting 10 s");
+	view.stamina_items = 0;
+	view.hp = 40;
+	checks.expect(!next_item_use(view, limits), "survival: poisoned without a revitalizing potion: nothing to use");
+	view.stamina_items = 1;
+	checks.expect(next_item_use(view, limits) == item_use::cure, "survival: poisoned with a revitalizing potion: the cure");
+	view.poisoned = false;
+	view.mp = 3;
+	checks.expect(!next_item_use(view, limits), "survival: a warrior never drinks mana");
+	view.mage = true;
+	view.mana_items = 1;
+	checks.expect(next_item_use(view, limits) == item_use::mana, "survival: a mage drinks mana below 30%");
+	view.mage = false;
+	view.hunger = 20;
+	view.food_items = 1;
+	checks.expect(next_item_use(view, limits) == item_use::food, "survival: food at hunger 20 (eats at 33 or less, caution 0.5)");
+	view.fighting = true;
+	checks.expect(!next_item_use(view, limits), "survival: no eating in a fight");
+	view.fighting = false;
+	view.hunger = -1;
+	checks.expect(!next_item_use(view, limits), "survival: hunger not yet known: no eating");
+
+	survival_view hurt;
+	hurt.max_hp = 48;
+	hurt.hp = 10;   // 21%, under the 30% flight share
+	hurt.hunger = 80;
+	checks.expect(should_escape(hurt, limits, true), "survival: attacked at 21% HP without a potion: it runs");
+	checks.expect(!should_escape(hurt, limits, false), "survival: not attacked: no flight (it rests)");
+	hurt.health_items = 2;
+	checks.expect(!should_escape(hurt, limits, true), "survival: at 21% with potions it drinks rather than run");
+	hurt.hp = 6;   // 12.5%, under half the flight share
+	checks.expect(should_escape(hurt, limits, true), "survival: under half the flight share it runs whatever it holds");
+
+	hurt.hp = 20;
+	checks.expect(wants_rest(hurt, limits), "survival: 42% HP out of a fight: a rest");
+	hurt.hunger = 0;
+	checks.expect(!wants_rest(hurt, limits), "survival: no rest at hunger 0 (nothing regenerates)");
+	hurt.hunger = 80;
+	hurt.fighting = true;
+	checks.expect(!wants_rest(hurt, limits), "survival: no rest in a fight");
+	hurt.fighting = false;
+	hurt.hp = 46;
+	checks.expect(!hurt_for_logout(hurt, limits), "survival: a healthy bot logs out at once");
+	hurt.poisoned = true;
+	checks.expect(hurt_for_logout(hurt, limits), "survival: a poisoned bot waits before its logout");
+}
+
+static void check_survival_items(check_list& checks, const game_data& data)
+{
+	const auto row = [&data](int id) { return data.item(id); };
+	const item_info* health = row(91);
+	const item_info* big_health = row(92);
+	const item_info* super_health = row(840);
+	const item_info* dilution = row(97);
+	const item_info* revitalizing = row(95);
+	const item_info* recall = row(114);
+	const item_info* baguette = row(98);
+	if (!health || !big_health || !super_health || !dilution || !revitalizing || !recall || !baguette)
+	{
+		checks.expect(false, "survival items: rows 91, 92, 840, 95, 97, 98 and 114 exist");
+		return;
+	}
+	checks.expect(serves(*health, item_use::health) && serves(*big_health, item_use::health) && !serves(*health, item_use::mana),
+		"survival items: health potions serve health", std::format("91 averages {:.1f}, 92 {:.1f}, 840 {:.1f}", average_effect(*health),
+		average_effect(*big_health), average_effect(*super_health)));
+	checks.expect(average_effect(*health) == 23.0, "survival items: a health potion averages 2d12+10 = 23");
+	checks.expect(!serves(*dilution, item_use::cure) && !serves(*dilution, item_use::stamina), "survival items: the dilution potion (97) is no cure");
+	checks.expect(serves(*revitalizing, item_use::cure) && serves(*revitalizing, item_use::stamina), "survival items: a revitalizing potion cures poison");
+	checks.expect(serves(*recall, item_use::recall) && serves(*baguette, item_use::food), "survival items: the recall scroll and a baguette");
+
+	bot_character character = level_one(data);
+	character.bag[0] = item_slot{.item_id = 840, .count = 1};
+	character.bag[1] = item_slot{.item_id = 91, .count = 1};
+	character.bag[2] = item_slot{.item_id = 92, .count = 1};
+	character.bag[3] = item_slot{.item_id = 114, .count = 1};
+	character.bag[4] = item_slot{.item_id = 97, .count = 1};
+	checks.expect(pick_item(data, character, item_use::health, 20) == 1, "survival items: a small wound takes the small potion");
+	checks.expect(pick_item(data, character, item_use::health, 60) == 2, "survival items: a 60 HP wound takes the big potion");
+	checks.expect(pick_item(data, character, item_use::health, 200) == 0, "survival items: a 200 HP wound takes the super potion");
+	checks.expect(pick_item(data, character, item_use::recall, 0) == 3, "survival items: the recall scroll is found");
+	checks.expect(pick_item(data, character, item_use::cure, 0) == -1 && count_for(data, character, item_use::health) == 3,
+		"survival items: no cure in a bag with only a dilution potion; three health potions counted");
+	const survival_view view = survival_view_of(data, character, false, false, 0);
+	checks.expect(view.health_items == 3 && view.recall_items == 1 && view.stamina_items == 0 && view.smallest_health == 23.0,
+		"survival items: the view counts the bag in one pass, the smallest health potion 23", std::format("health {}, recall {}, smallest {:.1f}",
+		view.health_items, view.recall_items, view.smallest_health));
+}
+
+static void check_death_memory(check_list& checks, const game_data& data)
+{
+	const death_record death{"default", 100, 100, "npc.giant_ant.name", 2, 0.0, 3, 0};
+	const std::vector<death_record> deaths{death};
+	const double fresh = area_danger(deaths, "default", 95, 95, 10, 10, 0.0);
+	const double later = area_danger(deaths, "default", 95, 95, 10, 10, death_memory_seconds);
+	checks.expect(fresh == 1.0 && std::abs(later - 0.3679) < 0.001, "death memory: a fresh death weighs 1, after 3 h of play 1/e",
+		std::format("{:.4f}, {:.4f}", fresh, later));
+	checks.expect(area_danger(deaths, "arefarm", 95, 95, 10, 10, 0.0) == 0.0 && area_danger(deaths, "default", 150, 150, 10, 10, 0.0) == 0.0,
+		"death memory: another map or a spot far from it is untouched");
+	checks.expect(kind_danger(deaths, 3, 0.0) == killer_kind_share && kind_danger(deaths, 0, 0.0) == 0.0,
+		"death memory: its killer's kind counts half against that kind only");
+	checks.expect(danger_factor(1.0, 0.5) < 1.0 / 5.6 && danger_factor(0.0, 0.5) == 1.0, "death memory: a fresh death outweighs choose_spot's spread",
+		std::format("factor {:.4f}", danger_factor(1.0, 0.5)));
+	checks.expect(killer_config(data, "npc.giant_ant.name") == 3 && killer_config(data, "SomePlayer") == -1 && killer_config(data, "npc..name") == -1,
+		"death memory: the killer key names npc config 3 (giant ant); a player's name none");
+
+	std::vector<death_record> kept{death, death};
+	kept[1].play_seconds = 50000.0;
+	forget_old_deaths(kept, 50000.0);
+	checks.expect(kept.size() == 1 && kept[0].play_seconds == 50000.0, "death memory: a death about 14 h of play old is forgotten");
+	std::vector<death_record> many(max_deaths_kept + 5, death);
+	for (std::size_t i = 0; i < many.size(); ++i) many[i].play_seconds = static_cast<double>(i);
+	forget_old_deaths(many, static_cast<double>(many.size()));
+	checks.expect(many.size() == max_deaths_kept && many.front().play_seconds == 5.0, "death memory: at most 40 kept, the oldest dropped");
+
+	// choose_spot: the spot a steady bot picks, then a death in it
+	const bot_character character = level_one(data);
+	const std::vector<hunting_spot> spots = hunting_spots(data, starter_maps(), 1, character.max_hp);
+	const std::vector<std::optional<int>> doors = spot_doors(data.world(), "default", spots, 1);
+	std::mt19937 random(11);
+	const auto usual = choose_spot(spots, doors, "default", home_farm_of("aresden"), 0.0, random);
+	if (!usual)
+	{
+		checks.expect(false, "death memory: a spot to die in");
+		return;
+	}
+	const hunting_spot& spot = spots[*usual];
+	const std::vector<death_record> there{{spot.map, spot.x + spot.width / 2, spot.y + spot.height / 2, "npc.slime.name", 1, 0.0, spot.npc_config_id, 0}};
+	const std::vector<double> factors = spot_death_factors(spots, there, 0.0, 0.5);
+	int returns = 0;
+	for (std::uint32_t seed = 1; seed <= 40; ++seed)
+	{
+		std::mt19937 draw(seed);
+		const auto chosen = choose_spot(spots, doors, "default", home_farm_of("aresden"), 1.0, draw, factors);
+		if (!chosen || chosen == usual) ++returns;
+	}
+	checks.expect(returns == 0, "death memory: after a death there, 40 draws never pick that spot", std::format("{} {},{} npc {}; factor {:.4f}",
+		spot.map, spot.x, spot.y, spot.npc_config_id, factors[*usual]));
+	const std::vector<double> faded = spot_death_factors(spots, there, death_memory_seconds * 5.0, 0.5);
+	checks.expect(faded[*usual] > 0.6, "death memory: 15 h of play later the spot is mostly forgiven", std::format("factor {:.3f}", faded[*usual]));
+
+	const std::vector<danger_zone> young = danger_zones(data, starter_maps(), 1, character.max_hp);
+	const std::vector<danger_zone> older = danger_zones(data, starter_maps(), 5, data.max_hp(5, 14, 17));
+	const auto has_ants = [](const std::vector<danger_zone>& zones)
+	{
+		return std::any_of(zones.begin(), zones.end(), [](const danger_zone& zone) { return zone.npc_config_id == 3; });
+	};
+	checks.expect(has_ants(young) && !has_ants(older), "death memory: giant ants are a danger zone at level 1, not at level 5");
+}
+
+static void check_survival_parser(check_list& checks, const game_data& data)
+{
+	bot_character character;
+	character_parser parser(character, data, "brain-check");
+	const auto feed = [&parser](const std::vector<char>& message) { parser.apply(message.data(), message.size()); };
+	auto effect = notify<hb::net::PacketNotifyMagicEffect>(net::Notify::MagicEffectOn);
+	effect.magic_type = hb::shared::magic::Poison;
+	feed(packet_bytes(effect));
+	const bool on = character.poisoned;
+	effect.header.msg_type = net::Notify::MagicEffectOff;
+	feed(packet_bytes(effect));
+	checks.expect(on && !character.poisoned, "survival parser: poison on and off by MagicEffectOn/Off");
+
+	const auto notice = [](std::string_view key)
+	{
+		auto packet = notify<hb::net::PacketNotifyNoticeMsg>(net::Notify::NoticeMsg);
+		packet.key_size = static_cast<std::uint16_t>(key.size());
+		std::vector<char> message = packet_bytes(packet);
+		message.insert(message.end(), key.begin(), key.end());
+		return message;
+	};
+	feed(notice("notice.combat.poison_damage"));
+	const bool ticked = character.poisoned;
+	feed(notice("notice.combat.poison_cured"));
+	feed(notice("notice.recall.restricted"));
+	checks.expect(ticked && !character.poisoned && character.recalls_refused == 1, "survival parser: a poison tick, its cure and a refused recall");
+
+	character.bag[0] = item_slot{.item_id = 91, .count = 1};
+	auto count = notify<hb::net::PacketNotifySetItemCount>(net::Notify::set_item_count);
+	count.item_index = 0;
+	count.count = 1;
+	count.notify = hb::net::item_count_reply::use_refused;
+	feed(packet_bytes(count));
+	auto depleted = notify<hb::net::PacketNotifyItemDepletedEraseItem>(net::Notify::ItemDepletedEraseItem);
+	depleted.item_index = 0;
+	depleted.use_result = 1;
+	feed(packet_bytes(depleted));
+	checks.expect(character.uses_refused == 1 && character.items_used == 1 && character.bag[0].empty(),
+		"survival parser: a refused use, then a spent potion");
+}
+
 /// <summary>Whether a request is within the server's rules (level_up_settings_handler): no negative, sum within the pool, no stat past cap.</summary>
 static bool request_valid(const stat_block& stats, const stat_block& added, int pool, int cap)
 {
@@ -743,12 +998,15 @@ static void check_knowledge_file(check_list& checks, const bot_config& config, c
 	written.set_plan(make_stat_plan(build_kind::mage, 1, config.brain.seed, written.traits()));
 	written.progress() = {stat_block{1, 2, 0, 9, 8, 0}, 4, 1};
 	written.citizenship() = {"elvine", 5, 1765000000, 0, 0};
+	written.deaths().push_back({"arefarm", 120, 85, "npc.giant_ant.name", 2, 3600.5, 3, 1765000100});
 	const bool saved = written.save(dir);
 	bot_knowledge read("brain-check-000000", 1, config.brain);
 	const bool loaded = read.load(dir);
 	checks.expect(saved && loaded && read.plan() == written.plan() && read.progress() == written.progress()
 		&& read.citizenship() == written.citizenship() && read.build() == build_kind::mage, "brain file: the stat plan, its progress and the "
 		"citizenship survive a save and a load", written.plan() ? written.plan()->describe() : std::string("no plan"));
+	checks.expect(loaded && read.deaths() == written.deaths(), "brain file: a death (map, tile, killer and its config, level, play and unix "
+		"time) survives a save and a load");
 	std::error_code ec;
 	std::filesystem::remove(dir / "brain-check-000000.json", ec);
 	std::filesystem::remove(dir, ec);
@@ -770,7 +1028,12 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_resting(checks, *data);
 		check_weapon(checks, *data);
 		check_citizenship(checks, *data);
+		check_survival_items(checks, *data);
+		check_death_memory(checks, *data);
+		check_survival_parser(checks, *data);
 	}
+	check_survival_thresholds(checks);
+	check_survival_choices(checks);
 	check_personalities(checks, config.brain);
 	check_creation(checks);
 	check_stat_plans(checks, config.brain);

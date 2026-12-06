@@ -1,0 +1,249 @@
+// bot_survival.h: staying alive (HH-0666): the thresholds a personality's caution sets, which potion, food or scroll to use and when,
+// when to run, and the death memory that steers spot and target choice away from where, and from what, the bot died.
+
+#pragma once
+
+#include "bot_clock.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <random>
+#include <string_view>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+class bot_session;
+class game_data;
+struct bot_character;
+struct death_record;
+struct hunting_spot;
+struct item_info;
+struct personality;
+
+/// <summary>The HP, MP, SP and hunger levels a bot acts at, as shares of the maximum (hunger in points), from its caution.</summary>
+/// <tags>survival, thresholds, personality</tags>
+/// <remarks>HH-0655 plan section 3: a potion at 40-60% HP, flight below 25-35% without one, mana below 30% (mage), food at hunger 25 or
+/// less (raised to 25-40 by caution: regeneration slows below 30 and stops at 0, regen_manager.cpp). Resting starts below 55-80% between
+/// fights and goes on to 85-95%; a logout waits for 60-80% (and no poison: the client refuses a logout while poisoned).</remarks>
+struct survival_thresholds
+{
+	double potion_hp = 0.5;
+	double flee_hp = 0.3;
+	double rest_below_hp = 0.65;
+	double rest_until_hp = 0.9;
+	double logout_hp = 0.7;
+	double mana = 0.3;
+	double stamina = 0.15;
+	int eat_hunger = 30;
+};
+
+/// <summary>The thresholds of a bot with this caution (0..1, clamped): a cautious bot drinks, runs and rests sooner.</summary>
+survival_thresholds survival_thresholds_for(double caution);
+
+/// <summary>What a bag item is used for.</summary>
+/// <tags>survival, items</tags>
+namespace item_use
+{
+	enum type : std::uint8_t
+	{
+		health,    // effect type HP (4): health potions
+		mana,      // MP (5)
+		stamina,   // SP (6): revitalizing potions
+		cure,      // also SP (6): the server cures poison only in the SP potion's use (item_manager.cpp use_item_handler)
+		food,      // HPStock (7): baguette, meat, fish; raises hunger
+		recall,    // Magic (11) with effect value 1: the recall scroll
+	};
+}
+
+/// <summary>A use's name for the logs: "health potion", "cure", "food" ...</summary>
+std::string_view item_use_name(item_use::type use);
+
+/// <summary>Whether an items row serves a use: a consumable (item type 1) of the matching effect type; never by item id (HH-0666: item
+/// 97, the dilution potion, is a poison-resistance manual in this data, not a cure).</summary>
+/// <tags>survival, items</tags>
+bool serves(const item_info& item, item_use::type use);
+
+/// <summary>An item's average effect: value1 dice of value2 sides plus value3 (HP, MP, SP or hunger); 0 for a scroll.</summary>
+double average_effect(const item_info& item);
+
+/// <summary>How many bag items serve a use.</summary>
+int count_for(const game_data& data, const bot_character& character, item_use::type use);
+
+/// <summary>The bag slot to use for need points (missing HP, MP, SP or hunger): the item whose average effect is nearest the need, the
+/// smaller on a tie (a player saves the big potion for a big wound); for a cure or a scroll the cheapest. -1 when it has none.</summary>
+/// <tags>survival, items, choice</tags>
+int pick_item(const game_data& data, const bot_character& character, item_use::type use, int need);
+
+/// <summary>The bot's state as the survival rules read it.</summary>
+/// <tags>survival</tags>
+struct survival_view
+{
+	int hp = 0;
+	int max_hp = 1;
+	int mp = 0;
+	int max_mp = 0;
+	int sp = 0;
+	int max_sp = 0;
+	int hunger = -1;           // -1 unknown until the first Hunger notify
+	bool poisoned = false;
+	bool mage = false;
+	bool fighting = false;
+	int threat = 0;            // the summed best hits of the monsters next to it
+	int health_items = 0;
+	int mana_items = 0;
+	int stamina_items = 0;     // revitalizing potions: stamina and the poison cure
+	int food_items = 0;
+	int recall_items = 0;
+	double smallest_health = 0.0;   // the smallest average effect of a health potion held; 0 with none
+};
+
+/// <summary>The view of a character now: its pools, hunger, poison, what it holds, and the fight it is in.</summary>
+survival_view survival_view_of(const game_data& data, const bot_character& character, bool mage, bool fighting, int threat);
+
+/// <summary>What to use now, most urgent first; nullopt for nothing.</summary>
+/// <tags>survival, items, choice</tags>
+/// <remarks>
+/// - A use kind in blocked (a bit per item_use::type, survival_guard's back-off after a refusal) is passed over.
+/// - health: HP below potion_hp, or in a fight below 2.5 of the threat's best hits (before the hunt's own retreat rule at 2) with at
+///   least half the smallest potion's average effect missing (no potion for a scratch).
+/// - cure: poisoned (a tick every 8 s, regen_manager.cpp) and holding a revitalizing potion.
+/// - stamina: in a fight with SP below its share (no swing at 0 SP).
+/// - mana: a mage below its share (B6 casts; warriors never drink it).
+/// - food: hunger known and at eat_hunger or less, not in a fight.
+/// </remarks>
+std::optional<item_use::type> next_item_use(const survival_view& view, const survival_thresholds& limits, std::uint8_t blocked = 0);
+
+/// <summary>The bit of a use kind in next_item_use's blocked mask.</summary>
+constexpr std::uint8_t use_bit(item_use::type use) { return static_cast<std::uint8_t>(1u << use); }
+
+/// <summary>Whether to break off and run (flee, then recall): attacked, HP below flee_hp, and no health potion to drink, or below half
+/// of flee_hp whatever it holds (the potions do not keep up).</summary>
+/// <tags>survival, escape</tags>
+bool should_escape(const survival_view& view, const survival_thresholds& limits, bool attacked);
+
+constexpr bot_time escape_cooldown_ms = 20000;   // no new escape this soon after the last, whatever it is doing now
+constexpr bot_time escape_min_rest_ms = 10000;   // an escape that broke contact rests this long before another may replace it
+
+/// <summary>Whether a new escape may start now (HH-0666 re-review). Not within escape_cooldown_ms of the last one (last_escape_ms,
+/// nullopt for none). When the task now is an escape, only once it broke contact (fled a leg or recalled) and has rested
+/// escape_min_rest_ms (resting_since_ms, nullopt while not resting): a cornered bot defends (hit_answer) instead of running again.</summary>
+/// <tags>survival, escape</tags>
+bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot_time> resting_since_ms, std::optional<bot_time> last_escape_ms,
+	bot_time now);
+
+/// <summary>Whether to rest before anything else: HP below rest_below_hp, out of a fight. False at hunger 0, where nothing regenerates
+/// (regen_manager.cpp is_regen_suppressed): resting would not help.</summary>
+bool wants_rest(const survival_view& view, const survival_thresholds& limits);
+
+/// <summary>Whether a logout should wait: HP below logout_hp, or poisoned (the client refuses a logout while poisoned and restarts its
+/// count on every HP drop, screen_on_game.cpp).</summary>
+bool hurt_for_logout(const survival_view& view, const survival_thresholds& limits);
+
+/// <summary>The summed best hits of the monsters (prey) standing next to the bot, but the one with id except (0 for none: no entity
+/// has id 0).</summary>
+int adjacent_threat(const bot_session& session, const game_data& data, std::uint16_t except = 0);
+
+// Death memory (HH-0666). A death weighs 1 when it happens and exp(-age / death_memory_seconds) after, age in play seconds (the bot's
+// own time online, so a death is not forgotten while it is logged out).
+constexpr double death_memory_seconds = 3.0 * 3600.0;
+constexpr int death_reach = 10;                 // tiles round a spot a death counts against it
+constexpr double killer_kind_share = 0.5;       // a death by a kind counts this much against every spot and target of that kind
+constexpr double min_death_weight = 0.02;       // a death below this weight is forgotten (about 11.7 h of play)
+constexpr std::size_t max_deaths_kept = 40;
+
+/// <summary>A death's weight now: 1 when fresh, falling by e every death_memory_seconds of play.</summary>
+double death_weight(const death_record& death, double play_seconds);
+
+/// <summary>The summed weights of the deaths on map within death_reach of a width x height area at (x, y).</summary>
+double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds);
+
+/// <summary>The summed weights of the deaths by a monster kind (killer_config), times killer_kind_share.</summary>
+double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds);
+
+/// <summary>The factor a danger puts on a score: 1 / (1 + (20 + 20 x caution) x danger). A fresh death is 21 to 41 times less, above
+/// choose_spot's largest bonus-and-stretch spread (about 5.6), so the bot avoids it while any other spot is reachable.</summary>
+double danger_factor(double danger, double caution);
+
+/// <summary>Each spot's factor for choose_spot: the danger of deaths round it and by its monster kind.</summary>
+std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
+	double caution);
+
+/// <summary>Drops deaths below min_death_weight, then the oldest past max_deaths_kept.</summary>
+void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds);
+
+/// <summary>The npc_configs id of a Killed notify's killer key (npc.&lt;unique_name&gt;.name); -1 for a player's name or an unknown key.</summary>
+int killer_config(const game_data& data, std::string_view killer);
+
+/// <summary>Uses potions, food and the cure beside the bot's tasks (HH-0666), the way stat points are spent beside them: none of them is
+/// a motion, so a walk or a fight goes on while it drinks.</summary>
+/// <tags>survival, items, pacing</tags>
+/// <remarks>
+/// - Choice: next_item_use on the bot's view each tick; the item by pick_item.
+/// - Pacing as a player: a need waits a reaction time (150-450 ms when HP is under flee_hp, else 300-1200 ms, stretched by the pause
+///   trait) before the use; one use is out at a time, answered by ItemDepletedEraseItem, set_item_count use_refused or the slot
+///   emptying, else given up after answer_timeout_ms; the next waits 100 ms after the answer as the client does (item_use_ready, d-076)
+///   plus 150-500 ms. A use the server kept (or left unanswered) blocks its kind for refusal_backoff 10-30 s (a refusal repeats while
+///   its cause lasts), logged at info once a minute.
+/// - The recall scroll is used only on use_recall (the escape task's call), on the same channel.
+/// </remarks>
+class survival_guard
+{
+public:
+	struct counters
+	{
+		int potions = 0;     // health, mana and stamina potions spent
+		int food = 0;
+		int cures = 0;
+		int recalls = 0;     // scrolls the server spent (a teleport followed)
+		int refused = 0;     // uses the server kept the item for
+	};
+
+	static constexpr bot_time answer_timeout_ms = 3000;
+	static constexpr bot_time after_answer_ms = 100;
+	static constexpr int refusal_backoff_min_s = 10;   // a kind the server kept (or did not answer) is not tried again for 10-30 s
+	static constexpr int refusal_backoff_max_s = 30;
+	static constexpr bot_time refusal_log_ms = 60000;  // one refusal line a minute at info, the rest at debug
+
+	/// <summary>The use kinds blocked at now (use_bit mask).</summary>
+	std::uint8_t blocked(bot_time now) const;
+	/// <summary>Blocks a use kind until until_ms (a refusal's back-off).</summary>
+	void block(item_use::type use, bot_time until_ms) { m_blocked_until[use] = until_ms; }
+
+	/// <summary>At login: nothing out, nothing wanted, the counts at 0.</summary>
+	void reset();
+	/// <summary>Every tick in the game while alive: follows a use out, else uses what next_item_use wants once its reaction time passed.</summary>
+	void update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
+		std::mt19937& random, bot_time now);
+	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
+	bool use_recall(bot_session& session, const game_data& data, bot_time now);
+	/// <summary>Whether a health potion is out now (an escape waits for its answer).</summary>
+	bool drinking_health() const { return m_pending && m_pending->use == item_use::health; }
+	const counters& used() const { return m_used; }
+
+private:
+	struct pending_use
+	{
+		int slot = -1;
+		int item_id = 0;
+		item_use::type use = item_use::health;
+		int used_before = 0;
+		int refused_before = 0;
+		bot_time sent_ms = 0;
+	};
+
+	bool send(bot_session& session, int slot, item_use::type use, bot_time now);
+	void follow(const bot_session& session, std::mt19937& random, bot_time now);
+
+	std::optional<pending_use> m_pending;
+	std::optional<item_use::type> m_wanted;   // a need seen, waiting out the reaction time
+	bot_time m_act_at_ms = 0;
+	bot_time m_next_use_ms = 0;
+	std::array<bot_time, item_use::recall + 1> m_blocked_until{};
+	bot_time m_next_refusal_log_ms = 0;
+	counters m_used;
+};
+
+} // namespace hb::bot_host

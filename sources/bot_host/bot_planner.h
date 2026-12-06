@@ -274,8 +274,8 @@ constexpr int danger_margin = 8;
 /// and, on arefarm, stone golems. B7 widens this as bots level.</remarks>
 const std::vector<std::string>& starter_maps();
 
-/// <summary>The spawn areas on maps that are too dangerous: a monster whose two hits at its maximum would kill a bot of this max HP, or a
-/// stone golem (13) below level 6 (the plan's override for arefarm, whatever the HP).</summary>
+/// <summary>The spawn areas on maps that are too dangerous: a monster whose two hits at its maximum would kill a bot of this max HP, a
+/// stone golem (13) below level 6 (the plan's override for arefarm, whatever the HP), or a giant ant (3) below level 4 (HH-0666).</summary>
 /// <tags>planner, danger</tags>
 std::vector<danger_zone> danger_zones(const game_data& data, const std::vector<std::string>& maps, int level, int max_hp);
 
@@ -292,12 +292,13 @@ std::vector<hunting_spot> hunting_spots(const game_data& data, const std::vector
 /// <tags>planner, hunting spot, routes</tags>
 std::vector<std::optional<int>> spot_doors(const world_data& world, std::string_view from, const std::vector<hunting_spot>& spots, int level);
 
-/// <summary>Picks a spot: value / (1 + doors x 0.5), a bonus for the map the bot is on and for its home town's farm, then a random
-/// stretch of +-curiosity/2 so bots spread. doors is the number of doors to reach each spot's map (nullopt: unreachable, skipped).
-/// nullopt when nothing is reachable.</summary>
-/// <tags>planner, hunting spot</tags>
+/// <summary>Picks a spot: value / (1 + doors x 0.5), a bonus for the map the bot is on and for its home town's farm, times the spot's
+/// factor (HH-0666 death memory, spot_death_factors; none given or past its end: 1), then a random stretch of +-curiosity/2 so bots
+/// spread. doors is the number of doors to reach each spot's map (nullopt: unreachable, skipped). nullopt when nothing is reachable;
+/// a factor only lowers a spot, so the least bad one is still chosen when every spot carries one.</summary>
+/// <tags>planner, hunting spot, death memory</tags>
 std::optional<std::size_t> choose_spot(const std::vector<hunting_spot>& spots, const std::vector<std::optional<int>>& doors,
-	std::string_view current_map, std::string_view home_farm, double curiosity, std::mt19937& random);
+	std::string_view current_map, std::string_view home_farm, double curiosity, std::mt19937& random, const std::vector<double>& factors = {});
 
 /// <summary>The farm of a home town: arefarm for aresden, elvfarm for elvine; empty for any other.</summary>
 std::string home_farm_of(std::string_view town);

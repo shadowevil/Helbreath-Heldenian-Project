@@ -4,6 +4,7 @@
 #include "bot_brain.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_survival.h"
 #include "log.h"
 #include <algorithm>
 #include <format>
@@ -320,6 +321,16 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 		m_next_scan_ms = now + scan_interval_ms;
 		if (scan(context, now)) return;
 	}
+	// At hunger 0 nothing regenerates and the brain would choose no rest: it stands here as before rather than wander between hunts
+	if (m_hurt_since_ms && !too_hurt(context)) m_hurt_since_ms.reset();   // healed (a scan skipped for the swing budget does not clear it)
+	if (m_hurt_since_ms && !m_defend && context.session.character().hunger != 0 && reached(now, *m_hurt_since_ms + hurt_pause_limit_ms))
+	{
+		// Standing at the spot heals it no faster than a rest away from the prey: the brain chooses next (a rest, HH-0666)
+		hb::logger::log<hb::log_channel::brain>("{}: too hurt to hunt for {} s at {}/{} HP; the hunt ends", context.session.account(),
+			hurt_pause_limit_ms / 1000, context.session.hp(), context.session.character().max_hp);
+		m_phase = phase::ending;
+		return;
+	}
 	if (reached(now, m_prey_seen_ms + no_prey_timeout_ms))
 	{
 		// Nothing to hunt here for a while (others clear it, or it does not spawn what the table says): let the brain choose again
@@ -366,22 +377,8 @@ bool hunt_task::should_retreat_now(const task_context& context, const seen_entit
 {
 	// The target's best hit and those of every other monster next to the bot
 	const npc_info* info = context.data.npc(target.config_id);
-	const int threat = (info ? info->max_damage : 0) + adjacent_threat(context, target.id);
+	const int threat = (info ? info->max_damage : 0) + adjacent_threat(context.session, context.data, target.id);
 	return should_retreat(context.session.hp(), context.session.character().max_hp, context.brain.knowledge().traits().caution, threat);
-}
-
-int hunt_task::adjacent_threat(const task_context& context, std::uint16_t except) const
-{
-	const navigator& nav = context.session.navigation();
-	int total = 0;
-	for (const seen_entity* npc : nav.view().npcs())
-	{
-		if (npc->id == except || chebyshev(npc->tile, nav.position()) > 1) continue;
-		// Monsters only: a guard or a shopkeeper next to it (no exp, never hostile to it) is no threat
-		const npc_info* info = context.data.npc(npc->config_id);
-		if (info && is_prey(*info)) total += info->max_damage;
-	}
-	return total;
 }
 
 void hunt_task::on_hit_idle(task_context& context, bot_time now)
@@ -441,8 +438,10 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	if (too_hurt(context))
 	{
 		m_prey_seen_ms = now;   // resting is not a want of prey
+		if (!m_hurt_since_ms) m_hurt_since_ms = now;
 		return false;
 	}
+	m_hurt_since_ms.reset();
 
 	const bot_character& character = session.character();
 	const weapon_arm arm = weapon_of(context.data, character);
@@ -459,7 +458,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	target_score best_score;
 	double best_value = 0.0;
 	int held_back = 0;
-	const int threat_next_to_it = adjacent_threat(context, 0);
+	const int threat_next_to_it = adjacent_threat(context.session, context.data);
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const bool attacker = attacks_me(*npc, from, now);   // one it left for place or HP may still hit it: that one it may answer
@@ -484,7 +483,10 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		// One hitting the bot is fought back first, when it can be beaten (a player turns on what attacks them)
 		const auto record = m_damage_record.find(npc->config_id);
 		const double hurts = record != m_damage_record.end() ? damage_record_factor(record->second.first, record->second.second) : 1.0;
-		const double value = check.score.value * hurts * (attacker ? attacker_bonus : 1.0);
+		// A kind that killed it lately is worth less while the memory lasts (HH-0666)
+		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
+			context.brain.knowledge().play_seconds()), me.caution);
+		const double value = check.score.value * hurts * remembered * (attacker ? attacker_bonus : 1.0);
 		if (!best || value > best_value)
 		{
 			best = npc;

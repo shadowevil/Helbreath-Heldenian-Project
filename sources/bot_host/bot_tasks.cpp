@@ -377,6 +377,7 @@ std::string_view logout_task::phase_name() const
 	case phase::travel:      return "travel";
 	case phase::door:        return "door";
 	case phase::walk_off:    return "walk off";
+	case phase::poison_wait: return "poison wait";
 	case phase::logging_out: return "logging out";
 	}
 	return "unknown";
@@ -420,6 +421,9 @@ task_result logout_task::update(task_context& context, bot_time now)
 	case phase::travel:      update_travel(context, now); break;
 	case phase::door:        update_door(context, now); break;
 	case phase::walk_off:    update_walk_off(context); break;
+	case phase::poison_wait:
+		if (!session.character().poisoned) settle(context);
+		break;
 	case phase::logging_out:
 		// In game again without a death: handed back for a hit (HP may have come back since), else the logout did not take
 		if (answers_hit(session, now)) answer_hit(context);
@@ -634,6 +638,16 @@ void logout_task::update_walk_off(task_context& context)
 void logout_task::settle(task_context& context)
 {
 	const navigator& nav = context.session.navigation();
+	if (context.session.character().poisoned)
+	{
+		if (m_phase != phase::poison_wait)
+		{
+			hb::logger::log<hb::log_channel::sessions>("{}: inside {} at ({},{}), poisoned: waits for it to pass before logging out",
+				context.session.account(), nav.map_name(), nav.position().x, nav.position().y);
+		}
+		m_phase = phase::poison_wait;
+		return;
+	}
 	hb::logger::log<hb::log_channel::sessions>("{}: inside {} at ({},{}), standing to log out", context.session.account(), nav.map_name(),
 		nav.position().x, nav.position().y);
 	context.session.request_logout();
