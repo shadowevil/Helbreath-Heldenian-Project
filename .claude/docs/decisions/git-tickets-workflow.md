@@ -17,6 +17,7 @@
 - d-149 The bot count online rises and falls like a sine wave; a leaving bot finishes its task and logs out inside a building. Before scheduling bot sessions.
 - d-150 The bots are a separate program, not code inside the server. Before deciding where bot code lives.
 - d-151 The bot program is configured by a bots.json. Before adding bot settings.
+- d-152 The bot program connects to a server socket whose handshake requires a local peer. Before building bot admission.
 
 ## d-014 Git follows the global rules
 
@@ -124,4 +125,11 @@
 - Date: 2026-12-05.
 - Quote: "And make a bots.json as a configuration".
 - Decided: the bot program reads its settings from a bots.json file.
+- Recorded in: HH-0649.
+
+## d-152 Bot admission: a server socket with a local-only handshake
+
+- Date: 2026-12-05.
+- Quote: "It should sit as a socket connection on the server and handshake with local only requirement" (answering how the separate bot program, d-150, connects while staying server-side, d-147).
+- Decided: the server opens a socket for the bot program; its handshake is accepted only from the local machine.
 - Recorded in: HH-0649.
