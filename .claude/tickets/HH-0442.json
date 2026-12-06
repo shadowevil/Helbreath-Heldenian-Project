@@ -1,7 +1,7 @@
 {
   "id": "HH-0442",
   "summary": "Command hall: the hire link only plays a sound, and the flag page says 10 EK while taking one needs 3",
-  "status": "user_review",
+  "status": "open",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:06:25Z",
-  "updated": "2026-11-30T23:54:32Z",
+  "updated": "2026-12-06T04:09:26Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0410"
     ]
   },
-  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n",
+  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n\n**User decision, 2026-12-05 (d-146):** \"Build both (3.82)\": the hire links grant the 3.82 owner-bound summon scrolls (875-880, construction points 2000/3000/1500/3000/4000/3000) during Heldenian via the scroll request, and the teleport rows send the Heldenian teleport request, both as 3.82 does. \"Text says 3, keep 12 (2.20)\": the flag page states the real 3 EK cost; the number of flags stays 2.20's 12. Note from the earlier read: flag items are looked up by broken Korean names and none exists, which the build has to fix. Note: once the hire scroll is stamped with owner and war id, HH-0509's owner-stamped scroll contribution becomes testable.\n",
   "comments": [
     {
       "author": "client",

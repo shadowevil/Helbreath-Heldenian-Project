@@ -56,3 +56,9 @@
 - Date: 2026-11-30.
 - Quote: "The command should be `/event <event name> <any parameters>`".
 - Recorded in: HH-0549.
+
+## d-146 Command hall: 3.82 hire links and teleport rows; flag page says 3, limit stays 12
+
+- Date: 2026-12-05.
+- Quotes, as chosen answers: "Build both (3.82)" (the command hall's hire links give the 3.82 owner-bound summon scrolls 875-880 for construction points during Heldenian, and its teleport rows send the Heldenian teleport request; both are new 3.82 features under d-055); "Text says 3, keep 12 (2.20)" (the flag page states the real 3 EK cost; the number of flags stays 2.20's 12).
+- Recorded in: HH-0442.
