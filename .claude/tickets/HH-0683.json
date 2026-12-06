@@ -1,0 +1,25 @@
+{
+  "id": "HH-0683",
+  "summary": "Follow-ups from /spectate and Hotkeys review: item-removed key name, typing-path drag checks, pending party, nits",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-06T23:29:10Z",
+  "updated": "2026-12-06T23:29:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0679"
+    ]
+  },
+  "body": "Low findings from the final review of HH-0679 and HH-0681 (Opus, 2026-12-06, commit 47cd8ff5); none blocked the commit.\n\n1. `sources/client/inventory_manager.cpp:143-152`, `client.jsonl:776`: `notice.hotkey.item_removed` still prints `[F{function_key}]` from `i + 1` / `i + 7`; name the bound key with `combo_text` as `magic_casting_system.cpp` now does.\n2. `sources/server/spectate.cpp:62-65`: `listed_for` is always true for a GM allowed to spectate (`sees_invisible_gms` needs GameMaster, as `may_spectate` does), so the hidden-player `not_found` path and the /invis re-check never fire today. Add a comment saying so (correct under the current /online rule).\n3. `sources/client/player_controller.cpp:618-641`: the typing path's dialog drag skips ending the drop-amount input (ItemDropExternal, id 17) and `cancel_dialog_drag` on a waiting teleport; copy both checks.\n4. `spectate.cpp:256-259`: a GM with a pending (not Confirm) party gets `cleared` on leave while the server keeps the pending state; re-send only on Confirm, else nothing.\n5. Nits: `dialog_box_sys_menu.h` (`hotkey_row`, `hotkey_prompt`) and `hotkey_bindings.h:12-15` use `//` not `/// <summary>` (d-080); `hotkey_prompt::mode_type` is an unscoped enum in a struct (namespace-wrap it); `hotkey_bindings.cpp:23-24` puts generic `down`/`up` names into `hb::client`.\n\n**Done when:** all five fixed, built on Windows and Linux, reviewed.\n\nSource: final review, 2026-12-06.\n"
+}
