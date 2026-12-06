@@ -1,7 +1,7 @@
 {
   "id": "HH-0665",
   "summary": "Bot brain B3: stat spending and citizenship",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:31Z",
-  "updated": "2026-12-06T13:51:00Z",
+  "updated": "2026-12-06T15:06:54Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "eeb8651a"
+    ],
     "files": [
       ".claude/design/plans/hh-0655-bot-brain.md"
     ],
@@ -26,47 +28,47 @@
       "HH-0664"
     ]
   },
-  "body": "build stat plans, LevelUpSettings, civil_right_task at level 5 in the home town or cityhall (never on default).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot reaching level 5 joins its home town, its points match its build plan, and both survive a relog, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "body": "build stat plans, LevelUpSettings, civil_right_task at level 5 in the home town or cityhall (never on default).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot reaching level 5 joins its home town, its points match its build plan, and both survive a relog, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\nLive 2026-12-06 (08:19-09:05, 12 bots): 12 stat plans chosen, 46+6 batches with 0 refusals; 9 bots joined their home towns inside cityhall_1/2 (odd aresden, even elvine); player.db after logout: lu_pool 0 and stat totals = 70+3*(level-1) for all 12, locations match; brain files hold stat_plan, stat_progress and citizenship. Two Opus reviews plus a re-review, passed. brain-check 117/117 Windows and Linux. Commit eeb8651a.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Stat spending and citizenship",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T13:51:00Z",
-          "done": null
+          "done": "2026-12-06T14:13:23Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T14:13:24Z",
+          "done": "2026-12-06T14:13:24Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T15:06:54Z",
+          "done": "2026-12-06T15:06:54Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T15:06:54Z",
+          "done": "2026-12-06T15:06:54Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T15:06:54Z",
+          "done": "2026-12-06T15:06:54Z"
         }
       ]
     }
