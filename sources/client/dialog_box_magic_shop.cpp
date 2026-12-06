@@ -34,7 +34,7 @@ void DialogBox_MagicShop::on_draw()
 	{
 		constexpr hb::client::kit_rect content_panel{16, 36, 272, 271};
 		const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{304, 328}, hb::client::kit_point{sX, sY},
-			1.0f, kit_frame_style(kit_frame::rivet_box));
+			hb::client::dialog_alpha(), kit_frame_style(kit_frame::rivet_box));
 		kit.title(hb::client::tr("ui.magic_shop.title"), 24, kit_layout::title_fill, "divider_wave", 14);
 		kit.inset(content_panel);
 		// The engraved hexagram ring (HH-0075, the magic dialog's HH-0071 piece), its centre on the original

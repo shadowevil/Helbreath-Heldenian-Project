@@ -104,6 +104,10 @@ private:
 
     static KeyCode SfmlKeyToKeyCode(sf::Keyboard::Key key);
 
+    /// <summary>Converts a key event's key and scancode to a KeyCode; Print Screen has no sf::Keyboard::Key, so it maps from the scancode.</summary>
+    /// <tags>keyboard, scancode, print screen, input</tags>
+    static KeyCode EventToKeyCode(sf::Keyboard::Key key, sf::Keyboard::Scancode scancode);
+
     /// <summary>Transform window coordinates to logical game coordinates (640x480).</summary>
     /// <tags>mouse mapping, logical coordinates, letterbox</tags>
     void TransformMouseCoords(int windowX, int windowY, int& logicalX, int& logicalY) const;

@@ -586,13 +586,13 @@ bool SFMLWindow::process_messages()
         if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
         {
             if (m_event_handler)
-                m_event_handler->on_key_down(SfmlKeyToKeyCode(keyPressed->code));
+                m_event_handler->on_key_down(EventToKeyCode(keyPressed->code, keyPressed->scancode));
         }
 
         if (const auto* keyReleased = event->getIf<sf::Event::KeyReleased>())
         {
             if (m_event_handler)
-                m_event_handler->on_key_up(SfmlKeyToKeyCode(keyReleased->code));
+                m_event_handler->on_key_up(EventToKeyCode(keyReleased->code, keyReleased->scancode));
         }
 
         if (const auto* textEntered = event->getIf<sf::Event::TextEntered>())
@@ -834,6 +834,13 @@ void SFMLWindow::set_event_handler(hb::shared::render::IWindowEventHandler* hand
 hb::shared::render::IWindowEventHandler* SFMLWindow::get_event_handler() const
 {
     return m_event_handler;
+}
+
+KeyCode SFMLWindow::EventToKeyCode(sf::Keyboard::Key key, sf::Keyboard::Scancode scancode)
+{
+    if (scancode == sf::Keyboard::Scan::PrintScreen)
+        return KeyCode::PrintScreen;
+    return SfmlKeyToKeyCode(key);
 }
 
 /// <summary>Converts an SFML key code to the abstract KeyCode enum value.</summary>

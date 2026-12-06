@@ -92,6 +92,9 @@ public:
 	void set_show_latency_enabled(bool enabled);
 	void set_detail_level(int level);
 	void set_dialog_transparency_enabled(bool enabled);
+	/// <summary>Flips dialog transparency (F11 and Ctrl+W).</summary>
+	/// <tags>transparency setting, hotkey</tags>
+	void toggle_dialog_transparency() { set_dialog_transparency_enabled(!m_dialog_trans); }
 	void set_font_hinting_enabled(bool enabled);
 	void set_running_mode_enabled(bool enabled);
 

@@ -679,21 +679,25 @@ floating_text_manager& CGame::get_floating_text()
 	return screen->get_floating_text();
 }
 
+/// <summary>Passes a key release to the active screen; Print Screen takes a screenshot on any screen, overlay or not (Windows sends only its release).</summary>
+/// <tags>input, keyboard, screenshot, print screen</tags>
 void CGame::handle_key_up(KeyCode _key)
 {
+	if (_key == KeyCode::PrintScreen)
+	{
+		hb::client::create_screen_shot(this);
+		return;
+	}
 	auto* screen = GameModeManager::get().get_active_screen();
 	if (screen) screen->on_key_up(_key);
 }
 
-/// <summary>Passes a key press to the active screen; while an overlay is up, only F11 (screenshot) is allowed.</summary>
-/// <tags>input, keyboard, overlay, screenshot</tags>
+/// <summary>Passes a key press to the active screen; while an overlay is up, no key reaches it.</summary>
+/// <tags>input, keyboard, overlay</tags>
 void CGame::handle_key_down(KeyCode _key)
 {
 	if (GameModeManager::get_active_overlay() != nullptr)
-	{
-		if (_key == KeyCode::F11) hb::client::create_screen_shot(this);
 		return;
-	}
 	auto* screen = GameModeManager::get().get_active_screen();
 	if (screen) screen->on_key_down(_key);
 }

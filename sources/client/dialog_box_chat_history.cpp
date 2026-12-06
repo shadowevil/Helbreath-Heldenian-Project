@@ -1,6 +1,5 @@
 #include "dialog_box_chat_history.h"
 #include "chat_manager.h"
-#include "config_manager.h"
 #include "game.h"
 #include "localization.h"
 #include "input.h"
@@ -30,10 +29,9 @@ void DialogBox_ChatHistory::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 
-	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
 	// Layout from the approved rebuild, dialog coordinates
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::dialog_size::chat_history,
-		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
+		hb::client::kit_point{sX, sY});
 	kit.title(hb::client::tr("ui.chat_history.title"), 19, {144, 16, 12}, "divider_wave", 14);   // y 19: the sprite title's height (measured, HH-0065)
 	constexpr hb::client::kit_rect panel{13, 28, 327, 121};
 	kit.inset(panel);

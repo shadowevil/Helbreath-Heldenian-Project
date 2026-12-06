@@ -739,7 +739,7 @@ void DialogBox_SysMenu::update_controls()
 	m_frame->set_local_bounds({m_x, m_y, dlg_w, dlg_h});
 	// A list opens upward rather than past the dialog's bottom, so it never hangs over the world
 	m_controls.set_screen_size(m_x + dlg_w, m_y + dlg_h);
-	m_alpha = hb::client::dialog_alpha(config_manager::get().is_dialog_transparency_enabled());
+	m_alpha = hb::client::dialog_alpha();
 
 	// Nothing staged: the rows follow what is in effect (a change made elsewhere, an exclusive mode's answer)
 	if (!m_confirm.active && !is_display_pending())

@@ -205,9 +205,9 @@ namespace hb::client
 			const int x = sb.x + (strip_left + m_geo.column.w) / 2;
 			const int top = sb.y + (m_geo.tab_y - m_geo.column.y) + m_geo.tab_h / 2;
 			if (m_first_tab > 0)
-				draw(m_kit, "row_value", "^", x, top, text_anchor::cap, role::label, *m_alpha);
+				draw(m_kit, "row_value", "^", x, top, text_anchor::cap, role::label);
 			if (m_first_tab + slots < count())
-				draw(m_kit, "row_value", "v", x, top + (slots - 1) * m_geo.tab_step, text_anchor::cap, role::label, *m_alpha);
+				draw(m_kit, "row_value", "v", x, top + (slots - 1) * m_geo.tab_step, text_anchor::cap, role::label);
 		});
 		m_scrollbar = m_parent->add<cc::button>(m_next_id++, cc::rect{pane.x + pane.w - 17, pane.y + 4, 15, pane.h - 8});
 		m_scrollbar->set_click_sound(nullptr);

@@ -1,6 +1,5 @@
 #include "dialog_box_online_list.h"
 #include "chat_manager.h"
-#include "config_manager.h"
 #include "game.h"
 #include "input.h"
 #include "localization.h"
@@ -229,9 +228,7 @@ const hb::client::online_player* DialogBox_OnlineList::player_under_mouse(int co
 
 void DialogBox_OnlineList::on_draw()
 {
-	const bool transparent = config_manager::get().is_dialog_transparency_enabled();
-	const hb::client::kit_dialog kit(m_game->get_panel_kit(), online_layout::size, hb::client::kit_point{m_x, m_y},
-		hb::client::dialog_alpha(transparent));
+	const hb::client::kit_dialog kit(m_game->get_panel_kit(), online_layout::size, hb::client::kit_point{m_x, m_y});
 	kit.title(hb::client::tr("ui.online.title"), 19, {144, 16, 12}, "divider_wave", 14);
 
 	m_hint_index = -1;

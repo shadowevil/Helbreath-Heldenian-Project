@@ -4,7 +4,6 @@
 #include "game.h"
 #include "client_items.h"
 #include "event_list_manager.h"
-#include "screenshot.h"
 #include "packet_send_helpers.h"
 
 #include "text_input_manager.h"
@@ -78,8 +77,7 @@ void Screen_OnGame::register_hotkeys()
 		{
 			if (!hb::shared::input::is_ctrl_down() || GameModeManager::get_mode() != GameMode::MainGame || text_input_manager::get().is_active())
 				return;
-			bool enabled = config_manager::get().is_dialog_transparency_enabled();
-			config_manager::get().set_dialog_transparency_enabled(!enabled);
+			config_manager::get().toggle_dialog_transparency();
 		});
 	hotkeys.register_hotkey({ KeyCode::X, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]()
@@ -256,7 +254,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		else get_dialog_box_manager().disable_dialog_box(DialogBoxId::SystemMenu);
 		return true;
 	case KeyCode::F11:
-		hb::client::create_screen_shot(m_game);
+		config_manager::get().toggle_dialog_transparency();
 		return true;
 	case KeyCode::F12:
 		if (text_input_manager::get().is_active()) return true;

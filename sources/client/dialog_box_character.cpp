@@ -1,5 +1,4 @@
 ﻿#include "dialog_box_character.h"
-#include "config_manager.h"
 #include "cursor_target.h"
 #include "game.h"
 #include "number_format.h"
@@ -311,10 +310,9 @@ void DialogBox_Character::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 	char collison = -1;
-	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
 
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{frame_width, frame_height},
-		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
+		hb::client::kit_point{sX, sY});
 	draw_kit_frame(kit);
 
 	clip_content(sX, sY, name_panel);

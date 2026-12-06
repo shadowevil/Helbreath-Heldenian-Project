@@ -1,6 +1,5 @@
 ﻿#include "dialog_box_magic.h"
 #include "bitmap1_text_styles.h"
-#include "config_manager.h"
 #include "game.h"
 #include "client_items.h"
 #include "event_list_manager.h"
@@ -52,7 +51,6 @@ void DialogBox_Magic::on_draw()
 	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Magic)) return;
 	short sX, sY;
 	int c_pivot, i, yloc, magic_circle, mana_cost;
-	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
 	std::string mana;
 
 	double v1, v2, v3, v4;
@@ -66,8 +64,7 @@ void DialogBox_Magic::on_draw()
 	// The panel kit draws a plain frame (the original's hexagram is dropped, user ruling), the title and the
 	// content panel at the original sprite's places
 	{
-		const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{258, 328}, hb::client::kit_point{sX, sY},
-			hb::client::dialog_alpha(dialogTrans));
+		const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{258, 328}, hb::client::kit_point{sX, sY});
 		kit.title(hb::client::tr("ui.magic.title"), 23, kit_layout::title_fill, "divider_wave", 14);
 		kit.inset(content_panel);
 		kit.piece("magic_circle", magic_circle_at);   // skipped when the kit lacks it
@@ -221,9 +218,9 @@ void DialogBox_Magic::on_draw()
 	put_aligned_string(sX, sX + 256, sY + 267, cTxt_str.c_str(), hb::client::dialog_text::role::value);
 
 	if (mouse_in(btn_alchemy))
-		draw_text_button(sX + ui_layout::right_btn_x, sY + 285, 49, dialogTrans);
+		draw_text_button(sX + ui_layout::right_btn_x, sY + 285, 49);
 	else
-		draw_text_button(sX + ui_layout::right_btn_x, sY + 285, 48, dialogTrans);
+		draw_text_button(sX + ui_layout::right_btn_x, sY + 285, 48);
 }
 
 bool DialogBox_Magic::on_click()

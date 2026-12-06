@@ -8,7 +8,6 @@
 #include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
-#include "config_manager.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
 
@@ -43,7 +42,7 @@ void DialogBox_Constructor::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 
-	draw_crusade_frame(16, sX, sY, config_manager::get().is_dialog_transparency_enabled());   // "Constructor Menu"
+	draw_crusade_frame(16, sX, sY);   // "Constructor Menu"
 
 	switch (m_mode) {
 	case mode::main: draw_main(sX, sY); break;
@@ -75,7 +74,7 @@ void DialogBox_Constructor::draw_main(short sX, short sY)
 	}
 	else put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.building.unavailable"));
 
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());
 
 	draw_button(btn_construct, sX + 20, sY + 340, 24, 30);
 	draw_button(btn_set_tp, sX + 70, sY + 340, 15, 1);
@@ -123,7 +122,7 @@ void DialogBox_Constructor::draw_select_building(short sX, short sY)
 void DialogBox_Constructor::draw_teleport(short sX, short sY)
 {
 	put_crusade_status(sX, sY, 40, hb::client::tr("ui.crusade.constructor.teleport.choose_commander_location"));
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());
 
 	draw_button(btn_set_tp, sX + 70, sY + 340, 15, 1);
 	draw_button(btn_back_tp, sX + 194, sY + 340, 19, 20);

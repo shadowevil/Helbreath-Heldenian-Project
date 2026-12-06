@@ -365,9 +365,9 @@ const hb::client::panel_style& kit_frame_style(kit_frame::type style)
 	return style == kit_frame::rivet_box ? rivet_box : gold_box;
 }
 
-void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::string_view title, int title_y)
+void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::string_view title, int title_y, float alpha)
 {
-	const hb::client::kit_dialog dialog(kit, kit_layout::notice_size, hb::client::kit_point{x, y}, 1.0f,
+	const hb::client::kit_dialog dialog(kit, kit_layout::notice_size, hb::client::kit_point{x, y}, alpha,
 		kit_frame_style(kit_frame::rivet_box));
 	dialog.inset(kit_layout::notice_panel);
 	// After the panel: the notice headings sit on it, unlike the tall dialogs' titles above theirs
@@ -375,9 +375,9 @@ void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::
 		dialog.title(title, title_y, kit_layout::title_fill);
 }
 
-void IDialogBox::draw_kit_background(kit_frame::type style, int x, int y, int w, int h, bool transparent)
+void IDialogBox::draw_kit_background(kit_frame::type style, int x, int y, int w, int h)
 {
-	m_game->get_panel_kit().compose(x, y, w, h, kit_frame_style(style), hb::client::dialog_alpha(transparent));
+	m_game->get_panel_kit().compose(x, y, w, h, kit_frame_style(style), hb::client::dialog_alpha());
 	clip_frame(x, y, {w, h});
 }
 
@@ -419,7 +419,7 @@ void IDialogBox::draw_tall_frame(tall_frame::type style, int x, int y, int title
 {
 	// The default panel_style is the stone-cornered frame
 	static const hb::client::panel_style stone{};
-	const hb::client::kit_dialog dialog(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{x, y}, 1.0f,
+	const hb::client::kit_dialog dialog(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{x, y}, hb::client::dialog_alpha(),
 		style == tall_frame::rivet ? kit_frame_style(kit_frame::rivet_box) : stone);
 	// A title_frame missing from tall_titles draws no kit title: add new callers' titles to the table
 	if (const tall_title* title = find_title(title_frame))
@@ -431,16 +431,16 @@ void IDialogBox::draw_tall_frame(tall_frame::type style, int x, int y, int title
 
 void IDialogBox::draw_notice_frame(int x, int y, std::string_view title, int title_y)
 {
-	draw_kit_notice_frame(m_game->get_panel_kit(), x, y, title, title_y);
+	draw_kit_notice_frame(m_game->get_panel_kit(), x, y, title, title_y, hb::client::dialog_alpha());
 	clip_content(x, y, kit_layout::notice_panel);
 }
 
-void IDialogBox::draw_crusade_frame(int title_frame, int x, int y, bool transparent)
+void IDialogBox::draw_crusade_frame(int title_frame, int x, int y)
 {
 	// The original frame (311x373, pivot y 39, drawn 5 px up) hangs under the 34 px title strip: 407 tall in all
 	constexpr hb::client::kit_point crusade_size{311, 407};
 	const hb::client::kit_dialog dialog(m_game->get_panel_kit(), crusade_size, hb::client::kit_point{x, y},
-		hb::client::dialog_alpha(transparent), kit_frame_style(kit_frame::gold_box));
+		hb::client::dialog_alpha(), kit_frame_style(kit_frame::gold_box));
 	if (const tall_title* title = find_title(title_frame))
 		dialog.title(hb::client::tr(title->key), title->y, kit_layout::title_fill, "divider_wave", 14);
 	dialog.inset(kit_layout::crusade_status);

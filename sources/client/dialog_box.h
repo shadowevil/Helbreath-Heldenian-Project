@@ -90,8 +90,8 @@ const hb::client::panel_style& kit_frame_style(kit_frame::type style);
 /// HH-0066) with its sunken panel at (x, y).</summary>
 /// <tags>panel kit, notice box, dialog frame</tags>
 /// <remarks>A non-empty title is drawn over the panel as the kit title (no flourishes), its ink middle title_y px
-/// below the frame top (HH-0077).</remarks>
-void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::string_view title = {}, int title_y = 0);
+/// below the frame top (HH-0077). alpha defaults to opaque (front-end notices); in-game callers pass the setting's.</remarks>
+void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::string_view title = {}, int title_y = 0, float alpha = 1.0f);
 
 class CGame;
 class CPlayer;
@@ -196,11 +196,13 @@ protected:
 	};
 
 	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
-	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // hb::client::draw_text_button
-	/// <summary>Draws a plain panel-kit frame of w x h at (x, y); transparent applies the dialog transparency
-	/// setting's 0.25 opacity. Clips the rest of on_draw to the frame's inside.</summary>
+	/// <summary>Draws a kit text button; is_trans defaults to the dialog transparency setting (the face only, the label stays opaque).</summary>
+	/// <tags>text button, transparency setting</tags>
+	void draw_text_button(int sX, int sY, int frame, bool is_trans = hb::client::dialog_transparent());
+	/// <summary>Draws a plain panel-kit frame of w x h at (x, y) at the dialog transparency setting's opacity (0.25 when on).
+	/// Clips the rest of on_draw to the frame's inside.</summary>
 	/// <tags>panel kit, dialog frame, transparency, scissor</tags>
-	void draw_kit_background(kit_frame::type style, int x, int y, int w, int h, bool transparent = false);
+	void draw_kit_background(kit_frame::type style, int x, int y, int w, int h);
 	/// <summary>Draws a tall 258x339 kit frame with its title and sunken list panel. title_frame names the title by
 	/// the old Text sprite strip's frame number (-1 none; 11 Item for Sale, 10 Repair Item, 21 Items In
 	/// Storage, 1 Skills, 4 Quest, 3 Party Menu, 18 Cityhall Menu, 19 Guild Menu, 2 Level up
@@ -210,10 +212,10 @@ protected:
 		tall_panel::type panel = tall_panel::full);
 	/// <summary>Draws the crusade map dialogs' frame (commander, constructor, soldier): a plain gold-cornered kit
 	/// frame with the sunken status bar, the title named by the old Text strip's frame number (15 Commander Menu,
-	/// 16 Constructor Menu, 17 Soldier Menu). transparent applies the dialog transparency setting. Clips the rest of
+	/// 16 Constructor Menu, 17 Soldier Menu), at the dialog transparency setting's opacity. Clips the rest of
 	/// on_draw to the frame's inside.</summary>
 	/// <tags>crusade, commander, panel kit, dialog frame, scissor</tags>
-	void draw_crusade_frame(int title_frame, int x, int y, bool transparent);
+	void draw_crusade_frame(int title_frame, int x, int y);
 	/// <summary>Draws a crusade dialog's status line at (x, y + text_y), centred in the dialog and clipped to the status
 	/// bar. A line wider than the bar is drawn without its leading words (up to ": ").</summary>
 	/// <tags>crusade, status bar, scissor, text overflow</tags>
@@ -222,7 +224,7 @@ protected:
 	/// area.</summary>
 	/// <tags>tooltip, mouse, frame layer</tags>
 	void draw_mouse_hint(std::string_view text, int offset_y = 35);
-	/// <summary>Draws the notice box frame (draw_kit_notice_frame) and clips the rest of on_draw to its panel.</summary>
+	/// <summary>Draws the notice box frame (draw_kit_notice_frame) at the dialog transparency setting's opacity and clips the rest of on_draw to its panel.</summary>
 	/// <tags>panel kit, notice box, content area, scissor</tags>
 	void draw_notice_frame(int x, int y, std::string_view title, int title_y);
 	/// <summary>Draws the level-up and majestic dialogs' stat table on a tall frame at (x, y): the unlit +/-

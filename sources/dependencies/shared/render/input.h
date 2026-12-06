@@ -41,6 +41,9 @@ enum class KeyCode : int
     F1 = 112, F2 = 113, F3 = 114, F4 = 115, F5 = 116, F6 = 117,
     F7 = 118, F8 = 119, F9 = 120, F10 = 121, F11 = 122, F12 = 123,
 
+    // Print Screen (VK_SNAPSHOT); SFML has no Key for it, SFMLWindow maps it from the scancode
+    PrintScreen = 44,
+
     // Navigation (match Windows VK codes for compatibility)
     Insert = 45,
     Delete = 46,

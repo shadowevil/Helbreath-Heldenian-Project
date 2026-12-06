@@ -9,7 +9,6 @@
 #include "dialog_box_manager.h"
 #include "global_def.h"
 #include "audio_manager.h"
-#include "config_manager.h"
 #include "input.h"
 #include "panel_kit.h"
 #include "ccontrols.h"
@@ -322,7 +321,7 @@ void DialogBox_DebugMenu::on_update()
 	m_frame->set_local_bounds({m_x, m_y, dlg_w, dlg_h});
 	// A list opens upward rather than past the dialog's bottom, so it never hangs over the world
 	m_controls.set_screen_size(m_x + dlg_w, m_y + dlg_h);
-	m_alpha = hb::client::dialog_alpha(config_manager::get().is_dialog_transparency_enabled());
+	m_alpha = hb::client::dialog_alpha();
 
 	sync_animation();
 	m_rows.sync_checks();

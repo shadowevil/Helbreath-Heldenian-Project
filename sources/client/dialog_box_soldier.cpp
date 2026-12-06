@@ -7,7 +7,6 @@
 #include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
-#include "config_manager.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
 
@@ -42,8 +41,8 @@ void DialogBox_Soldier::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 
-	draw_crusade_frame(17, sX, sY, config_manager::get().is_dialog_transparency_enabled());   // "Soldier Menu"
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());   // the map
+	draw_crusade_frame(17, sX, sY);   // "Soldier Menu"
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());   // the map
 
 	switch (m_mode) {
 	case mode::overview: draw_overview(sX, sY); break;

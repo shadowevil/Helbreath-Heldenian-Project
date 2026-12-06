@@ -11,6 +11,7 @@
 #include "text_renderer.h"
 #include "text_lib.h"
 #include "button.h"
+#include "config_manager.h"
 #include "check_box.h"
 #include "dropdown.h"
 #include "json.hpp"
@@ -1042,7 +1043,7 @@ namespace hb::client
 			const kit_art::span sides = k.art.pixels_x(static_cast<float>(x), static_cast<float>(w));
 			const kit_data::label_room room{w - left - right, k.art.pixels_x(static_cast<float>(x + left), static_cast<float>(w - left - right)),
 				static_cast<float>(sides.from + sides.to) / 2.0f};
-			k.draw_text(*recipe, text, x + w / 2, y + h / 2, text_anchor::cap, hover ? recipe->fill_hover : recipe->fill, alpha,
+			k.draw_text(*recipe, text, x + w / 2, y + h / 2, text_anchor::cap, hover ? recipe->fill_hover : recipe->fill, 1.0f,
 				false, {}, h, &room);
 		}
 	}
@@ -1086,7 +1087,7 @@ namespace hb::client
 		// The arrow stands right of the value's rect, so it goes before the text and joins the inset's UI batch
 		if (const kit_data::piece* p = m_data->find(dropdown_arrow(enabled, open)))
 			m_data->draw(p, value_rect.x + value_rect.w + 1, r.y + (r.h - p->h) / 2, alpha);
-		clipped_text(value_rect, value, color, alpha);
+		clipped_text(value_rect, value, color);
 	}
 
 	kit_rect panel_kit::dropdown_value_rect(const kit_rect& r, bool enabled, bool open, const form_style& style) const
@@ -1192,7 +1193,7 @@ namespace hb::client
 				if (current)
 					kit.diamond(row.x + style.mark_x, row.y + row.h / 2, 3, style.mark, style.mark_outline, alpha);
 				const Color& color = hot ? style.text_open : (current ? style.text_current : style.text);
-				kit.clipped_text({row.x + style.row_text_x, row.y, row.w - style.row_text_x, row.h}, d.options()[i], color, alpha);
+				kit.clipped_text({row.x + style.row_text_x, row.y, row.w - style.row_text_x, row.h}, d.options()[i], color);
 			}
 			if (d.is_scrollable())
 			{
@@ -1365,6 +1366,16 @@ namespace hb::client
 		return control;
 	}
 
+	bool dialog_transparent()
+	{
+		return config_manager::get().is_dialog_transparency_enabled();
+	}
+
+	float dialog_alpha()
+	{
+		return dialog_alpha(dialog_transparent());
+	}
+
 	// ------------------------------------------------------------------ kit_dialog
 
 	kit_dialog::kit_dialog(const panel_kit& kit, dialog_size::type size, kit_point position, float alpha,
@@ -1389,7 +1400,7 @@ namespace hb::client
 		const int cy = m_origin.y + y;
 		// The flourishes stand clear of the text, so they go first and join the kit art drawn before (one UI batch)
 		side_flourishes("title_red", text, cx, cy, flourish, gap, style);
-		m_kit.text("title_red", text, cx, cy, text_anchor::middle, fill, m_alpha);
+		m_kit.text("title_red", text, cx, cy, text_anchor::middle, fill);
 	}
 
 	void kit_dialog::side_flourishes(std::string_view recipe, std::string_view text, int cx, int cy,
@@ -1409,14 +1420,14 @@ namespace hb::client
 		const int cx = m_origin.x + m_size.x / 2;
 		const int cy = m_origin.y + y;
 		side_flourishes("heading", text, cx, cy, flourish, gap, style);
-		m_kit.text("heading", text, cx, cy, text_anchor::middle, m_kit.recipe_fill("heading"), m_alpha);
+		m_kit.text("heading", text, cx, cy, text_anchor::middle, m_kit.recipe_fill("heading"));
 	}
 
 	void kit_dialog::field(std::string_view label, const kit_rect& box) const
 	{
 		const kit_rect b = offset(box);
 		m_kit.inset(b, "stone_field", 0.0f, m_alpha, tile_origin());
-		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, m_alpha, b.h);
+		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, 1.0f, b.h);
 	}
 
 	void kit_dialog::inset(const kit_rect& r, std::string_view field, float darken) const

@@ -155,6 +155,15 @@ namespace hb::client
 		return transparent ? 0.25f : 1.0f;
 	}
 
+	/// <summary>Returns the in-game dialog frame opacity now: 0.25 while dialog transparency is on (F11, Ctrl+W), else opaque.</summary>
+	/// <tags>transparency setting, blend, frame</tags>
+	/// <remarks>The default of kit_dialog and of the in-game dialog frame helpers; front-end notices pass 1.0f instead (d-176).</remarks>
+	float dialog_alpha();
+
+	/// <summary>Returns whether dialog transparency is on (F11, Ctrl+W), for the sprite draws that take a flag rather than an alpha.</summary>
+	/// <tags>transparency setting</tags>
+	bool dialog_transparent();
+
 	/// <summary>Predefined dialog frame sizes (the original dialogs' sizes); any other size is custom.</summary>
 	namespace dialog_size
 	{
@@ -329,9 +338,10 @@ namespace hb::client
 	class kit_dialog
 	{
 	public:
-		kit_dialog(const panel_kit& kit, dialog_size::type size, kit_point position, float alpha = 1.0f,
+		/// <param name="alpha">The frame's opacity; the default follows the dialog transparency setting. Text stays opaque.</param>
+		kit_dialog(const panel_kit& kit, dialog_size::type size, kit_point position, float alpha = dialog_alpha(),
 			const panel_style& style = {});
-		kit_dialog(const panel_kit& kit, kit_point size, kit_point position, float alpha = 1.0f,
+		kit_dialog(const panel_kit& kit, kit_point size, kit_point position, float alpha = dialog_alpha(),
 			const panel_style& style = {});
 
 		kit_point size() const { return m_size; }

@@ -7,7 +7,7 @@ class CGame;
 namespace hb::client
 {
 	/// <summary>Requests a screenshot, taken by on_render at the next rendered frame.</summary>
-	/// <tags>screenshot, capture, F11</tags>
+	/// <tags>screenshot, capture, print screen</tags>
 	/// <remarks>The renderer captures the window mid-frame, so the save waits for the next rendered frame.</remarks>
 	void create_screen_shot(CGame* game);
 

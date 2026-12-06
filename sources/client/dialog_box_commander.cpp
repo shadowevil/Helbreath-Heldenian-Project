@@ -6,7 +6,6 @@
 #include "localization.h"
 #include "global_def.h"
 #include "sprite_id.h"
-#include "config_manager.h"
 #include "net_messages.h"
 #include "packet_send_helpers.h"
 
@@ -42,7 +41,7 @@ void DialogBox_Commander::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 
-	draw_crusade_frame(15, sX, sY, config_manager::get().is_dialog_transparency_enabled());   // "Commander Menu"
+	draw_crusade_frame(15, sX, sY);   // "Commander Menu"
 
 	switch (m_mode) {
 	case mode::main: draw_main(sX, sY); break;
@@ -91,7 +90,7 @@ void DialogBox_Commander::draw_main(short sX, short sY)
 	{
 		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.commander_duty"));
 	}
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());
 }
 
 void DialogBox_Commander::draw_set_tp(short sX, short sY)
@@ -110,7 +109,7 @@ void DialogBox_Commander::draw_set_tp(short sX, short sY)
 	{
 		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.teleport_position"));
 	}
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());
 
 	if (mouse_in(area_map))
 	{
@@ -138,7 +137,7 @@ void DialogBox_Commander::draw_use_tp(short sX, short sY)
 	{
 		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.teleport_move"));
 	}
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());
 }
 
 void DialogBox_Commander::draw_summon(short sX, short sY)
@@ -287,7 +286,7 @@ void DialogBox_Commander::draw_set_construct(short sX, short sY)
 	{
 		draw_button_hover(sX + 20 + 150 + 74, sY + 340, 18, hb::client::tr("ui.crusade.commander.help.construction"));
 	}
-	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21);
+	draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, hb::client::dialog_transparent());
 	if (mouse_in(area_map))
 	{
 		clip_content(sX, sY, kit_layout::crusade_map);
