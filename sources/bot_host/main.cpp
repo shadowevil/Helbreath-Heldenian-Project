@@ -1,13 +1,17 @@
 // main.cpp: the bot host (HH-0649): simulated players for the server, run on the server's machine (d-147, d-150).
 //
+//   BotHost [--config-dir <dir>] [--wave] [--duration-minutes <n>] [--min <n>] [--max <n>] [--period-minutes <n>]
 //   BotHost [--config-dir <dir>] --once [--walk-test [--door <map>]] [--bot <number>]
 //     --config-dir  the folder holding bots.json, bot-names.json, the logs and reports (default: bots, beside the
 //                   server when run from game/server); bots.json and bot-names.json are generated there on first run
+//     --wave        the population (the default without --once, HH-0654): bots log in and leave on the sine wave of bots.json's
+//                   population section until stopped (Ctrl+C: they leave through buildings; twice: where they stand)
+//     --duration-minutes  with the wave: drain and exit after this long
+//     --min, --max, --period-minutes  with the wave: override population.min, .max and .period_minutes for this run
 //     --once        logs one bot in, stands 30 s in the game, logs it out and exits (a test of the login path)
 //     --walk-test   with --once: instead of standing, goes through a door of its map, walks 25 steps on the other side and
 //                   logs out (HH-0653); --door names the destination map, else the nearest usable door is taken
 //     --bot         the account number --once uses (default: accounts.start in bots.json)
-//   Without --once the host would run the population, which is not built yet (HH-0654).
 
 #include "bot_config.h"
 #include "bot_clock.h"
@@ -16,11 +20,13 @@
 #include "bot_map.h"
 #include "bot_names.h"
 #include "bot_net.h"
+#include "bot_population.h"
 #include "bot_session.h"
 #include "bot_walk_test.h"
 #include "bot_world_db.h"
 #include "log.h"
 #include "version.h"
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <csignal>
@@ -36,8 +42,8 @@
 namespace hb::bot_host
 {
 
-constexpr std::uint32_t once_stay_ms = 30000;
-constexpr std::uint32_t walk_test_limit_ms = 15 * 60 * 1000;   // the walk test logs out after this whatever happened
+constexpr bot_time once_stay_ms = 30000;
+constexpr bot_time walk_test_limit_ms = 15 * 60 * 1000;   // the walk test logs out after this whatever happened
 constexpr int walk_test_steps = 25;
 constexpr auto tick = std::chrono::milliseconds(20);
 
@@ -46,38 +52,69 @@ struct options
 {
 	std::filesystem::path config_dir = "bots";
 	bool once = false;
+	bool wave = false;
 	bool walk_test = false;
 	std::optional<std::string> door_to;
 	std::optional<int> bot_number;
+	std::optional<int> duration_minutes;
+	std::optional<int> population_min;
+	std::optional<int> population_max;
+	std::optional<int> period_minutes;
 };
 
-static volatile std::sig_atomic_t s_stop_requested = 0;
+static volatile std::sig_atomic_t s_stop_requests = 0;
 
-static void on_stop_signal(int)
+static void on_stop_signal(int signal_number)
 {
-	s_stop_requested = 1;
+	s_stop_requests = s_stop_requests + 1;
+	std::signal(signal_number, on_stop_signal);   // some platforms reset the handler after one signal
 }
 
 static void print_usage()
 {
-	std::cout << "Usage: BotHost [--config-dir <dir>] --once [--walk-test [--door <map>]] [--bot <number>]\n"
-		"  --config-dir  folder for bots.json, bot-names.json, logs and reports (default: bots)\n"
-		"  --once        log one bot in, stand 30 s, log it out and exit\n"
-		"  --walk-test   with --once: go through a door, walk 25 steps beyond it, log out\n"
-		"  --door        the walk test's destination map (default: the nearest usable door)\n"
-		"  --bot         account number for --once (default: accounts.start)\n";
+	std::cout << "Usage: BotHost [--config-dir <dir>] [--wave] [--duration-minutes <n>] [--min <n>] [--max <n>] [--period-minutes <n>]\n"
+		"       BotHost [--config-dir <dir>] --once [--walk-test [--door <map>]] [--bot <number>]\n"
+		"  --config-dir        folder for bots.json, bot-names.json, logs and reports (default: bots)\n"
+		"  --wave              run the population on bots.json's wave (the default without --once)\n"
+		"  --duration-minutes  with the wave: let the bots leave and exit after this many minutes\n"
+		"  --min, --max        with the wave: override population.min and population.max for this run\n"
+		"  --period-minutes    with the wave: override population.period_minutes for this run\n"
+		"  --once              log one bot in, stand 30 s, log it out and exit\n"
+		"  --walk-test         with --once: go through a door, walk 25 steps beyond it, log out\n"
+		"  --door              the walk test's destination map (default: the nearest usable door)\n"
+		"  --bot               account number for --once (default: accounts.start)\n";
+}
+
+/// <summary>A whole number of at least minimum; nullopt when the text is not one.</summary>
+static std::optional<int> parse_number(std::string_view text, int minimum)
+{
+	int number = 0;
+	const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), number);
+	if (ec != std::errc{} || end != text.data() + text.size() || number < minimum) return std::nullopt;
+	return number;
 }
 
 /// <summary>Parses the command line; nullopt (usage printed) when it is not understood.</summary>
 static std::optional<options> parse_options(int argc, char** argv)
 {
 	options parsed;
+	const auto number_option = [&](int& i, int minimum, std::optional<int>& out)
+	{
+		if (i + 1 >= argc) return false;
+		out = parse_number(argv[++i], minimum);
+		return out.has_value();
+	};
 	for (int i = 1; i < argc; ++i)
 	{
 		const std::string_view arg = argv[i];
+		bool understood = true;
 		if (arg == "--once")
 		{
 			parsed.once = true;
+		}
+		else if (arg == "--wave")
+		{
+			parsed.wave = true;
 		}
 		else if (arg == "--walk-test")
 		{
@@ -91,23 +128,40 @@ static std::optional<options> parse_options(int argc, char** argv)
 		{
 			parsed.config_dir = argv[++i];
 		}
-		else if (arg == "--bot" && i + 1 < argc)
+		else if (arg == "--bot")
 		{
-			const std::string_view text = argv[++i];
-			int number = 0;
-			const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), number);
-			if (ec != std::errc{} || end != text.data() + text.size() || number < 0)
-			{
-				print_usage();
-				return std::nullopt;
-			}
-			parsed.bot_number = number;
+			understood = number_option(i, 0, parsed.bot_number);
+		}
+		else if (arg == "--duration-minutes")
+		{
+			understood = number_option(i, 1, parsed.duration_minutes);
+		}
+		else if (arg == "--min")
+		{
+			understood = number_option(i, 0, parsed.population_min);
+		}
+		else if (arg == "--max")
+		{
+			understood = number_option(i, 1, parsed.population_max);
+		}
+		else if (arg == "--period-minutes")
+		{
+			understood = number_option(i, 1, parsed.period_minutes);
 		}
 		else
+		{
+			understood = false;
+		}
+		if (!understood)
 		{
 			print_usage();
 			return std::nullopt;
 		}
+	}
+	if (parsed.once && parsed.wave)
+	{
+		print_usage();
+		return std::nullopt;
 	}
 	return parsed;
 }
@@ -122,11 +176,11 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 	bot_session session(context, number);
 	std::optional<walk_test> test;
 	if (parsed.walk_test) test.emplace(session, world, parsed.door_to, walk_test_steps);
-	const std::uint32_t stay_ms = parsed.walk_test ? walk_test_limit_ms : once_stay_ms;
+	const bot_time stay_ms = parsed.walk_test ? walk_test_limit_ms : once_stay_ms;
 	session.start();
 
 	bool reached_game = false;
-	std::uint32_t in_game_since = 0;
+	bot_time in_game_since = 0;
 	while (!session.finished())
 	{
 		session.update();
@@ -136,7 +190,7 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 			in_game_since = now_ms();
 		}
 		if (test) test->update();
-		if (s_stop_requested || (reached_game && now_ms() - in_game_since >= stay_ms))
+		if (s_stop_requests > 0 || (reached_game && now_ms() - in_game_since >= stay_ms))
 		{
 			session.request_logout();
 		}
@@ -147,6 +201,59 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 	const bool clean = reached_game && session.current_state() == bot_session::state::done && (!test || test->passed());
 	hb::logger::log("--once{} finished: {}", parsed.walk_test ? " --walk-test" : "", clean ? "passed, logged out cleanly" : "failed");
 	return clean ? 0 : 1;
+}
+
+/// <summary>Runs the population until the duration is up or a stop signal came, then lets every bot leave: through a building until
+/// drain_minutes have passed (or a second signal), then where it stands. 0 when it ended without a forced logout.</summary>
+/// <tags>bot host, population, wave</tags>
+static int run_wave(const bot_config& config, const std::vector<std::string>& names, std::shared_ptr<const bot_secret> secret,
+	const navigation_world& world, const std::filesystem::path& log_dir, std::optional<int> duration_minutes)
+{
+	net_service net;
+	const session_context context{config, names, std::move(secret), net, world};
+	bot_population population(context, log_dir);
+	const bot_time started = now_ms();
+	const bot_time drain_ms = static_cast<bot_time>(std::clamp(config.population.drain_minutes, 1, 24 * 60)) * 60000;
+
+	while (!population.draining() || !population.empty())
+	{
+		population.update();
+		const bot_time now = now_ms();
+		if (!population.draining())
+		{
+			if (s_stop_requests > 0) population.drain("stop signal");
+			else if (duration_minutes && now - started >= static_cast<bot_time>(*duration_minutes) * 60000) population.drain("duration over");
+		}
+		// A second signal forces at once; so does the end of the drain time (force_logout is idempotent)
+		if (population.draining() && (s_stop_requests > 1 || now - population.drain_started_ms() >= drain_ms)) population.force_logout();
+		std::this_thread::sleep_for(tick);
+	}
+
+	net.shutdown();   // lets the closing game connections flush and send their FIN
+	population.log_summary();
+	hb::logger::log("--wave finished{}", population.forced() ? " (bots were logged out where they stood)" : "");
+	return population.forced() ? 1 : 0;
+}
+
+/// <summary>Applies the command line's population overrides; false (logged) when the result is not a usable wave.</summary>
+static bool apply_population_overrides(bot_config& config, const options& parsed)
+{
+	population_settings& wave = config.population;
+	if (parsed.population_min) wave.min = *parsed.population_min;
+	if (parsed.population_max) wave.max = *parsed.population_max;
+	if (parsed.period_minutes) wave.period_minutes = *parsed.period_minutes;
+	if (wave.min < 0 || wave.max < 1 || wave.min > wave.max || wave.period_minutes <= 0.0)
+	{
+		hb::logger::error("Population min {}, max {}, period {} min is not a wave (0 <= min <= max, max >= 1, period > 0)", wave.min,
+			wave.max, wave.period_minutes);
+		return false;
+	}
+	if (wave.max > config.accounts.pool_size)
+	{
+		hb::logger::warn("Population max {} is above accounts.pool_size {}; only {} bots will run", wave.max, config.accounts.pool_size,
+			config.accounts.pool_size);
+	}
+	return true;
 }
 
 static int run(int argc, char** argv)
@@ -167,7 +274,7 @@ static int run(int argc, char** argv)
 	hb::logger::log("Bot host starting (protocol {}), config folder {}", hb::shared::version::protocol_version, config_dir.string());
 
 	// Settings first, so a first run writes them even when the secret is not there yet
-	const auto config = load_or_create_config(config_dir);
+	auto config = load_or_create_config(config_dir);
 	if (!config) return 1;
 	const auto names = load_or_create_names(config_dir);
 	if (!names) return 1;
@@ -175,18 +282,13 @@ static int run(int argc, char** argv)
 	const std::filesystem::path reports_dir = resolve_config_path(config_dir, config->reports.dir);
 	std::filesystem::create_directories(reports_dir, ec);
 
-	if (!parsed->once)
-	{
-		hb::logger::log("The population mode is not built yet (HH-0654); run with --once to test one bot");
-		return 2;
-	}
-
 	const int number = parsed->bot_number.value_or(config->accounts.start);
-	if (number >= 1000000)
+	if (parsed->once && number >= 1000000)
 	{
 		hb::logger::error("Bot number {} does not fit six digits", number);
 		return 2;
 	}
+	if (!parsed->once && !apply_population_overrides(*config, *parsed)) return 2;
 
 	const auto secret = load_bot_secret(resolve_config_path(config_dir, config->server.secret_path));
 	if (!secret) return 1;
@@ -200,6 +302,7 @@ static int run(int argc, char** argv)
 
 	std::signal(SIGINT, on_stop_signal);
 	std::signal(SIGTERM, on_stop_signal);
+	if (!parsed->once) return run_wave(*config, *names, secret, navigation, config_dir / "logs", parsed->duration_minutes);
 	return run_once(*config, *names, secret, navigation, number, *parsed);
 }
 

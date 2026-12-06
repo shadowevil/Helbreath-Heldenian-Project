@@ -11,6 +11,7 @@
 #include "packet/shared_packets.h"
 #include <algorithm>
 #include <format>
+#include <string_view>
 
 namespace hb::bot_host
 {
@@ -19,26 +20,21 @@ namespace net = hb::shared::net;
 namespace action = hb::shared::action;
 namespace dir = hb::shared::direction;
 
-constexpr std::uint32_t honest_walk_ms = 532;            // the client's shortest walk (action_timing.h); the interval never goes below it
-constexpr std::uint32_t motion_reply_timeout_ms = 5000;
-constexpr std::uint32_t teleport_auth_timeout_ms = 5000;
-constexpr std::uint32_t teleport_delay_ms = 150;          // the client's fade before RequestTeleport (teleport_manager.cpp)
-constexpr std::uint32_t arrival_timeout_ms = 15000;
-constexpr std::uint32_t entity_block_ms = 2500;           // how long a blocked_entity tile is avoided
-constexpr std::uint32_t too_fast_min_wait_ms = 600;
-constexpr std::uint32_t other_reject_wait_ms = 1000;      // held, invalid, knockback: back off before trying again
-constexpr std::uint32_t no_path_retry_ms = 1000;
+constexpr bot_time honest_walk_ms = 532;            // the client's shortest walk (action_timing.h); the interval never goes below it
+constexpr bot_time motion_reply_timeout_ms = 5000;
+constexpr bot_time teleport_auth_timeout_ms = 5000;
+constexpr bot_time teleport_delay_ms = 150;          // the client's fade before RequestTeleport (teleport_manager.cpp)
+constexpr bot_time arrival_timeout_ms = 15000;
+constexpr bot_time entity_block_ms = 2500;           // how long a blocked_entity tile is avoided
+constexpr bot_time too_fast_min_wait_ms = 600;
+constexpr bot_time other_reject_wait_ms = 1000;      // held, invalid, knockback: back off before trying again
+constexpr bot_time no_path_retry_ms = 1000;
 constexpr int max_consecutive_rejects = 20;
 constexpr int max_consecutive_too_fast = 5;               // the server disconnects past 10 in a clump (action_state.h disconnect_level_ms)
 constexpr int max_failed_plans = 15;
 constexpr std::size_t first_plan_expansions = 60000;      // a whole 300x300 map's walkable area, near enough
 constexpr std::size_t retry_plan_expansions = 4000;       // a retry only looks for a way round the entities near the bot
-
-/// <summary>Whether a is at or past b on the wrapping bot clock.</summary>
-static bool reached(std::uint32_t now, std::uint32_t at)
-{
-	return static_cast<std::int32_t>(now - at) >= 0;
-}
+constexpr std::string_view cancelled_reason = "cancelled";
 
 /// <summary>The direction (1..8) of a one-tile step, 0 when the tiles are not neighbours.</summary>
 static int step_direction(tile_pos from, tile_pos to)
@@ -143,7 +139,7 @@ bool navigator::check_reachable()
 
 void navigator::cancel()
 {
-	if (m_status == task_status::running) finish(task_status::failed, "cancelled");
+	if (m_status == task_status::running) finish(task_status::failed, std::string(cancelled_reason));
 }
 
 bool navigator::busy() const
@@ -195,7 +191,7 @@ void navigator::finish(task_status status, const std::string& why)
 	const auto line = std::format("{}: {}: {} in {:.1f} s at {} ({},{}); steps sent {}, confirmed {}, refused {} ({}), plans {}, stale {}",
 		m_owner, task_text(), outcome, seconds, m_map_name, m_pos.x, m_pos.y, m_task_stats.steps_sent, m_task_stats.steps_confirmed,
 		m_task_stats.rejected_total(), m_task_stats.rejected_text(), m_task_stats.plans, m_task_stats.stale_replies);
-	if (status == task_status::done)
+	if (status == task_status::done || why == cancelled_reason)   // a cancel is the owner's choice, not a fault
 	{
 		hb::logger::log<hb::log_channel::sessions>("{}", line);
 	}
@@ -216,7 +212,7 @@ std::string navigator::task_text() const
 	return "no task";
 }
 
-void navigator::update(std::uint32_t now)
+void navigator::update(bot_time now)
 {
 	if (m_pending && reached(now, m_pending_sent_ms + motion_reply_timeout_ms))
 	{
@@ -265,7 +261,7 @@ void navigator::update(std::uint32_t now)
 	step(now);
 }
 
-void navigator::step(std::uint32_t now)
+void navigator::step(bot_time now)
 {
 	if (m_pending || !m_grid || !reached(now, m_next_step_ms) || !reached(now, m_retry_at_ms)) return;
 
@@ -288,7 +284,7 @@ void navigator::step(std::uint32_t now)
 	send_step(now, m_path[m_path_next]);
 }
 
-bool navigator::plan(std::uint32_t now)
+bool navigator::plan(bot_time now)
 {
 	// The goals were checked statically reachable when the task started, so a failed search means entities (or refused tiles) are in
 	// the way: retries search a short way only, enough to find a gap that opened
@@ -312,7 +308,7 @@ bool navigator::plan(std::uint32_t now)
 	return true;
 }
 
-void navigator::send_step(std::uint32_t now, tile_pos next)
+void navigator::send_step(bot_time now, tile_pos next)
 {
 	hb::net::PacketCommandMotion request{};
 	request.base.header.msg_id = net::MsgId::CommandMotion;
@@ -321,7 +317,7 @@ void navigator::send_step(std::uint32_t now, tile_pos next)
 	request.base.x = static_cast<std::int16_t>(m_pos.x);
 	request.base.y = static_cast<std::int16_t>(m_pos.y);
 	request.base.dir = static_cast<std::uint8_t>(step_direction(m_pos, next));
-	request.base.time_ms = now;
+	request.base.time_ms = wire_ms(now);
 	m_send(&request, sizeof(request));
 
 	m_pending = true;
@@ -332,7 +328,7 @@ void navigator::send_step(std::uint32_t now, tile_pos next)
 	count(&motion_stats::steps_sent);
 }
 
-void navigator::send_teleport_auth(std::uint32_t now)
+void navigator::send_teleport_auth(bot_time now)
 {
 	hb::net::PacketRequestHeaderOnly request{};
 	request.header.msg_id = net::MsgId::RequestTeleportAuth;
@@ -346,7 +342,7 @@ void navigator::send_teleport_auth(std::uint32_t now)
 		m_map_name);
 }
 
-void navigator::send_teleport(std::uint32_t now)
+void navigator::send_teleport(bot_time now)
 {
 	hb::net::PacketRequestHeaderOnly request{};
 	request.header.msg_id = net::MsgId::RequestTeleport;
@@ -376,7 +372,7 @@ void navigator::on_init_data(const char* data, std::size_t size)
 {
 	const auto* init = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size);
 	if (!init) return;
-	const std::uint32_t now = now_ms();
+	const bot_time now = now_ms();
 	const std::string previous_map = m_map_name;
 	m_map_name = lowercase_map_name(std::string(init->map_name, std::find(init->map_name, init->map_name + sizeof(init->map_name), '\0')));
 	m_pos = {init->pivot_x + hb::shared::view::PlayerPivotOffsetX, init->pivot_y + hb::shared::view::PlayerPivotOffsetY};
@@ -408,7 +404,7 @@ void navigator::on_motion_reply(const char* data, std::size_t size)
 {
 	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
 	if (!header) return;
-	const std::uint32_t now = now_ms();
+	const bot_time now = now_ms();
 	switch (header->msg_type)
 	{
 	case action::Confirm::MoveConfirm:
@@ -429,7 +425,7 @@ void navigator::on_motion_reply(const char* data, std::size_t size)
 	}
 }
 
-void navigator::on_move_confirm(const char* data, std::size_t size, std::uint32_t now)
+void navigator::on_move_confirm(const char* data, std::size_t size, bot_time now)
 {
 	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(data, size);
 	if (!reply) return;
@@ -457,7 +453,7 @@ void navigator::on_move_confirm(const char* data, std::size_t size, std::uint32_
 	}
 }
 
-void navigator::on_motion_reject(const char* data, std::size_t size, std::uint32_t now)
+void navigator::on_motion_reject(const char* data, std::size_t size, bot_time now)
 {
 	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(data, size);
 	if (!reply) return;
@@ -494,7 +490,7 @@ void navigator::on_motion_reject(const char* data, std::size_t size, std::uint32
 	case action::motion_reject::bad_origin:
 		break;
 	case action::motion_reject::too_fast:
-		m_next_step_ms = now + std::max<std::uint32_t>(static_cast<std::uint32_t>(wait_ms), too_fast_min_wait_ms);
+		m_next_step_ms = now + std::max<bot_time>(static_cast<bot_time>(wait_ms), too_fast_min_wait_ms);
 		break;
 	default:
 		m_next_step_ms = now + other_reject_wait_ms;

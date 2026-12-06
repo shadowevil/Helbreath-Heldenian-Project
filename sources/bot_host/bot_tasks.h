@@ -1,0 +1,170 @@
+// bot_tasks.h: what a bot does while it is in the game: one task at a time (wander until HH-0655's behaviours), and the walk into a
+// building that ends its visit (d-149).
+
+#pragma once
+
+#include "bot_config.h"
+#include "bot_navigator.h"
+#include "bot_routes.h"
+#include "bot_session.h"
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <random>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+/// <summary>What a task works with: its bot's session, the world, the settings, and the bot's home town.</summary>
+/// <tags>bot task, context</tags>
+struct task_context
+{
+	bot_session& session;
+	const navigation_world& world;
+	const bot_config& config;
+	const std::string& home_town;   // lowercase town map (aresden or elvine)
+	std::mt19937& random;
+};
+
+/// <summary>How a task's tick ended.</summary>
+enum class task_result : std::uint8_t
+{
+	running,
+	finished,
+	failed,   // failure() says why
+};
+
+/// <summary>One thing a bot does in the game, run one tick at a time while its session is in_game.</summary>
+/// <tags>bot task, behaviour, scheduler</tags>
+/// <remarks>A task gives the navigator its walks and doors and reads its status. request_stop() asks it to end at its next safe point
+/// (a leaving bot finishes its task first, d-149); a task that cannot stop early just finishes as it would. While the bot is dead the
+/// task should wait, and after a restart (session().deaths() moved) plan again from where the bot now is. Bots should look like
+/// players (user, 2026-12-06): vary every timing and choice, never inside the server's real-client limits.</remarks>
+class bot_task
+{
+public:
+	virtual ~bot_task() = default;
+
+	virtual std::string_view name() const = 0;
+	virtual task_result update(task_context& context, bot_time now) = 0;
+	void request_stop() { m_stop_requested = true; }
+	const std::string& failure() const { return m_failure; }
+
+protected:
+	bool m_stop_requested = false;
+	std::string m_failure;
+};
+
+/// <summary>The listed logout buildings of a town (bots.json logout.town_buildings), lowercase, barracks never; empty when the town has none.</summary>
+/// <tags>logout, buildings</tags>
+std::vector<std::string> town_buildings(const bot_config& config, std::string_view town);
+
+/// <summary>The task a bot in the game takes next (the scheduler asks when it has none and is not leaving).</summary>
+/// <tags>bot task, behaviour selection</tags>
+/// <remarks>Until HH-0655 every bot wanders; the behaviours plug in here.</remarks>
+std::unique_ptr<bot_task> choose_task(task_context& context);
+
+/// <summary>The placeholder behaviour: goes to the home town, then walks about it with pauses between legs, for a random time from
+/// bots.json's wander section. A leg goes near a listed building's entrance, near another player, or to a random tile (weighted);
+/// some legs stop part way for a moment; some pauses run long. A stop request ends it when the current leg (or door) is over.</summary>
+/// <tags>bot task, wander</tags>
+class wander_task : public bot_task
+{
+public:
+	explicit wander_task(task_context& context);
+
+	std::string_view name() const override { return "wander"; }
+	task_result update(task_context& context, bot_time now) override;
+
+private:
+	enum class phase : std::uint8_t
+	{
+		starting,
+		travel,   // to the home town
+		pause,
+		leg,
+	};
+
+	task_result update_travel(task_context& context, bot_time now);
+	task_result update_pause(task_context& context, bot_time now);
+	task_result update_leg(task_context& context, bot_time now);
+	void start_leg(task_context& context, bot_time now);
+	/// <summary>Stands for a while: usually pause_min..pause_max seconds, sometimes long; short is a stop mid-leg.</summary>
+	void pause(task_context& context, bot_time now, bool short_stop = false);
+	/// <summary>Where the next leg goes; nullopt when no tile was found.</summary>
+	std::optional<tile_pos> pick_leg_tile(task_context& context) const;
+	std::optional<tile_pos> tile_near_building(task_context& context, const map_grid& grid, tile_pos from) const;
+	std::optional<tile_pos> tile_near_player(task_context& context, const map_grid& grid, tile_pos from) const;
+	std::optional<tile_pos> random_tile(task_context& context, const map_grid& grid, tile_pos from) const;
+
+	phase m_phase = phase::starting;
+	route_walker m_route;
+	bot_time m_duration_ms = 0;
+	bot_time m_end_ms = 0;
+	bot_time m_pause_until_ms = 0;
+	std::optional<tile_pos> m_resume;            // the current leg's goal, kept so a leg stopped part way carries on to it
+	std::optional<bot_time> m_stop_at_ms;   // when the current leg stops part way
+	int m_seen_deaths = 0;
+	int m_leg_failures = 0;   // in a row
+	int m_legs = 0;
+};
+
+/// <summary>The end of a visit (d-149): to a listed building of the home town (the farm's count), through its door, a few steps in off
+/// the door strip, then the session's logout (untouched for the idle time, again after any HP drop).</summary>
+/// <tags>bot task, logout, building</tags>
+/// <remarks>Buildings are entered from their parent maps (the town, its farm). On a parent map the bot goes to the nearest building by
+/// path, now and then another not much farther (players differ); elsewhere it first travels to the parent map with the shortest
+/// route. A building whose door fails (no path, refused, timeout) is struck off and the next tried; after max_building_failures, or
+/// past task_timeout_seconds, the bot logs out where it stands and the line is a report candidate. A bot already inside a listed
+/// building stays there. A death (or a death during the wait, which cancels the logout) starts again from the respawn map without
+/// counting as a building failure. The task never finishes by itself: the session ends.</remarks>
+class logout_task : public bot_task
+{
+public:
+	explicit logout_task(task_context& context);
+
+	std::string_view name() const override { return "logout"; }
+	task_result update(task_context& context, bot_time now) override;
+
+private:
+	enum class phase : std::uint8_t
+	{
+		starting,
+		travel,       // to a parent map
+		door,         // through the chosen building's door
+		walk_off,     // a few steps in from the door strip
+		logging_out,  // the session is standing out its idle time
+	};
+
+	/// <summary>Starts (again) from wherever the bot is: stays in a listed building, picks one on this map, else travels to a parent map.</summary>
+	void begin(task_context& context, bot_time now);
+	void update_travel(task_context& context, bot_time now);
+	void update_door(task_context& context, bot_time now);
+	void update_walk_off(task_context& context);
+	/// <summary>The listed buildings not struck off whose door is on map.</summary>
+	std::vector<std::string> buildings_on(task_context& context, const std::string& map) const;
+	/// <summary>The map with a listed building's door the bot reaches by the shortest route (the town and its neighbours are looked at).</summary>
+	std::optional<std::string> nearest_parent_map(task_context& context) const;
+	/// <summary>Chooses a building on the bot's map by path length and starts through its door; falls back when none can be walked to.</summary>
+	void choose_building(task_context& context, bot_time now);
+	void building_failed(task_context& context, bot_time now, const std::string& why);
+	void start_walk_off(task_context& context);
+	void settle(task_context& context);
+	/// <summary>Logs out where the bot stands: a report candidate.</summary>
+	void fall_back(task_context& context, const std::string& why);
+
+	phase m_phase = phase::starting;
+	route_walker m_route;
+	std::vector<std::string> m_listed;   // the home town's buildings
+	std::set<std::string> m_struck;      // buildings that failed on this visit
+	std::string m_target;                // the building being walked to
+	int m_failures = 0;
+	int m_seen_deaths = 0;
+	std::optional<bot_time> m_started_ms;   // when the walk to a building began (again after a death)
+};
+
+} // namespace hb::bot_host

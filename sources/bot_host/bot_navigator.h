@@ -45,8 +45,8 @@ struct motion_stats
 /// <summary>Movement settings from bots.json.</summary>
 struct navigator_settings
 {
-	std::uint32_t step_interval_ms = 560;     // walk slide time; never below the honest minimum (action_timing.h, 532 ms)
-	std::uint32_t task_timeout_ms = 300000;
+	bot_time step_interval_ms = 560;     // walk slide time; never below the honest minimum (action_timing.h, 532 ms)
+	bot_time task_timeout_ms = 300000;
 };
 
 /// <summary>The world the navigators plan on, and the one path finder they share (its search buffers are a map's size; every
@@ -102,7 +102,7 @@ public:
 	/// <summary>Whether a step or teleport is still waiting on the server.</summary>
 	bool busy() const;
 	/// <summary>When the bot last moved or teleported (bot clock), 0 before that.</summary>
-	std::uint32_t last_action_ms() const { return m_last_action_ms; }
+	bot_time last_action_ms() const { return m_last_action_ms; }
 
 	/// <summary>ResponseInitData: the bot is on a map (after login or a teleport).</summary>
 	void on_init_data(const char* data, std::size_t size);
@@ -112,9 +112,10 @@ public:
 	void on_teleport_rejected(int reason);
 	/// <summary>EntityUpdates and DynamicObject go straight to the view.</summary>
 	world_view& view() { return m_view; }
+	const world_view& view() const { return m_view; }
 
 	/// <summary>Runs the task: sends the next step, the teleport, and checks the timeouts.</summary>
-	void update(std::uint32_t now);
+	void update(bot_time now);
 
 private:
 	enum class task_kind : std::uint8_t
@@ -138,13 +139,13 @@ private:
 	/// <summary>Fails the task unless some goal is in the bot's static region; false then.</summary>
 	bool check_reachable();
 	void finish(task_status status, const std::string& why = {});
-	void step(std::uint32_t now);
-	bool plan(std::uint32_t now);
-	void send_step(std::uint32_t now, tile_pos next);
-	void send_teleport_auth(std::uint32_t now);
-	void send_teleport(std::uint32_t now);
-	void on_move_confirm(const char* data, std::size_t size, std::uint32_t now);
-	void on_motion_reject(const char* data, std::size_t size, std::uint32_t now);
+	void step(bot_time now);
+	bool plan(bot_time now);
+	void send_step(bot_time now, tile_pos next);
+	void send_teleport_auth(bot_time now);
+	void send_teleport(bot_time now);
+	void on_move_confirm(const char* data, std::size_t size, bot_time now);
+	void on_motion_reject(const char* data, std::size_t size, bot_time now);
 	/// <summary>Adds one to a counter of both the task's and the session's stats.</summary>
 	void count(int motion_stats::* field);
 	std::string task_text() const;
@@ -169,9 +170,9 @@ private:
 	door_phase m_door_phase = door_phase::walking;
 	std::vector<tile_pos> m_path;    // steps still to take, the next first
 	std::size_t m_path_next = 0;
-	std::uint32_t m_task_started_ms = 0;
-	std::uint32_t m_phase_since_ms = 0;
-	std::uint32_t m_retry_at_ms = 0;   // no-path retry
+	bot_time m_task_started_ms = 0;
+	bot_time m_phase_since_ms = 0;
+	bot_time m_retry_at_ms = 0;   // no-path retry
 	int m_failed_plans = 0;
 	int m_consecutive_rejects = 0;
 	int m_consecutive_too_fast = 0;
@@ -182,14 +183,14 @@ private:
 	bool m_pending = false;
 	std::uint16_t m_pending_seq = 0;
 	tile_pos m_pending_target;
-	std::uint32_t m_pending_sent_ms = 0;
+	bot_time m_pending_sent_ms = 0;
 	std::uint16_t m_next_seq = 1;
 
 	// A teleport asked for (auth sent) and not yet answered by init data, a refusal or a timeout; outlives a cancelled task
 	bool m_teleport_in_flight = false;
-	std::uint32_t m_teleport_since_ms = 0;
-	std::uint32_t m_next_step_ms = 0;
-	std::uint32_t m_last_action_ms = 0;
+	bot_time m_teleport_since_ms = 0;
+	bot_time m_next_step_ms = 0;
+	bot_time m_last_action_ms = 0;
 };
 
 } // namespace hb::bot_host

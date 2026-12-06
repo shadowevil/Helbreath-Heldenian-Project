@@ -35,12 +35,15 @@ static std::vector<behaviour_settings> default_behaviours()
 	};
 }
 
-/// <summary>The indoor maps of both towns a bot may log out in (research: no indoor flag, so a curated list).</summary>
+/// <summary>The buildings a bot of each town logs out in, the town's farm buildings included (research: no indoor flag, so a curated
+/// list; HH-0654, user 2026-12-06: "Farm buildings are ok too, to log out and barracks is not").</summary>
 /// <tags>bots.json, logout, buildings, defaults</tags>
-static std::vector<std::string> default_buildings()
+static std::map<std::string, std::vector<std::string>> default_town_buildings()
 {
-	return {"cityhall_1", "gshop_1", "bsmith_1", "wrhus_1", "cath_1", "gldhall_1", "arewrhus",
-		"cityhall_2", "gshop_2", "bsmith_2", "wrhus_2", "cath_2", "gldhall_2", "elvwrhus"};
+	return {
+		{"aresden", {"cityhall_1", "cath_1", "wrhus_1", "gshop_1", "bsmith_1", "bsmith_1f", "gshop_1f", "wrhus_1f"}},
+		{"elvine", {"cityhall_2", "cath_2", "wrhus_2", "gshop_2", "bsmith_2", "bsmith_2f", "gshop_2f", "wrhus_2f"}},
+	};
 }
 
 /// <summary>The settings bots.json starts with, and what a key it lacks falls back to.</summary>
@@ -49,7 +52,7 @@ static bot_config default_config()
 {
 	bot_config config;
 	config.behaviours = default_behaviours();
-	config.logout.buildings = default_buildings();
+	config.logout.town_buildings = default_town_buildings();
 	return config;
 }
 
@@ -89,12 +92,32 @@ static ordered_json to_json(const bot_config& config)
 			{"phase_minutes", config.population.phase_minutes},
 			{"jitter", config.population.jitter},
 			{"logins_per_minute", config.population.logins_per_minute},
+			{"relogin_cooldown_seconds", config.population.relogin_cooldown_seconds},
+			{"drain_minutes", config.population.drain_minutes},
 		}},
 		{"behaviours", behaviours},
 		{"logout", {
-			{"buildings", config.logout.buildings},
+			{"town_buildings", config.logout.town_buildings},
 			{"idle_seconds", config.logout.idle_seconds},
 			{"task_timeout_seconds", config.logout.task_timeout_seconds},
+			{"max_building_failures", config.logout.max_building_failures},
+		}},
+		{"wander", {
+			{"min_minutes", config.wander.min_minutes},
+			{"max_minutes", config.wander.max_minutes},
+			{"leg_min_tiles", config.wander.leg_min_tiles},
+			{"leg_max_tiles", config.wander.leg_max_tiles},
+			{"pause_min_seconds", config.wander.pause_min_seconds},
+			{"pause_max_seconds", config.wander.pause_max_seconds},
+			{"long_pause_chance", config.wander.long_pause_chance},
+			{"long_pause_max_seconds", config.wander.long_pause_max_seconds},
+			{"stop_chance", config.wander.stop_chance},
+			{"building_weight", config.wander.building_weight},
+			{"player_weight", config.wander.player_weight},
+			{"random_weight", config.wander.random_weight},
+		}},
+		{"citizenship", {
+			{"min_level", config.citizenship.min_level},
 		}},
 		{"world", {
 			{"mapdata_dir", config.world.mapdata_dir},
@@ -166,6 +189,8 @@ static bot_config from_json(const ordered_json& root)
 	read_key(population, "phase_minutes", config.population.phase_minutes);
 	read_key(population, "jitter", config.population.jitter);
 	read_key(population, "logins_per_minute", config.population.logins_per_minute);
+	read_key(population, "relogin_cooldown_seconds", config.population.relogin_cooldown_seconds);
+	read_key(population, "drain_minutes", config.population.drain_minutes);
 
 	if (root.contains("behaviours"))
 	{
@@ -183,9 +208,30 @@ static bot_config from_json(const ordered_json& root)
 	}
 
 	const ordered_json logout = section("logout");
-	read_key(logout, "buildings", config.logout.buildings);
+	if (logout.contains("buildings") && !logout.contains("town_buildings"))
+	{
+		hb::logger::warn("bots.json: logout.buildings is no longer read; the default logout.town_buildings is used (add it to change the list)");
+	}
+	read_key(logout, "town_buildings", config.logout.town_buildings);
 	read_key(logout, "idle_seconds", config.logout.idle_seconds);
 	read_key(logout, "task_timeout_seconds", config.logout.task_timeout_seconds);
+	read_key(logout, "max_building_failures", config.logout.max_building_failures);
+
+	const ordered_json wander = section("wander");
+	read_key(wander, "min_minutes", config.wander.min_minutes);
+	read_key(wander, "max_minutes", config.wander.max_minutes);
+	read_key(wander, "leg_min_tiles", config.wander.leg_min_tiles);
+	read_key(wander, "leg_max_tiles", config.wander.leg_max_tiles);
+	read_key(wander, "pause_min_seconds", config.wander.pause_min_seconds);
+	read_key(wander, "pause_max_seconds", config.wander.pause_max_seconds);
+	read_key(wander, "long_pause_chance", config.wander.long_pause_chance);
+	read_key(wander, "long_pause_max_seconds", config.wander.long_pause_max_seconds);
+	read_key(wander, "stop_chance", config.wander.stop_chance);
+	read_key(wander, "building_weight", config.wander.building_weight);
+	read_key(wander, "player_weight", config.wander.player_weight);
+	read_key(wander, "random_weight", config.wander.random_weight);
+
+	read_key(section("citizenship"), "min_level", config.citizenship.min_level);
 
 	const ordered_json world = section("world");
 	read_key(world, "mapdata_dir", config.world.mapdata_dir);

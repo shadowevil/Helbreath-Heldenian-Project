@@ -1,0 +1,139 @@
+// bot_population.h: the many-bot scheduler (HH-0654, d-149): the online target follows a sine wave, bots log in to meet it, and bots
+// over it finish their task and log out inside a building of their home town.
+
+#pragma once
+
+#include "bot_config.h"
+#include "bot_session.h"
+#include "bot_tasks.h"
+#include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+/// <summary>The online target over time: midpoint + amplitude * sin(2 pi t / period) + jitter, held to [min, max] (d-149).</summary>
+/// <tags>population, sine wave, jitter</tags>
+/// <remarks>midpoint and amplitude come from min and max, so the wave spans them; t is minutes since the start plus phase_minutes.
+/// The jitter is a fraction of the amplitude drawn once a minute and held for that minute, so the target does not flicker.</remarks>
+class population_wave
+{
+public:
+	population_wave(const population_settings& settings, std::mt19937 random);
+
+	/// <summary>The target elapsed_ms after the start.</summary>
+	int target(bot_time elapsed_ms);
+
+private:
+	population_settings m_settings;
+	std::mt19937 m_random;
+	std::int64_t m_jitter_minute = -1;
+	double m_jitter = 0.0;
+};
+
+/// <summary>One bot account the population can log in: its session while it is online and the task it is on.</summary>
+/// <tags>population, bot, agent</tags>
+struct bot_agent
+{
+	int number = 0;
+	std::string home_town;              // derived from the number: odd aresden, even elvine
+	std::mt19937 random;                // seeded per run, so each login wanders differently
+	std::unique_ptr<bot_session> session;
+	std::unique_ptr<bot_task> task;
+	bool leaving = false;               // chosen to leave: the current task ends, then the logout task runs
+	bool logout_assigned = false;
+	std::optional<bot_time> online_since_ms;   // set once the session is in the game
+	std::optional<bot_time> leave_at_ms;       // the drain's staggered moment for this bot to start leaving
+	std::optional<bot_time> next_task_at_ms;   // backing off after a failed task until then
+	bot_time available_at_ms = 0;              // when it may log in again (0: from the start)
+	int consecutive_failures = 0;              // failed sessions in a row
+	int task_failures = 0;                     // failed tasks in a row, this session
+};
+
+/// <summary>Runs every bot of the population on the main thread, one update() per tick.</summary>
+/// <tags>population, scheduler, logins, logouts, csv</tags>
+/// <remarks>Counting: a bot logging in or in the game and not leaving is "active"; bots log in while active is below the target (at
+/// most logins_per_minute, spaced 0.5 to 1.5 times the even spacing so they do not arrive like clockwork) and are chosen to leave
+/// while it is above, one every 1 to 6 s, at random among the three longest online (players do not leave in lockstep). A leaving bot still
+/// counts as online until it closes. Once a minute a CSV row goes to logs/population_&lt;start&gt;.csv. drain() sets the target to
+/// zero and gives every bot its own moment to leave within a minute; force_logout() logs every bot out where it stands. A task that
+/// fails is retried after a growing pause; after max_task_failures in a row the bot is sent home (one report-candidate line).</remarks>
+class bot_population
+{
+public:
+	bot_population(const session_context& context, const std::filesystem::path& log_dir);
+
+	/// <summary>One tick: every session and task, then the force (if any), the logins and leaves for the target, and the CSV row when due.</summary>
+	void update();
+
+	/// <summary>Every bot leaves through a building, each starting at a random moment within the next minute; no more logins.</summary>
+	void drain(const std::string& why);
+	bool draining() const { return m_draining; }
+	/// <summary>From now on, every tick, logs every bot out where it stands (logins in flight are abandoned).</summary>
+	void force_logout();
+	bool forced() const { return m_forced; }
+	/// <summary>Whether no bot has a session any more.</summary>
+	bool empty() const;
+	/// <summary>When drain() was called (bot clock).</summary>
+	bot_time drain_started_ms() const { return m_drain_started_ms; }
+
+	/// <summary>The run's totals, for the log at the end.</summary>
+	void log_summary() const;
+
+private:
+	struct counts
+	{
+		int logging_in = 0;
+		int in_game = 0;     // in the game or standing out the logout, leaving or not
+		int leaving = 0;
+		int online() const { return logging_in + in_game; }
+		int active() const { return logging_in + in_game - leaving; }
+	};
+
+	void update_agent(bot_agent& agent, bot_time now);
+	void on_session_end(bot_agent& agent, bot_time now);
+	/// <summary>Counts the failure, sets the back-off, and sends the bot home after max_task_failures in a row.</summary>
+	void on_task_failed(bot_agent& agent, bot_time now);
+	counts count() const;
+	void schedule(bot_time now, int target, const counts& now_counts);
+	bool may_log_in(bot_time now);
+	void log_in(bot_agent& agent, bot_time now);
+	void choose_leaver(bot_time now);
+	void write_csv_row(bot_time now, int target, const counts& now_counts);
+
+	const session_context& m_context;
+	std::optional<population_wave> m_wave;     // set in the constructor, once its engine is seeded
+	std::vector<std::unique_ptr<bot_agent>> m_agents;
+	std::mt19937 m_random;
+	std::deque<bot_time> m_login_times;        // logins of the last minute
+	bot_time m_next_login_ms = 0;         // the spacing to the next login, drawn afresh each time
+	bot_time m_next_leave_ms = 0;         // likewise for choosing the next bot to leave
+	bot_time m_started_ms = 0;
+	bot_time m_next_csv_ms = 0;
+	int m_csv_minute = 0;
+	std::ofstream m_csv;
+	bool m_draining = false;
+	bool m_forced = false;
+	bot_time m_drain_started_ms = 0;
+	int m_last_target = 0;
+
+	// Totals
+	int m_logins = 0;
+	int m_entered = 0;
+	std::map<std::string, int> m_logouts_inside;    // listed building -> logouts
+	std::map<std::string, int> m_logouts_outside;   // any other map -> logouts
+	int m_abandoned = 0;                            // logins stopped before the game
+	std::map<std::string, int> m_failures;          // session failure reason -> count
+	std::map<std::string, int> m_task_failures;     // task name: reason -> count
+	int m_deaths = 0;
+};
+
+} // namespace hb::bot_host

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -37,8 +38,10 @@ struct population_settings
 	int max = 200;
 	double period_minutes = 1440.0;
 	double phase_minutes = 0.0;
-	double jitter = 0.1;
-	int logins_per_minute = 10;
+	double jitter = 0.1;                   // a fraction of the amplitude, drawn afresh once a minute
+	int logins_per_minute = 10;            // also spaces the logins evenly (the staggered start)
+	int relogin_cooldown_seconds = 60;     // a bot that logged out waits this long before it may log in again
+	int drain_minutes = 15;                // at shutdown, how long the bots get to leave through a building before they log out where they stand
 };
 
 /// <summary>One weighted behaviour type, with the maps and level range it plays in.</summary>
@@ -52,13 +55,40 @@ struct behaviour_settings
 	int level_max = 180;
 };
 
-/// <summary>How a leaving bot logs out (d-149): inside one of the buildings, untouched for idle_seconds.</summary>
+/// <summary>How a leaving bot logs out (d-149): inside one of its home town's buildings, untouched for idle_seconds.</summary>
 /// <tags>bots.json, logout</tags>
 struct logout_settings
 {
-	std::vector<std::string> buildings;
-	int idle_seconds = 12;
-	int task_timeout_seconds = 600;
+	std::map<std::string, std::vector<std::string>> town_buildings;   // town map -> the building maps a bot of that town logs out in (barracks never)
+	int idle_seconds = 12;               // never below 11 (the client's logout count)
+	int task_timeout_seconds = 600;      // the whole walk to a building; past it the bot logs out where it stands
+	int max_building_failures = 3;       // buildings tried before the bot logs out where it stands (a report candidate)
+};
+
+/// <summary>The wander task (the placeholder behaviour until HH-0655): random walks in the home town.</summary>
+/// <tags>bots.json, wander, behaviour</tags>
+struct wander_settings
+{
+	int min_minutes = 1;
+	int max_minutes = 5;
+	int leg_min_tiles = 6;
+	int leg_max_tiles = 25;      // a short leg keeps a leaving bot's wait short
+	int pause_min_seconds = 2;
+	int pause_max_seconds = 8;
+	double long_pause_chance = 0.15;     // a pause that runs long instead, as a player reading chat or the map
+	int long_pause_max_seconds = 45;
+	double stop_chance = 0.25;           // a leg that stops part way for a moment, then carries on
+	int building_weight = 4;             // where a leg goes: near a listed building's entrance,
+	int player_weight = 2;               // near another player in view,
+	int random_weight = 4;               // or a random reachable tile
+};
+
+/// <summary>Joining a town (HH-0655 will request it): never below min_level (2.20 Game.cpp RequestCivilRightHandler: level 5).</summary>
+/// <tags>bots.json, citizenship</tags>
+/// <remarks>The bot host makes no citizenship request yet: every bot is a traveller with a home town derived from its number.</remarks>
+struct citizenship_settings
+{
+	int min_level = 5;
 };
 
 /// <summary>Where the server's world files are, read-only (HH-0653): the .amd tile maps and world.db.</summary>
@@ -93,6 +123,8 @@ struct bot_config
 	population_settings population;
 	std::vector<behaviour_settings> behaviours;
 	logout_settings logout;
+	wander_settings wander;
+	citizenship_settings citizenship;
 	world_settings world;
 	movement_settings movement;
 	report_settings reports;

@@ -28,7 +28,10 @@ set(BOT_HOST_SOURCES
     bot_navigator.cpp
     bot_net.cpp
     bot_path.cpp
+    bot_population.cpp
+    bot_routes.cpp
     bot_session.cpp
+    bot_tasks.cpp
     bot_walk_test.cpp
     bot_world_db.cpp
     bot_world_view.cpp

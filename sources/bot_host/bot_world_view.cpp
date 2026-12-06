@@ -145,19 +145,29 @@ void world_view::apply_dynamic_object(const char* data, std::size_t size)
 	}
 }
 
-void world_view::block_until(tile_pos tile, std::uint32_t until_ms)
+void world_view::block_until(tile_pos tile, bot_time until_ms)
 {
-	if (until_ms == 0) until_ms = 1;   // 0 means for the map visit
 	const auto [found, added] = m_blocked_until.try_emplace(key(tile.x, tile.y), until_ms);
-	if (!added && found->second != 0) found->second = until_ms;
+	if (!added && found->second) found->second = until_ms;   // a block for the whole visit stays one
 }
 
 void world_view::block_for_map(tile_pos tile)
 {
-	m_blocked_until[key(tile.x, tile.y)] = 0;
+	m_blocked_until[key(tile.x, tile.y)] = std::nullopt;
 }
 
-void world_view::prune(tile_pos self, std::uint32_t now)
+std::vector<tile_pos> world_view::player_tiles() const
+{
+	constexpr std::uint16_t first_npc_id = 10000;   // the server numbers NPC objects from 10000 (research HH-0654)
+	std::vector<tile_pos> tiles;
+	for (const auto& [id, tile] : m_entities)
+	{
+		if (id < first_npc_id && id != m_own_id) tiles.push_back(tile);
+	}
+	return tiles;
+}
+
+void world_view::prune(tile_pos self, bot_time now)
 {
 	std::vector<std::uint16_t> gone;
 	for (const auto& [id, tile] : m_entities)
@@ -167,16 +177,16 @@ void world_view::prune(tile_pos self, std::uint32_t now)
 	for (const std::uint16_t id : gone) remove(id);
 	std::erase_if(m_blocked_until, [now](const auto& entry)
 	{
-		return entry.second != 0 && static_cast<std::int32_t>(now - entry.second) >= 0;
+		return entry.second && now >= *entry.second;
 	});
 }
 
-bool world_view::blocked(int x, int y, std::uint32_t now) const
+bool world_view::blocked(int x, int y, bot_time now) const
 {
 	const std::uint32_t tile = key(x, y);
 	if (m_occupied.contains(tile) || m_dynamic.contains(tile)) return true;
 	const auto found = m_blocked_until.find(tile);
-	return found != m_blocked_until.end() && (found->second == 0 || static_cast<std::int32_t>(now - found->second) < 0);
+	return found != m_blocked_until.end() && (!found->second || now < *found->second);
 }
 
 } // namespace hb::bot_host

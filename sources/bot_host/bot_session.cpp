@@ -4,6 +4,7 @@
 #include "bot_clock.h"
 #include "bot_handshake.h"
 #include "bot_log_channels.h"
+#include "entity/action_id.h"
 #include "entity/character_class.h"
 #include "entity/character_look.h"
 #include "log.h"
@@ -27,10 +28,12 @@ namespace version = hb::shared::version;
 constexpr std::string_view world_name = "WS1";                  // the only world the login server answers (login_server.cpp WORLDNAMELS)
 constexpr int max_login_steps = 12;                             // login-server requests one login may take, name retries aside
 constexpr int max_name_attempts = 32;                           // taken names tried before giving up (not login steps)
-constexpr std::uint32_t keepalive_interval_ms = 1000;           // as the client (send_connection_check)
-constexpr std::uint32_t login_request_timeout_ms = 60000;       // an enter-game request may be held while a body leaves
-constexpr std::uint32_t init_timeout_ms = 30000;
+constexpr bot_time keepalive_interval_ms = 1000;           // as the client (send_connection_check)
+constexpr bot_time login_request_timeout_ms = 60000;       // an enter-game request may be held while a body leaves
+constexpr bot_time init_timeout_ms = 30000;
 constexpr int min_logout_idle_seconds = 11;                     // the client's logout count (screen_on_game_hotkeys.cpp)
+constexpr bot_time restart_delay_ms = 3000;                // a player reads the death notice before pressing Restart
+constexpr bot_time restart_retry_ms = 10000;               // RequestRestart again when no init data answered it
 
 /// <summary>Copies text into a fixed wire field, cut to leave its terminating NUL; the rest of the field stays zero.</summary>
 template <std::size_t field_size>
@@ -139,13 +142,13 @@ void bot_session::update()
 	pump_login_link();
 	pump_game_link();
 
-	const std::uint32_t now = now_ms();
+	const bot_time now = now_ms();
 	if (m_game && m_game->is_connected() && now - m_last_keepalive_ms >= keepalive_interval_ms)
 	{
 		send_keepalive();
 	}
 
-	const std::uint32_t in_state = now - m_state_since_ms;
+	const bot_time in_state = now - m_state_since_ms;
 	switch (m_state)
 	{
 	case state::logging_in:
@@ -157,8 +160,10 @@ void bot_session::update()
 		break;
 	case state::in_game:
 		m_nav.update(now);
+		update_death(now);
 		break;
 	case state::logging_out:
+		update_death(now);   // a bot asked to log out while dead stands up first
 		update_logout(now);
 		break;
 	default:
@@ -173,7 +178,7 @@ void bot_session::request_logout()
 	case state::in_game:
 	{
 		const int idle_seconds = std::clamp(m_context.config.logout.idle_seconds, min_logout_idle_seconds, 3600);
-		m_logout_idle_ms = static_cast<std::uint32_t>(idle_seconds) * 1000;
+		m_logout_idle_ms = static_cast<bot_time>(idle_seconds) * 1000;
 		m_nav.cancel();
 		hb::logger::log<hb::log_channel::sessions>("{}: logging out, standing until {} s untouched", m_account, idle_seconds);
 		enter_state(state::logging_out);
@@ -559,7 +564,8 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 	{
 	case net::MsgId::ResponseInitPlayer:  on_init_player(header->msg_type); return;
 	case net::MsgId::ResponseInitData:    on_init_data(data, size); return;
-	case net::MsgId::ResponseMotion:      m_nav.on_motion_reply(data, size); return;
+	case net::MsgId::PlayerCharacterContents: on_character_contents(data, size); return;
+	case net::MsgId::ResponseMotion:      on_motion_reply(header->msg_type, data, size); return;
 	case net::MsgId::EntityUpdates:       m_nav.view().apply_entity_updates(data, size); return;
 	case net::MsgId::DynamicObject:       m_nav.view().apply_dynamic_object(data, size); return;
 	case net::MsgId::Notify:              on_notify(header->msg_type, data, size); return;
@@ -582,12 +588,19 @@ void bot_session::on_init_player(std::uint16_t code)
 void bot_session::on_init_data(const char* data, std::size_t size)
 {
 	if (m_state != state::awaiting_init_data && m_state != state::in_game && m_state != state::logging_out) return;
-	if (!hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size))
+	const auto* init = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size);
+	if (!init)
 	{
 		if (m_state == state::awaiting_init_data) fail("short init data");
 		return;
 	}
 	m_nav.on_init_data(data, size);
+	set_hp(init->hp, true);
+	if (m_dead)
+	{
+		m_dead = false;   // the restart's teleport
+		hb::logger::log<hb::log_channel::sessions>("{}: restarted after death {}", m_account, m_deaths);
+	}
 	const tile_pos pos = m_nav.position();
 	if (m_state == state::awaiting_init_data)
 	{
@@ -613,22 +626,113 @@ void bot_session::on_notify(std::uint16_t code, const char* data, std::size_t si
 		m_nav.on_teleport_rejected(rejected ? rejected->reason : -1);
 		break;
 	}
+	case net::Notify::Hp:
+		on_hp_notify(data, size);
+		break;
+	case net::Notify::Killed:
+		on_killed(data, size);
+		break;
 	default:
 		break;
 	}
 }
 
-void bot_session::update_logout(std::uint32_t now)
+void bot_session::on_character_contents(const char* data, std::size_t size)
+{
+	const auto* contents = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(data, size);
+	if (!contents) return;
+	m_level = contents->level;
+	set_hp(contents->hp, true);
+}
+
+void bot_session::on_motion_reply(std::uint16_t code, const char* data, std::size_t size)
+{
+	if (code == hb::shared::action::Confirm::MoveConfirm)
+	{
+		if (const auto* moved = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(data, size)) set_hp(moved->hp, false);
+	}
+	m_nav.on_motion_reply(data, size);
+}
+
+void bot_session::on_hp_notify(const char* data, std::size_t size)
+{
+	if (const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyHP>(data, size)) set_hp(static_cast<int>(notify->hp), false);
+}
+
+void bot_session::on_killed(const char* data, std::size_t size)
+{
+	if (m_dead) return;
+	m_dead = true;
+	++m_deaths;
+	const int hp_before = m_hp;
+	set_hp(0, false);
+	m_restart_at_ms = now_ms() + restart_delay_ms;
+	m_nav.cancel();   // a killed player's motion requests get no reply (packet_motion.h)
+
+	// The killer: an NPC's localization key, else a player's name (client network_messages_combat.cpp)
+	std::string killer = "unknown";
+	if (const auto* killed = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, size))
+	{
+		if (killed->npc_name_key_size > 0 && killed->npc_name_key_size <= sizeof(killed->npc_name_key))
+		{
+			killer = std::string(killed->npc_name_key, killed->npc_name_key_size);
+		}
+		else if (killed->npc_name_key_size == 0)
+		{
+			killer = read_fixed(killed->player_name);
+		}
+	}
+	const tile_pos pos = m_nav.position();
+	hb::logger::warn<hb::log_channel::sessions>("{}: killed by {} on {} ({},{}) (death {}, hp was {})", m_account, killer.empty() ? "nobody named" : killer,
+		m_nav.map_name(), pos.x, pos.y, m_deaths, hp_before);
+	if (m_state == state::logging_out)
+	{
+		// Closing while dead would save the character on its respawn map: stand up first, then the caller logs out again
+		hb::logger::warn<hb::log_channel::sessions>("{}: logout cancelled by the death", m_account);
+		enter_state(state::in_game);
+	}
+}
+
+void bot_session::set_hp(int hp, bool baseline)
+{
+	if (m_have_hp && !baseline && hp < m_hp)
+	{
+		m_last_hp_drop_ms = now_ms();
+		if (m_state == state::logging_out)
+		{
+			hb::logger::log<hb::log_channel::sessions>("{}: hurt ({} -> {} hp) while logging out; the wait starts again", m_account, m_hp, hp);
+		}
+	}
+	m_hp = hp;
+	m_have_hp = true;
+}
+
+void bot_session::update_death(bot_time now)
+{
+	if (!m_dead || !reached(now, m_restart_at_ms)) return;
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::RequestRestart;
+	request.header.msg_type = 0;
+	send_game(&request, sizeof(request));
+	m_restart_at_ms = now + restart_retry_ms;
+	hb::logger::log<hb::log_channel::sessions>("{}: asking to restart", m_account);
+}
+
+void bot_session::update_logout(bot_time now)
 {
 	m_nav.update(now);   // times out a step still in flight
-	if (m_nav.busy() || static_cast<std::int32_t>(now - (m_nav.last_action_ms() + m_logout_idle_ms)) < 0) return;
+	const bot_time last_action = m_nav.last_action_ms();
+	const bot_time quiet_since = std::max(last_action, m_last_hp_drop_ms.value_or(last_action));
+	if (m_dead || m_nav.busy() || !reached(now, quiet_since + m_logout_idle_ms)) return;
 
 	m_game->close();
 	const tile_pos pos = m_nav.position();
 	const motion_stats& moves = m_nav.total_stats();
-	hb::logger::log<hb::log_channel::sessions>("{}: logged out of {} ({},{}) after standing {} s; session steps sent {}, confirmed {}, "
-		"refused {} ({}), teleports {}", m_account, m_nav.map_name(), pos.x, pos.y, (now - m_nav.last_action_ms()) / 1000,
-		moves.steps_sent, moves.steps_confirmed, moves.rejected_total(), moves.rejected_text(), moves.teleports);
+	m_logout_map = m_nav.map_name();
+	m_logout_stood_ms = now - quiet_since;
+	hb::logger::log<hb::log_channel::sessions>("{}: logged out of {} ({},{}) after standing {:.1f} s untouched; session steps sent {}, "
+		"confirmed {}, refused {} ({}), teleports {}, deaths {}", m_account, m_logout_map, pos.x, pos.y, m_logout_stood_ms / 1000.0,
+		moves.steps_sent, moves.steps_confirmed, moves.rejected_total(), moves.rejected_text(), moves.teleports, m_deaths);
 	enter_state(state::done);
 }
 
@@ -649,7 +753,7 @@ void bot_session::send_keepalive()
 	m_last_keepalive_ms = now_ms();
 	hb::net::PacketCommandCheckConnection packet{};
 	packet.header.msg_id = net::MsgId::CommandCheckConnection;
-	packet.time_ms = m_last_keepalive_ms;   // stamped at send time on the steady clock, so never ahead of the server
+	packet.time_ms = wire_ms(m_last_keepalive_ms);   // stamped at send time on the steady clock, so never ahead of the server
 	packet.client_major = static_cast<std::uint8_t>(version::client_release.major);
 	packet.client_minor = static_cast<std::uint8_t>(version::client_release.minor);
 	packet.client_patch = static_cast<std::uint8_t>(version::client_release.patch);
@@ -668,6 +772,7 @@ void bot_session::send_game(const void* data, std::size_t size)
 void bot_session::fail(const std::string& why)
 {
 	if (finished()) return;
+	m_failure = why;
 	hb::logger::error<hb::log_channel::sessions>("{}: {}", m_account, why);
 	if (m_login) m_login->close();
 	if (m_game) m_game->close();

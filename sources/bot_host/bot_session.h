@@ -8,6 +8,7 @@
 #include "bot_net.h"
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -61,13 +62,31 @@ public:
 	/// <summary>Handles what the network thread delivered, sends the keepalive and runs the timers.</summary>
 	void update();
 
-	/// <summary>Logs the bot out: in the game it cancels its task, waits for a step or teleport in flight, stands untouched for the idle
-	/// time, then closes; before that it just stops.</summary>
+	/// <summary>Logs the bot out where it stands: in the game it cancels its task, waits for a step or teleport in flight, stands
+	/// untouched for the idle time (counted again from any HP drop), then closes; before that it just stops. A death while waiting
+	/// cancels the logout: the session is in_game again, and whoever asked must ask again.</summary>
 	void request_logout();
 
 	state current_state() const { return m_state; }
 	bool finished() const { return m_state == state::done || m_state == state::failed; }
 	const std::string& account() const { return m_account; }
+	const std::string& character() const { return m_character; }
+	/// <summary>Why the session failed; empty unless the state is failed.</summary>
+	const std::string& failure_reason() const { return m_failure; }
+
+	/// <summary>The character's hit points as the server last told them (init data, character contents, steps, HP notifies).</summary>
+	int hp() const { return m_hp; }
+	/// <summary>The character's level from PlayerCharacterContents; 0 before it came.</summary>
+	int level() const { return m_level; }
+	/// <summary>When the hit points last went down (bot clock); nullopt when they never did.</summary>
+	std::optional<bot_time> last_hp_drop_ms() const { return m_last_hp_drop_ms; }
+	/// <summary>Killed and not yet restarted; the session sends RequestRestart on its own.</summary>
+	bool dead() const { return m_dead; }
+	int deaths() const { return m_deaths; }
+	/// <summary>The map and tile the session closed on (set when it logs out).</summary>
+	const std::string& logout_map() const { return m_logout_map; }
+	/// <summary>How long the bot stood untouched before it closed, in milliseconds.</summary>
+	bot_time logout_stood_ms() const { return m_logout_stood_ms; }
 
 	/// <summary>Walking and doors; tasks may be given while the state is in_game.</summary>
 	navigator& navigation() { return m_nav; }
@@ -98,8 +117,20 @@ private:
 	/// <summary>ResponseInitData: the first after login enters the game; later ones (a teleport) go to the navigator.</summary>
 	void on_init_data(const char* data, std::size_t size);
 	void on_notify(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>PlayerCharacterContents: the level and the HP baseline.</summary>
+	void on_character_contents(const char* data, std::size_t size);
+	/// <summary>ResponseMotion: a step's HP, then the navigator.</summary>
+	void on_motion_reply(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>Notify::Hp: the server's HP update (regeneration, poison and other damage with no motion reply).</summary>
+	void on_hp_notify(const char* data, std::size_t size);
+	/// <summary>Notify::Killed: logs the killer, stops the task, cancels a logout, and schedules RequestRestart.</summary>
+	void on_killed(const char* data, std::size_t size);
+	/// <summary>Records the hit points; a drop restarts the logout wait. A baseline (init data, contents) never counts as a drop.</summary>
+	void set_hp(int hp, bool baseline);
+	/// <summary>Sends RequestRestart once the restart delay has passed, again if no init data answers it.</summary>
+	void update_death(bot_time now);
 	/// <summary>Closes the connection once nothing is in flight and the bot has stood untouched for the idle time.</summary>
-	void update_logout(std::uint32_t now);
+	void update_logout(bot_time now);
 	void send_init_data_request();
 	void send_keepalive();
 	void send_game(const void* data, std::size_t size);
@@ -122,7 +153,7 @@ private:
 	std::unique_ptr<net_link> m_game;
 
 	state m_state = state::idle;
-	std::uint32_t m_state_since_ms = 0;
+	bot_time m_state_since_ms = 0;
 	login_request m_request = login_request::login;
 	std::vector<char> m_pending_request;   // sent once the login connection is admitted
 	int m_login_steps = 0;
@@ -137,8 +168,20 @@ private:
 	bool m_have_stat_rules = false;
 
 	navigator m_nav;
-	std::uint32_t m_last_keepalive_ms = 0;
-	std::uint32_t m_logout_idle_ms = 0;
+	bot_time m_last_keepalive_ms = 0;
+	bot_time m_logout_idle_ms = 0;
+	std::string m_failure;
+	std::string m_logout_map;
+	bot_time m_logout_stood_ms = 0;
+
+	// The character as the server reports it
+	int m_hp = 0;
+	bool m_have_hp = false;
+	int m_level = 0;
+	std::optional<bot_time> m_last_hp_drop_ms;
+	bool m_dead = false;
+	int m_deaths = 0;
+	bot_time m_restart_at_ms = 0;   // when the next RequestRestart goes out while dead
 };
 
 } // namespace hb::bot_host
