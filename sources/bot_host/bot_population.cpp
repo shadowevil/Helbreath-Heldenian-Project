@@ -3,6 +3,7 @@
 #include "bot_population.h"
 #include "bot_clock.h"
 #include "bot_log_channels.h"
+#include "game/action/action_result.h"
 #include "log.h"
 #include <algorithm>
 #include <chrono>
@@ -99,7 +100,8 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	const std::filesystem::path progress_file = log_dir / std::format("progress_{}.csv", unix_seconds);
 	m_progress.open(progress_file, std::ios::binary | std::ios::trunc);
 	if (!m_progress) hb::logger::warn("Population: cannot write {}; the run goes on without it", progress_file.string());
-	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s\n";
+	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s,task,kills,kills_per_hour,"
+		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used\n";
 	m_started_ms = now_ms();
 	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
@@ -231,6 +233,13 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	{
 		on_session_end(agent, now);
 		return;
+	}
+	// Hit by a monster during its own logout's wait: the logout task answers it (fights back or walks away) and asks again. Not for
+	// a forced or fault logout, which ask again every tick or must not run the task; poison or a far shot only restarts the wait
+	if (session.current_state() == bot_session::state::logging_out && session.take_logout_hurt() && agent.logout_assigned && agent.task &&
+		agent.task->answers_hit(session, now) && !m_forced && !agent.fault_logout)
+	{
+		session.resume_after_hurt();
 	}
 	if (session.current_state() != bot_session::state::in_game) return;
 	if (agent.fault_logout)
@@ -552,10 +561,16 @@ void bot_population::write_progress_rows(bot_time now)
 		const bot_time online_ms = now - *agent->online_since_ms;
 		const std::uint64_t total = m_context.data.total_exp(character.level, character.exp);
 		const std::uint64_t earned = total > *start_exp ? total - *start_exp : 0;   // a death costs exp
-		const double exp_per_hour = online_ms > 0 ? static_cast<double>(earned) * 3600000.0 / static_cast<double>(online_ms) : 0.0;
-		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{}\n", (now - m_started_ms) / 1000, session.account(),
-			session.character_name(), build_name(agent->brain->build()), character.level, character.exp, m_context.data.exp_to_next(character.level),
-			exp_per_hour, character.gold(), session.navigation().map_name(), session.deaths(), online_ms / 1000);
+		const double hours = static_cast<double>(online_ms) / 3600000.0;
+		const double exp_per_hour = hours > 0.0 ? static_cast<double>(earned) / hours : 0.0;
+		const hunt_counters& hunt = agent->brain->counters();
+		const motion_stats& motions = session.navigation().total_stats();
+		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{},{},{},{:.1f},{},{},{},{},{},{},{},{}\n", (now - m_started_ms) / 1000,
+			session.account(), session.character_name(), build_name(agent->brain->build()), character.level, character.exp,
+			m_context.data.exp_to_next(character.level), exp_per_hour, character.gold(), session.navigation().map_name(), session.deaths(),
+			online_ms / 1000, agent->task ? agent->task->name() : "none", hunt.kills, hours > 0.0 ? hunt.kills / hours : 0.0, hunt.items,
+			hunt.items_left, hunt.courtesy_skips, motions.swings_sent, motions.pickups_sent,
+			motions.rejected[hb::shared::action::motion_reject::too_fast], character.combat_mode_code(), character.bag_used());
 	}
 	m_progress.flush();
 }

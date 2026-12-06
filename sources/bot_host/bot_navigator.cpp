@@ -5,6 +5,8 @@
 #include "bot_log_channels.h"
 #include "entity/action_id.h"
 #include "game/action/action_result.h"
+#include "game/action/action_timing.h"
+#include "game/action/attack_reach.h"
 #include "game/direction_helpers.h"
 #include "log.h"
 #include "net_messages.h"
@@ -21,6 +23,10 @@ namespace action = hb::shared::action;
 namespace dir = hb::shared::direction;
 
 constexpr bot_time honest_walk_ms = 532;            // the client's shortest walk (action_timing.h); the interval never goes below it
+// The shortest swing (attack delay 0) and pickup an honest client makes (action_timing.h honest_minimum_ms): 624 and 300 ms
+constexpr bot_time honest_swing_ms = action::honest_minimum_ms(action::Type::Attack, 0, false, false);
+constexpr bot_time honest_pickup_ms = action::honest_minimum_ms(action::Type::GetItem, 0, false, false);
+static_assert(honest_swing_ms == 624 && honest_pickup_ms == 300, "the server's swing or pickup timing changed: check the hunt's pacing");
 constexpr bot_time motion_reply_timeout_ms = 5000;
 constexpr bot_time teleport_auth_timeout_ms = 5000;
 constexpr bot_time teleport_delay_ms = 150;          // the client's fade before RequestTeleport (teleport_manager.cpp)
@@ -49,6 +55,24 @@ static int step_direction(tile_pos from, tile_pos to)
 static bool is_neighbour(tile_pos from, tile_pos to)
 {
 	return step_direction(from, to) != 0;
+}
+
+std::string_view navigator::motion_kind_name(motion_kind kind)
+{
+	switch (kind)
+	{
+	case motion_kind::step:   return "step";
+	case motion_kind::swing:  return "swing";
+	case motion_kind::pickup: return "pickup";
+	}
+	return "motion";
+}
+
+/// <summary>The direction (1..8) from one tile toward another at any distance; 0 for the same tile.</summary>
+static int facing_direction(tile_pos from, tile_pos to)
+{
+	const auto sign = [](int value) { return (value > 0) - (value < 0); };
+	return step_direction(from, {from.x + sign(to.x - from.x), from.y + sign(to.y - from.y)});
 }
 
 int motion_stats::rejected_total() const
@@ -147,6 +171,79 @@ bool navigator::busy() const
 	return m_pending || m_teleport_in_flight;
 }
 
+bool navigator::motion_ready(bot_time now) const
+{
+	return m_grid && !busy() && reached(now, m_next_step_ms);
+}
+
+motion_result navigator::prepare_motion(bot_time now)
+{
+	if (!m_grid) return motion_result::no_map;
+	if (busy()) return motion_result::busy;
+	if (!reached(now, m_next_step_ms)) return motion_result::not_ready;
+	if (m_status == task_status::running && m_kind == task_kind::walk) cancel();
+	return m_status == task_status::running ? motion_result::busy : motion_result::sent;   // a door task is never cut short
+}
+
+motion_result navigator::attack(std::uint16_t target_id, tile_pos target, bot_time interval_ms)
+{
+	const bot_time now = now_ms();
+	const motion_result ready = prepare_motion(now);
+	if (ready != motion_result::sent) return ready;
+	const int dir = facing_direction(m_pos, target);
+
+	hb::net::PacketCommandMotionAttack request{};
+	request.base.header.msg_id = net::MsgId::CommandMotion;
+	request.base.header.msg_type = static_cast<std::uint16_t>(action::Type::Attack);
+	request.base.seq = m_next_seq++;
+	request.base.x = static_cast<std::int16_t>(m_pos.x);
+	request.base.y = static_cast<std::int16_t>(m_pos.y);
+	request.base.dir = static_cast<std::uint8_t>(dir != 0 ? dir : m_dir);
+	request.base.time_ms = wire_ms(now);
+	request.target_x = static_cast<std::int16_t>(target.x);
+	request.target_y = static_cast<std::int16_t>(target.y);
+	request.attack_type = static_cast<std::int16_t>(action::attack_type::plain);
+	request.target_id = target_id;
+	m_send(&request, sizeof(request));
+
+	if (dir != 0) m_dir = dir;
+	note_sent(motion_kind::swing, request.base.seq, target, now, std::max(interval_ms, honest_swing_ms));
+	count(&motion_stats::swings_sent);
+	return motion_result::sent;
+}
+
+motion_result navigator::pick_up(bot_time interval_ms)
+{
+	const bot_time now = now_ms();
+	const motion_result ready = prepare_motion(now);
+	if (ready != motion_result::sent) return ready;
+
+	hb::net::PacketCommandMotion request{};
+	request.base.header.msg_id = net::MsgId::CommandMotion;
+	request.base.header.msg_type = static_cast<std::uint16_t>(action::Type::GetItem);
+	request.base.seq = m_next_seq++;
+	request.base.x = static_cast<std::int16_t>(m_pos.x);
+	request.base.y = static_cast<std::int16_t>(m_pos.y);
+	request.base.dir = static_cast<std::uint8_t>(m_dir);   // the server refuses a GetItem without a direction (item_manager.cpp)
+	request.base.time_ms = wire_ms(now);
+	m_send(&request, sizeof(request));
+
+	note_sent(motion_kind::pickup, request.base.seq, m_pos, now, std::max(interval_ms, honest_pickup_ms));
+	count(&motion_stats::pickups_sent);
+	return motion_result::sent;
+}
+
+void navigator::note_sent(motion_kind kind, std::uint16_t seq, tile_pos target, bot_time now, bot_time interval_ms)
+{
+	m_pending = true;
+	m_pending_kind = kind;
+	m_pending_seq = seq;
+	m_pending_target = target;
+	m_pending_sent_ms = now;
+	m_next_step_ms = now + interval_ms;
+	if (kind != motion_kind::step) m_last_action_ms = now;   // a step counts once it is confirmed (on_move_confirm)
+}
+
 bool navigator::start_task(task_kind kind)
 {
 	if (m_teleport_in_flight)
@@ -218,7 +315,11 @@ void navigator::update(bot_time now)
 	{
 		// The reply may still come; it is then stale. A wrong tile is corrected by the next step's bad_origin refusal.
 		m_pending = false;
-		finish(task_status::failed, std::format("no reply to step {} within {} ms", m_pending_seq, motion_reply_timeout_ms));
+		const std::string why = std::format("no reply to {} {} within {} ms", motion_kind_name(m_pending_kind), m_pending_seq,
+			motion_reply_timeout_ms);
+		// A swing or pickup has no navigator task to fail (finish() ignores it then): log it here
+		if (m_pending_kind != motion_kind::step) hb::logger::warn<hb::log_channel::sessions>("{}: {}", m_owner, why);
+		finish(task_status::failed, why);
 	}
 	if (m_teleport_in_flight)
 	{
@@ -320,11 +421,8 @@ void navigator::send_step(bot_time now, tile_pos next)
 	request.base.time_ms = wire_ms(now);
 	m_send(&request, sizeof(request));
 
-	m_pending = true;
-	m_pending_seq = request.base.seq;
-	m_pending_target = next;
-	m_pending_sent_ms = now;
-	m_next_step_ms = now + m_settings.step_interval_ms;
+	m_pending_dir = request.base.dir;
+	note_sent(motion_kind::step, request.base.seq, next, now, m_settings.step_interval_ms);
 	count(&motion_stats::steps_sent);
 }
 
@@ -418,6 +516,8 @@ void navigator::on_motion_reply(const char* data, std::size_t size)
 			reply && m_pending && reply->seq == m_pending_seq)
 		{
 			m_pending = false;
+			m_consecutive_rejects = 0;
+			m_consecutive_too_fast = 0;
 		}
 		break;
 	default:
@@ -436,6 +536,7 @@ void navigator::on_move_confirm(const char* data, std::size_t size, bot_time now
 	}
 	m_pending = false;
 	m_pos = {reply->x + hb::shared::view::CenterX, reply->y + hb::shared::view::CenterY};
+	if (m_pending_dir != 0) m_dir = m_pending_dir;
 	m_view.apply_map_block({reply->x, reply->y}, data + sizeof(*reply), size - sizeof(*reply));
 	m_view.prune(m_pos, now);
 	m_last_action_ms = now;
@@ -475,17 +576,19 @@ void navigator::on_motion_reject(const char* data, std::size_t size, bot_time no
 		++m_task_stats.rejected[reason];
 		++m_total_stats.rejected[reason];
 	}
-	hb::logger::log<hb::log_channel::sessions>("{}: step ({},{}) -> ({},{}) refused: {}, server tile ({},{}), wait {} ms", m_owner,
+	const bool was_step = m_pending_kind == motion_kind::step;
+	hb::logger::log<hb::log_channel::sessions>("{}: {} ({},{}) -> ({},{}) refused: {}, server tile ({},{}), wait {} ms", m_owner,
+		motion_kind_name(m_pending_kind),
 		sent_from.x, sent_from.y, refused_target.x, refused_target.y, action::to_string(static_cast<action::motion_reject::type>(reason)),
 		m_pos.x, m_pos.y, wait_ms);
 
 	switch (reason)
 	{
 	case action::motion_reject::blocked_entity:
-		m_view.block_until(refused_target, now + entity_block_ms);
+		if (was_step) m_view.block_until(refused_target, now + entity_block_ms);
 		break;
 	case action::motion_reject::blocked_terrain:
-		m_view.block_for_map(refused_target);
+		if (was_step) m_view.block_for_map(refused_target);
 		break;
 	case action::motion_reject::bad_origin:
 		break;

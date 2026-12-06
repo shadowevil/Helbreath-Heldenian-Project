@@ -1,5 +1,5 @@
-// bot_world_view.h: what one bot knows of the moving parts of its map: players, NPCs, blocking dynamic objects and tiles the server
-// refused.
+// bot_world_view.h: what one bot knows of the moving parts of its map: players, NPCs (with their config ids and who fought them),
+// deaths, ground items, blocking dynamic objects and tiles the server refused.
 
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "packet/packet_entity.h"
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -15,15 +16,76 @@
 namespace hb::bot_host
 {
 
-/// <summary>The tiles a bot must not plan through beyond the terrain, as learnt from the server's map data and entity updates.</summary>
-/// <tags>world view, entities, blockers</tags>
+/// <summary>A living player or NPC in view.</summary>
+/// <tags>world view, entities</tags>
+struct seen_entity
+{
+	std::uint16_t id = 0;
+	tile_pos tile;
+	int config_id = -1;                          // an NPC's npc_configs id once a body named it; -1 for players and unknown NPCs
+	// Signs a player (another bot included) fights it: their swing at its tile, or its swing at theirs. A run of signs less than
+	// courtesy_ms apart (bot_planner.h) keeps its start: who struck first
+	std::optional<bot_time> player_since_ms;
+	std::optional<bot_time> player_last_ms;
+	std::uint16_t player_id = 0;                 // the player of the run's first sign
+	std::optional<bot_time> damaged_ms;          // when it last took damage, from anyone
+	std::optional<bot_time> swung_ms;            // an NPC's last swing, and the tile it swung at (the bot's own: it is under attack)
+	tile_pos swung_at;
+	int hits_taken = 0;                          // damage entries seen on it while in view
+	int damage_taken = 0;                        // the damage those entries carried (0 for an absorbed hit or an immune target)
+	std::uint32_t life = 0;                      // deaths seen of its object id before it came: a reused id is another monster
+
+	bool is_player() const;
+};
+
+/// <summary>A death seen in view: who died where, and when the bot heard of it.</summary>
+/// <tags>world view, death, kill</tags>
+struct seen_death
+{
+	std::uint16_t id = 0;
+	tile_pos tile;
+	int config_id = -1;
+	bot_time at_ms = 0;
+};
+
+/// <summary>One item on a ground tile, as far as the bot knows it.</summary>
+/// <tags>world view, ground item, loot</tags>
+/// <remarks>source_npc names the NPC whose death dropped it: the living NPC on the tile when the ItemDrop came (the server sends the
+/// drop at once and the dying entry with the next entity batch, so the drop usually comes first), else an NPC that died on the tile
+/// up to drop_match_ms before or after. 0 when the item came from a map block, a player's drop, or anything else.</remarks>
+struct ground_item
+{
+	int item_id = 0;
+	int count = 0;
+	bot_time seen_ms = 0;
+	std::uint16_t source_npc = 0;
+	bool dropped = false;          // came by an ItemDrop event the bot saw (never a map block's or a SetItem's top)
+};
+
+/// <summary>The tiles a bot must not plan through beyond the terrain, the NPCs it may hunt and the items on the ground, as learnt from
+/// the server's map data, entity updates and ground item events.</summary>
+/// <tags>world view, entities, blockers, ground items</tags>
 /// <remarks>What blocks a step on the server (map.cpp get_moveable): a tile owner (any living player or NPC), and a temporary
 /// move block, which only the dynamic objects Mineral1, Mineral2, AresdenFlag1 and ElvineFlag1 set (dynamic_object_manager.cpp).
 /// Corpses, items and other dynamic objects do not. Invisible players are not seen, so a blocked_entity refusal adds a short-lived
-/// block on its tile instead.</remarks>
+/// block on its tile instead.
+/// Ground items: a server tile holds a stack of up to 12 (map.cpp set_item, the newest on top) and GetItem takes the top; nothing on
+/// the server records who may pick an item up (verified HH-0664), so the bot keeps each tile's stack as it saw it form: ItemDrop
+/// pushes, SetItem (after any pickup) names the new top, item_id 0 for an empty tile. A map block only shows a tile's top item.
+/// Entity updates carry no attacker id: a player's attack entry names its target tile (relative to the attacker), which marks the
+/// NPC there as fought by a player; an NPC's attack entry on another player's tile marks the NPC too. The server reuses NPC object
+/// ids (entity_manager.cpp), so an id seen alive again forgets its death.</remarks>
 class world_view
 {
 public:
+	static constexpr bot_time drop_match_ms = 2000;
+	static constexpr bot_time death_memory_ms = 30000;
+	static constexpr bot_time sign_run_gap_ms = 5000;   // player signs this far apart start a new run (bot_planner courtesy_ms)
+	static constexpr std::size_t max_tile_items = 12;   // a server tile's stack (tile.h m_item)
+
+	/// <summary>The bot's own object id.</summary>
+	std::uint16_t own_id() const { return m_own_id; }
+
 	/// <summary>Forgets everything: a new map (init data). own_id is the bot's own object id, never a blocker.</summary>
 	void reset(std::uint16_t own_id);
 
@@ -36,13 +98,17 @@ public:
 	/// <summary>Applies a DynamicObject event: Confirm adds, Reject removes.</summary>
 	void apply_dynamic_object(const char* data, std::size_t size);
 
+	/// <summary>Applies an EventCommon ItemDrop or SetItem (PacketEventGroundItem); other EventCommon types are ignored.</summary>
+	void apply_ground_item_event(const char* data, std::size_t size);
+
 	/// <summary>Treats a tile as blocked until until_ms (a blocked_entity refusal on an unseen owner).</summary>
 	void block_until(tile_pos tile, bot_time until_ms);
 
 	/// <summary>Treats a tile as blocked while the bot stays on this map (a blocked_terrain refusal the .amd did not predict).</summary>
 	void block_for_map(tile_pos tile);
 
-	/// <summary>Drops entities farther from the bot than the server's view radius (its leave may have been missed) and expired blocks.</summary>
+	/// <summary>Drops entities and items farther from the bot than the server's view radius (their updates stop there), old deaths and
+	/// expired blocks.</summary>
 	void prune(tile_pos self, bot_time now);
 
 	/// <summary>Whether a living player or NPC is known to stand on the tile.</summary>
@@ -56,17 +122,59 @@ public:
 	/// <summary>The tiles of the other players in view (object ids below the NPC range; the bot itself is never listed).</summary>
 	std::vector<tile_pos> player_tiles() const;
 
+	/// <summary>The living NPCs in view.</summary>
+	std::vector<const seen_entity*> npcs() const;
+
+	/// <summary>The living player or NPC with this id; nullptr when it is not in view.</summary>
+	const seen_entity* find(std::uint16_t id) const;
+
+	/// <summary>Deaths seen in the last death_memory_ms, the oldest first.</summary>
+	const std::deque<seen_death>& deaths() const { return m_deaths; }
+
+	/// <summary>The death of this id, when one was seen in the last death_memory_ms.</summary>
+	const seen_death* death_of(std::uint16_t id) const;
+
+	/// <summary>The stack on a tile as the bot knows it, the top last; nullptr when it knows of no item there.</summary>
+	const std::vector<ground_item>* items_at(tile_pos tile) const;
+
+	/// <summary>The bot's own war (combat) mode when an entry about itself named it since the last call (the server echoes the state
+	/// after a ToggleCombatMode); nullopt when none did.</summary>
+	std::optional<bool> take_own_war_mode();
+
 private:
 	static std::uint32_t key(int x, int y) { return (static_cast<std::uint32_t>(x) << 16) | (static_cast<std::uint32_t>(y) & 0xFFFF); }
+	static tile_pos tile_of(std::uint32_t tile_key) { return {static_cast<int>(tile_key >> 16), static_cast<int>(static_cast<std::int16_t>(tile_key & 0xFFFF))}; }
 
-	void place(std::uint16_t id, tile_pos tile);
+	/// <summary>Moves (or adds) an entity to a tile, keeping what is known of it; config_id is set when not -1.</summary>
+	void place(std::uint16_t id, tile_pos tile, int config_id = -1);
 	void remove(std::uint16_t id);
+	void apply_entry(const hb::net::entity_entry& entry, bot_time now);
+	void apply_own_entry(const hb::net::entity_entry& entry);
+	/// <summary>A damage entry on an entity in view: its last damage time, hits and the damage they carried.</summary>
+	void on_damage(const hb::net::entity_entry& entry, bot_time now);
+	/// <summary>An attack entry: the swing's target tile, for player signs and attackers.</summary>
+	void on_attack(const hb::net::entity_entry& entry, bot_time now);
+	/// <summary>A player's swing at a tile: the NPC standing there gets a player sign.</summary>
+	void note_player_attack(std::uint16_t attacker, tile_pos target, bot_time now);
+	/// <summary>An NPC's swing at a tile: when another player stands there, the NPC gets a player sign (it fights them).</summary>
+	void note_npc_attack(std::uint16_t npc, tile_pos target, bot_time now);
+	/// <summary>Adds a player sign to an NPC, starting a new run when the last sign is sign_run_gap_ms old.</summary>
+	static void note_player_sign(seen_entity& npc, std::uint16_t player, bot_time now);
+	/// <summary>Forgets deaths older than death_memory_ms.</summary>
+	void prune_deaths(bot_time now);
+	void note_death(std::uint16_t id, tile_pos tile, bot_time now);
+	/// <summary>The NPC an ItemDrop on this tile came from: the living NPC on it, else one that died there just before.</summary>
+	std::uint16_t drop_source(tile_pos tile, bot_time now) const;
 
 	std::uint16_t m_own_id = 0;
-	std::unordered_map<std::uint16_t, tile_pos> m_entities;      // living players and NPCs by object id
+	std::unordered_map<std::uint16_t, seen_entity> m_entities;      // living players and NPCs by object id
 	std::unordered_map<std::uint32_t, int> m_occupied;           // tile key -> living entities on it
 	std::unordered_map<std::uint32_t, std::uint16_t> m_dynamic;  // tile key -> blocking dynamic object id
 	std::unordered_map<std::uint32_t, std::optional<bot_time>> m_blocked_until;   // tile key -> expiry (nullopt: for the map visit)
+	std::unordered_map<std::uint32_t, std::vector<ground_item>> m_ground;          // tile key -> stack, the top last
+	std::deque<seen_death> m_deaths;
+	std::unordered_map<std::uint16_t, std::uint32_t> m_lives;   // object id -> deaths seen of it (dying, or a corpse), for seen_entity.life
+	std::optional<bool> m_own_war_mode;
 	std::vector<hb::net::entity_entry> m_entries;   // decode buffer, reused for every EntityUpdates
 };
 

@@ -3,13 +3,16 @@
 
 #pragma once
 
+#include "bot_clock.h"
 #include "bot_knowledge.h"
 #include "net_constants.h"
 #include "packet/packet_notify.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace hb::bot_host
@@ -59,7 +62,13 @@ struct bot_character
 	int max_load = 0;
 	int hunger = -1;
 	std::string location;                // "NONE" (traveller), aresden, elvine, arehunter, elvhunter
-	bool combat_mode = false;
+	std::optional<bool> combat_mode = false;   // nullopt: unknown until the server's next echo (bot_session::distrust_combat_mode)
+	/// <summary>The combat mode for the CSV: 1 on, 0 off, -1 unknown.</summary>
+	int combat_mode_code() const { return combat_mode ? (*combat_mode ? 1 : 0) : -1; }
+	/// <summary>The combat mode for the logs: "on", "off" or "?".</summary>
+	std::string_view combat_mode_text() const { return combat_mode ? (*combat_mode ? "on" : "off") : "?"; }
+	std::optional<int> attack_delay;      // the server's own (stat snapshots: level-up, stat changes), for the weapon below
+	int attack_delay_weapon = 0;          // the weapon equipped when attack_delay came (0: fists)
 	int max_stat_value = 0;              // the server's cap per stat (contents)
 	int max_level = 0;
 	bool traveller_capped = false;       // TravelerLimitedLevel: exp is pinned until it joins a town
@@ -76,6 +85,7 @@ struct bot_character
 	int settings_failed = 0;
 	int study_failed = 0;
 	int items_sold = 0;
+	int items_obtained = 0;              // ItemObtained notifies (a pickup, a level-up's gold, a reward)
 
 	/// <summary>The gold carried: the counts of every Gold (item 90) slot.</summary>
 	std::uint64_t gold() const;
@@ -131,6 +141,10 @@ private:
 	void on_item_dropped(const char* data, std::size_t size);
 	void on_item_given(const char* data, std::size_t size);
 	void on_item_released(const char* data, std::size_t size);
+	/// <summary>CurDurability: a worn item's durability now (a weapon loses 1 a landed hit, combat_manager.cpp attack_wear_weapon).</summary>
+	void on_durability(const char* data, std::size_t size);
+	/// <summary>ItemDurabilityEnd: the item broke (durability 0) and the server took it off.</summary>
+	void on_item_broken(const char* data, std::size_t size);
 	void on_item_banked(const char* data, std::size_t size);
 	void on_item_positions(const char* data, std::size_t size);
 	void on_counted(int& counter, const char* data, std::size_t size, std::uint16_t code);
@@ -142,9 +156,12 @@ private:
 	/// <summary>Logs that a message could not be read, once per message type for the whole host.</summary>
 	void malformed(std::uint32_t msg_id, std::uint16_t code, std::size_t size);
 
+	static constexpr bot_time level_up_gold_window_ms = 3000;
+
 	bot_character& m_character;
 	const game_data& m_data;
 	const std::string& m_account;
+	std::optional<bot_time> m_last_level_up_ms;   // a LevelUp whose gold has not been seen yet
 };
 
 } // namespace hb::bot_host

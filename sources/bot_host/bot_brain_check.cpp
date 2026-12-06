@@ -4,13 +4,17 @@
 #include "bot_character.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
+#include "bot_planner.h"
 #include "bot_wire.h"
 #include "item/item_enums.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
+#include <cstdlib>
 #include <format>
+#include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -274,6 +278,266 @@ static void check_parser(check_list& checks, const game_data& data)
 	hb::logger::log("brain-check character after the messages: {}", character.summary());
 }
 
+/// <summary>A fresh level-1 warrior (STR 14, VIT 13) at full HP, its bag empty: the character the planner checks start from.</summary>
+static bot_character level_one(const game_data& data)
+{
+	bot_character character;
+	character.level = 1;
+	character.stats = stat_block{14, 13, 13, 10, 10, 10};
+	character.max_hp = data.max_hp(1, 14, 13);
+	character.hp = character.max_hp;
+	character.max_load = data.max_load(1, 14);
+	return character;
+}
+
+static void check_targets(check_list& checks, const game_data& data)
+{
+	bot_character character = level_one(data);
+	const weapon_arm fists = weapon_of(data, character);
+	character.bag[0] = item_slot{.item_id = 1, .count = 1};   // dagger: 1d5, swing speed 0
+	character.bag[0].equipped = true;
+	const weapon_arm dagger = weapon_of(data, character);
+	checks.expect(fists.item_id == 0 && dagger.item_id == 1 && dagger.swing_ms == 624 && dagger.damage == 3.0, "planner: weapon arm of fists and a dagger",
+		std::format("fists {} ms x {:.1f}, dagger {} ms x {:.1f}", fists.swing_ms, fists.damage, dagger.swing_ms, dagger.damage));
+
+	const fighter me{1, character.hp, character.max_hp, dagger.damage, dagger.swing_ms, 0.5};
+	const auto score = [&](int config_id) { const npc_info* npc = data.npc(config_id); return npc ? score_target(*npc, nullptr, me, 3) : target_score{}; };
+	const target_score slime = score(0);
+	const target_score rabbit = score(1);
+	checks.expect(slime.eligible && slime.value > 0.0 && rabbit.eligible, "planner: slime (0) and rabbit (1) are prey for a level-1 dagger",
+		std::format("slime value {:.2f} risk {:.2f}, rabbit value {:.2f} risk {:.2f} (max hp {})", slime.value, slime.risk, rabbit.value, rabbit.risk,
+			character.max_hp));
+	const target_score golem = score(13);
+	const target_score dragon = score(34);
+	checks.expect(!golem.eligible && !dragon.eligible && dragon.why_not == "not prey", "planner: stone golem (13) too strong, dragon (34) a boss",
+		std::format("golem: {}, dragon: {}", golem.why_not, dragon.why_not));
+	const target_score guard = score(61);
+	const target_score shopkeeper = score(56);
+	checks.expect(!guard.eligible && !shopkeeper.eligible, "planner: the guard (61) and the shopkeeper (56) are no prey");
+
+	fighter hurt = me;
+	hurt.hp = 3;
+	const npc_info* slime_row = data.npc(0);
+	checks.expect(slime_row && !score_target(*slime_row, nullptr, hurt, 1).eligible, "planner: a slime is no target for a bot on 3 HP");
+	monster_stats learned{.config_id = 0, .damage_per_hit = 1.0, .swings_to_kill = 2.0, .samples = 5};
+	const target_score known = slime_row ? score_target(*slime_row, &learned, me, 3) : target_score{};
+	checks.expect(known.eligible && known.value > slime.value, "planner: learnt monster stats replace the priors",
+		std::format("value {:.2f} against {:.2f}", known.value, slime.value));
+}
+
+static void check_courtesy(check_list& checks)
+{
+	constexpr bot_time now = 100000;
+	checks.expect(!player_engaged({}, now), "courtesy: an untouched monster is free");
+	checks.expect(player_engaged({.player_since_ms = now - 2000, .player_last_ms = now - 2000}, now)
+		&& !player_engaged({.player_since_ms = now - 6000, .player_last_ms = now - 6000}, now), "courtesy: before striking, a player's sign holds it for 5 s");
+	checks.expect(player_engaged({.player_adjacent = true}, now), "courtesy: before striking, a player standing next to it has it");
+	checks.expect(player_engaged({.damaged_ms = now - 1000}, now), "courtesy: before striking, any damage on it (a spell, an arrow) means a player has it");
+
+	// First strike: the bot (id 20) first swung 3 s ago
+	const auto fighting = [&](std::optional<bot_time> since, std::optional<bot_time> last, std::uint16_t player)
+	{
+		return engagement{.player_since_ms = since, .player_last_ms = last, .player_id = player, .damaged_ms = now - 500,
+			.own_first_swing_ms = now - 3000, .player_adjacent = true, .own_id = 20};
+	};
+	checks.expect(!player_engaged(fighting(std::nullopt, std::nullopt, 0), now), "first strike: its own damage and a player walking by do not stop it");
+	// The live finding (593 leaves within 50 ms of its own swing): swing 1's damage, still the last, came before swing 2
+	checks.expect(!player_engaged({.damaged_ms = now - 720, .own_first_swing_ms = now - 750, .own_id = 20}, now + 31),
+		"first strike: the damage of its previous swing, older than its latest, is still its own");
+	checks.expect(!player_engaged(fighting(now - 1000, now - 200, 30), now), "first strike: a player who joined after its first swing does not stop it");
+	checks.expect(player_engaged(fighting(now - 6000, now - 200, 30), now), "first strike: a player who struck clearly first keeps it");
+	checks.expect(!player_engaged(fighting(now - 6000, now - 5500, 30), now), "first strike: a player who struck first and stopped 5 s ago left it");
+	checks.expect(player_engaged(fighting(now - 3500, now - 200, 7), now) && !player_engaged(fighting(now - 3500, now - 200, 30), now),
+		"first strike: a tie within 1.3 s goes to the lower object id (both bots judge alike)");
+	// Two bots on one monster: bot 7 swung at 1000, bot 9 at 1400; each sees the other's first swing as a player sign
+	const engagement bot7{.player_since_ms = 1400, .player_last_ms = 2800, .player_id = 9, .own_first_swing_ms = 1000, .own_id = 7};
+	const engagement bot9{.player_since_ms = 1000, .player_last_ms = 2700, .player_id = 7, .own_first_swing_ms = 1400, .own_id = 9};
+	checks.expect(!player_engaged(bot7, 3000) && player_engaged(bot9, 3000), "first strike: of two bots on one monster exactly one yields");
+	// Damage beyond its own swings names no player (review fix 1): it stops the bot only when it began clearly before its first swing
+	checks.expect(player_engaged(fighting(now - 5000, now - 300, 0), now) && !player_engaged(fighting(now - 3200, now - 300, 0), now),
+		"first strike: unexplained damage stops it only when it began clearly first, and never wins a tie");
+
+	// Review N1: two bots that swung up to 2.5 s apart, each seeing the other's first swing 1.1 s late, never both fight on (with a
+	// 1.0 s margin, a lead under 0.1 s let both judge "it joined later")
+	bool one_yields = true;
+	for (bot_time lead = 0; lead <= 2500; lead += 100)
+	{
+		constexpr bot_time lag = 1100;
+		const bot_time first_a = 10000;
+		const bot_time first_b = first_a + lead;
+		const engagement a{.player_since_ms = first_b + lag, .player_last_ms = 13000, .player_id = 9, .own_first_swing_ms = first_a, .own_id = 7};
+		const engagement b{.player_since_ms = first_a + lag, .player_last_ms = 13000, .player_id = 7, .own_first_swing_ms = first_b, .own_id = 9};
+		one_yields = one_yields && (player_engaged(a, 13500) || player_engaged(b, 13500));
+	}
+	checks.expect(one_yields, "first strike: with 1.1 s of lag either way, of two bots at most one fights on (tie margin 1.3 s)");
+
+	const std::vector<own_kill> kills{{.npc_id = 500, .config_id = 0, .tile = {10, 10}, .at_ms = now - 5000}};
+	checks.expect(own_drop(500, true, now - 5000, kills, now) && own_drop(500, true, now - 6500, kills, now), "courtesy: the drop of its own kill is its own");
+	checks.expect(!own_drop(500, false, now - 5000, kills, now) && !own_drop(0, true, now - 5000, kills, now),
+		"courtesy: an item from a map block or of no known source is not");
+	checks.expect(!own_drop(501, true, now - 5000, kills, now), "courtesy: another monster's drop (a player's kill) is not");
+	checks.expect(!own_drop(500, true, now - 5000, kills, now + loot_window_ms), "courtesy: its own drop past the loot window is not");
+	checks.expect(!own_drop(500, true, now - 100, kills, now), "courtesy: a drop of a later monster with the reused id 500 is not (review fix 2)");
+}
+
+static void check_retreat(check_list& checks)
+{
+	checks.expect(!should_retreat(48, 48, 0.5, 4) && !should_retreat(20, 48, 0.5, 4), "retreat: a healthy bot fights on");
+	checks.expect(should_retreat(12, 48, 0.5, 4) && should_retreat(6, 48, 0.0, 4), "retreat: below its caution share of HP it walks away",
+		"27.5% at caution 0.5, 15% at 0");
+	checks.expect(!should_retreat(12, 48, 0.0, 4) && should_retreat(12, 48, 1.0, 4), "retreat: caution raises the share (15% to 40%)");
+	checks.expect(should_retreat(30, 48, 0.0, 16), "retreat: below two of the monster's best hits, whatever the share");
+}
+
+static void check_fight_overrun(check_list& checks)
+{
+	// The HH-0664 live run: slime 11436, 2.2 s expected, 2540 swings over 33 min; rabbit 12600, 4.0 s expected, killed in 14.1 s
+	checks.expect(fight_overrun(33 * 60000, 2.2), "overrun: a slime not dead after 33 minutes is left");
+	checks.expect(!fight_overrun(14100, 4.0), "overrun: a slow rabbit kill (14.1 s of 4.0 s expected) is no overrun");
+	checks.expect(!fight_overrun(25000, 2.2) && fight_overrun(31000, 2.2), "overrun: a quick target still gets the 30 s floor");
+	checks.expect(!fight_overrun(39000, 4.0) && fight_overrun(41000, 4.0), "overrun: past the floor, ten times the expected time");
+}
+
+static void check_give_ups(check_list& checks)
+{
+	// HH-0664 review 3: an attacker undid the dry-swing give-up on every hit, and fight_overrun restarted with each pick
+	checks.expect(attacker_overrides(give_up::lost) && attacker_overrides(give_up::retreat) && attacker_overrides(give_up::ending),
+		"give-up: one left for place or HP is fought again when it hits the bot");
+	checks.expect(!attacker_overrides(give_up::dry_swings) && !attacker_overrides(give_up::too_fast) &&
+		!attacker_overrides(give_up::overrun) && !attacker_overrides(give_up::courtesy), "give-up: dry swings, timing, overrun and courtesy hold");
+	// The slime kind its bare hands could not hurt (abs damage, special ability 3) falls behind one it has killed
+	checks.expect(damage_record_factor(0, 0) == 1.0 && damage_record_factor(3, 0) == 1.0, "damage record: untried or hurt keeps its score");
+	checks.expect(damage_record_factor(0, 1) == 0.5 && damage_record_factor(0, 3) < damage_record_factor(2, 3),
+		"damage record: a kind that absorbs its hits scores lower");
+}
+
+static void check_walk_away(check_list& checks)
+{
+	// A 10 x 7 slime spot round the bot at (20,20), attacked from (21,20): no tile in it is 6 from the attacker
+	const auto in_spot = [](tile_pos tile) { return tile.x >= 16 && tile.x < 26 && tile.y >= 17 && tile.y < 24; };
+	const auto anywhere = [](tile_pos) { return true; };
+	const tile_pos from{20, 20};
+	const tile_pos attacker{21, 20};
+	const auto distance = [](tile_pos a, tile_pos b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); };
+	const auto spot_only = walk_away_tiles(from, attacker, 6, 9, in_spot);
+	checks.expect(!spot_only.empty() && std::all_of(spot_only.begin(), spot_only.end(), [&](tile_pos t) { return distance(t, attacker) == 5; }),
+		"walk away: confined to a small spot it steps the distance down (5 here) rather than stand", std::format("{} tiles", spot_only.size()));
+	const auto open = walk_away_tiles(from, attacker, 6, 9, anywhere);
+	checks.expect(!open.empty() && std::all_of(open.begin(), open.end(), [&](tile_pos t) { return distance(t, attacker) >= 6 && distance(t, from) >= 2; }),
+		"walk away: off the spot it finds tiles 6 from the attacker");
+	checks.expect(walk_away_tiles(from, attacker, 6, 9, [](tile_pos) { return false; }).empty(), "walk away: nothing usable, nothing found");
+}
+
+static void check_weapon(check_list& checks, const game_data& data)
+{
+	if (!data.item(1))
+	{
+		checks.expect(false, "weapon: the dagger (item 1) is in the game data");
+		return;
+	}
+	bot_character character;
+	character.level = 11;
+	character.stats.str = 12;
+	character.bag[0].item_id = 1;
+	character.bag[0].count = 1;
+	character.bag[0].durability = 0;   // the live bots' dagger: worn to 0 and taken off (300 landed hits)
+	checks.expect(equipped_weapon(data, character) == 0 && usable_weapon_slot(data, character) < 0, "weapon: a broken dagger is no usable weapon");
+	character.bag[0].durability = 120;
+	checks.expect(usable_weapon_slot(data, character) == 0, "weapon: an unequipped dagger with durability left is equipped");
+	checks.expect(usable_weapon_slot(data, character, {0}) < 0, "weapon: a slot the server refused this session is not tried again");
+	// The dagger's effect values 4-6 (1d4) are its dice against large monsters, not a STR need: STR 3 carries its weight (2)
+	character.stats.str = 3;
+	checks.expect(usable_weapon_slot(data, character) == 0, "weapon: large-monster dice are no stat need (STR 3 wields a dagger)");
+	character.stats.str = 12;
+	character.bag[0].equipped = true;
+	checks.expect(equipped_weapon(data, character) == 1 && usable_weapon_slot(data, character) < 0, "weapon: an equipped one is left as it is");
+	checks.expect(fist_damage(12) == 1.0 && fist_damage(24) == 1.5 && fist_damage(5) == 1.0, "weapon: bare hands roll dice(1, STR / 12), at least 1");
+	// Learned with the dagger (1.5 swings a slime), fighting bare-handed: the expected time follows the hands (live: 2.2 s logged)
+	if (const npc_info* slime = data.npc(0))
+	{
+		monster_stats learned;
+		learned.samples = 10;
+		learned.swings_to_kill = 1.5;
+		learned.damage_per_hit = 1.0;
+		fighter fists;
+		fists.level = 11;
+		fists.hp = fists.max_hp = 61;
+		fists.damage_per_swing = 1.0;
+		fists.swing_ms = 700;
+		const double hp_mid = (slime->hp_min + slime->hp_max) / 2.0;
+		const double seconds = score_target(*slime, &learned, fists, 1).seconds_to_kill;
+		checks.expect(seconds >= hp_mid * 0.7 - 1e-9, "weapon: learned swings from a better weapon do not shorten a bare-hand fight",
+			std::format("{:.1f} s", seconds));
+	}
+}
+
+static void check_resting(check_list& checks, const game_data& data)
+{
+	const npc_info* slime = data.npc(0);
+	const npc_info* dragon = data.npc(34);
+	if (!slime || !dragon)
+	{
+		checks.expect(false, "resting: slime (0) and dragon (34) rows exist");
+		return;
+	}
+	const fighter healthy{1, 48, 48, 3.0, 624, 0.5};
+	fighter hurt = healthy;
+	hurt.hp = 10;
+	const prey_check fresh = check_prey(*slime, nullptr, healthy, 3, 0);
+	const prey_check tired = check_prey(*slime, nullptr, hurt, 3, 0);
+	checks.expect(fresh.score.eligible && !fresh.held_back_by_hp, "resting: a healthy bot may take a slime");
+	checks.expect(!tired.score.eligible && tired.held_back_by_hp, "resting: a hurt bot is held back by HP (it rests: no 'no prey' end, review S3)");
+	checks.expect(!check_prey(*dragon, nullptr, hurt, 3, 0).held_back_by_hp, "resting: a monster that is no prey never counts as resting");
+	checks.expect(check_prey(*slime, nullptr, healthy, 3, 30).held_back_by_hp, "resting: other monsters next to it count against its HP (review S2)");
+}
+
+static void check_judge_item(check_list& checks, const game_data& data)
+{
+	bot_character character = level_one(data);
+	const auto judged = [&](int item_id, int count, double greed) { return judge_item(data, character, item_id, count, greed); };
+	const auto kept = [&](int item_id, int count, double greed) { return judged(item_id, count, greed).verdict == keep_verdict::keep; };
+	checks.expect(kept(hb::shared::item::ItemId::Gold, 40, 0.0), "judge item: gold is always kept");
+	checks.expect(judged(30000, 1, 1.0).reason == "unknown item", "judge item: an unknown item is left");
+	checks.expect(judged(843, 1, 1.0).reason == "too heavy", "judge item: a barbarian hammer (200 stones) is too heavy at level 1",
+		std::format("carry limit {} stones", character.max_load));
+	checks.expect(kept(91, 1, 0.0), "judge item: a health potion (consumable) is kept");
+	checks.expect(kept(1, 1, 0.5) && !kept(1, 1, 0.0), "judge item: a dagger (12.5 gold a stone) by greed",
+		std::format("greed 0.5: {}, greed 0: {}", judged(1, 1, 0.5).reason, judged(1, 1, 0.0).reason));
+
+	for (int slot = 0; slot < 10; ++slot) character.bag[slot] = item_slot{.item_id = 91, .count = 1};
+	checks.expect(!kept(91, 1, 0.0), "judge item: ten potions are enough", std::string(judged(91, 1, 0.0).reason));
+	for (std::size_t slot = 10; slot + 3 < character.bag.size(); ++slot) character.bag[slot] = item_slot{.item_id = 77, .count = 1};
+	checks.expect(judged(1, 1, 0.5).reason == "keeping bag room" && kept(hb::shared::item::ItemId::Gold, 5, 0.0),
+		"judge item: three free slots keep their room for anything but gold", std::format("{} slots used", character.bag_used()));
+}
+
+static void check_spots(check_list& checks, const game_data& data)
+{
+	const bot_character character = level_one(data);
+	const std::vector<danger_zone> zones = danger_zones(data, starter_maps(), 1, character.max_hp);
+	const bool golem_zone = std::any_of(zones.begin(), zones.end(), [](const danger_zone& zone) { return zone.map == "arefarm" && zone.npc_config_id == 13; });
+	checks.expect(golem_zone, "spots: the arefarm stone golems are a danger zone at level 1", std::format("{} zones", zones.size()));
+
+	const std::vector<hunting_spot> spots = hunting_spots(data, starter_maps(), 1, character.max_hp);
+	bool clear = true;
+	bool on_default = false;
+	for (const hunting_spot& spot : spots)
+	{
+		on_default = on_default || spot.map == "default";
+		for (const danger_zone& zone : zones) clear = clear && !zone.overlaps(spot.map, spot.x, spot.y, spot.width, spot.height);
+	}
+	checks.expect(!spots.empty() && on_default && clear, "spots: level-1 hunting spots, some on default, none in a danger zone",
+		std::format("{} spots", spots.size()));
+
+	const std::vector<std::optional<int>> doors = spot_doors(data.world(), "default", spots, 1);
+	std::mt19937 random(7);
+	const auto choice = choose_spot(spots, doors, "default", home_farm_of("aresden"), 0.5, random);
+	checks.expect(choice.has_value(), "spots: a bot on default finds a reachable spot", choice ? std::format("{} {},{} npc {}", spots[*choice].map,
+		spots[*choice].x, spots[*choice].y, spots[*choice].npc_config_id) : std::string("none"));
+	const std::vector<std::optional<int>> unreachable(spots.size());
+	checks.expect(!choose_spot(spots, unreachable, "default", "", 0.5, random), "spots: nothing chosen when no spot is reachable");
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -284,9 +548,19 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	{
 		check_game_data(checks, *data);
 		check_parser(checks, *data);
+		check_targets(checks, *data);
+		check_judge_item(checks, *data);
+		check_spots(checks, *data);
+		check_resting(checks, *data);
+		check_weapon(checks, *data);
 	}
 	check_personalities(checks, config.brain);
 	check_creation(checks);
+	check_courtesy(checks);
+	check_retreat(checks);
+	check_fight_overrun(checks);
+	check_give_ups(checks);
+	check_walk_away(checks);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;

@@ -18,6 +18,7 @@
 #include <numeric>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace hb::bot_host
 {
@@ -167,6 +168,7 @@ void bot_session::request_logout()
 	{
 		const int idle_seconds = std::clamp(m_context.config.logout.idle_seconds, min_logout_idle_seconds, 3600);
 		m_logout_idle_ms = static_cast<bot_time>(idle_seconds) * 1000;
+		m_logout_hurt = false;
 		m_nav.cancel();
 		hb::logger::log<hb::log_channel::sessions>("{}: logging out, standing until {} s untouched", m_account, idle_seconds);
 		enter_state(state::logging_out);
@@ -185,9 +187,90 @@ void bot_session::request_logout()
 	}
 }
 
+bool bot_session::take_logout_hurt()
+{
+	return std::exchange(m_logout_hurt, false);
+}
+
+void bot_session::resume_after_hurt()
+{
+	if (m_state != state::logging_out) return;
+	hb::logger::log<hb::log_channel::sessions>("{}: logout put off: its task answers the hit first", m_account);
+	enter_state(state::in_game);
+}
+
 void bot_session::abandon(const std::string& why)
 {
 	fail(why);
+}
+
+bool bot_session::set_combat_mode(bool on)
+{
+	const bot_time now = now_ms();
+	if (m_stats.combat_mode == on)
+	{
+		m_combat_requested.reset();
+		return false;
+	}
+	if (m_state != state::in_game || m_dead) return false;
+	if (m_last_toggle_ms && !reached(now, *m_last_toggle_ms + toggle_spacing_ms)) return false;
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ToggleCombatMode;
+	send_game(&request, sizeof(request));
+	m_last_toggle_ms = now;
+	hb::logger::log<hb::log_channel::sessions>("{}: combat mode {} requested{}", m_account, on ? "on" : "off",
+		m_combat_requested == on ? " again (no echo)" : "");
+	m_combat_requested = on;
+	return true;
+}
+
+bool bot_session::equip_item(int slot)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size()) || m_stats.bag[slot].empty()) return false;
+	hb::net::PacketRequestItemIndex request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::equip_item;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	send_game(&request, sizeof(request));
+	// As the client; the server confirms nothing and most refusals are silent, so wear decides (note_landed_hit)
+	m_stats.bag[slot].equipped = true;
+	m_equip_watch = equip_watch{slot, m_stats.bag[slot].durability, 0};
+	hb::logger::log<hb::log_channel::sessions>("{}: equips bag slot {} (item {}, durability {})", m_account, slot, m_stats.bag[slot].item_id,
+		m_stats.bag[slot].durability);
+	return true;
+}
+
+void bot_session::note_landed_hit()
+{
+	if (!m_equip_watch) return;
+	item_slot& item = m_stats.bag[static_cast<std::size_t>(m_equip_watch->slot)];
+	if (item.equipped && item.durability != m_equip_watch->durability)
+	{
+		m_equip_watch.reset();   // it wears: the server equipped it
+		return;
+	}
+	if (item.equipped && ++m_equip_watch->landed < equip_confirm_hits) return;
+	// Taken off (ItemReleased), or no wear after equip_confirm_hits hits: the server refused it
+	item.equipped = false;
+	m_refused_equips.push_back(m_equip_watch->slot);
+	hb::logger::warn<hb::log_channel::sessions>("{}: the server did not equip bag slot {} (item {}); not tried again this session", m_account,
+		m_equip_watch->slot, item.item_id);
+	m_equip_watch.reset();
+}
+
+void bot_session::distrust_combat_mode()
+{
+	m_stats.combat_mode.reset();
+	m_combat_requested.reset();
+}
+
+void bot_session::on_own_war_mode(bool on)
+{
+	m_stats.combat_mode = on;
+	if (m_combat_requested != on) return;
+	m_combat_requested.reset();
+	hb::logger::log<hb::log_channel::sessions>("{}: combat mode {}", m_account, on ? "on" : "off");
 }
 
 void bot_session::send_login_request(login_request request)
@@ -554,8 +637,12 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 	case net::MsgId::ResponseInitData:    on_init_data(data, size); return;
 	case net::MsgId::PlayerCharacterContents: on_character_contents(data, size); return;
 	case net::MsgId::ResponseMotion:      on_motion_reply(header->msg_type, data, size); return;
-	case net::MsgId::EntityUpdates:       m_nav.view().apply_entity_updates(data, size); return;
+	case net::MsgId::EntityUpdates:
+		m_nav.view().apply_entity_updates(data, size);
+		if (const auto war_mode = m_nav.view().take_own_war_mode()) on_own_war_mode(*war_mode);
+		return;
 	case net::MsgId::DynamicObject:       m_nav.view().apply_dynamic_object(data, size); return;
+	case net::MsgId::EventCommon:         m_nav.view().apply_ground_item_event(data, size); return;
 	case net::MsgId::Notify:              on_notify(header->msg_type, data, size); return;
 	default:                              return;   // the rest of the world as a player sees it; bots need none of it yet
 	}
@@ -687,6 +774,7 @@ void bot_session::set_hp(int hp, bool baseline)
 		if (m_state == state::logging_out)
 		{
 			hb::logger::log<hb::log_channel::sessions>("{}: hurt ({} -> {} hp) while logging out; the wait starts again", m_account, m_stats.hp, hp);
+			m_logout_hurt = true;
 		}
 	}
 	m_stats.hp = hp;

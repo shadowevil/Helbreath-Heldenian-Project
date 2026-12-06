@@ -2,10 +2,13 @@
 
 #include "bot_world_view.h"
 #include "entity/dynamic_object_id.h"
+#include "game/action/action_result.h"
 #include "net_messages.h"
 #include "object_id_range.h"
 #include "packet/shared_packets.h"
+#include <algorithm>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 namespace hb::bot_host
@@ -23,6 +26,16 @@ static bool dynamic_object_blocks(int type)
 	return type == dyn::Mineral1 || type == dyn::Mineral2 || type == dyn::AresdenFlag1 || type == dyn::ElvineFlag1;
 }
 
+static bool outside_view(tile_pos tile, tile_pos self)
+{
+	return std::abs(tile.x - self.x) > view_radius_x || std::abs(tile.y - self.y) > view_radius_y;
+}
+
+bool seen_entity::is_player() const
+{
+	return hb::shared::object_id::is_player_id(id);
+}
+
 void world_view::reset(std::uint16_t own_id)
 {
 	m_own_id = own_id;
@@ -30,13 +43,30 @@ void world_view::reset(std::uint16_t own_id)
 	m_occupied.clear();
 	m_dynamic.clear();
 	m_blocked_until.clear();
+	m_ground.clear();
+	m_deaths.clear();
 }
 
-void world_view::place(std::uint16_t id, tile_pos tile)
+void world_view::place(std::uint16_t id, tile_pos tile, int config_id)
 {
 	if (id == m_own_id) return;
-	remove(id);
-	m_entities[id] = tile;
+	auto [found, added] = m_entities.try_emplace(id);
+	seen_entity& entity = found->second;
+	if (!added)
+	{
+		const auto occupied = m_occupied.find(key(entity.tile.x, entity.tile.y));
+		if (occupied != m_occupied.end() && --occupied->second <= 0) m_occupied.erase(occupied);
+	}
+	else
+	{
+		// Alive again: the server reused the object id of an NPC that died (entity_manager.cpp), so that death is another monster's
+		std::erase_if(m_deaths, [id](const seen_death& death) { return death.id == id; });
+		const auto lives = m_lives.find(id);
+		entity.life = lives != m_lives.end() ? lives->second : 0;
+	}
+	entity.id = id;
+	entity.tile = tile;
+	if (config_id >= 0) entity.config_id = config_id;
 	++m_occupied[key(tile.x, tile.y)];
 }
 
@@ -44,13 +74,14 @@ void world_view::remove(std::uint16_t id)
 {
 	const auto found = m_entities.find(id);
 	if (found == m_entities.end()) return;
-	const auto occupied = m_occupied.find(key(found->second.x, found->second.y));
+	const auto occupied = m_occupied.find(key(found->second.tile.x, found->second.tile.y));
 	if (occupied != m_occupied.end() && --occupied->second <= 0) m_occupied.erase(occupied);
 	m_entities.erase(found);
 }
 
 bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t size)
 {
+	const bot_time now = now_ms();
 	std::size_t used = 0;
 	const auto take = [&]<typename part_type>(const part_type*& out) -> bool
 	{
@@ -60,18 +91,21 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		return true;
 	};
 	// An owner entry: the player or NPC struct, chosen by the id as the client does (network_messages_map.cpp read_map_data)
-	const auto take_owner = [&](std::uint16_t& id) -> bool
+	const auto take_owner = [&](std::uint16_t& id, int& config_id) -> bool
 	{
 		const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
 		if (!base) return false;
 		id = base->object_id;
+		config_id = -1;
 		if (hb::shared::object_id::is_player_id(id))
 		{
 			const hb::net::PacketMapDataObjectPlayer* player = nullptr;
 			return take(player);
 		}
 		const hb::net::PacketMapDataObjectNpc* npc = nullptr;
-		return take(npc);
+		if (!take(npc)) return false;
+		config_id = npc->config_id;
+		return true;
 	};
 
 	const hb::net::PacketMapDataHeader* header = nullptr;
@@ -82,16 +116,20 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		if (!take(entry)) return false;
 		const tile_pos tile{origin.x + entry->x, origin.y + entry->y};
 		std::uint16_t id = 0;
+		int config_id = -1;
 		if ((entry->flags & 0x01) != 0)
 		{
-			if (!take_owner(id)) return false;
-			place(id, tile);
+			if (!take_owner(id, config_id)) return false;
+			place(id, tile, config_id);
 		}
-		if ((entry->flags & 0x02) != 0 && !take_owner(id)) return false;   // a corpse does not block
+		if ((entry->flags & 0x02) != 0 && !take_owner(id, config_id)) return false;   // a corpse does not block
 		if ((entry->flags & 0x04) != 0)
 		{
 			const hb::net::PacketMapDataItem* item = nullptr;
 			if (!take(item)) return false;
+			// Only the top item shows: a stack the bot watched form keeps its history while its top still matches
+			std::vector<ground_item>& stack = m_ground[key(tile.x, tile.y)];
+			if (stack.empty() || stack.back().item_id != item->item_id) stack = {{item->item_id, item->count, now, 0}};
 		}
 		if ((entry->flags & 0x08) != 0)
 		{
@@ -106,27 +144,193 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 void world_view::apply_entity_updates(const char* data, std::size_t size)
 {
 	if (hb::net::decode_entity_updates(data, size, m_entries) != hb::net::entity_updates_refusal::none) return;
+	const bot_time now = now_ms();
+	prune_deaths(now);
 	for (const auto& entry : m_entries)
 	{
-		switch (entry.op)
+		if (entry.object_id == m_own_id)
 		{
-		case hb::net::entity_op::stop:
-		case hb::net::entity_op::move:
-		case hb::net::entity_op::run:
-		case hb::net::entity_op::get_item:
-		case hb::net::entity_op::state:
-		case hb::net::entity_op::appear:
-		case hb::net::entity_op::damage_move:
-		case hb::net::entity_op::attack_move:
-			place(entry.object_id, {entry.pos.x, entry.pos.y});
-			break;
-		case hb::net::entity_op::dying:   // the body stays as a corpse, which does not block
-		case hb::net::entity_op::leave:
+			apply_own_entry(entry);
+			continue;
+		}
+		apply_entry(entry, now);
+	}
+}
+
+void world_view::apply_own_entry(const hb::net::entity_entry& entry)
+{
+	// The owner hears its own state (after a combat-mode toggle), damage, death and appear (entity_stream.cpp owner_receives)
+	if (entry.has_body && entry.kind == hb::shared::entity_kind::player) m_own_war_mode = entry.player_body.appearance.is_walking;
+}
+
+void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
+{
+	const tile_pos pos{entry.pos.x, entry.pos.y};
+	const int config_id = entry.has_body && entry.kind == hb::shared::entity_kind::creature ? entry.creature_body.config_id : -1;
+	const bool dead_body = entry.has_body
+		&& (entry.kind == hb::shared::entity_kind::creature ? entry.creature_body.dead != 0 : entry.player_body.dead != 0);
+	switch (entry.op)
+	{
+	case hb::net::entity_op::stop:
+	case hb::net::entity_op::move:
+	case hb::net::entity_op::run:
+	case hb::net::entity_op::get_item:
+	case hb::net::entity_op::state:
+	case hb::net::entity_op::appear:
+		if (dead_body)
+		{
+			++m_lives[entry.object_id];   // a corpse coming into view: dead (it may have died out of sight), and it cannot be fought
 			remove(entry.object_id);
 			break;
-		default:
-			break;   // attack, magic, damage: no tile change
 		}
+		place(entry.object_id, pos, config_id);
+		break;
+	case hb::net::entity_op::damage_move:
+		place(entry.object_id, pos);
+		on_damage(entry, now);
+		break;
+	case hb::net::entity_op::damage:
+		on_damage(entry, now);
+		break;
+	case hb::net::entity_op::attack_move:
+		place(entry.object_id, pos);
+		on_attack(entry, now);
+		break;
+	case hb::net::entity_op::attack:
+		on_attack(entry, now);
+		break;
+	case hb::net::entity_op::dying:   // the body stays as a corpse, which does not block
+		note_death(entry.object_id, pos, now);
+		++m_lives[entry.object_id];
+		remove(entry.object_id);
+		break;
+	case hb::net::entity_op::leave:
+		remove(entry.object_id);
+		break;
+	default:
+		break;   // magic: no tile change, no known target
+	}
+}
+
+void world_view::on_damage(const hb::net::entity_entry& entry, bot_time now)
+{
+	const auto found = m_entities.find(entry.object_id);
+	if (found == m_entities.end()) return;
+	found->second.damaged_ms = now;
+	++found->second.hits_taken;
+	if (entry.damage.flags == hb::shared::action::damage_flag::none) found->second.damage_taken += std::max(entry.damage.damage, 0);
+}
+
+void world_view::on_attack(const hb::net::entity_entry& entry, bot_time now)
+{
+	const seen_entity* attacker = find(entry.object_id);
+	if (!attacker) return;
+	const tile_pos target{attacker->tile.x + entry.attack.target_dx, attacker->tile.y + entry.attack.target_dy};
+	if (attacker->is_player()) note_player_attack(entry.object_id, target, now);
+	else note_npc_attack(entry.object_id, target, now);
+}
+
+void world_view::note_player_attack(std::uint16_t attacker, tile_pos target, bot_time now)
+{
+	for (auto& [id, entity] : m_entities)
+	{
+		if (id != attacker && !entity.is_player() && entity.tile == target) note_player_sign(entity, attacker, now);
+	}
+}
+
+void world_view::note_npc_attack(std::uint16_t npc, tile_pos target, bot_time now)
+{
+	const auto found = m_entities.find(npc);
+	if (found == m_entities.end()) return;
+	found->second.swung_ms = now;
+	found->second.swung_at = target;
+	for (const auto& [id, entity] : m_entities)
+	{
+		// The bot itself is never in m_entities: a swing at its own tile is no sign
+		if (entity.is_player() && entity.tile == target)
+		{
+			note_player_sign(found->second, id, now);
+			return;
+		}
+	}
+}
+
+void world_view::note_player_sign(seen_entity& npc, std::uint16_t player, bot_time now)
+{
+	if (!npc.player_last_ms || now - *npc.player_last_ms >= sign_run_gap_ms)
+	{
+		npc.player_since_ms = now;
+		npc.player_id = player;
+	}
+	npc.player_last_ms = now;
+}
+
+void world_view::prune_deaths(bot_time now)
+{
+	while (!m_deaths.empty() && now - m_deaths.front().at_ms > death_memory_ms) m_deaths.pop_front();
+}
+
+void world_view::note_death(std::uint16_t id, tile_pos tile, bot_time now)
+{
+	const auto found = m_entities.find(id);
+	const int config_id = found != m_entities.end() ? found->second.config_id : -1;
+	m_deaths.push_back({id, tile, config_id, now});
+
+	// The drop came first when the NPC stood elsewhere in this view (a move in the same server batch as the death): claim the
+	// unclaimed drops of the last moments on the death tile
+	if (hb::shared::object_id::is_player_id(id)) return;
+	const auto stack = m_ground.find(key(tile.x, tile.y));
+	if (stack == m_ground.end()) return;
+	for (ground_item& item : stack->second)
+	{
+		if (item.dropped && item.source_npc == 0 && now - item.seen_ms <= drop_match_ms) item.source_npc = id;
+	}
+}
+
+std::uint16_t world_view::drop_source(tile_pos tile, bot_time now) const
+{
+	for (const auto& [id, entity] : m_entities)
+	{
+		if (!entity.is_player() && entity.tile == tile) return id;
+	}
+	for (auto death = m_deaths.rbegin(); death != m_deaths.rend() && now - death->at_ms <= drop_match_ms; ++death)
+	{
+		if (death->tile == tile && !hb::shared::object_id::is_player_id(death->id)) return death->id;
+	}
+	return 0;
+}
+
+void world_view::apply_ground_item_event(const char* data, std::size_t size)
+{
+	const auto* event = hb::net::PacketCast<hb::net::PacketEventGroundItem>(data, size);
+	if (!event) return;
+	const tile_pos tile{event->x, event->y};
+	const bot_time now = now_ms();
+	switch (event->header.msg_type)
+	{
+	case net::CommonEvent::ItemDrop:
+	{
+		std::vector<ground_item>& stack = m_ground[key(tile.x, tile.y)];
+		stack.push_back({event->item_id, event->count, now, drop_source(tile, now), true});
+		if (stack.size() > max_tile_items) stack.erase(stack.begin());   // the server's tile holds 12; the bottom is the one lost
+		break;
+	}
+	case net::CommonEvent::SetItem:
+	{
+		// The top was taken; the event names what is on top now (item_id 0: nothing)
+		const auto found = m_ground.find(key(tile.x, tile.y));
+		if (found != m_ground.end() && !found->second.empty()) found->second.pop_back();
+		if (event->item_id == 0)
+		{
+			if (found != m_ground.end()) m_ground.erase(found);
+			break;
+		}
+		std::vector<ground_item>& stack = m_ground[key(tile.x, tile.y)];
+		if (stack.empty() || stack.back().item_id != event->item_id) stack = {{event->item_id, event->count, now, 0}};
+		break;
+	}
+	default:
+		break;
 	}
 }
 
@@ -158,23 +362,57 @@ void world_view::block_for_map(tile_pos tile)
 
 std::vector<tile_pos> world_view::player_tiles() const
 {
-	constexpr std::uint16_t first_npc_id = 10000;   // the server numbers NPC objects from 10000 (research HH-0654)
 	std::vector<tile_pos> tiles;
-	for (const auto& [id, tile] : m_entities)
+	for (const auto& [id, entity] : m_entities)
 	{
-		if (id < first_npc_id && id != m_own_id) tiles.push_back(tile);
+		if (entity.is_player()) tiles.push_back(entity.tile);
 	}
 	return tiles;
+}
+
+std::vector<const seen_entity*> world_view::npcs() const
+{
+	std::vector<const seen_entity*> list;
+	for (const auto& [id, entity] : m_entities)
+	{
+		if (!entity.is_player()) list.push_back(&entity);
+	}
+	return list;
+}
+
+const seen_entity* world_view::find(std::uint16_t id) const
+{
+	const auto found = m_entities.find(id);
+	return found != m_entities.end() ? &found->second : nullptr;
+}
+
+const seen_death* world_view::death_of(std::uint16_t id) const
+{
+	const auto found = std::find_if(m_deaths.rbegin(), m_deaths.rend(), [id](const seen_death& death) { return death.id == id; });
+	return found != m_deaths.rend() ? &*found : nullptr;
+}
+
+const std::vector<ground_item>* world_view::items_at(tile_pos tile) const
+{
+	const auto found = m_ground.find(key(tile.x, tile.y));
+	return found != m_ground.end() && !found->second.empty() ? &found->second : nullptr;
+}
+
+std::optional<bool> world_view::take_own_war_mode()
+{
+	return std::exchange(m_own_war_mode, std::nullopt);
 }
 
 void world_view::prune(tile_pos self, bot_time now)
 {
 	std::vector<std::uint16_t> gone;
-	for (const auto& [id, tile] : m_entities)
+	for (const auto& [id, entity] : m_entities)
 	{
-		if (std::abs(tile.x - self.x) > view_radius_x || std::abs(tile.y - self.y) > view_radius_y) gone.push_back(id);
+		if (outside_view(entity.tile, self)) gone.push_back(id);
 	}
 	for (const std::uint16_t id : gone) remove(id);
+	std::erase_if(m_ground, [self](const auto& entry) { return outside_view(tile_of(entry.first), self); });
+	prune_deaths(now);
 	std::erase_if(m_blocked_until, [now](const auto& entry)
 	{
 		return entry.second && now >= *entry.second;

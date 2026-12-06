@@ -9,6 +9,7 @@
 #include <exception>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <system_error>
 
@@ -152,6 +153,29 @@ void bot_knowledge::reset()
 	m_spots.clear();
 	m_monsters.clear();
 	m_deaths.clear();
+}
+
+const monster_stats* bot_knowledge::monster(int config_id) const
+{
+	const auto found = std::find_if(m_monsters.begin(), m_monsters.end(), [config_id](const monster_stats& entry) { return entry.config_id == config_id; });
+	return found != m_monsters.end() ? &*found : nullptr;
+}
+
+void bot_knowledge::learn_kill(int config_id, int swings, double damage_per_hit_taken, bool was_hit)
+{
+	constexpr double weight_cap = 10.0;   // after ten kills each new one moves the average by a tenth
+	auto found = std::find_if(m_monsters.begin(), m_monsters.end(), [config_id](const monster_stats& entry) { return entry.config_id == config_id; });
+	if (found == m_monsters.end())
+	{
+		m_monsters.push_back({config_id, 0.0, 0.0, 0.0, 0});
+		found = std::prev(m_monsters.end());
+	}
+	monster_stats& entry = *found;
+	++entry.samples;
+	const double share = 1.0 / std::min(static_cast<double>(entry.samples), weight_cap);
+	entry.swings_to_kill += (swings - entry.swings_to_kill) * share;
+	if (was_hit) entry.damage_per_hit = entry.damage_per_hit > 0.0 ? entry.damage_per_hit + (damage_per_hit_taken - entry.damage_per_hit) * share
+		: damage_per_hit_taken;
 }
 
 bool bot_knowledge::load(const std::filesystem::path& dir)

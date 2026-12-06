@@ -57,6 +57,9 @@ public:
 	/// <summary>Where in its work the task is, for the logs (a fault report names it).</summary>
 	virtual std::string_view phase_name() const = 0;
 	virtual task_result update(task_context& context, bot_time now) = 0;
+	/// <summary>Whether a hit now should hand the bot back to this task (to answer it), during the session's logout wait too, instead
+	/// of only restarting the wait.</summary>
+	virtual bool answers_hit(const bot_session& /*session*/, bot_time /*now*/) const { return false; }
 	void request_stop() { m_stop_requested = true; }
 	const std::string& failure() const { return m_failure; }
 
@@ -64,6 +67,15 @@ protected:
 	bool m_stop_requested = false;
 	std::string m_failure;
 };
+
+/// <summary>The larger of the x and y distances: the steps between two tiles, diagonals counted as one.</summary>
+int chebyshev(tile_pos a, tile_pos b);
+/// <summary>A random whole number in [low, high]; low when high is below it.</summary>
+int random_between(std::mt19937& random, int low, int high);
+/// <summary>True with the given probability.</summary>
+bool chance(std::mt19937& random, double probability);
+/// <summary>Whether a bot standing on from could walk to tile and stand there: walkable, no door tile, nobody on it, same region.</summary>
+bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile);
 
 /// <summary>The listed logout buildings of a town (bots.json logout.town_buildings), lowercase, barracks never; empty when the town has none.</summary>
 /// <tags>logout, buildings</tags>
@@ -128,7 +140,10 @@ private:
 /// route. A building whose door fails (no path, refused, timeout) is struck off and the next tried; after max_building_failures, or
 /// past task_timeout_seconds, the bot logs out where it stands and the line is a report candidate. A bot already inside a listed
 /// building stays there. A death (or a death during the wait, which cancels the logout) starts again from the respawn map without
-/// counting as a building failure. The task never finishes by itself: the session ends.</remarks>
+/// counting as a building failure. A hit on the way or during the wait (the population hands it back, answers_hit) by a monster is answered
+/// first (HH-0664): a defence (hunt_task::defend) fights back at the attacker when it can beat it, else walks away from it, then the
+/// task starts again from where the bot is; at most max_hit_answers times a visit, so it never stands still under attack for long.
+/// The task never finishes by itself: the session ends.</remarks>
 class logout_task : public bot_task
 {
 public:
@@ -137,6 +152,11 @@ public:
 	std::string_view name() const override { return "logout"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
+	/// <summary>A monster next to it hits it, and it has answers left this visit (poison or a shot from afar spends none).</summary>
+	bool answers_hit(const bot_session& session, bot_time now) const override
+	{
+		return m_hit_answers < max_hit_answers && monster_attacks(session, now);
+	}
 
 private:
 	enum class phase : std::uint8_t
@@ -164,6 +184,14 @@ private:
 	void settle(task_context& context);
 	/// <summary>Logs out where the bot stands: a report candidate.</summary>
 	void fall_back(task_context& context, const std::string& why);
+	/// <summary>Whether HP fell since the last check (the check moves on).</summary>
+	bool hit_since_check(const task_context& context);
+	/// <summary>Whether a monster next to the bot swung at it just now (hunt_task::attacks_me).</summary>
+	static bool monster_attacks(const bot_session& session, bot_time now);
+	/// <summary>Stops whatever it was doing and starts a defence against what hits it.</summary>
+	void answer_hit(task_context& context);
+
+	static constexpr int max_hit_answers = 12;
 
 	phase m_phase = phase::starting;
 	route_walker m_route;
@@ -173,6 +201,9 @@ private:
 	int m_failures = 0;
 	int m_seen_deaths = 0;
 	std::optional<bot_time> m_started_ms;   // when the walk to a building began (again after a death)
+	int m_checked_hp = 0;
+	std::unique_ptr<bot_task> m_defence;    // answering a hit; the logout goes on after it
+	int m_hit_answers = 0;
 };
 
 } // namespace hb::bot_host

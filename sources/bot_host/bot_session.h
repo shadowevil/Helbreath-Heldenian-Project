@@ -15,6 +15,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace hb::bot_host
@@ -74,6 +75,10 @@ public:
 	/// untouched for the idle time (counted again from any HP drop), then closes; before that it just stops. A death while waiting
 	/// cancels the logout: the session is in_game again, and whoever asked must ask again.</summary>
 	void request_logout();
+	/// <summary>Whether it was hurt during the logout wait since the last call (the mark is cleared).</summary>
+	bool take_logout_hurt();
+	/// <summary>Cancels the logout wait for a hit its task answers: in_game again; the task asks for the logout again later.</summary>
+	void resume_after_hurt();
 
 	/// <summary>Closes the session at once, as a failure: for a bot that keeps throwing even while it logs out (HH-0663 isolation).</summary>
 	void abandon(const std::string& why);
@@ -107,6 +112,29 @@ public:
 	navigator& navigation() { return m_nav; }
 	const navigator& navigation() const { return m_nav; }
 
+	/// <summary>Asks the server to switch combat (war) mode on or off (CommandCommon ToggleCombatMode, a toggle with no reply of its
+	/// own). The character's flag changes only on the server's echo of the bot's own state; until then the mode is requested, and a
+	/// request with no echo after toggle_spacing_ms is sent again. Nothing is sent when the flag already reads the wanted mode, outside
+	/// the game, while dead, or within toggle_spacing_ms of the last toggle (the echo may still be coming).</summary>
+	/// <returns>True when a toggle went out.</returns>
+	bool set_combat_mode(bool on);
+	/// <summary>Stops trusting the flag (a target took no damage from a run of swings): the mode becomes unknown and any request is
+	/// dropped, so the next set_combat_mode (on or off) toggles once and the server's echo settles the real mode.</summary>
+	void distrust_combat_mode();
+	/// <summary>Equips a bag slot's item with the client's equip request and marks it in the bag at once, as the client does. False
+	/// when not in the game or the slot is empty.</summary>
+	/// <remarks>The server sends nothing on success, and nothing for most refusals either (item_manager.cpp equip_item_handler's
+	/// early returns; client_common_handler.cpp drops its result); only a few send ItemReleased. So the mark is checked against wear:
+	/// note_landed_hit takes it back, and remembers the slot as refused, when equip_confirm_hits landed hits bring no CurDurability.</remarks>
+	bool equip_item(int slot);
+	/// <summary>One of the bot's hits landed: confirms or refuses a pending equip (see equip_item).</summary>
+	void note_landed_hit();
+	/// <summary>Bag slots the server refused to equip this session (not tried again).</summary>
+	const std::vector<int>& refused_equips() const { return m_refused_equips; }
+	/// <summary>True only the first time in a session: for the once-a-session "no usable weapon" line.</summary>
+	bool first_no_weapon_notice() { return !std::exchange(m_no_weapon_noted, true); }
+	static constexpr bot_time toggle_spacing_ms = 2000;
+
 private:
 	enum class login_request : std::uint8_t
 	{
@@ -131,6 +159,8 @@ private:
 	void on_init_player(std::uint16_t code);
 	/// <summary>ResponseInitData: the first after login enters the game; later ones (a teleport) go to the navigator.</summary>
 	void on_init_data(const char* data, std::size_t size);
+	/// <summary>The server's echo of the bot's own war mode: the flag takes it, and a request it answers is done.</summary>
+	void on_own_war_mode(bool on);
 	void on_notify(std::uint16_t code, const char* data, std::size_t size);
 	/// <summary>PlayerCharacterContents: the HP baseline (the parser takes the rest).</summary>
 	void on_character_contents(const char* data, std::size_t size);
@@ -196,9 +226,23 @@ private:
 	character_parser m_parser;
 	bool m_have_hp = false;
 	std::optional<bot_time> m_last_hp_drop_ms;
+	bool m_logout_hurt = false;   // hurt during the logout wait, not yet taken
+	bool m_no_weapon_noted = false;
+	/// <summary>An equip waiting for its first wear: the slot, its durability then, and the landed hits since.</summary>
+	struct equip_watch
+	{
+		int slot = -1;
+		int durability = 0;
+		int landed = 0;
+	};
+	static constexpr int equip_confirm_hits = 3;   // CurDurability follows the hit's damage entry, so allow a few
+	std::optional<equip_watch> m_equip_watch;
+	std::vector<int> m_refused_equips;
 	bool m_dead = false;
 	int m_deaths = 0;
 	bot_time m_restart_at_ms = 0;   // when the next RequestRestart goes out while dead
+	std::optional<bot_time> m_last_toggle_ms;   // the last ToggleCombatMode sent
+	std::optional<bool> m_combat_requested;     // the mode a toggle asked for, until the echo shows it
 };
 
 } // namespace hb::bot_host

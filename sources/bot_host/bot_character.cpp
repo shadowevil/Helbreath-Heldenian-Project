@@ -3,6 +3,7 @@
 #include "bot_character.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_planner.h"
 #include "bot_wire.h"
 #include "item/item_enums.h"
 #include "log.h"
@@ -98,7 +99,7 @@ std::string bot_character::summary() const
 	for (std::uint8_t value : skill_mastery) skills += value != 0 ? 1 : 0;
 	return std::format("level {} exp {} pool {} str {} vit {} dex {} int {} mag {} chr {} hp {}/{} mp {}/{} sp {}/{} hunger {} gold {} location {} "
 		"combat {} bag {} [{}] bank {} spells {} skills {}", level, exp, stat_points, stats.str, stats.vit, stats.dex, stats.intel, stats.mag,
-		stats.chr, hp, max_hp, mp, max_mp, sp, max_sp, hunger, gold(), location.empty() ? "?" : location, combat_mode ? "on" : "off", bag_used(),
+		stats.chr, hp, max_hp, mp, max_mp, sp, max_sp, hunger, gold(), location.empty() ? "?" : location, combat_mode_text(), bag_used(),
 		items, bank_used(), known_spells(), skills);
 }
 
@@ -150,6 +151,8 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::DropItemFinEraseItem:   on_item_dropped(data, size); return;
 	case net::Notify::GiveItemFinEraseItem:   on_item_given(data, size); return;
 	case net::Notify::ItemReleased:           on_item_released(data, size); return;
+	case net::Notify::CurDurability:          on_durability(data, size); return;
+	case net::Notify::ItemDurabilityEnd:      on_item_broken(data, size); return;
 	case net::Notify::ItemToBank:             on_item_banked(data, size); return;
 	case net::Notify::ItemPosList:            on_item_positions(data, size); return;
 	case net::Notify::SettingFailed:          on_counted(m_character.settings_failed, data, size, code); return;
@@ -283,11 +286,15 @@ void character_parser::on_stat_snapshot(std::uint16_t code, const char* data, st
 	m_character.level = snapshot->level;
 	m_character.stats = {snapshot->str, snapshot->vit, snapshot->dex, snapshot->intel, snapshot->mag, snapshot->chr};
 	m_character.stat_points = snapshot->levelup_points;
+	m_character.attack_delay = snapshot->attack_delay;
+	m_character.attack_delay_weapon = equipped_weapon(m_data, m_character);
 	if (code == net::Notify::LevelUp)
 	{
 		m_character.exp = 0;   // the Exp notify that follows carries the remainder (client HandleLevelUp)
-		hb::logger::log<hb::log_channel::brain>("{}: level {} -> {}, {} points to spend", m_account, level_before, m_character.level,
-			m_character.stat_points);
+		m_last_level_up_ms = now_ms();
+		// Gold as it stands now: the level-up gold (HH-0659) comes as its own ItemObtained, so the next line's gold shows it
+		hb::logger::log<hb::log_channel::brain>("{}: level {} -> {}, {} points to spend, gold {}", m_account, level_before, m_character.level,
+			m_character.stat_points, m_character.gold());
 	}
 	update_maxima();
 }
@@ -335,6 +342,15 @@ void character_parser::on_item_gained(const char* data, std::size_t size)
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemGained>(data, size);
 	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemObtained, size);
 	place(item_slot::from_wire(notify->item), true);
+	++m_character.items_obtained;
+	// The level-up gold (HH-0659, give_level_up_gold) follows its LevelUp at once, as an ItemObtained of gold
+	if (notify->item.item_id == hb::shared::item::ItemId::Gold && m_last_level_up_ms && now_ms() - *m_last_level_up_ms <= level_up_gold_window_ms)
+	{
+		const std::uint64_t count = notify->item.count;   // a copy: std::format cannot bind a packed field
+		hb::logger::log<hb::log_channel::brain>("{}: level-up gold +{} at level {} (gold now {})", m_account, count, m_character.level,
+			m_character.gold());
+		m_last_level_up_ms.reset();
+	}
 }
 
 void character_parser::on_items_gained(const char* data, std::size_t size)
@@ -393,6 +409,25 @@ void character_parser::on_item_released(const char* data, std::size_t size)
 	const int slot = notify ? bag_index(notify->item_index) : -1;
 	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::ItemReleased, size);
 	m_character.bag[static_cast<std::size_t>(slot)].equipped = false;
+}
+
+void character_parser::on_durability(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyCurDurability>(data, size);
+	const int slot = notify ? bag_index(notify->item_index) : -1;
+	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::CurDurability, size);
+	m_character.bag[static_cast<std::size_t>(slot)].durability = notify->cur_durability;
+}
+
+void character_parser::on_item_broken(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemSlot>(data, size);
+	const int slot = notify ? bag_index(notify->item_index) : -1;
+	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::ItemDurabilityEnd, size);
+	item_slot& item = m_character.bag[static_cast<std::size_t>(slot)];
+	item.equipped = false;
+	item.durability = 0;
+	hb::logger::log<hb::log_channel::brain>("{}: item {} in bag slot {} broke", m_account, item.item_id, slot);
 }
 
 void character_parser::on_item_banked(const char* data, std::size_t size)

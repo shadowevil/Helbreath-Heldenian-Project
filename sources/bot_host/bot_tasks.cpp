@@ -4,6 +4,7 @@
 #include "bot_brain.h"
 #include "bot_clock.h"
 #include "bot_log_channels.h"
+#include "bot_tasks_hunt.h"
 #include "log.h"
 #include <algorithm>
 #include <array>
@@ -28,18 +29,17 @@ constexpr double other_building_chance = 0.3;     // a leaving bot takes a build
 constexpr double other_building_stretch = 1.5;    // ... when its path is at most this much longer (plus a few steps)
 constexpr std::size_t other_building_slack = 10;
 
-static int chebyshev(tile_pos a, tile_pos b)
+int chebyshev(tile_pos a, tile_pos b)
 {
 	return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y));
 }
 
-/// <summary>A random whole number in [low, high]; low when high is below it.</summary>
-static int random_between(std::mt19937& random, int low, int high)
+int random_between(std::mt19937& random, int low, int high)
 {
 	return std::uniform_int_distribution<int>(low, std::max(low, high))(random);
 }
 
-static bool chance(std::mt19937& random, double probability)
+bool chance(std::mt19937& random, double probability)
 {
 	return std::uniform_real_distribution<double>(0.0, 1.0)(random) < probability;
 }
@@ -56,8 +56,7 @@ static bool is_barracks(std::string_view map)
 	return map.starts_with("arebrk") || map.starts_with("elvbrk");
 }
 
-/// <summary>Whether a bot standing on from could walk to tile and stand there: walkable, no door tile, nobody on it, same region.</summary>
-static bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile)
+bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile)
 {
 	return grid.walkable(tile.x, tile.y) && !grid.teleport_tile(tile.x, tile.y) && !nav.view().occupied(tile.x, tile.y)
 		&& grid.statically_reachable(from, tile);
@@ -315,6 +314,7 @@ std::optional<tile_pos> wander_task::random_tile(task_context& context, const ma
 logout_task::logout_task(task_context& context)
 	: m_listed(town_buildings(context.config, context.home_town))
 	, m_seen_deaths(context.session.deaths())
+	, m_checked_hp(context.session.hp())
 {
 }
 
@@ -335,9 +335,26 @@ task_result logout_task::update(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
 	if (session.current_state() != bot_session::state::in_game || session.dead()) return task_result::running;
+	if (session.deaths() != m_seen_deaths) m_defence.reset();   // restarted elsewhere: begin() below starts over from there
+	if (m_defence)
+	{
+		if (m_defence->update(context, now) == task_result::running) return task_result::running;
+		m_defence.reset();
+		m_checked_hp = session.hp();
+		begin(context, now);   // from wherever the defence left it
+		return task_result::running;
+	}
 	if (m_phase == phase::starting || session.deaths() != m_seen_deaths)
 	{
+		m_checked_hp = session.hp();
 		begin(context, now);
+		return task_result::running;
+	}
+	// Hit on the way, or during the wait (the population handed it back), by a monster next to it: answer it rather than stand
+	// there taking hits (poison or a shot from afar spends no answer)
+	if (hit_since_check(context) && answers_hit(session, now))
+	{
+		answer_hit(context);
 		return task_result::running;
 	}
 	const int timeout_s = std::clamp(context.config.logout.task_timeout_seconds, 30, 86400);
@@ -352,7 +369,11 @@ task_result logout_task::update(task_context& context, bot_time now)
 	case phase::travel:      update_travel(context, now); break;
 	case phase::door:        update_door(context, now); break;
 	case phase::walk_off:    update_walk_off(context); break;
-	case phase::logging_out: begin(context, now); break;   // in_game again without a death: the logout did not take, start over
+	case phase::logging_out:
+		// In game again without a death: handed back for a hit (HP may have come back since), else the logout did not take
+		if (answers_hit(session, now)) answer_hit(context);
+		else begin(context, now);
+		break;
 	case phase::starting:    break;
 	}
 	return task_result::running;
@@ -575,6 +596,31 @@ void logout_task::fall_back(task_context& context, const std::string& why)
 		context.session.account(), context.home_town, why, nav.map_name(), nav.position().x, nav.position().y);
 	context.session.request_logout();
 	m_phase = phase::logging_out;
+}
+
+bool logout_task::hit_since_check(const task_context& context)
+{
+	const int hp = context.session.hp();
+	const bool hit = hp < m_checked_hp;
+	m_checked_hp = hp;
+	return hit;
+}
+
+bool logout_task::monster_attacks(const bot_session& session, bot_time now)
+{
+	const navigator& nav = session.navigation();
+	const auto npcs = nav.view().npcs();
+	return std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, nav.position(), now); });
+}
+
+void logout_task::answer_hit(task_context& context)
+{
+	navigator& nav = context.session.navigation();
+	if (nav.status() == task_status::running) nav.cancel();
+	++m_hit_answers;
+	hb::logger::log<hb::log_channel::sessions>("{}: hit while leaving ({} HP, {}); answers it before going on ({} of {})",
+		context.session.account(), context.session.hp(), phase_name(), m_hit_answers, max_hit_answers);
+	m_defence = hunt_task::defend(context);
 }
 
 } // namespace hb::bot_host

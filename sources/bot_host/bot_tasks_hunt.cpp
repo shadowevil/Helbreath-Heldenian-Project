@@ -1,0 +1,942 @@
+// bot_tasks_hunt.cpp: the hunt task. Notes: bot_tasks_hunt.h.
+
+#include "bot_tasks_hunt.h"
+#include "bot_brain.h"
+#include "bot_game_data.h"
+#include "bot_log_channels.h"
+#include "log.h"
+#include <algorithm>
+#include <format>
+#include <limits>
+#include <utility>
+
+namespace hb::bot_host
+{
+
+constexpr int roam_tile_tries = 40;
+constexpr int walk_away_slack = 3;               // walking away outside the spot looks this much past the distance it wants
+constexpr std::size_t walk_away_tries = 5;      // ... and tries this many of the tiles it found
+constexpr int swing_jitter_min_ms = 40;     // a player's click never lands on the exact frame (HH-0655 plan section 3)
+constexpr int swing_jitter_max_ms = 250;
+constexpr int pickup_jitter_min_ms = 120;
+constexpr int pickup_jitter_max_ms = 450;
+constexpr bot_time replan_spacing_ms = 400;
+constexpr bot_time ignore_lost_ms = 15000;
+constexpr bot_time ignore_courtesy_ms = 60000;
+constexpr bot_time ignore_gave_up_ms = 60000;
+constexpr bot_time loot_tile_timeout_ms = 8000;   // to reach one loot tile and empty it
+constexpr bot_time too_fast_rest_ms = 5000;        // after leaving a target on timing refusals
+constexpr bot_time loot_settle_ms = 1500;         // after a kill, how long a drop may still come before the loot is given up
+
+/// <summary>A monster's name for the logs: its npc_configs name, else its config id.</summary>
+static std::string npc_name(const game_data& data, int config_id)
+{
+	const npc_info* npc = data.npc(config_id);
+	return npc ? npc->name : std::format("npc config {}", config_id);
+}
+
+static std::string item_name(const game_data& data, int item_id)
+{
+	const item_info* item = data.item(item_id);
+	return item ? item->name : std::format("item {}", item_id);
+}
+
+hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms)
+	: m_spot(std::move(spot))
+	, m_duration_ms(duration_ms)
+	, m_seen_deaths(context.session.deaths())
+	, m_cannot_carry_before(context.session.character().cannot_carry)
+{
+}
+
+std::unique_ptr<hunt_task> hunt_task::defend(task_context& context)
+{
+	const navigator& nav = context.session.navigation();
+	const tile_pos at = nav.position();
+	hunting_spot round{nav.map_name(), at.x - defend_radius, at.y - defend_radius, 2 * defend_radius + 1, 2 * defend_radius + 1, -1, 0};
+	auto task = std::make_unique<hunt_task>(context, std::move(round), defend_duration_ms);
+	task->m_defend = true;
+	return task;
+}
+
+std::string_view hunt_task::phase_name() const
+{
+	switch (m_phase)
+	{
+	case phase::starting: return "starting";
+	case phase::travel:   return "travel";
+	case phase::roam:     return "roam";
+	case phase::pause:    return "pause";
+	case phase::approach: return "approach";
+	case phase::fight:    return "fight";
+	case phase::loot:     return "loot";
+	case phase::ending:   return "ending";
+	}
+	return "unknown";
+}
+
+task_result hunt_task::update(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	if (session.current_state() != bot_session::state::in_game || session.dead()) return task_result::running;
+	if (m_phase == phase::starting)
+	{
+		m_started_ms = now;
+		m_end_ms = now + m_duration_ms;
+		if (m_defend)
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: defends itself on {} ({},{}) at {} HP", session.account(), m_spot.map,
+				session.navigation().position().x, session.navigation().position().y, session.hp());
+		}
+		else
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: hunt at {} ({},{} {}x{}, {} x{}) for {} min", session.account(), m_spot.map, m_spot.x,
+				m_spot.y, m_spot.width, m_spot.height, npc_name(context.data, m_spot.npc_config_id), m_spot.max_mobs, m_duration_ms / 60000);
+		}
+		begin(context, now);
+	}
+	if (session.deaths() != m_seen_deaths)
+	{
+		// Restarted somewhere else: whatever it was fighting is gone; back to the spot
+		m_seen_deaths = session.deaths();
+		hb::logger::log<hb::log_channel::brain>("{}: hunt goes on after death {}; back to {}", session.account(), m_seen_deaths, m_spot.map);
+		forget_area(context);
+		begin(context, now);
+	}
+	else if (session.navigation().map_name() != m_map)
+	{
+		forget_area(context);   // a door on the way: kills and loot of the last map are out of reach
+	}
+
+	switch (m_phase)
+	{
+	case phase::travel:   return update_travel(context, now);
+	case phase::roam:     update_roam(context, now); break;
+	case phase::pause:    update_pause(context, now); break;
+	case phase::approach: update_approach(context, now); break;
+	case phase::fight:    update_fight(context, now); break;
+	case phase::loot:     update_loot(context, now); break;
+	case phase::ending:   return update_ending(context, now);
+	case phase::starting: break;
+	}
+	return task_result::running;
+}
+
+bool hunt_task::wrapping_up(bot_time now) const
+{
+	return m_stop_requested || reached(now, m_end_ms);
+}
+
+bool hunt_task::grace_over(bot_time now)
+{
+	if (!wrapping_up(now)) return false;
+	if (!m_wrap_since_ms) m_wrap_since_ms = now;
+	return reached(now, *m_wrap_since_ms + stop_grace_ms);
+}
+
+void hunt_task::give_up_unkillable(task_context& context, bot_time now, tile_pos tile)
+{
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {} ({}) at ({},{}) not dead after {:.0f} s of fighting (expected {:.1f} s); "
+		"left, not taken again for {} min", context.session.account(), npc_name(context.data, m_target_config), m_target, tile.x, tile.y,
+		fought_ms(now) / 1000.0, m_expected_kill_s, unkillable_ignore_ms / 60000);
+	drop_target(context, now, unkillable_ignore_ms, give_up::overrun, "it does not die");
+	roam(context, now, tile, retreat_distance);
+}
+
+void hunt_task::forget_area(task_context& context)
+{
+	m_map = context.session.navigation().map_name();
+	m_target = 0;
+	m_kills.clear();
+	m_loot_skipped.clear();
+	m_loot_tile.reset();
+	m_ignored.clear();
+	m_fought_ms.clear();
+}
+
+bot_time hunt_task::fought_ms(bot_time now) const
+{
+	// From its first swing: walking up to it (and failing to) is no fighting
+	const auto earlier = m_fought_ms.find(m_target);
+	const bool same = earlier != m_fought_ms.end() && earlier->second.life == m_target_life;   // not an earlier monster of its id
+	return (same ? earlier->second.ms : 0) + (m_first_swing_ms ? now - *m_first_swing_ms : 0);
+}
+
+bool hunt_task::too_hurt(const task_context& context) const
+{
+	return should_retreat(context.session.hp(), context.session.character().max_hp, context.brain.knowledge().traits().caution, 0);
+}
+
+void hunt_task::begin(task_context& context, bot_time now)
+{
+	const bot_character& character = context.session.character();
+	m_zones = danger_zones(context.data, starter_maps(), character.level, character.max_hp);
+	m_zone_configs.clear();
+	for (const danger_zone& zone : m_zones) m_zone_configs.push_back(zone.npc_config_id);
+	m_map = context.session.navigation().map_name();
+	m_prey_seen_ms = now;
+	m_last_hp = context.session.hp();
+	if (m_defend)
+	{
+		on_hit_idle(context, now);   // its attacker when it can beat it, else away from it
+		return;
+	}
+	if (context.session.navigation().map_name() != m_spot.map)
+	{
+		m_route.start(m_spot.map);
+		m_phase = phase::travel;
+		return;
+	}
+	roam(context, now);
+}
+
+task_result hunt_task::update_travel(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (wrapping_up(now) && !nav.busy())
+	{
+		if (nav.status() == task_status::running) nav.cancel();   // a stop does not wait for the walk to the spot
+		m_phase = phase::ending;
+		return task_result::running;
+	}
+	switch (m_route.update(nav, context.world.world, context.session.level(), now))
+	{
+	case route_walker::result::running: return task_result::running;
+	case route_walker::result::failed:
+		m_failure = std::format("cannot reach {}: {}", m_spot.map, m_route.failure());
+		return task_result::failed;
+	case route_walker::result::arrived: break;
+	}
+	m_prey_seen_ms = now;
+	roam(context, now);
+	return task_result::running;
+}
+
+void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from)
+{
+	navigator& nav = context.session.navigation();
+	m_idle_hp = context.session.hp();
+	const map_grid* grid = context.world.maps.get(m_spot.map);
+	if (grid && nav.map_name() == m_spot.map)
+	{
+		const tile_pos from = nav.position();
+		for (int attempt = 0; attempt < roam_tile_tries; ++attempt)
+		{
+			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
+				m_spot.height - 1)};
+			if (chebyshev(from, tile) < 3 || in_danger(m_zones, m_spot.map, tile) || !standable(*grid, nav, from, tile)) continue;
+			if (away_from && chebyshev(*away_from, tile) < min_from) continue;
+			if (nav.walk_to(m_spot.map, tile.x, tile.y))
+			{
+				m_phase = phase::roam;
+				return;
+			}
+		}
+		// Walking away and the spot is too small: any tile round the bot, out of the danger zones (never stand still under attack)
+		if (away_from)
+		{
+			auto tiles = walk_away_tiles(from, *away_from, min_from, min_from + walk_away_slack,
+				[&](tile_pos tile) { return !in_danger(m_zones, m_spot.map, tile) && standable(*grid, nav, from, tile); });
+			std::shuffle(tiles.begin(), tiles.end(), context.random);
+			for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
+			{
+				if (nav.walk_to(m_spot.map, tiles[attempt].x, tiles[attempt].y))
+				{
+					m_phase = phase::roam;
+					return;
+				}
+			}
+			hb::logger::debug<hb::log_channel::brain>("{}: nowhere to walk away to from ({},{})", context.session.account(), from.x, from.y);
+		}
+	}
+	pause(context, now);
+}
+
+void hunt_task::retreat(task_context& context, bot_time now, tile_pos from_target)
+{
+	const bot_session& session = context.session;
+	hb::logger::log<hb::log_channel::brain>("{}: retreats from {} ({}) at {} of {} HP after {} swings", session.account(),
+		npc_name(context.data, m_target_config), m_target, session.hp(), session.character().max_hp, m_swings);
+	drop_target(context, now, ignore_gave_up_ms, give_up::retreat, "retreat");
+	roam(context, now, from_target, retreat_distance);
+}
+
+void hunt_task::pause(task_context& context, bot_time now)
+{
+	m_idle_hp = context.session.hp();
+	const double scale = context.brain.knowledge().traits().pause_scale;
+	const int seconds = chance(context.random, 0.15) ? random_between(context.random, 5, 15) : random_between(context.random, 1, 5);
+	m_pause_until_ms = now + static_cast<bot_time>((seconds * 1000 + random_between(context.random, 0, 999)) * scale);
+	m_phase = phase::pause;
+}
+
+void hunt_task::update_roam(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (reached(now, m_next_scan_ms))
+	{
+		m_next_scan_ms = now + scan_interval_ms;
+		if (!wrapping_up(now) && scan(context, now)) return;
+	}
+	note_hit(context);   // a hit mid-walk is kept for the walk's end
+	if (nav.status() == task_status::running)
+	{
+		if (wrapping_up(now) && !nav.busy()) nav.cancel();   // a stop does not wait for a plain walk
+		return;
+	}
+	if (take_hit(context) && !wrapping_up(now))
+	{
+		on_hit_idle(context, now);
+		return;
+	}
+	if ((m_defend || wrapping_up(now)) && !nav.busy())   // a defence ends once it has walked away untouched
+	{
+		m_phase = phase::ending;
+		return;
+	}
+	pause(context, now);
+}
+
+void hunt_task::update_pause(task_context& context, bot_time now)
+{
+	if (wrapping_up(now))
+	{
+		if (!context.session.navigation().busy()) m_phase = phase::ending;
+		return;
+	}
+	if (take_hit(context))
+	{
+		on_hit_idle(context, now);   // never stand still under attack
+		return;
+	}
+	if (m_defend)
+	{
+		// Nothing hits it now (the attacker is dead or left behind): the defence is over
+		if (!context.session.navigation().busy()) m_phase = phase::ending;
+		return;
+	}
+	if (reached(now, m_next_scan_ms))
+	{
+		m_next_scan_ms = now + scan_interval_ms;
+		if (scan(context, now)) return;
+	}
+	if (reached(now, m_prey_seen_ms + no_prey_timeout_ms))
+	{
+		// Nothing to hunt here for a while (others clear it, or it does not spawn what the table says): let the brain choose again
+		hb::logger::log<hb::log_channel::brain>("{}: no prey at {} ({},{}) for {} s; the hunt ends", context.session.account(), m_spot.map,
+			m_spot.x, m_spot.y, no_prey_timeout_ms / 1000);
+		m_phase = phase::ending;
+		return;
+	}
+	if (reached(now, m_pause_until_ms)) roam(context, now);
+}
+
+engagement hunt_task::engagement_of(const task_context& context, const seen_entity& npc) const
+{
+	engagement seen;
+	seen.player_since_ms = npc.player_since_ms;
+	seen.player_last_ms = npc.player_last_ms;
+	seen.player_id = npc.player_id;
+	seen.damaged_ms = npc.damaged_ms;
+	seen.own_id = context.session.navigation().view().own_id();
+	if (npc.id == m_target)
+	{
+		seen.own_first_swing_ms = m_first_swing_ms;
+		// Damage beyond its own swings is a player sign too (it names no player): the earlier start and the later sign count
+		if (m_extra_since_ms && (!seen.player_since_ms || *m_extra_since_ms < *seen.player_since_ms))
+		{
+			seen.player_since_ms = m_extra_since_ms;
+			seen.player_id = 0;
+		}
+		if (m_extra_last_ms && (!seen.player_last_ms || *m_extra_last_ms > *seen.player_last_ms)) seen.player_last_ms = m_extra_last_ms;
+	}
+	for (const tile_pos tile : context.session.navigation().view().player_tiles())
+	{
+		if (chebyshev(tile, npc.tile) <= 1) seen.player_adjacent = true;
+	}
+	return seen;
+}
+
+bool hunt_task::attacks_me(const seen_entity& npc, tile_pos self, bot_time now)
+{
+	return npc.swung_ms && now - *npc.swung_ms <= attacker_memory_ms && npc.swung_at == self && chebyshev(npc.tile, self) <= 1;
+}
+
+bool hunt_task::should_retreat_now(const task_context& context, const seen_entity& target) const
+{
+	// The target's best hit and those of every other monster next to the bot
+	const npc_info* info = context.data.npc(target.config_id);
+	const int threat = (info ? info->max_damage : 0) + adjacent_threat(context, target.id);
+	return should_retreat(context.session.hp(), context.session.character().max_hp, context.brain.knowledge().traits().caution, threat);
+}
+
+int hunt_task::adjacent_threat(const task_context& context, std::uint16_t except) const
+{
+	const navigator& nav = context.session.navigation();
+	int total = 0;
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (npc->id == except || chebyshev(npc->tile, nav.position()) > 1) continue;
+		// Monsters only: a guard or a shopkeeper next to it (no exp, never hostile to it) is no threat
+		const npc_info* info = context.data.npc(npc->config_id);
+		if (info && is_prey(*info)) total += info->max_damage;
+	}
+	return total;
+}
+
+void hunt_task::on_hit_idle(task_context& context, bot_time now)
+{
+	// Hit while not fighting: fight back when it can, else walk on, away from whatever hits it
+	if (scan(context, now)) return;
+	const navigator& nav = context.session.navigation();
+	tile_pos away = nav.position();
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (attacks_me(*npc, nav.position(), now)) away = npc->tile;
+	}
+	hb::logger::debug<hb::log_channel::brain>("{}: hit while not fighting at {} HP; walks on", context.session.account(), context.session.hp());
+	roam(context, now, away, retreat_distance);
+}
+
+void hunt_task::check_weapon(task_context& context, bot_time now)
+{
+	if (!reached(now, m_next_weapon_check_ms)) return;
+	m_next_weapon_check_ms = now + weapon_check_ms;
+	bot_session& session = context.session;
+	if (equipped_weapon(context.data, session.character()) != 0) return;
+	if (const int slot = usable_weapon_slot(context.data, session.character(), session.refused_equips()); slot >= 0)
+	{
+		session.equip_item(slot);
+		return;
+	}
+	if (session.first_no_weapon_notice())
+	{
+		hb::logger::warn<hb::log_channel::brain>("{}: no usable weapon (broken or none); hunts bare-handed at {:.1f} damage a hit until it "
+			"can repair or buy one (B5)", session.account(), fist_damage(session.character().stats.str));
+	}
+}
+
+void hunt_task::note_hit(const task_context& context)
+{
+	const int hp = context.session.hp();
+	if (hp < m_idle_hp) m_hit_pending = true;
+	m_idle_hp = hp;
+}
+
+bool hunt_task::take_hit(const task_context& context)
+{
+	note_hit(context);
+	return std::exchange(m_hit_pending, false);
+}
+
+bool hunt_task::scan(task_context& context, bot_time now)
+{
+	const bot_session& session = context.session;
+	const navigator& nav = session.navigation();
+	const map_grid* grid = context.world.maps.get(nav.map_name());
+	if (!grid) return false;
+	check_weapon(context, now);
+	std::erase_if(m_ignored, [now](const auto& entry) { return reached(now, entry.second.until_ms); });
+	if (!reached(now, m_too_fast_rest_until_ms)) return false;   // the server's swing budget refills first
+	if (too_hurt(context))
+	{
+		m_prey_seen_ms = now;   // resting is not a want of prey
+		return false;
+	}
+
+	const bot_character& character = session.character();
+	const weapon_arm arm = weapon_of(context.data, character);
+	fighter me;
+	me.level = character.level;
+	me.hp = session.hp();
+	me.max_hp = character.max_hp;
+	me.damage_per_swing = arm.damage;
+	me.swing_ms = arm.swing_ms + (swing_jitter_min_ms + swing_jitter_max_ms) / 2;
+	me.caution = context.brain.knowledge().traits().caution;
+
+	const tile_pos from = nav.position();
+	const seen_entity* best = nullptr;
+	target_score best_score;
+	double best_value = 0.0;
+	int held_back = 0;
+	const int threat_next_to_it = adjacent_threat(context, 0);
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		const bool attacker = attacks_me(*npc, from, now);   // one it left for place or HP may still hit it: that one it may answer
+		if (npc->config_id < 0) continue;
+		if (const auto ignored = m_ignored.find(npc->id); ignored != m_ignored.end())
+		{
+			if (ignored->second.life != npc->life) m_ignored.erase(ignored);   // its id came back as another monster
+			else if (!(attacker && ignored->second.attacker_overrides)) continue;
+		}
+		if (m_defend && !attacker) continue;   // a defence answers what hits it, nothing else
+		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end()) continue;   // wandered out
+		const int distance = chebyshev(from, npc->tile);
+		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile)) continue;
+		if (!grid->statically_reachable(from, npc->tile)) continue;
+		const npc_info* info = context.data.npc(npc->config_id);
+		if (!info) continue;
+		// The others next to the bot: the sum less this one's own share when it is one of them
+		const int others = threat_next_to_it - (distance <= 1 && is_prey(*info) ? info->max_damage : 0);
+		const prey_check check = check_prey(*info, context.brain.knowledge().monster(npc->config_id), me, distance, others);
+		if (check.held_back_by_hp) ++held_back;
+		if (!check.score.eligible || player_engaged(engagement_of(context, *npc), now)) continue;
+		// One hitting the bot is fought back first, when it can be beaten (a player turns on what attacks them)
+		const auto record = m_damage_record.find(npc->config_id);
+		const double hurts = record != m_damage_record.end() ? damage_record_factor(record->second.first, record->second.second) : 1.0;
+		const double value = check.score.value * hurts * (attacker ? attacker_bonus : 1.0);
+		if (!best || value > best_value)
+		{
+			best = npc;
+			best_score = check.score;
+			best_value = value;
+		}
+	}
+	if (!best)
+	{
+		if (held_back > 0) m_prey_seen_ms = now;   // prey it is too hurt for: resting, not a want of prey
+		return false;
+	}
+
+	m_target = best->id;
+	m_target_config = best->config_id;
+	m_target_life = best->life;
+	m_target_picked_ms = now;
+	m_target_since_ms = now;
+	m_walk_target_tile.reset();
+	m_expected_kill_s = best_score.seconds_to_kill;
+	m_first_swing_ms.reset();
+	m_last_swing_ms.reset();
+	m_swings = 0;
+	m_dry_swings = 0;
+	m_hits_seen = best->hits_taken;
+	m_damage_seen = best->damage_taken;
+	m_zero_hits = 0;
+	m_hits_at_pick = best->hits_taken;
+	m_extra_since_ms.reset();
+	m_extra_last_ms.reset();
+	m_noted_joiner = false;
+	m_too_fast_at_pick = nav.consecutive_too_fast();   // refusals before this target are not its own
+	m_damage_taken = 0;
+	m_hits_taken = 0;
+	m_last_hp = session.hp();
+	m_prey_seen_ms = now;
+	m_hit_pending = false;   // it turns to fight: an idle hit before this is answered
+	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill",
+		session.account(), npc_name(context.data, m_target_config), m_target, best->tile.x, best->tile.y, chebyshev(from, best->tile),
+		best_score.value, best_score.risk, best_score.seconds_to_kill);
+	m_phase = chebyshev(from, best->tile) <= 1 ? phase::fight : phase::approach;
+	return true;
+}
+
+/// <summary>Why the bot yields a monster, with the signs that decided it (for the live check of the first-strike rule).</summary>
+static std::string courtesy_reason(const engagement& seen, bot_time now)
+{
+	const auto ago = [now](const std::optional<bot_time>& at) { return at ? std::format("{:.1f} s ago", (now - *at) / 1000.0) : std::string("never"); };
+	if (!seen.own_first_swing_ms)
+	{
+		return std::format("a player has it (signs since {}, by {}; damage {}; a player next to it: {})", ago(seen.player_since_ms),
+			seen.player_id, ago(seen.damaged_ms), seen.player_adjacent ? "yes" : "no");
+	}
+	return std::format("a player struck first (signs since {}, by {}; its own first swing {})", ago(seen.player_since_ms), seen.player_id,
+		ago(seen.own_first_swing_ms));
+}
+
+const seen_death* hunt_task::target_death(const world_view& view) const
+{
+	const seen_death* death = view.death_of(m_target);
+	return death && death->at_ms >= m_target_picked_ms ? death : nullptr;
+}
+
+void hunt_task::drop_target(task_context& context, bot_time now, bot_time ignore_ms, give_up::type kind, std::string_view why)
+{
+	if (m_target != 0)
+	{
+		m_ignored[m_target] = ignore_entry{now + ignore_ms, attacker_overrides(kind), m_target_life};
+		m_fought_ms[m_target] = fought_time{m_target_life, fought_ms(now)};   // fight_overrun counts every fight with the same monster
+		const auto line = std::format("{}: left {} ({}) after {} swings: {}", context.session.account(), npc_name(context.data, m_target_config),
+			m_target, m_swings, why);
+		if (kind == give_up::courtesy)
+		{
+			context.brain.note_courtesy();
+			hb::logger::log<hb::log_channel::brain>("{}", line);
+		}
+		else
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}", line);
+		}
+	}
+	m_target = 0;
+	navigator& nav = context.session.navigation();
+	if (nav.status() == task_status::running) nav.cancel();
+	m_next_scan_ms = now;
+	pause(context, now);
+	m_pause_until_ms = std::min(m_pause_until_ms, now + 1500);   // look round briefly, then roam on
+}
+
+void hunt_task::update_approach(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (const seen_death* death = target_death(nav.view()))
+	{
+		on_target_died(context, *death, now);
+		return;
+	}
+	const seen_entity* target = nav.view().find(m_target);
+	if (!target)
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
+		return;
+	}
+	if (wrapping_up(now))
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::ending, "the hunt is ending");   // no new fight once it should stop
+		return;
+	}
+	if (const engagement seen = engagement_of(context, *target); player_engaged(seen, now))
+	{
+		drop_target(context, now, ignore_courtesy_ms, give_up::courtesy, courtesy_reason(seen, now));
+		return;
+	}
+	if (should_retreat_now(context, *target))
+	{
+		retreat(context, now, target->tile);
+		return;
+	}
+	if (reached(now, m_target_since_ms + approach_timeout_ms))
+	{
+		drop_target(context, now, ignore_gave_up_ms, give_up::lost, std::format("not reached in {} s", approach_timeout_ms / 1000));
+		return;
+	}
+	const tile_pos from = nav.position();
+	if (chebyshev(from, target->tile) <= 1)
+	{
+		if (nav.status() == task_status::running) nav.cancel();
+		m_phase = phase::fight;
+		return;
+	}
+
+	const bool walking = nav.status() == task_status::running;
+	if (walking && m_walk_target_tile == target->tile) return;
+	if (!reached(now, m_next_replan_ms) || nav.busy()) return;
+	m_next_replan_ms = now + replan_spacing_ms;
+
+	// The free tile next to it nearest the bot (players come at a monster from their own side)
+	const map_grid* grid = context.world.maps.get(nav.map_name());
+	if (!grid) return;
+	std::optional<tile_pos> goal;
+	int goal_distance = std::numeric_limits<int>::max();
+	for (int dy = -1; dy <= 1; ++dy)
+	{
+		for (int dx = -1; dx <= 1; ++dx)
+		{
+			const tile_pos tile{target->tile.x + dx, target->tile.y + dy};
+			if ((dx == 0 && dy == 0) || !standable(*grid, nav, from, tile) || nav.view().blocked(tile.x, tile.y, now)) continue;
+			const int distance = chebyshev(from, tile);
+			if (distance < goal_distance)
+			{
+				goal = tile;
+				goal_distance = distance;
+			}
+		}
+	}
+	if (!goal || !nav.walk_to(nav.map_name(), goal->x, goal->y))
+	{
+		if (!walking) drop_target(context, now, ignore_lost_ms, give_up::lost, "no free tile next to it");
+		return;
+	}
+	m_walk_target_tile = target->tile;
+}
+
+void hunt_task::update_fight(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	if (const seen_death* death = target_death(nav.view()))
+	{
+		on_target_died(context, *death, now);
+		return;
+	}
+	const seen_entity* target = nav.view().find(m_target);
+	if (!target)
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
+		return;
+	}
+	if (grace_over(now))
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
+		return;
+	}
+	if (fight_overrun(fought_ms(now), m_expected_kill_s))
+	{
+		give_up_unkillable(context, now, target->tile);
+		return;
+	}
+	if (target->hits_taken - m_hits_at_pick > m_swings)
+	{
+		// More damage entries than its own swings: someone else hits it (a spell or an arrow names no tile). Under first strike this
+		// sign starts after the bot's own first swing, so it only drives the "fights on" log line; it never makes the bot leave
+		if (!m_extra_since_ms) m_extra_since_ms = now;
+		m_extra_last_ms = now;
+		m_hits_at_pick = target->hits_taken - m_swings;   // counted: the next extra hit is a new sign
+	}
+	engagement seen = engagement_of(context, *target);
+	seen.player_adjacent = false;   // it stands at its target already: one who walks up after it joins later
+	if (player_engaged(seen, now))
+	{
+		drop_target(context, now, ignore_courtesy_ms, give_up::courtesy, courtesy_reason(seen, now));
+		return;
+	}
+	if (m_first_swing_ms && !m_noted_joiner && seen.player_last_ms && now - *seen.player_last_ms < courtesy_ms)
+	{
+		m_noted_joiner = true;
+		hb::logger::log<hb::log_channel::brain>("{}: fights on at {} ({}): it struck first, a player joined after", session.account(),
+			npc_name(context.data, m_target_config), m_target);
+	}
+	if (session.hp() < m_last_hp)
+	{
+		m_damage_taken += m_last_hp - session.hp();
+		++m_hits_taken;
+	}
+	m_last_hp = session.hp();
+	if (should_retreat_now(context, *target))
+	{
+		retreat(context, now, target->tile);
+		return;
+	}
+	// Refusals since this target was picked (the run resets to 0 on a confirmed motion, below the baseline)
+	if (const int refused = std::max(nav.consecutive_too_fast() - m_too_fast_at_pick, 0); refused >= too_fast_give_up)
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::too_fast, std::format("{} swings refused as too fast", refused));
+		m_too_fast_rest_until_ms = now + too_fast_rest_ms;   // and let the server's budget refill before the next target
+		m_pause_until_ms = m_too_fast_rest_until_ms;
+		return;
+	}
+	if (chebyshev(nav.position(), target->tile) > 1)
+	{
+		m_target_since_ms = now;   // a fresh approach time: it stepped away
+		m_walk_target_tile.reset();
+		m_phase = phase::approach;
+		return;
+	}
+	if (session.character().combat_mode != true)
+	{
+		session.set_combat_mode(true);
+		return;
+	}
+	if (!nav.motion_ready(now)) return;
+
+	if (target->hits_taken > m_hits_seen)
+	{
+		const int landed = target->hits_taken - m_hits_seen;
+		m_hits_seen = target->hits_taken;
+		session.note_landed_hit();   // its weapon should wear now (a pending equip is checked against that)
+		m_dry_swings = 0;
+		if (target->damage_taken > m_damage_seen)
+		{
+			m_damage_seen = target->damage_taken;
+			m_zero_hits = 0;
+		}
+		else if ((m_zero_hits += landed) >= max_zero_damage_hits)
+		{
+			// Its hits land and do nothing (it absorbs them, or bare hands round down to 0): it will not die for this bot
+			++m_damage_record[m_target_config].second;
+			const tile_pos tile = target->tile;
+			drop_target(context, now, unkillable_ignore_ms, give_up::dry_swings, std::format("{} hits in a row did no damage", m_zero_hits));
+			roam(context, now, tile, retreat_distance);
+			return;
+		}
+	}
+	else if (m_swings > 0 && ++m_dry_swings >= max_dry_swings)
+	{
+		drop_target(context, now, ignore_gave_up_ms, give_up::dry_swings, std::format("{} swings without damage", m_dry_swings));
+		session.distrust_combat_mode();   // the swings may never have counted: toggle again and let the echo say
+		return;
+	}
+	const weapon_arm arm = weapon_of(context.data, session.character());
+	const bot_time interval = arm.swing_ms + random_between(context.random, swing_jitter_min_ms, swing_jitter_max_ms);
+	if (nav.attack(m_target, target->tile, interval) != motion_result::sent) return;
+	if (!m_first_swing_ms) m_first_swing_ms = now;
+	m_last_swing_ms = now;
+	++m_swings;
+	hb::logger::debug<hb::log_channel::brain>("{}: swing {} at {} ({}) on ({},{}), next in {} ms", session.account(), m_swings,
+		npc_name(context.data, m_target_config), m_target, target->tile.x, target->tile.y, interval);
+}
+
+void hunt_task::on_target_died(task_context& context, const seen_death& death, bot_time now)
+{
+	m_fought_ms.erase(m_target);   // dead: its id may come back as another monster
+	const std::string& account = context.session.account();
+	const bool credited = m_swings > 0 && m_last_swing_ms && death.at_ms - *m_last_swing_ms <= kill_credit_ms;
+	const std::string name = npc_name(context.data, m_target_config);
+	if (!credited)
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: {} ({}) died, not its kill (swings {}); its drops are not taken", account, name, m_target,
+			m_swings);
+		m_target = 0;
+		pause(context, now);
+		return;
+	}
+	m_kills.push_back({m_target, m_target_config, death.tile, death.at_ms});
+	++m_kill_count;
+	context.brain.note_kill(m_target_config, m_swings, m_damage_taken, m_hits_taken);
+	++m_damage_record[m_target_config].first;
+	hb::logger::log<hb::log_channel::brain>("{}: killed {} ({}) at ({},{}) in {} swings, {:.1f} s, took {} damage in {} hits (kill {} this hunt)",
+		account, name, m_target, death.tile.x, death.tile.y, m_swings, (now - m_target_since_ms) / 1000.0, m_damage_taken, m_hits_taken,
+		m_kill_count);
+	m_target = 0;
+	m_loot_tile.reset();
+	m_idle_hp = context.session.hp();   // hits from the fight are not hits on the loot run
+	m_hit_pending = false;
+	m_phase = phase::loot;
+}
+
+std::optional<tile_pos> hunt_task::next_loot_tile(task_context& context, bot_time now)
+{
+	const navigator& nav = context.session.navigation();
+	const tile_pos from = nav.position();
+	std::optional<tile_pos> best;
+	for (const own_kill& kill : m_kills)
+	{
+		if (std::find(m_loot_skipped.begin(), m_loot_skipped.end(), kill.tile) != m_loot_skipped.end()) continue;
+		const std::vector<ground_item>* stack = nav.view().items_at(kill.tile);
+		if (!stack) continue;
+		const ground_item& top = stack->back();
+		if (!own_drop(top.source_npc, top.dropped, top.seen_ms, m_kills, now)) continue;  // another's item on top: the tile is not its to empty
+		const item_judgement verdict = judge_item(context.data, context.session.character(), top.item_id, top.count,
+			context.brain.knowledge().traits().greed);
+		if (verdict.verdict == keep_verdict::leave)
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: leaves {} x{} at ({},{}): {}", context.session.account(), item_name(context.data, top.item_id),
+				top.count, kill.tile.x, kill.tile.y, verdict.reason);
+			context.brain.note_items(0, 1);
+			m_loot_skipped.push_back(kill.tile);
+			continue;
+		}
+		if (nav.view().occupied(kill.tile.x, kill.tile.y) && kill.tile != from) continue;   // someone stands on it
+		if (!best || chebyshev(from, kill.tile) < chebyshev(from, *best)) best = kill.tile;
+	}
+	return best;
+}
+
+void hunt_task::settle_pickups(task_context& context)
+{
+	if (!m_obtained_before) return;
+	const int gained = context.session.character().items_obtained - *m_obtained_before;
+	if (gained > 0)
+	{
+		m_item_count += gained;
+		context.brain.note_items(gained, 0);
+	}
+	m_obtained_before.reset();
+}
+
+void hunt_task::update_loot(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	std::erase_if(m_kills, [now](const own_kill& kill) { return now - kill.at_ms > loot_window_ms; });
+	if (nav.busy()) return;   // a pickup's ItemObtained and SetItem come before its confirm
+	settle_pickups(context);
+	if (take_hit(context))
+	{
+		on_hit_idle(context, now);   // something hits it while it loots: fight back or walk away, the loot can wait
+		return;
+	}
+	if (too_hurt(context))
+	{
+		m_loot_tile.reset();
+		pause(context, now);   // rest first; the loot is left
+		return;
+	}
+	if (grace_over(now))
+	{
+		m_phase = phase::ending;   // the rest of the loot is left for the stop
+		return;
+	}
+
+	if (session.character().cannot_carry > m_cannot_carry_before)
+	{
+		m_cannot_carry_before = session.character().cannot_carry;
+		hb::logger::log<hb::log_channel::brain>("{}: cannot carry more; the loot is left", session.account());
+		m_kills.clear();
+	}
+
+	const std::optional<tile_pos> tile = next_loot_tile(context, now);
+	if (!tile)
+	{
+		// Drops come before the dying entry, so they are usually in already; a moment more for the rest
+		const bool settled = m_kills.empty() || now - m_kills.back().at_ms > loot_settle_ms;
+		if (!settled) return;
+		m_loot_tile.reset();
+		m_loot_skipped.clear();
+		m_next_scan_ms = now;
+		if (wrapping_up(now))
+		{
+			m_phase = phase::ending;
+			return;
+		}
+		if (!scan(context, now)) pause(context, now);
+		return;
+	}
+	if (m_loot_tile != tile)
+	{
+		m_loot_tile = tile;
+		m_loot_tile_since_ms = now;
+	}
+	else if (reached(now, m_loot_tile_since_ms + loot_tile_timeout_ms))
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: could not loot ({},{}) in {} s; left", session.account(), tile->x, tile->y,
+			loot_tile_timeout_ms / 1000);
+		m_loot_skipped.push_back(*tile);
+		return;
+	}
+
+	if (nav.position() != *tile)
+	{
+		if (nav.status() == task_status::running || !reached(now, m_next_replan_ms)) return;
+		m_next_replan_ms = now + replan_spacing_ms;
+		if (!nav.walk_to(nav.map_name(), tile->x, tile->y))
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}: no path to loot at ({},{}); left", session.account(), tile->x, tile->y);
+			m_loot_skipped.push_back(*tile);
+		}
+		return;
+	}
+	const ground_item& top = nav.view().items_at(*tile)->back();
+	const int item_id = top.item_id;
+	const int count = top.count;
+	m_obtained_before = session.character().items_obtained;
+	const bot_time interval = random_between(context.random, pickup_jitter_min_ms, pickup_jitter_max_ms) + 300;
+	if (nav.pick_up(interval) != motion_result::sent)
+	{
+		m_obtained_before.reset();
+		return;
+	}
+	hb::logger::log<hb::log_channel::brain>("{}: picks up {} x{} at ({},{})", session.account(), item_name(context.data, item_id), count, tile->x,
+		tile->y);
+}
+
+task_result hunt_task::update_ending(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	if (nav.status() == task_status::running) nav.cancel();
+	if (nav.busy()) return task_result::running;
+	settle_pickups(context);
+	// Combat mode off again, as a player puts the weapon away (it also blocks party invites and trades); a toggle sent just before
+	// is waited out, up to ending_timeout_ms
+	if (!m_ending_since_ms) m_ending_since_ms = now;
+	// An unknown mode gets one toggle, and the echo settles it
+	if (session.character().combat_mode != false && !reached(now, *m_ending_since_ms + ending_timeout_ms))
+	{
+		session.set_combat_mode(false);
+		return task_result::running;
+	}
+	hb::logger::log<hb::log_channel::brain>("{}: {} over at {} after {:.1f} min: {} kills, {} items picked up", session.account(), name(),
+		m_spot.map, (now - m_started_ms) / 60000.0, m_kill_count, m_item_count);
+	return task_result::finished;
+}
+
+} // namespace hb::bot_host

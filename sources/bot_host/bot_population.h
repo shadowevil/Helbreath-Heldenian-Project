@@ -139,7 +139,9 @@ private:
 	void log_in(bot_agent& agent, bot_time now);
 	void choose_leaver(bot_time now);
 	void write_csv_row(bot_time now, int target, const counts& now_counts);
-	/// <summary>A progress row per online bot whose character is known: level, exp, exp per hour, gold, map, deaths, build.</summary>
+	/// <summary>A progress row per online bot whose character is known: level, exp, exp per hour, gold, map, deaths, build, and its
+	/// hunting (task, kills and kills per hour, items picked up and left, courtesy skips, swings, pickups, too_fast refusals, combat mode,
+	/// bag slots used).</summary>
 	void write_progress_rows(bot_time now);
 
 	const session_context& m_context;

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace hb::bot_host
@@ -36,10 +37,21 @@ struct motion_stats
 	int stale_replies = 0;          // replies to a request no longer waited on (after a timeout)
 	int plans = 0;                  // A* searches that found a path
 	int teleports = 0;
+	int swings_sent = 0;            // Attack motions
+	int pickups_sent = 0;           // GetItem motions
 
 	int rejected_total() const;
 	/// <summary>"too_fast 1, blocked_entity 2" for the reasons that occurred; "none" when nothing was refused.</summary>
 	std::string rejected_text() const;
+};
+
+/// <summary>What became of a one-off motion (a swing, a pickup).</summary>
+enum class motion_result : std::uint8_t
+{
+	sent,
+	busy,        // a step, swing, pickup or teleport is still waiting on the server
+	not_ready,   // the previous motion's time has not passed yet
+	no_map,
 };
 
 /// <summary>Movement settings from bots.json.</summary>
@@ -70,6 +82,10 @@ struct navigation_world
 ///     is done; on the same map (a declined teleport) it failed. The bot never moves between the auth and the teleport (the approval
 ///     is bound to its tile, action_state.h take_teleport_approval).
 ///   - ResponseInitData, asked for or not, resets the map, the position and the view and drops any reply still awaited.
+///   - Swings and pickups (HH-0664) share the one motion channel with the steps: the same seq, one request in flight, the same
+///     bad_origin adoption and too_fast wait. The server charges every accepted motion 95% of its honest minimum on one budget
+///     timeline (action_pipeline.cpp budget_cost_ms, swings may run 900 ms ahead), so waiting at least that minimum after each
+///     motion never builds debt. A refused swing or pickup never marks a tile blocked.
 /// Every wait has a timeout, so a task always ends.</remarks>
 class navigator
 {
@@ -88,6 +104,23 @@ public:
 
 	/// <summary>Stops the running task (failed, "cancelled"); a step or teleport already sent is still answered, and busy() says so.</summary>
 	void cancel();
+
+	/// <summary>Swings once (CommandMotion Attack, attack_type 1, the plain swing) at the NPC or player target_id standing on target,
+	/// from the bot's tile and facing it; a running walk is cancelled first. The next motion waits at least interval_ms, never less than
+	/// the bare swing time (calc::swing_time(0), 624 ms). Sent only when nothing is in flight and the last motion's time has passed.</summary>
+	motion_result attack(std::uint16_t target_id, tile_pos target, bot_time interval_ms);
+
+	/// <summary>Picks up the top item of the bot's own tile (CommandMotion GetItem) facing as it last moved; a running walk is
+	/// cancelled first. The next motion waits at least interval_ms, never less than the GetItem animation (4 frames of 75 ms).</summary>
+	motion_result pick_up(bot_time interval_ms);
+
+	/// <summary>Whether a swing or pickup sent now would go out: nothing in flight and the last motion's time has passed.</summary>
+	bool motion_ready(bot_time now) const;
+	/// <summary>The bot's facing (1..8), as its last step or swing left it.</summary>
+	int facing() const { return m_dir; }
+	/// <summary>too_fast refusals since the last confirmed motion: a hunt backs off its swings on them (the server disconnects past
+	/// ten in a clump), as a walk fails past max_consecutive_too_fast.</summary>
+	int consecutive_too_fast() const { return m_consecutive_too_fast; }
 
 	task_status status() const { return m_status; }
 	const std::string& failure() const { return m_failure; }
@@ -125,6 +158,16 @@ private:
 		door,
 	};
 
+	/// <summary>What the request in flight is, so its refusal is handled as that motion's.</summary>
+	enum class motion_kind : std::uint8_t
+	{
+		step,
+		swing,
+		pickup,
+	};
+	/// <summary>A motion's name for the logs.</summary>
+	static std::string_view motion_kind_name(motion_kind kind);
+
 	enum class door_phase : std::uint8_t
 	{
 		walking,
@@ -142,6 +185,10 @@ private:
 	void step(bot_time now);
 	bool plan(bot_time now);
 	void send_step(bot_time now, tile_pos next);
+	/// <summary>The checks a one-off motion shares: sent is returned when it may go out (a running walk is cancelled then).</summary>
+	motion_result prepare_motion(bot_time now);
+	/// <summary>Records a request just sent: in flight, and the next motion no sooner than interval_ms from now.</summary>
+	void note_sent(motion_kind kind, std::uint16_t seq, tile_pos target, bot_time now, bot_time interval_ms);
 	void send_teleport_auth(bot_time now);
 	void send_teleport(bot_time now);
 	void on_move_confirm(const char* data, std::size_t size, bot_time now);
@@ -181,8 +228,11 @@ private:
 
 	// The request in flight
 	bool m_pending = false;
+	motion_kind m_pending_kind = motion_kind::step;
 	std::uint16_t m_pending_seq = 0;
 	tile_pos m_pending_target;
+	int m_pending_dir = 0;
+	int m_dir = 5;   // facing: south until a step or swing turns it
 	bot_time m_pending_sent_ms = 0;
 	std::uint16_t m_next_seq = 1;
 

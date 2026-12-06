@@ -22,6 +22,8 @@
     <ClCompile Include="bot_routes.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_session.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_tasks_hunt.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_planner.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_walk_test.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_world_db.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_brain.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -54,6 +56,8 @@
     <ClInclude Include="bot_routes.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_session.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_tasks_hunt.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_planner.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_walk_test.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_world_db.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_brain.h"><Filter>Source Files</Filter></ClInclude>

@@ -1,0 +1,228 @@
+// bot_tasks_hunt.h: the hunt (HH-0655 B2): melee on level-appropriate monsters at a hunting spot, and the loot of its own kills.
+
+#pragma once
+
+#include "bot_planner.h"
+#include "bot_tasks.h"
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+/// <summary>Hunts at one spot for a while: travels there, roams it, fights the best monster in view with the plain swing, picks up what
+/// its own kills drop, and goes on until its time is up.</summary>
+/// <tags>bot task, hunt, combat, loot</tags>
+/// <remarks>
+/// - Targets: the NPCs in view scored by bot_planner score_target (prey, not too risky, within max_target_range), never one in a danger
+///   zone or of a danger zone's kind (the arefarm stone golems) and never one a player has (player_engaged, d-159): whoever strikes
+///   first keeps a monster. Before its first swing the bot yields to any player sign; once it has struck it fights on unless a
+///   player clearly struck first, and then leaves it unlooted.
+/// - Fighting: combat mode on first (the server ignores a swing outside it, combat_manager.cpp swing_admitted; the flag follows the
+///   server's echo); walk next to the target, swing each weapon swing time plus 40-250 ms; re-approach when it moves. Given up: no
+///   damage entry in max_dry_swings swings, max_zero_damage_hits landed hits in a row that carried 0 damage (an absorbing monster;
+///   that kind then scores lower, damage_record_factor), or too_fast_give_up timing refusals in a row (no new target for
+///   too_fast_rest_ms). A monster hitting the bot may be taken again only after a give-up of place or HP (attacker_overrides).
+///   Unarmed, it equips the best usable weapon in the bag (check_weapon), else hunts bare-handed and says so once.
+/// - Danger: on low HP against the target's best hit plus every other monster next to it (should_retreat), in the approach or the
+///   fight, it walks away; it takes no new target until its HP is back, and a scan held back only by HP counts as resting, not as a
+///   want of prey. Hit while roaming or pausing (a hit mid-walk is kept for the walk's end), it fights back when it can beat the
+///   attacker (scored attacker_bonus higher), else walks on; when the spot has no tile far enough away it walks off the spot
+///   (walk_away_tiles).
+/// - A kill is the bot's when its own target dies within kill_credit_ms of its last swing; only then are the drops it saw come from
+///   that monster its to take (own_drop), each judged by judge_item, picked up one at a time from the top of the tile's stack within
+///   loot_window_ms.
+/// - A fight that runs far past its expected time (fight_overrun, counting every pick of that monster) is left, and that monster is
+///   not taken again for unkillable_ignore_ms even when it hits the bot; the bot walks away from it.
+/// - Deaths: while dead it waits; after the restart it forgets its kills and loot (as on any map change) and travels back to the
+///   spot. A stop request (or the end of its time) takes no new target and ends it at once when walking (the walk is cancelled),
+///   travelling, pausing or approaching;
+///   a fight or a loot run gets stop_grace_ms to finish, then is left. It turns combat mode off and finishes.
+/// - Defence (defend()): the logout task's answer to a hit (HH-0664). A short hunt round the bot that takes only a monster hitting
+///   it, when it can beat it, and else walks away from it; it ends once the attacker is dead or left behind.
+/// - Logs: target choices, swings and steps on debug; kills, loot, courtesy and give-ups on the brain log at info.
+/// </remarks>
+class hunt_task : public bot_task
+{
+public:
+	hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms);
+
+	/// <summary>A defence where the bot stands: fights back at what hits it when it can beat it, else walks away (see remarks).</summary>
+	static std::unique_ptr<hunt_task> defend(task_context& context);
+
+	std::string_view name() const override { return m_defend ? "defend" : "hunt"; }
+	std::string_view phase_name() const override;
+	task_result update(task_context& context, bot_time now) override;
+
+	/// <summary>Whether a monster next to the bot swung at its tile in the last attacker_memory_ms.</summary>
+	static bool attacks_me(const seen_entity& npc, tile_pos self, bot_time now);
+
+private:
+	enum class phase : std::uint8_t
+	{
+		starting,
+		travel,     // to the spot's map
+		roam,       // walking to a tile of the spot, looking for prey
+		pause,      // standing a moment, looking for prey
+		approach,   // walking next to the target
+		fight,
+		loot,
+		ending,     // turning combat mode off before finishing
+	};
+
+	static constexpr int max_target_range = 15;
+	static constexpr int max_dry_swings = 12;
+	static constexpr int too_fast_give_up = 3;   // swing refusals in a row before the target is left (the server cuts off past 10)
+	static constexpr int retreat_distance = 6;
+	static constexpr double attacker_bonus = 3.0;              // a monster hitting the bot scores this much more
+	static constexpr bot_time attacker_memory_ms = 3000;
+	static constexpr bot_time kill_credit_ms = 3000;
+	static constexpr bot_time scan_interval_ms = 500;
+	static constexpr bot_time approach_timeout_ms = 20000;
+	static constexpr bot_time no_prey_timeout_ms = 120000;
+	static constexpr bot_time ending_timeout_ms = 6000;
+	static constexpr bot_time stop_grace_ms = 15000;          // a fight or loot run in hand when the stop comes may finish this long
+	static constexpr bot_time unkillable_ignore_ms = 600000;  // a monster left on fight_overrun is not taken again for this long
+	static constexpr int defend_radius = 8;                   // a defence roams this far round where it began
+	static constexpr bot_time defend_duration_ms = 60000;
+	static constexpr bot_time weapon_check_ms = 10000;
+
+	void begin(task_context& context, bot_time now);
+	task_result update_travel(task_context& context, bot_time now);
+	void update_roam(task_context& context, bot_time now);
+	void update_pause(task_context& context, bot_time now);
+	void update_approach(task_context& context, bot_time now);
+	void update_fight(task_context& context, bot_time now);
+	void update_loot(task_context& context, bot_time now);
+	task_result update_ending(task_context& context, bot_time now);
+
+	/// <summary>Walks to a random standable tile of the spot out of every danger zone, at least min_from tiles from away_from when given;
+	/// pauses instead when none is found.</summary>
+	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0);
+	/// <summary>Breaks off the fight on low HP (should_retreat) and walks away from the target.</summary>
+	void retreat(task_context& context, bot_time now, tile_pos from_target);
+	/// <summary>Forgets kills, loot and ignored monsters: after a death or on another map they name other things.</summary>
+	void forget_area(task_context& context);
+	/// <summary>The bot's HP is below its caution share: it does not take a new target until it has some back.</summary>
+	bool too_hurt(const task_context& context) const;
+	/// <summary>should_retreat against the target's best hit plus those of every other monster next to the bot.</summary>
+	bool should_retreat_now(const task_context& context, const seen_entity& target) const;
+	/// <summary>The summed best hits of the monsters next to the bot, but except.</summary>
+	int adjacent_threat(const task_context& context, std::uint16_t except) const;
+	/// <summary>Keeps a hit taken since the last idle check (roam or pause), walking or not; the check moves on.</summary>
+	void note_hit(const task_context& context);
+	/// <summary>note_hit, then whether a hit is pending; the mark is cleared.</summary>
+	bool take_hit(const task_context& context);
+	/// <summary>Unarmed: equips the best usable weapon in the bag, else logs "no usable weapon" once a session (every
+	/// weapon_check_ms).</summary>
+	void check_weapon(task_context& context, bot_time now);
+	/// <summary>The time spent fighting the current target since each first swing, its earlier picks included (fight_overrun).</summary>
+	bot_time fought_ms(bot_time now) const;
+	/// <summary>Hit while not fighting: fights back when it can (scan favours its attacker), else walks on, away from it.</summary>
+	void on_hit_idle(task_context& context, bot_time now);
+	/// <summary>Stands for a moment (1-5 s, now and then up to 15, scaled by the pause trait), scanning for prey.</summary>
+	void pause(task_context& context, bot_time now);
+	/// <summary>Picks the best prey in view and starts the approach; false when there is none.</summary>
+	bool scan(task_context& context, bot_time now);
+	/// <summary>What the bot saw of a monster, for player_engaged.</summary>
+	engagement engagement_of(const task_context& context, const seen_entity& npc) const;
+	/// <summary>Leaves the target for ignore_ms (it is not scanned again until then, nor when it hits the bot unless
+	/// attacker_overrides(kind)) and goes back to looking.</summary>
+	void drop_target(task_context& context, bot_time now, bot_time ignore_ms, give_up::type kind, std::string_view why);
+	void on_target_died(task_context& context, const seen_death& death, bot_time now);
+	/// <summary>The target's death, when one came after it was picked (an older death of its id was another monster's).</summary>
+	const seen_death* target_death(const world_view& view) const;
+	/// <summary>The nearest tile of an own kill whose top item is an own drop worth keeping; logs and skips those it leaves.</summary>
+	std::optional<tile_pos> next_loot_tile(task_context& context, bot_time now);
+	/// <summary>Counts the items gained since the last pickup started.</summary>
+	void settle_pickups(task_context& context);
+	/// <summary>Whether the hunt should wrap up now: a stop request or its time is up.</summary>
+	bool wrapping_up(bot_time now) const;
+	/// <summary>Whether a fight or loot run in hand must be left for the stop: wrapping up for stop_grace_ms already.</summary>
+	bool grace_over(bot_time now);
+	/// <summary>Leaves a target on fight_overrun: it does not die for the bot (logged as a report candidate).</summary>
+	void give_up_unkillable(task_context& context, bot_time now, tile_pos tile);
+
+	/// <summary>A monster left alone: until when, and whether one hitting the bot may be fought before then.</summary>
+	struct ignore_entry
+	{
+		bot_time until_ms = 0;
+		bool attacker_overrides = false;
+		std::uint32_t life = 0;   // seen_entity.life: a reused id (another monster) is not left alone
+	};
+	/// <summary>Time spent fighting a monster on earlier picks, for the life of its id it was.</summary>
+	struct fought_time
+	{
+		std::uint32_t life = 0;
+		bot_time ms = 0;
+	};
+
+	bool m_defend = false;
+	std::optional<bot_time> m_wrap_since_ms;            // when it first saw it should wrap up
+	std::map<std::uint16_t, fought_time> m_fought_ms;   // npc id -> time spent fighting it on earlier picks
+	std::map<int, std::pair<int, int>> m_damage_record; // npc config -> (killed, left because its hits did nothing), this hunt
+	bot_time m_too_fast_rest_until_ms = 0;              // no new target until then after the server refused swings as too fast
+	bot_time m_next_weapon_check_ms = 0;
+	bool m_hit_pending = false;                         // hit during a walk, answered when it ends
+	int m_damage_seen = 0;                              // the target's damage_taken at the last landed hit
+	int m_zero_hits = 0;                                // landed hits in a row that did no damage
+
+	hunting_spot m_spot;
+	std::vector<danger_zone> m_zones;
+	std::vector<int> m_zone_configs;   // the monsters of the zones: never targeted, wherever they wander
+	std::string m_map;                 // the map the kills and loot below belong to
+	route_walker m_route;
+	phase m_phase = phase::starting;
+	bot_time m_duration_ms = 0;
+	bot_time m_end_ms = 0;
+	int m_seen_deaths = 0;
+	bot_time m_pause_until_ms = 0;
+	bot_time m_next_scan_ms = 0;
+	bot_time m_prey_seen_ms = 0;        // the last time it had a target (or arrived)
+	std::map<std::uint16_t, ignore_entry> m_ignored;   // npc id -> left alone until
+
+	// The target
+	std::uint16_t m_target = 0;
+	int m_target_config = -1;
+	std::uint32_t m_target_life = 0;
+	bot_time m_target_picked_ms = 0;              // a death of its id from before this is another monster's (ids are reused)
+	bot_time m_target_since_ms = 0;               // the current approach's start
+	std::optional<tile_pos> m_walk_target_tile;   // where the target stood when the approach walk was planned
+	bot_time m_next_replan_ms = 0;
+	double m_expected_kill_s = 0.0;               // score_target's seconds to kill, for fight_overrun
+	std::optional<bot_time> m_first_swing_ms;
+	std::optional<bot_time> m_last_swing_ms;
+	int m_swings = 0;
+	int m_dry_swings = 0;
+	int m_hits_seen = 0;
+	int m_hits_at_pick = 0;                       // its damage entries when it was picked: more since than own swings is a player
+	std::optional<bot_time> m_extra_since_ms;     // damage beyond its own swings (a spell, an arrow): a player sign run
+	std::optional<bot_time> m_extra_last_ms;
+	int m_idle_hp = 0;                             // HP at the last idle check: a fall means something hits it
+	int m_too_fast_at_pick = 0;                    // the navigator's too_fast run when it was picked
+	bool m_noted_joiner = false;                   // the "fights on, struck first" line was logged for this target
+	int m_last_hp = 0;
+	int m_damage_taken = 0;
+	int m_hits_taken = 0;
+
+	// Loot
+	std::vector<own_kill> m_kills;
+	std::vector<tile_pos> m_loot_skipped;   // tiles whose top item it chose to leave (or could not reach)
+	std::optional<tile_pos> m_loot_tile;
+	bot_time m_loot_tile_since_ms = 0;
+	std::optional<int> m_obtained_before;   // character.items_obtained when a pickup run started
+	int m_cannot_carry_before = 0;
+
+	// This hunt's totals, for its last line
+	int m_kill_count = 0;
+	int m_item_count = 0;
+	bot_time m_started_ms = 0;
+	std::optional<bot_time> m_ending_since_ms;
+};
+
+} // namespace hb::bot_host
