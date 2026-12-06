@@ -15,6 +15,7 @@
 - d-147 Test bots run server-side only, never as a client players could run. Before designing or building player bots.
 - d-148 Bots are real saves; their account names are bot- plus six digits. Before creating or saving bot accounts.
 - d-149 The bot count online rises and falls like a sine wave; a leaving bot finishes its task and logs out inside a building. Before scheduling bot sessions.
+- d-150 The bots are a separate program, not code inside the server. Before deciding where bot code lives.
 
 ## d-014 Git follows the global rules
 
@@ -108,4 +109,11 @@
 - Date: 2026-12-05.
 - Quote: "It needs to also have variations of players online - almost like a sinewave but the bots need to finish their task and must log out in a building".
 - Decided: the number of bots online varies over time, roughly as a sine wave; a bot due to leave first finishes its current task, then goes into a building and logs out there.
+- Recorded in: HH-0649.
+
+## d-150 The bots are a separate program
+
+- Date: 2026-12-05.
+- Quote: "It should be a separate program as well not something that sits in the server code".
+- Decided: the bot logic lives in its own program, not in the game server's code. Read with d-147: it runs on the server side, never as something players can run.
 - Recorded in: HH-0649.
