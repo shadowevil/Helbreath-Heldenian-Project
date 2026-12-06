@@ -1,0 +1,24 @@
+{
+  "id": "HH-0661",
+  "summary": "Bot host as a shipped server feature: build, deploy, release pair, hoster guide",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T07:51:06Z",
+  "updated": "2026-12-06T07:51:06Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0649"
+    ]
+  },
+  "body": "The bot host is to ship as a server feature (d-165, user 2026-12-06: \"I want this to be a feature not just a testing tool\"), but today it is a developer tool: build.ps1 -Target BotHost builds it to bin/bot_host/ and never deploys it (sources/build.ps1, 87e1acbc); deploy.py has no bot host target; there are no hoster docs; a Release bot host and server built apart get different Build IDs (HH-0652 note).\n\nMake it a shipped feature: build it with -Target All and the Release pair (build_release.ps1); deploy it into game/server/ beside the server (Windows and Linux) with deploy protecting game/server/bots/; a hoster guide (turn on bots.enabled, bots.json and bot-names.json keys, wave, logs and reports, running it as a service beside the server); start and stop cleanly with the server; version it with the server release.\n\n**Done when:** a fresh deploy of a Release pair runs the bot host from game/server/ on Windows and Linux with only bots.enabled turned on, following the hoster guide, seen live.\n\nSource: user ruling d-165, 2026-12-06.\n"
+}

@@ -20,6 +20,7 @@
 - d-160 Bots may log out in farm buildings too, never in barracks. Before changing the logout-building lists.
 - d-163 Bots play the whole game naturally, level 1 to 180. Before scoping bot behaviours or progression.
 - d-164 Real exp rates only; each bot's brain keeps optimising so it improves gradually. Before designing bot progression or levelling.
+- d-165 The bot host is a shipped server feature, not just a test tool. Before scoping, packaging or deploying the bot host.
 
 ## d-147 Test bots are server-side only
 
@@ -134,3 +135,10 @@
 - Quote: "Real rates. The bots should have an optimize progressive brain. So they always improve gradually." (asked whether bots should level only by playing at the real exp rate or start some at higher levels).
 - Decided: bots level only by playing at the server's real rates (no bot-only high-level creation). Each bot's brain keeps optimising its play (where to hunt for its level, stat spending, gear, spells, survival) so it always improves gradually, like a player getting better.
 - Recorded in: HH-0649, HH-0655.
+
+## d-165 The bot host is a product feature
+
+- Date: 2026-12-06.
+- Quote: "I want this to be a feature not just a testing tool".
+- Decided: the bot host ships as a server feature that hosters can turn on to populate their world with lifelike players, built, deployed, configured, documented and held to the same quality as the server; finding bugs is a side benefit, not its purpose.
+- Recorded in: HH-0649, HH-0661.
