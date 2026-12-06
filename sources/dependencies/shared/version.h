@@ -55,7 +55,7 @@ namespace hb::shared::version
 
 	// The wire version that gates login. A wire value, not a release: bump it whenever a client needs a
 	// code change to talk to a server.
-	inline constexpr std::uint16_t protocol_version = 20;
+	inline constexpr std::uint16_t protocol_version = 21;
 
 	[[nodiscard]] constexpr const release& release_of(component which)
 	{

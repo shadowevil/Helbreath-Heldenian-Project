@@ -29,6 +29,7 @@
 #include "dialog_box_magic_shop.h"
 #include "dialog_box_npc_talk.h"
 #include "dialog_box_chat_history.h"
+#include "dialog_box_online_list.h"
 #include "dialog_box_city_hall_menu.h"
 #include "dialog_box_shop.h"
 #include "dialog_box_item_upgrade.h"
@@ -97,6 +98,7 @@ void DialogBoxManager::initialize_dialog_boxes()
 	register_dialog_box(std::make_unique<DialogBox_MagicShop>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_NpcTalk>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ChatHistory>(&m_game));
+	register_dialog_box(std::make_unique<DialogBox_OnlineList>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_CityHallMenu>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Shop>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ItemUpgrade>(&m_game));
@@ -271,7 +273,7 @@ std::string DialogBoxManager::agent_dialog_name(DialogBoxId::Type id)
 		{SellList, "sell_list"}, {Party, "party"}, {CrusadeJob, "crusade_job"}, {ItemUpgrade, "item_upgrade"},
 		{Help, "help"}, {CrusadeCommander, "crusade_commander"}, {CrusadeConstructor, "crusade_constructor"},
 		{CrusadeSoldier, "crusade_soldier"}, {GiveItem, "give_item"}, {Slates, "slates"},
-		{ConfirmExchange, "confirm_exchange"}, {ChangeStatsMajestic, "change_stats_majestic"},
+		{ConfirmExchange, "confirm_exchange"}, {ChangeStatsMajestic, "change_stats_majestic"}, {OnlineList, "online_list"},
 		{StatusOverlay, "status_overlay"}, {Resurrect, "resurrect"}, {CommandHallMenu, "command_hall_menu"},
 		{RepairAll, "repair_all"}, {DebugMenu, "debug_menu"},
 #ifdef TESTER_ONLY

@@ -798,6 +798,96 @@ namespace net {
 		uint8_t count;
 	};
 
+	/// <summary>The flags of a whole OnlineList page (PacketNotifyOnlineList::flags).</summary>
+	/// <tags>online list, flags</tags>
+	namespace online_list_flag
+	{
+		enum : uint8_t
+		{
+			detail = 0x01,      // the entries are PacketOnlineListDetailEntry (a GM in GM mode asked), else PacketOnlineListEntry
+			first_page = 0x02,  // the list starts over with this page
+			last_page = 0x04,   // the list is complete: the client opens the dialog
+			refresh = 0x08      // pushed by the server (the viewer's GM mode or admin invisibility changed): updates the list, never opens it
+		};
+	}
+
+	/// <summary>The flags of one OnlineList entry (PacketOnlineListEntry::flags).</summary>
+	/// <tags>online list, game master, flags</tags>
+	namespace online_entry_flag
+	{
+		enum : uint8_t
+		{
+			gm_tag = 0x01,           // a GM in GM mode, not admin-invisible: the GM tag is drawn before the name
+			admin_invisible = 0x02   // an admin-invisible GM; only a GM viewer (GameMaster or above) is ever sent one
+		};
+	}
+
+	/// <summary>Entries one OnlineList page carries at most; a longer list goes as several pages.</summary>
+	/// <tags>online list, paging</tags>
+	constexpr std::size_t online_list_page_entries = 400;
+
+	/// <summary>OnlineList: one page of the /online list, sent to the caller only. count entries follow, each a
+	/// PacketOnlineListDetailEntry when flags has online_list_flag::detail, else a PacketOnlineListEntry.</summary>
+	/// <tags>online list, notify, paging</tags>
+	/// <remarks>The server decides the detail and who is listed (an admin-invisible GM only for a GameMaster or above; the detail only for one in GM mode).</remarks>
+	struct HB_PACKED PacketNotifyOnlineList {
+		PacketHeader header;
+		uint16_t count;
+		uint8_t flags;                   // online_list_flag
+		uint32_t refresh_ms;             // the server's /online cooldown: the open list re-requests itself no sooner
+	};
+
+	/// <summary>One player of the /online list: the name, the side (0 Traveller, 1 Aresden, 2 Elvine) and online_entry_flag bits.</summary>
+	/// <tags>online list, entry</tags>
+	struct HB_PACKED PacketOnlineListEntry {
+		char name[hb::shared::limits::CharNameLen];
+		uint8_t side;
+		uint8_t flags;                   // online_entry_flag
+	};
+
+	/// <summary>What happened to the player of an OnlineListDelta (PacketNotifyOnlineListDelta::op).</summary>
+	/// <tags>online list, delta</tags>
+	namespace online_delta_op
+	{
+		enum : uint8_t
+		{
+			joined = 1,   // now listed for this viewer: logged in, or an admin-invisible GM became visible to a player
+			left = 2,     // no longer listed for this viewer: logged out, or a GM went admin-invisible to a player
+			changed = 3   // still listed: the side or the GM flags changed
+		};
+	}
+
+	/// <summary>OnlineListDelta: one change to the open /online list between snapshots, sent to a subscribed viewer only,
+	/// under the snapshot's visibility rules for that viewer. Carries no GM detail; the next snapshot brings it.</summary>
+	/// <tags>online list, delta, notify</tags>
+	struct HB_PACKED PacketNotifyOnlineListDelta {
+		PacketHeader header;
+		uint8_t op;                      // online_delta_op
+		PacketOnlineListEntry entry;
+	};
+
+	/// <summary>One player of the /online list with the GM detail: position, vitals (current and max), level and stats.</summary>
+	/// <tags>online list, entry, game master</tags>
+	struct HB_PACKED PacketOnlineListDetailEntry {
+		PacketOnlineListEntry entry;
+		char map_name[hb::shared::limits::MapNameLen];
+		int16_t x;
+		int16_t y;
+		int32_t hp;
+		int32_t mp;
+		int32_t sp;
+		int32_t max_hp;
+		int32_t max_mp;
+		int32_t max_sp;
+		int16_t level;
+		int16_t str;
+		int16_t intel;
+		int16_t vit;
+		int16_t dex;
+		int16_t mag;
+		int16_t charisma;
+	};
+
 	/// <summary>Crusade: the crusade state (begin, duty change, end).</summary>
 	/// <tags>crusade, duty</tags>
 	struct HB_PACKED PacketNotifyCrusadeState {
@@ -907,6 +997,12 @@ namespace net {
 	static_assert(sizeof(PacketNotifyPartyResult) == 8, "PacketNotifyPartyResult wire size changed");
 	static_assert(sizeof(PacketNotifyPartyMember) == 19, "PacketNotifyPartyMember wire size changed");
 	static_assert(sizeof(PacketNotifyPartyMembers) == 7, "PacketNotifyPartyMembers wire size changed");
+	static_assert(sizeof(PacketNotifyOnlineList) == 13,"PacketNotifyOnlineList wire size changed");
+	static_assert(sizeof(PacketOnlineListEntry) == 13, "PacketOnlineListEntry wire size changed");
+	static_assert(sizeof(PacketNotifyOnlineListDelta) == 20, "PacketNotifyOnlineListDelta wire size changed");
+	static_assert(sizeof(PacketOnlineListDetailEntry) == 66,"PacketOnlineListDetailEntry wire size changed");
+	static_assert(sizeof(PacketNotifyOnlineList) + online_list_page_entries * sizeof(PacketOnlineListDetailEntry)
+		<= static_cast<std::size_t>(hb::shared::limits::MsgBufferSize), "an OnlineList page must fit one message");
 	static_assert(sizeof(PacketNotifyCrusadeState) == 8, "PacketNotifyCrusadeState wire size changed");
 	static_assert(sizeof(PacketNotifyCrusadeResult) == 7, "PacketNotifyCrusadeResult wire size changed");
 	static_assert(sizeof(PacketNotifyCrusadeContribution) == 11, "PacketNotifyCrusadeContribution wire size changed");

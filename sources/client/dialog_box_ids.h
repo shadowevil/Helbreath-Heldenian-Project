@@ -49,6 +49,7 @@ namespace DialogBoxId
 		Slates = 40,
 		ConfirmExchange = 41,
 		ChangeStatsMajestic = 42,
+		OnlineList = 43,   // the /online list (HH-0676)
 		StatusOverlay = 49,
 		Resurrect = 50,
 		CommandHallMenu = 51,

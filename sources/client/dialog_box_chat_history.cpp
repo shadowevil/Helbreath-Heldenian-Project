@@ -7,6 +7,7 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "panel_kit.h"
+#include "render_helpers.h"
 
 #include <cmath>
 
@@ -104,16 +105,18 @@ void DialogBox_ChatHistory::draw_chat_messages(short sX, short sY)
 		{
 			int y_pos = sY + 127 - i * 13;
 			const std::string& text = chat_msg->text;
+			// A GM speaker's first line starts with the GM tag
+			const int text_x = chat_msg->gm ? sX + 25 + RenderHelpers::draw_gm_name_tag(*m_game, sX + 25, y_pos) : sX + 25;
 
 			switch (chat_msg->type)
 			{
-			case 0:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite)); break; // Normal
-			case 1:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIGuildGreen)); break; // Green
-			case 2:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat)); break; // Red
-			case 3:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat)); break; // Blue
-			case 4:  put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat)); break; // Yellow
-			case 10: put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat)); break; // Light green
-			case 20: put_string(sX + 25, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat)); break; // Gray
+			case 0:  put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite)); break; // Normal
+			case 1:  put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIGuildGreen)); break; // Green
+			case 2:  put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat)); break; // Red
+			case 3:  put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat)); break; // Blue
+			case 4:  put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat)); break; // Yellow
+			case 10: put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat)); break; // Light green
+			case 20: put_string(text_x, y_pos, text, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat)); break; // Gray
 			}
 		}
 	}

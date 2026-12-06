@@ -18,8 +18,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include <string_view>
 #include <cmath>
+#include <utility>
+#include <vector>
+#include "dialog_box_online_list.h"
 
 using namespace hb::shared::net;
 
@@ -231,5 +236,91 @@ namespace NetworkMessageHandlers {
 			}
 			break;
 		}
+	}
+
+	/// <summary>Reads one entry of an OnlineList page.</summary>
+	/// <tags>online list, protocol</tags>
+	static hb::client::online_player read_online_entry(const hb::net::PacketOnlineListEntry& entry)
+	{
+		hb::client::online_player player;
+		player.name = std::string(hb::client::read_fixed_text(entry.name));
+		player.side = entry.side;
+		player.gm_tag = (entry.flags & hb::net::online_entry_flag::gm_tag) != 0;
+		player.admin_invisible = (entry.flags & hb::net::online_entry_flag::admin_invisible) != 0;
+		return player;
+	}
+
+	/// <summary>Handles one page of the /online list: count entries follow the header, the GM detail ones when its detail
+	/// flag is set. The last page replaces the cached list, and opens the dialog when a typed /online asked for it.</summary>
+	/// <tags>online list, notify, game master, paging</tags>
+	/// <remarks>A page too short for its entries is ignored.</remarks>
+	void HandleOnlineList(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyOnlineList>(data, msg_size);
+		if (!pkt) return;
+		const bool detail = (pkt->flags & hb::net::online_list_flag::detail) != 0;
+		const std::size_t entry_size = detail ? sizeof(hb::net::PacketOnlineListDetailEntry) : sizeof(hb::net::PacketOnlineListEntry);
+		const std::size_t count = pkt->count;
+		if (msg_size < sizeof(hb::net::PacketNotifyOnlineList) + count * entry_size) return;
+
+		std::vector<hb::client::online_player> players;
+		players.reserve(count);
+		const char* cursor = data + sizeof(hb::net::PacketNotifyOnlineList);
+		for (std::size_t i = 0; i < count; i++, cursor += entry_size)
+		{
+			if (!detail)
+			{
+				hb::net::PacketOnlineListEntry entry{};
+				std::memcpy(&entry, cursor, sizeof(entry));
+				players.push_back(read_online_entry(entry));
+				continue;
+			}
+			hb::net::PacketOnlineListDetailEntry entry{};
+			std::memcpy(&entry, cursor, sizeof(entry));
+			hb::client::online_player player = read_online_entry(entry.entry);
+			player.map_name = std::string(hb::client::read_fixed_text(entry.map_name));
+			player.x = entry.x;
+			player.y = entry.y;
+			player.hp = entry.hp;
+			player.mp = entry.mp;
+			player.sp = entry.sp;
+			player.max_hp = entry.max_hp;
+			player.max_mp = entry.max_mp;
+			player.max_sp = entry.max_sp;
+			player.level = entry.level;
+			player.str = entry.str;
+			player.intel = entry.intel;
+			player.vit = entry.vit;
+			player.dex = entry.dex;
+			player.mag = entry.mag;
+			player.charisma = entry.charisma;
+			players.push_back(std::move(player));
+		}
+
+		auto& dialogs = game->get_dialog_box_manager();
+		auto* dialog = dialogs.get_dialog_as<DialogBox_OnlineList>(DialogBoxId::OnlineList);
+		if (dialog == nullptr) return;
+		// Every list updates the cache in place (HandleOnlineListDelta keeps it live between lists). Only the answer to a
+		// typed /online with no cache opens the dialog: a refresh, or a list the server pushed, never reopens a closed one
+		const bool pushed = (pkt->flags & hb::net::online_list_flag::refresh) != 0;
+		if (dialog->receive_page((pkt->flags & hb::net::online_list_flag::first_page) != 0,
+			(pkt->flags & hb::net::online_list_flag::last_page) != 0, detail, pkt->refresh_ms, std::move(players))
+			&& !pushed && dialog->take_open_request() && !dialogs.is_enabled(DialogBoxId::OnlineList))
+		{
+			dialogs.enable_dialog_box(DialogBoxId::OnlineList, 0, 0, 0);
+		}
+	}
+
+	/// <summary>Handles one live update of the open /online list: a player joined, left or changed side or GM flags.</summary>
+	/// <tags>online list, delta, notify</tags>
+	/// <remarks>Applied to the cached list, open or closed; ignored before the first snapshot.</remarks>
+	void HandleOnlineListDelta(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyOnlineListDelta>(data, msg_size);
+		if (!pkt) return;
+		auto* dialog = game->get_dialog_box_manager().get_dialog_as<DialogBox_OnlineList>(DialogBoxId::OnlineList);
+		if (dialog == nullptr) return;
+		const hb::net::PacketOnlineListEntry entry = pkt->entry;
+		dialog->apply_delta(pkt->op, read_online_entry(entry));
 	}
 }

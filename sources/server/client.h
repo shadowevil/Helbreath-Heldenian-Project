@@ -406,6 +406,8 @@ public:
 	uint32_t m_last_gm_immune_notify_time = 0;
 	int m_admin_index = -1;
 	int m_admin_level = 0;
+	std::optional<uint32_t> m_last_online_list_time; // when the last /online list was sent (HH-0676); none yet
+	std::optional<uint32_t> m_last_online_push_time; // when the last pushed /online snapshot was sent (viewer_changed); none yet
 
 	// The entity wire ids this client holds (HH-0248): set when it is sent an entity's body, cleared with a leave
 	hb::server::entity_stream::known_entities m_known_entities;

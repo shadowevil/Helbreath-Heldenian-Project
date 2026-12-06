@@ -11,6 +11,7 @@
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include "teleport_manager.h"
+#include "render_helpers.h"
 #include "util/utf8.h"
 #include <algorithm>
 #include <utility>
@@ -37,10 +38,10 @@ void ChatManager::shutdown()
 	clear_whispers();
 }
 
-void ChatManager::add_message(std::string_view msg, char type)
+void ChatManager::add_message(std::string_view msg, char type, bool gm)
 {
 	std::move_backward(m_messages.begin(), m_messages.end() - 1, m_messages.end());
-	m_messages[0] = hb::client::chat_line{ std::string(msg), type };
+	m_messages[0] = hb::client::chat_line{ std::string(msg), type, gm };
 	m_message_count = std::min(m_message_count + 1, game_limits::max_chat_scroll_msgs);
 }
 
@@ -126,12 +127,12 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 	const std::string_view chat_line = hb::client::read_fixed_text({ packet_data + sizeof(hb::net::PacketChatRelayHeader),
 		msg_size - sizeof(hb::net::PacketChatRelayHeader) });
 	receive_chat_line(game, pkt->header.msg_type, static_cast<char>(pkt->chat_type),
-		hb::client::read_fixed_text(pkt->name), chat_line);
+		hb::client::read_fixed_text(pkt->name), chat_line, (pkt->flags & hb::net::chat_relay_flag::gm_tag) != 0);
 }
 
 /// <summary>Adds an incoming chat line to history, floating text and the event list.</summary>
 void hb::client::receive_chat_line(CGame* game, int object_id, char msg_type, std::string_view name,
-	std::string_view chat_line)
+	std::string_view chat_line, bool gm)
 {
 	if (check_ex_id(game, name)) return;
 
@@ -163,9 +164,12 @@ void hb::client::receive_chat_line(CGame* game, int object_id, char msg_type, st
 	{
 		const std::string line = continuation ? " " + std::string(remaining) : std::string(remaining);
 		const std::size_t indent = continuation ? 1 : 0;
-		const int fitted = game->m_Renderer->get_text_length(line, history_width);
+		// The GM tag goes before the first line only, which is narrower by the tag
+		const bool tagged = gm && !continuation;
+		const int width = tagged ? history_width - RenderHelpers::gm_name_tag_advance(*game) : history_width;
+		const int fitted = game->m_Renderer->get_text_length(line, width);
 		const std::size_t count = fitted > static_cast<int>(indent) ? static_cast<std::size_t>(fitted) - indent : remaining.size();
-		ChatManager::get().add_message(std::string_view(line).substr(0, indent + count), msg_type);
+		ChatManager::get().add_message(std::string_view(line).substr(0, indent + count), msg_type, tagged);
 		remaining.remove_prefix(count);
 		continuation = true;
 	}
@@ -180,10 +184,10 @@ void hb::client::receive_chat_line(CGame* game, int object_id, char msg_type, st
 		if ((msg_type != 0) && (game->get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {
 			const auto head_msg = tr("chat.notification.line", {{"name", name}, {"text", chat_line}});
 			if (msg_type == 10) {
-				event_list_manager::get().add_event_top(head_msg.c_str(), msg_type);
+				event_list_manager::get().add_event_top(head_msg, msg_type, gm);
 			}
 			else {
-				event_list_manager::get().add_event(head_msg.c_str(), msg_type);
+				event_list_manager::get().add_event(head_msg, msg_type, true, gm);
 			}
 		}
 		return;

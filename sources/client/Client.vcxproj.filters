@@ -222,6 +222,9 @@
     <ClInclude Include="dialog_box_chat_history.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="dialog_box_online_list.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="dialog_box_city_hall_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
@@ -994,6 +997,9 @@
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_chat_history.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="dialog_box_online_list.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_city_hall_menu.cpp">

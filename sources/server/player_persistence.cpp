@@ -38,6 +38,7 @@
 #include <vector>
 #include "login_server.h"
 #include "entity/character_look.h"
+#include "online_list.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -669,6 +670,7 @@ void init_player_data(CGame& game, int client_h, char* data, uint32_t size)
 	}
 
 	game.m_client_list[client_h]->m_is_init_complete = true;
+	hb::server::online_list::player_joined(game, client_h);
 }
 
 save_counts save_all_players(CGame& game)

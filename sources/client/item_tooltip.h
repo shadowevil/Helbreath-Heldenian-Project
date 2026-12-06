@@ -38,11 +38,16 @@ public:
 	int height() const;
 
 	static constexpr int text_margin_x = 6;   // the text's inset from the box's sides
-
-private:
 	static constexpr int padding_x = text_margin_x;
 	static constexpr int padding_y = 4;
 	static constexpr int line_height = 15;
+
+	/// <summary>Draws the tooltip box alone, w x h at (x, y): its translucent black fill and its brown outline, for a hint
+	/// that lays out its own rows in the tooltip look.</summary>
+	/// <tags>item tooltip, tooltip box</tags>
+	static void draw_box(int x, int y, int w, int h, hb::shared::render::IRenderer& renderer);
+
+private:
 	static constexpr int default_wrap_width = 260;   // a row wider than this wraps at word breaks
 	static constexpr int wrap_indent = 12;           // continuation rows are inset by this much
 

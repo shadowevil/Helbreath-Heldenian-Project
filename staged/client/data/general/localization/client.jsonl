@@ -1167,6 +1167,30 @@
 {"key": "ui.character.name_status_heading", "enUS": "Name & Status"}
 {"key": "ui.character.title", "enUS": "Character Info."}
 {"key": "ui.chat_history.title", "enUS": "History"}
+{"key": "ui.online.title", "enUS": "Online Players"}
+{"key": "ui.online.column.aresden", "enUS": "Aresden ({count})"}
+{"key": "ui.online.column.traveller", "enUS": "Traveller ({count})"}
+{"key": "ui.online.column.elvine", "enUS": "Elvine ({count})"}
+{"key": "ui.online.invisible_name", "enUS": "{name} (invisible)"}
+{"key": "ui.online.hint.location", "enUS": "{map} ({x}, {y})"}
+{"key": "ui.online.hint.level_side", "enUS": "Level {level}, {side}"}
+{"key": "ui.online.side.traveller", "enUS": "Traveller"}
+{"key": "ui.online.side.aresden", "enUS": "Aresden"}
+{"key": "ui.online.side.elvine", "enUS": "Elvine"}
+{"key": "ui.online.hint.hp", "enUS": "HP"}
+{"key": "ui.online.hint.mp", "enUS": "MP"}
+{"key": "ui.online.hint.sp", "enUS": "SP"}
+{"key": "ui.online.hint.vital", "enUS": "{value} / {max}"}
+{"key": "ui.online.hint.str", "enUS": "STR"}
+{"key": "ui.online.hint.vit", "enUS": "VIT"}
+{"key": "ui.online.hint.dex", "enUS": "DEX"}
+{"key": "ui.online.hint.int", "enUS": "INT"}
+{"key": "ui.online.hint.mag", "enUS": "MAG"}
+{"key": "ui.online.hint.chr", "enUS": "CHR"}
+{"key": "ui.online.hint.detail_pending", "enUS": "Just logged in: details at the next refresh"}
+{"key": "ui.online.hint.teleport", "enUS": "Click to teleport to this player"}
+{"key": "ui.online.confirm_teleport", "enUS": "Teleport to {name}?"}
+{"key": "ui.online.teleport_not_sent", "enUS": "The teleport could not be sent yet. Try again in a moment."}
 {"key": "ui.citizenship.aresden_civilian", "enUS": "Aresden Civilian"}
 {"key": "ui.citizenship.aresden_combatant", "enUS": "Aresden Combatant"}
 {"key": "ui.citizenship.elvine_civilian", "enUS": "Elvine Civilian"}

@@ -16,6 +16,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "shared_calculations.h"
+#include "online_list.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -325,6 +326,7 @@ void request_civil_right_handler(CGame& game, int client_h, char* data)
 
 	if (game.m_client_list[client_h] == 0) return;
 	if (game.m_client_list[client_h]->m_is_init_complete == false) return;
+	const char side_before = game.m_client_list[client_h]->m_side;
 
 	if (memcmp(game.m_client_list[client_h]->m_location, "NONE", 4) != 0) result = 0;
 	else result = 1;
@@ -341,6 +343,10 @@ void request_civil_right_handler(CGame& game, int client_h, char* data)
 
 	if (memcmp(game.m_client_list[client_h]->m_location, "elv", 3) == 0)
 		game.m_client_list[client_h]->m_side = 2;
+
+	// The open /online lists move a traveller who took a town's citizenship to that town's column
+	if (game.m_client_list[client_h]->m_side != side_before)
+		hb::server::online_list::player_changed(game, client_h, game.m_client_list[client_h]->m_is_admin_invisible);
 
 	hb::net::PacketResponseCivilRight pkt{};
 	pkt.header.msg_id = MsgId::ResponseCivilRight;

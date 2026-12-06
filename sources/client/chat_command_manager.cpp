@@ -1,4 +1,6 @@
 #include "chat_command_manager.h"
+#include "dialog_box_manager.h"
+#include "dialog_box_online_list.h"
 #include "event_list_manager.h"
 #include "game.h"
 #include "lan_eng.h"
@@ -83,6 +85,22 @@ namespace hb::client::chat_commands
 			return true;
 		}
 	};
+
+	/// <summary>/online: reopens the online list from the client's cached copy while it is younger than the server's
+	/// cooldown, sending nothing; otherwise the line goes to the server (a stale cached list is shown meanwhile).</summary>
+	/// <tags>chat, online list, cache</tags>
+	/// <remarks>The open dialog's quiet refresh comes through here too, always past the cooldown, so it is sent.</remarks>
+	class online_list_command : public ChatCommand
+	{
+	public:
+		std::string_view get_name() const override { return "online"; }
+
+		bool execute(CGame* game, std::string_view args) override
+		{
+			auto* dialog = game->get_dialog_box_manager().get_dialog_as<DialogBox_OnlineList>(DialogBoxId::OnlineList);
+			return dialog != nullptr && dialog->show_cached();
+		}
+	};
 }
 
 ChatCommandManager& ChatCommandManager::get()
@@ -140,4 +158,5 @@ void ChatCommandManager::register_built_in_commands()
 {
 	register_command(std::make_unique<hb::client::chat_commands::refuse_sender_command>());
 	register_command(std::make_unique<hb::client::chat_commands::accept_sender_command>());
+	register_command(std::make_unique<hb::client::chat_commands::online_list_command>());
 }

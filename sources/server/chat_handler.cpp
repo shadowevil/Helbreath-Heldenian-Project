@@ -14,6 +14,7 @@
 #include "string_compat.h"
 #include "time_utils.h"
 #include "random_util.h"
+#include "server_command.h"
 
 using hb::log_channel;
 using namespace hb::shared::net;
@@ -202,6 +203,7 @@ void chat_msg_handler(CGame& game, int client_h, char* data, size_t msg_size)
 	std::memcpy(relay_header.name, game.m_client_list[client_h]->m_char_name,
 		strnlen(game.m_client_list[client_h]->m_char_name, sizeof(relay_header.name) - 1));
 	relay_header.chat_type = send_mode;
+	relay_header.flags = hb::server::admin::gm_tag_visible(*game.m_client_list[client_h]) ? hb::net::chat_relay_flag::gm_tag : 0;
 	const std::size_t text_size = strnlen(message, max_text_size - 1) + 1;
 	std::memcpy(relay + sizeof(hb::net::PacketChatRelayHeader), message, text_size - 1);
 	data = relay;

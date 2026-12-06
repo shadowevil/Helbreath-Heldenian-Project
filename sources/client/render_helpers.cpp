@@ -436,6 +436,23 @@ void draw_gm_effect(CGame& game, const CEntityRenderState& state, int sX, int sY
 		game.m_effect_sprites[hb::client::effect_sprite::status_game_master]->draw(sX - 13, sY - 34, 0, hb::shared::sprite::DrawParams::additive(1.0f));
 }
 
+int gm_name_tag_advance(CGame& game)
+{
+	constexpr int gap = 3;   // between the tag and the name
+	const hb::shared::sprite::ISprite* tag = game.m_effect_sprites[hb::client::effect_sprite::status_game_master].get();
+	return (tag != nullptr) ? tag->GetFrameRect(0).width + gap : 0;
+}
+
+int draw_gm_name_tag(CGame& game, int x, int y)
+{
+	hb::shared::sprite::ISprite* tag = game.m_effect_sprites[hb::client::effect_sprite::status_game_master].get();
+	if (tag == nullptr) return 0;
+	// Drawn 1:1 (sprites have no scaled draw): the frame is 28x13 and the default font is 12 px with its baseline 12 px
+	// below y, so the tag spans the text's line box. Alpha blended (the PNG has real alpha) to stay crisp on a dialog
+	tag->draw(x, y, 0, hb::shared::sprite::DrawParams{});
+	return gm_name_tag_advance(game);
+}
+
 // -----------------------------------------------------------------------
 void draw_afk_effect(CGame& game, const CEntityRenderState& state, int sX, int sY, uint32_t time)
 {

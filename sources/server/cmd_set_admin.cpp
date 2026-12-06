@@ -11,6 +11,7 @@
 #include "string_compat.h"
 #include "entity_stream.h"
 #include "server_command.h"
+#include "online_list.h"
 using namespace hb::server::config;
 
 /// <summary>Sets an online player's admin level and re-runs the visibility sets of both sides.</summary>
@@ -23,6 +24,12 @@ static void apply_online_admin_level(CGame* game, int client_h, int admin_level)
 	if (client->m_is_admin_invisible)
 		hb::server::entity_stream::reconcile_subject(*game, {client_h, hb::shared::owner_class::Player});
 	hb::server::entity_stream::reconcile_viewer(*game, client_h);
+	// With GM mode on, the level decides its GM tag: the other viewers' lists gain or drop it
+	if (client->m_is_gm_mode)
+		hb::server::online_list::player_changed(*game, client_h, client->m_is_admin_invisible);
+	// Its own open /online list follows the new level at once, past the push throttle (a demoted GM loses the GM rows and
+	// the detail)
+	hb::server::online_list::viewer_changed(*game, client_h, true);
 }
 
 /// <summary>Reads the character name and the rest of a setadmin line; false (usage printed) when there is none.</summary>

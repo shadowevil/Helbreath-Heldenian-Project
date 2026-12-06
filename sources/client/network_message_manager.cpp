@@ -65,6 +65,10 @@ namespace NetworkMessageHandlers {
 	void HandlePartyMembers(CGame* game, char* data, uint32_t msg_size);
 	void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size);
 
+	// Online list
+	void HandleOnlineList(CGame* game, char* data, uint32_t msg_size);
+	void HandleOnlineListDelta(CGame* game, char* data, uint32_t msg_size);
+
 	// Quest
 	void handle_quest_contents(CGame* game, char* data, uint32_t msg_size);
 	void handle_quest_reward(CGame* game, char* data, uint32_t msg_size);
@@ -306,6 +310,10 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::PartyMember: NetworkMessageHandlers::HandlePartyMember(m_game, data, msg_size); return true;
 		case Notify::PartyMembers: NetworkMessageHandlers::HandlePartyMembers(m_game, data, msg_size); return true;
 		case Notify::QueryJoinParty: NetworkMessageHandlers::HandleQueryJoinParty(m_game, data, msg_size); return true;
+
+		// Online list
+		case Notify::OnlineList: NetworkMessageHandlers::HandleOnlineList(m_game, data, msg_size); return true;
+		case Notify::OnlineListDelta: NetworkMessageHandlers::HandleOnlineListDelta(m_game, data, msg_size); return true;
 
 		// Apocalypse
 		case Notify::ApocGateOpen: NetworkMessageHandlers::HandleApocGateOpen(m_game, data, msg_size); return true;

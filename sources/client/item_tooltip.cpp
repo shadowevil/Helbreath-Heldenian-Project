@@ -133,16 +133,17 @@ int item_tooltip::height() const
 	return static_cast<int>(m_lines.size()) * line_height + padding_y * 2;
 }
 
+void item_tooltip::draw_box(int x, int y, int w, int h, hb::shared::render::IRenderer& renderer)
+{
+	renderer.draw_rect_filled(x, y, w, h, hb::shared::render::Color{0, 0, 0, 180});
+	renderer.draw_rect_outline(x, y, w, h, hb::shared::render::Color{120, 100, 70}, 1);
+}
+
 void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) const
 {
 	if (m_lines.empty() || renderer == nullptr) return;
 
-	const int box_width = width();
-	const int box_height = height();
-
-	renderer->draw_rect_filled(x, y, box_width, box_height, hb::shared::render::Color{0, 0, 0, 180});
-
-	renderer->draw_rect_outline(x, y, box_width, box_height, hb::shared::render::Color{120, 100, 70}, 1);
+	draw_box(x, y, width(), height(), *renderer);
 
 	int text_y = y + padding_y;
 	for (const auto& line : m_lines)

@@ -152,6 +152,21 @@ int get_command_required_level(const CGame& game, const char* cmdName)
 	return hb::shared::admin::Administrator;
 }
 
+bool sees_invisible_gms(const CClient& client)
+{
+	return client.m_admin_level >= hb::shared::admin::GameMaster;
+}
+
+bool is_gm_viewer(const CClient& client)
+{
+	return client.m_admin_level >= hb::shared::admin::GameMaster && client.m_is_gm_mode;
+}
+
+bool gm_tag_visible(const CClient& client)
+{
+	return is_gm_viewer(client) && !client.m_is_admin_invisible;
+}
+
 int find_client_by_name(const CGame& game, const char* name)
 {
 	if (name == nullptr) return 0;

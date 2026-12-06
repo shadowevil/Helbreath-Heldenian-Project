@@ -12,6 +12,7 @@
 #include "game_cmd_invis.h"
 #include "game_cmd_save_all.h"
 #include "game_cmd_event.h"
+#include "game_cmd_online.h"
 #include "cmd_traffic.h"
 #include "game.h"
 #include "notify_sender.h"
@@ -92,7 +93,8 @@ bool GameChatCommandManager::process_command(int client_h, const char* message, 
 					}
 				}
 
-				log_command(client_h, message);
+				if (cmd->audited())
+					log_command(client_h, message);
 				return cmd->execute(m_game, client_h, args);
 			}
 		}
@@ -125,6 +127,7 @@ void GameChatCommandManager::register_built_in_commands()
 	register_command(std::make_unique<GameCmdInvis>());
 	register_command(std::make_unique<GameCmdSaveAll>());
 	register_command(std::make_unique<GameCmdEvent>());
+	register_command(std::make_unique<GameCmdOnline>());
 #ifdef DEF_CLAUDE_TESTING
 	// Debug only: the "traffic" permission row this seeds stays in the player DB but is inert in Release (no command there).
 	register_command(std::make_unique<GameCmdTraffic>());

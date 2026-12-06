@@ -141,6 +141,8 @@ namespace hb::server::config
 			integer_key("timing.hunger_consume_ms", 60000, 1000, ms_hour, "ms", live, "Hunger interval."),
 			integer_key("timing.summon_duration_ms", 300000, 1000, ms_day, "ms", live, "How long a summoned creature lasts."),
 			integer_key("timing.autosave_ms", 600000, 10000, ms_day, "ms", live, "Character autosave interval."),
+			integer_key("timing.online_cooldown_ms", 30000, 1000, ms_hour, "ms", live, "Least time between two /online lists, and the open list's auto-refresh."),
+			integer_key("timing.online_delta_quiet_ms", 2000, 0, ms_hour, "ms", live, "No join/leave updates this long before an open /online list's refresh is due; less than online_cooldown_ms."),
 
 			text_key("combat.enemy_kill_mode", "deathmatch", live, "Enemy kill counting rule.", {"deathmatch", "classic"}),
 			integer_key("combat.enemy_kill_adjust", 1, 0, 1000, {}, live, "Enemy kill count adjustment."),
@@ -359,7 +361,8 @@ namespace hb::server::config
 		cfg.timing.hunger_consume_ms = number("timing.hunger_consume_ms");
 		cfg.timing.summon_duration_ms = number("timing.summon_duration_ms");
 		cfg.timing.autosave_ms = number("timing.autosave_ms");
-
+		cfg.timing.online_cooldown_ms = number("timing.online_cooldown_ms");
+		cfg.timing.online_delta_quiet_ms = number("timing.online_delta_quiet_ms");
 		cfg.combat.enemy_kill_mode = text("combat.enemy_kill_mode");
 		cfg.combat.enemy_kill_adjust = number("combat.enemy_kill_adjust");
 		cfg.combat.slate_success_rate = number("combat.slate_success_rate");

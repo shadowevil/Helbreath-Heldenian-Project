@@ -265,6 +265,19 @@ protected:
 	/// <summary>Adds a line to the hint this draw shows beside the mouse; an empty line is a blank row.</summary>
 	/// <tags>tooltip, text overflow</tags>
 	void add_hint_line(std::string_view line);
+	/// <summary>Draws a hint this dialog lays out itself (colours, icons, columns) in place of the hint lines, and returns
+	/// whether it drew one. draw_hint calls it under the same rule as the lines: only when this dialog is under the mouse,
+	/// the mouse is ours and carries nothing.</summary>
+	/// <tags>tooltip, custom hint, mouse</tags>
+	virtual bool draw_custom_hint() const { return false; }
+	/// <summary>Returns, cheaply, whether this draw collected a custom hint for draw_custom_hint (checked before the mouse
+	/// rule).</summary>
+	/// <tags>tooltip, custom hint</tags>
+	virtual bool has_custom_hint() const { return false; }
+	/// <summary>Returns where a w x h hint box goes: below the mouse, above it when it would pass the bottom edge, kept
+	/// inside the window's edges (as the hint lines' box).</summary>
+	/// <tags>tooltip, mouse, window edges</tags>
+	hb::client::kit_point hint_position(int w, int h) const;
 	/// <summary>Draws text centred between x1 and x2, word-wrapped onto rows line_step px apart (the dialogs' 15 px
 	/// rows) when it is wider than the box (the part of it the clip in force shows, as put_aligned_string's).</summary>
 	/// <tags>dialog text, word wrap, text style</tags>

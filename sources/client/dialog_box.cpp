@@ -234,16 +234,29 @@ void IDialogBox::clear_hint()
 	m_row_noted = false;
 }
 
+hb::client::kit_point IDialogBox::hint_position(int w, int h) const
+{
+	constexpr int mouse_gap = 25;        // as the ground item tooltip's
+	constexpr int mouse_gap_above = 5;
+	const hb::client::window_edges edges = hb::client::ui_edges();
+	const int mouse_y = hb::shared::input::get_mouse_y();
+	int y = mouse_y + mouse_gap;
+	if (y + h > edges.bottom)
+		y = mouse_y - mouse_gap_above - h;
+	return {edges.clamp_x(hb::shared::input::get_mouse_x(), w), edges.clamp_y(y, h)};
+}
+
 void IDialogBox::draw_hint() const
 {
-	if (m_hint_lines.empty() && m_row_hint.empty())
+	const bool has_lines = !m_hint_lines.empty() || !m_row_hint.empty();
+	if (!has_lines && !has_custom_hint())
 		return;
 	// Not while the mouse is not ours, or carries a dialog or an item
 	if (hb::shared::input::is_suppressed() || CursorTarget::GetSelectedType() != SelectedObjectType::None
 		|| m_manager->dialog_at_mouse() != static_cast<int>(m_id))
 		return;
-	constexpr int mouse_gap = 25;        // as the ground item tooltip's
-	constexpr int mouse_gap_above = 5;
+	if (draw_custom_hint() || !has_lines)
+		return;
 	const hb::client::window_edges edges = hb::client::ui_edges();
 	const hb::shared::text::TextStyle style = hb::client::dialog_text::style(hb::client::dialog_text::role::value);
 	const int room = edges.right - edges.left - 2 * item_tooltip::text_margin_x;
@@ -262,12 +275,8 @@ void IDialogBox::draw_hint() const
 		else
 			add(line);
 	}
-	const int mouse_y = hb::shared::input::get_mouse_y();
-	int y = mouse_y + mouse_gap;
-	if (y + box.height() > edges.bottom)
-		y = mouse_y - mouse_gap_above - box.height();
-	box.draw(edges.clamp_x(hb::shared::input::get_mouse_x(), box.width()), edges.clamp_y(y, box.height()),
-		m_game->m_Renderer);
+	const hb::client::kit_point at = hint_position(box.width(), box.height());
+	box.draw(at.x, at.y, m_game->m_Renderer);
 }
 
 void IDialogBox::add_hint_line(std::string_view line)

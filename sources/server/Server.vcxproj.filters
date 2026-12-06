@@ -209,6 +209,12 @@
     <ClInclude Include="game_cmd_invis.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
+    <ClInclude Include="game_cmd_online.h">
+      <Filter>Game Chat\Commands</Filter>
+    </ClInclude>
+    <ClInclude Include="online_list.h">
+      <Filter>Game Chat\Commands</Filter>
+    </ClInclude>
     <ClInclude Include="game_cmd_regen.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
@@ -717,6 +723,12 @@
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
     <ClCompile Include="game_cmd_invis.cpp">
+      <Filter>Game Chat\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="game_cmd_online.cpp">
+      <Filter>Game Chat\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="online_list.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
     <ClCompile Include="game_cmd_regen.cpp">

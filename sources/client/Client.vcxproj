@@ -277,6 +277,7 @@
     <ClInclude Include="dialog_box_magic_shop.h" />
     <ClInclude Include="dialog_box_npc_talk.h" />
     <ClInclude Include="dialog_box_chat_history.h" />
+    <ClInclude Include="dialog_box_online_list.h" />
     <ClInclude Include="dialog_box_city_hall_menu.h" />
     <ClInclude Include="dialog_box_shop.h" />
     <ClInclude Include="dialog_box_item_upgrade.h" />
@@ -538,6 +539,7 @@
     <ClCompile Include="dialog_box_magic_shop.cpp" />
     <ClCompile Include="dialog_box_npc_talk.cpp" />
     <ClCompile Include="dialog_box_chat_history.cpp" />
+    <ClCompile Include="dialog_box_online_list.cpp" />
     <ClCompile Include="dialog_box_city_hall_menu.cpp" />
     <ClCompile Include="dialog_box_shop.cpp" />
     <ClCompile Include="dialog_box_item_upgrade.cpp" />

@@ -99,6 +99,17 @@ namespace RenderHelpers
 
 	void draw_gm_effect(CGame& game, const CEntityRenderState& state, int sX, int sY);
 
+	/// <summary>Returns how far after a GM tag drawn by draw_gm_name_tag the name starts: the tag's width and a gap (0 when
+	/// the tag sprite is missing).</summary>
+	/// <tags>game master, gm tag, chat, online list</tags>
+	int gm_name_tag_advance(CGame& game);
+
+	/// <summary>Draws the GM tag (the effect sprite status_game_master, the one draw_gm_effect shows over a GM) before a name
+	/// on a text line whose top is y, and returns gm_name_tag_advance: the x offset the name starts at. The one tag drawer for
+	/// the /online list, the top-left chat feed and the chat history.</summary>
+	/// <tags>game master, gm tag, chat, online list, event list</tags>
+	int draw_gm_name_tag(CGame& game, int x, int y);
+
 	/// <summary>Draws the AFK indicator sprite above the local player's head.</summary>
 	/// <tags>afk, indicator</tags>
 	void draw_afk_effect(CGame& game, const CEntityRenderState& state, int sX, int sY, uint32_t time);

@@ -77,6 +77,8 @@ set(SERVER_SOURCES
     game_cmd_goto.cpp
     game_cmd_event.cpp
     game_cmd_invis.cpp
+    game_cmd_online.cpp
+    online_list.cpp
     game_cmd_regen.cpp
     game_cmd_save_all.cpp
     game_cmd_spawn.cpp

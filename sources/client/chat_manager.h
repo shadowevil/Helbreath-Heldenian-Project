@@ -8,12 +8,14 @@
 
 namespace hb::client
 {
-	/// <summary>One line of the chat scroll history: the text and its chat type (colour).</summary>
-	/// <tags>chat, history, message</tags>
+	/// <summary>One line of the chat scroll history: the text, its chat type (colour) and whether the GM tag is drawn before
+	/// it (the first wrapped line of a GM speaker's message).</summary>
+	/// <tags>chat, history, message, gm tag</tags>
 	struct chat_line
 	{
 		std::string text;
 		char type = 0;
+		bool gm = false;
 	};
 }
 
@@ -35,9 +37,10 @@ namespace hb::client
 	/// <tags>chat, floating text, event list, word wrap, whisper</tags>
 	void chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_size);
 
-	/// <summary>Routes a received line through the chat history and notification filters.</summary>
+	/// <summary>Routes a received line through the chat history and notification filters. gm: the server's GM tag flag for
+	/// the speaker (chat_relay_flag::gm_tag), drawn before the name in the history and the event list.</summary>
 	void receive_chat_line(CGame* game, int object_id, char msg_type, std::string_view name,
-		std::string_view chat_line);
+		std::string_view chat_line, bool gm = false);
 }
 
 class ChatManager
@@ -48,7 +51,7 @@ public:
 	void initialize();
 	void shutdown();
 
-	void add_message(std::string_view msg, char type);
+	void add_message(std::string_view msg, char type, bool gm = false);
 	void clear_messages();
 	const hb::client::chat_line* get_message(int index) const;
 

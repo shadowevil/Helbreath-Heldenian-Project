@@ -14,6 +14,9 @@ public:
 	virtual const char* get_name() const = 0;
 	virtual int get_default_level() const { return 0; }
 	virtual bool requires_gm_mode() const { return get_default_level() > 0; }
+	/// <summary>Whether a use is written to the commands audit channel; false only for a read-only command a client repeats
+	/// on its own (/online's auto-refresh).</summary>
+	virtual bool audited() const { return true; }
 	virtual bool execute(CGame* game, int client_h, const char* args) = 0;
 };
 

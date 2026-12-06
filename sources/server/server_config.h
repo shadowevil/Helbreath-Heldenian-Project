@@ -128,6 +128,8 @@ namespace hb::server::config
 			int hunger_consume_ms = 0;
 			int summon_duration_ms = 0;
 			int autosave_ms = 0;
+			int online_cooldown_ms = 0;   // /online, everyone; also the open list's auto-refresh (HH-0676)
+			int online_delta_quiet_ms = 0;   // no join/leave deltas this long before a refresh is due
 		} timing;
 
 		struct

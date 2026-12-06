@@ -20,6 +20,7 @@
 #include "delay_event_manager.h"
 #include "entity_stream.h"
 #include "packet/packet_party_op.h"
+#include "online_list.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -210,6 +211,8 @@ void delete_client_leave_world(CGame& game, int client_h, bool notify)
 	int ex_h;
 
 	if (game.m_client_list[client_h]->m_is_init_complete) {
+		hb::server::online_list::player_left(game, client_h);
+
 		if (memcmp(game.m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
 			hb::logger::log<log_channel::log_events>("Player '{}' exited map '{}'", game.m_client_list[client_h]->m_char_name, game.m_client_list[client_h]->m_map_name);
 		}
