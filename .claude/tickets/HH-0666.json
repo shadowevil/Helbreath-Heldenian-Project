@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:32Z",
-  "updated": "2026-12-06T08:45:32Z",
+  "updated": "2026-12-06T09:01:53Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,5 +26,5 @@
       "HH-0665"
     ]
   },
-  "body": "potion/food/flee/recall thresholds from personality caution, rest_task, death memory and danger penalties, hurt-logout avoidance.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot facing a too-strong monster drinks, flees and recalls, and after a death its brain file holds it and its next spot pick avoids that cell, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "potion/food/flee/recall thresholds from personality caution, rest_task, death memory and danger penalties, hurt-logout avoidance.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot facing a too-strong monster drinks, flees and recalls, and after a death its brain file holds it and its next spot pick avoids that cell, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From HH-0654, 2026-12-06 (pm):** a poisoned bot (likely giant-ant poison) stood in wrhus_2 for 3.5 min losing HP every ~8 s, so its 11 s untouched logout wait kept restarting. That matches a real client (its logout is refused while poisoned and the countdown cancels on an HP drop, screen_on_game.cpp:1373-1378), so the logout rule stays. This ticket adds what a player does: track poison (m_is_poisoned via the status notifies), cure it with a dilution potion (97) or the cure spell, and avoid giant ants at level 1-3.\n"
 }
