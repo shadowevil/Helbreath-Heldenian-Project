@@ -197,4 +197,4 @@
 - Date: 2026-12-06.
 - Quote: "Yes, every feature (Recommended)" (asked whether every new player-facing feature gets a bot-support sub-task so bots learn to use it when it ships, after asking what happens to the bots when a new system is added).
 - Decided: every new player-facing feature or mechanic ticket gets a blocking sub-task for bot support (messages, task, planner score, bots.json tunables per d-167); the feature is not done until bots can use it. New content that bots read from world data (monsters, items, prices, maps) needs no sub-task unless it adds a mechanic.
-- Recorded in: HH-0676.
+- Recorded in: HH-0676. Checked by hook P1 (log-only, server and shared features; .claude/hooks/hook-rules/p1-bot-support.md).

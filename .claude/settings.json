@@ -30,6 +30,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|mcp__terminal__run_in_terminal|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -S \"C:/Users/ShadowEvil/source/Helbreath-Heldenian-Project/.claude/hooks/bot_support_guard.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
