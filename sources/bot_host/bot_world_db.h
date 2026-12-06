@@ -1,0 +1,59 @@
+// bot_world_db.h: the world content the bots navigate by, read once from the server's world.db (read-only).
+
+#pragma once
+
+#include "bot_map.h"
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+/// <summary>One map_teleport_locations row: stepping on src and asking for a teleport leads to dest_map.</summary>
+/// <tags>teleport, door, world.db</tags>
+/// <remarks>dest (-1,-1) means the destination map's initial point (server teleport_handler.cpp resolve_destination); the arrival
+/// tile is always taken from ResponseInitData, never from here.</remarks>
+struct teleport_row
+{
+	tile_pos src;
+	std::string dest_map;
+	tile_pos dest;
+};
+
+/// <summary>The maps row fields a bot cares about.</summary>
+/// <tags>maps, world.db, level limit</tags>
+struct map_info
+{
+	std::string location;    // aresden, elvine or default
+	int level_limit = 0;     // minimum level to enter, 0 none
+	int upper_level_limit = 0;   // maximum level to enter, 0 none
+	bool random_mobs = false;    // random_mob_generator_enabled: monsters spawn here
+};
+
+/// <summary>The teleport rows and map rows of world.db, by lowercase map name.</summary>
+/// <tags>world.db, teleport, maps</tags>
+class world_data
+{
+public:
+	/// <summary>Reads world.db read-only (SQLITE_OPEN_READONLY, so the server's live WAL is honoured) and closes it; nullopt, logged, on failure.</summary>
+	static std::optional<world_data> load(const std::filesystem::path& file);
+
+	/// <summary>Every teleport row whose source tile is on the map.</summary>
+	const std::vector<teleport_row>& teleports_from(std::string_view map) const;
+
+	/// <summary>The source tiles on the map whose teleport leads to dest_map (a doorway's strip); empty when there is none.</summary>
+	std::vector<tile_pos> door_tiles(std::string_view map, std::string_view dest_map) const;
+
+	/// <summary>The map's row; nullptr when world.db has none.</summary>
+	const map_info* find_map(std::string_view map) const;
+
+private:
+	std::map<std::string, std::vector<teleport_row>, std::less<>> m_teleports;
+	std::map<std::string, map_info, std::less<>> m_maps;
+};
+
+} // namespace hb::bot_host

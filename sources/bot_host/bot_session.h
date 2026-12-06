@@ -4,6 +4,7 @@
 
 #include "bot_config.h"
 #include "bot_credentials.h"
+#include "bot_navigator.h"
 #include "bot_net.h"
 #include <cstdint>
 #include <memory>
@@ -14,7 +15,7 @@
 namespace hb::bot_host
 {
 
-/// <summary>What every session shares: the settings, the names, the secret and the network thread.</summary>
+/// <summary>What every session shares: the settings, the names, the secret, the network thread and the world it walks in.</summary>
 /// <tags>bot session, context</tags>
 struct session_context
 {
@@ -22,6 +23,7 @@ struct session_context
 	const std::vector<std::string>& names;
 	std::shared_ptr<const bot_secret> secret;
 	net_service& net;
+	navigation_world world;
 };
 
 /// <summary>One bot played through the player protocol, driven by update() on the main thread.</summary>
@@ -29,7 +31,7 @@ struct session_context
 /// <remarks>A login connection carries one message and is closed after its reply (msg_dispatch.cpp process_login_message), so login, account
 /// creation, character creation and enter game each open their own. Then the game connection: RequestInitPlayer, RequestInitData, keepalives
 /// once a second. Logout is what the client does: stand untouched, then close the game connection; the server saves the character
-/// (forced_logout.cpp).</remarks>
+/// (forced_logout.cpp). In the game, navigation() walks and takes doors (HH-0653): give it a task, then watch its status() each tick.</remarks>
 class bot_session
 {
 public:
@@ -47,18 +49,29 @@ public:
 
 	bot_session(const session_context& context, int number);
 
+	// The navigator's send callback holds this: a session never moves (hold many by std::unique_ptr)
+	bot_session(const bot_session&) = delete;
+	bot_session& operator=(const bot_session&) = delete;
+	bot_session(bot_session&&) = delete;
+	bot_session& operator=(bot_session&&) = delete;
+
 	/// <summary>Starts the login: an account and a character are created first when they do not exist.</summary>
 	void start();
 
 	/// <summary>Handles what the network thread delivered, sends the keepalive and runs the timers.</summary>
 	void update();
 
-	/// <summary>Logs the bot out: in the game it stands untouched for the idle time, then closes; before that it just stops.</summary>
+	/// <summary>Logs the bot out: in the game it cancels its task, waits for a step or teleport in flight, stands untouched for the idle
+	/// time, then closes; before that it just stops.</summary>
 	void request_logout();
 
 	state current_state() const { return m_state; }
 	bool finished() const { return m_state == state::done || m_state == state::failed; }
 	const std::string& account() const { return m_account; }
+
+	/// <summary>Walking and doors; tasks may be given while the state is in_game.</summary>
+	navigator& navigation() { return m_nav; }
+	const navigator& navigation() const { return m_nav; }
 
 private:
 	enum class login_request : std::uint8_t
@@ -81,6 +94,12 @@ private:
 
 	void pump_game_link();
 	void on_game_packet(const char* data, std::size_t size);
+	void on_init_player(std::uint16_t code);
+	/// <summary>ResponseInitData: the first after login enters the game; later ones (a teleport) go to the navigator.</summary>
+	void on_init_data(const char* data, std::size_t size);
+	void on_notify(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>Closes the connection once nothing is in flight and the bot has stood untouched for the idle time.</summary>
+	void update_logout(std::uint32_t now);
 	void send_init_data_request();
 	void send_keepalive();
 	void send_game(const void* data, std::size_t size);
@@ -117,12 +136,9 @@ private:
 	int m_creation_points = 0;
 	bool m_have_stat_rules = false;
 
-	std::string m_map_name;
-	int m_x = 0;
-	int m_y = 0;
+	navigator m_nav;
 	std::uint32_t m_last_keepalive_ms = 0;
-	std::uint32_t m_last_action_ms = 0;   // when the bot last did anything a player would see
-	std::uint32_t m_logout_at_ms = 0;
+	std::uint32_t m_logout_idle_ms = 0;
 };
 
 } // namespace hb::bot_host

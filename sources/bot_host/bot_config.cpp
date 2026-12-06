@@ -96,6 +96,14 @@ static ordered_json to_json(const bot_config& config)
 			{"idle_seconds", config.logout.idle_seconds},
 			{"task_timeout_seconds", config.logout.task_timeout_seconds},
 		}},
+		{"world", {
+			{"mapdata_dir", config.world.mapdata_dir},
+			{"world_db", config.world.world_db},
+		}},
+		{"movement", {
+			{"step_interval_ms", config.movement.step_interval_ms},
+			{"task_timeout_seconds", config.movement.task_timeout_seconds},
+		}},
 		{"reports", {
 			{"dir", config.reports.dir},
 		}},
@@ -178,6 +186,14 @@ static bot_config from_json(const ordered_json& root)
 	read_key(logout, "buildings", config.logout.buildings);
 	read_key(logout, "idle_seconds", config.logout.idle_seconds);
 	read_key(logout, "task_timeout_seconds", config.logout.task_timeout_seconds);
+
+	const ordered_json world = section("world");
+	read_key(world, "mapdata_dir", config.world.mapdata_dir);
+	read_key(world, "world_db", config.world.world_db);
+
+	const ordered_json movement = section("movement");
+	read_key(movement, "step_interval_ms", config.movement.step_interval_ms);
+	read_key(movement, "task_timeout_seconds", config.movement.task_timeout_seconds);
 
 	read_key(section("reports"), "dir", config.reports.dir);
 	return config;

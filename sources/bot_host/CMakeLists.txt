@@ -8,7 +8,7 @@ hb_read_release(server HB_SERVER_VERSION)
 
 project(BotHost
     VERSION ${HB_SERVER_VERSION}
-    LANGUAGES CXX
+    LANGUAGES CXX C
 )
 
 set(CMAKE_CXX_STANDARD 20)
@@ -23,9 +23,15 @@ set(BOT_HOST_SOURCES
     bot_credentials.cpp
     bot_handshake.cpp
     bot_log.cpp
+    bot_map.cpp
     bot_names.cpp
+    bot_navigator.cpp
     bot_net.cpp
+    bot_path.cpp
     bot_session.cpp
+    bot_walk_test.cpp
+    bot_world_db.cpp
+    bot_world_view.cpp
     main.cpp
 )
 
@@ -36,7 +42,15 @@ set(SHARED_SOURCES
     ../dependencies/shared/version.cpp
 )
 
-add_executable(BotHost ${BOT_HOST_SOURCES} ${SHARED_SOURCES})
+# SQLite amalgamation (compiled as C), for reading world.db read-only (HH-0653); the same 3.51.1 the server compiles
+set(SQLITE_SOURCE
+    ../dependencies/SQLite/sqlite3.c
+)
+set_source_files_properties(${SQLITE_SOURCE} PROPERTIES LANGUAGE C)
+set_source_files_properties(${SQLITE_SOURCE} PROPERTIES COMPILE_FLAGS "-w")
+set_source_files_properties(${SQLITE_SOURCE} PROPERTIES COMPILE_DEFINITIONS "HAVE_USLEEP=1")
+
+add_executable(BotHost ${BOT_HOST_SOURCES} ${SHARED_SOURCES} ${SQLITE_SOURCE})
 # Output: <repo>/bin/bot_host/<config>/BotHost (build_tools/layout.cmake)
 hb_set_output(BotHost bot_host)
 
@@ -49,10 +63,11 @@ target_include_directories(BotHost PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/shared/net
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/shared/util
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/shared/log
+    ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/SQLite
 )
 
 # Build ID header (CMake binary dir) and release seed include dirs, regenerated before every build
 hb_add_versioning(BotHost)
 
 find_package(Threads REQUIRED)
-target_link_libraries(BotHost PRIVATE Threads::Threads)
+target_link_libraries(BotHost PRIVATE Threads::Threads ${CMAKE_DL_LIBS})

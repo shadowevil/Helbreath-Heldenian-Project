@@ -49,7 +49,7 @@
     <IntDir>$(HbIntDir)</IntDir>
     <TargetName>BotHost</TargetName>
     <LocalDebuggerWorkingDirectory>$(HbGameRoot)server\</LocalDebuggerWorkingDirectory>
-    <IncludePath>$(HbSourcesDir)dependencies\shared;$(HbSourcesDir)dependencies\shared\entity;$(HbSourcesDir)dependencies\shared\game;$(HbSourcesDir)dependencies\shared\net;$(HbSourcesDir)dependencies\shared\util;$(HbSourcesDir)dependencies\shared\log;$(VC_IncludePath);$(WindowsSDK_IncludePath);</IncludePath>
+    <IncludePath>$(HbSourcesDir)dependencies\shared;$(HbSourcesDir)dependencies\shared\entity;$(HbSourcesDir)dependencies\shared\game;$(HbSourcesDir)dependencies\shared\net;$(HbSourcesDir)dependencies\shared\util;$(HbSourcesDir)dependencies\shared\log;$(HbSourcesDir)dependencies\SQLite;$(VC_IncludePath);$(WindowsSDK_IncludePath);</IncludePath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
@@ -124,14 +124,27 @@
     <ClCompile Include="bot_credentials.cpp" />
     <ClCompile Include="bot_handshake.cpp" />
     <ClCompile Include="bot_log.cpp" />
+    <ClCompile Include="bot_map.cpp" />
     <ClCompile Include="bot_names.cpp" />
+    <ClCompile Include="bot_navigator.cpp" />
     <ClCompile Include="bot_net.cpp" />
+    <ClCompile Include="bot_path.cpp" />
     <ClCompile Include="bot_session.cpp" />
+    <ClCompile Include="bot_walk_test.cpp" />
+    <ClCompile Include="bot_world_db.cpp" />
+    <ClCompile Include="bot_world_view.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp" />
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp" />
     <ClCompile Include="..\dependencies\shared\version.cpp" />
+    <!-- SQLite amalgamation, compiled as C (not the server's prebuilt sqlite3_x64.lib, whose CRT need not match /MT /MTd): world.db, read-only (HH-0653) -->
+    <ClCompile Include="..\dependencies\SQLite\sqlite3.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <SDLCheck>false</SDLCheck>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <LanguageStandard>Default</LanguageStandard>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="bot_clock.h" />
@@ -139,9 +152,15 @@
     <ClInclude Include="bot_credentials.h" />
     <ClInclude Include="bot_handshake.h" />
     <ClInclude Include="bot_log_channels.h" />
+    <ClInclude Include="bot_map.h" />
     <ClInclude Include="bot_names.h" />
+    <ClInclude Include="bot_navigator.h" />
     <ClInclude Include="bot_net.h" />
+    <ClInclude Include="bot_path.h" />
     <ClInclude Include="bot_session.h" />
+    <ClInclude Include="bot_walk_test.h" />
+    <ClInclude Include="bot_world_db.h" />
+    <ClInclude Include="bot_world_view.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -104,6 +104,15 @@ static std::size_t name_stride(int number, std::size_t count)
 	return stride;
 }
 
+/// <summary>The navigator's settings from bots.json's movement section; the task timeout is held to 10 s .. 1 day.</summary>
+static navigator_settings navigator_settings_from(const movement_settings& movement)
+{
+	navigator_settings settings;
+	settings.step_interval_ms = static_cast<std::uint32_t>(std::clamp(movement.step_interval_ms, 0, 60000));
+	settings.task_timeout_ms = static_cast<std::uint32_t>(std::clamp(movement.task_timeout_seconds, 10, 86400)) * 1000;
+	return settings;
+}
+
 bot_session::bot_session(const session_context& context, int number)
 	: m_context(context)
 	, m_account(bot_account_name(context.config.accounts, number))
@@ -111,6 +120,8 @@ bot_session::bot_session(const session_context& context, int number)
 	, m_name_index(static_cast<std::size_t>(number) % context.names.size())
 	, m_name_stride(name_stride(number, context.names.size()))
 	, m_random(static_cast<std::mt19937::result_type>(number))
+	, m_nav(context.world, navigator_settings_from(context.config.movement), m_account,
+		[this](const void* data, std::size_t size) { send_game(data, size); })
 {
 }
 
@@ -144,14 +155,11 @@ void bot_session::update()
 	case state::awaiting_init_data:
 		if (in_state > init_timeout_ms) fail(std::format("no reply from the game server while {}", state_name()));
 		break;
+	case state::in_game:
+		m_nav.update(now);
+		break;
 	case state::logging_out:
-		if (static_cast<std::int32_t>(now - m_logout_at_ms) >= 0)
-		{
-			m_game->close();
-			hb::logger::log<hb::log_channel::sessions>("{}: logged out of {} ({},{}) after standing {} s", m_account, m_map_name,
-				m_x, m_y, (now - m_last_action_ms) / 1000);
-			enter_state(state::done);
-		}
+		update_logout(now);
 		break;
 	default:
 		break;
@@ -164,10 +172,9 @@ void bot_session::request_logout()
 	{
 	case state::in_game:
 	{
-		const int idle_seconds = std::max(m_context.config.logout.idle_seconds, min_logout_idle_seconds);
-		const std::uint32_t now = now_ms();
-		m_logout_at_ms = m_last_action_ms + static_cast<std::uint32_t>(idle_seconds) * 1000;
-		if (static_cast<std::int32_t>(m_logout_at_ms - now) < 0) m_logout_at_ms = now;
+		const int idle_seconds = std::clamp(m_context.config.logout.idle_seconds, min_logout_idle_seconds, 3600);
+		m_logout_idle_ms = static_cast<std::uint32_t>(idle_seconds) * 1000;
+		m_nav.cancel();
 		hb::logger::log<hb::log_channel::sessions>("{}: logging out, standing until {} s untouched", m_account, idle_seconds);
 		enter_state(state::logging_out);
 		break;
@@ -550,39 +557,79 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 
 	switch (header->msg_id)
 	{
-	case net::MsgId::ResponseInitPlayer:
-		if (m_state != state::awaiting_init_player) return;
-		if (header->msg_type != net::MsgType::Confirm)
-		{
-			fail("the game server refused the character (init player)");
-			return;
-		}
-		send_init_data_request();
-		enter_state(state::awaiting_init_data);
-		return;
+	case net::MsgId::ResponseInitPlayer:  on_init_player(header->msg_type); return;
+	case net::MsgId::ResponseInitData:    on_init_data(data, size); return;
+	case net::MsgId::ResponseMotion:      m_nav.on_motion_reply(data, size); return;
+	case net::MsgId::EntityUpdates:       m_nav.view().apply_entity_updates(data, size); return;
+	case net::MsgId::DynamicObject:       m_nav.view().apply_dynamic_object(data, size); return;
+	case net::MsgId::Notify:              on_notify(header->msg_type, data, size); return;
+	default:                              return;   // the rest of the world as a player sees it; bots need none of it yet
+	}
+}
 
-	case net::MsgId::ResponseInitData:
+void bot_session::on_init_player(std::uint16_t code)
+{
+	if (m_state != state::awaiting_init_player) return;
+	if (code != net::MsgType::Confirm)
 	{
-		if (m_state != state::awaiting_init_data) return;
-		const auto* init = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size);
-		if (!init)
-		{
-			fail("short init data");
-			return;
-		}
-		m_map_name = read_fixed(init->map_name);
-		m_x = init->pivot_x + hb::shared::view::PlayerPivotOffsetX;
-		m_y = init->pivot_y + hb::shared::view::PlayerPivotOffsetY;
-		m_last_action_ms = now_ms();
-		hb::logger::log<hb::log_channel::sessions>("{}: '{}' is in the game on {} at ({},{})", m_account, m_character, m_map_name,
-			m_x, m_y);
+		fail("the game server refused the character (init player)");
+		return;
+	}
+	send_init_data_request();
+	enter_state(state::awaiting_init_data);
+}
+
+void bot_session::on_init_data(const char* data, std::size_t size)
+{
+	if (m_state != state::awaiting_init_data && m_state != state::in_game && m_state != state::logging_out) return;
+	if (!hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size))
+	{
+		if (m_state == state::awaiting_init_data) fail("short init data");
+		return;
+	}
+	m_nav.on_init_data(data, size);
+	const tile_pos pos = m_nav.position();
+	if (m_state == state::awaiting_init_data)
+	{
+		hb::logger::log<hb::log_channel::sessions>("{}: '{}' is in the game on {} at ({},{})", m_account, m_character,
+			m_nav.map_name(), pos.x, pos.y);
+		if (!m_nav.on_map()) hb::logger::warn<hb::log_channel::sessions>("{}: no tile map for {}; it cannot walk here", m_account, m_nav.map_name());
 		enter_state(state::in_game);
 		return;
 	}
+	hb::logger::log<hb::log_channel::sessions>("{}: now on {} at ({},{})", m_account, m_nav.map_name(), pos.x, pos.y);
+}
 
-	default:
-		return;   // the world as a player sees it; standing bots need none of it yet
+void bot_session::on_notify(std::uint16_t code, const char* data, std::size_t size)
+{
+	switch (code)
+	{
+	case net::Notify::TeleportApproved:
+		m_nav.on_teleport_approved();
+		break;
+	case net::Notify::TeleportRejected:
+	{
+		const auto* rejected = hb::net::PacketCast<hb::net::PacketNotifyTeleportRejected>(data, size);
+		m_nav.on_teleport_rejected(rejected ? rejected->reason : -1);
+		break;
 	}
+	default:
+		break;
+	}
+}
+
+void bot_session::update_logout(std::uint32_t now)
+{
+	m_nav.update(now);   // times out a step still in flight
+	if (m_nav.busy() || static_cast<std::int32_t>(now - (m_nav.last_action_ms() + m_logout_idle_ms)) < 0) return;
+
+	m_game->close();
+	const tile_pos pos = m_nav.position();
+	const motion_stats& moves = m_nav.total_stats();
+	hb::logger::log<hb::log_channel::sessions>("{}: logged out of {} ({},{}) after standing {} s; session steps sent {}, confirmed {}, "
+		"refused {} ({}), teleports {}", m_account, m_nav.map_name(), pos.x, pos.y, (now - m_nav.last_action_ms()) / 1000,
+		moves.steps_sent, moves.steps_confirmed, moves.rejected_total(), moves.rejected_text(), moves.teleports);
+	enter_state(state::done);
 }
 
 void bot_session::send_init_data_request()
@@ -613,6 +660,7 @@ void bot_session::send_keepalive()
 
 void bot_session::send_game(const void* data, std::size_t size)
 {
+	if (!m_game) return;
 	const int result = m_game->send(static_cast<const char*>(data), size, random_key());
 	if (result < 0) fail(std::format("game send failed: {}", result));
 }

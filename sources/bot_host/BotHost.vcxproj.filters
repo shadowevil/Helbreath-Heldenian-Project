@@ -13,10 +13,17 @@
     <ClCompile Include="bot_credentials.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_handshake.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_log.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_map.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_names.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_navigator.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_net.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_path.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_session.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_walk_test.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_world_db.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_world_view.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\SQLite\sqlite3.c"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp"><Filter>Shared</Filter></ClCompile>
@@ -28,8 +35,14 @@
     <ClInclude Include="bot_credentials.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_handshake.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_log_channels.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_map.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_names.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_navigator.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_net.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_path.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_session.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_walk_test.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_world_db.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_world_view.h"><Filter>Source Files</Filter></ClInclude>
   </ItemGroup>
 </Project>

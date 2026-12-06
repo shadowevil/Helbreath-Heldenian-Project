@@ -1,0 +1,515 @@
+// bot_navigator.cpp: one bot's walking and doors. Protocol notes: bot_navigator.h.
+
+#include "bot_navigator.h"
+#include "bot_clock.h"
+#include "bot_log_channels.h"
+#include "entity/action_id.h"
+#include "game/action/action_result.h"
+#include "game/direction_helpers.h"
+#include "log.h"
+#include "net_messages.h"
+#include "packet/shared_packets.h"
+#include <algorithm>
+#include <format>
+
+namespace hb::bot_host
+{
+
+namespace net = hb::shared::net;
+namespace action = hb::shared::action;
+namespace dir = hb::shared::direction;
+
+constexpr std::uint32_t honest_walk_ms = 532;            // the client's shortest walk (action_timing.h); the interval never goes below it
+constexpr std::uint32_t motion_reply_timeout_ms = 5000;
+constexpr std::uint32_t teleport_auth_timeout_ms = 5000;
+constexpr std::uint32_t teleport_delay_ms = 150;          // the client's fade before RequestTeleport (teleport_manager.cpp)
+constexpr std::uint32_t arrival_timeout_ms = 15000;
+constexpr std::uint32_t entity_block_ms = 2500;           // how long a blocked_entity tile is avoided
+constexpr std::uint32_t too_fast_min_wait_ms = 600;
+constexpr std::uint32_t other_reject_wait_ms = 1000;      // held, invalid, knockback: back off before trying again
+constexpr std::uint32_t no_path_retry_ms = 1000;
+constexpr int max_consecutive_rejects = 20;
+constexpr int max_consecutive_too_fast = 5;               // the server disconnects past 10 in a clump (action_state.h disconnect_level_ms)
+constexpr int max_failed_plans = 15;
+constexpr std::size_t first_plan_expansions = 60000;      // a whole 300x300 map's walkable area, near enough
+constexpr std::size_t retry_plan_expansions = 4000;       // a retry only looks for a way round the entities near the bot
+
+/// <summary>Whether a is at or past b on the wrapping bot clock.</summary>
+static bool reached(std::uint32_t now, std::uint32_t at)
+{
+	return static_cast<std::int32_t>(now - at) >= 0;
+}
+
+/// <summary>The direction (1..8) of a one-tile step, 0 when the tiles are not neighbours.</summary>
+static int step_direction(tile_pos from, tile_pos to)
+{
+	for (int d = dir::north; d <= dir::northwest; ++d)
+	{
+		if (from.x + dir::OffsetX[d] == to.x && from.y + dir::OffsetY[d] == to.y) return d;
+	}
+	return 0;
+}
+
+static bool is_neighbour(tile_pos from, tile_pos to)
+{
+	return step_direction(from, to) != 0;
+}
+
+int motion_stats::rejected_total() const
+{
+	int total = 0;
+	for (const int count : rejected) total += count;
+	return total;
+}
+
+std::string motion_stats::rejected_text() const
+{
+	std::string text;
+	for (std::size_t reason = 0; reason < rejected.size(); ++reason)
+	{
+		if (rejected[reason] == 0) continue;
+		if (!text.empty()) text += ", ";
+		text += std::format("{} {}", action::to_string(static_cast<action::motion_reject::type>(reason)), rejected[reason]);
+	}
+	return text.empty() ? "none" : text;
+}
+
+navigator::navigator(const navigation_world& world, const navigator_settings& settings, std::string owner, send_function send)
+	: m_world(world)
+	, m_settings(settings)
+	, m_owner(std::move(owner))
+	, m_send(std::move(send))
+{
+	m_settings.step_interval_ms = std::max(m_settings.step_interval_ms, honest_walk_ms);
+}
+
+void navigator::count(int motion_stats::* field)
+{
+	++(m_task_stats.*field);
+	++(m_total_stats.*field);
+}
+
+bool navigator::walk_to(const std::string& map, int x, int y)
+{
+	if (!start_task(task_kind::walk)) return false;
+	m_goals = {{x, y}};
+	if (!m_grid || lowercase_map_name(map) != m_map_name)
+	{
+		finish(task_status::failed, std::format("the bot is on {}, not {}", m_map_name, map));
+		return false;
+	}
+	if (!m_grid->walkable(x, y))
+	{
+		finish(task_status::failed, "the tile cannot be walked on");
+		return false;
+	}
+	if (!check_reachable()) return false;
+	log_start();
+	return true;
+}
+
+bool navigator::go_through_door(const std::string& dest_map)
+{
+	if (!start_task(task_kind::door)) return false;
+	m_dest_map = lowercase_map_name(dest_map);
+	m_door_phase = door_phase::walking;
+	if (!m_grid)
+	{
+		finish(task_status::failed, std::format("no tile map for {}", m_map_name));
+		return false;
+	}
+	for (const tile_pos tile : m_world.world.door_tiles(m_map_name, m_dest_map))
+	{
+		if (m_grid->walkable(tile.x, tile.y)) m_goals.push_back(tile);
+	}
+	if (m_goals.empty())
+	{
+		finish(task_status::failed, std::format("{} has no door to {}", m_map_name, m_dest_map));
+		return false;
+	}
+	if (!check_reachable()) return false;
+	log_start();
+	return true;
+}
+
+bool navigator::check_reachable()
+{
+	const auto unreachable = [this](tile_pos goal) { return !m_grid->statically_reachable(m_pos, goal); };
+	std::erase_if(m_goals, unreachable);
+	if (!m_goals.empty()) return true;
+	finish(task_status::failed, std::format("no goal can be reached from ({},{}) over the terrain", m_pos.x, m_pos.y));
+	return false;
+}
+
+void navigator::cancel()
+{
+	if (m_status == task_status::running) finish(task_status::failed, "cancelled");
+}
+
+bool navigator::busy() const
+{
+	return m_pending || m_teleport_in_flight;
+}
+
+bool navigator::start_task(task_kind kind)
+{
+	if (m_teleport_in_flight)
+	{
+		// Neither a second auth nor a step may go out before the server answers this one
+		if (m_status != task_status::running)
+		{
+			m_status = task_status::failed;
+			m_failure = "teleport in flight";
+		}
+		return false;
+	}
+	m_kind = kind;
+	m_status = task_status::running;
+	m_failure.clear();
+	m_goals.clear();
+	m_dest_map.clear();
+	m_path.clear();
+	m_path_next = 0;
+	m_task_started_ms = now_ms();
+	m_phase_since_ms = m_task_started_ms;
+	m_retry_at_ms = m_task_started_ms;
+	m_failed_plans = 0;
+	m_consecutive_rejects = 0;
+	m_consecutive_too_fast = 0;
+	m_task_stats = {};
+	return true;
+}
+
+void navigator::log_start() const
+{
+	hb::logger::log<hb::log_channel::sessions>("{}: {} from {} ({},{})", m_owner, task_text(), m_map_name, m_pos.x, m_pos.y);
+}
+
+void navigator::finish(task_status status, const std::string& why)
+{
+	if (m_status != task_status::running) return;
+	m_status = status;
+	m_failure = why;
+	const double seconds = static_cast<double>(now_ms() - m_task_started_ms) / 1000.0;
+	const std::string outcome = status == task_status::done ? "done" : std::format("failed ({})", why);
+	const auto line = std::format("{}: {}: {} in {:.1f} s at {} ({},{}); steps sent {}, confirmed {}, refused {} ({}), plans {}, stale {}",
+		m_owner, task_text(), outcome, seconds, m_map_name, m_pos.x, m_pos.y, m_task_stats.steps_sent, m_task_stats.steps_confirmed,
+		m_task_stats.rejected_total(), m_task_stats.rejected_text(), m_task_stats.plans, m_task_stats.stale_replies);
+	if (status == task_status::done)
+	{
+		hb::logger::log<hb::log_channel::sessions>("{}", line);
+	}
+	else
+	{
+		hb::logger::warn<hb::log_channel::sessions>("{}", line);
+	}
+}
+
+std::string navigator::task_text() const
+{
+	switch (m_kind)
+	{
+	case task_kind::walk: return m_goals.empty() ? "walk" : std::format("walk to ({},{})", m_goals.front().x, m_goals.front().y);
+	case task_kind::door: return std::format("door to {}", m_dest_map);
+	case task_kind::none: break;
+	}
+	return "no task";
+}
+
+void navigator::update(std::uint32_t now)
+{
+	if (m_pending && reached(now, m_pending_sent_ms + motion_reply_timeout_ms))
+	{
+		// The reply may still come; it is then stale. A wrong tile is corrected by the next step's bad_origin refusal.
+		m_pending = false;
+		finish(task_status::failed, std::format("no reply to step {} within {} ms", m_pending_seq, motion_reply_timeout_ms));
+	}
+	if (m_teleport_in_flight)
+	{
+		// An approval whose task was cancelled is never claimed; anything else gets init data or a refusal, else it times out
+		const bool unclaimed = m_status != task_status::running && m_door_phase == door_phase::approved;
+		if (unclaimed || reached(now, m_teleport_since_ms + arrival_timeout_ms))
+		{
+			m_teleport_in_flight = false;
+			finish(task_status::failed, "no answer to the teleport");
+		}
+	}
+	if (m_status != task_status::running) return;
+
+	if (reached(now, m_task_started_ms + m_settings.task_timeout_ms))
+	{
+		finish(task_status::failed, std::format("not done within {} s", m_settings.task_timeout_ms / 1000));
+		return;
+	}
+
+	if (m_kind == task_kind::door)
+	{
+		switch (m_door_phase)
+		{
+		case door_phase::walking:
+			break;
+		case door_phase::awaiting_auth:
+			if (reached(now, m_phase_since_ms + teleport_auth_timeout_ms))
+			{
+				m_teleport_in_flight = false;
+				finish(task_status::failed, "no answer to the teleport request");
+			}
+			return;
+		case door_phase::approved:
+			if (reached(now, m_phase_since_ms + teleport_delay_ms)) send_teleport(now);
+			return;
+		case door_phase::awaiting_arrival:
+			return;   // the in-flight timeout above covers it
+		}
+	}
+	step(now);
+}
+
+void navigator::step(std::uint32_t now)
+{
+	if (m_pending || !m_grid || !reached(now, m_next_step_ms) || !reached(now, m_retry_at_ms)) return;
+
+	if (std::find(m_goals.begin(), m_goals.end(), m_pos) != m_goals.end())
+	{
+		if (m_kind == task_kind::door)
+		{
+			send_teleport_auth(now);
+		}
+		else
+		{
+			finish(task_status::done);
+		}
+		return;
+	}
+
+	const bool path_usable = m_path_next < m_path.size() && is_neighbour(m_pos, m_path[m_path_next])
+		&& !m_view.blocked(m_path[m_path_next].x, m_path[m_path_next].y, now);
+	if (!path_usable && !plan(now)) return;
+	send_step(now, m_path[m_path_next]);
+}
+
+bool navigator::plan(std::uint32_t now)
+{
+	// The goals were checked statically reachable when the task started, so a failed search means entities (or refused tiles) are in
+	// the way: retries search a short way only, enough to find a gap that opened
+	const tile_filter blocked = [this, now](int x, int y) { return m_view.blocked(x, y, now); };
+	const std::size_t expansions = m_failed_plans == 0 ? first_plan_expansions : retry_plan_expansions;
+	auto steps = m_world.finder.find(*m_grid, m_pos, m_goals, blocked, expansions);
+	if (!steps || steps->empty())
+	{
+		// Players and NPCs move on: try again a little later before giving up
+		if (++m_failed_plans > max_failed_plans)
+		{
+			finish(task_status::failed, std::format("no path from ({},{}) after {} tries", m_pos.x, m_pos.y, m_failed_plans));
+		}
+		m_retry_at_ms = now + no_path_retry_ms;
+		return false;
+	}
+	m_failed_plans = 0;
+	m_path = std::move(*steps);
+	m_path_next = 0;
+	count(&motion_stats::plans);
+	return true;
+}
+
+void navigator::send_step(std::uint32_t now, tile_pos next)
+{
+	hb::net::PacketCommandMotion request{};
+	request.base.header.msg_id = net::MsgId::CommandMotion;
+	request.base.header.msg_type = static_cast<std::uint16_t>(action::Type::Move);
+	request.base.seq = m_next_seq++;
+	request.base.x = static_cast<std::int16_t>(m_pos.x);
+	request.base.y = static_cast<std::int16_t>(m_pos.y);
+	request.base.dir = static_cast<std::uint8_t>(step_direction(m_pos, next));
+	request.base.time_ms = now;
+	m_send(&request, sizeof(request));
+
+	m_pending = true;
+	m_pending_seq = request.base.seq;
+	m_pending_target = next;
+	m_pending_sent_ms = now;
+	m_next_step_ms = now + m_settings.step_interval_ms;
+	count(&motion_stats::steps_sent);
+}
+
+void navigator::send_teleport_auth(std::uint32_t now)
+{
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::RequestTeleportAuth;
+	request.header.msg_type = 0;
+	m_send(&request, sizeof(request));
+	m_door_phase = door_phase::awaiting_auth;
+	m_phase_since_ms = now;
+	m_teleport_in_flight = true;
+	m_teleport_since_ms = now;
+	hb::logger::log<hb::log_channel::sessions>("{}: on the door tile ({},{}) of {}, asking to teleport", m_owner, m_pos.x, m_pos.y,
+		m_map_name);
+}
+
+void navigator::send_teleport(std::uint32_t now)
+{
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::RequestTeleport;
+	request.header.msg_type = net::MsgType::Confirm;
+	m_send(&request, sizeof(request));
+	m_door_phase = door_phase::awaiting_arrival;
+	m_phase_since_ms = now;
+	m_teleport_since_ms = now;
+	m_last_action_ms = now;
+}
+
+void navigator::on_teleport_approved()
+{
+	if (!m_teleport_in_flight || m_door_phase != door_phase::awaiting_auth) return;
+	m_door_phase = door_phase::approved;
+	m_phase_since_ms = now_ms();
+}
+
+void navigator::on_teleport_rejected(int reason)
+{
+	if (!m_teleport_in_flight || m_door_phase != door_phase::awaiting_auth) return;
+	m_teleport_in_flight = false;
+	finish(task_status::failed, std::format("teleport refused, reason {}", reason));
+}
+
+void navigator::on_init_data(const char* data, std::size_t size)
+{
+	const auto* init = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size);
+	if (!init) return;
+	const std::uint32_t now = now_ms();
+	const std::string previous_map = m_map_name;
+	m_map_name = lowercase_map_name(std::string(init->map_name, std::find(init->map_name, init->map_name + sizeof(init->map_name), '\0')));
+	m_pos = {init->pivot_x + hb::shared::view::PlayerPivotOffsetX, init->pivot_y + hb::shared::view::PlayerPivotOffsetY};
+	m_grid = m_world.maps.get(m_map_name);
+	m_view.reset(static_cast<std::uint16_t>(init->player_object_id));
+	const tile_pos origin{init->pivot_x + hb::shared::view::MapDataBufferX, init->pivot_y + hb::shared::view::MapDataBufferY};
+	if (!m_view.apply_map_block(origin, data + sizeof(*init), size - sizeof(*init)))
+	{
+		hb::logger::warn<hb::log_channel::sessions>("{}: the init data's map block does not parse; planning without its entities", m_owner);
+	}
+	// Every reply to a request sent before the teleport came before this message (one TCP stream): nothing is pending any more
+	m_pending = false;
+	m_teleport_in_flight = false;
+	m_path.clear();
+	m_last_action_ms = now;
+
+	if (m_status != task_status::running) return;
+	if (m_kind == task_kind::door && m_door_phase != door_phase::walking && m_map_name == m_dest_map)
+	{
+		count(&motion_stats::teleports);
+		finish(task_status::done);
+		return;
+	}
+	finish(task_status::failed, std::format("the server placed the bot on {} ({},{}) (was on {})", m_map_name, m_pos.x, m_pos.y,
+		previous_map));
+}
+
+void navigator::on_motion_reply(const char* data, std::size_t size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
+	if (!header) return;
+	const std::uint32_t now = now_ms();
+	switch (header->msg_type)
+	{
+	case action::Confirm::MoveConfirm:
+		on_move_confirm(data, size, now);
+		break;
+	case action::Confirm::MotionReject:
+		on_motion_reject(data, size, now);
+		break;
+	case action::Confirm::MotionConfirm:
+		if (const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionConfirm>(data, size);
+			reply && m_pending && reply->seq == m_pending_seq)
+		{
+			m_pending = false;
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+void navigator::on_move_confirm(const char* data, std::size_t size, std::uint32_t now)
+{
+	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(data, size);
+	if (!reply) return;
+	if (!m_pending || reply->seq != m_pending_seq)
+	{
+		count(&motion_stats::stale_replies);
+		return;
+	}
+	m_pending = false;
+	m_pos = {reply->x + hb::shared::view::CenterX, reply->y + hb::shared::view::CenterY};
+	m_view.apply_map_block({reply->x, reply->y}, data + sizeof(*reply), size - sizeof(*reply));
+	m_view.prune(m_pos, now);
+	m_last_action_ms = now;
+	m_consecutive_rejects = 0;
+	m_consecutive_too_fast = 0;
+	count(&motion_stats::steps_confirmed);
+
+	if (m_pos == m_pending_target && m_path_next < m_path.size() && m_path[m_path_next] == m_pos)
+	{
+		++m_path_next;
+	}
+	else
+	{
+		m_path.clear();   // not where the path expected: plan again from here
+	}
+}
+
+void navigator::on_motion_reject(const char* data, std::size_t size, std::uint32_t now)
+{
+	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(data, size);
+	if (!reply) return;
+	if (!m_pending || reply->seq != m_pending_seq)
+	{
+		count(&motion_stats::stale_replies);
+		return;
+	}
+	m_pending = false;
+	const tile_pos refused_target = m_pending_target;
+	const tile_pos sent_from = m_pos;
+	m_pos = {reply->x, reply->y};   // where the server has the bot, whatever the reason
+	m_path.clear();
+
+	const int reason = reply->reason;
+	const int wait_ms = reply->wait_ms;
+	if (reason >= 0 && reason < static_cast<int>(m_task_stats.rejected.size()))
+	{
+		++m_task_stats.rejected[reason];
+		++m_total_stats.rejected[reason];
+	}
+	hb::logger::log<hb::log_channel::sessions>("{}: step ({},{}) -> ({},{}) refused: {}, server tile ({},{}), wait {} ms", m_owner,
+		sent_from.x, sent_from.y, refused_target.x, refused_target.y, action::to_string(static_cast<action::motion_reject::type>(reason)),
+		m_pos.x, m_pos.y, wait_ms);
+
+	switch (reason)
+	{
+	case action::motion_reject::blocked_entity:
+		m_view.block_until(refused_target, now + entity_block_ms);
+		break;
+	case action::motion_reject::blocked_terrain:
+		m_view.block_for_map(refused_target);
+		break;
+	case action::motion_reject::bad_origin:
+		break;
+	case action::motion_reject::too_fast:
+		m_next_step_ms = now + std::max<std::uint32_t>(static_cast<std::uint32_t>(wait_ms), too_fast_min_wait_ms);
+		break;
+	default:
+		m_next_step_ms = now + other_reject_wait_ms;
+		break;
+	}
+
+	if (reason == action::motion_reject::too_fast && ++m_consecutive_too_fast > max_consecutive_too_fast)
+	{
+		// The server disconnects past ten timing refusals in a clump (action_state.h): stop well before that
+		finish(task_status::failed, std::format("{} too_fast refusals in a row", m_consecutive_too_fast));
+	}
+	else if (++m_consecutive_rejects > max_consecutive_rejects)
+	{
+		finish(task_status::failed, std::format("{} refusals in a row", m_consecutive_rejects));
+	}
+}
+
+} // namespace hb::bot_host

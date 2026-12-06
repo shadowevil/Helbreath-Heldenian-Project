@@ -61,6 +61,22 @@ struct logout_settings
 	int task_timeout_seconds = 600;
 };
 
+/// <summary>Where the server's world files are, read-only (HH-0653): the .amd tile maps and world.db.</summary>
+/// <tags>bots.json, world, map data</tags>
+struct world_settings
+{
+	std::string mapdata_dir = "../mapdata";    // relative to the config folder unless absolute (game/server/bots -> game/server/mapdata)
+	std::string world_db = "../db/world.db";
+};
+
+/// <summary>How the bots walk (HH-0653).</summary>
+/// <tags>bots.json, movement, pacing</tags>
+struct movement_settings
+{
+	int step_interval_ms = 560;          // between walk steps; raised to the honest minimum (532) when lower
+	int task_timeout_seconds = 300;      // one walk or door task
+};
+
 /// <summary>Where the bot reports go (d-156).</summary>
 /// <tags>bots.json, reports</tags>
 struct report_settings
@@ -77,6 +93,8 @@ struct bot_config
 	population_settings population;
 	std::vector<behaviour_settings> behaviours;
 	logout_settings logout;
+	world_settings world;
+	movement_settings movement;
 	report_settings reports;
 };
 
