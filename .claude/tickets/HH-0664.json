@@ -1,7 +1,7 @@
 {
   "id": "HH-0664",
   "summary": "Bot brain B2: melee hunting and loot, levels 1-5",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:31Z",
-  "updated": "2026-12-06T10:13:08Z",
+  "updated": "2026-12-06T13:50:52Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "5e6717fe"
+    ],
     "files": [
       ".claude/design/plans/hh-0655-bot-brain.md"
     ],
@@ -27,47 +29,47 @@
       "HH-0663"
     ]
   },
-  "body": "navigator attack and pick_up on the shared motion channel, combat-mode tracking, NPC config_id and ground items kept in world_view, target scoring, courtesy rules (never a player's kill or drop), judge_item, hunt_task on default and the farms (arefarm stone golems avoided). Verify the ground-item event layout first. Also the live check for HH-0659 (+100 gold per level-up).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a fresh bot kills rabbits and slimes, picks up its own drops, reaches level 3 or higher with 0 timing kicks and no pickup of a player's drop, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "body": "navigator attack and pick_up on the shared motion channel, combat-mode tracking, NPC config_id and ground items kept in world_view, target scoring, courtesy rules (never a player's kill or drop), judge_item, hunt_task on default and the farms (arefarm stone golems avoided). Verify the ground-item event layout first. Also the live check for HH-0659 (+100 gold per level-up).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a fresh bot kills rabbits and slimes, picks up its own drops, reaches level 3 or higher with 0 timing kicks and no pickup of a player's drop, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Review, 2026-12-06:** Opus reviewer: pass after fixes. No blocking issues; timing verified sound by reading. Should-fix: spell damage hides a player's engagement mid-fight; NPC id reuse vs death/kill matching; kill state across death/map change; combat flag set before echo; no mid-fight retreat; unthrottled loot replan. Plus nits 7-14. Live (first 4 min, 10 bots): 16 kills, pickups, level-ups with +100 gold, 0 too_fast; bots mutually yield the same monster (first-strike rule added to the fix list). Back with the editor.\n\nLive 2026-12-06, four 10-bot runs (04:50-07:49): fresh level-1 bots reached level 9-12; final run 279 kills, 98 own-drop pickups, 0 too_fast, all 10 logged out in town/farm buildings; first-strike courtesy (0 false leaves after round 1); 0-damage absorb monsters abandoned; level-up gold +100 seen live (HH-0659). Five Opus reviews, last passed; leftovers carried into HH-0667. brain-check 93/93 Windows and Linux. Commit 5e6717fe.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Melee hunting and loot",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T10:13:08Z",
-          "done": null
+          "done": "2026-12-06T10:44:49Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T10:44:49Z",
+          "done": "2026-12-06T10:44:49Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T13:50:51Z",
+          "done": "2026-12-06T13:50:51Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T13:50:52Z",
+          "done": "2026-12-06T13:50:52Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T13:50:52Z",
+          "done": "2026-12-06T13:50:52Z"
         }
       ]
     }

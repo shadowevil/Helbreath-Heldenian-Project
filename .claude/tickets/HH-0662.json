@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:07:08Z",
-  "updated": "2026-12-06T08:07:08Z",
+  "updated": "2026-12-06T10:15:24Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The two side farms differ: elvfarm has random_mob_generator_enabled 1 (level 1) and arefarm has 0 (sources/database/mapinfo/maps.data.sql, the arefarm and elvfarm rows, as of 2026-12-06; the live world.db agrees per the HH-0654 editor). Every other column of the two rows matches, so Elvine-side newcomers meet random monsters on their farm while Aresden-side ones do not.\n\nSeen live in the HH-0654 bot run (2026-12-06): bots crossing elvfarm met random monsters, bots crossing arefarm did not; an earlier HH-0653 run had bot-000002 hurt on elvfarm. Not known: what 2.20 / 3.82 set for the farms (Original-Helbreath/2.20-Map-Files and the 3.82 bundle map configs, random-mob-generator line) - compare before changing either row.\n\n**Done when:** both farm rows match the original source (or the difference is confirmed as original), checked in world.db after build_databases.py.\n\nSource: HH-0654 editor live run, 2026-12-06.\n"
+  "body": "The two side farms differ: elvfarm has random_mob_generator_enabled 1 (level 1) and arefarm has 0 (sources/database/mapinfo/maps.data.sql, the arefarm and elvfarm rows, as of 2026-12-06; the live world.db agrees per the HH-0654 editor). Every other column of the two rows matches, so Elvine-side newcomers meet random monsters on their farm while Aresden-side ones do not.\n\nSeen live in the HH-0654 bot run (2026-12-06): bots crossing elvfarm met random monsters, bots crossing arefarm did not; an earlier HH-0653 run had bot-000002 hurt on elvfarm. Not known: what 2.20 / 3.82 set for the farms (Original-Helbreath/2.20-Map-Files and the 3.82 bundle map configs, random-mob-generator line) - compare before changing either row.\n\n**Done when:** both farm rows match the original source (or the difference is confirmed as original), checked in world.db after build_databases.py.\n\nSource: HH-0654 editor live run, 2026-12-06.\n\n**Research, 2026-12-06:** 2.20 Original-Helbreath/2.20-Map-Files maps/arefarm/arefarm.TXT and elvfarm.TXT both have random-mob-generator = 1 1. Ours: sources/database/mapinfo/maps.data.sql line 7 has arefarm random_mob_generator_enabled 0, level 0 (elvfarm line 34 is 1, 1); world.db matches. Fix: set arefarm to 1, 1 and run build_databases.py with the server stopped; bundled with the next server restart (HH-0664 live run). Spot generator rows on both farms exceed 2.20 (later community data, origin unverified) - left as is. Report .claude/scratch/researcher/hh0662/report.md.\n"
 }

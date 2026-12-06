@@ -1,7 +1,7 @@
 {
   "id": "HH-0665",
   "summary": "Bot brain B3: stat spending and citizenship",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:31Z",
-  "updated": "2026-12-06T08:45:32Z",
+  "updated": "2026-12-06T13:51:00Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,5 +26,49 @@
       "HH-0664"
     ]
   },
-  "body": "build stat plans, LevelUpSettings, civil_right_task at level 5 in the home town or cityhall (never on default).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot reaching level 5 joins its home town, its points match its build plan, and both survive a relog, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "build stat plans, LevelUpSettings, civil_right_task at level 5 in the home town or cityhall (never on default).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot reaching level 5 joins its home town, its points match its build plan, and both survive a relog, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Stat spending and citizenship",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "active",
+          "started": "2026-12-06T13:51:00Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

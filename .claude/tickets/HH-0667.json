@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:32Z",
-  "updated": "2026-12-06T08:45:33Z",
+  "updated": "2026-12-06T13:36:09Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,5 +26,5 @@
       "HH-0666"
     ]
   },
-  "body": "shop list/buy/sell, bank deposit/withdraw, equip_item with requirement checks, a full bag triggers a return. Verify the weapon-skill manual behaviour first.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a full-bag bot sells, banks its surplus, buys potions and a better weapon, equips it and returns to hunt, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "shop list/buy/sell, bank deposit/withdraw, equip_item with requirement checks, a full bag triggers a return. Verify the weapon-skill manual behaviour first.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a full-bag bot sells, banks its surplus, buys potions and a better weapon, equips it and returns to hunt, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From the HH-0664 final review, 2026-12-06 (carry into B5):** (1) note_landed_hit (bot_tasks_hunt.cpp:730, bot_world_view.cpp:215) treats any rise in the target's hits_taken as the bot's own hit, so another attacker's hits can falsely refuse a working weapon for the session; call it only when the bot swung since the last rise and skip while a player is engaged (Damage entry attacker_weapon is a second check). (2) bot_session.cpp:248 - a weapon that breaks on its first counted hit is logged as an equip refusal; check durability 0 first. (3) refused equips are keyed by bag slot; refilled slots get skipped. Also: bots wear out the 300-durability starter dagger in ~300 hits and then fight bare-handed (7 of 10 by level 12 in the 2026-12-06 runs) - B5 must repair or buy.\n"
 }
