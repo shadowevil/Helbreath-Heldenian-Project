@@ -25,6 +25,7 @@
 - d-167 Every part of bot behaviour is tunable in bots.json. Before adding or changing any bot behaviour constant.
 - d-168 Bots choose when to PvP, as players do. Before designing bot PvP.
 - d-171 Bots run by default and walk only where a player would. Before changing bot movement.
+- d-172 Bots shout (sell, buy, party, help) with real intent, text from an editable bot-chat.json. Before building bot chat.
 
 ## d-147 Test bots are server-side only
 
@@ -174,3 +175,10 @@
 - Quote: "they seem to only walk around instead of preferring running - can we make sure they run except where it wouldn't make sense? Such as when invisible or behind a building" (after logging in to watch the bots).
 - Decided: a bot moves by running by default, as players do, and walks only where a player would: while invisible, when sneaking or hidden behind a building, when out of stamina, and similar cases. Every condition and threshold is tunable in bots.json (d-167). Server motion-timing limits stay in code.
 - Recorded in: HH-0675.
+
+## d-172 Bots shout, with real intent, from an editable bot-chat.json
+
+- Date: 2026-12-06.
+- Quote: "We should also implement communication in shouting. Advertising selling or looking for requests, etc..." Then "Editable bot-chat.json (Recommended)" (where shout text comes from) and "Yes, real intent (Recommended)" (whether shouts must be backed by what the bot really has and needs).
+- Decided: bots use shout chat as players do: advertising items to sell, asking to buy, looking for a party or help, and similar. The text comes from message templates in a hoster-editable bot-chat.json, filled from the bot's real bag, needs and plans; a bot only advertises what it carries and asks for what it needs, and a reply can lead to a real trade or party. How often and what kinds of shouts are tunable in bots.json (d-167). Answers the open bot-chat question.
+- Recorded in: HH-0670.

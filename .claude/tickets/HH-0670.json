@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:34Z",
-  "updated": "2026-12-06T17:29:49Z",
+  "updated": "2026-12-06T18:44:41Z",
   "links": {
     "commits": [],
     "files": [
@@ -27,5 +27,5 @@
       "HH-0669"
     ]
   },
-  "body": "plan section 5: party invites/accepts, receive-only trades, sparse chat lines and replies.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a real player is invited by a bot, can trade an item to it and gets a natural chat reply, and bots party with each other on a shared spot, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "plan section 5: party invites/accepts, receive-only trades, sparse chat lines and replies.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a real player is invited by a bot, can trade an item to it and gets a natural chat reply, and bots party with each other on a shared spot, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Scope added, 2026-12-06 (d-172):** bots shout as players do: advertise items they carry for sale, ask to buy what they need, look for a party or help, and similar. The text comes from templates in a hoster-editable `bot-chat.json` (shipped like bot-names.json), filled from the bot's real bag, needs and plans. A reply can lead to a real trade or party. Shout frequency and kinds are tunable in bots.json (d-167).\n"
 }
