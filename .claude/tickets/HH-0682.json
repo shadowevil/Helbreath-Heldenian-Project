@@ -1,0 +1,24 @@
+{
+  "id": "HH-0682",
+  "summary": "Split bot-host decisions sidecar (d-026) and repoint hook U1/P1 citations",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    2,
+    4,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T20:54:49Z",
+  "updated": "2026-12-06T20:54:49Z",
+  "links": {
+    "commits": [
+      "052b263a"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`.claude/docs/decisions/bot-host.md` was 15,947 bytes, over the 10 KB doc limit (d-026, measured with wc -c). Split into `bot-host.md` (setup and admission: d-147..d-158, d-160, d-165; 7,394 B) and `bot-behaviour.md` (behaviour: d-159, d-163, d-164, d-166..d-168, d-171, d-172, d-174, d-175; 8,934 B), entries moved byte for byte; `decisions.md` index updated. Hooks U1 and P1 cited d-167/d-175 at the old path: four one-line citation fixes, staged, reviewed (PASS), installed; live self-tests 88/88 and 69/69.\n\n**Done when:** both sidecars under 10 KB, index lines resolve, hook citations point at `bot-behaviour.md`, self-tests pass.\n\nSource: PM, 2026-12-06.\n"
+}

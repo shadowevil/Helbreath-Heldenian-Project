@@ -1,5 +1,5 @@
 """P1: every player-facing feature gets a blocking bot-support sub-task (user, 2026-12-06, d-175 in
-.claude/docs/decisions/bot-host.md: "Yes, every feature (Recommended)"; CLAUDE.md Workflow tickets bullet).
+.claude/docs/decisions/bot-behaviour.md: "Yes, every feature (Recommended)"; CLAUDE.md Workflow tickets bullet).
 
 The rule: a ticket for a new player-facing feature or mechanic has a sub-task for bot support (messages,
 task, planner score, bots.json tunables) that blocks it; the feature is not done until bots can use it. New

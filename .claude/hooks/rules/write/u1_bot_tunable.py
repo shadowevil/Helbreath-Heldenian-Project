@@ -1,5 +1,5 @@
 """U1: every part of the bot host's behaviour is tunable (user, 2026-12-06, d-167 in
-.claude/docs/decisions/bot-host.md): "Every part of the bots behavior should be tunable". Every
+.claude/docs/decisions/bot-behaviour.md): "Every part of the bots behavior should be tunable". Every
 behaviour constant in sources/bot_host/ (thresholds, timings, chances, weights, caps, back-offs, stat
 plans, item and price rules, courtesy and survival rules) is read from bots.json with today's value as
 its default. Protocol and server-safety limits (motion timing floors, message layouts) stay in code.
