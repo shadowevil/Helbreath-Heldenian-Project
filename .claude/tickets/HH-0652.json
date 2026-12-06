@@ -1,7 +1,7 @@
 {
   "id": "HH-0652",
   "summary": "Bot host: program skeleton, bots.json, one bot logs in and out",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:00Z",
-  "updated": "2026-12-06T06:38:49Z",
+  "updated": "2026-12-06T06:52:26Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "87e1acbc"
+    ],
     "files": [
       ".claude/design/plans/hh-0649-bot-host.md"
     ],
@@ -26,12 +28,12 @@
       "HH-0651"
     ]
   },
-  "body": "New program sources/bot_host/ (C++20, shared/ only, Windows and Linux builds, hb::logger per d-157). Generates game/server/bots/bots.json and bot-names.json (1000 names, d-154) on first run; handshake; creates or reuses a bot-NNNNNN account and character; LoginRequest, EnterGame, RequestInitPlayer; keepalive; clean logout.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** one bot logs in, stands in town, logs out and is saved, seen in the server log and player.db, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**Implement and build, 2026-12-06 (pm):** editor (Opus) done: sources/bot_host/ (config + names generation, credentials, handshake against HH-0651, net thread, login session), build.ps1 -Target BotHost, build_bot_host_linux.sh. Windows and Linux Debug 0 errors 0 warnings; handshake checked against a fake listener; not yet run against the real server. In Opus review.\n\n**Review, 2026-12-06 (pm):** Opus review PASS WITH FIXES (name-retry cap, never-overwrite on stat errors, port range, null shared_ptr, password HMAC domain label). Fixes sent back; then the first live --once run against the deployed HH-0651 server (bot port 127.0.0.1:9909 listening, secret created at start). Hurt-aware logout moves to HH-0654. Release Build ID question for the bot host noted for HH-0657.\n",
+  "body": "New program sources/bot_host/ (C++20, shared/ only, Windows and Linux builds, hb::logger per d-157). Generates game/server/bots/bots.json and bot-names.json (1000 names, d-154) on first run; handshake; creates or reuses a bot-NNNNNN account and character; LoginRequest, EnterGame, RequestInitPlayer; keepalive; clean logout.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** one bot logs in, stands in town, logs out and is saved, seen in the server log and player.db, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**Implement and build, 2026-12-06 (pm):** editor (Opus) done: sources/bot_host/ (config + names generation, credentials, handshake against HH-0651, net thread, login session), build.ps1 -Target BotHost, build_bot_host_linux.sh. Windows and Linux Debug 0 errors 0 warnings; handshake checked against a fake listener; not yet run against the real server. In Opus review.\n\n**Review, 2026-12-06 (pm):** Opus review PASS WITH FIXES (name-retry cap, never-overwrite on stat errors, port range, null shared_ptr, password HMAC domain label). Fixes sent back; then the first live --once run against the deployed HH-0651 server (bot port 127.0.0.1:9909 listening, secret created at start). Hurt-aware logout moves to HH-0654. Release Build ID question for the bot host noted for HH-0657.\n\n**Fixes and live run, 2026-12-06 (pm):** all five review fixes applied; Windows and Linux Debug rebuilt, 0 errors 0 warnings. Live `--once` run 1 against the running server: bot-000001 created, character 'Ithlas' created, entered the game on default (134,37), stood 30 s, logged out (server.log 00:41:48-00:42:19). Run 2 logged the same bot back in through the existing-account path (00:42:40-00:43:10). player.db (read-only): bot-000001 / Ithlas level 1 saved at default 134,37 (created at -1,-1, so the logout save worked). No hackevents, no audit_events. Fix re-review (Opus) running.\n\nLive 2026-12-06: bot-000001 created account and level-1 character Ithlas, entered the game on default (134,37), idled 30 s, logged out and was saved (player.db); a second run logged the same bot back in. Two Opus reviews passed with fixes applied (87e1acbc).\n",
   "goals": [
     {
       "id": "G1",
       "title": "Bot host skeleton",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -50,23 +52,23 @@
         {
           "id": "S3",
           "title": "Review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T06:33:27Z",
-          "done": null
+          "done": "2026-12-06T06:52:26Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T06:52:26Z",
+          "done": "2026-12-06T06:52:26Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T06:52:26Z",
+          "done": "2026-12-06T06:52:26Z"
         }
       ]
     }
