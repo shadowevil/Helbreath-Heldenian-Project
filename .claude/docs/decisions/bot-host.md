@@ -142,3 +142,10 @@
 - Quote: "I want this to be a feature not just a testing tool".
 - Decided: the bot host ships as a server feature that hosters can turn on to populate their world with lifelike players, built, deployed, configured, documented and held to the same quality as the server; finding bugs is a side benefit, not its purpose.
 - Recorded in: HH-0649, HH-0661.
+
+## d-166 Bot stat plans are configurable
+
+- Date: 2026-12-06.
+- Quote: "Yes, in B9" (answering: move the stat build plans into bots.json, in B9 or right after B5).
+- Decided: the stat build plans (per-build weights, milestones, leaning and CHR odds) move from bot_stat_plan.cpp into a bots.json stat_plans section, defaulting to today's values, done as part of B9 (HH-0671).
+- Recorded in: HH-0671.

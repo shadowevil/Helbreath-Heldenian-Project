@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:34Z",
-  "updated": "2026-12-06T08:45:34Z",
+  "updated": "2026-12-06T17:08:34Z",
   "links": {
     "commits": [],
     "files": [
@@ -25,5 +25,5 @@
       "HH-0670"
     ]
   },
-  "body": "personality ranges, hysteresis tuning, CPU and log-volume measurement in a 50-bot run, hoster docs for the brain keys (feeds HH-0661).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** 50 bots run 2 hours under budget with varied spots and pacing and no robotic patterns in a side-by-side review, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "personality ranges, hysteresis tuning, CPU and log-volume measurement in a 50-bot run, hoster docs for the brain keys (feeds HH-0661).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** 50 bots run 2 hours under budget with varied spots and pacing and no robotic patterns in a side-by-side review, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Added scope, 2026-12-06 (d-166, user: \"Yes, in B9\"):** move the stat build plans from bot_stat_plan.cpp (make_stat_plan: per-build weights, INT/STR milestones, leaning_chance 0.33, charisma_chance 0.10, caution-scaled VIT) into a bots.json stat_plans section with today's values as defaults, validated on load, and documented for hosters with the other brain keys.\n"
 }
