@@ -1,6 +1,7 @@
 // bot_tasks.cpp: the wander and logout tasks. Notes: bot_tasks.h.
 
 #include "bot_tasks.h"
+#include "bot_brain.h"
 #include "bot_clock.h"
 #include "bot_log_channels.h"
 #include "log.h"
@@ -91,17 +92,34 @@ std::vector<std::string> town_buildings(const bot_config& config, std::string_vi
 	return buildings;
 }
 
-std::unique_ptr<bot_task> choose_task(task_context& context)
+std::unique_ptr<bot_task> choose_task(task_context& context, bool leaving)
 {
-	return std::make_unique<wander_task>(context);
+	return context.brain.next_task(context, leaving);
 }
 
-wander_task::wander_task(task_context& context)
+wander_task::wander_task(task_context& context, std::optional<bot_time> duration_ms)
 {
+	if (duration_ms)
+	{
+		m_duration_ms = *duration_ms;
+		return;
+	}
 	const wander_settings& wander = context.config.wander;
 	const int low = std::clamp(wander.min_minutes, 0, 24 * 60) * 60;
 	const int high = std::clamp(wander.max_minutes, 0, 24 * 60) * 60;
 	m_duration_ms = static_cast<bot_time>(random_between(context.random, low, high)) * 1000;
+}
+
+std::string_view wander_task::phase_name() const
+{
+	switch (m_phase)
+	{
+	case phase::starting: return "starting";
+	case phase::travel:   return "travel";
+	case phase::pause:    return "pause";
+	case phase::leg:      return "leg";
+	}
+	return "unknown";
 }
 
 task_result wander_task::update(task_context& context, bot_time now)
@@ -298,6 +316,19 @@ logout_task::logout_task(task_context& context)
 	: m_listed(town_buildings(context.config, context.home_town))
 	, m_seen_deaths(context.session.deaths())
 {
+}
+
+std::string_view logout_task::phase_name() const
+{
+	switch (m_phase)
+	{
+	case phase::starting:    return "starting";
+	case phase::travel:      return "travel";
+	case phase::door:        return "door";
+	case phase::walk_off:    return "walk off";
+	case phase::logging_out: return "logging out";
+	}
+	return "unknown";
 }
 
 task_result logout_task::update(task_context& context, bot_time now)

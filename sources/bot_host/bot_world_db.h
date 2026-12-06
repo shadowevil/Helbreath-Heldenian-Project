@@ -3,12 +3,14 @@
 #pragma once
 
 #include "bot_map.h"
-#include <filesystem>
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+struct sqlite3;
 
 namespace hb::bot_host
 {
@@ -39,8 +41,12 @@ struct map_info
 class world_data
 {
 public:
-	/// <summary>Reads world.db read-only (SQLITE_OPEN_READONLY, so the server's live WAL is honoured) and closes it; nullopt, logged, on failure.</summary>
-	static std::optional<world_data> load(const std::filesystem::path& file);
+	/// <summary>Reads the teleport and map rows from an open world.db (game_data::load opens it read-only); nullopt, logged, on failure.</summary>
+	static std::optional<world_data> read(sqlite3* db);
+
+	/// <summary>How many teleport rows were read, over every map.</summary>
+	std::size_t teleport_count() const;
+	std::size_t map_count() const { return m_maps.size(); }
 
 	/// <summary>Every teleport row whose source tile is on the map.</summary>
 	const std::vector<teleport_row>& teleports_from(std::string_view map) const;

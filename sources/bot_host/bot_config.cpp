@@ -56,6 +56,26 @@ static bot_config default_config()
 	return config;
 }
 
+/// <summary>A trait range as bots.json writes it: [min, max].</summary>
+static ordered_json range_json(const trait_range& range)
+{
+	return ordered_json::array({range.min, range.max});
+}
+
+/// <summary>The personality ranges, trait by trait, in one place for writing and reading.</summary>
+/// <tags>bots.json, brain, personality</tags>
+template <typename ranges_type, typename visitor>
+static void for_each_trait(ranges_type& ranges, visitor&& visit)
+{
+	visit("caution", ranges.caution);
+	visit("sociability", ranges.sociability);
+	visit("chattiness", ranges.chattiness);
+	visit("greed", ranges.greed);
+	visit("curiosity", ranges.curiosity);
+	visit("session_minutes", ranges.session_minutes);
+	visit("pause_scale", ranges.pause_scale);
+}
+
 /// <summary>bots.json as written on first run, from default_config().</summary>
 /// <tags>bots.json, defaults, serialization</tags>
 static ordered_json to_json(const bot_config& config)
@@ -71,6 +91,8 @@ static ordered_json to_json(const bot_config& config)
 			{"level_max", behaviour.level_max},
 		});
 	}
+	ordered_json personality = ordered_json::object();
+	for_each_trait(config.brain.personality, [&personality](const char* name, const trait_range& range) { personality[name] = range_json(range); });
 
 	return {
 		{"server", {
@@ -122,6 +144,7 @@ static ordered_json to_json(const bot_config& config)
 		{"world", {
 			{"mapdata_dir", config.world.mapdata_dir},
 			{"world_db", config.world.world_db},
+			{"formulas_dir", config.world.formulas_dir},
 		}},
 		{"movement", {
 			{"step_interval_ms", config.movement.step_interval_ms},
@@ -129,6 +152,16 @@ static ordered_json to_json(const bot_config& config)
 		}},
 		{"reports", {
 			{"dir", config.reports.dir},
+		}},
+		{"brain", {
+			{"seed", config.brain.seed},
+			{"builds", {
+				{"warrior", config.brain.warrior_weight},
+				{"mage", config.brain.mage_weight},
+			}},
+			{"personality", personality},
+			{"knowledge_dir", config.brain.knowledge_dir},
+			{"decision_log", config.brain.decision_log},
 		}},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
@@ -236,12 +269,36 @@ static bot_config from_json(const ordered_json& root)
 	const ordered_json world = section("world");
 	read_key(world, "mapdata_dir", config.world.mapdata_dir);
 	read_key(world, "world_db", config.world.world_db);
+	read_key(world, "formulas_dir", config.world.formulas_dir);
 
 	const ordered_json movement = section("movement");
 	read_key(movement, "step_interval_ms", config.movement.step_interval_ms);
 	read_key(movement, "task_timeout_seconds", config.movement.task_timeout_seconds);
 
 	read_key(section("reports"), "dir", config.reports.dir);
+
+	const ordered_json brain = section("brain");
+	read_key(brain, "seed", config.brain.seed);
+	const auto builds = brain.find("builds");
+	if (builds != brain.end())
+	{
+		read_key(*builds, "warrior", config.brain.warrior_weight);
+		read_key(*builds, "mage", config.brain.mage_weight);
+	}
+	const auto personality = brain.find("personality");
+	if (personality != brain.end())
+	{
+		for_each_trait(config.brain.personality, [&personality](const char* name, trait_range& range)
+		{
+			const auto found = personality->find(name);
+			if (found == personality->end()) return;
+			const auto pair = found->get<std::vector<double>>();
+			if (pair.size() != 2 || pair[0] > pair[1]) throw std::out_of_range(std::format("brain.personality.{} must be [min, max]", name));
+			range = {pair[0], pair[1]};
+		});
+	}
+	read_key(brain, "knowledge_dir", config.brain.knowledge_dir);
+	read_key(brain, "decision_log", config.brain.decision_log);
 	return config;
 }
 

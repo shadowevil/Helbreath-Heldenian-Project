@@ -19,7 +19,9 @@
 namespace hb::bot_host
 {
 
-/// <summary>What a task works with: its bot's session, the world, the settings, and the bot's home town.</summary>
+class bot_brain;
+
+/// <summary>What a task works with: its bot's session, the world, the settings, the bot's home town, its brain and the game's rules.</summary>
 /// <tags>bot task, context</tags>
 struct task_context
 {
@@ -28,6 +30,8 @@ struct task_context
 	const bot_config& config;
 	const std::string& home_town;   // lowercase town map (aresden or elvine)
 	std::mt19937& random;
+	bot_brain& brain;
+	const game_data& data;
 };
 
 /// <summary>How a task's tick ended.</summary>
@@ -50,6 +54,8 @@ public:
 	virtual ~bot_task() = default;
 
 	virtual std::string_view name() const = 0;
+	/// <summary>Where in its work the task is, for the logs (a fault report names it).</summary>
+	virtual std::string_view phase_name() const = 0;
 	virtual task_result update(task_context& context, bot_time now) = 0;
 	void request_stop() { m_stop_requested = true; }
 	const std::string& failure() const { return m_failure; }
@@ -63,10 +69,9 @@ protected:
 /// <tags>logout, buildings</tags>
 std::vector<std::string> town_buildings(const bot_config& config, std::string_view town);
 
-/// <summary>The task a bot in the game takes next (the scheduler asks when it has none and is not leaving).</summary>
+/// <summary>The task a bot in the game takes next (the scheduler asks when it has none): the brain decides (bot_brain::next_task).</summary>
 /// <tags>bot task, behaviour selection</tags>
-/// <remarks>Until HH-0655 every bot wanders; the behaviours plug in here.</remarks>
-std::unique_ptr<bot_task> choose_task(task_context& context);
+std::unique_ptr<bot_task> choose_task(task_context& context, bool leaving);
 
 /// <summary>The placeholder behaviour: goes to the home town, then walks about it with pauses between legs, for a random time from
 /// bots.json's wander section. A leg goes near a listed building's entrance, near another player, or to a random tile (weighted);
@@ -75,9 +80,11 @@ std::unique_ptr<bot_task> choose_task(task_context& context);
 class wander_task : public bot_task
 {
 public:
-	explicit wander_task(task_context& context);
+	/// <summary>A wander of a random length from bots.json, or of duration_ms when given (the 60 s after a fault).</summary>
+	explicit wander_task(task_context& context, std::optional<bot_time> duration_ms = std::nullopt);
 
 	std::string_view name() const override { return "wander"; }
+	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
 
 private:
@@ -128,6 +135,7 @@ public:
 	explicit logout_task(task_context& context);
 
 	std::string_view name() const override { return "logout"; }
+	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
 
 private:

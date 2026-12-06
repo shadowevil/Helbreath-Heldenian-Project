@@ -121,6 +121,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="bot_config.cpp" />
+    <ClCompile Include="bot_brain.cpp" />
+    <ClCompile Include="bot_brain_check.cpp" />
+    <ClCompile Include="bot_character.cpp" />
+    <ClCompile Include="bot_game_data.cpp" />
+    <ClCompile Include="bot_knowledge.cpp" />
+    <ClCompile Include="bot_sqlite.cpp" />
     <ClCompile Include="bot_credentials.cpp" />
     <ClCompile Include="bot_handshake.cpp" />
     <ClCompile Include="bot_log.cpp" />
@@ -138,6 +144,7 @@
     <ClCompile Include="bot_world_view.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />
+    <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp" />
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp" />
     <ClCompile Include="..\dependencies\shared\version.cpp" />
@@ -151,6 +158,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="bot_clock.h" />
+    <ClInclude Include="bot_brain.h" />
+    <ClInclude Include="bot_brain_check.h" />
+    <ClInclude Include="bot_character.h" />
+    <ClInclude Include="bot_game_data.h" />
+    <ClInclude Include="bot_knowledge.h" />
+    <ClInclude Include="bot_sqlite.h" />
+    <ClInclude Include="bot_wire.h" />
     <ClInclude Include="bot_config.h" />
     <ClInclude Include="bot_credentials.h" />
     <ClInclude Include="bot_handshake.h" />

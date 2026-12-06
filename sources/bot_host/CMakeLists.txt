@@ -19,6 +19,12 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(BOT_HOST_SOURCES
+    bot_brain.cpp
+    bot_brain_check.cpp
+    bot_character.cpp
+    bot_game_data.cpp
+    bot_knowledge.cpp
+    bot_sqlite.cpp
     bot_config.cpp
     bot_credentials.cpp
     bot_handshake.cpp
@@ -40,6 +46,7 @@ set(BOT_HOST_SOURCES
 
 set(SHARED_SOURCES
     ../dependencies/shared/log/log_backend.cpp
+    ../dependencies/shared/game/formula_engine.cpp
     ../dependencies/shared/util/hmac.cpp
     ../dependencies/shared/util/sha256.cpp
     ../dependencies/shared/version.cpp

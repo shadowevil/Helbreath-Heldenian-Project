@@ -1,0 +1,471 @@
+// bot_character.cpp: the character model and its message parser. Notes: bot_character.h.
+
+#include "bot_character.h"
+#include "bot_game_data.h"
+#include "bot_log_channels.h"
+#include "bot_wire.h"
+#include "item/item_enums.h"
+#include "log.h"
+#include "net_messages.h"
+#include "packet/shared_packets.h"
+#include <algorithm>
+#include <format>
+#include <set>
+#include <utility>
+
+namespace hb::bot_host
+{
+
+namespace net = hb::shared::net;
+namespace limits = hb::shared::limits;
+
+/// <summary>A slot index from the wire, or -1 when it is outside the bag.</summary>
+static int bag_index(int index)
+{
+	return index >= 0 && index < limits::MaxItems ? index : -1;
+}
+
+item_slot item_slot::from_wire(const hb::net::PacketItemInstance& item)
+{
+	item_slot slot;
+	slot.item_id = item.item_id;
+	slot.count = item.count;
+	slot.durability = item.cur_durability;
+	slot.color = item.item_color;
+	slot.special_value1 = item.special_effect_value1;
+	slot.special_value2 = item.special_effect_value2;
+	slot.custom_made = item.custom_made;
+	slot.prefix_type = item.prefix_type;
+	slot.prefix_value = item.prefix_value;
+	slot.secondary_type = item.secondary_type;
+	slot.secondary_value = item.secondary_value;
+	slot.enchant_bonus = item.enchant_bonus;
+	return slot;
+}
+
+std::uint64_t bot_character::gold() const
+{
+	std::uint64_t total = 0;
+	for (const item_slot& slot : bag)
+	{
+		if (slot.item_id == hb::shared::item::ItemId::Gold) total += slot.count;
+	}
+	return total;
+}
+
+int bot_character::bag_used() const
+{
+	return static_cast<int>(std::count_if(bag.begin(), bag.end(), [](const item_slot& slot) { return !slot.empty(); }));
+}
+
+int bot_character::bank_used() const
+{
+	return static_cast<int>(std::count_if(bank.begin(), bank.end(), [](const item_slot& slot) { return !slot.empty(); }));
+}
+
+std::vector<int> bot_character::equipped_slots() const
+{
+	std::vector<int> slots;
+	for (std::size_t i = 0; i < bag.size(); ++i)
+	{
+		if (!bag[i].empty() && bag[i].equipped) slots.push_back(static_cast<int>(i));
+	}
+	return slots;
+}
+
+int bot_character::known_spells() const
+{
+	return static_cast<int>(std::count_if(magic_mastery.begin(), magic_mastery.end(), [](std::uint8_t known) { return known != 0; }));
+}
+
+std::string bot_character::side() const
+{
+	if (location.starts_with("are")) return "aresden";
+	if (location.starts_with("elv")) return "elvine";
+	return "none";
+}
+
+std::string bot_character::summary() const
+{
+	std::string items;
+	for (std::size_t i = 0; i < bag.size(); ++i)
+	{
+		const item_slot& slot = bag[i];
+		if (slot.empty()) continue;
+		items += std::format("{}{}:{}x{}{}", items.empty() ? "" : " ", i, slot.item_id, slot.count, slot.equipped ? "*" : "");
+	}
+	int skills = 0;
+	for (std::uint8_t value : skill_mastery) skills += value != 0 ? 1 : 0;
+	return std::format("level {} exp {} pool {} str {} vit {} dex {} int {} mag {} chr {} hp {}/{} mp {}/{} sp {}/{} hunger {} gold {} location {} "
+		"combat {} bag {} [{}] bank {} spells {} skills {}", level, exp, stat_points, stats.str, stats.vit, stats.dex, stats.intel, stats.mag,
+		stats.chr, hp, max_hp, mp, max_mp, sp, max_sp, hunger, gold(), location.empty() ? "?" : location, combat_mode ? "on" : "off", bag_used(),
+		items, bank_used(), known_spells(), skills);
+}
+
+character_parser::character_parser(bot_character& character, const game_data& data, const std::string& account)
+	: m_character(character)
+	, m_data(data)
+	, m_account(account)
+{
+}
+
+void character_parser::apply(const char* data, std::size_t size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
+	if (!header) return;
+	const std::uint16_t code = header->msg_type;
+	switch (header->msg_id)
+	{
+	case net::MsgId::PlayerCharacterContents: on_character_contents(data, size); return;
+	case net::MsgId::PlayerItemListContents:  on_item_list(data, size); return;
+	case net::MsgId::ResponseInitData:        on_init_data(data, size); return;
+	case net::MsgId::ResponseCivilRight:      on_civil_right(code, data, size); return;
+	case net::MsgId::ResponseRetrieveItem:    on_retrieve_item(code, data, size); return;
+	case net::MsgId::Notify:                  on_notify(code, data, size); return;
+	default:                                  return;
+	}
+}
+
+void character_parser::on_notify(std::uint16_t code, const char* data, std::size_t size)
+{
+	switch (code)
+	{
+	case net::Notify::Mp:                     on_mp(data, size); return;
+	case net::Notify::Sp:                     on_sp(data, size); return;
+	case net::Notify::Exp:                    on_exp(data, size); return;
+	case net::Notify::LevelUp:
+	case net::Notify::SettingSuccess:
+	case net::Notify::StateChangeSuccess:
+	case net::Notify::ForceStatRefresh:       on_stat_snapshot(code, data, size); return;
+	case net::Notify::LevelUpPoints:          on_level_up_points(data, size); return;
+	case net::Notify::ForceMasteryRefresh:    on_mastery_snapshot(data, size); return;
+	case net::Notify::Skill:                  on_skill(data, size); return;
+	case net::Notify::Hunger:                 on_hunger(data, size); return;
+	case net::Notify::MagicStudySuccess:      on_magic_learned(data, size); return;
+	case net::Notify::ItemObtained:           on_item_gained(data, size); return;
+	case net::Notify::ItemObtainedBulk:       on_items_gained(data, size); return;
+	case net::Notify::ItemPurchased:          on_item_bought(data, size); return;
+	case net::Notify::set_item_count:         on_item_count(data, size); return;
+	case net::Notify::ItemDepletedEraseItem:  on_item_depleted(data, size); return;
+	case net::Notify::DropItemFinEraseItem:   on_item_dropped(data, size); return;
+	case net::Notify::GiveItemFinEraseItem:   on_item_given(data, size); return;
+	case net::Notify::ItemReleased:           on_item_released(data, size); return;
+	case net::Notify::ItemToBank:             on_item_banked(data, size); return;
+	case net::Notify::ItemPosList:            on_item_positions(data, size); return;
+	case net::Notify::SettingFailed:          on_counted(m_character.settings_failed, data, size, code); return;
+	case net::Notify::MagicStudyFail:         on_counted(m_character.study_failed, data, size, code); return;
+	case net::Notify::CannotCarryMoreItem:    on_counted(m_character.cannot_carry, data, size, code); return;
+	case net::Notify::NotEnoughGold:          on_counted(m_character.not_enough_gold, data, size, code); return;
+	case net::Notify::ItemSold:               on_counted(m_character.items_sold, data, size, code); return;
+	case net::Notify::TravelerLimitedLevel:   m_character.traveller_capped = true; return;
+	default:                                  return;
+	}
+}
+
+void character_parser::on_character_contents(const char* data, std::size_t size)
+{
+	const auto* contents = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(data, size);
+	if (!contents) return malformed(net::MsgId::PlayerCharacterContents, 0, size);
+	m_character.level = contents->level;
+	m_character.stats = {contents->str, contents->vit, contents->dex, contents->intel, contents->mag, contents->chr};
+	m_character.stat_points = contents->lu_point;
+	m_character.exp = contents->exp;
+	m_character.mp = contents->mp;
+	m_character.sp = contents->sp;
+	m_character.location = read_fixed(contents->location);
+	m_character.max_stat_value = contents->max_stats;
+	m_character.max_level = contents->max_level;
+	m_character.have_contents = true;
+	update_maxima();
+}
+
+void character_parser::on_item_list(const char* data, std::size_t size)
+{
+	// The message is the item list header, the bag entries, the bank header, the bank entries, then the mastery (packet_response.h);
+	// each offset is checked before it is read, as the client's init_item_list does
+	const auto* header = hb::net::PacketCast<hb::net::PacketResponseItemListHeader>(data, size);
+	if (!header || header->item_count > limits::MaxItems) return malformed(net::MsgId::PlayerItemListContents, 0, size);
+	const std::size_t bag_count = header->item_count;
+	const std::size_t bank_offset = sizeof(hb::net::PacketResponseItemListHeader) + bag_count * sizeof(hb::net::PacketItemListEntry);
+	const auto* bank_header = size >= bank_offset
+		? hb::net::PacketCast<hb::net::PacketResponseBankItemListHeader>(data + bank_offset, size - bank_offset) : nullptr;
+	if (!bank_header || bank_header->bank_item_count > limits::MaxBankItems) return malformed(net::MsgId::PlayerItemListContents, 0, size);
+	const std::size_t bank_count = bank_header->bank_item_count;
+	const std::size_t mastery_offset = bank_offset + sizeof(hb::net::PacketResponseBankItemListHeader)
+		+ bank_count * sizeof(hb::net::PacketBankListEntry);
+	if (size < mastery_offset + sizeof(hb::net::PacketResponseMasteryData)) return malformed(net::MsgId::PlayerItemListContents, 0, size);
+
+	// Resent on every map change: the lists are replaced whole
+	m_character.bag.fill({});
+	const auto* entries = reinterpret_cast<const hb::net::PacketItemListEntry*>(data + sizeof(hb::net::PacketResponseItemListHeader));
+	for (std::size_t i = 0; i < bag_count; ++i)
+	{
+		m_character.bag[i] = item_slot::from_wire(entries[i].item);
+		m_character.bag[i].equipped = entries[i].is_equipped != 0;
+	}
+	m_character.bank.clear();
+	const auto* bank_entries = reinterpret_cast<const hb::net::PacketBankListEntry*>(data + bank_offset
+		+ sizeof(hb::net::PacketResponseBankItemListHeader));
+	for (std::size_t i = 0; i < bank_count; ++i) m_character.bank.push_back(item_slot::from_wire(bank_entries[i].item));
+
+	const auto* mastery = reinterpret_cast<const hb::net::PacketResponseMasteryData*>(data + mastery_offset);
+	for (std::size_t i = 0; i < m_character.magic_mastery.size(); ++i) m_character.magic_mastery[i] = static_cast<std::uint8_t>(mastery->magic_mastery[i]);
+	for (std::size_t i = 0; i < m_character.skill_mastery.size(); ++i) m_character.skill_mastery[i] = mastery->skill_mastery[i];
+	m_character.have_items = true;
+}
+
+void character_parser::on_init_data(const char* data, std::size_t size)
+{
+	const auto* init = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(data, size);
+	if (!init) return malformed(net::MsgId::ResponseInitData, 0, size);
+	// cur_location is the map's town, not the character's citizenship: location stays as contents and civil right say
+	m_character.combat_mode = init->appearance.is_walking;
+}
+
+void character_parser::on_civil_right(std::uint16_t code, const char* data, std::size_t size)
+{
+	if (code != 1) return;   // 0: refused (client network_messages_player.cpp)
+	const auto* civil = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, size);
+	if (!civil) return malformed(net::MsgId::ResponseCivilRight, code, size);
+	m_character.location = read_fixed(civil->location);
+	hb::logger::log<hb::log_channel::brain>("{}: joined {}", m_account, m_character.location);
+}
+
+void character_parser::on_retrieve_item(std::uint16_t code, const char* data, std::size_t size)
+{
+	if (code == net::MsgType::Reject) return;
+	const auto* retrieved = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(data, size);
+	if (!retrieved) return malformed(net::MsgId::ResponseRetrieveItem, code, size);
+	const std::size_t bank_slot = retrieved->bank_index;
+	const int slot = bag_index(retrieved->item_index);
+	if (slot < 0 || bank_slot >= m_character.bank.size() || m_character.bank[bank_slot].empty()) return;
+
+	// As the client (retrieve_item_handler): a stackable joins the bag slot the server named; anything else moves into it.
+	// An item with no config row counts as stackable, as there.
+	const item_info* info = m_data.item(m_character.bank[bank_slot].item_id);
+	const bool stackable = !info || info->stackable;
+	item_slot& target = m_character.bag[static_cast<std::size_t>(slot)];
+	if (!stackable || target.empty())
+	{
+		if (!target.empty()) return;   // the lists agree again at the next item list
+		target = m_character.bank[bank_slot];
+		target.equipped = false;
+	}
+	m_character.bank.erase(m_character.bank.begin() + static_cast<std::ptrdiff_t>(bank_slot));
+}
+
+void character_parser::on_mp(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyMP>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::Mp, size);
+	m_character.mp = static_cast<int>(notify->mp);
+}
+
+void character_parser::on_sp(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifySP>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::Sp, size);
+	m_character.sp = static_cast<int>(notify->sp);
+}
+
+void character_parser::on_exp(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyExp>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::Exp, size);
+	m_character.exp = notify->exp;
+}
+
+void character_parser::on_stat_snapshot(std::uint16_t code, const char* data, std::size_t size)
+{
+	const auto* snapshot = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, size);
+	if (!snapshot) return malformed(net::MsgId::Notify, code, size);
+	const int level_before = m_character.level;
+	m_character.level = snapshot->level;
+	m_character.stats = {snapshot->str, snapshot->vit, snapshot->dex, snapshot->intel, snapshot->mag, snapshot->chr};
+	m_character.stat_points = snapshot->levelup_points;
+	if (code == net::Notify::LevelUp)
+	{
+		m_character.exp = 0;   // the Exp notify that follows carries the remainder (client HandleLevelUp)
+		hb::logger::log<hb::log_channel::brain>("{}: level {} -> {}, {} points to spend", m_account, level_before, m_character.level,
+			m_character.stat_points);
+	}
+	update_maxima();
+}
+
+void character_parser::on_level_up_points(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyLevelUpPoints>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::LevelUpPoints, size);
+	m_character.stat_points = notify->lu_point;
+}
+
+void character_parser::on_mastery_snapshot(const char* data, std::size_t size)
+{
+	const auto* snapshot = hb::net::PacketCast<hb::net::PacketNotifyMasterySnapshot>(data, size);
+	if (!snapshot) return malformed(net::MsgId::Notify, net::Notify::ForceMasteryRefresh, size);
+	std::copy(std::begin(snapshot->magic_mastery), std::end(snapshot->magic_mastery), m_character.magic_mastery.begin());
+	std::copy(std::begin(snapshot->skill_mastery), std::end(snapshot->skill_mastery), m_character.skill_mastery.begin());
+}
+
+void character_parser::on_skill(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifySkill>(data, size);
+	if (!notify || notify->skill_index >= m_character.skill_mastery.size()) return malformed(net::MsgId::Notify, net::Notify::Skill, size);
+	m_character.skill_mastery[notify->skill_index] = static_cast<std::uint8_t>(std::min<int>(notify->skill_value, 255));
+}
+
+void character_parser::on_hunger(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyHunger>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::Hunger, size);
+	m_character.hunger = notify->hunger;
+}
+
+void character_parser::on_magic_learned(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyMagicStudySuccess>(data, size);
+	if (!notify || notify->magic_id >= m_character.magic_mastery.size()) return malformed(net::MsgId::Notify, net::Notify::MagicStudySuccess, size);
+	m_character.magic_mastery[notify->magic_id] = 1;
+	const magic_info* magic = m_data.magic(notify->magic_id);
+	hb::logger::log<hb::log_channel::brain>("{}: learned {}", m_account, magic ? magic->name : std::format("magic {}", notify->magic_id));
+}
+
+void character_parser::on_item_gained(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemGained>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemObtained, size);
+	place(item_slot::from_wire(notify->item), true);
+}
+
+void character_parser::on_items_gained(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemsGained>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemObtainedBulk, size);
+	// Each copy takes its own slot, no stack merge, until the bag is full (client HandleItemObtainedBulk)
+	const item_slot item = item_slot::from_wire(notify->item);
+	const int copies = std::min<int>(notify->item_count, limits::MaxItems);
+	for (int n = 0; n < copies; ++n)
+	{
+		if (place(item, false) < 0) break;
+	}
+}
+
+void character_parser::on_item_bought(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemBought>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemPurchased, size);
+	place(item_slot::from_wire(notify->item), true);
+}
+
+void character_parser::on_item_count(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifySetItemCount>(data, size);
+	const int slot = notify ? bag_index(notify->item_index) : -1;
+	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::set_item_count, size);
+	item_slot& item = m_character.bag[static_cast<std::size_t>(slot)];
+	if (!item.empty()) item.count = notify->count;
+}
+
+void character_parser::on_item_depleted(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemDepletedEraseItem>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemDepletedEraseItem, size);
+	erase_slot(notify->item_index);
+}
+
+void character_parser::on_item_dropped(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinEraseItem>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::DropItemFinEraseItem, size);
+	erase_slot(notify->item_index);
+}
+
+void character_parser::on_item_given(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinEraseItem>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::GiveItemFinEraseItem, size);
+	erase_slot(notify->item_index);
+}
+
+void character_parser::on_item_released(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemSlot>(data, size);
+	const int slot = notify ? bag_index(notify->item_index) : -1;
+	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::ItemReleased, size);
+	m_character.bag[static_cast<std::size_t>(slot)].equipped = false;
+}
+
+void character_parser::on_item_banked(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemBanked>(data, size);
+	if (!notify || notify->bank_index >= limits::MaxBankItems) return malformed(net::MsgId::Notify, net::Notify::ItemToBank, size);
+	const std::size_t index = notify->bank_index;
+	if (index >= m_character.bank.size()) m_character.bank.resize(index + 1);
+	item_slot& slot = m_character.bank[index];
+	// As the client (HandleItemToBank): an empty slot takes it; an occupied one is refreshed only when is_new is 0
+	if (slot.empty() || notify->is_new == 0) slot = item_slot::from_wire(notify->item);
+}
+
+void character_parser::on_item_positions(const char* data, std::size_t size)
+{
+	// Where the items are drawn in the client's bag; a bot has no window, so only the size is checked
+	if (!hb::net::PacketCast<hb::net::PacketNotifyItemPosList>(data, size)) malformed(net::MsgId::Notify, net::Notify::ItemPosList, size);
+}
+
+void character_parser::on_counted(int& counter, const char* data, std::size_t size, std::uint16_t code)
+{
+	if (!hb::net::PacketCast<hb::net::PacketHeader>(data, size)) return malformed(net::MsgId::Notify, code, size);
+	++counter;
+}
+
+int character_parser::place(const item_slot& item, bool may_merge)
+{
+	auto& bag = m_character.bag;
+	const item_info* info = m_data.item(item.item_id);
+	if (may_merge && info && info->stackable)
+	{
+		const auto stack = std::find_if(bag.begin(), bag.end(), [&item](const item_slot& slot) { return slot.item_id == item.item_id; });
+		if (stack != bag.end())
+		{
+			stack->count += item.count;
+			return static_cast<int>(stack - bag.begin());
+		}
+	}
+	const auto free = std::find_if(bag.begin(), bag.end(), [](const item_slot& slot) { return slot.empty(); });
+	if (free == bag.end())
+	{
+		hb::logger::warn<hb::log_channel::brain>("{}: item {} gained with a full bag; the bag view may differ until the next item list", m_account,
+			item.item_id);
+		return -1;
+	}
+	*free = item;
+	free->equipped = false;
+	return static_cast<int>(free - bag.begin());
+}
+
+void character_parser::erase_slot(int index)
+{
+	const int slot = bag_index(index);
+	if (slot >= 0) m_character.bag[static_cast<std::size_t>(slot)] = {};
+}
+
+void character_parser::update_maxima()
+{
+	const stat_block& stats = m_character.stats;
+	const int level = m_character.level;
+	m_character.max_hp = m_data.max_hp(level, stats.str, stats.vit);
+	m_character.max_mp = m_data.max_mp(level, stats.intel, stats.mag);
+	m_character.max_sp = m_data.max_sp(level, stats.str);
+	m_character.max_load = m_data.max_load(level, stats.str);
+}
+
+void character_parser::malformed(std::uint32_t msg_id, std::uint16_t code, std::size_t size)
+{
+	// Main thread only: one line per message type for the whole run, however many bots receive it
+	static std::set<std::pair<std::uint32_t, std::uint16_t>> logged;
+	if (!logged.insert({msg_id, code}).second) return;
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: message 0x{:08X}/0x{:04X} of {} bytes cannot be read; ignored (logged once)",
+		m_account, msg_id, code, size);
+}
+
+} // namespace hb::bot_host

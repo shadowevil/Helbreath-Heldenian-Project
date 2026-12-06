@@ -12,6 +12,7 @@ enum class log_channel : int
 	main,       // bot_host.log
 	network,    // bot_network.log
 	sessions,   // bot_sessions.log: one line per login, refusal and logout
+	brain,      // bot_brain.log: personalities, brain files, character summaries and every decision (HH-0663)
 
 	count
 };
@@ -23,6 +24,7 @@ constexpr std::string_view channel_name(log_channel ch)
 	case log_channel::main:     return "main";
 	case log_channel::network:  return "network";
 	case log_channel::sessions: return "sessions";
+	case log_channel::brain:    return "brain";
 	default:                    return "unknown";
 	}
 }

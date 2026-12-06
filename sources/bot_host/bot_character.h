@@ -1,0 +1,150 @@
+// bot_character.h: the bot's character as the server tells it (HH-0663): level, exp, stats, pools, hunger, side, bag, bank, spells
+// and skills, kept up to date by character_parser from the same messages the client reads.
+
+#pragma once
+
+#include "bot_knowledge.h"
+#include "net_constants.h"
+#include "packet/packet_notify.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+class game_data;
+
+/// <summary>One bag or bank slot: the item's instance data, as PacketItemInstance carries it; item_id 0 is an empty slot.</summary>
+/// <tags>item, bag, bank</tags>
+struct item_slot
+{
+	int item_id = 0;
+	std::uint64_t count = 0;
+	int durability = 0;
+	int color = 0;
+	int special_value1 = 0;
+	int special_value2 = 0;
+	int custom_made = 0;
+	int prefix_type = 0;
+	int prefix_value = 0;
+	int secondary_type = 0;
+	int secondary_value = 0;
+	int enchant_bonus = 0;
+	bool equipped = false;   // bag only
+
+	bool empty() const { return item_id <= 0; }
+	static item_slot from_wire(const hb::net::PacketItemInstance& item);
+};
+
+/// <summary>The character: what the server last said about it. HP is written by the session (it times the logout wait from HP drops);
+/// everything else by character_parser.</summary>
+/// <tags>bot character, stats, inventory</tags>
+/// <remarks>Maxima are not on the wire: they come from the server's formulas (game_data) whenever level or stats change. Hunger is
+/// unknown (-1) until the first Hunger notify. The combat-mode flag is the init data's appearance.is_walking (unverified).</remarks>
+struct bot_character
+{
+	int level = 0;                       // 0 until PlayerCharacterContents
+	std::uint32_t exp = 0;               // progress into the current level; the next costs game_data::exp_to_next(level)
+	int stat_points = 0;                 // unspent level-up points
+	stat_block stats;
+	int hp = 0;
+	int mp = 0;
+	int sp = 0;
+	int max_hp = 0;
+	int max_mp = 0;
+	int max_sp = 0;
+	int max_load = 0;
+	int hunger = -1;
+	std::string location;                // "NONE" (traveller), aresden, elvine, arehunter, elvhunter
+	bool combat_mode = false;
+	int max_stat_value = 0;              // the server's cap per stat (contents)
+	int max_level = 0;
+	bool traveller_capped = false;       // TravelerLimitedLevel: exp is pinned until it joins a town
+	std::array<item_slot, hb::shared::limits::MaxItems> bag{};
+	std::vector<item_slot> bank;         // as the client lists it: a retrieved slot closes the gap
+	std::array<std::uint8_t, hb::shared::limits::MaxMagicType> magic_mastery{};
+	std::array<std::uint8_t, hb::shared::limits::MaxSkillType> skill_mastery{};
+	bool have_contents = false;          // PlayerCharacterContents came
+	bool have_items = false;             // PlayerItemListContents came
+
+	// Refusals and answers a planner reacts to, counted since login
+	int cannot_carry = 0;
+	int not_enough_gold = 0;
+	int settings_failed = 0;
+	int study_failed = 0;
+	int items_sold = 0;
+
+	/// <summary>The gold carried: the counts of every Gold (item 90) slot.</summary>
+	std::uint64_t gold() const;
+	/// <summary>How many bag slots hold an item.</summary>
+	int bag_used() const;
+	/// <summary>How many bank slots hold an item (a banked notify can leave empty slots below its index).</summary>
+	int bank_used() const;
+	/// <summary>The bag slots marked equipped.</summary>
+	std::vector<int> equipped_slots() const;
+	/// <summary>How many spells it knows.</summary>
+	int known_spells() const;
+	/// <summary>aresden, elvine, or none for a traveller.</summary>
+	std::string side() const;
+	/// <summary>One line: level, exp, stats, pool, HP/MP/SP, hunger, gold, side, bag (id x count, * equipped), bank, spells, skills.</summary>
+	std::string summary() const;
+};
+
+/// <summary>Keeps a bot_character up to date from the game messages it is fed, the way the client's handlers keep theirs.</summary>
+/// <tags>bot character, parser, protocol</tags>
+/// <remarks>Fed every game packet before the session's own handling. Each message is size-checked (PacketCast, and the item list's
+/// three offsets as the client's init_item_list checks them); a short or malformed one is logged once for the whole host per message
+/// type and ignored. New items go where the client puts them, so slot numbers match the server's: a stackable joins the slot that
+/// already holds its id, anything else takes the first empty slot; a bulk gain never merges.</remarks>
+class character_parser
+{
+public:
+	character_parser(bot_character& character, const game_data& data, const std::string& account);
+
+	/// <summary>Applies one game packet (header included); the messages it does not track are ignored.</summary>
+	void apply(const char* data, std::size_t size);
+
+private:
+	void on_notify(std::uint16_t code, const char* data, std::size_t size);
+	void on_character_contents(const char* data, std::size_t size);
+	void on_item_list(const char* data, std::size_t size);
+	void on_init_data(const char* data, std::size_t size);
+	void on_civil_right(std::uint16_t code, const char* data, std::size_t size);
+	void on_retrieve_item(std::uint16_t code, const char* data, std::size_t size);
+	void on_mp(const char* data, std::size_t size);
+	void on_sp(const char* data, std::size_t size);
+	void on_exp(const char* data, std::size_t size);
+	void on_stat_snapshot(std::uint16_t code, const char* data, std::size_t size);
+	void on_level_up_points(const char* data, std::size_t size);
+	void on_mastery_snapshot(const char* data, std::size_t size);
+	void on_skill(const char* data, std::size_t size);
+	void on_hunger(const char* data, std::size_t size);
+	void on_magic_learned(const char* data, std::size_t size);
+	void on_item_gained(const char* data, std::size_t size);
+	void on_items_gained(const char* data, std::size_t size);
+	void on_item_bought(const char* data, std::size_t size);
+	void on_item_count(const char* data, std::size_t size);
+	void on_item_depleted(const char* data, std::size_t size);
+	void on_item_dropped(const char* data, std::size_t size);
+	void on_item_given(const char* data, std::size_t size);
+	void on_item_released(const char* data, std::size_t size);
+	void on_item_banked(const char* data, std::size_t size);
+	void on_item_positions(const char* data, std::size_t size);
+	void on_counted(int& counter, const char* data, std::size_t size, std::uint16_t code);
+
+	/// <summary>Puts a gained item where the client would: into its stack, else the first empty slot; -1 when the bag is full.</summary>
+	int place(const item_slot& item, bool may_merge);
+	void erase_slot(int index);
+	void update_maxima();
+	/// <summary>Logs that a message could not be read, once per message type for the whole host.</summary>
+	void malformed(std::uint32_t msg_id, std::uint16_t code, std::size_t size);
+
+	bot_character& m_character;
+	const game_data& m_data;
+	const std::string& m_account;
+};
+
+} // namespace hb::bot_host

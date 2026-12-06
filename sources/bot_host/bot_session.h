@@ -2,11 +2,15 @@
 
 #pragma once
 
+#include "bot_character.h"
 #include "bot_config.h"
 #include "bot_credentials.h"
+#include "bot_game_data.h"
+#include "bot_knowledge.h"
 #include "bot_navigator.h"
 #include "bot_net.h"
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <random>
@@ -16,7 +20,8 @@
 namespace hb::bot_host
 {
 
-/// <summary>What every session shares: the settings, the names, the secret, the network thread and the world it walks in.</summary>
+/// <summary>What every session shares: the settings, the names, the secret, the network thread, the world it walks in, the game's
+/// rules and the folder the brain files live in.</summary>
 /// <tags>bot session, context</tags>
 struct session_context
 {
@@ -25,6 +30,8 @@ struct session_context
 	std::shared_ptr<const bot_secret> secret;
 	net_service& net;
 	navigation_world world;
+	const game_data& data;
+	std::filesystem::path knowledge_dir;
 };
 
 /// <summary>One bot played through the player protocol, driven by update() on the main thread.</summary>
@@ -48,7 +55,8 @@ public:
 		failed,
 	};
 
-	bot_session(const session_context& context, int number);
+	/// <summary>A session for account number; a character it has to create spends its stats by build.</summary>
+	bot_session(const session_context& context, int number, build_kind build);
 
 	// The navigator's send callback holds this: a session never moves (hold many by std::unique_ptr)
 	bot_session(const bot_session&) = delete;
@@ -67,17 +75,24 @@ public:
 	/// cancels the logout: the session is in_game again, and whoever asked must ask again.</summary>
 	void request_logout();
 
+	/// <summary>Closes the session at once, as a failure: for a bot that keeps throwing even while it logs out (HH-0663 isolation).</summary>
+	void abandon(const std::string& why);
+
 	state current_state() const { return m_state; }
 	bool finished() const { return m_state == state::done || m_state == state::failed; }
 	const std::string& account() const { return m_account; }
-	const std::string& character() const { return m_character; }
+	const std::string& character_name() const { return m_character; }
 	/// <summary>Why the session failed; empty unless the state is failed.</summary>
 	const std::string& failure_reason() const { return m_failure; }
+	/// <summary>Whether this session created the character it plays.</summary>
+	bool created_character() const { return m_created_character; }
 
+	/// <summary>The character as the server last told it (bot_character.h).</summary>
+	const bot_character& character() const { return m_stats; }
 	/// <summary>The character's hit points as the server last told them (init data, character contents, steps, HP notifies).</summary>
-	int hp() const { return m_hp; }
-	/// <summary>The character's level from PlayerCharacterContents; 0 before it came.</summary>
-	int level() const { return m_level; }
+	int hp() const { return m_stats.hp; }
+	/// <summary>The character's level from PlayerCharacterContents and level-ups; 0 before it came.</summary>
+	int level() const { return m_stats.level; }
 	/// <summary>When the hit points last went down (bot clock); nullopt when they never did.</summary>
 	std::optional<bot_time> last_hp_drop_ms() const { return m_last_hp_drop_ms; }
 	/// <summary>Killed and not yet restarted; the session sends RequestRestart on its own.</summary>
@@ -117,7 +132,7 @@ private:
 	/// <summary>ResponseInitData: the first after login enters the game; later ones (a teleport) go to the navigator.</summary>
 	void on_init_data(const char* data, std::size_t size);
 	void on_notify(std::uint16_t code, const char* data, std::size_t size);
-	/// <summary>PlayerCharacterContents: the level and the HP baseline.</summary>
+	/// <summary>PlayerCharacterContents: the HP baseline (the parser takes the rest).</summary>
 	void on_character_contents(const char* data, std::size_t size);
 	/// <summary>ResponseMotion: a step's HP, then the navigator.</summary>
 	void on_motion_reply(std::uint16_t code, const char* data, std::size_t size);
@@ -144,6 +159,8 @@ private:
 	std::string m_account;
 	std::string m_password;   // never logged
 	std::string m_character;
+	build_kind m_build;
+	bool m_created_character = false;
 	std::size_t m_name_index = 0;
 	std::size_t m_name_stride = 1;   // step through the names on name_taken, different per account
 	int m_name_attempts = 0;
@@ -174,10 +191,10 @@ private:
 	std::string m_logout_map;
 	bot_time m_logout_stood_ms = 0;
 
-	// The character as the server reports it
-	int m_hp = 0;
+	// The character as the server reports it: HP written by set_hp, the rest by the parser
+	bot_character m_stats;
+	character_parser m_parser;
 	bool m_have_hp = false;
-	int m_level = 0;
 	std::optional<bot_time> m_last_hp_drop_ms;
 	bool m_dead = false;
 	int m_deaths = 0;

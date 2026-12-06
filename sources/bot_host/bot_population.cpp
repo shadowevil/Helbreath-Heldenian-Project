@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <format>
 #include <numbers>
+#include <stdexcept>
 
 namespace hb::bot_host
 {
@@ -24,6 +26,10 @@ constexpr bot_time drain_stagger_max_ms = 60000;       // ... at random up to th
 constexpr std::size_t leaver_pool = 3;                 // a leaver is drawn from this many of the longest online
 constexpr int leave_spacing_min_ms = 1000;             // between two bots chosen to leave
 constexpr int leave_spacing_max_ms = 6000;
+constexpr bot_time fault_wander_ms = 60000;            // after a caught exception the bot wanders this long (HH-0663)
+constexpr bot_time fault_window_ms = 60 * minute_ms;   // faults counted over this long,
+constexpr std::size_t faults_before_logout = 3;        // ... and this many log the bot out where it stands
+constexpr bot_time progress_interval_ms = 10 * minute_ms;
 
 /// <summary>The bot's home town: no citizenship yet (a traveller), so derived from its number: odd aresden, even elvine.</summary>
 static std::string home_town_of(int number)
@@ -80,6 +86,8 @@ bot_population::bot_population(const session_context& context, const std::filesy
 		agent->number = accounts.start + i;
 		agent->home_town = home_town_of(agent->number);
 		agent->random = seeded_engine(device, agent->number);
+		agent->brain = std::make_unique<bot_brain>(bot_account_name(accounts, agent->number), agent->number, context.config, context.data,
+			context.knowledge_dir);
 		m_agents.push_back(std::move(agent));
 	}
 
@@ -88,7 +96,12 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	m_csv.open(csv_file, std::ios::binary | std::ios::trunc);
 	if (!m_csv) hb::logger::warn("Population: cannot write {}; the run goes on without its CSV", csv_file.string());
 	m_csv << "minute,elapsed_s,target,online,logging_in,in_game,leaving,logins,logouts_inside,logouts_outside,failures,deaths\n";
+	const std::filesystem::path progress_file = log_dir / std::format("progress_{}.csv", unix_seconds);
+	m_progress.open(progress_file, std::ios::binary | std::ios::trunc);
+	if (!m_progress) hb::logger::warn("Population: cannot write {}; the run goes on without it", progress_file.string());
+	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s\n";
 	m_started_ms = now_ms();
+	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
 	m_next_login_ms = m_started_ms;
 	m_next_leave_ms = m_started_ms;
@@ -122,11 +135,96 @@ void bot_population::update()
 		write_csv_row(now, target, current);
 		m_next_csv_ms += minute_ms;
 	}
+	if (reached(now, m_next_progress_ms))
+	{
+		write_progress_rows(now);
+		m_next_progress_ms += progress_interval_ms;
+	}
 }
 
 void bot_population::update_agent(bot_agent& agent, bot_time now)
 {
 	if (!agent.session) return;
+	try
+	{
+		run_agent(agent, now);
+	}
+	catch (const std::exception& failure)
+	{
+		on_agent_fault(agent, now, failure.what());
+	}
+	catch (...)
+	{
+		on_agent_fault(agent, now, "an exception that is not a std::exception");
+	}
+}
+
+void bot_population::on_agent_fault(bot_agent& agent, bot_time now, const std::string& what)
+{
+	try
+	{
+		handle_agent_fault(agent, now, what);
+	}
+	catch (...)
+	{
+		try
+		{
+			hb::logger::error<hb::log_channel::sessions>("bot {}: report candidate: handling its fault threw as well; the session is dropped "
+				"and the bot benched for an hour", agent.number);
+		}
+		catch (...)
+		{
+			// Even the log line failed; dropping the session below is all that is left to do
+		}
+		clear_session(agent);
+		agent.benched = true;
+		agent.available_at_ms = now + fault_window_ms;
+	}
+}
+
+void bot_population::handle_agent_fault(bot_agent& agent, bot_time now, const std::string& what)
+{
+	while (!agent.faults.empty() && reached(now, agent.faults.front() + fault_window_ms)) agent.faults.pop_front();
+	agent.faults.push_back(now);
+	const std::string account = agent.brain->knowledge().account();
+	const std::string task = agent.task ? std::format("{} ({})", agent.task->name(), agent.task->phase_name()) : "none";
+	hb::logger::error<hb::log_channel::sessions>("{}: report candidate: exception in its update (task {}): {}; the task is dropped "
+		"(fault {} in the last hour)", account, task, what, agent.faults.size());
+	agent.task.reset();
+	agent.next_task_at_ms.reset();
+	if (!agent.session)
+	{
+		// It threw before it had a session (while logging in): wait, as after a failed login
+		agent.available_at_ms = std::max(agent.available_at_ms, now + failure_cooldown_ms);
+		bench_if_faulty(agent, now);
+		return;
+	}
+	if (agent.session->finished())
+	{
+		on_session_end(agent, now);   // it threw on the way out: finish the bookkeeping here so the session does not linger
+		return;
+	}
+
+	if (agent.faults.size() < faults_before_logout)
+	{
+		agent.recovering = true;
+		return;
+	}
+	if (agent.session->current_state() == bot_session::state::in_game)
+	{
+		hb::logger::warn<hb::log_channel::sessions>("{}: {} faults in an hour; logging it out where it stands", account, agent.faults.size());
+		agent.fault_logout = true;
+		agent.session->request_logout();
+		return;
+	}
+	// Still throwing while it logs out (or logs in): close it
+	agent.session->abandon(std::format("{} faults in an hour, the last while {}", agent.faults.size(),
+		agent.session->current_state() == bot_session::state::logging_out ? "logging out" : "logging in"));
+	on_session_end(agent, now);
+}
+
+void bot_population::run_agent(bot_agent& agent, bot_time now)
+{
 	bot_session& session = *agent.session;
 	session.update();
 	if (session.finished())
@@ -135,11 +233,17 @@ void bot_population::update_agent(bot_agent& agent, bot_time now)
 		return;
 	}
 	if (session.current_state() != bot_session::state::in_game) return;
+	if (agent.fault_logout)
+	{
+		session.request_logout();   // a death cancelled the logout the faults asked for: ask again
+		return;
+	}
 	if (!agent.online_since_ms)
 	{
 		agent.online_since_ms = now;
 		++m_entered;
 	}
+	agent.brain->update(session, now);
 	if (agent.leave_at_ms && reached(now, *agent.leave_at_ms))
 	{
 		agent.leave_at_ms.reset();
@@ -148,25 +252,29 @@ void bot_population::update_agent(bot_agent& agent, bot_time now)
 			agent.task ? agent.task->name() : "next");
 	}
 
-	task_context context{session, m_context.world, m_context.config, agent.home_town, agent.random};
+	task_context context{session, m_context.world, m_context.config, agent.home_town, agent.random, *agent.brain, m_context.data};
 	if (!agent.task)
 	{
 		if (agent.next_task_at_ms && !reached(now, *agent.next_task_at_ms)) return;   // backing off after a failed task
 		agent.next_task_at_ms.reset();
-		if (agent.leaving)
+		if (agent.recovering && !agent.leaving)
 		{
-			agent.task = std::make_unique<logout_task>(context);
-			agent.logout_assigned = true;
+			agent.task = agent.brain->recovery_task(context, fault_wander_ms);
 		}
 		else
 		{
-			agent.task = choose_task(context);
+			agent.task = choose_task(context, agent.leaving);
+			agent.logout_assigned = agent.leaving;
 		}
+		agent.recovering = false;
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
 		agent.task->request_stop();
 	}
+#ifndef NDEBUG
+	maybe_inject_fault(agent, now);
+#endif
 
 	const task_result result = agent.task->update(context, now);
 	if (result == task_result::running) return;
@@ -181,6 +289,19 @@ void bot_population::update_agent(bot_agent& agent, bot_time now)
 	if (agent.logout_assigned) session.request_logout();   // the logout task never ends by itself; if it did, leave where it stands
 	agent.task.reset();
 }
+
+#ifndef NDEBUG
+void bot_population::maybe_inject_fault(bot_agent& agent, bot_time now)
+{
+	constexpr bot_time first_ms = 20000;   // the first throw this long into a session,
+	constexpr bot_time every_ms = 70000;   // ... then one every this long (past the 60 s wander)
+	if (m_fault_bot != agent.number) return;
+	if (!agent.next_fault_ms) agent.next_fault_ms = now + first_ms;
+	if (!reached(now, *agent.next_fault_ms)) return;
+	agent.next_fault_ms = now + every_ms;
+	throw std::runtime_error("injected fault (--inject-fault, a Debug build test)");
+}
+#endif
 
 void bot_population::on_task_failed(bot_agent& agent, bot_time now)
 {
@@ -203,6 +324,18 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 {
 	const bot_session& session = *agent.session;
 	m_deaths += session.deaths();
+	try
+	{
+		agent.brain->on_logout(session, now);
+	}
+	catch (const std::exception& failure)
+	{
+		hb::logger::error<hb::log_channel::sessions>("{}: report candidate: its brain threw at logout: {}", session.account(), failure.what());
+	}
+	catch (...)
+	{
+		hb::logger::error<hb::log_channel::sessions>("{}: report candidate: its brain threw at logout (not a std::exception)", session.account());
+	}
 	const int cooldown_s = std::clamp(m_context.config.population.relogin_cooldown_seconds, 0, 86400);
 	if (session.current_state() == bot_session::state::done)
 	{
@@ -237,6 +370,22 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 		agent.available_at_ms = now + std::max(failure_cooldown_ms * static_cast<bot_time>(agent.consecutive_failures),
 			static_cast<bot_time>(cooldown_s) * 1000);
 	}
+	bench_if_faulty(agent, now);
+	clear_session(agent);
+}
+
+void bot_population::bench_if_faulty(bot_agent& agent, bot_time now)
+{
+	while (!agent.faults.empty() && reached(now, agent.faults.front() + fault_window_ms)) agent.faults.pop_front();
+	if (agent.faults.size() < faults_before_logout) return;
+	agent.available_at_ms = std::max(agent.available_at_ms, agent.faults.back() + fault_window_ms);
+	agent.benched = true;
+	hb::logger::warn<hb::log_channel::sessions>("{}: benched until its last fault is an hour old ({} faults in the last hour); "
+		"back in {} min", agent.brain->knowledge().account(), agent.faults.size(), (agent.available_at_ms - now + minute_ms - 1) / minute_ms);
+}
+
+void bot_population::clear_session(bot_agent& agent) noexcept
+{
 	agent.session.reset();
 	agent.task.reset();
 	agent.leaving = false;
@@ -244,6 +393,9 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 	agent.online_since_ms.reset();
 	agent.leave_at_ms.reset();
 	agent.next_task_at_ms.reset();
+	agent.next_fault_ms.reset();
+	agent.recovering = false;
+	agent.fault_logout = false;
 	agent.task_failures = 0;
 }
 
@@ -277,7 +429,21 @@ void bot_population::schedule(bot_time now, int target, const counts& current)
 			if (agent->session || !reached(now, agent->available_at_ms)) continue;
 			if (!next || agent->available_at_ms < next->available_at_ms) next = agent.get();
 		}
-		if (next) log_in(*next, now);
+		if (next)
+		{
+			try
+			{
+				log_in(*next, now);
+			}
+			catch (const std::exception& failure)
+			{
+				on_agent_fault(*next, now, std::format("while logging in: {}", failure.what()));
+			}
+			catch (...)
+			{
+				on_agent_fault(*next, now, "while logging in: an exception that is not a std::exception");
+			}
+		}
 	}
 	// While draining every bot already has its own leave time
 	if (!m_draining && current.active() > target && reached(now, m_next_leave_ms)) choose_leaver(now);
@@ -292,7 +458,14 @@ bool bot_population::may_log_in(bot_time now)
 
 void bot_population::log_in(bot_agent& agent, bot_time now)
 {
-	agent.session = std::make_unique<bot_session>(m_context, agent.number);
+	if (agent.benched)
+	{
+		hb::logger::log<hb::log_channel::sessions>("{}: back from the bench; its fault count starts again", agent.brain->knowledge().account());
+		agent.benched = false;
+		agent.faults.clear();
+	}
+	agent.brain->on_login();
+	agent.session = std::make_unique<bot_session>(m_context, agent.number, agent.brain->build());
 	agent.session->start();
 	m_login_times.push_back(now);
 	const int spacing = static_cast<int>(minute_ms) / std::max(m_context.config.population.logins_per_minute, 1);
@@ -365,6 +538,26 @@ void bot_population::write_csv_row(bot_time now, int target, const counts& curre
 	m_csv.flush();
 	hb::logger::log("Population: target {}, online {} (logging in {}, in game {}, leaving {})", target, current.online(), current.logging_in,
 		current.in_game, current.leaving);
+}
+
+void bot_population::write_progress_rows(bot_time now)
+{
+	for (const auto& agent : m_agents)
+	{
+		if (!agent->session || !agent->online_since_ms) continue;
+		const auto start_exp = agent->brain->session_start_exp();
+		if (!start_exp) continue;   // the character is not known yet
+		const bot_session& session = *agent->session;
+		const bot_character& character = session.character();
+		const bot_time online_ms = now - *agent->online_since_ms;
+		const std::uint64_t total = m_context.data.total_exp(character.level, character.exp);
+		const std::uint64_t earned = total > *start_exp ? total - *start_exp : 0;   // a death costs exp
+		const double exp_per_hour = online_ms > 0 ? static_cast<double>(earned) * 3600000.0 / static_cast<double>(online_ms) : 0.0;
+		m_progress << std::format("{},{},{},{},{},{},{},{:.0f},{},{},{},{}\n", (now - m_started_ms) / 1000, session.account(),
+			session.character_name(), build_name(agent->brain->build()), character.level, character.exp, m_context.data.exp_to_next(character.level),
+			exp_per_hour, character.gold(), session.navigation().map_name(), session.deaths(), online_ms / 1000);
+	}
+	m_progress.flush();
 }
 
 void bot_population::log_summary() const

@@ -13,6 +13,7 @@ static constexpr std::string_view channel_filenames[] =
 	"bot_host.log",       // main
 	"bot_network.log",    // network
 	"bot_sessions.log",   // sessions
+	"bot_brain.log",      // brain
 };
 static_assert(std::size(channel_filenames) == static_cast<size_t>(hb::log_channel::count));
 

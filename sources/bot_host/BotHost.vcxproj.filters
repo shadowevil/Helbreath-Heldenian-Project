@@ -24,11 +24,18 @@
     <ClCompile Include="bot_tasks.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_walk_test.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_world_db.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_brain.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_brain_check.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_character.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_game_data.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_knowledge.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_sqlite.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_world_view.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\dependencies\SQLite\sqlite3.c"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp"><Filter>Shared</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\version.cpp"><Filter>Shared</Filter></ClCompile>
   </ItemGroup>
@@ -49,6 +56,13 @@
     <ClInclude Include="bot_tasks.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_walk_test.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_world_db.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_brain.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_brain_check.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_character.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_game_data.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_knowledge.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_sqlite.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_wire.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_world_view.h"><Filter>Source Files</Filter></ClInclude>
   </ItemGroup>
 </Project>

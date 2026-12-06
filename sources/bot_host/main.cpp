@@ -12,10 +12,16 @@
 //     --walk-test   with --once: instead of standing, goes through a door of its map, walks 25 steps on the other side and
 //                   logs out (HH-0653); --door names the destination map, else the nearest usable door is taken
 //     --bot         the account number --once uses (default: accounts.start in bots.json)
+//   BotHost [--config-dir <dir>] --brain-check
+//     --brain-check checks the brain against the real game data (world.db, formulas), no server; exit 0 when every check passed
+//   Debug builds only: --inject-fault <number> with the wave: that bot throws from its update now and then (HH-0663 isolation test)
 
+#include "bot_brain_check.h"
 #include "bot_config.h"
 #include "bot_clock.h"
 #include "bot_credentials.h"
+#include "bot_game_data.h"
+#include "bot_knowledge.h"
 #include "bot_log_channels.h"
 #include "bot_map.h"
 #include "bot_names.h"
@@ -23,7 +29,6 @@
 #include "bot_population.h"
 #include "bot_session.h"
 #include "bot_walk_test.h"
-#include "bot_world_db.h"
 #include "log.h"
 #include "version.h"
 #include <algorithm>
@@ -54,6 +59,8 @@ struct options
 	bool once = false;
 	bool wave = false;
 	bool walk_test = false;
+	bool brain_check = false;
+	std::optional<int> inject_fault;   // Debug builds only
 	std::optional<std::string> door_to;
 	std::optional<int> bot_number;
 	std::optional<int> duration_minutes;
@@ -82,7 +89,13 @@ static void print_usage()
 		"  --once              log one bot in, stand 30 s, log it out and exit\n"
 		"  --walk-test         with --once: go through a door, walk 25 steps beyond it, log out\n"
 		"  --door              the walk test's destination map (default: the nearest usable door)\n"
-		"  --bot               account number for --once (default: accounts.start)\n";
+		"  --bot               account number for --once (default: accounts.start)\n"
+		"       BotHost [--config-dir <dir>] --brain-check\n"
+		"  --brain-check       check the brain against world.db and the formulas (no server) and exit\n"
+#ifndef NDEBUG
+		"  --inject-fault <n>  with the wave (Debug builds only): bot n throws from its update now and then\n"
+#endif
+		;
 }
 
 /// <summary>A whole number of at least minimum; nullopt when the text is not one.</summary>
@@ -120,6 +133,16 @@ static std::optional<options> parse_options(int argc, char** argv)
 		{
 			parsed.walk_test = true;
 		}
+		else if (arg == "--brain-check")
+		{
+			parsed.brain_check = true;
+		}
+#ifndef NDEBUG
+		else if (arg == "--inject-fault")
+		{
+			understood = number_option(i, 0, parsed.inject_fault);
+		}
+#endif
 		else if (arg == "--door" && i + 1 < argc)
 		{
 			parsed.door_to = argv[++i];
@@ -158,7 +181,7 @@ static std::optional<options> parse_options(int argc, char** argv)
 			return std::nullopt;
 		}
 	}
-	if (parsed.once && parsed.wave)
+	if ((parsed.once && parsed.wave) || (parsed.brain_check && (parsed.once || parsed.wave)) || (parsed.inject_fault && parsed.once))
 	{
 		print_usage();
 		return std::nullopt;
@@ -169,11 +192,14 @@ static std::optional<options> parse_options(int argc, char** argv)
 /// <summary>Logs one bot in, keeps it in the game for once_stay_ms (or runs the walk test), logs it out cleanly. 0 when all of that worked.</summary>
 /// <tags>bot host, test, login, logout, walk test</tags>
 static int run_once(const bot_config& config, const std::vector<std::string>& names, std::shared_ptr<const bot_secret> secret,
-	const navigation_world& world, int number, const options& parsed)
+	const navigation_world& world, const game_data& data, const std::filesystem::path& knowledge_dir, int number, const options& parsed)
 {
 	net_service net;
-	const session_context context{config, names, std::move(secret), net, world};
-	bot_session session(context, number);
+	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir};
+	// No brain runs here; a character it creates still spends its stats by the bot's build (read only, never saved)
+	bot_knowledge knowledge(bot_account_name(config.accounts, number), number, config.brain);
+	knowledge.load(knowledge_dir);
+	bot_session session(context, number, knowledge.build());
 	std::optional<walk_test> test;
 	if (parsed.walk_test) test.emplace(session, world, parsed.door_to, walk_test_steps);
 	const bot_time stay_ms = parsed.walk_test ? walk_test_limit_ms : once_stay_ms;
@@ -207,11 +233,21 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 /// drain_minutes have passed (or a second signal), then where it stands. 0 when it ended without a forced logout.</summary>
 /// <tags>bot host, population, wave</tags>
 static int run_wave(const bot_config& config, const std::vector<std::string>& names, std::shared_ptr<const bot_secret> secret,
-	const navigation_world& world, const std::filesystem::path& log_dir, std::optional<int> duration_minutes)
+	const navigation_world& world, const game_data& data, const std::filesystem::path& knowledge_dir, const std::filesystem::path& log_dir,
+	const options& parsed)
 {
 	net_service net;
-	const session_context context{config, names, std::move(secret), net, world};
+	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir};
 	bot_population population(context, log_dir);
+#ifndef NDEBUG
+	if (parsed.inject_fault)
+	{
+		hb::logger::warn("Debug test: bot {} will throw from its update 20 s into each session and every 70 s after (--inject-fault)",
+			*parsed.inject_fault);
+		population.inject_faults(*parsed.inject_fault);
+	}
+#endif
+	const std::optional<int> duration_minutes = parsed.duration_minutes;
 	const bot_time started = now_ms();
 	const bot_time drain_ms = static_cast<bot_time>(std::clamp(config.population.drain_minutes, 1, 24 * 60)) * 60000;
 
@@ -279,6 +315,8 @@ static int run(int argc, char** argv)
 	const auto names = load_or_create_names(config_dir);
 	if (!names) return 1;
 
+	if (parsed->brain_check) return run_brain_check(*config, config_dir);   // no server, no secret
+
 	const std::filesystem::path reports_dir = resolve_config_path(config_dir, config->reports.dir);
 	std::filesystem::create_directories(reports_dir, ec);
 
@@ -294,16 +332,18 @@ static int run(int argc, char** argv)
 	if (!secret) return 1;
 
 	// The server's world files, read-only; the tile maps load as bots first need them
-	const auto world = world_data::load(resolve_config_path(config_dir, config->world.world_db));
-	if (!world) return 1;
+	const auto data = game_data::load(resolve_config_path(config_dir, config->world.world_db),
+		resolve_config_path(config_dir, config->world.formulas_dir));
+	if (!data) return 1;
 	map_cache maps(resolve_config_path(config_dir, config->world.mapdata_dir));
 	path_finder finder;
-	const navigation_world navigation{maps, *world, finder};
+	const navigation_world navigation{maps, data->world(), finder};
+	const std::filesystem::path knowledge_dir = resolve_config_path(config_dir, config->brain.knowledge_dir);
 
 	std::signal(SIGINT, on_stop_signal);
 	std::signal(SIGTERM, on_stop_signal);
-	if (!parsed->once) return run_wave(*config, *names, secret, navigation, config_dir / "logs", parsed->duration_minutes);
-	return run_once(*config, *names, secret, navigation, number, *parsed);
+	if (!parsed->once) return run_wave(*config, *names, secret, navigation, *data, knowledge_dir, config_dir / "logs", *parsed);
+	return run_once(*config, *names, secret, navigation, *data, knowledge_dir, number, *parsed);
 }
 
 } // namespace hb::bot_host

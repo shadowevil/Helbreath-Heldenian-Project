@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "bot_brain.h"
 #include "bot_config.h"
 #include "bot_session.h"
 #include "bot_tasks.h"
@@ -46,8 +47,14 @@ struct bot_agent
 	int number = 0;
 	std::string home_town;              // derived from the number: odd aresden, even elvine
 	std::mt19937 random;                // seeded per run, so each login wanders differently
+	std::unique_ptr<bot_brain> brain;   // lives for the run, across sessions
 	std::unique_ptr<bot_session> session;
 	std::unique_ptr<bot_task> task;
+	std::deque<bot_time> faults;        // exceptions caught in its update over the last hour (HH-0663 isolation)
+	bool recovering = false;            // a fault dropped its task: the next one is a short wander
+	bool fault_logout = false;          // too many faults: logged out where it stands, asked again if a death cancels it
+	bool benched = false;               // too many faults: kept out until its last fault is an hour old
+	std::optional<bot_time> next_fault_ms;   // --inject-fault (Debug builds): when the next injected exception is thrown
 	bool leaving = false;               // chosen to leave: the current task ends, then the logout task runs
 	bool logout_assigned = false;
 	std::optional<bot_time> online_since_ms;   // set once the session is in the game
@@ -65,11 +72,20 @@ struct bot_agent
 /// while it is above, one every 1 to 6 s, at random among the three longest online (players do not leave in lockstep). A leaving bot still
 /// counts as online until it closes. Once a minute a CSV row goes to logs/population_&lt;start&gt;.csv. drain() sets the target to
 /// zero and gives every bot its own moment to leave within a minute; force_logout() logs every bot out where it stands. A task that
-/// fails is retried after a growing pause; after max_task_failures in a row the bot is sent home (one report-candidate line).</remarks>
+/// fails is retried after a growing pause; after max_task_failures in a row the bot is sent home (one report-candidate line).
+/// Every bot's update runs inside a try/catch (HH-0663): an exception logs the bot, task and phase as a report candidate, drops the
+/// task and gives the bot a 60 s wander; a third in an hour logs that bot out where it stands, and one more while it logs out closes
+/// its session. The other bots never notice. Every 10 minutes a row per online bot goes to logs/progress_&lt;start&gt;.csv.</remarks>
 class bot_population
 {
 public:
 	bot_population(const session_context& context, const std::filesystem::path& log_dir);
+
+#ifndef NDEBUG
+	/// <summary>Debug builds: makes the bot with this account number throw from its update 20 s into each session and every 70 s after
+	/// (--inject-fault), to show the isolation at work.</summary>
+	void inject_faults(int number) { m_fault_bot = number; }
+#endif
 
 	/// <summary>One tick: every session and task, then the force (if any), the logins and leaves for the target, and the CSV row when due.</summary>
 	void update();
@@ -98,7 +114,22 @@ private:
 		int active() const { return logging_in + in_game - leaving; }
 	};
 
+	/// <summary>One bot's tick inside the isolation: run_agent, and on_agent_fault for anything it throws.</summary>
 	void update_agent(bot_agent& agent, bot_time now);
+	void run_agent(bot_agent& agent, bot_time now);
+	/// <summary>Handles a caught exception; if the handling throws as well, the session is dropped with no more bookkeeping.
+	/// Nothing a bot throws gets past this.</summary>
+	void on_agent_fault(bot_agent& agent, bot_time now, const std::string& what);
+	void handle_agent_fault(bot_agent& agent, bot_time now, const std::string& what);
+	/// <summary>Puts the bot out of the rotation until its last fault is fault_window_ms old, when it has
+	/// faults_before_logout faults in the window.</summary>
+	void bench_if_faulty(bot_agent& agent, bot_time now);
+	/// <summary>Drops the session and resets its per-session state; cannot throw.</summary>
+	static void clear_session(bot_agent& agent) noexcept;
+#ifndef NDEBUG
+	/// <summary>Throws when --inject-fault names this bot and its moment has come (Debug builds only).</summary>
+	void maybe_inject_fault(bot_agent& agent, bot_time now);
+#endif
 	void on_session_end(bot_agent& agent, bot_time now);
 	/// <summary>Counts the failure, sets the back-off, and sends the bot home after max_task_failures in a row.</summary>
 	void on_task_failed(bot_agent& agent, bot_time now);
@@ -108,6 +139,8 @@ private:
 	void log_in(bot_agent& agent, bot_time now);
 	void choose_leaver(bot_time now);
 	void write_csv_row(bot_time now, int target, const counts& now_counts);
+	/// <summary>A progress row per online bot whose character is known: level, exp, exp per hour, gold, map, deaths, build.</summary>
+	void write_progress_rows(bot_time now);
 
 	const session_context& m_context;
 	std::optional<population_wave> m_wave;     // set in the constructor, once its engine is seeded
@@ -120,6 +153,9 @@ private:
 	bot_time m_next_csv_ms = 0;
 	int m_csv_minute = 0;
 	std::ofstream m_csv;
+	std::ofstream m_progress;
+	bot_time m_next_progress_ms = 0;
+	std::optional<int> m_fault_bot;            // --inject-fault's account number (set only in Debug builds)
 	bool m_draining = false;
 	bool m_forced = false;
 	bot_time m_drain_started_ms = 0;

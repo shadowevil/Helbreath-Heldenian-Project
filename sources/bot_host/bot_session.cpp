@@ -4,6 +4,7 @@
 #include "bot_clock.h"
 #include "bot_handshake.h"
 #include "bot_log_channels.h"
+#include "bot_wire.h"
 #include "entity/action_id.h"
 #include "entity/character_class.h"
 #include "entity/character_look.h"
@@ -12,7 +13,6 @@
 #include "packet/shared_packets.h"
 #include "version.h"
 #include <algorithm>
-#include <array>
 #include <cstring>
 #include <format>
 #include <numeric>
@@ -44,13 +44,6 @@ static void write_fixed(char (&field)[field_size], std::string_view text)
 	field[count] = '\0';
 }
 
-/// <summary>The text of a fixed wire field, up to its first NUL.</summary>
-template <std::size_t field_size>
-static std::string read_fixed(const char (&field)[field_size])
-{
-	return std::string(field, std::find(field, field + field_size, '\0'));
-}
-
 /// <summary>Fills the version gate of a login or enter-game request, after its msg_id is set (the proof signs it).</summary>
 /// <tags>protocol, build token, login</tags>
 /// <remarks>The same as client/login_version.h fill_login_version, which the bot host cannot include.</remarks>
@@ -64,13 +57,6 @@ static void fill_version(request_type& request, std::int32_t window_offset)
 	request.build_id = token.build_id;
 	request.build_window = token.window;
 	std::memcpy(request.build_proof, token.proof.data(), sizeof(request.build_proof));
-}
-
-template <typename packet_type>
-static std::vector<char> packet_bytes(const packet_type& packet)
-{
-	const char* bytes = reinterpret_cast<const char*>(&packet);
-	return std::vector<char>(bytes, bytes + sizeof(packet));
 }
 
 /// <summary>A closed event in words, for the session log.</summary>
@@ -116,15 +102,17 @@ static navigator_settings navigator_settings_from(const movement_settings& movem
 	return settings;
 }
 
-bot_session::bot_session(const session_context& context, int number)
+bot_session::bot_session(const session_context& context, int number, build_kind build)
 	: m_context(context)
 	, m_account(bot_account_name(context.config.accounts, number))
 	, m_password(bot_password(*context.secret, m_account))
+	, m_build(build)
 	, m_name_index(static_cast<std::size_t>(number) % context.names.size())
 	, m_name_stride(name_stride(number, context.names.size()))
 	, m_random(static_cast<std::mt19937::result_type>(number))
 	, m_nav(context.world, navigator_settings_from(context.config.movement), m_account,
 		[this](const void* data, std::size_t size) { send_game(data, size); })
+	, m_parser(m_stats, context.data, m_account)
 {
 }
 
@@ -197,6 +185,11 @@ void bot_session::request_logout()
 	}
 }
 
+void bot_session::abandon(const std::string& why)
+{
+	fail(why);
+}
+
 void bot_session::send_login_request(login_request request)
 {
 	// A retry with the next name is bounded by max_name_attempts instead
@@ -243,25 +236,16 @@ std::vector<char> bot_session::build_login_request(login_request request)
 
 	case login_request::create_character:
 	{
-		// Each stat starts at the base and the creation points go one at a time to a random stat under its cap,
-		// so the total is what the server expects (base * 6 + points, login_server.cpp response_character)
-		std::array<int, 6> stats{};
-		stats.fill(m_base_stat);
-		const int cap = m_base_stat + m_max_creation_stat;
+		// The creation points go by the bot's build (HH-0663: stats cannot be reset), so the total is what the server
+		// expects (base * 6 + points, login_server.cpp response_character)
 		if (!m_have_stat_rules || m_creation_points < 0 || m_creation_points > 6 * m_max_creation_stat)
 		{
 			fail("the login server sent no usable character creation rules");
 			return {};
 		}
-		for (int left = m_creation_points; left > 0;)
-		{
-			int& stat = stats[std::uniform_int_distribution<std::size_t>(0, stats.size() - 1)(m_random)];
-			if (stat < cap)
-			{
-				++stat;
-				--left;
-			}
-		}
+		const stat_block stats = creation_stats(m_build, m_base_stat, m_max_creation_stat, m_creation_points);
+		hb::logger::log<hb::log_channel::sessions>("{}: creating a {}: str {} vit {} dex {} int {} mag {} chr {}", m_account, build_name(m_build),
+			stats.str, stats.vit, stats.dex, stats.intel, stats.mag, stats.chr);
 
 		const auto pick = [this](int low, int high)
 		{
@@ -279,13 +263,15 @@ std::vector<char> bot_session::build_login_request(login_request request)
 		packet.hairstyle = pick(look::first_hair_style, look::last_hair_style);
 		packet.haircolor = pick(look::first_hair_color, look::last_hair_color);
 		packet.underware = pick(look::first_underwear, look::last_underwear);
-		packet.str = static_cast<std::uint8_t>(stats[0]);
-		packet.vit = static_cast<std::uint8_t>(stats[1]);
-		packet.dex = static_cast<std::uint8_t>(stats[2]);
-		packet.intl = static_cast<std::uint8_t>(stats[3]);
-		packet.mag = static_cast<std::uint8_t>(stats[4]);
-		packet.chr = static_cast<std::uint8_t>(stats[5]);
-		packet.class_type = pick(hb::shared::character_class::warrior, hb::shared::character_class::master);
+		packet.str = static_cast<std::uint8_t>(stats.str);
+		packet.vit = static_cast<std::uint8_t>(stats.vit);
+		packet.dex = static_cast<std::uint8_t>(stats.dex);
+		packet.intl = static_cast<std::uint8_t>(stats.intel);
+		packet.mag = static_cast<std::uint8_t>(stats.mag);
+		packet.chr = static_cast<std::uint8_t>(stats.chr);
+		// The class picks the starting items (login_server.cpp m_creation_items): a mage starts with a mage's
+		packet.class_type = static_cast<std::uint8_t>(m_build == build_kind::mage ? hb::shared::character_class::mage
+			: hb::shared::character_class::warrior);
 		return packet_bytes(packet);
 	}
 
@@ -456,6 +442,7 @@ void bot_session::on_create_character_reply(std::uint16_t code, const char* data
 	{
 		const auto* created = hb::net::PacketCast<hb::net::PacketLogNewCharacterCreatedHeader>(data, size);
 		if (created) m_character = read_fixed(created->character_name);
+		m_created_character = true;
 		hb::logger::log<hb::log_channel::sessions>("{}: character '{}' created", m_account, m_character);
 		send_login_request(login_request::enter_game);
 		return;
@@ -560,6 +547,7 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
 	if (!header) return;
 
+	m_parser.apply(data, size);   // the character model first, then what the session itself does with the message
 	switch (header->msg_id)
 	{
 	case net::MsgId::ResponseInitPlayer:  on_init_player(header->msg_type); return;
@@ -640,9 +628,7 @@ void bot_session::on_notify(std::uint16_t code, const char* data, std::size_t si
 void bot_session::on_character_contents(const char* data, std::size_t size)
 {
 	const auto* contents = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(data, size);
-	if (!contents) return;
-	m_level = contents->level;
-	set_hp(contents->hp, true);
+	if (contents) set_hp(contents->hp, true);
 }
 
 void bot_session::on_motion_reply(std::uint16_t code, const char* data, std::size_t size)
@@ -664,7 +650,7 @@ void bot_session::on_killed(const char* data, std::size_t size)
 	if (m_dead) return;
 	m_dead = true;
 	++m_deaths;
-	const int hp_before = m_hp;
+	const int hp_before = m_stats.hp;
 	set_hp(0, false);
 	m_restart_at_ms = now_ms() + restart_delay_ms;
 	m_nav.cancel();   // a killed player's motion requests get no reply (packet_motion.h)
@@ -695,15 +681,15 @@ void bot_session::on_killed(const char* data, std::size_t size)
 
 void bot_session::set_hp(int hp, bool baseline)
 {
-	if (m_have_hp && !baseline && hp < m_hp)
+	if (m_have_hp && !baseline && hp < m_stats.hp)
 	{
 		m_last_hp_drop_ms = now_ms();
 		if (m_state == state::logging_out)
 		{
-			hb::logger::log<hb::log_channel::sessions>("{}: hurt ({} -> {} hp) while logging out; the wait starts again", m_account, m_hp, hp);
+			hb::logger::log<hb::log_channel::sessions>("{}: hurt ({} -> {} hp) while logging out; the wait starts again", m_account, m_stats.hp, hp);
 		}
 	}
-	m_hp = hp;
+	m_stats.hp = hp;
 	m_have_hp = true;
 }
 

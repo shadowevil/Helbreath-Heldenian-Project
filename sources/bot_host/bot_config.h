@@ -97,6 +97,43 @@ struct world_settings
 {
 	std::string mapdata_dir = "../mapdata";    // relative to the config folder unless absolute (game/server/bots -> game/server/mapdata)
 	std::string world_db = "../db/world.db";
+	std::string formulas_dir = "../formulas";  // the server's formula files: the level exp table and the HP/MP/SP maxima (HH-0663)
+};
+
+/// <summary>A personality trait's range: each bot draws its value once, from its account number and brain.seed.</summary>
+/// <tags>bots.json, brain, personality</tags>
+struct trait_range
+{
+	double min = 0.0;
+	double max = 1.0;
+};
+
+/// <summary>The personality ranges (HH-0655 plan section 4); every bot's traits fall inside them.</summary>
+/// <tags>bots.json, brain, personality</tags>
+struct personality_ranges
+{
+	trait_range caution{0.2, 0.8};          // how early it drinks, flees and avoids danger
+	trait_range sociability{0.1, 0.9};      // parties and idles near others
+	trait_range chattiness{0.0, 0.6};       // how often it says something
+	trait_range greed{0.2, 0.8};            // how much loot it carries before selling
+	trait_range curiosity{0.1, 0.6};        // how often it tries a hunting spot it knows little about
+	trait_range session_minutes{30.0, 180.0};   // how long it likes to play in one sitting
+	trait_range pause_scale{0.7, 1.5};      // stretches every pause it makes
+};
+
+/// <summary>The brain (HH-0655): the seed its personalities come from, the build weights, the trait ranges, where each bot's knowledge
+/// file lives and whether each decision is logged.</summary>
+/// <tags>bots.json, brain</tags>
+/// <remarks>An account keeps its personality from run to run while seed stays the same; change seed to deal every bot a new one
+/// (a build once chosen is kept in the bot's knowledge file: stats cannot be reset).</remarks>
+struct brain_settings
+{
+	int seed = 1;
+	int warrior_weight = 60;                // builds.warrior
+	int mage_weight = 40;                   // builds.mage
+	personality_ranges personality;
+	std::string knowledge_dir = "brains";   // relative to the config folder unless absolute
+	bool decision_log = true;               // one line per decision on the brain log
 };
 
 /// <summary>How the bots walk (HH-0653).</summary>
@@ -128,6 +165,7 @@ struct bot_config
 	world_settings world;
 	movement_settings movement;
 	report_settings reports;
+	brain_settings brain;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>
