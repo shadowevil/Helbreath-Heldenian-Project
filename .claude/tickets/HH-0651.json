@@ -1,7 +1,7 @@
 {
   "id": "HH-0651",
   "summary": "Bot host: server admission socket, handshake and secret",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:00Z",
-  "updated": "2026-12-06T05:51:26Z",
+  "updated": "2026-12-06T06:27:14Z",
   "links": {
     "commits": [],
     "files": [
@@ -23,7 +23,7 @@
       "HH-0652"
     ]
   },
-  "body": "Server side of d-152/d-153: a loopback-only bot listener beside the game and login listeners (wmain.cpp start_listening), off unless bots.enabled; 16-byte challenge, HMAC-SHA256 answer keyed by a 32-byte secret generated into game/server/bots/bot_secret.key (deploy-protected, never logged), constant-time compare; a bot flag on connection, pending entry and client that skips the per-IP cap and creation limit, admits only ^bot-[0-9]{6}$ on this channel and refuses bot- accounts on the normal ports. Security-sensitive: Opus author and reviewer.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a local bot with the secret is admitted; a wrong secret, a non-loopback peer and a bot- account on the normal port are each refused and logged once; nothing opens with bots.enabled false, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**User decision, 2026-12-05 (d-158):** \"Correct, the bot usernames should be uncreatable by users\". Keep the hyphen refusal in normal account creation (credential_rules.h:24-27, 88-102) and add the refusal of bot- accounts on the normal login and game ports; a check for each belongs in this ticket's live test.\n",
+  "body": "Server side of d-152/d-153: a loopback-only bot listener beside the game and login listeners (wmain.cpp start_listening), off unless bots.enabled; 16-byte challenge, HMAC-SHA256 answer keyed by a 32-byte secret generated into game/server/bots/bot_secret.key (deploy-protected, never logged), constant-time compare; a bot flag on connection, pending entry and client that skips the per-IP cap and creation limit, admits only ^bot-[0-9]{6}$ on this channel and refuses bot- accounts on the normal ports. Security-sensitive: Opus author and reviewer.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a local bot with the secret is admitted; a wrong secret, a non-loopback peer and a bot- account on the normal port are each refused and logged once; nothing opens with bots.enabled false, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**User decision, 2026-12-05 (d-158):** \"Correct, the bot usernames should be uncreatable by users\". Keep the hyphen refusal in normal account creation (credential_rules.h:24-27, 88-102) and add the refusal of bot- accounts on the normal login and game ports; a check for each belongs in this ticket's live test.\n\n**Implement and build, 2026-12-06 (pm):** editor (Opus) done: bot_admission.{h,cpp}, shared net/bot_handshake.h, hmac.h digests_equal shared, login_server bot rules, server_config bots.enabled (false) / bots.port (9909), deploy protects bots/. Windows Debug and Linux 0 errors; HMAC matches RFC 4231 case 1. In Opus security review.\n",
   "goals": [
     {
       "id": "G1",
@@ -33,22 +33,22 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T05:51:26Z",
-          "done": null
+          "done": "2026-12-06T06:27:13Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T06:27:13Z",
+          "done": "2026-12-06T06:27:13Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-06T06:27:14Z",
           "done": null
         },
         {
