@@ -14,6 +14,7 @@
 - d-131 An item whose use would do nothing stays in the bag. Before changing item consumption.
 - d-133 Absorption: 80 per body part, 90 for armour and shield together, a landed hit does at least 1. Before changing absorption or damage taken.
 - d-161 Level-up gold and the citizenship level follow 2.20: 100 / 300 gold up to level 20, citizenship at level 5. Before changing level-up rewards or joining a town.
+- d-162 Level-up gold is a server.json setting: on/off plus level bands with gold, default 2.20. Before changing level-up rewards or their config.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -84,4 +85,11 @@
 - Date: 2026-12-06.
 - Quotes: "Gold should be 100 gold per level up until 20, as if we check with 2.2"; "Joining a town should require level 19+ as by 2.20 (unless you can verify otherwise)".
 - Decided: both follow the 2.20 server as read in Original-Helbreath/2.20-Game-Server-Source Game.cpp: a level-up gives 100 gold at levels up to 5 and 300 at levels 6-20 (none above), replacing our 100000; citizenship needs level 5 (`m_iLevel < 5` refuses, line 27560), which ours already matched, so it stays. 3.82 has the same values.
+- Recorded in: HH-0659.
+
+## d-162 Level-up gold is a server setting
+
+- Date: 2026-12-06.
+- Quote: "Regarding the gold, you can add it in as a server setting. With an enable/disable option"; "Maybe an array of level and gold reward in the json?"; "That way it's configurable up to whatever level. Default using 2.20".
+- Decided: server.json carries the level-up gold reward with an enabled switch and an array of level bands and gold amounts, configurable to any level; the default is 2.20's (100 gold up to level 5, 300 at levels 6-20, none above).
 - Recorded in: HH-0659.

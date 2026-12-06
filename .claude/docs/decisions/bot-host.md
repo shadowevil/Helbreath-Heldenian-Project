@@ -18,6 +18,8 @@
 - d-158 Users can never create a bot- account name; only the bot channel can. Before changing account-name rules or bot admission.
 - d-159 Bots behave as close to real players as realistically possible. Before designing or tuning any bot behaviour, timing or route.
 - d-160 Bots may log out in farm buildings too, never in barracks. Before changing the logout-building lists.
+- d-163 Bots play the whole game naturally, level 1 to 180. Before scoping bot behaviours or progression.
+- d-164 Real exp rates only; each bot's brain keeps optimising so it improves gradually. Before designing bot progression or levelling.
 
 ## d-147 Test bots are server-side only
 
@@ -118,3 +120,17 @@
 - Quote: "Farm buildings are ok too, to log out and barracks is not."
 - Decided: a leaving bot may log out in its town's buildings and in its side's farm buildings (bsmith_1f, gshop_1f, wrhus_1f; bsmith_2f, gshop_2f, wrhus_2f); never in barracks (arebrk*, elvbrk*), even if a config lists them.
 - Recorded in: HH-0654.
+
+## d-163 Bots play the whole game, level 1 to 180
+
+- Date: 2026-12-06.
+- Quote: "I want them to be able to play the game naturally. From level 1-180" (after asking whether bots move organically or mechanically).
+- Decided: a bot can progress like a player across the full level range, 1 to 180: hunting suited to its level, travelling between hunting grounds, spending stat points, gearing up, learning magic and skills, surviving and dying like a player, with organic movement rather than exact shortest paths (d-159).
+- Recorded in: HH-0649, HH-0655.
+
+## d-164 Real exp rates; an optimising, progressive brain
+
+- Date: 2026-12-06.
+- Quote: "Real rates. The bots should have an optimize progressive brain. So they always improve gradually." (asked whether bots should level only by playing at the real exp rate or start some at higher levels).
+- Decided: bots level only by playing at the server's real rates (no bot-only high-level creation). Each bot's brain keeps optimising its play (where to hunt for its level, stat spending, gear, spells, survival) so it always improves gradually, like a player getting better.
+- Recorded in: HH-0649, HH-0655.

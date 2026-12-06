@@ -1,7 +1,7 @@
 {
   "id": "HH-0659",
   "summary": "Level-up gold is 100000 instead of 2.20's 100 / 300",
-  "status": "verified",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T07:43:05Z",
-  "updated": "2026-12-06T07:44:17Z",
+  "updated": "2026-12-06T07:44:41Z",
   "links": {
     "commits": [
       "e68e5e07"
@@ -52,6 +52,48 @@
           "title": "Check live",
           "status": "active",
           "started": "2026-12-06T07:44:17Z",
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Level-up gold as a server setting",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "active",
+          "started": "2026-12-06T07:44:41Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
           "done": null
         }
       ]
