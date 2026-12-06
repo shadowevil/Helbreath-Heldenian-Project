@@ -1,0 +1,24 @@
+{
+  "id": "HH-0650",
+  "summary": "Command hall side table spells Cmdhall_2, so Elvine's hall gets side 0",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:30:59Z",
+  "updated": "2026-12-06T05:30:59Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0442"
+    ]
+  },
+  "body": "map.cpp:993-994 maps each command hall to its side with a case-sensitive strcmp, and spells the second hall \"Cmdhall_2\" while every data source and the .amd file use cmdhall_2, so the side lookup returns 0 for cmdhall_2.\n\n- Found by the HH-0442 re-review, 2026-12-05 (read-only, verified by reading map.cpp:993-994, active_maps.data.sql rows 27 and 51, staged/shared/mapdata/cmdhall_2.amd). Not seen live; what reads that side value (and so what breaks for Elvine's hall) is not traced.\n\n**Done when:** the table names cmdhall_2 as stored, and the hall's side reads 2 at run time.\n\nSource: HH-0442 re-review, 2026-12-05.\n"
+}

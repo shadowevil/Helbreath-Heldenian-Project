@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:06:25Z",
-  "updated": "2026-12-06T04:55:35Z",
+  "updated": "2026-12-06T05:30:59Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "ac610e06"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0410"
     ]
   },
-  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n\n**User decision, 2026-12-05 (d-146):** \"Build both (3.82)\": the hire links grant the 3.82 owner-bound summon scrolls (875-880, construction points 2000/3000/1500/3000/4000/3000) during Heldenian via the scroll request, and the teleport rows send the Heldenian teleport request, both as 3.82 does. \"Text says 3, keep 12 (2.20)\": the flag page states the real 3 EK cost; the number of flags stays 2.20's 12. Note from the earlier read: flag items are looked up by broken Korean names and none exists, which the build has to fix. Note: once the hire scroll is stamped with owner and war id, HH-0509's owner-stamped scroll contribution becomes testable.\n\n**Research, 2026-12-05 (pm):** plan at .claude/scratch/researcher/hh0442/plan.md. Findings: the flag cap is 10 since 23211b8d (HH-0509), restored to 12 per d-146; 3.82 creates the scroll even when points are short (not copied); items 875-880 and flags 247/248 exist; no protocol bump, no database change. One Opus editor implementing.\n\n**Review, 2026-12-05 (pm):** read-only Opus review PASS WITH FIXES. Major: the teleport request had no location check (a free recall from any map). Minor: the scroll purchase had no map, civilian or side gate; flag creation became live with no state checks. Fixes sent back to the editor (command hall map gate; flag checks matched to 2.20). Filed HH-0646 (scroll sell price) and HH-0647 (no message on a refused hire).\n",
+  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n\n**User decision, 2026-12-05 (d-146):** \"Build both (3.82)\": the hire links grant the 3.82 owner-bound summon scrolls (875-880, construction points 2000/3000/1500/3000/4000/3000) during Heldenian via the scroll request, and the teleport rows send the Heldenian teleport request, both as 3.82 does. \"Text says 3, keep 12 (2.20)\": the flag page states the real 3 EK cost; the number of flags stays 2.20's 12. Note from the earlier read: flag items are looked up by broken Korean names and none exists, which the build has to fix. Note: once the hire scroll is stamped with owner and war id, HH-0509's owner-stamped scroll contribution becomes testable.\n\n**Research, 2026-12-05 (pm):** plan at .claude/scratch/researcher/hh0442/plan.md. Findings: the flag cap is 10 since 23211b8d (HH-0509), restored to 12 per d-146; 3.82 creates the scroll even when points are short (not copied); items 875-880 and flags 247/248 exist; no protocol bump, no database change. One Opus editor implementing.\n\n**Review, 2026-12-05 (pm):** read-only Opus review PASS WITH FIXES. Major: the teleport request had no location check (a free recall from any map). Minor: the scroll purchase had no map, civilian or side gate; flag creation became live with no state checks. Fixes sent back to the editor (command hall map gate; flag checks matched to 2.20). Filed HH-0646 (scroll sell price) and HH-0647 (no message on a refused hire).\n\n**Build and review, 2026-12-05 (pm):** review fixes applied (own command hall gate for the teleport and scroll requests via is_in_own_command_hall; forged index logged; flag checks confirmed equal to 2.20, Game.cpp:39987-40019). Re-review PASS (Opus, read-only). Windows Debug and Linux server+client 0 errors. Committed ac610e06. Live check next.\n",
   "comments": [
     {
       "author": "client",
@@ -44,22 +46,22 @@
         {
           "id": "S2",
           "title": "Implement server and client",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T04:32:33Z",
-          "done": null
+          "done": "2026-12-06T05:30:58Z"
         },
         {
           "id": "S3",
           "title": "Build both platforms and review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T05:30:59Z",
+          "done": "2026-12-06T05:30:59Z"
         },
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-06T05:30:59Z",
           "done": null
         }
       ]
