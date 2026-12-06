@@ -142,8 +142,10 @@ namespace hb::client
 		void layout();
 		/// <summary>Moves the scrollbar thumb while it is dragged. Call after the collection updates; mouse_y is the controls input's.</summary>
 		void handle_drag(int mouse_y);
-		/// <summary>Handles a wheel notch (+1 up, -1 down): over the pane it scrolls a page that does not fit, over the column it steps the tabs.</summary>
+		/// <summary>Handles a wheel notch (+1 up, -1 down): over the pane it scrolls a page that does not fit by wheel_rows rows, over the column it steps the tabs.</summary>
 		void handle_wheel(int notches);
+		/// <summary>Rows a wheel notch scrolls: the list dialogs' step (Online List, Chat History: a 120 notch / 30).</summary>
+		static constexpr int wheel_rows = 4;
 
 		/// <summary>Draws the column's and the pane's fields; call from the dialog's on_draw.</summary>
 		void draw_fields(const kit_dialog& frame) const;

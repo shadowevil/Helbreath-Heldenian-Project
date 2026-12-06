@@ -1,6 +1,7 @@
 #pragma once
 #include "dialog_box.h"
 #include "control_collection.h"
+#include "dialog_text_styles.h"
 #include "display_settings.h"
 #include "hotkey_bindings.h"
 #include "menu_tab_kit.h"
@@ -115,6 +116,9 @@ private:
 	/// <summary>Registers the game's hotkeys again from the changed bindings.</summary>
 	void apply_hotkeys();
 	bool is_hotkey_prompt_active() const { return m_prompt.mode != hotkey_prompt::none; }
+	/// <summary>Draws the footer's line, clipped short of the first footer button showing so neither covers the other (d-082).</summary>
+	/// <tags>system menu, footer, clipping</tags>
+	void draw_footer_text(std::string_view text, hb::client::dialog_text::role::type text_role) const;
 
 	// The rows and tab column are the shared menu_tab_kit's (HH-0208); the volume and anti-aliasing rows are this menu's
 	void add_volume(cc::panel* page, std::string_view text, volume_row row);

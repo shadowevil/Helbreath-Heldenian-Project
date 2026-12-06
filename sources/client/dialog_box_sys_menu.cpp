@@ -46,7 +46,7 @@ constexpr int tab_step = 26;
 constexpr int logout_y = 260;
 constexpr int restart_y = logout_y - tab_step;
 constexpr int head_x = pane.x + 10;
-constexpr int head_w = pane.w - 30;
+constexpr int head_w = pane.w - 35;   // the rule ends 8 px short of the scrollbar's arrow (menu_tab_kit: pane.x + pane.w - 17)
 constexpr int label_x = pane.x + 14;
 constexpr int label_w = 122;   // the widest label ("World Anti-Aliasing")
 constexpr int ctl_x = label_x + label_w + 4;
@@ -78,6 +78,13 @@ constexpr int hotkey_field_w = 86;
 constexpr int hotkey_reset_x = ctl_x + hotkey_field_w + 4;
 constexpr int hotkey_reset_w = 40;
 constexpr int hotkey_control_h = 16;
+constexpr int reset_all_w = 60;   // narrower than a regular button so the footer line fits beside it
+#ifdef DEF_CLAUDE_TESTING
+constexpr int reset_all_x = dlg_w - 14 - tab_w - 6 - reset_all_w;
+#else
+constexpr int reset_all_x = dlg_w - 14 - reset_all_w;
+#endif
+constexpr int footer_text_gap = 6;   // the footer line's clip ends this far short of a footer button
 
 // ---- Text: the shared dialog text styles (d-046)
 namespace role = hb::client::dialog_text::role;
@@ -340,9 +347,10 @@ void DialogBox_SysMenu::build_controls()
 		hb::client::regular_button.x, hb::client::regular_button.y});
 	m_apply->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.apply"); }, [] { return true; }, &m_alpha));
 	m_apply->set_on_click([this](int) { apply_pending(); });
-	// Reset All, on the Hotkeys page where Revert sits (a staged display change takes the footer back)
-	m_reset_all = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::reset_all, cc::rect{dlg_w - 14 - hb::client::regular_button.x - 80, footer_button_y,
-		hb::client::regular_button.x, hb::client::regular_button.y});
+	// Reset All, on the Hotkeys page in the footer's right corner (left of Debug in testing builds); a staged display
+	// change takes the footer back
+	m_reset_all = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::reset_all, cc::rect{reset_all_x, footer_button_y,
+		reset_all_w, hb::client::regular_button.y});
 	m_reset_all->set_render_handler(kit_button_handler(kit, [] { return hb::client::tr("ui.button.reset_all"); }, nullptr, &m_alpha));
 	m_reset_all->set_on_click([this](int)
 	{
@@ -1177,11 +1185,11 @@ void DialogBox_SysMenu::on_draw()
 	// Footer: a staged display change, else (outside the information page) that changes apply at once. Text stays
 	// opaque under dialog transparency, as the sprite menu's did
 	if (is_display_pending())
-		draw(kit, "row_value", hb::client::tr("ui.system_menu.display.pending"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
+		draw_footer_text(hb::client::tr("ui.system_menu.display.pending"), role::warning);
 	else if (m_capturing >= 0)
-		draw(kit, "row_value", hb::client::tr("ui.system_menu.hotkeys.capture_hint"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::label);
+		draw_footer_text(hb::client::tr("ui.system_menu.hotkeys.capture_hint"), role::label);
 	else if (m_tabs->active() != tab::general && !m_confirm.active)
-		draw(kit, "row_value", hb::client::tr("ui.system_menu.display.applies_immediately"), m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
+		draw_footer_text(hb::client::tr("ui.system_menu.display.applies_immediately"), role::disabled);
 
 	m_controls.render();
 	const std::string cut = m_confirm.active ? std::string{} : hb::client::cut_dropdown_text(*m_frame, kit);
@@ -1195,6 +1203,25 @@ void DialogBox_SysMenu::on_draw()
 	{
 		add_hint_line(cut);
 	}
+}
+
+void DialogBox_SysMenu::draw_footer_text(std::string_view text, role::type text_role) const
+{
+	int right = pane.x + pane.w;
+#ifdef DEF_CLAUDE_TESTING
+	for (const cc::button* button : {m_revert, m_apply, m_reset_all, m_debug})
+#else
+	for (const cc::button* button : {m_revert, m_apply, m_reset_all})
+#endif
+	{
+		if (button && button->is_visible())
+			right = (std::min)(right, button->local_bounds().x - footer_text_gap);
+	}
+	render::IRenderer* renderer = render::Renderer::get();
+	const hb::shared::geometry::GameRectangle outer = renderer->get_clip_area();
+	renderer->set_clip_area(m_x + pane.x, m_y + footer_button_y, right - pane.x, hb::client::regular_button.y);
+	draw(m_game->get_panel_kit(), "row_value", text, m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, text_role);
+	renderer->set_clip_area(outer.x, outer.y, outer.width, outer.height);
 }
 
 bool DialogBox_SysMenu::on_click()

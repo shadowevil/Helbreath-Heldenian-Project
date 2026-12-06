@@ -295,7 +295,7 @@ namespace hb::client
 			return;
 		tab_entry& t = m_tabs[m_active];
 		if (m_pane_area->is_hovered() && max_scroll_of(t) > 0)
-			t.scroll = std::clamp(t.scroll - notches * m_rows.layout().row_h, 0, max_scroll_of(t));
+			t.scroll = std::clamp(t.scroll - notches * wheel_rows * m_rows.layout().row_h, 0, max_scroll_of(t));
 		else if (m_tab_area->is_hovered())
 		{
 			m_active = ((m_active - notches) % count() + count()) % count();
