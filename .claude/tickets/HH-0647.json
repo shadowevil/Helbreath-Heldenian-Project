@@ -1,0 +1,25 @@
+{
+  "id": "HH-0647",
+  "summary": "Command hall hire refusal gives the player no message",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-06T04:55:26Z",
+  "updated": "2026-12-06T04:55:26Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0442"
+    ]
+  },
+  "body": "When the server refuses a command hall hire request (not in Heldenian, too few construction points, wrong map), it sends nothing back, so the client plays the click sound and the player gets no message.\n\n- Source: HH-0442 review, 2026-12-05. Client: dialog_box_command_hall_menu.cpp:258-265 (as of 2026-12-05). The server side is WarManager::request_heldenian_scroll. The angel handler is the model for a reject: item_manager.cpp get_angel_handler sends AngelFailed.\n- Not verified live. A new notify might need a protocol_version bump, which is the user's call.\n\n**Done when:** a refused hire shows the player why it was refused, seen live.\n\nSource: HH-0442 review, 2026-12-05.\n"
+}

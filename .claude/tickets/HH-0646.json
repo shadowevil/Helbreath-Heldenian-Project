@@ -1,0 +1,25 @@
+{
+  "id": "HH-0646",
+  "summary": "Owner-bound Heldenian summon scrolls 875-880 sell for 300 gold",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-06T04:55:26Z",
+  "updated": "2026-12-06T04:55:26Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0442"
+    ]
+  },
+  "body": "The Heldenian summon scrolls 875-880 sell to a shop for 300 gold each, and nothing stops a UniqueOwner item being sold, so construction points can be turned into gold.\n\n- Source: HH-0442 review, 2026-12-05 (reviewer, read-only). The rows' `sell_price` is in items.data.sql (rows 875-880, as of 2026-12-05). The path was dead until HH-0442 made the command hall hand the scrolls out.\n- Not verified live. Unknown: what 2.20 and 3.82 charge for selling an owner-bound item, and whether other UniqueOwner items share the gap.\n\n**Done when:** an owner-bound war scroll cannot be sold for gold (or the user rules that it may), seen live.\n\nSource: HH-0442 review, 2026-12-05.\n"
+}
