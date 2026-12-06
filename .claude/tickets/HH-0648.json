@@ -1,0 +1,68 @@
+{
+  "id": "HH-0648",
+  "summary": "Item tooltips wrap long rows with an indent",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:09:09Z",
+  "updated": "2026-12-06T05:09:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0581"
+    ]
+  },
+  "body": "Long item tooltip rows (the gem absorption lines from HH-0581) run off the screen. User, 2026-12-05: \"Can we wrap and indent?\" Change: item_tooltip word-wraps any row wider than 260 px and insets continuation rows by 12 px (item_tooltip.cpp/.h); label and value keep their colours across the break.\n\n**Done when:** the Magic Sapphire and Emerald tooltips show on two rows, the second indented, seen in game; short rows unchanged.\n\nSource: user, 2026-12-05, after the HH-0581 captures.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Wrap tooltip rows",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "done",
+          "started": "2026-12-06T05:09:15Z",
+          "done": "2026-12-06T05:09:15Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build",
+          "status": "active",
+          "started": "2026-12-06T05:09:15Z",
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
