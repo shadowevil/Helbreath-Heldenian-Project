@@ -248,6 +248,7 @@ void IDialogBox::draw_hint() const
 	const hb::shared::text::TextStyle style = hb::client::dialog_text::style(hb::client::dialog_text::role::value);
 	const int room = edges.right - edges.left - 2 * item_tooltip::text_margin_x;
 	item_tooltip box;
+	box.set_wrap_width(0);   // rows are already wrapped to the screen below
 	const auto add = [&](std::string_view line) {
 		for (const std::string& row : wrap_whole_text(line, room - ink_overhang, style))
 			box.add_line(row, GameColors::UIWhite);

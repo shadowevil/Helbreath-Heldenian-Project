@@ -378,6 +378,7 @@ cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, std::string_view te
 void DialogBox_SysMenu::draw_hint(std::string_view hint) const
 {
 	item_tooltip box;
+	box.set_wrap_width(0);   // the hint's own line breaks are kept; widest below relies on them
 	int widest = 0;
 	for (std::string_view rest = hint; !rest.empty();)
 	{

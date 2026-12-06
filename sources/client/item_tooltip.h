@@ -14,6 +14,7 @@ struct tooltip_line
 	std::string value_text;
 	hb::shared::render::Color value_color{0, 0, 0, 0};
 	bool has_value = false;
+	int indent = 0;   // extra inset of a wrapped continuation row
 };
 
 class item_tooltip
@@ -28,6 +29,9 @@ public:
 		const std::string& value, const hb::shared::render::Color& value_color);
 	void draw(int x, int y, hb::shared::render::IRenderer* renderer) const;
 	bool empty() const { return m_lines.empty(); }
+	/// <summary>Sets the width a row wraps at; 0 turns wrapping off. Call before adding rows.</summary>
+	/// <tags>item tooltip, wrap width</tags>
+	void set_wrap_width(int width) { m_wrap_width = width; }
 	/// <summary>Returns the size of the box draw() draws.</summary>
 	/// <tags>item tooltip, box size</tags>
 	int width() const;
@@ -39,6 +43,14 @@ private:
 	static constexpr int padding_x = text_margin_x;
 	static constexpr int padding_y = 4;
 	static constexpr int line_height = 15;
+	static constexpr int default_wrap_width = 260;   // a row wider than this wraps at word breaks
+	static constexpr int wrap_indent = 12;           // continuation rows are inset by this much
+
+	/// <summary>Adds a row, word-wrapped at m_wrap_width with indented continuation rows.</summary>
+	/// <tags>item tooltip, wrap, indent</tags>
+	void push_wrapped(const std::string& label, const hb::shared::render::Color& label_color,
+		const std::string& value, const hb::shared::render::Color& value_color, bool has_value);
 
 	std::vector<tooltip_line> m_lines;
+	int m_wrap_width = default_wrap_width;
 };
