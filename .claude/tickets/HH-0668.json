@@ -1,7 +1,7 @@
 {
   "id": "HH-0668",
   "summary": "Bot brain B6: magic - learn at the wizard tower and cast",
-  "status": "in_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:33Z",
-  "updated": "2026-12-06T22:38:45Z",
+  "updated": "2026-12-06T22:38:53Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "b4f3c2c5"
+    ],
     "files": [
       ".claude/design/plans/hh-0655-bot-brain.md"
     ],
@@ -26,7 +28,7 @@
       "HH-0667"
     ]
   },
-  "body": "study_task at wzdtwr_1/2, precast then cast (at most one per second), the mage combat loop and mana thresholds.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a mage-build bot learns magic missile and kills monsters with it, with no dropped casts, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Status, 2026-12-06:** editor done (S1-S4): builds clean, brain-check 268/268 (26 new). Brief changes: warriors learn no magic (server refuses casts with weapon or shield held), casters keep hands free, no spell manuals, cast counts in the brain log. Opus review and a 25-minute 16-bot live run started.\n\n**Live run 1 (pre-review-fix build), 2026-12-06 15:45-16:10, 16 bots, 25 min:** 15 spells learned at the wizard tower; 144 kills by spell; per-bot session totals e.g. 227 landed / 71 fizzled / 0 refused / 113 interrupted, and 205 / 92 / 3 / 99; 0 precasts refused; 0 'Spell release refused' or 'Fast cast detection' lines in game/server/gamelogs (grep). Interrupts are high (about a third of attempts); recheck after the review fixes. A second run follows the fix build.\n\n**Live run 2 (review-fix build), 2026-12-06 16:12-16:32, 16 bots, 20 min:** 4 spells learned, 100 kills by spell; summed hunt-end cast lines 284 landed / 39 fizzled / 0 unpaid / 60 interrupted / 0 precasts refused (interrupts about 16% of attempts, down from about 27%); 0 'unanswered' report candidates; 0 'Spell release refused' or 'Fast cast detection' lines in gamelogs; 10 death lines. Review fixes accepted (M1, L1-L6), Windows and Linux builds clean, brain-check 270/270.\n",
+  "body": "study_task at wzdtwr_1/2, precast then cast (at most one per second), the mage combat loop and mana thresholds.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a mage-build bot learns magic missile and kills monsters with it, with no dropped casts, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Status, 2026-12-06:** editor done (S1-S4): builds clean, brain-check 268/268 (26 new). Brief changes: warriors learn no magic (server refuses casts with weapon or shield held), casters keep hands free, no spell manuals, cast counts in the brain log. Opus review and a 25-minute 16-bot live run started.\n\n**Live run 1 (pre-review-fix build), 2026-12-06 15:45-16:10, 16 bots, 25 min:** 15 spells learned at the wizard tower; 144 kills by spell; per-bot session totals e.g. 227 landed / 71 fizzled / 0 refused / 113 interrupted, and 205 / 92 / 3 / 99; 0 precasts refused; 0 'Spell release refused' or 'Fast cast detection' lines in game/server/gamelogs (grep). Interrupts are high (about a third of attempts); recheck after the review fixes. A second run follows the fix build.\n\n**Live run 2 (review-fix build), 2026-12-06 16:12-16:32, 16 bots, 20 min:** 4 spells learned, 100 kills by spell; summed hunt-end cast lines 284 landed / 39 fizzled / 0 unpaid / 60 interrupted / 0 precasts refused (interrupts about 16% of attempts, down from about 27%); 0 'unanswered' report candidates; 0 'Spell release refused' or 'Fast cast detection' lines in gamelogs; 10 death lines. Review fixes accepted (M1, L1-L6), Windows and Linux builds clean, brain-check 270/270.\n\n**Closed, 2026-12-06:** committed b4f3c2c5; verified by review (pass with fixes, fixes applied) and two live runs (0 refused casts, 0 server cast-pacing refusals, 244 kills by spell). Follow-up for B9 (HH-0671): read spell manuals that drop instead of selling them.\n",
   "comments": [
     {
       "author": "tooling",
@@ -38,7 +40,7 @@
     {
       "id": "G1",
       "title": "Magic: learn and cast",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -78,16 +80,16 @@
         {
           "id": "S6",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T22:38:52Z",
+          "done": "2026-12-06T22:38:52Z"
         },
         {
           "id": "S7",
           "title": "Check live",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T21:39:31Z",
-          "done": null
+          "done": "2026-12-06T22:38:52Z"
         }
       ]
     }

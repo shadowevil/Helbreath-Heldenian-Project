@@ -1,7 +1,7 @@
 {
   "id": "HH-0669",
   "summary": "Bot brain B7: travel to level-appropriate hunting grounds and spot learning",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:33Z",
-  "updated": "2026-12-06T08:45:34Z",
+  "updated": "2026-12-06T22:39:08Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,5 +26,49 @@
       "HH-0668"
     ]
   },
-  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots travel to level-appropriate grounds and learn spots",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Research maps, teleports, doors and level bands",
+          "status": "active",
+          "started": "2026-12-06T22:39:08Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Implement spot catalogue, scoring and travel",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Brain-check cases and builds",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Live run and commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
