@@ -16,6 +16,7 @@
 - d-148 Bots are real saves; their account names are bot- plus six digits. Before creating or saving bot accounts.
 - d-149 The bot count online rises and falls like a sine wave; a leaving bot finishes its task and logs out inside a building. Before scheduling bot sessions.
 - d-150 The bots are a separate program, not code inside the server. Before deciding where bot code lives.
+- d-151 The bot program is configured by a bots.json. Before adding bot settings.
 
 ## d-014 Git follows the global rules
 
@@ -116,4 +117,11 @@
 - Date: 2026-12-05.
 - Quote: "It should be a separate program as well not something that sits in the server code".
 - Decided: the bot logic lives in its own program, not in the game server's code. Read with d-147: it runs on the server side, never as something players can run.
+- Recorded in: HH-0649.
+
+## d-151 bots.json configures the bots
+
+- Date: 2026-12-05.
+- Quote: "And make a bots.json as a configuration".
+- Decided: the bot program reads its settings from a bots.json file.
 - Recorded in: HH-0649.
