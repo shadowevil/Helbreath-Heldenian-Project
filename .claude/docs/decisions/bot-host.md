@@ -27,6 +27,7 @@
 - d-171 Bots run by default and walk only where a player would. Before changing bot movement.
 - d-172 Bots shout (sell, buy, party, help) with real intent, text from an editable bot-chat.json. Before building bot chat.
 - d-174 Opt-in exploit-hunting bots, 10 per side, probe gameplay and protocol and report. Before building or enabling exploit bots.
+- d-175 Every player-facing feature gets a blocking bot-support sub-task. Before filing or closing a feature ticket.
 
 ## d-147 Test bots are server-side only
 
@@ -190,3 +191,10 @@
 - Quote: "We should also inject 10 elvine and 10 aresden bots whose soul purpose is to try and exploit every aspect of the game and report." Then "Any environment, opt-in" (where they may run), "Gameplay and protocol (Recommended)" (how far they probe) and "Play and probe (Recommended)" (whether they also play to progress).
 - Decided: the bot host can add exploit-hunting bots, 10 Aresden and 10 Elvine by default (counts tunable, d-167). Their purpose is to find exploits and write reports (d-156). Quote, same day: "They should be indistinguishable from the regular bots - just an additive malicious intent of trying off the wall actions and checking holes": an exploit bot is a regular bot (same accounts, names, brain, behaviour and look) with probing added on top; nothing marks it apart in game. Quote, same day: "All bots report bugs or exploits found. But the exploit bot's purpose is to try and exploit. Find easy to gain exp paths, find easy to gain gold methods": every bot reports bugs and exploits it comes across; an exploit bot also seeks them out, including balance exploits: unusually easy exp (a monster, place or method far above the normal rate for the level) and unusually easy gold (loops such as buy low and sell high, cheap crafting, loot that sells far above its effort), measured against what regular bots earn. They play with the normal brain to progress and probe whenever a chance comes up: gameplay tricks (dupes, trade and bank races, out-of-range, too-fast and wrong-state actions, item and gold edge cases) and crafted or malformed packets, logging each probe and what the server did. Off by default on every environment; the hoster opts in through bots.json, PROD included.
 - Recorded in: HH-0677.
+
+## d-175 Every player-facing feature ships with bot support
+
+- Date: 2026-12-06.
+- Quote: "Yes, every feature (Recommended)" (asked whether every new player-facing feature gets a bot-support sub-task so bots learn to use it when it ships, after asking what happens to the bots when a new system is added).
+- Decided: every new player-facing feature or mechanic ticket gets a blocking sub-task for bot support (messages, task, planner score, bots.json tunables per d-167); the feature is not done until bots can use it. New content that bots read from world data (monsters, items, prices, maps) needs no sub-task unless it adds a mechanic.
+- Recorded in: HH-0676.

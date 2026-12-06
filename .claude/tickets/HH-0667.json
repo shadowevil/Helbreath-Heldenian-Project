@@ -1,7 +1,7 @@
 {
   "id": "HH-0667",
   "summary": "Bot brain B5: town errands - sell, bank, buy, equip",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:32Z",
-  "updated": "2026-12-06T18:13:41Z",
+  "updated": "2026-12-06T18:42:54Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "fb47a592"
+    ],
     "files": [
       ".claude/design/plans/hh-0655-bot-brain.md"
     ],
@@ -26,7 +28,7 @@
       "HH-0666"
     ]
   },
-  "body": "shop list/buy/sell, bank deposit/withdraw, equip_item with requirement checks, a full bag triggers a return. Verify the weapon-skill manual behaviour first.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a full-bag bot sells, banks its surplus, buys potions and a better weapon, equips it and returns to hunt, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From the HH-0664 final review, 2026-12-06 (carry into B5):** (1) note_landed_hit (bot_tasks_hunt.cpp:730, bot_world_view.cpp:215) treats any rise in the target's hits_taken as the bot's own hit, so another attacker's hits can falsely refuse a working weapon for the session; call it only when the bot swung since the last rise and skip while a player is engaged (Damage entry attacker_weapon is a second check). (2) bot_session.cpp:248 - a weapon that breaks on its first counted hit is logged as an equip refusal; check durability 0 first. (3) refused equips are keyed by bag slot; refilled slots get skipped. Also: bots wear out the 300-durability starter dagger in ~300 hits and then fight bare-handed (7 of 10 by level 12 in the 2026-12-06 runs) - B5 must repair or buy.\n\n**From the HH-0666 final review, 2026-12-06 (carry into B5):** bot_tasks_survival.cpp:196 - the recall-wait flight check runs before m_hits.update (:198), so a flight leg can cut off a running defence that later resumes against a gone target; guard :196 with !m_hits.active() or reset the defence when a leg starts. Nit: 'rests on' (:262) logs after each defence; log it on the first rest only.\n\n**d-167, 2026-12-06:** every new behaviour constant B5 adds (errand triggers, price and thrift rules, repair thresholds, upgrade margins) is read from bots.json with its default, validated on load; existing B1-B4 constants move in B9 (HH-0671).\n",
+  "body": "shop list/buy/sell, bank deposit/withdraw, equip_item with requirement checks, a full bag triggers a return. Verify the weapon-skill manual behaviour first.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a full-bag bot sells, banks its surplus, buys potions and a better weapon, equips it and returns to hunt, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From the HH-0664 final review, 2026-12-06 (carry into B5):** (1) note_landed_hit (bot_tasks_hunt.cpp:730, bot_world_view.cpp:215) treats any rise in the target's hits_taken as the bot's own hit, so another attacker's hits can falsely refuse a working weapon for the session; call it only when the bot swung since the last rise and skip while a player is engaged (Damage entry attacker_weapon is a second check). (2) bot_session.cpp:248 - a weapon that breaks on its first counted hit is logged as an equip refusal; check durability 0 first. (3) refused equips are keyed by bag slot; refilled slots get skipped. Also: bots wear out the 300-durability starter dagger in ~300 hits and then fight bare-handed (7 of 10 by level 12 in the 2026-12-06 runs) - B5 must repair or buy.\n\n**From the HH-0666 final review, 2026-12-06 (carry into B5):** bot_tasks_survival.cpp:196 - the recall-wait flight check runs before m_hits.update (:198), so a flight leg can cut off a running defence that later resumes against a gone target; guard :196 with !m_hits.active() or reset the defence when a leg starts. Nit: 'rests on' (:262) logs after each defence; log it on the first rest only.\n\n**d-167, 2026-12-06:** every new behaviour constant B5 adds (errand triggers, price and thrift rules, repair thresholds, upgrade margins) is read from bots.json with its default, validated on load; existing B1-B4 constants move in B9 (HH-0671).\n\nLive 2026-12-06: 30-min 16-bot run had 20 of 20 errands done with 0 failed stops, 69 equips, 1 death; 15-min rerun after the fixes had 0 deaths, starving trigger fired twice, all logouts indoors. Brain-check 234/234 Windows and Linux. Reviews passed (Opus).\n",
   "comments": [
     {
       "author": "tooling",
@@ -48,7 +50,7 @@
     {
       "id": "G1",
       "title": "Town errands",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -67,23 +69,23 @@
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T18:42:54Z",
+          "done": "2026-12-06T18:42:54Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T18:42:54Z",
+          "done": "2026-12-06T18:42:54Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T18:42:54Z",
+          "done": "2026-12-06T18:42:54Z"
         }
       ]
     }
