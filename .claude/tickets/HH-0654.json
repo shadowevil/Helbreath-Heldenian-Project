@@ -1,7 +1,7 @@
 {
   "id": "HH-0654",
   "summary": "Bot host: population wave and indoor logout",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:01Z",
-  "updated": "2026-12-06T07:48:39Z",
+  "updated": "2026-12-06T08:40:13Z",
   "links": {
     "commits": [],
     "files": [
@@ -27,7 +27,7 @@
       "HH-0653"
     ]
   },
-  "body": "d-149: online target = midpoint + amplitude x sine (+ jitter, logins per minute cap) from bots.json; a bot over target finishes its task, walks to the nearest own-town building from the bots.json list, stands untouched 11 s or more, disconnects.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** over one short period the online count follows the wave and every bot that left did so inside a listed building, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n",
+  "body": "d-149: online target = midpoint + amplitude x sine (+ jitter, logins per minute cap) from bots.json; a bot over target finishes its task, walks to the nearest own-town building from the bots.json list, stands untouched 11 s or more, disconnects.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** over one short period the online count follows the wave and every bot that left did so inside a listed building, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**Live wave run, 2026-12-06 (pm):** editor (Opus) added bot_population (scheduler, sine wave, login cap, drain, per-minute CSV), bot_tasks (task interface, choose_task hook, wander, logout to the nearest listed building), bot_routes (door chains over map_teleport_locations), HP/death tracking and RequestRestart. 25-minute wave of 20 bots (4..20, 10-minute period): online followed target within 2 (lag only on the way down); 56 of 56 logouts inside listed buildings (cityhall_1 12, bsmith_2 8, cityhall_2 8, wrhus_2 7, bsmith_1 6, gshop_1 6, cath_1 4, gshop_2 3, gshop_1f 1, wrhus_1 1), shortest stand 12.0 s, no HP drop during any wait; all 20 saved in a building of their home town (player.db). 3 deaths in town to wandering orcs/ants (2.20-like: spawns avoid the town core but monsters walk in), each restarted. 4 refusals in 18,601 steps (blocked_entity). No server disconnects, hackevents 0 bytes. Varied timings per d-159; farm buildings in, barracks excluded per d-160. Found: HH-0662 (elvfarm random spawns, arefarm none). Unverified live: logout wait restart after a hit, death cancelling a logout, building strike-off, outdoor fallback, drain timeout, Linux runtime. In Opus review.\n",
   "goals": [
     {
       "id": "G1",
@@ -37,22 +37,22 @@
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T07:24:44Z",
-          "done": null
+          "done": "2026-12-06T08:39:12Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T08:39:12Z",
+          "done": "2026-12-06T08:39:12Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-06T08:39:12Z",
           "done": null
         },
         {

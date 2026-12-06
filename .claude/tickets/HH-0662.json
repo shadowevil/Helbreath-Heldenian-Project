@@ -1,0 +1,21 @@
+{
+  "id": "HH-0662",
+  "summary": "elvfarm spawns random monsters but arefarm does not",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:07:08Z",
+  "updated": "2026-12-06T08:07:08Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The two side farms differ: elvfarm has random_mob_generator_enabled 1 (level 1) and arefarm has 0 (sources/database/mapinfo/maps.data.sql, the arefarm and elvfarm rows, as of 2026-12-06; the live world.db agrees per the HH-0654 editor). Every other column of the two rows matches, so Elvine-side newcomers meet random monsters on their farm while Aresden-side ones do not.\n\nSeen live in the HH-0654 bot run (2026-12-06): bots crossing elvfarm met random monsters, bots crossing arefarm did not; an earlier HH-0653 run had bot-000002 hurt on elvfarm. Not known: what 2.20 / 3.82 set for the farms (Original-Helbreath/2.20-Map-Files and the 3.82 bundle map configs, random-mob-generator line) - compare before changing either row.\n\n**Done when:** both farm rows match the original source (or the difference is confirmed as original), checked in world.db after build_databases.py.\n\nSource: HH-0654 editor live run, 2026-12-06.\n"
+}
