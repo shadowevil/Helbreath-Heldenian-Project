@@ -149,3 +149,10 @@
 - Quote: "Yes, in B9" (answering: move the stat build plans into bots.json, in B9 or right after B5).
 - Decided: the stat build plans (per-build weights, milestones, leaning and CHR odds) move from bot_stat_plan.cpp into a bots.json stat_plans section, defaulting to today's values, done as part of B9 (HH-0671).
 - Recorded in: HH-0671.
+
+## d-167 Every part of bot behaviour is tunable
+
+- Date: 2026-12-06.
+- Quote: "Every part of the bots behavior should be tunable".
+- Decided: every behaviour constant in the bot host (thresholds, timings, chances, weights, caps, back-offs, stat plans, item and price rules, courtesy and survival rules) is read from bots.json with today's value as its default, validated on load and documented for hosters. New brain code adds its tunables to bots.json from now on; existing hard-coded constants move there in B9 (HH-0671). Protocol and server-safety limits (motion timing floors, message layouts) stay in code. Extends d-166.
+- Recorded in: HH-0671, HH-0667.
