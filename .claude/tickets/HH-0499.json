@@ -1,7 +1,7 @@
 {
   "id": "HH-0499",
   "summary": "Map load leftovers: ignored reload failure, misleading log, char* names",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T16:50:36Z",
-  "updated": "2026-12-06T02:47:10Z",
+  "updated": "2026-12-06T03:09:39Z",
   "links": {
     "commits": [
-      "0d79d97f"
+      "0d79d97f",
+      "d69bac08"
     ],
     "files": [],
     "tickets": [],
@@ -22,7 +23,7 @@
       "HH-0439"
     ]
   },
-  "body": "From the HH-0439 held-file review (by reading, 2026-11-30): game_timer.cpp:188 (auto-reboot) ignores the result of game.init(), so a refused map or a missing .amd leaves the server running on a partial load; game_boot.cpp:713 logs \"active_maps missing\" for any map load failure; world_loaders.cpp:135 passes name.data(), so an embedded NUL cuts a map name; register_map and CMap::init take char* (undefined on null, unreachable today); map.cpp:1048 keeps the slot of a map whose .amd failed; map.cpp:867 get_map_index copies the name unbounded into a buffer it never reads (no caller can overflow it, traced).\n\n**Done when:** a failed reload stops the loop with a log, the message names the failure, the names are string_view with NUL refused, the unused copy is gone, built on both platforms, reviewed.\n\n**Edited 2026-11-30 (guard 33a05afc).**\n- game_timer.cpp: a failed reload logs an error and stops the server loop. Nothing sets `m_shutdown_code` to 3 or 4 in the server sources, so the auto-reboot branch is not reached today.\n- game_boot.cpp: \"active_maps missing\" only for missing rows; a load failure says so (register_map names the map and the reason just before).\n- map.cpp, map.h: `register_map`, `CMap::init` and `get_map_index` take string_view; a NUL in a name is refused; the slot of a map whose .amd failed is freed; the unused copy is gone. Names compare whole instead of over 10 bytes; same result for names that fit the field (at most 10 characters).\n\n**Left:** db/world_loaders.cpp:135 (held by HH-0505 layer A) must pass `name` instead of `name.data()`: until then a NUL still cuts the name before the refusal can see it. Windows Debug only; Linux unverified.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 0d79d97f is in Development. Failed source criterion confirmed on current Development: sources/server/db/world_loaders.cpp:206 passes name.data() into register_map, losing the original length before embedded-NUL validation. The recorded missing-AMD boot correctly named the failing map and exited. Auto-reload failure remains unverified; the loader issue needs correction before closure.\n\n**Fix, 2026-12-05 (pm):** world_loaders.cpp now passes the std::string itself to register_map (string_view keeps the full length), so a map name with an embedded NUL reaches the refusal instead of being cut. Build and review pending.\n",
+  "body": "From the HH-0439 held-file review (by reading, 2026-11-30): game_timer.cpp:188 (auto-reboot) ignores the result of game.init(), so a refused map or a missing .amd leaves the server running on a partial load; game_boot.cpp:713 logs \"active_maps missing\" for any map load failure; world_loaders.cpp:135 passes name.data(), so an embedded NUL cuts a map name; register_map and CMap::init take char* (undefined on null, unreachable today); map.cpp:1048 keeps the slot of a map whose .amd failed; map.cpp:867 get_map_index copies the name unbounded into a buffer it never reads (no caller can overflow it, traced).\n\n**Done when:** a failed reload stops the loop with a log, the message names the failure, the names are string_view with NUL refused, the unused copy is gone, built on both platforms, reviewed.\n\n**Edited 2026-11-30 (guard 33a05afc).**\n- game_timer.cpp: a failed reload logs an error and stops the server loop. Nothing sets `m_shutdown_code` to 3 or 4 in the server sources, so the auto-reboot branch is not reached today.\n- game_boot.cpp: \"active_maps missing\" only for missing rows; a load failure says so (register_map names the map and the reason just before).\n- map.cpp, map.h: `register_map`, `CMap::init` and `get_map_index` take string_view; a NUL in a name is refused; the slot of a map whose .amd failed is freed; the unused copy is gone. Names compare whole instead of over 10 bytes; same result for names that fit the field (at most 10 characters).\n\n**Left:** db/world_loaders.cpp:135 (held by HH-0505 layer A) must pass `name` instead of `name.data()`: until then a NUL still cuts the name before the refusal can see it. Windows Debug only; Linux unverified.\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 0d79d97f is in Development. Failed source criterion confirmed on current Development: sources/server/db/world_loaders.cpp:206 passes name.data() into register_map, losing the original length before embedded-NUL validation. The recorded missing-AMD boot correctly named the failing map and exited. Auto-reload failure remains unverified; the loader issue needs correction before closure.\n\n**Fix, 2026-12-05 (pm):** world_loaders.cpp now passes the std::string itself to register_map (string_view keeps the full length), so a map name with an embedded NUL reaches the refusal instead of being cut. Build and review pending.\n\n**Committed, 2026-12-05 (pm):** d69bac08. Review PASS (low: the Schemata driver's NUL handling is a prebuilt library and could not be read). Windows Debug server built 20:48.\n\n**Live check, 2026-12-05 (pm):** with d69bac08 deployed, the server was stopped, game/server/db/world.db backed up, and an active_maps row added with map_name \"aresden\\0x\" (9 bytes, index 78). Boot at 20:51:02 logged `Map refused: a map name of 9 bytes has a NUL in it`, `Map load failed`, `Cannot start server: the active maps could not be loaded` and exited 1. world.db was then restored from the backup (0 rows with a NUL, 78 active maps) and the server restarted normally at 20:51:08. Log: .claude/scratch/pm/hh0499_boot.log.\n\nThe auto-reload failure branch is unreachable today: nothing in the server sources sets m_shutdown_code to 3 or 4 (as this ticket already records), so a failed auto-reload cannot be triggered by any route; the branch is code-reviewed only. The boot-time map failure, which shares the stop-and-log handling, was seen live (above and the earlier missing-AMD boot).\n\nVerdict: PASS for the NUL refusal and the boot failure message; UNREACHABLE for the auto-reload branch (no producer of shutdown codes 3/4).\n\n**Closed, 2026-12-05 (pm):** Linux Debug server built from Development at d69bac08+ (wsl build_server_linux.sh nodeploy, exit 0, 0 errors; only make clock-skew warnings from the WSL mount; log .claude/scratch/pm/linux_server.log), with the Windows build and the live checks recorded above.\n",
   "comments": [
     {
       "author": "pm",
@@ -44,7 +45,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +71,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:09:39Z",
+          "done": "2026-12-06T03:09:39Z"
         }
       ]
     }
