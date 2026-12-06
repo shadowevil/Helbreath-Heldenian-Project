@@ -14,6 +14,7 @@
 - d-130 The coordinator must keep ticket progress updated. At every dispatch, report, review, commit and live check.
 - d-147 Test bots run server-side only, never as a client players could run. Before designing or building player bots.
 - d-148 Bots are real saves; their account names are bot- plus six digits. Before creating or saving bot accounts.
+- d-149 The bot count online rises and falls like a sine wave; a leaving bot finishes its task and logs out inside a building. Before scheduling bot sessions.
 
 ## d-014 Git follows the global rules
 
@@ -100,4 +101,11 @@
 - Date: 2026-12-05.
 - Quote: "Keep the bots as real saves - but prefix all account username with bot-######".
 - Decided: simulated players are real accounts and characters, saved through the normal path; every bot account name is bot- followed by six digits.
+- Recorded in: HH-0649.
+
+## d-149 Bots come and go on a wave and log out indoors
+
+- Date: 2026-12-05.
+- Quote: "It needs to also have variations of players online - almost like a sinewave but the bots need to finish their task and must log out in a building".
+- Decided: the number of bots online varies over time, roughly as a sine wave; a bot due to leave first finishes its current task, then goes into a building and logs out there.
 - Recorded in: HH-0649.
