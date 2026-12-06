@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:34Z",
-  "updated": "2026-12-06T08:45:34Z",
+  "updated": "2026-12-06T17:29:49Z",
   "links": {
     "commits": [],
     "files": [
@@ -20,7 +20,8 @@
     "tickets": [],
     "blocks": [
       "HH-0655",
-      "HH-0671"
+      "HH-0671",
+      "HH-0672"
     ],
     "blocked_by": [
       "HH-0669"

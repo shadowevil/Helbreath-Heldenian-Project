@@ -156,3 +156,10 @@
 - Quote: "Every part of the bots behavior should be tunable".
 - Decided: every behaviour constant in the bot host (thresholds, timings, chances, weights, caps, back-offs, stat plans, item and price rules, courtesy and survival rules) is read from bots.json with today's value as its default, validated on load and documented for hosters. New brain code adds its tunables to bots.json from now on; existing hard-coded constants move there in B9 (HH-0671). Protocol and server-safety limits (motion timing floors, message layouts) stay in code. Extends d-166.
 - Recorded in: HH-0671, HH-0667. Checked by hook U1 (log-only, .claude/hooks/hook-rules/u1-bot-tunable.md).
+
+## d-168 Bots pick their own fights, as players do
+
+- Date: 2026-12-06.
+- Quote: "Bots should behave like players, picking and choosing when to PVP".
+- Decided: bots may start PvP, not only fight back. Each bot chooses when, the way a player would: by personality (aggression, caution), the odds (level, gear, HP, numbers), the place and its rules (enemy town or faction, battlefields and crusade, safe zones), and the consequences under the 2.20 rules (criminal status, PK counts, guards). Every factor is tunable in bots.json (d-167). Answers the open question of whether a bot may ever start a fight with a real player.
+- Recorded in: HH-0672.

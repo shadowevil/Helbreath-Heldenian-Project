@@ -1,0 +1,30 @@
+{
+  "id": "HH-0672",
+  "summary": "Bot brain B8b: players' choice of PvP - when to attack, answer or avoid",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T17:29:49Z",
+  "updated": "2026-12-06T17:29:49Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0671"
+    ],
+    "blocked_by": [
+      "HH-0670"
+    ]
+  },
+  "body": "Bots choose when to fight other players, the way players do (d-168, user 2026-12-06: \"Bots should behave like players, picking and choosing when to PVP\"). Today a bot only fights back against monsters; it never starts a fight with a player and does not answer a player's attack as a player would.\n\nScope:\n- a per-bot PvP disposition from personality (aggression, caution, honour), persisted in the brain file;\n- target choice weighing level and gear difference, HP, numbers on each side, party, and the bot's own state;\n- place and rules under 2.20: enemy town or faction, neutral/traveller targets, battlefields and crusade, safe zones and towns, criminal status, PK counts, guards, and what a kill costs the killer;\n- answering a player's attack: fight back, flee or call friends, by the same weighing;\n- courtesy that still holds: never loot a player's drop unless the 2.20 rules make it fair game for the killer (decide from the research);\n- memory of players who attacked or killed the bot (grudges, avoidance), decaying like death memory;\n- every factor tunable in bots.json (d-167); a hoster switch to turn bot-started PvP off.\n\nResearch first: 2.20 PvP rules (criminal and PK system, town and guard behaviour, faction rules, what drops on a player death), from the server code and the Original-Helbreath 2.20 sources. A researcher writes .claude/scratch/researcher/hh0672/pvp.md.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md. Rulings d-159, d-163, d-164, d-165, d-167, d-168.\n\n**Done when:** live, a bot attacks a weaker enemy-faction player in a legal place and leaves a much stronger one alone, answers an attack by fighting or fleeing according to the odds, never attacks inside a safe zone or where the 2.20 rules make it a crime it would avoid, and its grudge memory survives a relog.\n\nSource: user ruling d-168, 2026-12-06.\n"
+}
