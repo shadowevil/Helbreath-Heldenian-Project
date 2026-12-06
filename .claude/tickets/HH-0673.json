@@ -1,0 +1,47 @@
+{
+  "id": "HH-0673",
+  "summary": "PvP rules differ from 2.20 in six places (PK for traveller kills, jail, drops, town protection)",
+  "status": "user_review",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-12-06T17:35:48Z",
+  "updated": "2026-12-06T17:35:48Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0672"
+    ]
+  },
+  "body": "Our server's PvP rules differ from official 2.20 in several places, found while researching HH-0672 (bots choosing PvP). Under d-055 the 2.20 sources are the baseline: 3.82 wins only where it updates a 2.20 mechanism, and whole new 3.82 features need the user's evaluation. Each row needs a ruling: keep ours, or match 2.20.\n\n| Rule | Ours | 2.20 | Status |\n|---|---|---|---|\n| Killing an innocent traveller | no PK count | PK count +1 | derived from code, see report |\n| Jail after a PK | only in the home town's zone maps (town, farm, barracks, huntzone, university) | anywhere | derived |\n| Item drop on a player death | no consumables-only filter | consumables-only filter | derived |\n| Same-side protection inside the own town | absent | present | derived |\n| Hunter (non-PK) protection outside crusade | present | no equivalent found | unverified in 2.20 |\n| Crusade kill rewards | higher (3.82 update) | lower | derived |\n\nAlso unverified: guard despawn time; tile attribute bits 0x1 and 0x2; party exp rules.\n\nFull report with file:line for every claim: .claude/scratch/researcher/hh0672/pvp.md (2.20 Game.cpp copy in its off/ folder).\n\n**Done when:** the user rules on each row and the server matches the ruling.\n\nSource: HH-0672 research, 2026-12-06.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Rule on each PvP difference",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User rules on each row",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Match the server to the ruling",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
