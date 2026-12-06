@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:03Z",
-  "updated": "2026-12-06T05:44:03Z",
+  "updated": "2026-12-06T19:04:43Z",
   "links": {
     "commits": [],
     "files": [
@@ -23,7 +23,8 @@
       "HH-0649"
     ],
     "blocked_by": [
-      "HH-0656"
+      "HH-0656",
+      "HH-0677"
     ]
   },
   "body": "Run 200 bots on DEV with the wave; measure the server tick time and memory; profile and file hot spots.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a 200-bot run holds the 20 ms tick (measured) or the hot spots are filed with numbers, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"

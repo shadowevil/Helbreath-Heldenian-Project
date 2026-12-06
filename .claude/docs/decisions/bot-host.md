@@ -26,6 +26,7 @@
 - d-168 Bots choose when to PvP, as players do. Before designing bot PvP.
 - d-171 Bots run by default and walk only where a player would. Before changing bot movement.
 - d-172 Bots shout (sell, buy, party, help) with real intent, text from an editable bot-chat.json. Before building bot chat.
+- d-174 Opt-in exploit-hunting bots, 10 per side, probe gameplay and protocol and report. Before building or enabling exploit bots.
 
 ## d-147 Test bots are server-side only
 
@@ -182,3 +183,10 @@
 - Quote: "We should also implement communication in shouting. Advertising selling or looking for requests, etc..." Then "Editable bot-chat.json (Recommended)" (where shout text comes from) and "Yes, real intent (Recommended)" (whether shouts must be backed by what the bot really has and needs).
 - Decided: bots use shout chat as players do: advertising items to sell, asking to buy, looking for a party or help, and similar. The text comes from message templates in a hoster-editable bot-chat.json, filled from the bot's real bag, needs and plans; a bot only advertises what it carries and asks for what it needs, and a reply can lead to a real trade or party. How often and what kinds of shouts are tunable in bots.json (d-167). Answers the open bot-chat question.
 - Recorded in: HH-0670.
+
+## d-174 Exploit-hunting bots: 10 per side, opt-in, gameplay and protocol
+
+- Date: 2026-12-06.
+- Quote: "We should also inject 10 elvine and 10 aresden bots whose soul purpose is to try and exploit every aspect of the game and report." Then "Any environment, opt-in" (where they may run), "Gameplay and protocol (Recommended)" (how far they probe) and "Play and probe (Recommended)" (whether they also play to progress).
+- Decided: the bot host can add exploit-hunting bots, 10 Aresden and 10 Elvine by default (counts tunable, d-167). Their purpose is to find exploits and write reports (d-156). They play with the normal brain to progress and probe whenever a chance comes up: gameplay tricks (dupes, trade and bank races, out-of-range, too-fast and wrong-state actions, item and gold edge cases) and crafted or malformed packets, logging each probe and what the server did. Off by default on every environment; the hoster opts in through bots.json, PROD included.
+- Recorded in: HH-0677.

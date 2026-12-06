@@ -1,0 +1,27 @@
+{
+  "id": "HH-0677",
+  "summary": "Bot host: opt-in exploit-hunting bots (10 Aresden, 10 Elvine) probe gameplay and protocol and report (d-174)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    8,
+    12
+  ],
+  "author": "pm",
+  "created": "2026-12-06T19:04:36Z",
+  "updated": "2026-12-06T19:04:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0670"
+    ],
+    "blocks": [
+      "HH-0657"
+    ]
+  },
+  "body": "The user wants exploit-hunting bots (d-174, 2026-12-06). The user's words: \"We should also inject 10 elvine and 10 aresden bots whose soul purpose is to try and exploit every aspect of the game and report.\"\n\nRulings: they may run on any environment, off by default and opt-in through bots.json; they probe both gameplay and protocol; and they play with the normal brain to progress, probing whenever a chance comes up.\n\nScope:\n- A bots.json section: on/off (default off) and the count per side (default 10 Aresden, 10 Elvine). Every probe and its pacing are tunable (d-167).\n- A probe catalogue, starting with:\n  - item and gold dupes;\n  - trade and bank races;\n  - out-of-range, too-fast and wrong-state actions (dead, in a shop, mid-teleport);\n  - negative or overflow amounts;\n  - selling or using items not owned;\n  - crafted and malformed packets: bad lengths, unknown ids, out-of-range fields.\n- Every probe records what was sent, what the server did, and whether that was correct. Anything suspicious becomes a report file (d-156), which the coordinator triages into tickets.\n- A probe that crashes or disconnects is recorded as a finding, and the bot reconnects.\n- Their saves are bot- accounts like the others.\n\nDepends on: the bot brain's town, trade and party abilities (B5, B8) for many probes.\n\n**Done when:** with the switch on, 20 exploit bots play and probe for at least an hour. Every catalogue probe has run at least once, with its outcome logged. Findings are filed as tickets. The switch off means none run.\n\nSource: user request in chat, 2026-12-06; d-174.\n"
+}
