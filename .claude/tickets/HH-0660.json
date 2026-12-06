@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T07:48:39Z",
-  "updated": "2026-12-06T07:48:39Z",
+  "updated": "2026-12-06T08:45:42Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0649"
     ],
     "blocked_by": [
-      "HH-0654"
+      "HH-0664"
     ]
   },
   "body": "Bots walk mechanically: the HH-0653 navigator follows the exact A* shortest path, hugging walls and corners, at a fixed 560 ms step, never running (sources/bot_host/bot_navigator.cpp as of c931d4cd).\n\nMake movement organic per d-159 and d-163: click legs of about 5-12 tiles towards loose waypoints instead of the exact line; corners cut loosely; occasional overshoot and correction; run when stamina allows and walk when low; small jitter between legs (never below the server's walk/run floors); idle glances and short stops.\n\n**Done when:** a side-by-side capture of a bot and a player walking the same route shows no visible exact-path or metronome pattern, with 0 timing kicks, seen live.\n\nSource: user question 2026-12-06 (\"I wonder how the bots move. Organically or mechanically?\").\n"

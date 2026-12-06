@@ -1,0 +1,29 @@
+{
+  "id": "HH-0671",
+  "summary": "Bot brain B9: tuning, CPU/log budget, hoster docs for the brain keys",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:34Z",
+  "updated": "2026-12-06T08:45:34Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "blocked_by": [
+      "HH-0670"
+    ]
+  },
+  "body": "personality ranges, hysteresis tuning, CPU and log-volume measurement in a 50-bot run, hoster docs for the brain keys (feeds HH-0661).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** 50 bots run 2 hours under budget with varied spots and pacing and no robotic patterns in a side-by-side review, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}

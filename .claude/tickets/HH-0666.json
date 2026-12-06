@@ -1,0 +1,30 @@
+{
+  "id": "HH-0666",
+  "summary": "Bot brain B4: survival - potions, food, flee, recall, death memory",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:32Z",
+  "updated": "2026-12-06T08:45:32Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0667"
+    ],
+    "blocked_by": [
+      "HH-0665"
+    ]
+  },
+  "body": "potion/food/flee/recall thresholds from personality caution, rest_task, death memory and danger penalties, hurt-logout avoidance.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot facing a too-strong monster drinks, flees and recalls, and after a death its brain file holds it and its next spot pick avoids that cell, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "HH-0667",
+  "summary": "Bot brain B5: town errands - sell, bank, buy, equip",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:32Z",
+  "updated": "2026-12-06T08:45:33Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0668"
+    ],
+    "blocked_by": [
+      "HH-0666"
+    ]
+  },
+  "body": "shop list/buy/sell, bank deposit/withdraw, equip_item with requirement checks, a full bag triggers a return. Verify the weapon-skill manual behaviour first.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a full-bag bot sells, banks its surplus, buys potions and a better weapon, equips it and returns to hunt, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}

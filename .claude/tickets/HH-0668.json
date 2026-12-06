@@ -1,0 +1,30 @@
+{
+  "id": "HH-0668",
+  "summary": "Bot brain B6: magic - learn at the wizard tower and cast",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:33Z",
+  "updated": "2026-12-06T08:45:33Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0669"
+    ],
+    "blocked_by": [
+      "HH-0667"
+    ]
+  },
+  "body": "study_task at wzdtwr_1/2, precast then cast (at most one per second), the mage combat loop and mana thresholds.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a mage-build bot learns magic missile and kills monsters with it, with no dropped casts, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}

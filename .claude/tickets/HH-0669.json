@@ -1,0 +1,30 @@
+{
+  "id": "HH-0669",
+  "summary": "Bot brain B7: travel to level-appropriate hunting grounds and spot learning",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:33Z",
+  "updated": "2026-12-06T08:45:34Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0670"
+    ],
+    "blocked_by": [
+      "HH-0668"
+    ]
+  },
+  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "HH-0663",
+  "summary": "Bot brain B1: character model, brain skeleton, failure isolation",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:30Z",
+  "updated": "2026-12-06T08:45:31Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0664"
+    ],
+    "blocked_by": [
+      "HH-0654"
+    ]
+  },
+  "body": "bot_character and its message parser, game_data (read-only tables), bot_knowledge and the per-bot brain file, personality seeding and build-aware creation stats, bot_brain with wander/logout goals only, try/catch isolation in update_agent, decision log lines, --brain-check stubs, progress CSV.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a live bot's character summary (level, stats, gold, bag) matches the client, its brain file survives a relog, and an injected exception (debug build) leaves the other bots running, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}

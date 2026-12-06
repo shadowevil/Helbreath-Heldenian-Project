@@ -1,0 +1,30 @@
+{
+  "id": "HH-0670",
+  "summary": "Bot brain B8: party, trade and chat",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T08:45:34Z",
+  "updated": "2026-12-06T08:45:34Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0655-bot-brain.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0655",
+      "HH-0671"
+    ],
+    "blocked_by": [
+      "HH-0669"
+    ]
+  },
+  "body": "plan section 5: party invites/accepts, receive-only trades, sparse chat lines and replies.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a real player is invited by a bot, can trade an item to it and gets a natural chat reply, and bots party with each other on a shared spot, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+}
