@@ -96,7 +96,7 @@
 
 - Date: 2026-12-05.
 - Quote: "I want it to be server-side only to avoid allowing people to run bots on their own" (on the player-bot swarm of HH-0649).
-- Decided: simulated players run inside the server, not as a headless or network client, so no bot client exists that players could run.
+- Decided: no bot client exists that players could run. Refined by d-150 and d-152: the bots are a separate program on the server machine, admitted only through a local socket with a secret.
 - Recorded in: HH-0649.
 
 ## d-148 Bots save like players, under bot- accounts
