@@ -13,13 +13,13 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:28:24Z",
-  "updated": "2026-12-06T05:28:29Z",
+  "updated": "2026-12-06T05:29:26Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "Build client bots that test the game in real time: partying and general player simulation, about 200 simulated players running alongside the server, behaving like real players and reporting bugs the way players would. User, 2026-12-05: \"Can we build client bots which can test every aspect of the game in real time, testing partying and general player simulation? Maybe an addition to the server to run along side to simulate 200 players on. They should behave like real players and report bugs like real players if anything is found. World of Warcraft has a bot plugin for private servers\".\n\nKnown now (2026-12-05): no headless or bot client exists in sources/ or tools/. The agent bridge (.claude/tools/agent_mcp, hb_driver) drives full graphical clients, one process each, so it does not scale to 200. The WoW reference is AzerothCore's playerbots module (server-side AI, no network path).\n\n**Done when:** a design plan in .claude/design/plans/ settles the architecture (headless network bots, server-side bots or both), the behaviour model, bug detection and reporting, scale and safety limits, and the user has ruled on its open decisions; build work is filed as sub-tickets.\n\nSource: user request, 2026-12-05.\n",
+  "body": "Build client bots that test the game in real time: partying and general player simulation, about 200 simulated players running alongside the server, behaving like real players and reporting bugs the way players would. User, 2026-12-05: \"Can we build client bots which can test every aspect of the game in real time, testing partying and general player simulation? Maybe an addition to the server to run along side to simulate 200 players on. They should behave like real players and report bugs like real players if anything is found. World of Warcraft has a bot plugin for private servers\".\n\nKnown now (2026-12-05): no headless or bot client exists in sources/ or tools/. The agent bridge (.claude/tools/agent_mcp, hb_driver) drives full graphical clients, one process each, so it does not scale to 200. The WoW reference is AzerothCore's playerbots module (server-side AI, no network path).\n\n**Done when:** a design plan in .claude/design/plans/ settles the architecture (headless network bots, server-side bots or both), the behaviour model, bug detection and reporting, scale and safety limits, and the user has ruled on its open decisions; build work is filed as sub-tickets.\n\nSource: user request, 2026-12-05.\n\n**User decision, 2026-12-05 (d-147):** \"I want it to be server-side only to avoid allowing people to run bots on their own\". The design covers in-server simulated players only; no headless or network bot client. Research refocused on in-server fake clients.\n",
   "goals": [
     {
       "id": "G1",

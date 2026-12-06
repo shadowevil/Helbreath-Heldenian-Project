@@ -12,6 +12,7 @@
 - d-030 Finish the tickets; park in `user_review` only what screenshots or agents cannot verify. Before waiting on the user.
 - d-051 Only the coordinator runs servers, one at a time; agents run clients only. Before any brief needing a server.
 - d-130 The coordinator must keep ticket progress updated. At every dispatch, report, review, commit and live check.
+- d-147 Test bots run server-side only, never as a client players could run. Before designing or building player bots.
 
 ## d-014 Git follows the global rules
 
@@ -85,3 +86,10 @@
 - Quote: "Ok, so then live checks need to be in order and the workflow should enforce this" (after a sweep found 154 tickets committed and reviewed but left in `verified` with only their "Check live" step open).
 - Decided: the order is build, review, live check, `verified`, commit, `done`. A ticket with an open live-check step does not move to `verified`; a project hook enforces it. A check that cannot run live goes to `user_review`. The verified backlog gets its live checks.
 - Recorded in: `.claude/docs/ticket-workflow.md` (Status, With agents).
+
+## d-147 Test bots are server-side only
+
+- Date: 2026-12-05.
+- Quote: "I want it to be server-side only to avoid allowing people to run bots on their own" (on the player-bot swarm of HH-0649).
+- Decided: simulated players run inside the server, not as a headless or network client, so no bot client exists that players could run.
+- Recorded in: HH-0649.
