@@ -944,7 +944,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0)) return;
 
 		if ((m_game->m_is_crusade_mode == false) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_player_civil)) return;
-		if ((m_game->m_is_crusade_mode == false) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_player_civil)) return;
+		if ((m_game->m_is_crusade_mode == false) && (attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_player_civil)) return; // 2.20 Effect_Damage_Spot_DamageMove: a hunter hits no player, PK or not (d-169)
 
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_player_civil)) return;
 

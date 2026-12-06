@@ -1,0 +1,24 @@
+{
+  "id": "HH-0674",
+  "summary": "pvp log: pk_log always writes 'Killed by Other ... Unknown'",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-12-06T17:58:18Z",
+  "updated": "2026-12-06T17:58:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0673"
+    ]
+  },
+  "body": "The pvp-channel PK log always writes \"Killed by Other ... Unknown\". `pk_log` in `sources/server/combat_manager.cpp` (~2097, as of 2026-12-06) builds its text but logs a fixed string. Every PK, enemy-kill and PK-capture entry in the pvp log is therefore wrong. HH-0673 added a separate correct line for PKs only.\n\nFound by the HH-0673 editor, 2026-12-06 (reported from reading the code; not reproduced live).\n\n**Done when:** a PK, an enemy kill and a PK capture each log the real attacker, victim and map on the pvp channel.\n\nSource: HH-0673 editor report, 2026-12-06.\n"
+}

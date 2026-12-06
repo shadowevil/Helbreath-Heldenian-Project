@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T17:35:48Z",
-  "updated": "2026-12-06T17:38:35Z",
+  "updated": "2026-12-06T17:58:06Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,6 +21,23 @@
     ]
   },
   "body": "Our server's PvP rules differ from official 2.20 in several places, found while researching HH-0672 (bots choosing PvP). Under d-055 the 2.20 sources are the baseline: 3.82 wins only where it updates a 2.20 mechanism, and whole new 3.82 features need the user's evaluation. Each row needs a ruling: keep ours, or match 2.20.\n\n| Rule | Ours | 2.20 | Status |\n|---|---|---|---|\n| Killing an innocent traveller | no PK count | PK count +1 | derived from code, see report |\n| Jail after a PK | only in the home town's zone maps (town, farm, barracks, huntzone, university) | anywhere | derived |\n| Item drop on a player death | no consumables-only filter | consumables-only filter | derived |\n| Same-side protection inside the own town | absent | present | derived |\n| Hunter (non-PK) protection outside crusade | present | no equivalent found | unverified in 2.20 |\n| Crusade kill rewards | higher (3.82 update) | lower | derived |\n\nAlso unverified: guard despawn time; tile attribute bits 0x1 and 0x2; party exp rules.\n\nFull report with file:line for every claim: .claude/scratch/researcher/hh0672/pvp.md (2.20 Game.cpp copy in its off/ folder).\n\n**Done when:** the user rules on each row and the server matches the ruling.\n\nSource: HH-0672 research, 2026-12-06.\n\n**Ruling, 2026-12-06 (d-169):** user: \"Match 2.20 on all\". All six rows go to official 2.20. Hunter protection: verify 2.20 first; remove only if 2.20 truly lacks it.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-12-06T17:51:48Z",
+      "body": "Server editor, S2 progress (checkpoint ac06d624, `sources/server/loot_manager.cpp` only, Windows and Linux builds clean).\n\n**Done:**\n- Rule 1: an innocent traveller kill now counts a PK. The victim-location early return in `apply_pk_penalty` is removed, matching 2.20 Game.cpp:19333-19337, which has no region flag.\n- Rule 6: the crusade enemy-kill reward is back to 2.20 (Game.cpp:28128-28129 and the guild branch): exp += reward_exp, war contribution += reward_exp*5. The log line now prints the amount actually added.\n- Rule 5: 2.20 has hunter protection (m_bIsHunter, Game.cpp:12341-12343, 12564-12568, 31120-31123, 31182-31186, 31676-31678; set at 52897-52903). The research claim that 2.20 has none was wrong. Our attack gates match it, so nothing was removed. One gap: our civil spell-support rules (magic_manager.cpp:633-656) differ from 2.20 (Game.cpp:21060-21083). That is reported, not changed.\n\n**Blocked, needs a re-ruling:** rules 2, 3 and 4. In the 2.20 GlobalDef.h, DEF_PKPENALTY (jail anywhere), DEF_ITEMDROP (consumables-only drop) and DEF_SAMESIDETOWNPROTECT are defined only under DEF_CONSULTATION (GlobalDef.h:82-87), which only DEF_KOREA defines (27-31). The shipped config is DEF_CHINESE (16). DEF_SAMESIDETOWNPROTECT is also defined under DEF_USA (47-48). As shipped, 2.20 has no drop filter and no same-side town protection, so ours already matches. Its jail applies when the PK happens on a map whose location_name is the attacker's town (Game.cpp:28028-28050). Ours uses a hand-written map list that leaves out aresdend1/elvined1 and huntzone3/4."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-06T17:57:16Z",
+      "body": "Server editor, correction to my previous comment (second checkpoint 34691d51 on combat_manager.cpp; both builds clean).\n\n- **Rule 5:** the hunter attack gates did NOT fully match. 2.20 Effect_Damage_Spot_DamageMove (Game.cpp:31676-31678) stops a hunter from hitting any player. Ours (combat_manager.cpp:947) stopped it only when the target had PK 0. That line now matches 2.20.\n  - Still open: 2.20 also makes hunters immune to invisibility removal (Game.cpp:22256), poison (22595) and ice freeze, from players (22729) and from NPCs (23170). Ours has none of these. The spell-support rules (21060-21083) also differ. These are reported, not changed.\n- **Rule 6:** in our crusade branch, deathmatch mode added EK twice per kill. It now carries the same `enemy_kill_mode == false` guard as the non-crusade branch. Still open: our max-level early branch (loot_manager.cpp ~131-150) is commented out in 2.20 (Game.cpp:28093-28112). So in 2.20 a max-level attacker still gets exp and war contribution; here it gets only gold and EK.\n- **Logging:** pk_log builds its text but always logs \"Killed by Other ... Unknown\" (combat_manager.cpp ~2097). apply_pk_penalty now logs the PK on the pvp channel itself. The pk_log fault is reported, not fixed."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-06T17:58:06Z",
+      "body": "**Needs the user's ruling, 2026-12-06:** the research table behind d-169 was wrong about rules 2, 3 and 4.\n\nThe 2.20 GlobalDef.h ships with DEF_CHINESE on. DEF_KOREA and DEF_USA are commented out (lines 14-18). Jail-anywhere (DEF_PKPENALTY), same-side town protection (DEF_SAMESIDETOWNPROTECT) and the consumables-only drop (DEF_ITEMDROP) exist only under DEF_CONSULTATION, which only DEF_KOREA turns on. That is the Korean ratings-review build. DEF_USA also turns on same-side town protection.\n\n| Rule | Chinese (as shipped) | USA | Korea |\n|---|---|---|---|\n| 2 Jail | jail only for a PK on a map whose location_name is the attacker's town (by side) | as Chinese | jail anywhere |\n| 3 Drop filter | none (ours matches) | none | consumables/food only for an innocent killed by an enemy |\n| 4 Same-side town protection | none (ours matches) | yes | yes |\n\nRule 2 needs a code change whichever way this goes. Our town-map list misses aresdend1, elvined1, huntzone3 and huntzone4, and it checks the location string instead of the side.\n\nHunter protection (rule 5) is not \"none\" in 2.20 either. The research said it was. 2.20 has hunter gates, and it also makes hunters immune to poison, ice freeze and invisibility removal. We have the gates but not the immunities.\n\n**Question:** which region build is \"2.20\" for these rules: Chinese (as shipped), USA or Korea? Also: should hunters get the 2.20 immunities?\n\nDone so far (in review): innocent-traveller PK counts, hunter damage-move gate, crusade rewards r / r*5, and the deathmatch double count fixed."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

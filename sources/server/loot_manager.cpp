@@ -21,6 +21,8 @@ using namespace hb::server::config;
 using namespace hb::shared::item;
 namespace sock = hb::shared::net::socket;
 
+/// <summary>Counts a PK against the attacker for killing an innocent player, citizen or traveller alike (2.20 ApplyPKpenalty, d-169), and applies the exp, rating and jail penalties.</summary>
+/// <tags>pk, crime, penalty, jail</tags>
 void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 {
 	uint32_t v1, v2;
@@ -28,20 +30,21 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 	if (m_game->m_client_list[attacker_h] == 0) return;
 	if (m_game->m_client_list[victum_h] == 0) return;
 	if ((m_game->m_client_list[attacker_h]->m_is_safe_attack_mode) && (m_game->m_client_list[attacker_h]->m_player_kill_count == 0)) return;
-	if ((strcmp(m_game->m_client_list[victum_h]->m_location, "aresden") != 0) && (strcmp(m_game->m_client_list[victum_h]->m_location, "elvine") != 0) && (strcmp(m_game->m_client_list[victum_h]->m_location, "elvhunter") != 0) && (strcmp(m_game->m_client_list[victum_h]->m_location, "arehunter") != 0)) {
-		return;
-	}
 
 	m_game->m_client_list[attacker_h]->m_player_kill_count++;
 
 	m_game->m_combat_manager->pk_log(PkLog::ByPk, attacker_h, victum_h, 0);
+	hb::logger::log<log_channel::pvp>("PK counted: {} killed innocent {} ({}) on {}, PK count now {}",
+		m_game->m_client_list[attacker_h]->m_char_name, m_game->m_client_list[victum_h]->m_char_name,
+		m_game->m_client_list[victum_h]->m_location, m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_name,
+		m_game->m_client_list[attacker_h]->m_player_kill_count);
 
 	v1 = hb::server::random_util::dice((m_game->m_client_list[victum_h]->m_level / 2) + 1, 50);
 	v2 = hb::server::random_util::dice((m_game->m_client_list[attacker_h]->m_level / 2) + 1, 50);
 
-	m_game->m_client_list[attacker_h]->m_exp -= v1;
-	m_game->m_client_list[attacker_h]->m_exp -= v2;
-	if (m_game->m_client_list[attacker_h]->m_exp < 0) m_game->m_client_list[attacker_h]->m_exp = 0;
+	const uint32_t loss = v1 + v2;
+	auto& attacker_exp = m_game->m_client_list[attacker_h]->m_exp;
+	attacker_exp = loss >= attacker_exp ? 0 : attacker_exp - loss;
 
 	m_game->send_notify_msg(0, attacker_h, Notify::PkPenalty, 0, 0, 0, 0);
 
@@ -156,8 +159,10 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 			reward_exp = (hb::server::random_util::dice(3, (3 * hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp))) + hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)) / 3;
 
 			if (m_game->m_is_crusade_mode) {
-				m_game->m_client_list[attacker_h]->m_exp += (reward_exp / 3) * 4;
-				m_game->m_client_list[attacker_h]->m_war_contribution += (reward_exp - (reward_exp / 3)) * 12;
+				constexpr uint32_t war_contribution_per_reward_exp = 5; // 2.20 EnemyKillRewardHandler (d-169)
+				const int war_contribution = static_cast<int>(reward_exp * war_contribution_per_reward_exp);
+				m_game->m_client_list[attacker_h]->m_exp += reward_exp;
+				m_game->m_client_list[attacker_h]->m_war_contribution += war_contribution;
 
 				if (m_game->m_client_list[attacker_h]->m_war_contribution > m_game->m_max_war_contribution)
 					m_game->m_client_list[attacker_h]->m_war_contribution = m_game->m_max_war_contribution;
@@ -167,12 +172,13 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 				if (m_game->m_client_list[attacker_h]->m_construction_point > m_game->m_max_construction_points)
 					m_game->m_client_list[attacker_h]->m_construction_point = m_game->m_max_construction_points;
 
-				hb::logger::log("Enemy player killed by player, construction +{}, war contribution +{}", m_game->m_client_list[client_h]->m_level / 2, (reward_exp - (reward_exp / 3)) * 6);
+				hb::logger::log("Enemy player killed by player, construction +{}, war contribution +{}", m_game->m_client_list[client_h]->m_level / 2, war_contribution);
 
 				m_game->send_notify_msg(0, attacker_h, Notify::ConstructionPoint, m_game->m_client_list[attacker_h]->m_construction_point, m_game->m_client_list[attacker_h]->m_war_contribution, 0, 0);
 
 				if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
-					if (memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0) {
+					if ((memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0)
+						&& (m_game->m_enemy_kill_mode == false)) {
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 					if (m_game->m_enemy_kill_mode) {
