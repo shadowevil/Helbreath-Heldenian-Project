@@ -1,7 +1,7 @@
 {
   "id": "HH-0654",
   "summary": "Bot host: population wave and indoor logout",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:01Z",
-  "updated": "2026-12-06T05:44:02Z",
+  "updated": "2026-12-06T07:24:44Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,5 +26,49 @@
       "HH-0653"
     ]
   },
-  "body": "d-149: online target = midpoint + amplitude x sine (+ jitter, logins per minute cap) from bots.json; a bot over target finishes its task, walks to the nearest own-town building from the bots.json list, stands untouched 11 s or more, disconnects.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** over one short period the online count follows the wave and every bot that left did so inside a listed building, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+  "body": "d-149: online target = midpoint + amplitude x sine (+ jitter, logins per minute cap) from bots.json; a bot over target finishes its task, walks to the nearest own-town building from the bots.json list, stands untouched 11 s or more, disconnects.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** over one short period the online count follows the wave and every bot that left did so inside a listed building, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Wave and indoor logout",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "active",
+          "started": "2026-12-06T07:24:44Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

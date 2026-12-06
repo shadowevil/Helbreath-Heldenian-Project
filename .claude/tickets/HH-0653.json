@@ -1,7 +1,7 @@
 {
   "id": "HH-0653",
   "summary": "Bot host: world model, A* pathing, walking and doors",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:01Z",
-  "updated": "2026-12-06T05:44:01Z",
+  "updated": "2026-12-06T07:24:43Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "c931d4cd"
+    ],
     "files": [
       ".claude/design/plans/hh-0649-bot-host.md"
     ],
@@ -26,5 +28,49 @@
       "HH-0652"
     ]
   },
-  "body": "Read map tile files and world.db read-only; A* over walkable tiles; paced motion like a real client (packet_guard.cpp limits); doors via RequestTeleportAuth/RequestTeleport using map_teleport_locations.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a bot walks across town and through a door to another map without kicks or stalls, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+  "body": "Read map tile files and world.db read-only; A* over walkable tiles; paced motion like a real client (packet_guard.cpp limits); doors via RequestTeleportAuth/RequestTeleport using map_teleport_locations.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a bot walks across town and through a door to another map without kicks or stalls, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**Implement, build and live run, 2026-12-06 (pm):** editor (Opus) added bot_map (.amd reader), bot_world_db (world.db read-only, bundled sqlite3.c), bot_path (8-dir A*), bot_world_view, bot_navigator (walk_to / go_through_door tasks), bot_walk_test and `--walk-test`; bots.json gains `world` and `movement` sections with defaults. Windows and Linux 0 errors 0 warnings. Live: bot-000001 walked default (134,37) -> door (82,75), 52 steps 52 confirmed, through to arefarm (50,95), 25 more steps, logged out; saved on arefarm (50,70). 143 steps over three runs, 0 refusals, no hack/audit lines. Unverified live: refusal re-planning and failure/timeout paths (no refusals occurred). Note: an early run sent bot-000002 into elvfarm, where it was hurt and its logout body was killed - expected server behaviour (forced_logout.cpp:285, :316); hurt-aware logout and HP tracking belong to HH-0654. In Opus review.\n\nLive 2026-12-06: after the Opus review fixes (c931d4cd) --walk-test took bot-000001 from gshop_1f through the door to arefarm and 25 steps on, logged out and saved at arefarm (68,47); 179 steps over all runs, 0 refusals, 0 disconnects, no hack or audit lines. Refusal/timeout paths not triggered live (none occurred); they get exercised at scale in HH-0657.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "World model, A* and doors",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "done",
+          "started": "2026-12-06T06:52:39Z",
+          "done": "2026-12-06T07:16:37Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build Windows and Linux",
+          "status": "done",
+          "started": "2026-12-06T07:16:37Z",
+          "done": "2026-12-06T07:16:37Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-06T07:16:37Z",
+          "done": "2026-12-06T07:24:42Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-06T07:24:43Z",
+          "done": "2026-12-06T07:24:43Z"
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "done",
+          "started": "2026-12-06T07:24:43Z",
+          "done": "2026-12-06T07:24:43Z"
+        }
+      ]
+    }
+  ]
 }
