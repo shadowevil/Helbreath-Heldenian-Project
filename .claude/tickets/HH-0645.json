@@ -1,0 +1,21 @@
+{
+  "id": "HH-0645",
+  "summary": "Tester menu teleport: Infernia B and Abaddon picks land in elvine",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-06T04:49:26Z",
+  "updated": "2026-12-06T04:49:26Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The tester menu's Teleport page sends the Infernia B and Abaddon picks to elvine instead of their maps.\n\n- Seen live by tester E, 2026-12-05 (HH-0447 run, .claude/scratch/tester/live_1205_E/), by observation only; the cause is not traced (unverified: a wrong map name in the page's table, a map the server does not load, or a fallback to the home city).\n\n**Done when:** each tester teleport pick lands on its map, or the page lists only loaded maps; seen live.\n\nSource: tester E report, 2026-12-05.\n"
+}

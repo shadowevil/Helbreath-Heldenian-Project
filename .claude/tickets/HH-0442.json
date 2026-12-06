@@ -1,7 +1,7 @@
 {
   "id": "HH-0442",
   "summary": "Command hall: the hire link only plays a sound, and the flag page says 10 EK while taking one needs 3",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:06:25Z",
-  "updated": "2026-12-06T04:09:26Z",
+  "updated": "2026-12-06T04:32:34Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,12 +20,49 @@
       "HH-0410"
     ]
   },
-  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n\n**User decision, 2026-12-05 (d-146):** \"Build both (3.82)\": the hire links grant the 3.82 owner-bound summon scrolls (875-880, construction points 2000/3000/1500/3000/4000/3000) during Heldenian via the scroll request, and the teleport rows send the Heldenian teleport request, both as 3.82 does. \"Text says 3, keep 12 (2.20)\": the flag page states the real 3 EK cost; the number of flags stays 2.20's 12. Note from the earlier read: flag items are looked up by broken Korean names and none exists, which the build has to fix. Note: once the hire scroll is stamped with owner and war id, HH-0509's owner-stamped scroll contribution becomes testable.\n",
+  "body": "Seen by the HH-0410 editor (by reading, 2026-11-30; older than HH-0410): clicking a hire link in the command hall only plays a sound, and the flag page text says 10 EK while the click tests 3. Compare with 2.20 and 3.82 (and the server's own flag test) first.\n\n**Done when:** link and text match the originals and the server, built on both platforms, reviewed, seen live.\n\n**For the user, 2026-11-30:** the hire links and teleport rows are new 3.82 features: build? Flag items are looked up by broken Korean names and none exists (pm).\n\n**User decision, 2026-12-05 (d-146):** \"Build both (3.82)\": the hire links grant the 3.82 owner-bound summon scrolls (875-880, construction points 2000/3000/1500/3000/4000/3000) during Heldenian via the scroll request, and the teleport rows send the Heldenian teleport request, both as 3.82 does. \"Text says 3, keep 12 (2.20)\": the flag page states the real 3 EK cost; the number of flags stays 2.20's 12. Note from the earlier read: flag items are looked up by broken Korean names and none exists, which the build has to fix. Note: once the hire scroll is stamped with owner and war id, HH-0509's owner-stamped scroll contribution becomes testable.\n\n**Research, 2026-12-05 (pm):** plan at .claude/scratch/researcher/hh0442/plan.md. Findings: the flag cap is 10 since 23211b8d (HH-0509), restored to 12 per d-146; 3.82 creates the scroll even when points are short (not copied); items 875-880 and flags 247/248 exist; no protocol bump, no database change. One Opus editor implementing.\n",
   "comments": [
     {
       "author": "client",
       "at": "2026-11-30T23:50:00Z",
       "body": "Compared with 2.20 and 3.82, by reading; nothing edited.\n\n- Hire links: not found in the 2.20 client. In 3.82 they send MSGID_REQUEST_HELDENIAN_SCROLL with item ids 875-880 (construction points 2000/3000/1500/3000/4000/3000); the server's RequestHeldenianScroll gives an owner-bound summon scroll during Heldenian. Ours only plays the sound. That is a new 3.82 feature: the user's call (d-055). The teleport rows are the same case: 3.82 sends MSGID_REQUEST_HELDENIAN_TP, ours only closes the dialog.\n- Flag page: text \"Price is 10 EK per Flag.\" and the click test of 3 both equal 3.82's client, and the server's minimum is 3 in 2.20, 3.82 and ours. So text and click match the original, but contradict each other there too. How many it takes differs: 2.20 up to 12, 3.82 up to 10; ours follows 2.20 (d-055: whether 3.82 updates the mechanism here is the user's call, and so is the wording).\n- Server side, separate: get_occupy_flag_handler (war_manager.cpp, dirty by another agent) looks the flag items up by mojibake Korean names; a search of the world data found no Aresden or Elvine flag item by name (whether one exists under another name is unverified). Taking a flag may therefore fail whatever the client says."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Command hall per d-146: 3.82 hire links and teleport rows, flag page 3 EK",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Research 3.82 hire scroll and teleport requests",
+          "status": "done",
+          "started": "2026-12-06T04:32:33Z",
+          "done": "2026-12-06T04:32:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Implement server and client",
+          "status": "active",
+          "started": "2026-12-06T04:32:33Z",
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build both platforms and review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }
