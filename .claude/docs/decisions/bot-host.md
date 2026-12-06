@@ -15,6 +15,7 @@
 - d-155 Bots interact fully with real players. Before limiting what bots may do with players.
 - d-156 Bot bug reports go to files; the coordinator triages them into tickets. Before wiring bot reports.
 - d-157 The bot host may use the project logging library. Before adding logging to the bot host.
+- d-158 Users can never create a bot- account name; only the bot channel can. Before changing account-name rules or bot admission.
 
 ## d-147 Test bots are server-side only
 
@@ -94,3 +95,10 @@
 - Quote: "Yes, allow bot host (Recommended)" (the logging library was limited to client and server).
 - Decided: the bot host uses hb::logger like client and server; CLAUDE.md's logging rule names it.
 - Recorded in: HH-0649, `.claude/design/plans/hh-0649-bot-host.md`.
+
+## d-158 Bot account names cannot be created by users
+
+- Date: 2026-12-05.
+- Quote: "Correct, the bot usernames should be uncreatable by users" (confirming that normal account creation refuses the hyphen, and that bot- accounts must be refused on the normal ports).
+- Decided: a bot- account can be created only through the bot channel; normal account creation never accepts one, and the normal login and game ports refuse bot- accounts.
+- Recorded in: HH-0649, HH-0651.
