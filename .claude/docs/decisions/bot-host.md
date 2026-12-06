@@ -21,6 +21,10 @@
 - d-163 Bots play the whole game naturally, level 1 to 180. Before scoping bot behaviours or progression.
 - d-164 Real exp rates only; each bot's brain keeps optimising so it improves gradually. Before designing bot progression or levelling.
 - d-165 The bot host is a shipped server feature, not just a test tool. Before scoping, packaging or deploying the bot host.
+- d-166 Bot stat plans are configurable in bots.json (B9). Before changing stat plans.
+- d-167 Every part of bot behaviour is tunable in bots.json. Before adding or changing any bot behaviour constant.
+- d-168 Bots choose when to PvP, as players do. Before designing bot PvP.
+- d-171 Bots run by default and walk only where a player would. Before changing bot movement.
 
 ## d-147 Test bots are server-side only
 
@@ -163,3 +167,10 @@
 - Quote: "Bots should behave like players, picking and choosing when to PVP".
 - Decided: bots may start PvP, not only fight back. Each bot chooses when, the way a player would: by personality (aggression, caution), the odds (level, gear, HP, numbers), the place and its rules (enemy town or faction, battlefields and crusade, safe zones), and the consequences under the 2.20 rules (criminal status, PK counts, guards). Every factor is tunable in bots.json (d-167). Answers the open question of whether a bot may ever start a fight with a real player.
 - Recorded in: HH-0672.
+
+## d-171 Bots run, walking only where running would not make sense
+
+- Date: 2026-12-06.
+- Quote: "they seem to only walk around instead of preferring running - can we make sure they run except where it wouldn't make sense? Such as when invisible or behind a building" (after logging in to watch the bots).
+- Decided: a bot moves by running by default, as players do, and walks only where a player would: while invisible, when sneaking or hidden behind a building, when out of stamina, and similar cases. Every condition and threshold is tunable in bots.json (d-167). Server motion-timing limits stay in code.
+- Recorded in: HH-0675.
