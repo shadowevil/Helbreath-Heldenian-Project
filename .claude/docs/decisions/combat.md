@@ -29,3 +29,10 @@
 - Quote: asked whether to fix the uneven dice on Windows, where a stated 30% upgrade succeeds about 36% of the time, and told a fix lowers drops and upgrades to their stated chances: "Sure".
 - Decided: every random roll is even on both platforms, so a stated chance is the real one. A departure from 2.20's `rand() % range`.
 - Recorded in: HH-0588.
+
+## d-169 PvP rules match 2.20
+
+- Date: 2026-12-06.
+- Quote: "Match 2.20 on all" (answering HH-0673: six PvP rules where the server differs from official 2.20).
+- Decided: the server matches official 2.20 on all six: killing an innocent traveller counts a PK; jail after a PK applies anywhere; a player's death drops only what 2.20's filter allows; same-side protection inside the own town as in 2.20; hunter (non-PK) protection only as 2.20 has it (removed if 2.20 has none, after verifying); crusade kill rewards back to 2.20 values.
+- Recorded in: HH-0673.

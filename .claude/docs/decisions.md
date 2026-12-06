@@ -26,7 +26,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: path, ids, what it cove
 - `decisions/items.md` - d-106, d-111, d-113, d-114, d-123, d-127, d-129, d-131, d-133, d-161, d-162: Items. what a use consumes, hero capes, Blonde Ore, purity, level-up gold and citizenship level per 2.20. Before changing item consumption, hero items, capes, level-up rewards or joining a town.
 - `decisions/item-data.md` - d-117, d-118, d-122, d-132, d-137, d-138: Item data. +N, LLF, wands, gendered weapons, weights, requirements. Before changing item rows.
 - `decisions/localization.md` - d-139: Localization. player-facing text by dotted keys, database table and client JSONL. Before adding or changing text a player sees.
-- `decisions/combat.md` - d-134, d-135, d-136: Combat and rolls. weapon skill of an attack, pendant strength and swing speed, even dice. Before changing weapon skills, swing speed or random rolls.
+- `decisions/combat.md` - d-134, d-135, d-136, d-169: Combat and rolls (PvP rules match 2.20). weapon skill of an attack, pendant strength and swing speed, even dice. Before changing weapon skills, swing speed or random rolls.
 - `decisions/visibility.md` - d-112: Visibility. what is streamed of an invisible player. Before changing invisibility or entity streaming.
 - `decisions/war-and-crusade.md` - d-068, d-070, d-071, d-072, d-085, d-121, d-124, d-146: Crusade and war units. 3.82 war units and their sides and costs, guild-dependent crusade duties, command hall hire links and flag page. Before changing crusade duties, war-unit summons or the command hall.
 - `decisions/logout-and-saves.md` - d-119, d-120, d-126: Logging out and saves. what keeps a character in the world, status effects, linked saves. Before changing logout, disconnect or saves.
