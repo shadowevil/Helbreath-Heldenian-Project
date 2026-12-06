@@ -1,7 +1,7 @@
 {
   "id": "HH-0664",
   "summary": "Bot brain B2: melee hunting and loot, levels 1-5",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:31Z",
-  "updated": "2026-12-06T08:45:42Z",
+  "updated": "2026-12-06T10:13:08Z",
   "links": {
     "commits": [],
     "files": [
@@ -27,5 +27,49 @@
       "HH-0663"
     ]
   },
-  "body": "navigator attack and pick_up on the shared motion channel, combat-mode tracking, NPC config_id and ground items kept in world_view, target scoring, courtesy rules (never a player's kill or drop), judge_item, hunt_task on default and the farms (arefarm stone golems avoided). Verify the ground-item event layout first. Also the live check for HH-0659 (+100 gold per level-up).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a fresh bot kills rabbits and slimes, picks up its own drops, reaches level 3 or higher with 0 timing kicks and no pickup of a player's drop, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n"
+  "body": "navigator attack and pick_up on the shared motion channel, combat-mode tracking, NPC config_id and ground items kept in world_view, target scoring, courtesy rules (never a player's kill or drop), judge_item, hunt_task on default and the farms (arefarm stone golems avoided). Verify the ground-item event layout first. Also the live check for HH-0659 (+100 gold per level-up).\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a fresh bot kills rabbits and slimes, picks up its own drops, reaches level 3 or higher with 0 timing kicks and no pickup of a player's drop, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Melee hunting and loot",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement",
+          "status": "active",
+          "started": "2026-12-06T10:13:08Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build Windows and Linux",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Commit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Check live",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

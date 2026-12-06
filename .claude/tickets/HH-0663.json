@@ -1,7 +1,7 @@
 {
   "id": "HH-0663",
   "summary": "Bot brain B1: character model, brain skeleton, failure isolation",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:30Z",
-  "updated": "2026-12-06T09:03:05Z",
+  "updated": "2026-12-06T10:13:08Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "995a97dd"
+    ],
     "files": [
       ".claude/design/plans/hh-0655-bot-brain.md"
     ],
@@ -26,47 +28,47 @@
       "HH-0654"
     ]
   },
-  "body": "bot_character and its message parser, game_data (read-only tables), bot_knowledge and the per-bot brain file, personality seeding and build-aware creation stats, bot_brain with wander/logout goals only, try/catch isolation in update_agent, decision log lines, --brain-check stubs, progress CSV.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a live bot's character summary (level, stats, gold, bag) matches the client, its brain file survives a relog, and an injected exception (debug build) leaves the other bots running, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "body": "bot_character and its message parser, game_data (read-only tables), bot_knowledge and the per-bot brain file, personality seeding and build-aware creation stats, bot_brain with wander/logout goals only, try/catch isolation in update_agent, decision log lines, --brain-check stubs, progress CSV.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a live bot's character summary (level, stats, gold, bag) matches the client, its brain file survives a relog, and an injected exception (debug build) leaves the other bots running, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\nLive 2026-12-06: 5 bots' character summaries matched player.db (level, exp, stats, hp/mp/sp, hunger, gold, bag); brain files read back across relogs; warrior/mage creation stats accepted; injected faults contained (3 in an hour logs the bot out, then benched; others unaffected); --brain-check 32/32 on Windows and Linux. Opus review fixes applied (995a97dd).\n",
   "goals": [
     {
       "id": "G1",
       "title": "Character model and isolation",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T09:03:05Z",
-          "done": null
+          "done": "2026-12-06T09:56:37Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T09:56:37Z",
+          "done": "2026-12-06T09:56:37Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T09:56:37Z",
+          "done": "2026-12-06T10:13:07Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T10:13:07Z",
+          "done": "2026-12-06T10:13:07Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T10:13:07Z",
+          "done": "2026-12-06T10:13:07Z"
         }
       ]
     }
