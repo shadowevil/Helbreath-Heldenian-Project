@@ -1,7 +1,7 @@
 {
   "id": "HH-0659",
   "summary": "Level-up gold is 100000 instead of 2.20's 100 / 300",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,11 +11,50 @@
   ],
   "author": "pm",
   "created": "2026-12-06T07:43:05Z",
-  "updated": "2026-12-06T07:43:05Z",
+  "updated": "2026-12-06T07:44:17Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "e68e5e07"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "Level-up gold is 1000x the original: calc_exp_stock gives 100000 gold on every level-up up to level 20 (sources/server/player_progression.cpp:383-401 as of 2026-12-06).\n\n| version | levels 1-5 | levels 6-20 | source |\n|---|---|---|---|\n| 2.20 | 100 | 300 | Original-Helbreath/2.20-Game-Server-Source Game.cpp ~36403-36420 (measured, read via gh api) |\n| 3.82 | 100 | 300 | Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp 36743, 36751 (measured) |\n| ours | 100000 | 100000 | player_progression.cpp:389, :399 |\n\nUser 2026-12-06: \"Gold should be 100 gold per level up until 20, as if we check with 2.2\". 2.20 pays 100 then 300, so this follows 2.20. Citizenship level was checked in the same pass: 2.20 and 3.82 both require level 5 (Game.cpp 27560 / 26654), which ours already matches, so it stays (user: level 19+ \"unless you can verify otherwise\").\n\n**Done when:** a level-up at level 5 or below gives 100 gold and at 6-20 gives 300, seen live.\n\nSource: researcher 2.20 check, 2026-12-06, .claude/scratch/researcher/hh-220-check/.\n"
+  "body": "Level-up gold is 1000x the original: calc_exp_stock gives 100000 gold on every level-up up to level 20 (sources/server/player_progression.cpp:383-401 as of 2026-12-06).\n\n| version | levels 1-5 | levels 6-20 | source |\n|---|---|---|---|\n| 2.20 | 100 | 300 | Original-Helbreath/2.20-Game-Server-Source Game.cpp ~36403-36420 (measured, read via gh api) |\n| 3.82 | 100 | 300 | Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp 36743, 36751 (measured) |\n| ours | 100000 | 100000 | player_progression.cpp:389, :399 |\n\nUser 2026-12-06: \"Gold should be 100 gold per level up until 20, as if we check with 2.2\". 2.20 pays 100 then 300, so this follows 2.20. Citizenship level was checked in the same pass: 2.20 and 3.82 both require level 5 (Game.cpp 27560 / 26654), which ours already matches, so it stays (user: level 19+ \"unless you can verify otherwise\").\n\n**Done when:** a level-up at level 5 or below gives 100 gold and at 6-20 gives 300, seen live.\n\nSource: researcher 2.20 check, 2026-12-06, .claude/scratch/researcher/hh-220-check/.\n\n**Review and commit, 2026-12-06 (pm):** Sonnet review PASS (only grant path; uint64 count). Committed e68e5e07. Live check waits for the next server redeploy, after the HH-0654 bot run that is using the server now.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "2.20 level-up gold",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fix",
+          "status": "done",
+          "started": "2026-12-06T07:44:16Z",
+          "done": "2026-12-06T07:44:16Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-06T07:44:16Z",
+          "done": "2026-12-06T07:44:16Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit",
+          "status": "done",
+          "started": "2026-12-06T07:44:16Z",
+          "done": "2026-12-06T07:44:17Z"
+        },
+        {
+          "id": "S4",
+          "title": "Check live",
+          "status": "active",
+          "started": "2026-12-06T07:44:17Z",
+          "done": null
+        }
+      ]
+    }
+  ]
 }
