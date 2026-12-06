@@ -14,7 +14,6 @@
 - d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
 - d-082 Dialog content is clipped to its content area by scissor rects, or held inside it by hard constraints. Before drawing dialog content.
 - d-140 Text on art is drawn dynamically, never baked into the image. Before adding or replacing art with text in it.
-- d-176 F11 toggles dialog transparency as in 3.82 (screenshot on Print Screen); every in-game dialog frame follows it at one alpha; no new hotkeys. Before changing hotkeys or dialog transparency.
 
 ## d-034 Text uses the classic drop shadow, rarely an outline
 
@@ -101,9 +100,3 @@
 - Decided: the six faces render at their native size with antialiasing (option C), replacing the 21x oversample method entirely. A player setting turns FreeType hinting off (smooth edges kept, exact outlines); hinting is on by default. No debug toggle and no second path (d-049).
 - Recorded in: HH-0621.
 
-## d-176 F11 transparency, Print Screen screenshot, every dialog translucent
-
-- Date: 2026-12-06.
-- Quote: "2.20 and 3.82 should be F11 if I am not mistaken?" and "We want to avoid creating new hotkeys" (on dialog transparency; the 3.82 client toggles m_bDialogTrans on VK_F11, with Ctrl+W as a copy, and takes screenshots on VK_SNAPSHOT). Then "Print Screen, as in 3.82 (Recommended)" (where screenshots go) and "All the same, as in 3.82 (Recommended)" (text-heavy dialogs get the same transparency).
-- Decided: F11 toggles dialog transparency again (Ctrl+W stays); screenshots move back to Print Screen, and if the input library cannot see Print Screen on a platform that is reported to the user before anything else is chosen. Every in-game dialog frame follows the setting at one alpha (0.25, as 3.82), read once in the shared frame helpers; text stays opaque; front-end notices (connecting, login messages) stay opaque. No new hotkeys are invented; key changes restore 3.82 behaviour.
-- Recorded in: HH-0680.
