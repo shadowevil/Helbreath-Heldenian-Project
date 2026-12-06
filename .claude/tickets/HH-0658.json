@@ -1,0 +1,24 @@
+{
+  "id": "HH-0658",
+  "summary": "Command hall dialog reopens on its last page with no way back",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:14Z",
+  "updated": "2026-12-06T05:44:14Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0442"
+    ]
+  },
+  "body": "The command hall dialog (Gail, cmdhall_1/2) reopens on the page it was last on and has no link back to the main page, so after a hire it reopens on the hire page and the teleport and flag pages cannot be reached without restarting the client; a misclick on the reopened hire page buys another scroll.\n\n- Seen live by tester hh0442, 2026-12-05 (3 client restarts needed; one unwanted Elf Master scroll). Client: sources/client/dialog_box_command_hall_menu.cpp (as of ac610e06); which mode it keeps between openings is not traced.\n\n**Done when:** the dialog opens on its main page each time (or has a working back link), seen live.\n\nSource: HH-0442 live check, 2026-12-05.\n"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "HH-0657",
+  "summary": "Bot host: scale run at 200 bots",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:03Z",
+  "updated": "2026-12-06T05:44:03Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0649-bot-host.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0649"
+    ],
+    "blocked_by": [
+      "HH-0656"
+    ]
+  },
+  "body": "Run 200 bots on DEV with the wave; measure the server tick time and memory; profile and file hot spots.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a 200-bot run holds the 20 ms tick (measured) or the hot spots are filed with numbers, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+}

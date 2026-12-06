@@ -1,6 +1,6 @@
 # HH-0649: bot host (simulated players)
 
-*Design plan, 2026-12-05. Rulings d-147 to d-152 (`.claude/docs/decisions/git-tickets-workflow.md`). Evidence with file:line: `hh-0649-bot-host/research.md` (read it before building any part).*
+*Design plan, 2026-12-05. Rulings d-147 to d-157 (`.claude/docs/decisions/bot-host.md`). Evidence with file:line: `hh-0649-bot-host/research.md` (read it before building any part).*
 
 ## What it is
 

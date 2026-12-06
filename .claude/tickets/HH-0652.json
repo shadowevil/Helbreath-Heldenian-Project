@@ -1,0 +1,30 @@
+{
+  "id": "HH-0652",
+  "summary": "Bot host: program skeleton, bots.json, one bot logs in and out",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:00Z",
+  "updated": "2026-12-06T05:44:01Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0649-bot-host.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0649",
+      "HH-0653"
+    ],
+    "blocked_by": [
+      "HH-0651"
+    ]
+  },
+  "body": "New program sources/bot_host/ (C++20, shared/ only, Windows and Linux builds, hb::logger per d-157). Generates game/server/bots/bots.json and bot-names.json (1000 names, d-154) on first run; handshake; creates or reuses a bot-NNNNNN account and character; LoginRequest, EnterGame, RequestInitPlayer; keepalive; clean logout.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** one bot logs in, stands in town, logs out and is saved, seen in the server log and player.db, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "HH-0656",
+  "summary": "Bot host: bug detection and reports",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:02Z",
+  "updated": "2026-12-06T05:44:03Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0649-bot-host.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0649",
+      "HH-0657"
+    ],
+    "blocked_by": [
+      "HH-0655"
+    ]
+  },
+  "body": "d-156: bots record refusals, kicks, stuck states, missing replies and impossible state; the host also watches logistics.db audit_events and gamelogs/; reports written under game/server/bots/reports/ for the coordinator to triage.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** an induced fault (for example a refused trade) appears in a report with the bot, time and context, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+}

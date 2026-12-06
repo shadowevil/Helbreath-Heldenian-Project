@@ -1,0 +1,30 @@
+{
+  "id": "HH-0654",
+  "summary": "Bot host: population wave and indoor logout",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:01Z",
+  "updated": "2026-12-06T05:44:02Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0649-bot-host.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0649",
+      "HH-0655"
+    ],
+    "blocked_by": [
+      "HH-0653"
+    ]
+  },
+  "body": "d-149: online target = midpoint + amplitude x sine (+ jitter, logins per minute cap) from bots.json; a bot over target finishes its task, walks to the nearest own-town building from the bots.json list, stands untouched 11 s or more, disconnects.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** over one short period the online count follows the wave and every bot that left did so inside a listed building, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+}

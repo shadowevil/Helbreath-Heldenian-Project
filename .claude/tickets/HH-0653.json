@@ -1,0 +1,30 @@
+{
+  "id": "HH-0653",
+  "summary": "Bot host: world model, A* pathing, walking and doors",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:01Z",
+  "updated": "2026-12-06T05:44:01Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0649-bot-host.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0649",
+      "HH-0654"
+    ],
+    "blocked_by": [
+      "HH-0652"
+    ]
+  },
+  "body": "Read map tile files and world.db read-only; A* over walkable tiles; paced motion like a real client (packet_guard.cpp limits); doors via RequestTeleportAuth/RequestTeleport using map_teleport_locations.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** a bot walks across town and through a door to another map without kicks or stalls, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+}

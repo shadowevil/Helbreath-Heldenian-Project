@@ -1,0 +1,30 @@
+{
+  "id": "HH-0655",
+  "summary": "Bot host: behaviours - hunt, party, trade, shop, bank, crusade",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-06T05:44:02Z",
+  "updated": "2026-12-06T05:44:02Z",
+  "links": {
+    "commits": [],
+    "files": [
+      ".claude/design/plans/hh-0649-bot-host.md"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0649",
+      "HH-0656"
+    ],
+    "blocked_by": [
+      "HH-0654"
+    ]
+  },
+  "body": "Weighted behaviour state machines from bots.json, each with a finish-task exit: solo and party hunting, trading (respecting the 3 per 10 s limit), shop buy/sell, bank, crusade/Heldenian duties; full interaction with real players (d-155). May split into one ticket per behaviour when started.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** each behaviour runs for a bot live and completes its task loop, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n"
+}
