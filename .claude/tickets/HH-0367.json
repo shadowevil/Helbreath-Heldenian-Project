@@ -1,7 +1,7 @@
 {
   "id": "HH-0367",
   "summary": "Server: unknown-message security warning has no rate cap",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T03:03:24Z",
-  "updated": "2026-12-05T16:52:34Z",
+  "updated": "2026-12-06T03:06:09Z",
   "links": {
     "commits": [
       "55f67fb0"
@@ -22,7 +22,7 @@
       "HH-0362"
     ]
   },
-  "body": "A logged-in client can flood the security log with unknown message ids.\n\n**Done when:** the warning is capped per client over time; built, reviewed.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n\n**2026-11-30 (server editor, bak 188d217b: game.cpp, packet_guard.cpp/.h):** the warning is now packet_guard::log_unknown_message, on the per-client refusal limiter its neighbours share (5 lines a minute, the rest counted and reported once by the next refusal). Names escaped in both lines.\n\nNot covered, found on the way: client_common_handler's default logs \"Unknown message\" to the general log without a cap, and \"Unknown login message\" is uncapped and needs no login (both in the HH-0372 plan).\n\nBuild: Windows Server Debug -NoDeploy 2026-11-30, 0 errors, 0 warnings, no server or shared source changed during it (hash before and after equal, measured). Linux unverified (a clean HEAD build was running). Live check unverified (not run).\n\n**Committed, 2026-11-30 (pm):** 55f67fb0. Opus review PASS, low notes only. Windows Debug built by the editor with no source changed; Linux pending (next clean HEAD build); live checks not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3657f952 exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n\n**Correction, 2026-11-30 (pm):** the clean build of 3657f952 had 0 compiler warnings, but the server log holds 4 make clock-skew warnings (a file 0.023 s in the future; \"Your build may be incomplete\"). Both binaries linked; the note above said 0 warnings.\n\n2026-12-05 evidence review. Verified implementation commit 55f67fb0 is in Development. The implementation commit contains the per-client logging budget and suppressed-count warning. Earlier Windows and Linux builds are recorded above. No attributable runtime sequence showing the budget taking effect and recovering was found in the searched server/security logs.\n",
+  "body": "A logged-in client can flood the security log with unknown message ids.\n\n**Done when:** the warning is capped per client over time; built, reviewed.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n\n**2026-11-30 (server editor, bak 188d217b: game.cpp, packet_guard.cpp/.h):** the warning is now packet_guard::log_unknown_message, on the per-client refusal limiter its neighbours share (5 lines a minute, the rest counted and reported once by the next refusal). Names escaped in both lines.\n\nNot covered, found on the way: client_common_handler's default logs \"Unknown message\" to the general log without a cap, and \"Unknown login message\" is uncapped and needs no login (both in the HH-0372 plan).\n\nBuild: Windows Server Debug -NoDeploy 2026-11-30, 0 errors, 0 warnings, no server or shared source changed during it (hash before and after equal, measured). Linux unverified (a clean HEAD build was running). Live check unverified (not run).\n\n**Committed, 2026-11-30 (pm):** 55f67fb0. Opus review PASS, low notes only. Windows Debug built by the editor with no source changed; Linux pending (next clean HEAD build); live checks not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3657f952 exported and built on Linux Debug, server and client: 0 errors, 0 warnings.\n\n**Correction, 2026-11-30 (pm):** the clean build of 3657f952 had 0 compiler warnings, but the server log holds 4 make clock-skew warnings (a file 0.023 s in the future; \"Your build may be incomplete\"). Both binaries linked; the note above said 0 warnings.\n\n2026-12-05 evidence review. Verified implementation commit 55f67fb0 is in Development. The implementation commit contains the per-client logging budget and suppressed-count warning. Earlier Windows and Linux builds are recorded above. No attributable runtime sequence showing the budget taking effect and recovering was found in the searched server/security logs.\n\n**Live check, 2026-12-05 (tester B):** Current Development Debug server (started 20:51), stock Debug client copy (build 0.2.52-alpha:DEV.42880+22814, muted live) logged in as hhtest5292 / Bq5292 (a group B test account) and entered the world on map default. Through the agent bridge (`send_packet`, raw form, header only) it sent 10 unknown message ids 0x7F7F0001..0x7F7F000A on its live game connection at 21:02:59. It waited about 60 s and then sent one more, 0x7F7F000B, at 21:04:12. Security lines were read from game/server/db/logistics.db audit_events (read-only):\n\n```\n21:02:59 security WARN Unknown message: 0x7F7F0001 IP=127.0.0.1 player=Bq5292\n... 0x7F7F0002, 0x7F7F0003, 0x7F7F0004 ...\n21:02:59 security WARN Unknown message: 0x7F7F0005 IP=127.0.0.1 player=Bq5292\n21:04:12 security WARN 5 further refusal(s) not logged for player=Bq5292\n21:04:12 security WARN Unknown message: 0x7F7F000B IP=127.0.0.1 player=Bq5292\n```\n\nSo the budget takes effect: 5 lines per 60 s window, and 0x7F7F0006..000A were not written. The suppressed count (5, exactly the number dropped) is reported by the first refusal of the next window, and logging resumes after the window. The client stayed in the world throughout; the server kept running with no ERROR lines. Captures: .claude/scratch/tester/live_1205_B/cap_0367_audit.txt, audit_excerpt.txt.\n\nVerdict: PASS\n\n**Closed, 2026-12-05 (pm):** on tester B's live check above (Verdict PASS; for HH-0399 and HH-0444 the remaining branch is shown unreachable by any packet, with the reason recorded). Evidence: .claude/scratch/tester/live_1205_B/.\n",
   "comments": [
     {
       "author": "pm",
@@ -34,7 +34,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:06:08Z",
+          "done": "2026-12-06T03:06:08Z"
         }
       ]
     }

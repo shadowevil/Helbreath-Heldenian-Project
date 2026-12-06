@@ -1,7 +1,7 @@
 {
   "id": "HH-0474",
   "summary": "Ten connections ban an address for good",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:58Z",
-  "updated": "2026-12-05T16:52:35Z",
+  "updated": "2026-12-06T03:06:10Z",
   "links": {
     "commits": [
       "9c3e771d"
@@ -22,7 +22,7 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A23: refuse, no stored ban; with HH-0372. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 9c3e771d. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client and server exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 9c3e771d is in Development. The linked change and its review record refusal without a stored ban. Ordinary local logins succeeded, including the Dec 5 HH-0597 run. No observed connection-limit refusal followed by successful recovery and a check of the stored ban list was found; a single login cannot establish that behavior.\n",
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A23: refuse, no stored ban; with HH-0372. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 9c3e771d. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client and server exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 9c3e771d is in Development. The linked change and its review record refusal without a stored ban. Ordinary local logins succeeded, including the Dec 5 HH-0597 run. No observed connection-limit refusal followed by successful recovery and a check of the stored ban list was found; a single login cannot establish that behavior.\n\n**Live check, 2026-12-05 (tester B):** The stored ban list is the player.db table `banned_list` (operator_store.cpp load_banned_list_config), read read-only (sqlite mode=ro) before and after. Script .claude/scratch/tester/live_1205_B/t_0474.py opened idle game-port (9907) connections from loopback source 127.0.5.20:\n\n- Before: banned_list 1 row, ('192.118.1.1',) (bans_before_0474.txt).\n- 20:58:46.938-48.148: 9 connections accepted, server.log \"Client 2..10: connected from 127.0.5.20\"; all 9 still open.\n- 20:58:51: the 10th and 11th connections while 9 were held were both closed by the server; audit_events shows 2 x \"Game connection refused: too many from 127.0.5.20\" (security).\n- 20:58:51.143: the 9 held connections closed (\"Client 2..10: disconnected\").\n- 20:58:54.134: a new connection from 127.0.5.20 was accepted (\"Client 2: connected from 127.0.5.20\") and stayed open (not closed within 3 s). The address connects again, so no in-memory ban was set either.\n- After: banned_list still 1 row, ('192.118.1.1',) (bans_after_0474.txt). No ban was stored.\n\nCaptures: .claude/scratch/tester/live_1205_B/cap_0474.json, bans_before_0474.txt, bans_after_0474.txt, server_log_excerpt.txt, audit_excerpt.txt.\n\nVerdict: PASS\n\n**Closed, 2026-12-05 (pm):** on tester B's live check above (Verdict PASS; for HH-0399 and HH-0444 the remaining branch is shown unreachable by any packet, with the reason recorded). Evidence: .claude/scratch/tester/live_1205_B/.\n",
   "comments": [
     {
       "author": "pm",
@@ -34,7 +34,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:06:09Z",
+          "done": "2026-12-06T03:06:09Z"
         }
       ]
     }

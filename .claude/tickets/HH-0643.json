@@ -1,0 +1,24 @@
+{
+  "id": "HH-0643",
+  "summary": "Login and character-create with a wrong world get no reply",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-06T03:06:37Z",
+  "updated": "2026-12-06T03:06:37Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0399"
+    ]
+  },
+  "body": "A login request or a character-create request that names a world other than the server's (WORLDNAMELS) gets no reply at all: the handler returns silently, so the client waits on its connecting overlay until it times out.\n\n- sources/server/login_server.cpp:259-260 (login) and :469-470 (character create), as of 2026-12-05: `if (world_name != WORLDNAMELS) return;`.\n- Seen live by tester B, 2026-12-05 (HH-0399 run, .claude/scratch/tester/live_1205_B/): both requests with a wrong world got no packet back. Enter-game with a wrong world already answers reason 11 (wrong_world, HH-0399), so the reason exists.\n- Unknown: what 2.20 and 3.82 do here (not checked).\n\n**Done when:** both requests answer the wrong-world refusal the client can show, matched against 2.20/3.82, built on both platforms, reviewed, seen live.\n\nSource: tester B live check, 2026-12-05.\n"
+}

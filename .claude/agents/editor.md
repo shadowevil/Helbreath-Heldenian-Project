@@ -37,6 +37,10 @@ and every write goes to an absolute path inside the project. A refusal costs a t
   tests in a single client"): plan every check a build needs, then run them all in one client launch (one
   login, then each check in turn, screenshots as you go). Relaunch only for a new build or a setting that needs
   a restart.
+- **Never launch a client fullscreen** (user, 2026-12-05: "Make sure we don't launch the game in fullscreen
+  without warning"): each client gets its own working directory and `settings.json` (never `game/client`'s,
+  which is the user's); run `python .claude/tools/tester_settings.py <that settings.json>` before every launch
+  and launch only on `ok: windowed, mouse free, muted`.
 
 # Standards that bind this role
 

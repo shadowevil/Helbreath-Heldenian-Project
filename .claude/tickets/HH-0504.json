@@ -1,7 +1,7 @@
 {
   "id": "HH-0504",
   "summary": "Client party list keeps stale names after leaving a party",
-  "status": "done",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:21:19Z",
-  "updated": "2026-12-03T16:50:39Z",
+  "updated": "2026-12-06T02:52:06Z",
   "links": {
     "commits": [
       "d3bc9bbc"
@@ -22,7 +22,7 @@
       "HH-0489"
     ]
   },
-  "body": "From the HH-0489 work (by reading, 2026-11-30): disbanding, withdrawing or being cleared from a party does not empty the client name list (network_messages_party.cpp). A joiner never requests a new list, so stale names take slots and show as party members.\n\n**Done when:** the list is emptied on each of these and on map or server change where 2.20 does, built on both platforms, reviewed, seen live.\n\nCoded, checkpoint ea7a1757 (network_messages_party.cpp): the name list is emptied on create, disband and clear, as 2.20 does (Game.cpp notify cases 1, 2 and 8), and the count and list on the player's own leaving, where 2.20 removes only his own name and the others show again in his next party. Map or server change: nothing to add. 2.20 empties the list in InitGameSettings; here Screen_OnGame's on_initialize makes a new DialogBoxManager, so the list starts empty (by reading). Not changed, as in 2.20: a joiner's list holds only his own name until he opens the member list. Built: Windows Debug and Release, server and client, one snapshot of 952aed41 plus this file and HH-0489's three client and shared files. Linux: joint build by the PM. Not run.\n\n**Review, 2026-11-30: PASS** (ea7a1757). Linux pending.\n\n**Committed, 2026-11-30 (pm):** d3bc9bbc. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot). Live look pending.\n",
+  "body": "From the HH-0489 work (by reading, 2026-11-30): disbanding, withdrawing or being cleared from a party does not empty the client name list (network_messages_party.cpp). A joiner never requests a new list, so stale names take slots and show as party members.\n\n**Done when:** the list is emptied on each of these and on map or server change where 2.20 does, built on both platforms, reviewed, seen live.\n\nCoded, checkpoint ea7a1757 (network_messages_party.cpp): the name list is emptied on create, disband and clear, as 2.20 does (Game.cpp notify cases 1, 2 and 8), and the count and list on the player's own leaving, where 2.20 removes only his own name and the others show again in his next party. Map or server change: nothing to add. 2.20 empties the list in InitGameSettings; here Screen_OnGame's on_initialize makes a new DialogBoxManager, so the list starts empty (by reading). Not changed, as in 2.20: a joiner's list holds only his own name until he opens the member list. Built: Windows Debug and Release, server and client, one snapshot of 952aed41 plus this file and HH-0489's three client and shared files. Linux: joint build by the PM. Not run.\n\n**Review, 2026-11-30: PASS** (ea7a1757). Linux pending.\n\n**Committed, 2026-11-30 (pm):** d3bc9bbc. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot). Live look pending.\n\n**Reopened, 2026-12-05 (pm):** closed with a Done-when criterion unverified; back to verified until it is seen. Unmet: the party list emptying on a server change (map change was tested; a server handoff was not run).\n\n**User review, 2026-12-05 (pm):** the remaining live criterion needs an in-world server change, and nothing in the server ever starts one: HH-0402 (\"Server change is never sent and cannot finish: keep or delete?\") is open, waiting on the user. Until that is decided this criterion cannot be reached by any route. The user decides: accept the close on the review and the other live evidence, or wait for HH-0402.\n",
   "comments": [
     {
       "author": "pm",
@@ -34,7 +34,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "done",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
@@ -63,6 +63,13 @@
           "status": "done",
           "started": "2026-12-03T16:50:39Z",
           "done": "2026-12-03T16:50:39Z"
+        },
+        {
+          "id": "S5",
+          "title": "Check live: the unmet criterion (reopened 2026-12-05)",
+          "status": "pending",
+          "started": null,
+          "done": null
         }
       ]
     }
