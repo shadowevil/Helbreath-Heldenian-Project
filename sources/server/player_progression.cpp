@@ -386,7 +386,7 @@ void calc_exp_stock(CGame& game, int client_h)
 			delete item;
 			return;
 		}
-		else item->m_instance.count = (uint32_t)100000;
+		else item->m_instance.count = 100;   // 2.20: 100 gold per level-up up to level 5 (HH-0659)
 		game.m_item_manager->add_item(client_h, item, 0);
 	}
 
@@ -396,7 +396,7 @@ void calc_exp_stock(CGame& game, int client_h)
 			delete item;
 			return;
 		}
-		else item->m_instance.count = (uint32_t)100000;
+		else item->m_instance.count = 300;   // 2.20: 300 gold per level-up at levels 6-20 (HH-0659)
 		game.m_item_manager->add_item(client_h, item, 0);
 	}
 }

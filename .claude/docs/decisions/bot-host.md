@@ -16,6 +16,8 @@
 - d-156 Bot bug reports go to files; the coordinator triages them into tickets. Before wiring bot reports.
 - d-157 The bot host may use the project logging library. Before adding logging to the bot host.
 - d-158 Users can never create a bot- account name; only the bot channel can. Before changing account-name rules or bot admission.
+- d-159 Bots behave as close to real players as realistically possible. Before designing or tuning any bot behaviour, timing or route.
+- d-160 Bots may log out in farm buildings too, never in barracks. Before changing the logout-building lists.
 
 ## d-147 Test bots are server-side only
 
@@ -102,3 +104,17 @@
 - Quote: "Correct, the bot usernames should be uncreatable by users" (confirming that normal account creation refuses the hyphen, and that bot- accounts must be refused on the normal ports).
 - Decided: a bot- account can be created only through the bot channel; normal account creation never accepts one, and the normal login and game ports refuse bot- accounts.
 - Recorded in: HH-0649, HH-0651.
+
+## d-159 Bots behave like real players
+
+- Date: 2026-12-06.
+- Quote: "Make sure bots behave as close to players as realistically possible."
+- Decided: bot timing, routes, destinations, idling, logins and logouts are varied and chosen the way a player would, never robotically regular, while staying within the server's real-client limits.
+- Recorded in: HH-0649, HH-0654, HH-0655.
+
+## d-160 Logout buildings: farm buildings yes, barracks no
+
+- Date: 2026-12-06.
+- Quote: "Farm buildings are ok too, to log out and barracks is not."
+- Decided: a leaving bot may log out in its town's buildings and in its side's farm buildings (bsmith_1f, gshop_1f, wrhus_1f; bsmith_2f, gshop_2f, wrhus_2f); never in barracks (arebrk*, elvbrk*), even if a config lists them.
+- Recorded in: HH-0654.

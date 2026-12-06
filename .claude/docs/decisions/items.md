@@ -13,6 +13,7 @@
 - d-129 3.82's four magic gems (1081-1084) are added. Before changing gems or crafting recipes 22-25.
 - d-131 An item whose use would do nothing stays in the bag. Before changing item consumption.
 - d-133 Absorption: 80 per body part, 90 for armour and shield together, a landed hit does at least 1. Before changing absorption or damage taken.
+- d-161 Level-up gold and the citizenship level follow 2.20: 100 / 300 gold up to level 20, citizenship at level 5. Before changing level-up rewards or joining a town.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -77,3 +78,10 @@
 - Quotes: on 80 or 60 per part: "It depends on a lot more factors than just a cap. We have to look at every thing that uses or effects it"; "It ultimately comes down to what makes the most sense." After the audit, to building a total of 90 with at least 1 damage per hit (recommended): "Yes".
 - Decided: each body part stays capped at 80; armour and shield together absorb at most 90; a hit that lands does at least 1 damage. 90 is our own number, taken for what makes sense in play, not from d-055.
 - Recorded in: HH-0581; plan `hh-0581-absorption.md`.
+
+## d-161 Level-up gold and citizenship level follow 2.20
+
+- Date: 2026-12-06.
+- Quotes: "Gold should be 100 gold per level up until 20, as if we check with 2.2"; "Joining a town should require level 19+ as by 2.20 (unless you can verify otherwise)".
+- Decided: both follow the 2.20 server as read in Original-Helbreath/2.20-Game-Server-Source Game.cpp: a level-up gives 100 gold at levels up to 5 and 300 at levels 6-20 (none above), replacing our 100000; citizenship needs level 5 (`m_iLevel < 5` refuses, line 27560), which ours already matched, so it stays. 3.82 has the same values.
+- Recorded in: HH-0659.
