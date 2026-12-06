@@ -1145,3 +1145,4 @@ Live map checks verified ordinary ownership, movement and chat rendering, includ
 Live checks verified an online character is protected from deletion and retains its original owner through normal saving.
 
 Completed the live dialog clipping sweep, including wrapped Crusade Job text and the three-row Character Info layout.
+- **HH-0499:** the world map loader passes each map name with its full length, so a name with an embedded NUL is refused at boot instead of being cut to another map's name.

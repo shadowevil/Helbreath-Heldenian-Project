@@ -203,7 +203,7 @@ bool load_active_maps(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 		std::string name(stmt->column_string(0));
-		if (!hb::server::map::register_map(*game, name.data()))
+		if (!hb::server::map::register_map(*game, name))
 		{
 			hb::logger::error("Map load failed: {}", name);
 			stmt.reset();
