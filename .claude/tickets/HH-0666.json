@@ -1,7 +1,7 @@
 {
   "id": "HH-0666",
   "summary": "Bot brain B4: survival - potions, food, flee, recall, death memory",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:32Z",
-  "updated": "2026-12-06T15:06:55Z",
+  "updated": "2026-12-06T16:48:21Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "53ec023b"
+    ],
     "files": [
       ".claude/design/plans/hh-0655-bot-brain.md"
     ],
@@ -26,47 +28,59 @@
       "HH-0665"
     ]
   },
-  "body": "potion/food/flee/recall thresholds from personality caution, rest_task, death memory and danger penalties, hurt-logout avoidance.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot facing a too-strong monster drinks, flees and recalls, and after a death its brain file holds it and its next spot pick avoids that cell, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From HH-0654, 2026-12-06 (pm):** a poisoned bot (likely giant-ant poison) stood in wrhus_2 for 3.5 min losing HP every ~8 s, so its 11 s untouched logout wait kept restarting. That matches a real client (its logout is refused while poisoned and the countdown cancels on an HP drop, screen_on_game.cpp:1373-1378), so the logout rule stays. This ticket adds what a player does: track poison (m_is_poisoned via the status notifies), cure it with a dilution potion (97) or the cure spell, and avoid giant ants at level 1-3.\n",
+  "body": "potion/food/flee/recall thresholds from personality caution, rest_task, death memory and danger penalties, hurt-logout avoidance.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** a bot facing a too-strong monster drinks, flees and recalls, and after a death its brain file holds it and its next spot pick avoids that cell, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**From HH-0654, 2026-12-06 (pm):** a poisoned bot (likely giant-ant poison) stood in wrhus_2 for 3.5 min losing HP every ~8 s, so its 11 s untouched logout wait kept restarting. That matches a real client (its logout is refused while poisoned and the countdown cancels on an HP drop, screen_on_game.cpp:1373-1378), so the logout rule stays. This ticket adds what a player does: track poison (m_is_poisoned via the status notifies), cure it with a dilution potion (97) or the cure spell, and avoid giant ants at level 1-3.\n\n**Correction, 2026-12-06:** item 97 (dilution potion) is a poison-resistance manual in world.db, not a cure. The server cures poison only with the revitalizing (SP) potion (item_manager.cpp ~2088) or the cure spell (36, B6). Starters have neither, so B4 bots wait poison out (it never takes HP below 1). Starter bag per bot-host creation: health potion 91, mana potion 93, recall scroll 114.\n\nLive 2026-12-06 (09:45-10:47, three 16-bot runs): 15 escapes, 11 flights, 4 recall scrolls read and 4 recalls with 0 refused, 47 health potions (82 item uses), 14 rests; after a death the brain file holds it (map, cell, killer, level) and the next hunt pick avoided it ('3 spots under death memory, this one x1.00'). Deaths 9 / 3 / 1 per run. Three Opus reviews, last passed; leftover carried into HH-0667. brain-check 174/174 Windows and Linux. Commit 53ec023b.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-06T15:18:07Z",
+      "body": "**Editor, S1 started (2026-12-06).** Findings before code (server source and deployed world.db):\n\n- Item 97 (dilution_potion) is effect type 9 = StudySkill (skill 23 poison_resistance, to 20), not a cure. The only item cure is the SP case of `use_item_handler` (item_manager.cpp): a revitalizing potion (95, 96, 842) cures poison. Bots pick items by effect type, never by id.\n- Recall scroll is 114 (effect 11, value 1); a use teleports at once (ResponseInitData, no auth step); refused within 10 s of attack or spell damage (poison does not count), answered by set_item_count use_refused and the notice `notice.recall.restricted`.\n- Starter items (character_creation_items): dagger, one health potion 91, one mana potion 93, one recall scroll 114, no food, no SP potion.\n- Regeneration stops at hunger 0 (regen_manager.cpp is_regen_suppressed); hunger drops 1 a minute, so a bot that has played 100 min without dying or eating never heals until B5 buys food. Death resets hunger to 100 and clears poison.\n- Recall and cure spells need precast and cast (B6): scroll only here.\n\nPlan: potions/food/cure beside the tasks (like stat spending); an escape task (flee, recall, rest) when outmatched; a rest task; death memory in the brain file with a decaying penalty on spots and monster kinds; giant ants avoided at levels 1-3; no logout start while poisoned or hurt."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-06T15:40:45Z",
+      "body": "**Editor, S1 and S2 done (2026-12-06).** B4 survival is implemented. Windows and Linux Debug builds are clean, and `--brain-check` passes 164 of 164 on both. The ticket stays in_progress for review.\n\n- **New files:** `bot_survival.h/.cpp` (thresholds, item choice by effect type, survival_guard, death memory) and `bot_tasks_survival.h/.cpp` (escape: flee, recall, rest; rest; logout rest).\n- **Wiring:** bot_brain (update_survival, wants_escape, escape_task, record_death, rest in next_task, death factors in make_hunt); bot_population (an escape replaces any task, 11 new progress CSV columns); the hunt (kind death penalty, the hunt ends after 20 s too hurt); logout_task (new poison_wait phase).\n- **Correction to the ticket text:** item 97 (dilution potion) is a poison-resistance manual in world.db (effect StudySkill), not a cure. Only revitalizing (SP) potions cure poison, and starters hold none. The cure spell and the recall spell wait for B6.\n- **Live checks:**\n  - brain log: `escapes on`, `fled N legs`, `reads a recall scroll`, `recalled to`, `rests on`, `rest over after`, `uses health potion`, `died on ... deaths remembered`, `spots under death memory`;\n  - brain file: `deaths[]` with `killer_config` and `unix`;\n  - progress CSV: `hp,max_hp,hunger,poisoned,potions,food,cures,escapes,recalls,rests,deaths_remembered`."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Survival",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Implement",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T15:06:55Z",
-          "done": null
+          "done": "2026-12-06T15:36:05Z"
         },
         {
           "id": "S2",
           "title": "Build Windows and Linux",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T15:36:05Z",
+          "done": "2026-12-06T15:36:05Z"
         },
         {
           "id": "S3",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T16:48:21Z",
+          "done": "2026-12-06T16:48:21Z"
         },
         {
           "id": "S4",
           "title": "Commit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T16:48:21Z",
+          "done": "2026-12-06T16:48:21Z"
         },
         {
           "id": "S5",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T16:48:21Z",
+          "done": "2026-12-06T16:48:21Z"
         }
       ]
     }
