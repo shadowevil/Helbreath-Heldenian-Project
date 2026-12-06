@@ -1005,8 +1005,9 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 		: hb::shared::credentials::is_valid_new_name(name);
 	if (!name_allowed)
 	{
-		if (bot_channel)
-			hb::server::login::log_wrong_channel("Account creation", name, true, hb::server::login::login_address(h));
+		// Logged, capped, for either wrong channel: a non-bot name on the bot port, or a bot- name on the normal port (as login does)
+		if (bot_channel || hb::shared::net::bot::has_bot_prefix(name))
+			hb::server::login::log_wrong_channel("Account creation", name, bot_channel, hb::server::login::login_address(h));
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::invalid_name, h);
 		return;
 	}
