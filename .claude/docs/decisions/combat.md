@@ -5,6 +5,8 @@
 - d-134 An attack always uses and trains the skill of the weapon it was made with. Before changing weapon skills, equipping or taking off a weapon.
 - d-135 A strength pendant's strength counts for the swing speed of the worn weapon. Before changing swing speed or pendants.
 - d-136 Dice are even: a stated chance is the real chance on Windows and Linux. Before changing a random roll.
+- d-169 PvP rules match 2.20. Before changing PK, jail, PvP drops, town protection, hunters or crusade rewards.
+- d-170 "2.20" PvP means the USA region build; Civilians (2.20 hunters) get 2.20's spell immunities; opt-in PvP players are Combatants. Before applying d-169 to jail, drops, town protection or hunters.
 
 ## d-134 An attack always uses and trains the skill of the weapon it was made with
 
@@ -35,4 +37,11 @@
 - Date: 2026-12-06.
 - Quote: "Match 2.20 on all" (answering HH-0673: six PvP rules where the server differs from official 2.20).
 - Decided: the server matches official 2.20 on all six: killing an innocent traveller counts a PK; jail after a PK applies anywhere; a player's death drops only what 2.20's filter allows; same-side protection inside the own town as in 2.20; hunter (non-PK) protection only as 2.20 has it (removed if 2.20 has none, after verifying); crusade kill rewards back to 2.20 values.
+- Recorded in: HH-0673.
+
+## d-170 The USA region build is "2.20" for PvP; Civilians get 2.20 immunities
+
+- Date: 2026-12-06.
+- Quote: "USA (Recommended)" (asked which region build of 2.20 counts for jail, PvP drops and same-side town protection, after the shipped GlobalDef.h was found set to DEF_CHINESE and the jail-anywhere, drop-filter and town-protection rules exist only under DEF_KOREA or DEF_USA). And: "Yes, match 2.20 (Recommended)" (asked whether hunters get 2.20's immunities to spell poison, freeze and invisibility removal). Terms: "We call those Civilians and opt-in pvp Combantants": the project's name for 2.20's hunter mode (m_bIsHunter, arehunter/elvhunter, m_is_player_civil in our code) is Civilian; a citizen who stays in PvP is a Combatant.
+- Decided: d-169 is applied as the DEF_USA build: jail only for a PK on a map of the attacker's own town (by side, covering every such map); no drop filter (a death drops as before); same-side protection inside the own town on (DEF_SAMESIDETOWNPROTECT). DEF_MAXLEVEL150 does not apply (d-163 keeps 180). Civilians get the 2.20 immunities to poison, ice freeze (player and NPC) and invisibility removal, and 2.20's support-spell rules for Civilians. Refines d-169.
 - Recorded in: HH-0673.

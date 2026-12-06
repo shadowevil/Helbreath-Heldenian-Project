@@ -1,7 +1,7 @@
 {
   "id": "HH-0673",
   "summary": "PvP rules differ from 2.20 in six places (PK for traveller kills, jail, drops, town protection)",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T17:35:48Z",
-  "updated": "2026-12-06T18:03:25Z",
+  "updated": "2026-12-06T18:09:53Z",
   "links": {
     "commits": [
       "559110fa"
