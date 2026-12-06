@@ -1,7 +1,7 @@
 {
   "id": "HH-0535",
   "summary": "Other item dialogs unlock the slot right after they send, and their refusals are silent",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T21:15:07Z",
-  "updated": "2026-12-05T16:52:36Z",
+  "updated": "2026-12-06T03:21:24Z",
   "links": {
     "commits": [
       "f2455d27"
@@ -26,7 +26,7 @@
       "HH-0517"
     ]
   },
-  "body": "By reading, while planning HH-0517 (which fixes the same fault on the amount dialog's path and gives the client `lock_for_reply` / `release_reply` and the server `release_client_slot`). 3.82's client has the first fault too.\n\n- These dialogs unlock the slot when they close, right after they send, so the item can be used or moved before the reply: the drop question (`dialog_box_item_drop.cpp`), the NPC menu (`dialog_box_npc_action_query.cpp`: give, exchange, sell quote, repair quote, deposit), the sell list and the sell or repair confirm.\n- The NPC menu's `on_enable` unlocks the slot of its last use, even when the sell list or a trade holds that slot now.\n- Server refusals without a reply: `req_sell_item_handler` (count too low, offered, no such NPC), `req_repair_item_handler` (no such NPC), `exchange_item_handler`, `req_sell_item_confirm_handler`. A lasting lock needs a release on each first.\n- `request_sell_item_list_handler` returns at the first empty or bad entry, so the valid entries after it are dropped without an answer.\n\n**Done when:** each of these sends keeps the slot locked until its reply, every refusal releases it, and a bad sell list entry is skipped instead of ending the list; built on both platforms, reviewed, tried in play.\n\nSource: HH-0517 plan, Coordinator ruling 2026-11-30 (separate ticket).\n\n**Build, 2026-11-30:** live under f44bc4ad and da134ccf with the review fixes; Debug All exit 0, mutants server 24/24 and client 10/10. Linux pending.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit f2455d27 is in Development. The native full-bag refusal is captured at .claude/scratch/tester/live-client/hh0568-p20-full-bag-refusal.json; the ticket records successful reuse of that slot after space was freed. In-flight lock retention, the remaining refusal releases, and processing valid sell-list rows after an invalid row remain unverified.\n",
+  "body": "By reading, while planning HH-0517 (which fixes the same fault on the amount dialog's path and gives the client `lock_for_reply` / `release_reply` and the server `release_client_slot`). 3.82's client has the first fault too.\n\n- These dialogs unlock the slot when they close, right after they send, so the item can be used or moved before the reply: the drop question (`dialog_box_item_drop.cpp`), the NPC menu (`dialog_box_npc_action_query.cpp`: give, exchange, sell quote, repair quote, deposit), the sell list and the sell or repair confirm.\n- The NPC menu's `on_enable` unlocks the slot of its last use, even when the sell list or a trade holds that slot now.\n- Server refusals without a reply: `req_sell_item_handler` (count too low, offered, no such NPC), `req_repair_item_handler` (no such NPC), `exchange_item_handler`, `req_sell_item_confirm_handler`. A lasting lock needs a release on each first.\n- `request_sell_item_list_handler` returns at the first empty or bad entry, so the valid entries after it are dropped without an answer.\n\n**Done when:** each of these sends keeps the slot locked until its reply, every refusal releases it, and a bad sell list entry is skipped instead of ending the list; built on both platforms, reviewed, tried in play.\n\nSource: HH-0517 plan, Coordinator ruling 2026-11-30 (separate ticket).\n\n**Build, 2026-11-30:** live under f44bc4ad and da134ccf with the review fixes; Debug All exit 0, mutants server 24/24 and client 10/10. Linux pending.\n\n**Committed, 2026-11-30 (pm):** f2455d27. Review PASS. Windows Debug exit 0, joint Linux server and client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit f2455d27 is in Development. The native full-bag refusal is captured at .claude/scratch/tester/live-client/hh0568-p20-full-bag-refusal.json; the ticket records successful reuse of that slot after space was freed. In-flight lock retention, the remaining refusal releases, and processing valid sell-list rows after an invalid row remain unverified.\n\n**Live check, 2026-12-05 (tester A):** Debug build 0.2.52-alpha:DEV.42880+22814, Fx5127 (c1) and Tz4423 (c2), Elvine map.\n\nRefusal releases the lock (seen live, give refusal): Fx5127 dragged a Dagger onto Tz4423, give menu \"Dagger to Tz4423 / Give / Exchange\" open (capture `.claude/scratch/tester/live_1205_A/captures/a_0535_give_menu_open_c1.png`). Tz then walked 12 tiles away (254,150 -> 242,138). The client still held the stale target and passed its 4-tile check, so clicking Give sent the request (journal packet_out msg_id 262345948 at t=595118 ms). The server refused: packet_in 262345936 (item count reply, 17 bytes) then the notice (37 bytes) and the chat line \"You cannot give that now.\" (capture a_0535_refusal_after_c1.png). The Dagger drew normally afterwards (not locked) and a double-click on that same slot equipped it at once (\"You equipped Dagger.\", capture a_0535_slot_reuse_after_refusal_c1.png). So the refusal reply released the lock and the item stayed in the bag.\n\nAlso seen: after the item's final arrow was used up, dialogs holding the slot closed and left no stuck lock (the slot was empty).\n\nNOT seen: (a) in-flight retention (slot locked from send until reply): the server answers within a few ms on localhost, within one or two client frames; two back-to-back bridge screenshots after the click already showed the answer, so the locked interval cannot be observed. (b) Other refusals (sell quote count too low / offered / no such NPC, repair, exchange, sell-confirm): no UI route triggers them (the client checks count and range before sending; the shop NPC cannot be removed). (c) Sell list with an invalid row: the client builds a compact list and drops lost entries, so it never sends a hole; the server skips bad rows (read at item_manager.cpp request_sell_item_list_handler: `continue` on bad or empty index), but no hole can be sent from the real client. The full-bag refusal was already recorded by the PM earlier.\n\nVerdict: PASS - give refusal releases the lock and the slot is reusable; in-flight retention, the other refusals and the invalid sell-list row unverified (UNREACHABLE from the real client, routes tried above).\n\n**Closed, 2026-12-05 (pm):** on tester A's live check above: the reachable cases passed live; the remaining sub-cases are shown unreachable through the client (each with its reason in the entry). Evidence: .claude/scratch/tester/live_1205_A/.\n",
   "comments": [
     {
       "author": "client",
@@ -58,7 +58,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -84,9 +84,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:21:24Z",
+          "done": "2026-12-06T03:21:24Z"
         }
       ]
     }

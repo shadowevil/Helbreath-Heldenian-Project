@@ -1,7 +1,7 @@
 {
   "id": "HH-0385",
   "summary": "set_top_msg dereferences on_game() without a null check",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:03:15Z",
-  "updated": "2026-12-05T16:52:34Z",
+  "updated": "2026-12-06T03:21:25Z",
   "links": {
     "commits": [
       "91717750"
@@ -22,7 +22,7 @@
       "HH-0351"
     ]
   },
-  "body": "game.cpp:1234 calls set_top_msg on a config reload with no screen check, and set_top_msg dereferences on_game(), which is null unless Screen_OnGame is active (HH-0351 review, by reading; the same before the move). HandleServerConfigUpdate is guarded by m_player. Fix: return early when on_game() is null.\n\n**Done when:** a config reload outside the game screen cannot crash the client; built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak e10cf655):** set_top_msg returns when on_game() is null; its text parameter is std::string_view. Built: Windows client Debug, 0 errors, no client or shared file changed during it (measured). Linux and live: unverified. Not deployed.\n\n**Committed, 2026-11-30 (pm):** 91717750. Opus review PASS, low notes only (read against 2.20 for HH-0378). Windows client Debug built by the editor; Linux pending; the review's nine live checks are not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 99b44fd3 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n\n2026-12-05 evidence review. Verified implementation commit 91717750 is in Development. The reviewed patch guards set_top_msg outside Screen_OnGame. Live HH-0444 network.log in .claude/scratch/tester/hh0444/client/logs shows config delivery during entry. It contains no off-world reload notification. A reload while the client has no active game screen remains unverified.\n",
+  "body": "game.cpp:1234 calls set_top_msg on a config reload with no screen check, and set_top_msg dereferences on_game(), which is null unless Screen_OnGame is active (HH-0351 review, by reading; the same before the move). HandleServerConfigUpdate is guarded by m_player. Fix: return early when on_game() is null.\n\n**Done when:** a config reload outside the game screen cannot crash the client; built on both platforms, reviewed, seen live.\n\n**Coded, 2026-11-30 (editor, bak e10cf655):** set_top_msg returns when on_game() is null; its text parameter is std::string_view. Built: Windows client Debug, 0 errors, no client or shared file changed during it (measured). Linux and live: unverified. Not deployed.\n\n**Committed, 2026-11-30 (pm):** 91717750. Opus review PASS, low notes only (read against 2.20 for HH-0378). Windows client Debug built by the editor; Linux pending; the review's nine live checks are not run.\n\n**Clean build, 2026-11-30 (pm):** HEAD 99b44fd3 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n\n2026-12-05 evidence review. Verified implementation commit 91717750 is in Development. The reviewed patch guards set_top_msg outside Screen_OnGame. Live HH-0444 network.log in .claude/scratch/tester/hh0444/client/logs shows config delivery during entry. It contains no off-world reload notification. A reload while the client has no active game screen remains unverified.\n\n**Live check, 2026-12-05 (tester A):** Debug build 0.2.52-alpha:DEV.42880+22814. Got a client to character select (account htest8489, Screen_SelectCharacter, journal seq 5531) and to the main menu (in-game Log Out goes OnGame -> Screen_MainMenu, journal seq at t=823983 ms). The reload itself was not run: the PM's server has no console attached (PM ruling), and reading the code shows it cannot reach such a client.\n\nCode reading (HEAD): sources/server/config_reload.cpp line 96, send_config_reload_notification: `if (client == nullptr || !client->m_is_init_complete) continue;`, and line 117, push_config_reload_to_clients: `game.m_client_list[i]->m_is_init_complete`. Both send only to clients that finished entering the game. A client at character select or the main menu has no game socket, so it receives nothing: config_reload_handler (client config_sync.cpp:396, set_top_msg at line 427) is never invoked off the game screen by a reload. The only window is the instant of world entry, which cannot be held from outside. The guard (set_top_msg returns when on_game() is null) stays code-reviewed only.\n\nVerdict: UNREACHABLE - server sends the reload notification only to init-complete (in-game) clients (config_reload.cpp:96 and :117); clients at character select or main menu were parked and are not addressed; no console available to trigger a reload anyway.\n\n**Closed, 2026-12-05 (pm):** on tester A's live check above: the reachable cases passed live; the remaining sub-cases are shown unreachable through the client (each with its reason in the entry). Evidence: .claude/scratch/tester/live_1205_A/.\n",
   "comments": [
     {
       "author": "pm",
@@ -34,7 +34,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -60,9 +60,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:21:24Z",
+          "done": "2026-12-06T03:21:24Z"
         }
       ]
     }

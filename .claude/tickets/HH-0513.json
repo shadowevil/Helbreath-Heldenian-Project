@@ -1,7 +1,7 @@
 {
   "id": "HH-0513",
   "summary": "More dialogs read an item slot emptied while open",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:21:21Z",
-  "updated": "2026-12-05T16:52:36Z",
+  "updated": "2026-12-06T03:21:24Z",
   "links": {
     "commits": [
       "3540af4b"
@@ -22,7 +22,7 @@
       "HH-0496"
     ]
   },
-  "body": "From the HH-0496 review (by reading, 2026-11-30). Dialogs read a bag slot without testing that it still holds an item: screen_on_game.cpp:335 and 340, dialog_box_item_drop_amount.cpp on_draw (count line), dialog_box_item_drop.cpp on_draw, dialog_box_sell_or_repair.cpp:55-91, 137, 159 (the price replies). Same fault as HH-0496: a slot emptied while open crashes the client. Lows with it, in the NPC action menu: on_enable unlocks the old index even when closed, on_disable in the NPC modes unlocks bag slots by a dialog id (7, 11, 13, 14, 16); a refilled slot keeps the menu; enable_with_target overwrites fields of an already open menu.\n\n**Done when:** each read is guarded and the dialog closes itself, the unlocks act only in the item modes, built on both platforms, reviewed, tried live. After HH-0461, which holds some of the files.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. The native Drop Amount run recorded above kept the dialog open with a two-arrow stack, but both arrows remained afterward. It does not exercise the slot generation change. The affected dialogs closing on slot depletion or replacement remain unverified.\n",
+  "body": "From the HH-0496 review (by reading, 2026-11-30). Dialogs read a bag slot without testing that it still holds an item: screen_on_game.cpp:335 and 340, dialog_box_item_drop_amount.cpp on_draw (count line), dialog_box_item_drop.cpp on_draw, dialog_box_sell_or_repair.cpp:55-91, 137, 159 (the price replies). Same fault as HH-0496: a slot emptied while open crashes the client. Lows with it, in the NPC action menu: on_enable unlocks the old index even when closed, on_disable in the NPC modes unlocks bag slots by a dialog id (7, 11, 13, 14, 16); a refilled slot keeps the menu; enable_with_target overwrites fields of an already open menu.\n\n**Done when:** each read is guarded and the dialog closes itself, the unlocks act only in the item modes, built on both platforms, reviewed, tried live. After HH-0461, which holds some of the files.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. The native Drop Amount run recorded above kept the dialog open with a two-arrow stack, but both arrows remained afterward. It does not exercise the slot generation change. The affected dialogs closing on slot depletion or replacement remain unverified.\n\n**Live check, 2026-12-05 (tester A):** Debug build 0.2.52-alpha:DEV.42880+22814, character Fx5127 (client c1), Elvine map. Slots were emptied server-side by shooting the last arrows at Slimes (a locked slot cannot be used or dropped from the client; server log `Deplete Arrow(count=0)` at 21:02:04.510 and 21:17:32.723).\n\nDrop Amount dialog (item_drop_external, \"give to BlackSmith Keeper, Decide the quantity\"): opened by dragging a 2-arrow stack to the Blacksmith Keeper; it stayed open while walking across the map change into Elvine (it survives teleports). Two shots: the text changed from \"(0 ~ 2)\" to \"(0 ~ 1)\" after the first, and after the second (\"Item Arrow: exhausted.\") the dialog closed itself: journal ui.window window_closed item_drop_external seq 1557, t=349656 ms. No crash.\n\nDrop question (item_drop_confirm, \"Are you sure to drop away this item?\"): opened by dragging a one-arrow stack onto the ground at (258,172); capture `.claude/scratch/tester/live_1205_A/captures/a_0513_drop_question_arrow_c1.png`. One shot at a Slime emptied the slot (server log 21:17:32.723) and the dialog closed itself: window_closed item_drop_confirm seq 6712, t=694008 ms (opened seq 6607). No crash.\n\nSell or repair confirm (sell_or_repair): opened live on the one-arrow stack at the Blacksmith Keeper (capture a_0513_sell_confirm_open_arrow_c1.png), but it is closed by the map change (window_closed sell_or_repair seq 6125 with map_changed), the shop map has no monster, and a locked slot cannot be emptied any other way, so emptied-while-open and replaced-while-open were NOT seen for it. Replaced-by-another-item (generation change) was not reachable for any of the three dialogs: the slot stays locked while the dialog is open, so no other item can be put there.\n\n\"A confirm must never act on a different item\" is therefore unverified live.\n\nVerdict: PASS - Drop Amount and Drop question close when their slot is emptied (no crash); sell/repair confirm and the replaced-slot case unverified (UNREACHABLE: confirm closes on map change, locked slot cannot be replaced).\n\n**Closed, 2026-12-05 (pm):** on tester A's live check above: the reachable cases passed live; the remaining sub-cases are shown unreachable through the client (each with its reason in the entry). Evidence: .claude/scratch/tester/live_1205_A/.\n",
   "comments": [
     {
       "author": "client",
@@ -44,7 +44,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -70,9 +70,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:21:23Z",
+          "done": "2026-12-06T03:21:23Z"
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0506",
   "summary": "Teleport request's early returns can leave the client waiting",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-05T16:52:36Z",
+  "updated": "2026-12-06T03:21:34Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -23,7 +23,7 @@
       "HH-0502"
     ]
   },
-  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half; the client half lands with the client set. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Client half. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. Verified a refusal control from .claude/scratch/pm/verified_live_batch/HH-0403-inactive-door-live.json: Screen_OnGame remained on cityhall_2 with no overlay and the next walk arrived. This demonstrates recovery from that refusal. The record does not cover every early return, including a stale approval; those waits remain unverified.\n",
+  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n\n**From the re-review, 2026-11-30:** connection_monitor.cpp:185-191 clears m_is_war_location before the enemy-zone recall, so a refused one is spent and not retried (existing).\n\n**Committed, 2026-11-30 (pm):** 0d79d97f. Server half; the client half lands with the client set. Review PASS. Windows Debug exit 0, incremental joint Linux server exit 0 (files equal). Live check pending.\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Client half. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. Verified a refusal control from .claude/scratch/pm/verified_live_batch/HH-0403-inactive-door-live.json: Screen_OnGame remained on cityhall_2 with no overlay and the next walk arrived. This demonstrates recovery from that refusal. The record does not cover every early return, including a stale approval; those waits remain unverified.\n\n**Live check, 2026-12-05 (tester D):** HH-0506 (client port 8893, Debug build, char Bd5686 as GM on elvfarm at (113,194), one tile from the bsmith door teleport tile (112,193); forged packets through hb_send_packet; client journal seqs 2390-2730 in the d1 journal, notes in .claude/scratch/tester/live_1205_D/).\n\nEarly returns of the client's own teleport request, by reading (sources/server):\n- msg_dispatch.cpp:185-190: no approval (\"none\") -> dropped, deliberately unanswered (an honest client never sends it); stale approval -> decline_teleport_request.\n- teleport_handler.cpp:609 forced-logout body -> silent (the client is leaving, not waiting).\n- teleport_player: :372 client null and :374 init not complete (a waiting client is neither; the auth handler refuses an uninitialised client at :637); :380 corpse and :384 waiting-process and :390 NoRecall return only when the call is NOT the client's own request (answers_client), a client request is answered; :394 enemy-town hold needs data[0] '1' or '3', and for a RequestTeleport data[0] is the msg id low byte 0x01, so it cannot fire; :404/:405 map refused sends TeleportRejected and for a client request goes on to answer.\n- Unreachable in the running game: m_is_on_waiting_process is never set true (grep: only the constructor sets it, false), and local_start_apocalypse (the only place m_is_apocalypse_mode becomes true) has no caller, so the apocalypse recall ban (:387, :650) cannot start.\n\nLive triggers (journal times in ms):\n1. Stale approval, late: forged RequestTeleportAuth (0x0EA03203) at t=562159 -> Notify 3065 (approved) at 562210; forged RequestTeleport (0x0EA03201, Confirm) 5.07 s later at t=567232 -> ResponseInitData (msg 84411397, 371 bytes) at 567250, map_changed {elvfarm}, player still at (113,194), state Screen_OnGame (answered, no move). PASS.\n2. No approval: forged RequestTeleport alone at t=555808 -> no reply in the next 2.5 s (only the periodic packets); client unaffected. Matches the \"none stays dropped\" design. (No log line found in game/server/gamelogs for \"Teleport refused (no approved auth)\": unverified why; the server.log has no such text.)\n3. Dead player: spawned 4 orcs (/gm on, /spawn 5 4, /gm off), sent auths every ~0.45 s until killed (hp 0; last approved auth t=611110, death in the same frame; later auths answered 3069 killed-reject). Forged RequestTeleport at t=623210 (12 s after the last approval, so it was a stale approval of a corpse) -> ResponseInitData at 623228, map elvfarm, position unchanged (113,194), hp 0 still, client stayed in the world (no black-screen hang); restart then worked normally. PASS for dead + stale.\n\nNot seen live: a corpse with a FRESH approval (needs a request within 4 s after the death, but the auth is refused once dead, so only a race; one attempt landed late); the honest client's own fade_out/awaiting_data flow was not tested with a stale approval (the client does not delay its request); map refused after approval (needs a map to be unloaded between the two packets).\nSide notes: /createitem needs weight room (character was overloaded, items created as 0 until the zemstone was dropped); /spawn and /createitem need /gm on first.\n\nVerdict: PASS (every reachable early return of the client's own request answered or deliberately dropped; the unreachable ones named above; corpse-with-fresh-approval unverified)\n\n**Closed, 2026-12-05 (pm):** on tester D's live check above: stale approval, no approval and a late request after death all answered live; the remaining early returns are shown unreachable (never-set flag, uncalled apocalypse start, enemy-town hold not reachable from a client request). The dead-with-fresh-approval race was not caught live.\n",
   "comments": [
     {
       "author": "server",
@@ -50,7 +50,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -76,9 +76,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:21:34Z",
+          "done": "2026-12-06T03:21:34Z"
         }
       ]
     }

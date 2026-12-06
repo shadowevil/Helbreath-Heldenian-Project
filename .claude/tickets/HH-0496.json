@@ -1,7 +1,7 @@
 {
   "id": "HH-0496",
   "summary": "NPC action menu: item slot emptied while open crashes the client",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:48:21Z",
-  "updated": "2026-12-05T16:52:35Z",
+  "updated": "2026-12-06T03:21:23Z",
   "links": {
     "commits": [
       "b0e08b61"
@@ -22,7 +22,7 @@
       "HH-0410"
     ]
   },
-  "body": "From the HH-0410 part 5 review (by reading, 2026-11-30): dialog_box_npc_action_query.cpp uses player().m_item_list[m_item_index]->m_id_num with no range or null test in click_give_to_player, click_sell_to_shop and click_deposit_to_warehouse and in draw mode 2; draw modes 1 to 3 also index the list unguarded. A slot emptied while the menu is open would crash the client (derived, not reproduced). It was there before the split.\n\n**Done when:** every use is tested once, an emptied slot closes the menu, built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30: PASS** (7452cb40). Linux client build pending.\n\n**Committed, 2026-11-30 (pm):** b0e08b61. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit b0e08b61 is in Development. The review identifies the shared slot guard in draw, click and update. The HH-0513 Drop Amount trial concerns another dialog and retained its arrows. No live NPC action menu capture shows the tracked slot actually becoming empty and the menu closing.\n",
+  "body": "From the HH-0410 part 5 review (by reading, 2026-11-30): dialog_box_npc_action_query.cpp uses player().m_item_list[m_item_index]->m_id_num with no range or null test in click_give_to_player, click_sell_to_shop and click_deposit_to_warehouse and in draw mode 2; draw modes 1 to 3 also index the list unguarded. A slot emptied while the menu is open would crash the client (derived, not reproduced). It was there before the split.\n\n**Done when:** every use is tested once, an emptied slot closes the menu, built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30: PASS** (7452cb40). Linux client build pending.\n\n**Committed, 2026-11-30 (pm):** b0e08b61. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit b0e08b61 is in Development. The review identifies the shared slot guard in draw, click and update. The HH-0513 Drop Amount trial concerns another dialog and retained its arrows. No live NPC action menu capture shows the tracked slot actually becoming empty and the menu closing.\n\n**Live check, 2026-12-05 (tester A):** Debug build 0.2.52-alpha:DEV.42880+22814 against the PM's server. Characters Fx5127 (client c1, level 180, Short Bow equipped) and Tz4423 (client c2), Elvine map, slime field near (258,176).\n\nMethod. Every client route to empty a slot is blocked while a dialog holds it (the item is locked: double-click answers \"Item transaction not finished\", hotkeys skip locked slots), so the slot was emptied server-side by shooting the last arrow of a one-arrow stack at a Slime (server log: `Fx5127 ... Deplete Arrow(count=0) at elvine(258,176)`, 21:13:06.881).\n\nGive mode (seen live): dragged the one-arrow stack onto Tz4423, NPC action menu \"Arrow to Tz4423 / Give / Exchange\" opened (journal ui.window window_opened npc_action_query seq 3514, t=393094 ms; capture `.claude/scratch/tester/live_1205_A/captures/a_0496_give_menu_open_c1.png`). With the menu open I shot the arrow (attack mode, click on the Slime). Chat: \"Item Arrow: exhausted.\" and the menu closed on its own (window_closed npc_action_query seq 3896, t=428166 ms; capture a_0496_after_shot_c1.png shows no menu and no arrow). No crash, client kept running and answering the bridge.\n\nSell and deposit modes: NOT seen with an emptied slot. The sell menu was opened on the one-arrow stack at the Blacksmith Keeper, but the NPC menu is closed by any map change (journal seq 948 window_closed npc_action_query together with state.map map_changed seq 950), shop maps have no attackable monster, and nothing else can empty a locked slot, so no route exists in the live game to empty the slot while that menu is open on a keeper. Same shared guard (`is_about_item()` in on_update / on_draw / on_click) covers give, sell and deposit, so the give-mode result exercises the code path, but sell and deposit themselves are unverified.\n\nOther: the 497-arrow test stack was first sold down to 2 at the Blacksmith Keeper (amount dialog then sell confirm), working normally.\n\nVerdict: PASS - give mode (the emptied slot closed the menu, no crash); sell and deposit modes unverified (menu closes on map change, no route).\n\n**Closed, 2026-12-05 (pm):** on tester A's live check above: the reachable cases passed live; the remaining sub-cases are shown unreachable through the client (each with its reason in the entry). Evidence: .claude/scratch/tester/live_1205_A/.\n",
   "comments": [
     {
       "author": "client",
@@ -39,7 +39,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -65,9 +65,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:21:23Z",
+          "done": "2026-12-06T03:21:23Z"
         }
       ]
     }

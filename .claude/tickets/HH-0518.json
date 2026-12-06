@@ -1,7 +1,7 @@
 {
   "id": "HH-0518",
   "summary": "Unknown items: exchange and sell list offer one unit, bank and NPC menu say nothing useful",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-12-05T16:52:36Z",
+  "updated": "2026-12-06T03:21:34Z",
   "links": {
     "commits": [
       "3540af4b"
@@ -22,7 +22,7 @@
       "HH-0461"
     ]
   },
-  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. Prior native sales and exchange exercised an unknown stack; .claude/scratch/tester/live-client/hh0518-bank-hh0384-persisted.json also records the bag and bank after withdrawal. Replacing the worn item with a known weapon succeeded. Direct release of the unknown equipped item has no demonstrated usable click target and remains unverified.\n",
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n\n**Review, 2026-11-30:** FAIL: the slot reference compares an address that can be reused, so a confirm could sell another item. A per-slot generation follows on HH-0517; not committed (pm).\n\n**Committed, 2026-11-30 (pm):** 3540af4b. Review PASS. Windows Debug exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n\n2026-12-05 evidence review. Verified implementation commit 3540af4b is in Development. Prior native sales and exchange exercised an unknown stack; .claude/scratch/tester/live-client/hh0518-bank-hh0384-persisted.json also records the bag and bank after withdrawal. Replacing the worn item with a known weapon succeeded. Direct release of the unknown equipped item has no demonstrated usable click target and remains unverified.\n\n**Live check, 2026-12-05 (tester A):** Debug build 0.2.52-alpha:DEV.42880+22814. No unknown item exists on any character in the live player.db (queried read-only: every character_items row with slot < 1000 has a definition in world.db items), and making one needs a player DB edit with the server stopped (not requested: the routes below were ruled out first by reading the code at HEAD and by the PM's earlier live runs).\n\nClick routes to release (unequip) an unknown equipped item, all checked against HEAD:\n- Bag (inventory dialog): dialog_box_inventory.cpp on_draw skips every equipped item (`if (!selected && !equipped) draw_inventory_item`, line 185), so an equipped unknown item has no sprite and no click target in the bag.\n- Character dialog (double-click or drag to the bag): dialog_box_character.cpp find_equip_item_at_point returns no hit for it (`CItem* cfg = get_item_config(...); if (cfg == nullptr) continue;`, line 291-292), and on_double_click returns false when cfg is null (line 533). The hit test needs the item's picture, which an unknown item does not have.\n- Hotkey: the item hotkeys in screen_on_game_hotkeys.cpp (lines 348, 383) iterate the bag by slot for use, not unequip; there is no unequip-by-slot key.\n- Replacing it by equipping a known item in the same position works (PM live runs 2026-12-03, \"Equipping a known Dagger released the unknown worn item with a truthful message\"); that path is not a direct release.\n\nSo a direct release of an equipped unknown item has no usable click target in the real client.\n\nVerdict: UNREACHABLE - no click route (bag skips equipped items, character dialog needs the picture); only the replace-by-known-item route works, already shown live by the PM. If the PM wants it forced, the code would need a handle for unknown equipped items (a design decision, not a test gap).\n\n**Closed, 2026-12-05 (pm):** exchange, sell list and bank were verified live earlier; releasing an unknown equipped item has no click target in the client at all, which is a separate fault now filed as HH-0644.\n",
   "comments": [
     {
       "author": "client",
@@ -49,7 +49,7 @@
     {
       "id": "G1",
       "title": "Fix it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -75,9 +75,9 @@
         {
           "id": "S4",
           "title": "Check live",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T03:21:33Z",
+          "done": "2026-12-06T03:21:33Z"
         }
       ]
     }
