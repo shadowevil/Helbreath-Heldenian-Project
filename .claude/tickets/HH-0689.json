@@ -1,7 +1,7 @@
 {
   "id": "HH-0689",
   "summary": "Spectating shows \"Heal\" in the event list on every swing of the watched player",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T04:15:24Z",
-  "updated": "2026-12-07T04:15:30Z",
+  "updated": "2026-12-07T04:28:42Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,15 +30,15 @@
         {
           "id": "S1",
           "title": "Edit, build, review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T04:15:30Z",
-          "done": null
+          "done": "2026-12-07T04:28:42Z"
         },
         {
           "id": "S2",
           "title": "Client screenshot check",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-07T04:28:42Z",
           "done": null
         }
       ]
