@@ -15,6 +15,7 @@
 - d-091 Long functions and large switches are split into small named functions; case bodies hold no inline logic. Before writing or growing a long function or switch.
 - d-092 No unnamed (anonymous) namespaces; helpers live in their subsystem's named namespace and files. Before writing a file-local helper.
 - d-095 Former unnamed namespaces become real subsystem namespaces, not `inline namespace <file>_detail`. Before naming a helper's namespace.
+- d-194 Platform-specific code is allowed only behind a portable interface, compiled per platform (Windows only when Windows is detected); the precise tick wait is the first case. Before adding any OS-specific call.
 
 ## d-009 Files and folders are snake_case
 
@@ -102,3 +103,10 @@
 - Quote: "The rest of those are fine with your recommendation" (the recommendation: real subsystem namespaces instead of accepting `inline namespace <file>_detail`).
 - Decided: a helper from an unnamed namespace goes into its subsystem's real namespace; `inline namespace <file>_detail` is not used.
 - Recorded in: HH-0347.
+
+## d-194 Platform code behind a portable interface, Windows only when detected
+
+- Date: 2026-12-07.
+- Quote: "Do both, make it only happen when Windows is detected" (asked whether to allow a Windows-specific call for exact 20 ms ticks or keep the server portable).
+- Decided: keep the portable deadline loop and add a precise wait for Windows. OS-specific code is allowed only inside a small platform file behind a portable interface, compiled only on that platform (Windows code under a Windows check, the standard C++ or POSIX version elsewhere). Everything else stays free of OS calls, as the cross-platform rules say.
+- Recorded in: HH-0742; `.claude/docs/coding-standards/language-use.md` section 13.

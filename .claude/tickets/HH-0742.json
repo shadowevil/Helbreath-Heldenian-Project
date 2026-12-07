@@ -1,0 +1,24 @@
+{
+  "id": "HH-0742",
+  "summary": "Precise tick wait: Windows high-resolution timer behind a portable function, for exact 20 ms server and bot host ticks (d-194)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-12-07T22:24:09Z",
+  "updated": "2026-12-07T22:24:09Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0721"
+    ]
+  },
+  "body": "User ruling d-194, 2026-12-07: \"Do both, make it only happen when Windows is detected\". HH-0721 put the server loop on a 20 ms deadline (average rate fixed: test 2,990 ticks a minute), but on Windows each gap is still about 15.6 or 31 ms, since a sleeping thread wakes only on the 15.6 ms system timer (measured: `sleep_for(1 ms)` takes 13.8/15.5/16.5 ms). The bot host gets the same deadline loop (HH-0721 / HH-0735 cycle).\n\n**Steps:**\n1. A shared portable wait, e.g. `hb::shared::platform::sleep_until_precise(steady_clock::time_point)` in `sources/dependencies/shared/` (shared code may not log, d-157): on Windows a high-resolution waitable timer (`CreateWaitableTimerExW` with `CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`, Windows 10 1803+, per thread, no machine-wide change), falling back to `timeBeginPeriod(1)` around the wait only if that flag is unavailable; elsewhere `std::this_thread::sleep_until` (Linux is already precise). Windows code only under a Windows check, in one platform file (d-194).\n2. The server tick pacer (`sources/server/tick_pacer.h`, `wmain.cpp` `run_game_loop`) and the bot host loop use it.\n3. Measure with a scratch timing test: gaps per tick (min/avg/p95/max) and CPU, before and after; then the live Perf lines (late ticks should fall to near 0 at light load).\n4. Build on Windows and check the Linux build compiles (`sources/build_server_linux.sh` or a compile check) so the non-Windows path is real.\n\n**Done when:** tick gaps are about 20 ms each (p95 under 22 ms at light load) on Windows with no extra CPU, and Linux builds.\n\nSource: user ruling in chat, 2026-12-07; HH-0721 measurements.\n"
+}

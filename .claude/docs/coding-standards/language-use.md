@@ -224,3 +224,8 @@ The PascalCase struct name is **only** for packed protocol structures. All other
 - No `memset`, `ZeroMemory`, `SecureZeroMemory` or `bzero` on anything, text or not: initialise with `{}` or default member initialisers, reset with `x = {}` or `std::fill`, clear strings with `.clear()`.
 - No shared scratch buffers or generic message holders (`m_msg`, `m_temp`, a global `char buf[...]`): build the text where it is used and pass it as a value or view.
 - Exception: fixed `char` arrays in packed wire structs (d-081) and on-disk records. Convert at the boundary: `std::string(field, strnlen(field, sizeof(field)))` in, a bounded copy out.
+
+## 13. Platform-specific code (d-194)
+
+- New code uses the C++ standard library and no OS calls (CLAUDE.md cross-platform rules).
+- Exception: where the standard library cannot do the job well (the first case is a precise sleep for the 20 ms tick), the OS call lives in one small platform file behind a portable function, compiled only on its platform: the Windows version under a Windows check, the standard C++ or POSIX version elsewhere. Callers never see an `#ifdef` or an OS type.
