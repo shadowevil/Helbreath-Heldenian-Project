@@ -1686,6 +1686,169 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 		"magic knowledge: a kill by spell leaves the swings and their samples, and folds in the hits taken");
 }
 
+/// <summary>A mage of a level with stats that wear the shop's wands (10 STR for their weight) and a short sword skill for its dagger.</summary>
+static bot_character armed_mage(int level, int dagger_skill)
+{
+	bot_character character = mage(level, 52, {0, 10});
+	character.stats.str = 15;
+	character.stats.chr = 12;
+	character.stats.mag = 31;
+	character.skill_mastery[4] = 40;
+	if (dagger_skill >= 0 && static_cast<std::size_t>(dagger_skill) < character.skill_mastery.size()) character.skill_mastery[static_cast<std::size_t>(dagger_skill)] = 20;
+	return character;
+}
+
+static void check_caster_loadout(check_list& checks, const game_data& data, const bot_config& config)
+{
+	// HH-0687: what a caster holds, buys and ranks spots by
+	using hb::shared::item::EquipPos;
+	const auto stock = world_stock(data, errand_keeper::blacksmith);
+	std::vector<std::pair<double, int>> gear;   // (casting value, id) of the shop's cast gear
+	int dagger = 0;
+	bool blockers_worthless = true;
+	for (const auto& [id, plus] : stock)
+	{
+		const item_info* info = data.item(id);
+		if (!info || plus != 0 || static_cast<EquipPos>(info->equip_pos) == EquipPos::None) continue;
+		if (allows_casting(*info)) gear.emplace_back(casting_value(*info), id);
+		else blockers_worthless = blockers_worthless && casting_value(*info) == 0.0;
+		if (!dagger && info->weapon_class == hb::shared::item::weapon_class::dagger && info->durability > 0) dagger = id;
+	}
+	std::sort(gear.begin(), gear.end());
+	checks.expect(gear.size() >= 3 && dagger != 0 && blockers_worthless && gear.front().first >= 1.0 && gear[0].first < gear[1].first && gear[1].first < gear[2].first,
+		"caster gear: only wands allow casting; each worth 1 plus its mana save, a weapon that stops a cast 0",
+		std::format("{} wands in the blacksmith's stock", gear.size()));
+	if (gear.size() < 3 || dagger == 0) return;
+	const int low = gear[0].second;
+	const int mid = gear[1].second;
+	const item_info* low_info = data.item(low);
+	const item_info* mid_info = data.item(mid);
+	const item_info* dagger_info = data.item(dagger);
+	const int skill = dagger_info->related_skill;
+
+	// Casting: its best wand in hand (the server displaces the dagger), else the dagger put away; each side of the MS0's level
+	bot_character holder = armed_mage(std::max(low_info->level_requirement, mid_info->level_requirement), skill);
+	holder.bag[2] = bag_item(data, dagger, -1, true);
+	holder.bag[4] = bag_item(data, low);
+	holder.bag[5] = bag_item(data, mid);
+	const hands_step take = caster_hands(data, holder, hands_mode::casting, {});
+	holder.bag[2].equipped = false;
+	holder.bag[5].equipped = true;
+	const hands_step held = caster_hands(data, holder, hands_mode::casting, {});
+	const hands_step held_melee = caster_hands(data, holder, hands_mode::melee, {});
+	bot_character young = armed_mage(low_info->level_requirement - 1, skill);
+	young.bag[2] = bag_item(data, dagger, -1, true);
+	young.bag[4] = bag_item(data, low);
+	const hands_step bare = caster_hands(data, young, hands_mode::casting, {});
+	bot_character ready = armed_mage(low_info->level_requirement, skill);
+	ready.bag[4] = bag_item(data, low);
+	const hands_step first_wand = caster_hands(data, ready, hands_mode::casting, {});
+	const hands_step between_fights = caster_hands(data, young, hands_mode::waiting, {});   // out of mana between fights: the dagger stays
+	checks.expect(take.equip == 5 && take.kind == hands_kind::cast_gear && held.done() && held.kind == hands_kind::cast_gear && held_melee.done()
+		&& bare.release == 2 && bare.equip < 0 && bare.kind == hands_kind::empty && first_wand.equip == 4 && between_fights.done()
+		&& between_fights.kind == hands_kind::melee,
+		"caster hands: its best wand in hand while it casts; below the MS0's level the dagger is put away (empty hands) once it casts, kept between "
+		"fights until then; out of mana a wand in hand fights on, no swap",
+		std::format("take {} held {} bare release {} at level {}, first wand {}", take.equip, held.done(), bare.release, young.level, first_wand.equip));
+
+	// Melee only out of mana and potions: casting_mode decides; the dagger out of the bag then, nothing to release while casting bare-handed
+	bot_character empty_handed = armed_mage(low_info->level_requirement - 1, skill);
+	empty_handed.bag[2] = bag_item(data, dagger);
+	const magic_settings& magic = config.magic;
+	const int cheapest = cheapest_attack_mana(magic, data, empty_handed);
+	const bool dry = !casting_mode(magic, true, 0, 100, cheapest, 0);
+	const bool potions_keep_casting = casting_mode(magic, true, 0, 100, cheapest, 2);
+	const hands_step fallback = caster_hands(data, empty_handed, dry ? hands_mode::melee : hands_mode::casting, {});
+	const hands_step with_potions = caster_hands(data, empty_handed, potions_keep_casting ? hands_mode::casting : hands_mode::melee, {});
+	checks.expect(cheapest > 0 && dry && fallback.equip == 2 && fallback.kind == hands_kind::melee && potions_keep_casting && with_potions.done()
+		&& with_potions.kind == hands_kind::empty,
+		"caster hands: the melee weapon comes out only at 0 MP with no mana potion; a potion keeps the hands empty");
+
+	// Buying: cast gear by casting value within the budget and level; none for a warrior's reasons; the bag keeps a wand for a caster
+	bot_character buyer = armed_mage(mid_info->level_requirement, skill);
+	const int mid_price = buy_price(mid_info->sell_price, buyer.stats.chr);
+	const int low_price = buy_price(low_info->sell_price, buyer.stats.chr);
+	const auto rich = cast_gear_offers(data, buyer, stock, mid_price + low_price, 0.0);
+	const auto poor = cast_gear_offers(data, buyer, stock, low_price, 0.0);
+	const auto too_young = cast_gear_offers(data, armed_mage(low_info->level_requirement - 1, skill), stock, 1000000, 0.0);
+	const auto owned = cast_gear_offers(data, buyer, stock, 1000000, casting_value(*mid_info));
+	const bool owned_ok = std::all_of(owned.begin(), owned.end(), [&](const weapon_offer& o) { return o.rate > casting_value(*mid_info); });
+	checks.expect(rich.size() >= 2 && rich.front().item_id == mid && rich[1].item_id == low && poor.size() == 1 && poor.front().item_id == low
+		&& too_young.empty() && owned_ok,
+		"caster gear: the best wand it can wear and afford first, the cheaper below it; none below level 30; never one no better than its own",
+		std::format("{} offers rich, {} poor, {} too young, {} past its own", rich.size(), poor.size(), too_young.size(), owned.size()));
+	bot_character bag = armed_mage(low_info->level_requirement, skill);
+	bag.bag[4] = bag_item(data, low);
+	bag.bag[6] = bag_item(data, dagger, 0);
+	const auto verdict_of = [](const std::vector<bag_entry>& verdicts, int slot)
+	{
+		const auto found = std::find_if(verdicts.begin(), verdicts.end(), [slot](const bag_entry& e) { return e.slot == slot; });
+		return found != verdicts.end() ? found->verdict : bag_verdict::keep;
+	};
+	const errand_settings& errands = config.errands;
+	const supply_targets none;
+	const bool kept = verdict_of(judge_bag(errands, data, bag, none, {}, true), 4) == bag_verdict::keep;
+	const bool sold = verdict_of(judge_bag(errands, data, bag, none, {}, false), 4) == bag_verdict::sell;
+	const bool caster_calm = !errand_state_of(errands, data, bag, none, {}, false, true).weapon_broken;
+	const bool warrior_urgent = errand_state_of(errands, data, bag, none, {}, false, false).weapon_broken;
+	checks.expect(kept && sold && caster_calm && warrior_urgent,
+		"caster errands: a caster keeps its wand, a warrior sells it; a broken dagger with empty hands is no broken weapon for a caster");
+
+	// Spots: a caster ranked by its spells beats its fists, and a kind whose kill its full MP cannot pay for is no prey
+	const npc_info* prey = weakest_prey(data);
+	if (!prey) return;
+	bot_character caster = armed_mage(25, skill);
+	caster.max_hp = 117;
+	caster.max_mp = 138;
+	caster.mp = 10;   // judged at its full MP, whatever it holds now
+	fighter fists;
+	fists.level = caster.level;
+	fists.hp = caster.max_hp;
+	fists.max_hp = caster.max_hp;
+	fists.damage_per_swing = fist_damage(caster.stats.str);
+	fists.swing_ms = 700;
+	fists.caution = 0.5;
+	const bot_time cycle = cast_cycle_ms(magic, 1000);
+	const hunting_spot spot{"brain-check", 0, 0, 20, 20, prey->id, 8, false, {mix_entry{prey->id, 8.0}}};
+	const travel_settings& travel = config.travel;
+	const double by_weapon = prior_exp_per_hour(travel, data, spot, fists, {});
+	const double by_spell = prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, caster, fists, cycle, true));
+	const bool warrior_same = !caster_fit(magic, data, caster, fists, cycle, false)
+		&& prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, caster, fists, cycle, false)) == by_weapon;
+	// One cast's mana only: a kill needing two casts or more is no prey for it
+	bot_character shallow = caster;
+	shallow.max_mp = cheapest_attack_mana(magic, data, caster);
+	shallow.mp = shallow.max_mp;
+	const auto shallow_fight = spell_fighter(magic, data, shallow, *prey, fists, cycle, 0, false);
+	const bool needs_more = shallow_fight && shallow_fight->cover < 1.0;
+	const double short_prior = prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, shallow, fists, cycle, true));
+	checks.expect(by_spell > by_weapon && warrior_same && (!needs_more || short_prior == 0.0),
+		"caster spots: ranked by its spells at full MP, not its fists; a warrior as before; a kind its full MP cannot pay for counts for nothing",
+		std::format("{} on {}: {:.0f}/h by spell, {:.0f}/h by fists; one cast of MP: cover {:.2f}, {:.0f}/h", caster.level, prey->name, by_spell, by_weapon,
+			shallow_fight ? shallow_fight->cover : 0.0, short_prior));
+
+	// Intelligence (HH-0688): 1.0 draws nothing and buys the best wand, keeps no weapon; 0.0 at a peak of 1 always takes the worse wand
+	intelligence_settings certain = config.brain.intelligence;
+	certain.peak_mistake_chance = 1.0;
+	const wits sharp{1.0, certain};
+	const wits dull{0.0, certain};
+	std::mt19937 random(5);
+	const std::mt19937 before = random;
+	const auto sharp_pick = pick_cast_gear(rich, sharp, random);
+	const bot_time sharp_linger = melee_linger(magic, sharp, random);
+	const bool untouched = random == before;
+	const auto dull_pick = pick_cast_gear(rich, dull, random);
+	const bot_time dull_linger = melee_linger(magic, dull, random);
+	std::mt19937 single(5);
+	const std::mt19937 single_before = single;
+	const auto lone = pick_cast_gear(poor, dull, single);
+	checks.expect(sharp_pick == std::size_t{0} && sharp_linger == 0 && untouched && dull_pick == std::size_t{1}
+		&& dull_linger == static_cast<bot_time>(magic.melee_linger_seconds) * 1000 && lone == std::size_t{0} && single == single_before
+		&& !pick_cast_gear({}, dull, single),
+		"caster intelligence: 1.0 buys the best wand and keeps no melee weapon, drawing nothing; a slip buys the runner-up or keeps the weapon "
+		"melee_linger_seconds; one wand on offer draws nothing");
+}
+
 static void check_magic_parser(check_list& checks, const game_data& data)
 {
 	bot_character character;
@@ -1749,9 +1912,17 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	const auto bad_id = load("{\"magic\": {\"learn_order\": [0, 120]}}");
 	const auto too_fast = load("{\"magic\": {\"release_gap_ms\": 1000}}");   // the gate itself: no margin
 	const auto too_far = load("{\"magic\": {\"cast_distance_max\": 9}}");     // past the server's 8 rows down
+	// HH-0687's hands keys
+	const auto hands = load("{\"magic\": {\"wait_for_mana\": false, \"melee_linger_seconds\": 5, \"spot_mana_cover\": 0.5}}");
+	const auto too_eager = load("{\"magic\": {\"loadout_check_ms\": 100}}");
+	const auto over_cover = load("{\"magic\": {\"spot_mana_cover\": 1.5}}");
 	const magic_settings defaults;
+	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
+		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
+	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");
 	const bool missing_ok = missing && missing->magic.learn_order == defaults.learn_order && missing->magic.release_gap_ms == defaults.release_gap_ms
-		&& missing->magic.cast_answer_ms == defaults.cast_answer_ms && missing->magic.min_cast_chance == defaults.min_cast_chance;
+		&& missing->magic.cast_answer_ms == defaults.cast_answer_ms && missing->magic.min_cast_chance == defaults.min_cast_chance
+		&& missing->magic.wait_for_mana == defaults.wait_for_mana && missing->magic.mana_wait_max_seconds == defaults.mana_wait_max_seconds;
 	const bool tuned_ok = tuned && tuned->magic.learn_order == std::vector<int>{0, 12} && tuned->magic.cast_distance_max == 4 && tuned->magic.release_gap_ms == 1500
 		&& !tuned->magic.area_spells && tuned->magic.dry_cast_hits == 9 && tuned->magic.kite_tiles == defaults.kite_tiles;
 	checks.expect(missing_ok && tuned_ok && !crossed && !bad_id && !too_fast && !too_far,
@@ -1762,7 +1933,7 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 
 /// <summary>A sweep's fighter at a level (HH-0669): a warrior puts a point a level into strength and vitality, a mage only into
 /// vitality; each wields the best blacksmith weapon it could (choose_weapon, no budget limit), judged as make_hunt judges it
-/// (weapon_of: a caster too is ranked by its weapon).</summary>
+/// (weapon_of: the sweep's mage knows no spell, so its weapon ranks it; check_caster_loadout covers a caster ranked by spell, HH-0687).</summary>
 static fighter sweep_fighter(const game_data& data, const errand_settings& errands, int level, bool mage)
 {
 	bot_character character;
@@ -1892,6 +2063,84 @@ static void check_travel_sweep(check_list& checks, const game_data& data, const 
 				deep_open ? std::string() : std::format("closed at levels{}", deep_gaps));
 		}
 	}
+}
+
+/// <summary>A sweep caster at a level (HH-0687): a mage's points into INT and MAG (4:4:2 with VIT), its Magic skill rising, every spell
+/// of learn_order it could learn by then known, its fists in hand (no wand); its MP at the game's formula.</summary>
+static bot_character sweep_caster(const game_data& data, const magic_settings& magic, int level)
+{
+	const int raised = (level - 1) * 3;
+	bot_character character;
+	character.level = level;
+	character.stats = stat_block{10, std::min(10 + raised / 5, 200), 10, std::min(10 + raised * 2 / 5, 200), std::min(10 + raised * 2 / 5, 200), 10};
+	character.skill_mastery[4] = std::min(20 + level, 100);
+	character.location = level >= 5 ? "aresden" : "NONE";
+	character.max_hp = std::max(data.max_hp(level, character.stats.str, character.stats.vit), 1);
+	character.max_mp = std::max(data.max_mp(level, character.stats.intel, character.stats.mag), 1);
+	character.mp = character.max_mp;
+	while (const auto id = next_spell_to_learn(magic, data, character, build_kind::mage)) character.magic_mastery[static_cast<std::size_t>(*id)] = 1;
+	return character;
+}
+
+static void check_caster_sweep(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	// HH-0687: a caster ranked by its spells (fists in hand) has a spot in its level band at every level it casts at; where it goes
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	std::mt19937 random(13);
+	bool always = true;
+	std::string gaps;
+	std::optional<int> off_town;
+	std::string path;
+	std::string last_map;
+	int casting_levels = 0;
+	for (int level = 1; level <= 180; ++level)
+	{
+		const bot_character caster = sweep_caster(data, config.magic, level);
+		if (!is_caster(data, caster, build_kind::mage)) continue;
+		++casting_levels;
+		travel_input input = sweep_input(data, config, "aresden", level, true);
+		input.me.max_hp = caster.max_hp;
+		input.me.hp = caster.max_hp;
+		input.by_spell = caster_fit(config.magic, data, caster, input.me, cast_cycle_ms(config.magic, 1000), true);
+		const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
+		const auto choice = pick_spot(ranks, 0.0, random);
+		const std::string map = choice ? spots[ranks[*choice].index].map : std::string("none");
+		if (!choice || !map_admits_level(data.world(), map, level))
+		{
+			always = false;
+			if (gaps.size() < 200) gaps += std::format(" {}", level);
+		}
+		if (!off_town && choice && map != "aresden" && map != "arefarm") off_town = level;
+		if (map != last_map)
+		{
+			path += std::format(" {}:{}", level, map);
+			last_map = map;
+		}
+	}
+	checks.expect(casting_levels > 0 && always, "caster sweep (HH-0687): aresden mage ranked by its spells: a reachable spot inside its level band at every level it casts at",
+		always ? std::format("{} casting levels; maps by level:{}", casting_levels, path) : std::format("none at levels{}; maps by level:{}", gaps, path));
+	hb::logger::log("brain-check NOTE caster sweep: aresden mage by spell: first off the town and its farm by prior alone: {}",
+		off_town ? std::format("level {}", *off_town) : std::string("never"));
+
+	// A new mage whose MP pays one cast: still a spot (by spell, or by its weapon when no kind is open by spell); and with every kind
+	// closed by mana, rank_spots falls back to its weapon
+	int first = 1;
+	while (first < 180 && !is_caster(data, sweep_caster(data, config.magic, first), build_kind::mage)) ++first;
+	bot_character novice = sweep_caster(data, config.magic, first);
+	novice.max_mp = std::max(cheapest_attack_mana(config.magic, data, novice), 1);
+	novice.mp = novice.max_mp;
+	magic_settings strict = config.magic;
+	strict.spot_mana_cover = 1.0;
+	travel_input tiny = sweep_input(data, config, "aresden", first, true);
+	tiny.by_spell = caster_fit(strict, data, novice, tiny.me, cast_cycle_ms(strict, 1000), true);
+	const auto tiny_ranks = rank_spots(config.travel, data, spots, tiny);
+	travel_input closed = sweep_input(data, config, "aresden", first, true);
+	closed.by_spell = [&closed](const npc_info&) { return std::optional<spell_fit>(spell_fit{closed.me, false}); };
+	const auto closed_ranks = rank_spots(config.travel, data, spots, closed);
+	const auto open = [](const std::vector<spot_rank>& ranks) { return std::any_of(ranks.begin(), ranks.end(), [](const spot_rank& r) { return r.eligible; }); };
+	checks.expect(open(tiny_ranks) && open(closed_ranks),
+		"caster sweep (HH-0687): a new mage whose MP pays one cast still has a spot; with every kind closed by mana its weapon ranks the spots",
+		std::format("level {}, {} MP", first, novice.max_mp));
 }
 
 static void check_travel_learning(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
@@ -2632,6 +2881,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_magic_formulas(checks, *data, config.magic);
 		check_magic_learning(checks, *data, config.magic);
 		check_magic_choices(checks, *data, config);
+		check_caster_loadout(checks, *data, config);
 		check_magic_parser(checks, *data);
 		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));
 		spot_catalogue catalogue(*data, maps, config.travel);
@@ -2640,6 +2890,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spot_choice(checks, *data, config, catalogue);
 		check_spot_danger(checks, *data, config, catalogue);
 		check_travel_sweep(checks, *data, config, catalogue);
+		check_caster_sweep(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 	}

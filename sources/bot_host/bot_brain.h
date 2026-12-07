@@ -85,8 +85,11 @@ public:
 	void note_kill(int config_id, int swings, int damage_taken, int hits_taken, bool by_spell = false);
 	/// <summary>Whether to fight by spell now (HH-0668): a caster (is_caster) not backing off after max_failed_casts unpaid releases in a
 	/// row, in casting_mode's hysteresis on its MP (its mana potions count only below the share survival_guard drinks at). A change of mode
-	/// is logged.</summary>
+	/// is logged. A slip at the change back to casting (HH-0687, HH-0688) keeps it on its weapon magic.melee_linger_seconds more.</summary>
 	bool casting(const bot_session& session, bot_time now);
+	/// <summary>Whether a caster is out of mana now (HH-0687): casting_mode says its weapon (no MP and no mana potion it would drink), not a
+	/// back-off from refused casts nor a slip's linger. A hunt waits for its MP between fights then (magic.wait_for_mana).</summary>
+	bool out_of_mana(const bot_session& session, bot_time now);
 	/// <summary>What a cast came to: counted; max_failed_casts unpaid (refused) releases in a row back casting off for
 	/// cast_backoff_seconds (logged as a report candidate). A fizzle is the cast chance at work: counted, never a refusal.</summary>
 	void note_cast(cast_outcome outcome, bot_time now);
@@ -122,6 +125,16 @@ public:
 
 	/// <summary>Every tick in the game while alive (HH-0666): potions, food and the cure by survival_guard, beside the task.</summary>
 	void update_survival(bot_session& session, bool fighting, bot_time now);
+	/// <summary>Every tick in the game while alive (HH-0687): a caster's hands, once every magic.loadout_check_ms, the one owner of them
+	/// beside spell_caster::free_hands (which frees them at a cast). caster_hands decides: its wand or empty hands, a melee weapon only in a
+	/// fight while it does not cast (casting), put away outside a fight once it casts again, never between fights before (a release
+	/// waits for its ItemReleased, unmarked after magic.hands_answer_ms); in a fight the cast frees the hands. Each equip and release is logged.</summary>
+	void update_loadout(bot_session& session, bool fighting, bot_time now);
+	/// <summary>Sets a caster's hands at the next tick rather than at the next check (a fight that just ran out of mana).</summary>
+	void hands_now() { m_next_loadout_ms = 0; }
+	/// <summary>The cast gear item ids the server refused to equip (HH-0687): collected by update_loadout from the session's refusals and
+	/// kept for the run, across errands and sessions, so an errand never buys one again (cast_gear_offers).</summary>
+	const std::vector<int>& refused_cast_gear() const { return m_refused_gear; }
 	/// <summary>Whether to drop the task and run (should_escape): not while dead, while a health potion's answer is out, or when
 	/// may_escape_again says no (the cooldown; an escape that has not got away and rested). Attacked means a monster next to it swung
 	/// just now, or its HP fell within attacked_window_ms while not poisoned.</summary>
@@ -220,8 +233,9 @@ private:
 	/// <summary>What a task wants before the next goal (HH-0666): a rest when hurt, or the logout's rest when hurt or poisoned; nullptr
 	/// otherwise.</summary>
 	std::unique_ptr<bot_task> make_survival(task_context& context, bool leaving);
-	/// <summary>The errand-due verdict now (errand_due on errand_state_of, the upgrade judged on the blacksmith's world.db stock).</summary>
-	errand_call assess_errand(const bot_session& session) const;
+	/// <summary>The errand-due verdict now (errand_due on errand_state_of, the upgrade judged on the blacksmith's world.db stock, within
+	/// the weapon budget less the spell due at home_town's tower, HH-0687).</summary>
+	errand_call assess_errand(const bot_session& session, std::string_view home_town) const;
 	/// <summary>A town errand when one is due and may start (errand_may_start); nullptr otherwise, note saying why not.</summary>
 	std::unique_ptr<bot_task> make_errand(task_context& context, std::string& note);
 
@@ -275,6 +289,11 @@ private:
 
 	// Magic (HH-0668); reset at each login
 	bool m_casting = true;                        // casting_mode's state: fights by spell (else with its weapon)
+	bot_time m_melee_linger_until_ms = 0;         // a slip (HH-0688): the weapon stays in hand until here though its MP came back
+	bot_time m_next_loadout_ms = 0;               // update_loadout's next check (HH-0687)
+	int m_hands_release_slot = -1;                // a slot update_loadout released, waiting for ItemReleased
+	bot_time m_hands_release_ms = 0;
+	std::vector<int> m_refused_gear;              // cast gear item ids the server refused to equip; kept for the run (not reset at login)
 	int m_unpaid_in_row = 0;
 	bot_time m_cast_backoff_until_ms = 0;
 	std::optional<bot_time> m_study_refused_ms;

@@ -27,6 +27,32 @@ static bool any_bankable(const errand_settings& settings, const bot_character& c
 		&& std::any_of(verdicts.begin(), verdicts.end(), [](const bag_entry& e) { return e.verdict == bag_verdict::bank; });
 }
 
+/// <summary>Whether the bot fights by spell (bot_magic.h is_caster): its hands hold a wand or nothing (HH-0687).</summary>
+static bool caster_bot(const task_context& context)
+{
+	return is_caster(context.data, context.session.character(), context.brain.build());
+}
+
+/// <summary>The cast gear an errand buys (bot_errands.h pick_cast_gear), a slip's worse wand noted. nullopt for none.</summary>
+static std::optional<weapon_offer> buy_cast_gear(task_context& context, const std::vector<weapon_offer>& offers)
+{
+	const wits wit = context.brain.mind();
+	const auto pick = pick_cast_gear(offers, wit, context.random);
+	if (!pick) return std::nullopt;
+	if (*pick != 0)
+	{
+		const auto name = [&context](const weapon_offer& offer) -> std::string
+		{
+			const item_info* info = context.data.item(offer.item_id);
+			return info ? info->name : "?";
+		};
+		const weapon_offer& taken = offers[*pick];
+		wit.note(context.session.account(), "cast_gear", std::format("buys {} (value {:.0f}, {} gold) instead of {} (value {:.0f}, {} gold)",
+			name(taken), taken.rate, taken.total(), name(offers.front()), offers.front().rate, offers.front().total()));
+	}
+	return offers[*pick];
+}
+
 errand_task::errand_task(task_context& context, std::string reason)
 	: m_reason(std::move(reason))
 	, m_seen_deaths(context.session.deaths())
@@ -174,7 +200,8 @@ void errand_task::plan(task_context& context)
 	const personality& traits = context.brain.knowledge().traits();
 	const supply_targets wanted = targets(context);
 	const std::vector<int> refused = context.session.refused_equips();
-	const auto verdicts = judge_bag(settings, context.data, character, wanted, refused);
+	const bool caster = caster_bot(context);
+	const auto verdicts = judge_bag(settings, context.data, character, wanted, refused, caster);
 	const int sells = static_cast<int>(std::count_if(verdicts.begin(), verdicts.end(), [](const bag_entry& e) { return e.verdict == bag_verdict::sell; }));
 	const std::int64_t carried = static_cast<std::int64_t>(character.gold());
 	const std::int64_t banked = static_cast<std::int64_t>(bank_gold(character));
@@ -192,14 +219,24 @@ void errand_task::plan(task_context& context)
 		const item_slot& slot = character.bag[static_cast<std::size_t>(repair_slot)];
 		if (const item_info* info = context.data.item(slot.item_id)) repair_cost = std::max(0, repair_price(*info, slot.durability));
 	}
-	m_weapon_budget = weapon_budget(settings, carried + banked, m_supply_estimate, traits.greed);
-	// A caster's weapon is its fallback: repaired, never upgraded (HH-0668)
-	const bool caster = is_caster(context.data, character, context.brain.build());
-	const auto offer = caster ? std::optional<weapon_offer>{} : choose_weapon(settings, context.data, character,
-		world_stock(context.data, errand_keeper::blacksmith), m_weapon_budget, current_weapon_rate(context.data, character, refused));
+	// The spell due first: the blacksmith comes before the tower, so its price is kept out of what the weapon may cost (HH-0687)
 	const std::optional<int> study_id = context.brain.spell_to_learn(context.session, context.home_town);
 	const magic_info* spell = study_id ? context.data.magic(*study_id) : nullptr;
 	const std::int64_t spell_cost = spell ? spell->gold_cost + context.config.magic.learn_gold_reserve : 0;
+	m_weapon_budget = weapon_budget(settings, carried + banked - spell_cost, m_supply_estimate, traits.greed);
+	// A caster's melee weapon is its fallback: repaired, never upgraded (HH-0668); its upgrade is better cast gear (HH-0687)
+	const auto stock = world_stock(context.data, errand_keeper::blacksmith);
+	std::optional<weapon_offer> offer;
+	if (caster)
+	{
+		const auto gear = cast_gear_offers(context.data, character, stock, m_weapon_budget, current_casting_value(context.data, character, refused),
+			context.brain.refused_cast_gear());
+		if (!gear.empty()) offer = gear.front();
+	}
+	else
+	{
+		offer = choose_weapon(settings, context.data, character, stock, m_weapon_budget, current_weapon_rate(context.data, character, refused));
+	}
 	const std::int64_t planned = m_supply_estimate + (offer ? offer->total() : repair_cost) + spell_cost;
 	m_planned_spend = planned;
 
@@ -233,7 +270,7 @@ void errand_task::begin_stop(task_context& context)
 	{
 		// Decided now, after the shopping: no trip when there is nothing to bank
 		const errand_settings& settings = context.config.errands;
-		const auto verdicts = judge_bag(settings, context.data, character, targets(context), context.session.refused_equips());
+		const auto verdicts = judge_bag(settings, context.data, character, targets(context), context.session.refused_equips(), caster_bot(context));
 		if (!any_bankable(settings, character, verdicts) && deposit_amount(settings, static_cast<std::int64_t>(character.gold()), character.level,
 			context.brain.knowledge().traits().greed) <= 0)
 		{
@@ -544,7 +581,7 @@ errand_task::step errand_task::sell(task_context& context)
 	if (m_sell_batches >= settings.max_sell_batches) return step::done;
 	const bot_character& character = context.session.character();
 	std::vector<std::pair<int, int>> entries;
-	for (const bag_entry& entry : judge_bag(settings, context.data, character, targets(context), context.session.refused_equips()))
+	for (const bag_entry& entry : judge_bag(settings, context.data, character, targets(context), context.session.refused_equips(), caster_bot(context)))
 	{
 		if (entry.verdict != bag_verdict::sell || static_cast<int>(entries.size()) >= max_sell_entries) continue;
 		if (bought_for_weapon(character, entry.slot)) continue;   // a manual that could not be read leaves its weapon unwielded: kept
@@ -640,15 +677,21 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 		return step::sent;
 	}
 	const bool list_ok = m_listed && character.shop_npc == errand_keeper::blacksmith;
-	const bool caster = is_caster(context.data, character, context.brain.build());   // repairs only, no upgrade, no shield (HH-0668)
-	if (!m_weapon_decided && list_ok && caster) m_weapon_decided = true;
+	// A caster: its melee weapon repaired only, better cast gear bought, no shield (HH-0668, HH-0687)
+	const bool caster = caster_bot(context);
 	if (!m_weapon_decided && list_ok)
 	{
 		m_weapon_decided = true;
 		// The plan's budget (all its gold, the bank's included), within what it carries now past the supplies
-		const std::int64_t carried = static_cast<std::int64_t>(character.gold()) - m_supply_estimate;
-		m_offer = choose_weapon(settings, context.data, character, character.shop_items, std::min(m_weapon_budget, std::max<std::int64_t>(carried, 0)),
-			current_weapon_rate(context.data, character, session.refused_equips()));
+		const std::optional<int> study_id = context.brain.spell_to_learn(session, context.home_town);
+		const magic_info* spell = study_id ? context.data.magic(*study_id) : nullptr;
+		const std::int64_t spell_cost = spell ? spell->gold_cost + context.config.magic.learn_gold_reserve : 0;   // the tower comes after
+		const std::int64_t carried = static_cast<std::int64_t>(character.gold()) - m_supply_estimate - spell_cost;
+		const std::int64_t budget = std::min(m_weapon_budget, std::max<std::int64_t>(carried, 0));
+		const std::vector<int> refused = session.refused_equips();
+		m_offer = caster ? buy_cast_gear(context, cast_gear_offers(context.data, character, character.shop_items, budget,
+				current_casting_value(context.data, character, refused), context.brain.refused_cast_gear()))
+			: choose_weapon(settings, context.data, character, character.shop_items, budget, current_weapon_rate(context.data, character, refused));
 		if (m_offer)
 		{
 			if (m_offer->manual_id != 0) m_queue.push_back({m_offer->manual_id, 1, m_offer->manual_price, item_use::manual});
@@ -674,12 +717,14 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 		}
 		if (!m_weapon_equipped)
 		{
-			// Only with its skill above 0 (a skill at 0 never trains): an unread manual leaves the new weapon in the bag
+			// Only with its skill above 0 (a skill at 0 never trains): an unread manual leaves the new weapon in the bag. A caster's new
+			// wand is the brain's to take out (bot_brain::update_loadout)
 			m_weapon_equipped = true;
 			const item_info* weapon = context.data.item(m_offer->item_id);
-			if (weapon && knows_weapon_skill(character, *weapon) && equip(context, m_offer_slot, m_offer->item_id) == step::paused) return step::paused;
+			if (!caster && weapon && knows_weapon_skill(character, *weapon) && equip(context, m_offer_slot, m_offer->item_id) == step::paused) return step::paused;
 		}
 	}
+	if (m_rewield_slot >= 0 && caster) m_rewield_slot = -1;   // a caster's repaired fallback stays in the bag
 	if (m_rewield_slot >= 0)
 	{
 		// A repaired weapon that beats the one in hand (or a repaired broken one with nothing in hand) is wielded
@@ -832,7 +877,7 @@ errand_task::step errand_task::act_deposit(task_context& context, bot_time now)
 		}
 	}
 	if (m_items_deposited >= settings.max_bank_items) return step::done;
-	for (const bag_entry& entry : judge_bag(settings, context.data, character, targets(context), session.refused_equips()))
+	for (const bag_entry& entry : judge_bag(settings, context.data, character, targets(context), session.refused_equips(), caster_bot(context)))
 	{
 		if (entry.verdict != bag_verdict::bank) continue;
 		const item_slot& slot = character.bag[static_cast<std::size_t>(entry.slot)];

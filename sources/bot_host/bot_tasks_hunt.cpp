@@ -570,7 +570,7 @@ void hunt_task::check_weapon(task_context& context, bot_time now)
 	if (!reached(now, m_next_weapon_check_ms)) return;
 	m_next_weapon_check_ms = now + weapon_check_ms;
 	bot_session& session = context.session;
-	if (context.brain.casting(session, now)) return;   // a caster's hands stay free (spell_caster::free_hands)
+	if (is_caster(context.data, session.character(), context.brain.build())) return;   // its hands are the brain's (HH-0687)
 	if (equipped_weapon(context.data, session.character()) != 0) return;
 	if (const int slot = usable_weapon_slot(context.data, session.character(), session.refused_equips()); slot >= 0)
 	{
@@ -582,6 +582,34 @@ void hunt_task::check_weapon(task_context& context, bot_time now)
 		hb::logger::warn<hb::log_channel::brain>("{}: no usable weapon (broken or none); hunts bare-handed at {:.1f} damage a hit until it "
 			"can repair or buy one (B5)", session.account(), fist_damage(session.character().stats.str));
 	}
+}
+
+bool hunt_task::waits_for_mana(task_context& context, bot_time now)
+{
+	const magic_settings& magic = context.config.magic;
+	bot_session& session = context.session;
+	if (m_defend || !magic.wait_for_mana || !context.brain.out_of_mana(session, now))
+	{
+		m_mana_wait_since_ms.reset();
+		m_mana_wait_over = false;
+		return false;
+	}
+	const navigator& nav = session.navigation();
+	const auto& npcs = nav.view().npcs();
+	if (std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return attacks_me(*npc, nav.position(), now); })) return false;
+	const bot_character& character = session.character();
+	if (!m_mana_wait_since_ms)
+	{
+		m_mana_wait_since_ms = now;
+		hb::logger::log<hb::log_channel::brain>("{}: out of mana at {}/{} MP; waits for it between fights", session.account(), character.mp,
+			character.max_mp);
+	}
+	if (m_mana_wait_over) return false;
+	if (!reached(now, *m_mana_wait_since_ms + static_cast<bot_time>(magic.mana_wait_max_seconds) * 1000)) return true;
+	m_mana_wait_over = true;
+	hb::logger::log<hb::log_channel::brain>("{}: waited {} s for its mana at {}/{} MP; hunts with its weapon until it is back", session.account(),
+		magic.mana_wait_max_seconds, character.mp, character.max_mp);
+	return false;
 }
 
 void hunt_task::note_hit(const task_context& context)
@@ -613,6 +641,11 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		return false;
 	}
 	m_hurt_since_ms.reset();
+	if (waits_for_mana(context, now))
+	{
+		m_prey_seen_ms = now;   // waiting for its MP is not a want of prey
+		return false;
+	}
 	// Broke off from a pack a moment ago (HH-0686): it re-engages later, but answers anything hitting it now
 	const bool wary = !m_defend && !reached(now, m_wary_until_ms);
 	if (wary) m_prey_seen_ms = now;   // no want of prey
@@ -677,19 +710,17 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const monster_stats* learned = context.brain.knowledge().monster(npc->config_id);
 		monster_stats cast_record;
 		double mana_factor = 1.0;
-		const auto choice = by_spell ? choose_attack_spell(magic, context.data, character, *info, magic.area_spells) : std::nullopt;
-		if (choice)
+		const auto by_cast = by_spell ? spell_fighter(magic, context.data, character, *info, me, cast_cycle, potion_mp, magic.area_spells) : std::nullopt;
+		if (by_cast)
 		{
-			// The planner takes prior_hit_chance of swings as hits; a spell's damage already carries its cast and hit chances
-			mine.damage_per_swing = choice->damage / prior_hit_chance;
-			mine.swing_ms = cast_cycle;
+			mine = by_cast->me;
 			if (learned)
 			{
 				cast_record = *learned;
 				cast_record.swings_to_kill = 0.0;   // learned by the weapon: not the casts
 				learned = &cast_record;
 			}
-			mana_factor = spell_target_factor(magic, choice->casts * choice->mana, character.mp, potion_mp);
+			mana_factor = by_cast->mana_factor;
 		}
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
@@ -788,6 +819,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_last_hp = session.hp();
 	m_prey_seen_ms = now;
 	m_visit_found_prey = true;
+	if (!by_spell) context.brain.hands_now();   // a caster's fight by weapon (out of mana, or answering a hit while it waits): no 3 s lag
 	m_hit_pending = false;   // it turns to fight: an idle hit before this is answered
 	m_by_spell = by_spell;   // no spell affordable now (a potion is due): fight_by_spell waits for the MP or turns to the weapon
 	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
@@ -1308,10 +1340,9 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	if (nav.status() == task_status::running || nav.busy()) return;   // stepping back from what cuts its casts off
 	if (!context.brain.casting(session, now))
 	{
-		// Out of MP (or backing off): the weapon from here, out of the bag now rather than at the next scan
+		// Out of MP (or backing off): the weapon from here, out of the bag now rather than at the next check (the brain's, HH-0687)
 		m_by_spell = false;
-		m_next_weapon_check_ms = now;
-		check_weapon(context, now);
+		context.brain.hands_now();
 		return;
 	}
 	const tile_pos from = nav.position();

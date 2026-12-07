@@ -2,6 +2,7 @@
 
 #include "bot_magic.h"
 #include "bot_character.h"
+#include "bot_errands.h"
 #include "bot_game_data.h"
 #include "bot_session.h"
 #include "bot_survival.h"
@@ -13,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <random>
 
 namespace hb::bot_host
 {
@@ -241,6 +243,12 @@ bool casting_mode(const magic_settings& settings, bool casting_now, int mp, int 
 	return mp >= cheapest_mana && mp >= max_mp * settings.resume_casting_mp_share;
 }
 
+bot_time melee_linger(const magic_settings& settings, const wits& wit, std::mt19937& random)
+{
+	if (settings.melee_linger_seconds <= 0 || !wit.slips(random)) return 0;
+	return static_cast<bot_time>(settings.melee_linger_seconds) * 1000;
+}
+
 bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp, int heal_mana, int cheapest_mana)
 {
 	if (heal_mana <= 0 || max_hp <= 0 || hp >= max_hp * settings.heal_below_hp_share) return false;
@@ -324,6 +332,112 @@ std::vector<int> slots_blocking_cast(const game_data& data, const bot_character&
 bool hands_free_for_casting(const game_data& data, const bot_character& character)
 {
 	return slots_blocking_cast(data, character).empty();
+}
+
+bool allows_casting(const item_info& info)
+{
+	return static_cast<item_ids::EquipPos>(info.equip_pos) == item_ids::EquipPos::RightHand && info.weapon_class == item_ids::weapon_class::wand;
+}
+
+double casting_value(const item_info& info)
+{
+	if (!allows_casting(info)) return 0.0;
+	const bool mana_save = static_cast<item_ids::ItemEffectType>(info.effect_type) == item_ids::ItemEffectType::AttackManaSave;
+	return 1.0 + (mana_save && info.effect_values.size() >= 4 ? std::max(info.effect_values[3], 0) : 0);
+}
+
+int best_cast_gear(const game_data& data, const bot_character& character, const std::vector<int>& refused)
+{
+	int best = -1;
+	double best_value = 0.0;
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		const item_info* info = slot.empty() ? nullptr : data.item(slot.item_id);
+		if (!info || !allows_casting(*info) || (info->durability > 0 && slot.durability <= 0)) continue;
+		if (!slot.equipped && (!can_wear(*info, character) || std::find(refused.begin(), refused.end(), static_cast<int>(i)) != refused.end())) continue;
+		const double value = casting_value(*info);
+		if (best < 0 || value > best_value || (value == best_value && slot.equipped))
+		{
+			best = static_cast<int>(i);
+			best_value = value;
+		}
+	}
+	return best;
+}
+
+/// <summary>The bag slot worn in the right hand or both hands; -1 for none.</summary>
+static int wielded_slot(const game_data& data, const bot_character& character)
+{
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		const item_info* info = slot.empty() || !slot.equipped ? nullptr : data.item(slot.item_id);
+		const auto pos = info ? static_cast<item_ids::EquipPos>(info->equip_pos) : item_ids::EquipPos::None;
+		if (pos == item_ids::EquipPos::RightHand || pos == item_ids::EquipPos::TwoHand) return static_cast<int>(i);
+	}
+	return -1;
+}
+
+hands_step caster_hands(const game_data& data, const bot_character& character, hands_mode mode, const std::vector<int>& refused)
+{
+	const int gear = best_cast_gear(data, character, refused);
+	hands_step step;
+	if (mode == hands_mode::melee)
+	{
+		const int wielded = wielded_slot(data, character);
+		const item_info* held = wielded >= 0 ? data.item(character.bag[static_cast<std::size_t>(wielded)].item_id) : nullptr;
+		if (held && allows_casting(*held))
+		{
+			step.kind = hands_kind::cast_gear;   // it fights with the wand in hand: nothing to swap back afterwards
+			return step;
+		}
+		if (gear >= 0)
+		{
+			step.kind = hands_kind::cast_gear;
+			step.equip = gear;
+			return step;
+		}
+		if (held)
+		{
+			step.kind = hands_kind::melee;
+			return step;
+		}
+		step.equip = usable_weapon_slot(data, character, refused);
+		step.kind = step.equip >= 0 ? hands_kind::melee : hands_kind::empty;
+		return step;
+	}
+	step.kind = gear >= 0 ? hands_kind::cast_gear : hands_kind::empty;
+	if (gear >= 0 && !character.bag[static_cast<std::size_t>(gear)].equipped)
+	{
+		step.equip = gear;   // the server takes whatever the right hand or both hands held off as it goes on
+		return step;
+	}
+	const std::vector<int> blocking = slots_blocking_cast(data, character);
+	if (blocking.empty()) return step;
+	if (mode == hands_mode::waiting)
+	{
+		step.kind = hands_kind::melee;   // the weapon stays until it casts again: no swap per fight
+		return step;
+	}
+	step.release = blocking.front();
+	return step;
+}
+
+std::optional<spell_fight> spell_fighter(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc,
+	const fighter& base, bot_time cast_cycle, int potion_mp, bool area_ok)
+{
+	const auto choice = choose_attack_spell(settings, data, character, npc, area_ok);
+	if (!choice) return std::nullopt;
+	spell_fight fight;
+	fight.me = base;
+	fight.me.damage_per_swing = choice->damage / prior_hit_chance;
+	fight.me.swing_ms = cast_cycle;
+	const int needed = choice->casts * choice->mana;
+	const int mana = std::max(character.mp, 0) + std::max(potion_mp, 0);
+	fight.cover = needed > 0 ? std::min(1.0, static_cast<double>(mana) / needed) : 1.0;
+	fight.mana_factor = spell_target_factor(settings, needed, character.mp, potion_mp);
+	return fight;
 }
 
 std::string_view cast_outcome_name(cast_outcome outcome)

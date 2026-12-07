@@ -192,6 +192,11 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("area_clearance_tiles", s.area_clearance_tiles, 0, 5);
 	visit("resume_casting_mp_share", s.resume_casting_mp_share, 0.0, 1.0);
 	visit("melee_below_casts", s.melee_below_casts, 0, 20);
+	visit("wait_for_mana", s.wait_for_mana, false, true);
+	visit("mana_wait_max_seconds", s.mana_wait_max_seconds, 0, 1800);
+	visit("loadout_check_ms", s.loadout_check_ms, 500, 60000);
+	visit("melee_linger_seconds", s.melee_linger_seconds, 0, 600);
+	visit("spot_mana_cover", s.spot_mana_cover, 0.0, 1.0);
 	visit("server_min_hit_ratio", s.server_min_hit_ratio, 0, 100);
 	visit("server_max_hit_ratio", s.server_max_hit_ratio, 0, 100);
 	visit("precast_answer_ms", s.precast_answer_ms, 500, 30000);

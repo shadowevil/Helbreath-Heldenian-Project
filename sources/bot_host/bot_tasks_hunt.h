@@ -57,6 +57,9 @@ namespace hb::bot_host
 ///   its chances expect), not max_dry_swings. kite_after_interrupts casts cut off in a row with the target next to it: it steps
 ///   kite_tiles back (up to kite_slack_tiles more). While a cast holds (precast out or open) it never moves. A pause heals by
 ///   spell (heal_to_cast) when its hands are free. Out of casting mode, or with a weapon in hand, it fights as above.
+/// - A caster's hands (HH-0687) are the brain's (bot_brain::update_loadout): its wand or empty hands, a melee weapon only in a fight
+///   out of mana. Out of mana with no mana potion it takes no new prey between fights but waits for its MP (waits_for_mana), up to
+///   magic.mana_wait_max_seconds; anything hitting it is still answered.
 /// - Logs: target choices, swings and steps on debug; kills, loot, courtesy and give-ups on the brain log at info.
 /// - Travel (HH-0669): a spot on a random-spawn map is one cell of it; the kinds of its mix that would kill the bot fast are never
 ///   taken. Its time at the spot (from arrival to its end, a death, a door away or the task dropped, abandon) is a visit the brain learns
@@ -166,8 +169,12 @@ private:
 	/// <summary>note_hit, then whether a hit is pending; the mark is cleared.</summary>
 	bool take_hit(const task_context& context);
 	/// <summary>Unarmed: equips the best usable weapon in the bag, else logs "no usable weapon" once a session (every
-	/// weapon_check_ms).</summary>
+	/// weapon_check_ms). Never for a caster: its hands are the brain's (HH-0687).</summary>
 	void check_weapon(task_context& context, bot_time now);
+	/// <summary>A caster out of mana (bot_brain::out_of_mana) with magic.wait_for_mana and nothing hitting it: no new prey while it waits
+	/// for its MP, at most magic.mana_wait_max_seconds a wait, then it hunts with its weapon until the MP is back. Logged at each start and
+	/// at the limit.</summary>
+	bool waits_for_mana(task_context& context, bot_time now);
 	/// <summary>The time spent fighting the current target since each first swing, its earlier picks included (fight_overrun).</summary>
 	bot_time fought_ms(bot_time now) const;
 	/// <summary>Hit while not fighting: fights back when it can (scan favours its attacker), else walks on, away from it.</summary>
@@ -280,6 +287,8 @@ private:
 	std::map<int, std::pair<int, int>> m_damage_record; // npc config -> (killed, left because its hits did nothing), this hunt
 	bot_time m_too_fast_rest_until_ms = 0;              // no new target until then after the server refused swings as too fast
 	bot_time m_next_weapon_check_ms = 0;
+	std::optional<bot_time> m_mana_wait_since_ms;       // a caster out of mana waiting for its MP between fights (HH-0687)
+	bool m_mana_wait_over = false;                      // that wait reached its limit: it hunts with its weapon until the MP is back
 	bool m_hit_pending = false;                         // hit during a walk, answered when it ends
 	int m_damage_seen = 0;                              // the target's damage_taken at the last landed hit
 	int m_zero_hits = 0;                                // landed hits in a row that did no damage

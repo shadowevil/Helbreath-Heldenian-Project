@@ -21,7 +21,9 @@ namespace hb::bot_host
 class game_data;
 class map_cache;
 class world_data;
+struct bot_character;
 struct death_record;
+struct magic_settings;
 struct monster_stats;
 struct spot_stats;
 struct travel_settings;
@@ -63,11 +65,31 @@ private:
 	std::vector<hunting_spot> m_spots;
 };
 
+/// <summary>How a caster fights one monster kind, for the ranking (HH-0687): its fighter by its best spell for the kind (bot_magic.h
+/// spell_fighter at full MP), and whether its full MP and mana potions pay for the kill (magic.spot_mana_cover).</summary>
+/// <tags>spots, ranking, magic</tags>
+struct spell_fit
+{
+	fighter me;
+	bool enough_mana = true;
+};
+
+/// <summary>A caster's spell_fit against a monster kind; nullopt for a kind it has no spell for (judged by its weapon). Empty for a warrior.</summary>
+using spell_fit_fn = std::function<std::optional<spell_fit>(const npc_info&)>;
+
+/// <summary>The ranking's spell_fit_fn for a caster (HH-0687): bot_magic.h spell_fighter from base with the character at its full MP and
+/// its mana potions, one cast a cast_cycle, area spells as the hunt allows them; enough_mana when the cover reaches magic.spot_mana_cover.
+/// Empty when caster is false (a warrior, or a mage with no attack spell yet: its weapon ranks the spots).</summary>
+/// <tags>spots, ranking, magic</tags>
+spell_fit_fn caster_fit(const magic_settings& magic, const game_data& data, const bot_character& character, const fighter& base, bot_time cast_cycle,
+	bool caster);
+
 /// <summary>What the bot is and carries, as rank_spots needs it.</summary>
 /// <tags>spots, ranking</tags>
 struct travel_input
 {
 	fighter me;                       // hp at its maximum: a spot is judged as the bot is when it arrives
+	spell_fit_fn by_spell;            // a caster's fight by spell (HH-0687): its spells, not its weapon, rank the spots; empty for a warrior
 	std::string location;             // the character's location: NONE, aresden, elvine
 	std::string home_town;            // where it lives (its side's town, else its home town)
 	std::string current_map;
@@ -110,18 +132,22 @@ struct spot_rank
 /// <tags>spots, exp per hour, prior</tags>
 /// <remarks>Search time: search_seconds x sqrt(area / max_mobs) / 10, clamped to min_search_seconds..max_search_seconds; a random cell's max_mobs is its share (by
 /// walkable tiles) of the maximum_object - 30 monsters the map's generator keeps alive. A monster it learned (5 kills) uses its learned swings and damage, as score_target does.</remarks>
+/// <remarks>A caster (by_spell, HH-0687) is judged against each kind by its best spell for it, the weapon's record of swings aside; a
+/// kind whose kill its MP would not pay for counts as one it would not take.</remarks>
 double prior_exp_per_hour(const travel_settings& settings, const game_data& data, const hunting_spot& spot, const fighter& me,
-	const std::function<const monster_stats*(int)>& monster);
+	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell = {});
 
 /// <summary>Whether a monster is too strong for the fighter at full HP: is_dangerous, a boss (no prey), or score_target would not take it
-/// (one hit could kill, or too risky for its caution). For monsters only: a town NPC is no prey either.</summary>
+/// (one hit could kill, or too risky for its caution); a caster by its best spell for it (by_spell, HH-0687). For monsters only: a town
+/// NPC is no prey either.</summary>
 /// <tags>spots, danger</tags>
-bool too_strong(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster);
+bool too_strong(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell = {});
 
 /// <summary>The share of the monsters about a spot (its own spawns and those that reach it, mix_entry::roaming) that are too_strong for
 /// the fighter (HH-0669 live run: 2ndmiddle's skeleton areas showed "danger 0%" among the random generator's golems and helhounds).</summary>
 /// <tags>spots, danger</tags>
-double dangerous_share(const game_data& data, const hunting_spot& spot, const fighter& me, const std::function<const monster_stats*(int)>& monster);
+double dangerous_share(const game_data& data, const hunting_spot& spot, const fighter& me, const std::function<const monster_stats*(int)>& monster,
+	const spell_fit_fn& by_spell = {});
 
 /// <summary>The kinds about a spot (its own and those that reach it) that would kill the fighter fast (is_dangerous): a hunt never takes
 /// them, wherever they wander.</summary>
@@ -182,7 +208,8 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 /// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution), or a mix it
 /// would take nothing of. The score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 +
 /// bad_end_weight x its bad ends there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands
-/// on, its home farm and the spot it just hunted well.</summary>
+/// on, its home farm and the spot it just hunted well. A caster (by_spell) with no spot open by its spells is ranked by its weapon
+/// instead (HH-0687), so it always has somewhere to hunt.</summary>
 /// <tags>spots, ranking</tags>
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input);

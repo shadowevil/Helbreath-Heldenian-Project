@@ -6,6 +6,7 @@
 
 #include "bot_clock.h"
 #include "bot_config.h"
+#include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_survival.h"
 #include <cstdint>
@@ -141,10 +142,11 @@ struct bag_entry
 
 /// <summary>A verdict for every bag item but gold: keep what it wears, its supplies (up to keep_supplies_factor x the target), a
 /// better weapon to equip, a broken weapon to repair when nothing is wielded, armour for an empty place, a manual it should read, and
-/// what cannot be sold; bank attributed items; sell the rest.</summary>
+/// what cannot be sold; for a caster its best cast gear when it beats what it holds (HH-0687: a wand needs no wand skill to cast, so
+/// the weapon rule would sell it); bank attributed items; sell the rest.</summary>
 /// <tags>errands, bag, sell, bank</tags>
 std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
-	const supply_targets& targets, const std::vector<int>& refused);
+	const supply_targets& targets, const std::vector<int>& refused, bool caster = false);
 
 /// <summary>Whether this errand may bank an item: max_bank_items above 0 and room in the bank (a capacity not yet told counts as room).
 /// Bank verdicts count towards an errand only while this holds, so an item the bank cannot take never sends a bot to town.</summary>
@@ -172,6 +174,23 @@ struct weapon_offer
 /// <tags>errands, weapon, upgrade</tags>
 std::optional<weapon_offer> choose_weapon(const errand_settings& settings, const game_data& data, const bot_character& character,
 	const std::vector<std::pair<int, int>>& stock, std::int64_t budget, double current_rate);
+
+/// <summary>A caster's cast gear on offer in a stock ((item id, +N) pairs), best first (HH-0687): +0 only, cast-allowing (bot_magic.h
+/// casting_value) and better than current_value (what the best it holds is worth; 0 for none), one it can wear (the shop's MS0 needs
+/// level 30), within budget and its carry limit; the higher value first, the cheaper on a tie. Empty when none. offer.rate holds the
+/// casting value; no manual (a wand casts with its skill at 0). The first is the choice, the others a slip's (HH-0688 runner_up). An
+/// item in refused_items (one the server refused to equip, bot_brain::refused_cast_gear) is never offered again.</summary>
+/// <tags>errands, wand, magic, upgrade</tags>
+std::vector<weapon_offer> cast_gear_offers(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock,
+	std::int64_t budget, double current_value, const std::vector<int>& refused_items = {});
+
+/// <summary>Which of cast_gear_offers (best first) an errand buys: the first, or by a slip (HH-0688) the runner-up, a worse one it could
+/// afford. One roll a decision, and only with two or more on offer, so intelligence 1 draws nothing. nullopt for none.</summary>
+/// <tags>errands, wand, intelligence, mistakes</tags>
+std::optional<std::size_t> pick_cast_gear(const std::vector<weapon_offer>& offers, const wits& wit, std::mt19937& random);
+
+/// <summary>What the best cast gear a character holds is worth (bot_magic.h best_cast_gear, casting_value); 0 for none.</summary>
+double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused);
 
 /// <summary>One cheap armour piece for a place it wears nothing on (body, legs, boots, arms, head; a shield unless two_handed): the
 /// highest defence it can wear within budget, the cheaper on a tie. 0 when none.</summary>
@@ -237,9 +256,10 @@ errand_call errand_due(const errand_settings& settings, const errand_state& stat
 bool errand_may_start(const errand_settings& settings, const errand_call& call, bot_time now, std::optional<bot_time> last_errand_ms,
 	std::optional<bot_time> last_failure_ms);
 
-/// <summary>The errand state of a character now; upgrade is the caller's (choose_weapon on the blacksmith's world.db stock).</summary>
+/// <summary>The errand state of a character now; upgrade is the caller's (choose_weapon on the blacksmith's world.db stock, cast gear
+/// for a caster). A caster's melee weapon is only its fallback (HH-0687): its empty hands with a broken one in the bag are no broken weapon.</summary>
 errand_state errand_state_of(const errand_settings& settings, const game_data& data, const bot_character& character,
-	const supply_targets& targets, const std::vector<int>& refused, bool upgrade);
+	const supply_targets& targets, const std::vector<int>& refused, bool upgrade, bool caster = false);
 
 /// <summary>The damage a second of the weapon it fights with or soon will: the wielded one, else a broken one it would repair, else
 /// the best it could wield (refused slots aside), else its fists. What an upgrade is measured against.</summary>

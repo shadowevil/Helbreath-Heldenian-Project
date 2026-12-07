@@ -77,6 +77,9 @@ void bot_brain::on_login()
 	m_last_visit.reset();
 	m_visit_open = false;
 	m_casting = true;
+	m_melee_linger_until_ms = 0;
+	m_next_loadout_ms = 0;
+	m_hands_release_slot = -1;
 	m_unpaid_in_row = 0;
 	m_cast_backoff_until_ms = 0;
 	m_study_refused_ms.reset();
@@ -483,14 +486,15 @@ std::unique_ptr<bot_task> bot_brain::make_civil_right(task_context& context, std
 	return std::make_unique<civil_right_task>(context);
 }
 
-errand_call bot_brain::assess_errand(const bot_session& session) const
+errand_call bot_brain::assess_errand(const bot_session& session, std::string_view home_town) const
 {
 	const errand_settings& settings = m_config.errands;
 	const bot_character& character = session.character();
 	const personality& traits = m_knowledge.traits();
 	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), traits.caution);
 	const std::vector<int> refused = session.refused_equips();
-	errand_state state = errand_state_of(settings, m_data, character, targets, refused, false);
+	const bool caster = is_caster(m_data, character, m_knowledge.build());
+	errand_state state = errand_state_of(settings, m_data, character, targets, refused, false, caster);
 	state.cannot_carry = character.cannot_carry > m_cannot_carry_seen;
 	state.food_run_failed = m_food_run_failed;
 	// An upgrade the blacksmith's world.db stock offers within the weapon budget, by the same rule the errand plans with (the real
@@ -498,10 +502,15 @@ errand_call bot_brain::assess_errand(const bot_session& session) const
 	const std::int64_t gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
 	const std::int64_t supplies = supply_estimate(m_data, character, targets,
 		{gold, state.free_slots + state.sellable, settings.free_slots_after_buying, settings.supply_keep_gold});
-	// A caster fights by spell: its weapon is the fallback, never worth a trip to the blacksmith (HH-0668)
-	state.upgrade = !is_caster(m_data, character, m_knowledge.build()) && choose_weapon(settings, m_data, character,
-		world_stock(m_data, errand_keeper::blacksmith), weapon_budget(settings, gold, supplies, traits.greed),
-		current_weapon_rate(m_data, character, refused)).has_value();
+	// A caster fights by spell: its melee weapon is the fallback, never worth a trip; better cast gear is (HH-0668, HH-0687)
+	// The spell due is paid first, as the errand plans it (errand_task::plan)
+	const std::optional<int> study_id = spell_to_learn(session, home_town);
+	const magic_info* spell = study_id ? m_data.magic(*study_id) : nullptr;
+	const std::int64_t spell_cost = spell ? spell->gold_cost + m_config.magic.learn_gold_reserve : 0;
+	const std::int64_t budget = weapon_budget(settings, gold - spell_cost, supplies, traits.greed);
+	const auto stock = world_stock(m_data, errand_keeper::blacksmith);
+	state.upgrade = caster ? !cast_gear_offers(m_data, character, stock, budget, current_casting_value(m_data, character, refused), m_refused_gear).empty()
+		: choose_weapon(settings, m_data, character, stock, budget, current_weapon_rate(m_data, character, refused)).has_value();
 	return errand_due(settings, state);
 }
 
@@ -515,7 +524,7 @@ static bool has_errand_town(std::string_view home_town, const bot_session& sessi
 std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::string& note)
 {
 	if (!has_errand_town(context.home_town, context.session)) return nullptr;
-	errand_call call = assess_errand(context.session);
+	errand_call call = assess_errand(context.session, context.home_town);
 	// A spell it can learn and pay for: a trip to the wizard tower, never urgent (HH-0668)
 	if (call.score < m_config.magic.score_learn_spell && spell_to_learn(context.session, context.home_town))
 	{
@@ -538,7 +547,7 @@ bool bot_brain::errand_urgent(const bot_session& session, std::string_view home_
 	if (!m_character_known || !has_errand_town(home_town, session)) return false;
 	if (!reached(now, m_next_urgent_check_ms)) return m_urgent_errand;
 	m_next_urgent_check_ms = now + static_cast<bot_time>(m_config.errands.urgent_check_seconds) * 1000;
-	const errand_call call = assess_errand(session);
+	const errand_call call = assess_errand(session, home_town);
 	m_urgent_errand = call.urgent && errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms);
 	return m_urgent_errand;
 }
@@ -649,7 +658,11 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.last_spot = m_last_good_spot;
 	input.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
 
-	// The whole world's spots (HH-0669), ranked; a caster is judged by its weapon here: its spells only widen what it can take
+	// A caster is judged by its spells against each kind at its full MP, not by its weapon (HH-0687)
+	input.by_spell = caster_fit(m_config.magic, m_data, character, input.me, cast_cycle_ms(m_config.magic, nav.cast_frames_ms()),
+		is_caster(m_data, character, m_knowledge.build()));
+
+	// The whole world's spots (HH-0669), ranked
 	const std::vector<hunting_spot>& spots = context.world.spots.spots();
 	const std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
 	auto choice = pick_spot(ranks, traits.curiosity, context.random);
@@ -745,8 +758,78 @@ bool bot_brain::casting(const bot_session& session, bot_time now)
 		hb::logger::log<hb::log_channel::brain>("{}: {} at {}/{} MP", m_knowledge.account(), now_casting ? "casts again" : "fights with its weapon",
 			character.mp, character.max_mp);
 		m_casting = now_casting;
+		// A slip (HH-0688): the melee weapon stays in hand a while though the MP came back; one roll a change of mode, and only when its
+		// fallback is a melee weapon (a wand in hand casts and fights alike: nothing to keep)
+		const wits wit = mind();
+		const bool melee_fallback = now_casting
+			&& caster_hands(m_data, character, hands_mode::melee, session.refused_equips()).kind == hands_kind::melee;
+		if (const bot_time linger = melee_fallback ? melee_linger(magic, wit, m_random) : 0; linger > 0)
+		{
+			m_melee_linger_until_ms = now + linger;
+			wit.note(m_knowledge.account(), "melee_linger", std::format("keeps fighting with its weapon {} s more at {}/{} MP",
+				magic.melee_linger_seconds, character.mp, character.max_mp));
+		}
 	}
-	return m_casting;
+	return m_casting && reached(now, m_melee_linger_until_ms);
+}
+
+bool bot_brain::out_of_mana(const bot_session& session, bot_time now)
+{
+	casting(session, now);   // settles the mode
+	return m_character_known && reached(now, m_cast_backoff_until_ms) && !m_casting && is_caster(m_data, session.character(), m_knowledge.build());
+}
+
+void bot_brain::update_loadout(bot_session& session, bool fighting, bot_time now)
+{
+	if (!m_character_known || session.dead() || !reached(now, m_next_loadout_ms)) return;
+	const magic_settings& magic = m_config.magic;
+	m_next_loadout_ms = now + magic.loadout_check_ms;
+	const bot_character& character = session.character();
+	if (!is_caster(m_data, character, m_knowledge.build())) return;
+	// Cast gear the server refused to equip is never bought again (cast_gear_offers), whatever slot it was in
+	for (const int slot : session.refused_equips())
+	{
+		const int id = character.bag[static_cast<std::size_t>(slot)].item_id;
+		const item_info* info = m_data.item(id);
+		if (info && allows_casting(*info) && std::find(m_refused_gear.begin(), m_refused_gear.end(), id) == m_refused_gear.end())
+		{
+			m_refused_gear.push_back(id);
+			hb::logger::log<hb::log_channel::brain>("{}: hands: the server refused {}; never bought again", m_knowledge.account(), info->name);
+		}
+	}
+	if (m_hands_release_slot >= 0)
+	{
+		// A release out: its ItemReleased unmarks the slot; none within hands_answer_ms means it was not worn there (as free_hands)
+		const auto slot = static_cast<std::size_t>(m_hands_release_slot);
+		if (slot < character.bag.size() && character.bag[slot].equipped)
+		{
+			if (!reached(now, m_hands_release_ms + magic.hands_answer_ms)) return;
+			session.drop_equip_mark(m_hands_release_slot);
+		}
+		m_hands_release_slot = -1;
+	}
+	// A melee weapon only in a fight it does not cast in, put away only once it casts again; else its wand or empty hands
+	const hands_mode mode = casting(session, now) ? hands_mode::casting : fighting ? hands_mode::melee : hands_mode::waiting;
+	const hands_step step = caster_hands(m_data, character, mode, session.refused_equips());
+	if (step.equip >= 0)
+	{
+		const item_info* info = m_data.item(character.bag[static_cast<std::size_t>(step.equip)].item_id);
+		if (session.equip_item(step.equip))
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: hands: takes out {} ({}) at {}/{} MP", m_knowledge.account(), info ? info->name : "?",
+				step.kind == hands_kind::melee ? "a melee weapon: out of mana in a fight" : "cast gear", character.mp, character.max_mp);
+		}
+		return;
+	}
+	if (step.release < 0 || fighting) return;   // in a fight the cast frees the hands (spell_caster::free_hands)
+	const item_info* info = m_data.item(character.bag[static_cast<std::size_t>(step.release)].item_id);
+	if (session.release_item(step.release))
+	{
+		m_hands_release_slot = step.release;
+		m_hands_release_ms = now;
+		hb::logger::log<hb::log_channel::brain>("{}: hands: puts away {} to cast ({})", m_knowledge.account(), info ? info->name : "?",
+			step.kind == hands_kind::cast_gear ? "with its wand" : "bare-handed");
+	}
 }
 
 void bot_brain::note_cast(cast_outcome outcome, bot_time now)

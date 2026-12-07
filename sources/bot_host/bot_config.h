@@ -257,6 +257,13 @@ struct magic_settings
 	int area_clearance_tiles = 1;          // tiles past the area that must be clear too
 	double resume_casting_mp_share = 0.35; // a mage fighting with its weapon puts it away and casts again from this share of its MP
 	int melee_below_casts = 1;             // it takes its weapon out when its MP holds fewer casts of its cheapest attack spell (no mana potion)
+	// The hands (HH-0687, bot_magic.h caster_hands): empty or a cast-allowing wand; a melee weapon only in a fight out of mana
+	bool wait_for_mana = true;             // out of mana with no mana potion, it waits for its MP between fights rather than pull with a weapon
+	int mana_wait_max_seconds = 120;       // after waiting this long it hunts with its weapon anyway (0: never waits)
+	int loadout_check_ms = 3000;           // how often its hands are set outside a fight (a melee weapon put away, its wand taken out)
+	int melee_linger_seconds = 30;         // a slip (HH-0688) keeps the melee weapon in hand this long after its MP came back
+	double spot_mana_cover = 0.5;          // a spot's kind counts for a caster when its full MP and mana potions pay this share of the kill
+	                                       // (with no spot open by spell, its weapon ranks the spots: rank_spots)
 	int server_min_hit_ratio = 15;         // server.json combat.min_hit_ratio
 	int server_max_hit_ratio = 99;         // server.json combat.max_hit_ratio
 	int precast_answer_ms = 5000;          // a precast with no MotionConfirm (nor reject) this long is given up

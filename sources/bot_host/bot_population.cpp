@@ -263,6 +263,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	const bool fighting = agent.task && agent.task->busy_fighting();
 	agent.brain->update_stats(session, fighting, now);
 	agent.brain->update_survival(session, fighting, now);
+	agent.brain->update_loadout(session, fighting, now);
 	// A citizen's home is its town, whatever its number says (one that joined the other town before HH-0665 would be recalled from it)
 	if (const std::string side = session.character().side(); side != "none" && side != agent.home_town)
 	{

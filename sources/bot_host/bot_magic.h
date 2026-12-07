@@ -7,8 +7,10 @@
 
 #include "bot_clock.h"
 #include "bot_config.h"
+#include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_map.h"
+#include "bot_planner.h"
 #include <cstdint>
 #include <optional>
 #include <random>
@@ -21,6 +23,7 @@ namespace hb::bot_host
 class bot_session;
 class game_data;
 struct bot_character;
+struct item_info;
 struct magic_info;
 struct npc_info;
 
@@ -159,6 +162,11 @@ double spell_target_factor(const magic_settings& settings, int mana_needed, int 
 /// <tags>magic, mana, weapon</tags>
 bool casting_mode(const magic_settings& settings, bool casting_now, int mp, int max_mp, int cheapest_mana, int mana_potions);
 
+/// <summary>The slip at a caster's change back to casting (HH-0687, HH-0688): how long it keeps its melee weapon in hand though its MP
+/// came back, melee_linger_seconds when wit slips (one roll), else 0. Intelligence 1 (or a linger of 0) draws nothing.</summary>
+/// <tags>magic, weapon, intelligence, mistakes</tags>
+bot_time melee_linger(const magic_settings& settings, const wits& wit, std::mt19937& random);
+
 /// <summary>Whether to heal by spell: out of a fight, HP below heal_below_hp_share, and the heal leaves MP for heal_mp_reserve_casts
 /// casts of its cheapest attack spell.</summary>
 bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp, int heal_mana, int cheapest_mana);
@@ -190,6 +198,74 @@ bool hands_free_for_casting(const game_data& data, const bot_character& characte
 
 /// <summary>The bag slots worn in a place that stops a cast (a weapon that is no wand, a shield, a two-hander); empty when its hands are free.</summary>
 std::vector<int> slots_blocking_cast(const game_data& data, const bot_character& character);
+
+/// <summary>Whether an item may be held while casting (HH-0687): a right-hand weapon of the wand class. The server's gate allows that
+/// alone in the hands (magic_manager.cpp player_magic_gate; 2.20 Game.cpp PlayerMagicHandler: right-hand appearance 35..38, the wands and
+/// staves, and nothing in the left hand or both hands). The shop's magic wands (MS0, MS10, MS20) and the wizard and dark mage staves.</summary>
+/// <tags>magic, wand, hands</tags>
+bool allows_casting(const item_info& info);
+
+/// <summary>What an item is worth to a caster's hands (HH-0687): 0 for one that stops a cast; else 1 for leave to cast plus its mana
+/// save percent (an AttackManaSave weapon's effect value 4, item_manager.cpp: MS20 saves 20%). Its melee damage counts for nothing.</summary>
+/// <tags>magic, wand, casting value</tags>
+double casting_value(const item_info& info);
+
+/// <summary>The bag slot of the best cast-allowing item it could hold (casting_value, worn or not): durability left, can_wear (level 30
+/// for the shop's MS0), not refused; the worn one on a tie. -1 for none. Its wand skill does not matter: a wand is held to cast.</summary>
+/// <tags>magic, wand, hands</tags>
+int best_cast_gear(const game_data& data, const bot_character& character, const std::vector<int>& refused);
+
+/// <summary>What a caster's hands hold (HH-0687).</summary>
+enum class hands_kind : std::uint8_t
+{
+	cast_gear,   // a cast-allowing wand or staff
+	empty,       // nothing: it casts bare-handed
+	melee,       // a weapon that stops a cast: out of mana in a fight only
+};
+
+/// <summary>One step towards a caster's hands: the slot to equip or the slot to release (-1 none), and what the hands hold once done.</summary>
+struct hands_step
+{
+	hands_kind kind = hands_kind::empty;
+	int equip = -1;
+	int release = -1;
+	bool done() const { return equip < 0 && release < 0; }
+};
+
+/// <summary>What a caster's hands are set for (HH-0687).</summary>
+enum class hands_mode : std::uint8_t
+{
+	casting,   // it casts (bot_brain::casting): a weapon that stops a cast is put away
+	waiting,   // out of casting mode, out of a fight: nothing put away until the MP is back (no swap per fight)
+	melee,     // a fight out of casting mode: a weapon comes out
+};
+
+/// <summary>The next step to a caster's hands (HH-0687): what a player who plays a mage holds.</summary>
+/// <tags>magic, wand, hands, weapon</tags>
+/// <remarks>
+/// - casting: its best cast gear (best_cast_gear) in hand, the server displacing whatever the right hand or both hands held; else every
+///   slot that stops a cast released, one a step (empty hands).
+/// - waiting: its best cast gear taken out as in casting; else nothing changes (a weapon in hand stays until it casts again).
+/// - melee: cast gear already in hand stays and fights (no swap at all); else its best cast gear; else any weapon already wielded; else
+///   the best melee weapon it could wield (usable_weapon_slot); else its fists.
+/// </remarks>
+hands_step caster_hands(const game_data& data, const bot_character& character, hands_mode mode, const std::vector<int>& refused);
+
+/// <summary>A caster as a fighter against one monster (HH-0687): its best attack spell for it (choose_attack_spell with the character's MP)
+/// as the planner's swing, the spell's damage over prior_hit_chance (the planner takes that share of swings as hits; a spell's damage
+/// carries its own cast and hit chances) once a cast_cycle, and how much of the kill its MP and potion_mp pay for (cover, 0..1).</summary>
+struct spell_fight
+{
+	fighter me;
+	double cover = 1.0;        // the share of the kill's mana its MP (and mana potions) pay for
+	double mana_factor = 1.0;  // spell_target_factor: the target value's mark-down for that share
+};
+
+/// <summary>The spell_fight of a caster against a monster from base (its level, HP and caution); nullopt when no attack spell it knows
+/// and has the MP for would land. The one rule for the hunt's target choice and the spot ranking (bot_spots.h).</summary>
+/// <tags>magic, planner, spots, target score</tags>
+std::optional<spell_fight> spell_fighter(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc,
+	const fighter& base, bot_time cast_cycle, int potion_mp, bool area_ok);
 
 /// <summary>What became of one cast (spell_caster).</summary>
 enum class cast_outcome : std::uint8_t

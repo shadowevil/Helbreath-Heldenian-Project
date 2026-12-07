@@ -3,6 +3,7 @@
 #include "bot_errands.h"
 #include "bot_character.h"
 #include "bot_game_data.h"
+#include "bot_magic.h"
 #include "bot_planner.h"
 #include "game/balance_constants.h"
 #include "item/item_enums.h"
@@ -11,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <random>
 
 namespace hb::bot_host
 {
@@ -314,13 +316,16 @@ std::vector<std::pair<int, int>> world_stock(const game_data& data, int npc_conf
 }
 
 std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
-	const supply_targets& targets, const std::vector<int>& refused)
+	const supply_targets& targets, const std::vector<int>& refused, bool caster)
 {
 	std::vector<bag_entry> verdicts;
 	const item_info* wielded = data.item(equipped_weapon(data, character));
 	const double wielded_rate = weapon_rate(wielded, character.stats.str);
 	const int best_spare = usable_weapon_slot(data, character, refused);
 	const int to_repair = broken_main_weapon(data, character);
+	// A caster's best cast gear in the bag, when it beats what it holds (best_cast_gear prefers the worn one on a tie)
+	const int gear = caster ? best_cast_gear(data, character, refused) : -1;
+	const int cast_gear = gear >= 0 && !character.bag[static_cast<std::size_t>(gear)].equipped ? gear : -1;
 	std::array<int, item_use::manual + 1> supplies{};
 	for (std::size_t i = 0; i < character.bag.size(); ++i)
 	{
@@ -361,6 +366,7 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 			continue;
 		}
 		if (index == to_repair) { verdict(bag_verdict::keep, "weapon to repair"); continue; }
+		if (index == cast_gear) { verdict(bag_verdict::keep, "cast gear to hold"); continue; }
 		if (index == best_spare && weapon_rate(info, character.stats.str) > wielded_rate) { verdict(bag_verdict::keep, "weapon to wield"); continue; }
 		if (info->sell_price <= 0) { verdict(bag_verdict::keep, "cannot be sold"); continue; }
 		if (broken(*info, slot)) { verdict(bag_verdict::keep, "broken: cannot be sold"); continue; }
@@ -416,6 +422,48 @@ std::optional<weapon_offer> choose_weapon(const errand_settings& settings, const
 		if (!best || offer.rate > best->rate || (offer.rate == best->rate && offer.total() < best->total())) best = offer;
 	}
 	return best;
+}
+
+std::vector<weapon_offer> cast_gear_offers(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock,
+	std::int64_t budget, double current_value, const std::vector<int>& refused_items)
+{
+	const long long limit = static_cast<long long>(character.max_load) * hb::shared::balance::weight_units_per_stone;
+	const long long carried = carried_weight(data, character);
+	std::vector<weapon_offer> offers;
+	for (const auto& [id, plus] : stock)
+	{
+		const item_info* info = data.item(id);
+		if (plus != 0 || !info || !can_wear(*info, character)) continue;
+		if (std::find(refused_items.begin(), refused_items.end(), id) != refused_items.end()) continue;   // the server would not equip it
+		const double value = casting_value(*info);
+		if (value <= current_value) continue;   // 0 for one that stops a cast
+		if (limit > 0 && carried + info->weight > limit) continue;
+		const weapon_offer offer{id, buy_price(info->sell_price, character.stats.chr), 0, 0, value};
+		if (offer.total() <= budget) offers.push_back(offer);
+	}
+	std::sort(offers.begin(), offers.end(), [](const weapon_offer& a, const weapon_offer& b)
+	{
+		return a.rate != b.rate ? a.rate > b.rate : a.total() < b.total();
+	});
+	return offers;
+}
+
+std::optional<std::size_t> pick_cast_gear(const std::vector<weapon_offer>& offers, const wits& wit, std::mt19937& random)
+{
+	if (offers.empty()) return std::nullopt;
+	if (offers.size() < 2) return 0;
+	std::vector<double> values;
+	values.reserve(offers.size());
+	for (const weapon_offer& offer : offers) values.push_back(offer.rate);
+	const auto other = runner_up(values, 0);
+	return other && wit.slips(random) ? *other : 0;
+}
+
+double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused)
+{
+	const int slot = best_cast_gear(data, character, refused);
+	const item_info* info = slot >= 0 ? data.item(character.bag[static_cast<std::size_t>(slot)].item_id) : nullptr;
+	return info ? casting_value(*info) : 0.0;
 }
 
 int choose_armour(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock, std::int64_t budget,
@@ -535,15 +583,14 @@ bool errand_may_start(const errand_settings& settings, const errand_call& call, 
 }
 
 errand_state errand_state_of(const errand_settings& settings, const game_data& data, const bot_character& character,
-	const supply_targets& targets, const std::vector<int>& refused, bool upgrade)
+	const supply_targets& targets, const std::vector<int>& refused, bool upgrade, bool caster)
 {
 	errand_state state;
 	state.free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
 	const long long limit = static_cast<long long>(character.max_load) * hb::shared::balance::weight_units_per_stone;
 	state.weight_share = limit > 0 ? static_cast<double>(carried_weight(data, character)) / static_cast<double>(limit) : 0.0;
-	state.sellable = emptiable_slots(settings, character, judge_bag(settings, data, character, targets, refused));
-	const int broken_slot = broken_main_weapon(data, character);
-	state.weapon_broken = broken_slot >= 0;
+	state.sellable = emptiable_slots(settings, character, judge_bag(settings, data, character, targets, refused, caster));
+	state.weapon_broken = !caster && broken_main_weapon(data, character) >= 0;
 	state.spare_weapon = usable_weapon_slot(data, character, refused) >= 0;
 	const int fix_slot = repair_target(data, character, 1.0);
 	if (fix_slot >= 0)
