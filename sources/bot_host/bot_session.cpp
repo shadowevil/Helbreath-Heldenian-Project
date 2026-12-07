@@ -452,6 +452,28 @@ bool bot_session::request_civil_right()
 	return true;
 }
 
+bool bot_session::request_teleport_list(std::string_view npc_name)
+{
+	if (m_state != state::in_game || m_dead) return false;
+	hb::net::PacketRequestName20 request{};
+	request.header.msg_id = net::MsgId::RequestTeleportList;
+	request.header.msg_type = 0;   // as the city hall menu's teleport link (dialog_box_city_hall_menu.cpp)
+	write_fixed(request.name, npc_name);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::request_charged_teleport(int teleport_id)
+{
+	if (m_state != state::in_game || m_dead) return false;
+	hb::net::PacketRequestTeleportId request{};
+	request.header.msg_id = net::MsgId::RequestChargedTeleport;
+	request.header.msg_type = 0;   // as the menu's destination click (dialog_box_city_hall_menu.cpp on_click_mode10)
+	request.teleport_id = teleport_id;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
 void bot_session::note_landed_hit()
 {
 	if (!m_equip_watch) return;

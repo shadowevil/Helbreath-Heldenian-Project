@@ -8,6 +8,7 @@
 #include "bot_errands.h"
 #include "bot_knowledge.h"
 #include "bot_magic.h"
+#include "bot_planner.h"
 #include "bot_survival.h"
 #include <cstdint>
 #include <filesystem>
@@ -51,7 +52,7 @@ struct hunt_counters
 
 /// <summary>A bot's brain: lives as long as the run, across its sessions; the scheduler asks it for the next task.</summary>
 /// <tags>brain, planner, knowledge</tags>
-/// <remarks>Goals: hunt (B2, on the starter maps, at a spot chosen by bot_planner choose_spot), wander (now and then, more for a
+/// <remarks>Goals: hunt (B7, HH-0669: at the spot rank_spots and pick_spot choose from the whole catalogue, bot_spots.h), wander (now and then, more for a
 /// sociable bot, never twice running), civil right (B3: join the home town at level 5, make_civil_right) and logout (when the scheduler
 /// sends the bot home). B4 (HH-0666): a rest when hurt, an escape (flee, recall, rest) that replaces any task when losing a fight
 /// (wants_escape), potions and food beside the tasks (update_survival), and deaths kept in the brain file that weigh against spots and
@@ -157,6 +158,28 @@ public:
 	static constexpr int traveller_soon_level = 15;   // from here a traveller goes to join at its next choice (exp stops at 19)
 	static constexpr bot_time attacked_window_ms = 1500;
 
+	/// <summary>A hunt's time at its spot ended (HH-0669): the visit is folded into the brain file's record of the spot (bot_spots.h
+	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
+	/// it died or fled there (bad_end_weight).</summary>
+	void note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well, bool bad_end);
+	/// <summary>A hunt opened a visit at its spot: a death from now is that visit's, not the last closed one's.</summary>
+	void note_visit_open() { m_visit_open = true; }
+	/// <summary>A William trip ended: on a failure no other for travel.william_backoff_minutes (logged as a report candidate).</summary>
+	void note_william(bool ok, std::string_view dest, std::string_view why);
+	/// <summary>Whether a hunt could recall out of a deep map: a recall scroll held (the spell is the escape task's, not counted).</summary>
+	bool can_recall(const bot_session& session) const;
+	/// <summary>The spot of the current (or last) hunt for the progress CSV: its key, the exp per hour the bot expects there now and what
+	/// it measured (hours, visits). Empty key before the first hunt.</summary>
+	struct spot_view
+	{
+		std::string key;
+		double estimate = 0.0;
+		double learned_exp_per_hour = 0.0;   // measured alone; 0 before a visit
+		double learned_hours = 0.0;
+		int visits = 0;
+	};
+	const spot_view& current_spot() const { return m_spot; }
+
 	/// <summary>The build creation spends by: the file's, else the personality's.</summary>
 	build_kind build() const { return m_knowledge.build(); }
 	const bot_knowledge& knowledge() const { return m_knowledge; }
@@ -168,8 +191,10 @@ private:
 	void note(const bot_session& session, bot_time now);
 	/// <summary>One line on the brain log: the goal scores of a choice (the chosen first) and the bot's state.</summary>
 	void log_decision(const task_context& context, std::string_view scores) const;
-	/// <summary>A hunt at the spot choose_spot picks, on the maps the bot's side may hunt (maps_for_side); nullptr (logged) when no spot
-	/// is reachable. note joins the decision line (why no city hall trip).</summary>
+	/// <summary>A hunt at the spot bot_spots rank_spots and pick_spot choose from the whole catalogue (HH-0669: the exp per hour it
+	/// expects there, learned over its sessions, danger, curiosity, level band, depth), or first a William trip (william_task) when
+	/// william_route says the city hall's teleport saves the walk; nullptr (logged) when no spot is reachable. note joins the decision
+	/// line (why no city hall trip).</summary>
 	std::unique_ptr<bot_task> make_hunt(task_context& context, double wander_score, std::string_view note);
 	/// <summary>A city hall trip when the bot would join (wants_citizenship), is not backing off, and the draw says now: a traveller near
 	/// the level 19 cap always goes, one already in its home town or farm mostly, any other often. nullptr otherwise; note says why
@@ -186,7 +211,8 @@ private:
 	/// <summary>A delay low..high stretched by the pause trait.</summary>
 	bot_time paced(bot_time low, bot_time high);
 	/// <summary>A death the session saw since the last tick: kept in the brain file (map, tile, killer, level, play time), the old
-	/// forgotten, and the file saved at once.</summary>
+	/// forgotten, and the file saved at once. With no visit open, a death on the last visited spot's map within travel.bad_end_seconds
+	/// of the visit's close is charged to that spot (died_leaving, charge_death).</summary>
 	void record_death(const bot_session& session, bot_time now);
 	/// <summary>What a task wants before the next goal (HH-0666): a rest when hurt, or the logout's rest when hurt or poisoned; nullptr
 	/// otherwise.</summary>
@@ -249,6 +275,21 @@ private:
 	int m_unpaid_in_row = 0;
 	bot_time m_cast_backoff_until_ms = 0;
 	std::optional<bot_time> m_study_refused_ms;
+
+	// Travel (HH-0669); the spot and the last good spot are kept across the run's sessions (not in the brain file), the William
+	// back-off is reset at each login
+	spot_view m_spot;
+	std::string m_last_good_spot;                 // the spot it last hunted well (hysteresis, travel.last_spot_bonus)
+	bot_time m_william_after_ms = 0;
+	/// <summary>The last visit that closed without a death, for a death on the way out (record_death, travel.bad_end_seconds).</summary>
+	struct closed_visit
+	{
+		hunting_spot spot;
+		std::int64_t closed_unix = 0;
+		bool bad = false;   // it counted a bad end already (it fled)
+	};
+	std::optional<closed_visit> m_last_visit;     // reset at each login
+	bool m_visit_open = false;                    // a hunt holds an open visit (note_visit_open .. note_spot_visit); reset at each login
 };
 
 } // namespace hb::bot_host

@@ -56,11 +56,19 @@ namespace hb::bot_host
 ///   kite_tiles back (up to kite_slack_tiles more). While a cast holds (precast out or open) it never moves. A pause heals by
 ///   spell (heal_to_cast) when its hands are free. Out of casting mode, or with a weapon in hand, it fights as above.
 /// - Logs: target choices, swings and steps on debug; kills, loot, courtesy and give-ups on the brain log at info.
+/// - Travel (HH-0669): a spot on a random-spawn map is one cell of it; the kinds of its mix that would kill the bot fast are never
+///   taken. Its time at the spot (from arrival to its end, a death, a door away or the task dropped, abandon) is a visit the brain learns
+///   from (note_spot_visit); a door back onto the spot's map opens a new one.
+///   It wraps up when its level leaves the map's band (level_band_margin before the upper limit), when a deep map drains its supplies
+///   (bot_spots drained, checked every drain_check_seconds), and when no tile of the spot can be walked to from where it arrived (that
+///   visit counts unreachable_seconds with no exp). A leaving bot on a deep map reads a recall scroll before it ends
+///   (deep_recall_on_leave), so its walk to a building starts in town.
 /// </remarks>
 class hunt_task : public bot_task
 {
 public:
-	hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms);
+	/// <summary>A hunt at spot for duration_ms; depth is the spot's doors from the bot's town (the drain limits).</summary>
+	hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth = 0);
 
 	/// <summary>A defence where the bot stands: fights back at what hits it when it can beat it, else walks away (see remarks).</summary>
 	static std::unique_ptr<hunt_task> defend(task_context& context);
@@ -69,6 +77,9 @@ public:
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
 	bool busy_fighting() const override { return m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::loot; }
+	/// <summary>Books the open visit (HH-0669) when an escape, a fault or the session's end dropped the hunt: not a good one, and a bad
+	/// end when it fled a losing fight.</summary>
+	void abandon(task_context& context, bot_time now, bool losing_fight) override;
 
 	/// <summary>Whether a monster next to the bot swung at its tile in the last attacker_memory_ms.</summary>
 	static bool attacks_me(const seen_entity& npc, tile_pos self, bot_time now);
@@ -174,6 +185,27 @@ private:
 	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
 	void abandon_cast(task_context& context);
 
+	/// <summary>The bot is at the spot: a visit starts (the exp, kills and potions now), unless no tile of the spot can be walked to from
+	/// here (then the hunt ends with an unreachable visit, false).</summary>
+	bool begin_visit(task_context& context, bot_time now);
+	/// <summary>How a visit ended: normal (the hunt's end, a door away), a death, fled (an escape took over), or the task dropped (a
+	/// fault, the session's end). Only a normal end that found prey counts as gone well; a death or a flight is a bad end.</summary>
+	enum class visit_end : std::uint8_t
+	{
+		normal,
+		died,
+		fled,
+		dropped,
+	};
+	/// <summary>The visit ends: its measurements go to the brain; nothing when none is open.</summary>
+	void close_visit(task_context& context, bot_time now, visit_end end);
+	/// <summary>Every drain_check_seconds while not fighting: the level band and the deep-map drain limits; when it should leave the hunt
+	/// wraps up (m_leaving, logged).</summary>
+	void check_leave(task_context& context, bot_time now);
+	/// <summary>The leave by recall scroll on a deep map (deep_recall_on_leave): reads it once and waits for the teleport; true while it
+	/// waits.</summary>
+	bool recall_before_ending(task_context& context, bot_time now);
+
 	/// <summary>A monster left alone: until when, and whether one hitting the bot may be fought before then.</summary>
 	struct ignore_entry
 	{
@@ -190,6 +222,20 @@ private:
 
 	bool m_defend = false;
 	std::optional<bot_time> m_wrap_since_ms;            // when it first saw it should wrap up
+
+	// Travel (HH-0669)
+	int m_depth = 0;
+	bool m_leaving = false;                             // check_leave said so: wraps up as on a stop
+	bot_time m_next_drain_check_ms = 0;
+	std::optional<bot_time> m_visit_since_ms;          // the open visit's start
+	std::uint64_t m_visit_exp = 0;                      // total exp then
+	int m_visit_kills = 0;                              // m_kill_count then
+	int m_visit_potions = 0;                            // health potions held then
+	bool m_visit_found_prey = false;
+	std::optional<std::uint64_t> m_death_exp;          // total exp when a death in the visit was first seen (before its loss)
+	bool m_recall_tried = false;                        // the leaving recall is tried once
+	std::optional<bot_time> m_recall_sent_ms;
+	int m_recall_placements = 0;
 	std::map<std::uint16_t, fought_time> m_fought_ms;   // npc id -> time spent fighting it on earlier picks
 	std::map<int, std::pair<int, int>> m_damage_record; // npc config -> (killed, left because its hits did nothing), this hunt
 	bot_time m_too_fast_rest_until_ms = 0;              // no new target until then after the server refused swings as too fast

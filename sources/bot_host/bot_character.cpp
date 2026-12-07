@@ -11,6 +11,7 @@
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
+#include <cstring>
 #include <format>
 #include <set>
 #include <utility>
@@ -123,6 +124,8 @@ void character_parser::apply(const char* data, std::size_t size)
 	case net::MsgId::ResponseInitData:        on_init_data(data, size); return;
 	case net::MsgId::ResponseCivilRight:      on_civil_right(code, data, size); return;
 	case net::MsgId::ResponseRetrieveItem:    on_retrieve_item(code, data, size); return;
+	case net::MsgId::ResponseTeleportList:    on_teleport_list(code, data, size); return;
+	case net::MsgId::ResponseChargedTeleport: on_charged_teleport(code, data, size); return;
 	case net::MsgId::Notify:                  on_notify(code, data, size); return;
 	case MSGID_RESPONSE_SHOP_CONTENTS:        on_shop_contents(data, size); return;
 	default:                                  return;
@@ -255,6 +258,34 @@ void character_parser::on_civil_right(std::uint16_t code, const char* data, std:
 	}
 	++m_character.civil_refused;
 	hb::logger::warn<hb::log_channel::brain>("{}: citizenship refused (level {}, location {})", m_account, m_character.level, m_character.location);
+}
+
+void character_parser::on_teleport_list(std::uint16_t code, const char* data, std::size_t size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(data, size);
+	if (!header || header->count < 0) return malformed(net::MsgId::ResponseTeleportList, code, size);
+	const std::size_t count = static_cast<std::size_t>(header->count);
+	if (size < sizeof(*header) + count * sizeof(hb::net::PacketResponseTeleportListEntry))
+	{
+		return malformed(net::MsgId::ResponseTeleportList, code, size);
+	}
+	m_character.teleport_offers.clear();
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		hb::net::PacketResponseTeleportListEntry entry{};
+		std::memcpy(&entry, data + sizeof(*header) + i * sizeof(entry), sizeof(entry));
+		m_character.teleport_offers.push_back(entry.index);
+	}
+	++m_character.teleport_lists;
+}
+
+void character_parser::on_charged_teleport(std::uint16_t code, const char* data, std::size_t size)
+{
+	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseChargedTeleport>(data, size);
+	if (!reply) return malformed(net::MsgId::ResponseChargedTeleport, code, size);
+	if (code != net::MsgType::Reject) return;
+	++m_character.charged_refused;
+	m_character.charged_refusal = reply->reason;
 }
 
 void character_parser::on_retrieve_item(std::uint16_t code, const char* data, std::size_t size)

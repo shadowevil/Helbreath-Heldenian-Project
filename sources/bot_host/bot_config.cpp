@@ -1,6 +1,7 @@
 // bot_config.cpp: bots.json defaults, generation and parsing (d-151, d-006 pattern).
 
 #include "bot_config.h"
+#include "bot_map.h"
 #include "game/action/cast_range.h"
 #include "log.h"
 #include "json.hpp"
@@ -182,6 +183,51 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("mana_weight", s.mana_weight, 0.0, 10.0);
 }
 
+/// <summary>The travel keys with their ranges (d-167, HH-0669), in one place for writing, reading and checking: visit(name, field, low,
+/// high). avoid_maps, a list, is read on its own.</summary>
+/// <tags>bots.json, travel</tags>
+template <typename settings_type, typename visitor>
+static void for_each_travel_key(settings_type& s, visitor&& visit)
+{
+	visit("cell_tiles", s.cell_tiles, 20, 200);
+	visit("min_cell_walkable_share", s.min_cell_walkable_share, 0.0, 1.0);
+	visit("spot_reach_tiles", s.spot_reach_tiles, 0, 100);
+	visit("search_seconds", s.search_seconds, 1.0, 600.0);
+	visit("min_search_seconds", s.min_search_seconds, 0.5, 600.0);
+	visit("max_search_seconds", s.max_search_seconds, 0.5, 3600.0);
+	visit("prior_weight_seconds", s.prior_weight_seconds, 1, 86400);
+	visit("learn_window_seconds", s.learn_window_seconds, 600, 864000);
+	visit("curiosity_weight", s.curiosity_weight, 0.0, 10.0);
+	visit("door_penalty", s.door_penalty, 0.0, 5.0);
+	visit("current_map_bonus", s.current_map_bonus, 1.0, 10.0);
+	visit("home_farm_bonus", s.home_farm_bonus, 1.0, 10.0);
+	visit("last_spot_bonus", s.last_spot_bonus, 1.0, 10.0);
+	visit("max_danger_share", s.max_danger_share, 0.0, 1.0);
+	visit("danger_caution_base", s.danger_caution_base, 1.0, 3.0);
+	visit("danger_weight", s.danger_weight, 0.0, 20.0);
+	visit("bad_end_weight", s.bad_end_weight, 0.0, 20.0);
+	visit("bad_end_seconds", s.bad_end_seconds, 0, 3600);
+	visit("level_band_margin", s.level_band_margin, 0, 20);
+	visit("unreachable_seconds", s.unreachable_seconds, 0, 86400);
+	visit("deep_free_doors", s.deep_free_doors, 0, 20);
+	visit("deep_fight_potions", s.deep_fight_potions, 0, 50);
+	visit("deep_potions_per_door", s.deep_potions_per_door, 0, 50);
+	visit("deep_min_hunger", s.deep_min_hunger, 0, 100);
+	visit("deep_walk_seconds_per_door", s.deep_walk_seconds_per_door, 0, 3600);
+	visit("deep_timeout_share", s.deep_timeout_share, 0.0, 1.0);
+	visit("deep_leave_potions", s.deep_leave_potions, 0, 50);
+	visit("deep_leave_hunger", s.deep_leave_hunger, 0, 100);
+	visit("drain_check_seconds", s.drain_check_seconds, 1, 600);
+	visit("deep_recall_on_leave", s.deep_recall_on_leave, false, true);
+	visit("recall_wait_ms", s.recall_wait_ms, 1000, 60000);
+	visit("william", s.william, false, true);
+	visit("william_gold_reserve", s.william_gold_reserve, 0, 100000000);
+	visit("william_door_cost", s.william_door_cost, 0, 100);
+	visit("william_min_saving", s.william_min_saving, 0, 100);
+	visit("william_answer_ms", s.william_answer_ms, 1000, 60000);
+	visit("william_backoff_minutes", s.william_backoff_minutes, 0, 1440);
+}
+
 /// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
 /// The [min, max] keys are for_each_movement_range.</summary>
 /// <tags>bots.json, movement</tags>
@@ -249,6 +295,9 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json magic = ordered_json::object();
 	magic["learn_order"] = config.magic.learn_order;
 	for_each_magic_key(config.magic, [&magic](const char* name, const auto& field, auto, auto) { magic[name] = field; });
+	ordered_json travel = ordered_json::object();
+	travel["avoid_maps"] = config.travel.avoid_maps;
+	for_each_travel_key(config.travel, [&travel](const char* name, const auto& field, auto, auto) { travel[name] = field; });
 
 	return {
 		{"server", {
@@ -318,6 +367,7 @@ static ordered_json to_json(const bot_config& config)
 		}},
 		{"errands", errands},
 		{"magic", magic},
+		{"travel", travel},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -506,6 +556,20 @@ static bot_config from_json(const ordered_json& root)
 	if (g.server_min_hit_ratio > g.server_max_hit_ratio)
 	{
 		bad += std::format("{}magic.server_min_hit_ratio is above server_max_hit_ratio", bad.empty() ? "" : "; ");
+	}
+
+	// The travel keys the same way (HH-0669); map names are kept lowercase, as the tables keep them
+	const ordered_json travel = section("travel");
+	read_key(travel, "avoid_maps", config.travel.avoid_maps);
+	for (std::string& map : config.travel.avoid_maps) map = lowercase_map_name(map);
+	for_each_travel_key(config.travel, [&travel, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(travel, name, field);
+		if (field < low || field > high) bad += std::format("{}travel.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	if (config.travel.min_search_seconds > config.travel.max_search_seconds)
+	{
+		bad += std::format("{}travel.min_search_seconds is above max_search_seconds", bad.empty() ? "" : "; ");
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

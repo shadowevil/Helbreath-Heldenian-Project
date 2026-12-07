@@ -113,8 +113,8 @@ struct paid_teleport
 	int dest_y = 0;
 	int cost = 0;
 	int min_level = 0;
-	int max_level = 0;
-	int side = 0;
+	int max_level = 0;                // exclusive (3.82, teleport_list_manager.cpp refusal)
+	std::string side;                 // aresden, elvine, both, all or heldenian (the column is text)
 	bool hunter_allowed = false;
 	bool neutral_allowed = false;
 	bool criminal_allowed = false;

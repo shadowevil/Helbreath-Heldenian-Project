@@ -70,4 +70,63 @@ private:
 	hit_answer m_hits;
 };
 
+/// <summary>A trip by William's paid teleport (HH-0669): walks to its town's city hall, a few steps in, stands as a player opens the
+/// clerk's menu, asks for the teleport list, stands a moment over it, buys the trip and waits to land.</summary>
+/// <tags>bot task, william, teleport, town</tags>
+/// <remarks>
+/// - The trip is planned by bot_spots william_route; the purchase goes out only when the list the server sent holds its row (the
+///   server's own checks: level, side, gold), never blind.
+/// - Done when init data puts it on the destination map. Failed (the brain backs off William, bot_brain::note_william) on a refusal
+///   (ResponseChargedTeleport Reject with its reason), a list without the row, no answer in travel.william_answer_ms, or a walk that
+///   cannot be made.
+/// - A monster that hits it on the way is answered first (hit_answer); a death or a stop before the purchase ends it (the trip is
+///   chosen again from wherever it is); once bought it waits for the answer.
+/// </remarks>
+class william_task : public bot_task
+{
+public:
+	william_task(task_context& context, int teleport_id, std::string hall, std::string dest_map, int cost);
+
+	std::string_view name() const override { return "william"; }
+	std::string_view phase_name() const override;
+	task_result update(task_context& context, bot_time now) override;
+	bool busy_fighting() const override { return m_hits.active(); }
+
+private:
+	enum class phase : std::uint8_t
+	{
+		starting,
+		travel,     // to the city hall
+		walk_in,    // a few steps in
+		menu,       // standing at the clerk, then the list asked for
+		listed,     // the list came: a moment over it
+		bought,     // the purchase is out
+	};
+
+	static constexpr int walk_in_reach = 5;
+
+	task_result fail(task_context& context, std::string why);
+	void begin(task_context& context);
+	void update_travel(task_context& context, bot_time now);
+	void update_walk_in(task_context& context, bot_time now);
+	task_result update_menu(task_context& context, bot_time now);
+	task_result update_listed(task_context& context, bot_time now);
+	task_result update_bought(task_context& context, bot_time now);
+	/// <summary>Stands a while: low..high ms stretched by the pause trait.</summary>
+	void stand(task_context& context, bot_time now, int low_ms, int high_ms, phase next);
+
+	int m_teleport_id = 0;
+	std::string m_hall;
+	std::string m_dest;
+	int m_cost = 0;
+	phase m_phase = phase::starting;
+	route_walker m_route;
+	int m_seen_deaths = 0;
+	bot_time m_until_ms = 0;
+	std::optional<bot_time> m_asked_ms;   // the list request, then the purchase
+	int m_lists_before = 0;
+	int m_refused_before = 0;
+	hit_answer m_hits;
+};
+
 } // namespace hb::bot_host

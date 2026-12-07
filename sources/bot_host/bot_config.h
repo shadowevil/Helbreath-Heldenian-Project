@@ -255,6 +255,58 @@ struct magic_settings
 	double mana_weight = 1.0;              // how much a target that needs more MP than it has (with its potions) is marked down
 };
 
+/// <summary>Travel and hunting-spot choice (HH-0669, d-167): the spot catalogue, the exp-per-hour estimate it learns, danger and
+/// curiosity, level bands, how deep a bot goes for its supplies, and William's paid teleport. Each key has its range; a value outside it
+/// fails the load with one line per bad key.</summary>
+/// <tags>bots.json, travel, hunting spot, william</tags>
+/// <remarks>The server's random spawn mixes and William's rows are game data (bot_spots.h, world.db), not tunables.</remarks>
+struct travel_settings
+{
+	// The catalogue (bot_spots.h spot_catalogue)
+	std::vector<std::string> avoid_maps{"abaddon", "btfield", "maze", "procella", "inferniaa", "inferniab", "druncncity", "icebound", "godh",
+		"hrampart", "toh3", "bisle", "arejail", "elvjail"};   // never hunted (endgame, event and jail maps)
+	int cell_tiles = 50;                   // a random-spawn map is cut into cells this many tiles square, one spot each
+	double min_cell_walkable_share = 0.25; // a cell with fewer walkable tiles is no spot
+	int spot_reach_tiles = 15;             // monsters of spawn areas and of the random generator this close to a spot count in its danger
+	// The estimate (bot_spots.h rank_spots): a prior from the spawn mix, blended with what the bot measured there
+	double search_seconds = 20.0;          // between kills: this x sqrt(area / mobs) / 10 (a random cell's mobs: its share of the map's)
+	double min_search_seconds = 3.0;       // ... clamped to min..max
+	double max_search_seconds = 300.0;
+	int prior_weight_seconds = 900;        // the prior counts as this much measured time
+	int learn_window_seconds = 14400;      // older measurements fade past this much time at a spot
+	double curiosity_weight = 1.0;         // the exploration bonus: curiosity x this x sqrt(ln(N + 1) / (n + 1))
+	double door_penalty = 0.05;            // a score is divided by 1 + route cost x this (a door 1, a monster map passed 10 more)
+	double current_map_bonus = 1.5;        // a player hunts where it stands before travelling
+	double home_farm_bonus = 1.25;
+	double last_spot_bonus = 1.25;         // hysteresis: the spot it just hunted well keeps this much more
+	double max_danger_share = 0.3;         // a spot is skipped when more of the monsters about it than this x (danger_caution_base - caution)
+	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
+	double danger_weight = 1.5;            // a score is multiplied by (1 - dangerous share) to this power (2 kept a level 30-45 warrior in town)
+	double bad_end_weight = 1.0;           // a score is divided by 1 + this x the visits there that ended badly (faded)
+	int bad_end_seconds = 180;             // a death this soon after a visit ended counts against that spot
+	int level_band_margin = 1;             // leave a map this many levels before its upper limit (the server recalls past it)
+	int unreachable_seconds = 900;         // a spot whose tiles cannot be walked to from where the bot arrives counts this long with no exp
+	// Deep maps: how far from its town a bot goes with what it carries, and when it turns back
+	int deep_free_doors = 1;               // spots up to this many doors from its town need no extra supplies
+	int deep_fight_potions = 4;            // health potions it needs past them to fight its way back out, recall or not
+	int deep_potions_per_door = 2;         // and more for each door past them, unless it can recall
+	int deep_min_hunger = 40;              // with no food, hunger it needs to go past them
+	int deep_walk_seconds_per_door = 75;   // the walk home a door, against logout.task_timeout_seconds (a leaving bot must make it)
+	double deep_timeout_share = 0.8;       // of logout.task_timeout_seconds a walk home may take
+	int deep_leave_potions = 2;            // on a deep map it turns back below this many health potions, recall or not
+	int deep_leave_hunger = 25;            // or at this hunger with no food
+	int drain_check_seconds = 5;
+	bool deep_recall_on_leave = true;      // a leaving bot on a deep map reads a recall scroll rather than walk
+	int recall_wait_ms = 12000;            // the scroll's teleport (or its refusal) is waited for this long
+	// William (teleport_destinations, the city hall's paid teleport)
+	bool william = true;
+	int william_gold_reserve = 500;        // gold kept after paying
+	int william_door_cost = 2;             // what the teleport counts as in a route's cost
+	int william_min_saving = 5;            // it pays only when the route through the city hall costs this much less
+	int william_answer_ms = 6000;          // the list or the teleport with no answer this long has failed
+	int william_backoff_minutes = 30;      // no other trip after one failed
+};
+
 /// <summary>A whole-number range in bots.json, [min, max].</summary>
 /// <tags>bots.json, range</tags>
 struct count_range
@@ -313,6 +365,7 @@ struct bot_config
 	brain_settings brain;
 	errand_settings errands;
 	magic_settings magic;
+	travel_settings travel;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

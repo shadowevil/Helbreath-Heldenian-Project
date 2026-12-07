@@ -161,7 +161,9 @@ struct personality
 	std::string describe() const;
 };
 
-/// <summary>What a bot learned about one hunting spot (filled from HH-0655 B7; empty until then).</summary>
+/// <summary>What a bot measured at one hunting spot (HH-0669): time there, the exp, kills, deaths and potions it came to, faded past
+/// travel.learn_window_seconds (bot_spots.h learn_visit), and the visits made. cell_x, cell_y: the spot's corner (a spawn area's, or a
+/// random map's cell).</summary>
 /// <tags>brain, knowledge, hunting spot</tags>
 struct spot_stats
 {
@@ -174,6 +176,9 @@ struct spot_stats
 	double deaths = 0.0;
 	double damage_taken = 0.0;
 	double potions_used = 0.0;
+	int visits = 0;                // an optional key: older files read 0
+	std::int64_t last_unix = 0;    // the last visit's end (system clock), for whoever reads the file
+	double bad_ends = 0.0;         // visits that ended in a death, a flight or a drop, faded with the rest; an optional key
 };
 
 /// <summary>What a bot learned about one monster type (filled from B2).</summary>

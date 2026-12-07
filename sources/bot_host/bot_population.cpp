@@ -106,7 +106,8 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s,task,kills,kills_per_hour,"
 		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used,citizen,points_unspent,stats,"
 		"hp,max_hp,hunger,poisoned,potions,food,cures,escapes,recalls,rests,deaths_remembered,"
-		"errands,errands_failed,sold_gold,spent_gold,banked_gold,bank_gold,weapon,weapon_durability\n";
+		"errands,errands_failed,sold_gold,spent_gold,banked_gold,bank_gold,weapon,weapon_durability,"
+		"spot,spot_exp_per_hour,spot_measured_exp_per_hour,spot_hours,spot_visits\n";
 	m_started_ms = now_ms();
 	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
@@ -183,6 +184,7 @@ void bot_population::on_agent_fault(bot_agent& agent, bot_time now, const std::s
 		{
 			// Even the log line failed; dropping the session below is all that is left to do
 		}
+		drop_task(agent, now);   // books an open visit; cannot throw
 		clear_session(agent);
 		agent.benched = true;
 		agent.available_at_ms = now + fault_window_ms;
@@ -197,7 +199,7 @@ void bot_population::handle_agent_fault(bot_agent& agent, bot_time now, const st
 	const std::string task = agent.task ? std::format("{} ({})", agent.task->name(), agent.task->phase_name()) : "none";
 	hb::logger::error<hb::log_channel::sessions>("{}: report candidate: exception in its update (task {}): {}; the task is dropped "
 		"(fault {} in the last hour)", account, task, what, agent.faults.size());
-	agent.task.reset();
+	drop_task(agent, now);
 	agent.next_task_at_ms.reset();
 	if (!agent.session)
 	{
@@ -295,6 +297,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	{
 		// Losing a fight: whatever it was doing, it runs (a leaving bot too; its logout is chosen again afterwards)
 		if (session.navigation().status() == task_status::running) session.navigation().cancel();
+		drop_task(agent, now, true);
 		agent.task = agent.brain->escape_task(context);
 		agent.logout_assigned = false;
 	}
@@ -322,7 +325,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.task_failures = 0;
 	}
 	if (agent.logout_assigned) session.request_logout();   // the logout task never ends by itself; if it did, leave where it stands
-	agent.task.reset();
+	drop_task(agent, now);   // a failed hunt may still hold its visit
 }
 
 #ifndef NDEBUG
@@ -359,6 +362,7 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 {
 	const bot_session& session = *agent.session;
 	m_deaths += session.deaths();
+	drop_task(agent, now);   // before the brain's logout save, so an open visit is in the file
 	try
 	{
 		agent.brain->on_logout(session, now);
@@ -417,6 +421,35 @@ void bot_population::bench_if_faulty(bot_agent& agent, bot_time now)
 	agent.benched = true;
 	hb::logger::warn<hb::log_channel::sessions>("{}: benched until its last fault is an hour old ({} faults in the last hour); "
 		"back in {} min", agent.brain->knowledge().account(), agent.faults.size(), (agent.available_at_ms - now + minute_ms - 1) / minute_ms);
+}
+
+void bot_population::drop_task(bot_agent& agent, bot_time now, bool losing_fight) noexcept
+{
+	if (agent.task && agent.session)
+	{
+		try
+		{
+			task_context context{*agent.session, m_context.world, m_context.config, agent.home_town, agent.random, *agent.brain, m_context.data};
+			agent.task->abandon(context, now, losing_fight);
+		}
+		catch (const std::exception& failure)
+		{
+			try
+			{
+				hb::logger::error<hb::log_channel::sessions>("bot {}: report candidate: its {} task threw while dropped: {}", agent.number,
+					agent.task->name(), failure.what());
+			}
+			catch (...)
+			{
+				// Even the log line failed; dropping the task below is all that is left to do
+			}
+		}
+		catch (...)
+		{
+			// Dropping the task below is all that is left to do
+		}
+	}
+	agent.task.reset();
 }
 
 void bot_population::clear_session(bot_agent& agent) noexcept
@@ -609,8 +642,13 @@ void bot_population::write_progress_rows(bot_time now)
 		const auto wielded = std::find_if(character.bag.begin(), character.bag.end(),
 			[weapon](const item_slot& slot) { return weapon != 0 && slot.equipped && slot.item_id == weapon; });
 		const int weapon_durability = wielded != character.bag.end() ? wielded->durability : -1;
-		m_progress << std::format(",{},{},{},{},{},{},{},{}\n", hunt.errands, hunt.errands_failed, hunt.sold_gold, hunt.spent_gold, hunt.banked_gold,
+		m_progress << std::format(",{},{},{},{},{},{},{},{}", hunt.errands, hunt.errands_failed, hunt.sold_gold, hunt.spent_gold, hunt.banked_gold,
 			bank_gold(character), weapon, weapon_durability);
+		// The spot it hunts last (HH-0669); its key's comma becomes a space so the column stays one
+		const bot_brain::spot_view& spot = agent->brain->current_spot();
+		std::string spot_key = spot.key.empty() ? "none" : spot.key;
+		std::ranges::replace(spot_key, ',', ' ');
+		m_progress << std::format(",{},{:.0f},{:.0f},{:.2f},{}\n", spot_key, spot.estimate, spot.learned_exp_per_hour, spot.learned_hours, spot.visits);
 	}
 	m_progress.flush();
 }

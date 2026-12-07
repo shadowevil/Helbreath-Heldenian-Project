@@ -1,0 +1,573 @@
+// bot_spots.cpp: the spot catalogue, the exp-per-hour estimate, danger, depth and William. Notes: bot_spots.h.
+
+#include "bot_spots.h"
+#include "bot_config.h"
+#include "bot_game_data.h"
+#include "bot_knowledge.h"
+#include "bot_map.h"
+#include "bot_routes.h"
+#include "bot_survival.h"
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+namespace hb::bot_host
+{
+
+/// <summary>The server's random mixes in npc config ids (entity_manager.cpp process_random_spawns: each result's share of the d100 roll
+/// and its inner dice, through spawn_table to the config). Index: the generator level.</summary>
+static const std::map<int, std::vector<mix_entry>>& random_mixes()
+{
+	static const std::map<int, std::vector<mix_entry>> mixes{
+		{1, {{0, 19}, {3, 20}, {1, 45}, {2, 10}, {5, 6}}},
+		{2, {{0, 39}, {3, 40}, {4, 21}}},
+		{3, {{5, 9.5}, {8, 9.5}, {16, 5}, {10, 8.333}, {11, 8.333}, {9, 8.333}, {13, 7.143}, {12, 3.571}, {17, 3.571}, {30, 3.571},
+			{15, 3.571}, {35, 3.571}, {18, 10.4}, {22, 5.2}, {14, 5.2}, {23, 5.2}}},
+		{4, {{3, 24.5}, {4, 24.5}, {13, 15}, {12, 15}, {14, 10.5}, {18, 10.5}}},
+		{5, {{3, 29}, {5, 15}, {8, 15}, {10, 10}, {9, 10}, {13, 10}, {12, 7}, {14, 2}, {18, 2}}},
+		{6, {{10, 14.75}, {11, 14.75}, {17, 20.75}, {12, 20.75}, {13, 12}, {25, 6}, {15, 1.222}, {18, 1.222}, {22, 1.222}, {14, 1.222},
+			{30, 1.222}, {35, 1.222}, {23, 1.222}, {21, 1.222}, {5, 1.222}}},
+		{7, {{5, 19.6}, {11, 27.3}, {4, 9.8}, {17, 20.59}, {37, 0.16}, {21, 4}}},
+		{8, {{8, 34.5}, {10, 34.5}, {13, 12.5}, {12, 12.5}, {14, 6}}},
+		{9, {{8, 34.5}, {10, 34.5}, {13, 8.33}, {18, 11.33}, {22, 8.33}, {14, 2}, {28, 1}}},
+		{10, {{18, 23}, {10, 23}, {13, 23}, {22, 16.67}, {14, 12.33}, {28, 2}}},
+		{11, {{3, 29}, {5, 15}, {8, 15}, {10, 10}, {9, 12}, {4, 10}, {12, 7}, {13, 2}}},
+		{12, {{0, 16.33}, {3, 16.33}, {4, 16.33}, {10, 17.5}, {8, 17.5}, {13, 5.33}, {12, 5.33}, {15, 5.33}}},
+		{13, {{8, 14}, {14, 25}, {18, 20}, {22, 15}, {31, 20}, {20, 6}}},
+		{14, {{31, 29}, {19, 20}, {20, 20}, {24, 20}, {32, 11}}},
+		{15, {{31, 34}, {20, 15}, {28, 30}, {38, 21}}},
+		{16, {{9, 18.33}, {3, 13}, {4, 13}, {16, 10}, {10, 17.5}, {8, 17.5}, {13, 5.33}, {12, 5.33}}},
+		{17, {{20, 7.25}, {13, 7.25}, {1, 7.25}, {10, 7.25}, {16, 10}, {24, 30}, {19, 20}, {32, 11}}},
+		{18, {{25, 1}, {33, 10}, {43, 38}, {26, 30}, {29, 10}, {15, 11}}},
+		{19, {{33, 10}, {38, 10}, {25, 25}, {31, 25}, {20, 16}}},
+		{20, {{40, 1}, {39, 1}, {94, 5}, {38, 11}, {36, 15}, {33, 10}, {26, 10}, {35, 20}, {25, 21}, {20, 5}}},
+		{21, {{37, 93}, {46, 1}, {47, 1}, {41, 1}, {44, 1}, {45, 1}, {48, 2}}},
+	};
+	return mixes;
+}
+
+const std::vector<mix_entry>& random_mix(int generator_level)
+{
+	static const std::vector<mix_entry> none;
+	const auto& mixes = random_mixes();
+	const auto found = mixes.find(generator_level);
+	return found != mixes.end() ? found->second : none;
+}
+
+spot_catalogue::spot_catalogue(const game_data& data, map_cache& maps, const travel_settings& settings)
+	: m_data(data)
+	, m_maps(maps)
+	, m_settings(settings)
+{
+}
+
+const std::vector<hunting_spot>& spot_catalogue::spots()
+{
+	if (!m_built) build();
+	return m_spots;
+}
+
+const hunting_spot* spot_catalogue::find(std::string_view key)
+{
+	const auto& all = spots();
+	const auto found = std::find_if(all.begin(), all.end(), [key](const hunting_spot& spot) { return spot.key() == key; });
+	return found != all.end() ? &*found : nullptr;
+}
+
+/// <summary>The most common kind of a mix (a random cell's name in the logs and its kind for the death memory).</summary>
+static int main_kind(const std::vector<mix_entry>& mix)
+{
+	const auto top = std::max_element(mix.begin(), mix.end(), [](const mix_entry& a, const mix_entry& b) { return a.weight < b.weight; });
+	return top != mix.end() ? top->npc_config_id : -1;
+}
+
+/// <summary>A random-spawn map as the catalogue sees it: its grid, its generator's mix and the random monsters alive per walkable tile.</summary>
+struct random_fill
+{
+	const map_grid* grid = nullptr;
+	const std::vector<mix_entry>* mix = nullptr;
+	double per_tile = 0.0;
+};
+
+/// <summary>Adds a kind to a spot's monsters from around it, or more of it when it is listed already.</summary>
+static void add_roaming_kind(std::vector<mix_entry>& mix, int npc_config_id, double weight)
+{
+	if (weight <= 0.0) return;
+	const auto known = std::find_if(mix.begin(), mix.end(), [npc_config_id](const mix_entry& entry)
+	{
+		return entry.roaming && entry.npc_config_id == npc_config_id;
+	});
+	if (known != mix.end()) known->weight += weight;
+	else mix.push_back({npc_config_id, weight, true});
+}
+
+/// <summary>Adds to every spot the monsters that reach it from around (HH-0669 live run: 2ndmiddle's skeletons sit among the random
+/// generator's golems and helhounds): spawn areas by the share of their area within reach tiles, and on a random-spawn map, for a spawn
+/// area, the random monsters on the walkable tiles within reach. The random fill counts the spawn area's own tiles too: the generator
+/// spawns on them like any other walkable tile. Spawn areas are spots [0, areas_end).</summary>
+static void add_roaming(std::vector<hunting_spot>& spots, std::size_t areas_end, int reach,
+	const std::map<std::string, random_fill, std::less<>>& fills)
+{
+	reach = std::max(reach, 0);
+	std::vector<std::vector<mix_entry>> around(spots.size());
+	for (std::size_t i = 0; i < spots.size(); ++i)
+	{
+		const hunting_spot& spot = spots[i];
+		const int left = spot.x - reach;
+		const int top = spot.y - reach;
+		const int right = spot.x + spot.width - 1 + reach;
+		const int bottom = spot.y + spot.height - 1 + reach;
+		for (std::size_t j = 0; j < areas_end; ++j)
+		{
+			const hunting_spot& area = spots[j];
+			if (j == i || area.map != spot.map) continue;
+			const int width = std::min(right, area.x + area.width - 1) - std::max(left, area.x) + 1;
+			const int height = std::min(bottom, area.y + area.height - 1) - std::max(top, area.y) + 1;
+			if (width <= 0 || height <= 0) continue;
+			const double share = static_cast<double>(width * height) / std::max(area.width * area.height, 1);
+			for (const mix_entry& entry : area.mix) add_roaming_kind(around[i], entry.npc_config_id, entry.weight * share);
+		}
+		const auto fill = fills.find(spot.map);
+		if (spot.random_cell || fill == fills.end()) continue;   // a random cell's own mix is the generator's already
+		const map_grid& grid = *fill->second.grid;
+		int walkable = 0;
+		for (int y = std::max(top, 0); y <= std::min(bottom, grid.size_y() - 1); ++y)
+		{
+			for (int x = std::max(left, 0); x <= std::min(right, grid.size_x() - 1); ++x) walkable += grid.walkable(x, y) ? 1 : 0;
+		}
+		double total = 0.0;
+		for (const mix_entry& entry : *fill->second.mix) total += entry.weight;
+		if (total <= 0.0) continue;
+		for (const mix_entry& entry : *fill->second.mix)
+		{
+			add_roaming_kind(around[i], entry.npc_config_id, walkable * fill->second.per_tile * entry.weight / total);
+		}
+	}
+	for (std::size_t i = 0; i < spots.size(); ++i) spots[i].mix.insert(spots[i].mix.end(), around[i].begin(), around[i].end());
+}
+
+void spot_catalogue::build()
+{
+	m_built = true;
+	const world_data& world = m_data.world();
+	std::map<std::string, int, std::less<>> generated;   // per map, the monsters its spawn areas keep alive
+	for (const spot_generator& generator : m_data.spot_generators())
+	{
+		generated[generator.map] += std::max(generator.max_mobs, 0);
+		const map_info* info = world.find_map(generator.map);
+		if (!info || !info->active || !m_data.npc(generator.npc_config_id) || generator.width <= 0 || generator.height <= 0 || generator.max_mobs <= 0)
+		{
+			continue;
+		}
+		// Generators on the same rectangle (the barracks' dummies and attack dummies) are one spot of their kinds by max_mobs: one key
+		const auto same = std::find_if(m_spots.begin(), m_spots.end(), [&generator](const hunting_spot& spot)
+		{
+			return spot.map == generator.map && spot.x == generator.x && spot.y == generator.y && spot.width == generator.width
+				&& spot.height == generator.height;
+		});
+		if (same != m_spots.end())
+		{
+			same->mix.push_back({generator.npc_config_id, static_cast<double>(generator.max_mobs)});
+			same->max_mobs += generator.max_mobs;
+			same->npc_config_id = main_kind(same->mix);
+			continue;
+		}
+		hunting_spot spot{generator.map, generator.x, generator.y, generator.width, generator.height, generator.npc_config_id, generator.max_mobs};
+		spot.mix = {{generator.npc_config_id, static_cast<double>(generator.max_mobs)}};
+		m_spots.push_back(std::move(spot));
+	}
+
+	const std::size_t areas_end = m_spots.size();
+	std::map<std::string, random_fill, std::less<>> fills;
+	const int cell = std::max(m_settings.cell_tiles, 1);
+	for (const auto& [name, info] : world.maps())
+	{
+		const std::vector<mix_entry>& mix = random_mix(info.random_level);
+		if (!info.active || !info.random_mobs || mix.empty()) continue;
+		const map_grid* grid = m_maps.get(name);
+		if (!grid) continue;
+		const int low = map_grid::edge_margin;
+		const std::size_t first = m_spots.size();
+		std::vector<int> cell_walkable;
+		int map_walkable = 0;
+		for (int cy = low; cy < grid->size_y() - low; cy += cell)
+		{
+			for (int cx = low; cx < grid->size_x() - low; cx += cell)
+			{
+				const int width = std::min(cell, grid->size_x() - low - cx);
+				const int height = std::min(cell, grid->size_y() - low - cy);
+				if (width <= 0 || height <= 0) continue;
+				int walkable = 0;
+				for (int y = cy; y < cy + height; ++y)
+				{
+					for (int x = cx; x < cx + width; ++x) walkable += grid->walkable(x, y) ? 1 : 0;
+				}
+				map_walkable += walkable;
+				// A sliver at the edge counts against a whole cell, so it needs as many walkable tiles as a cell would
+				if (walkable < m_settings.min_cell_walkable_share * cell * cell || walkable == 0) continue;
+				hunting_spot spot{name, cx, cy, width, height, main_kind(mix), 0};
+				spot.random_cell = true;
+				spot.mix = mix;
+				m_spots.push_back(std::move(spot));
+				cell_walkable.push_back(walkable);
+			}
+		}
+		// The generator fills the map up to maximum_object - 30 living objects, its spawn areas' monsters counted (process_random_spawns):
+		// a cell's share of the rest by its walkable tiles
+		const auto areas = generated.find(name);
+		const int alive = std::max(info.maximum_object - 30 - (areas != generated.end() ? areas->second : 0), 0);
+		for (std::size_t i = first; i < m_spots.size(); ++i)
+		{
+			const double share = map_walkable > 0 ? static_cast<double>(cell_walkable[i - first]) / map_walkable : 0.0;
+			m_spots[i].max_mobs = std::max(static_cast<int>(std::lround(alive * share)), 1);
+			// The mix in monsters alive in the cell, so it weighs against the monsters that reach it from around
+			double total = 0.0;
+			for (const mix_entry& entry : m_spots[i].mix) total += entry.weight;
+			for (mix_entry& entry : m_spots[i].mix) entry.weight = total > 0.0 ? entry.weight / total * m_spots[i].max_mobs : 0.0;
+		}
+		if (map_walkable > 0) fills[name] = {grid, &mix, static_cast<double>(alive) / map_walkable};
+	}
+	add_roaming(m_spots, areas_end, m_settings.spot_reach_tiles, fills);
+}
+
+double prior_exp_per_hour(const travel_settings& settings, const game_data& data, const hunting_spot& spot, const fighter& me,
+	const std::function<const monster_stats*(int)>& monster)
+{
+	double total_weight = 0.0;
+	double exp = 0.0;
+	double kill_seconds = 0.0;
+	for (const mix_entry& entry : spot.mix)
+	{
+		if (entry.roaming) continue;   // the exp is the spot's own spawns'; what reaches it from around is danger (dangerous_share)
+		total_weight += entry.weight;
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (!npc || is_dangerous(*npc, me.level, me.max_hp)) continue;
+		const target_score score = score_target(*npc, monster ? monster(entry.npc_config_id) : nullptr, me, 1);
+		if (!score.eligible) continue;
+		exp += entry.weight * kill_exp(*npc, me.level);
+		kill_seconds += entry.weight * score.seconds_to_kill;
+	}
+	if (total_weight <= 0.0 || exp <= 0.0) return 0.0;
+	// The same density rule for a spawn area and a random cell (its share of the map's living monsters, spot_catalogue::build)
+	const double area = static_cast<double>(std::max(spot.width * spot.height, 1));
+	const double search = std::clamp(settings.search_seconds * std::sqrt(area / std::max(spot.max_mobs, 1)) / 10.0, settings.min_search_seconds,
+		std::max(settings.max_search_seconds, settings.min_search_seconds));
+	return exp / total_weight / (search + kill_seconds / total_weight) * 3600.0;
+}
+
+bool too_strong(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster)
+{
+	if (is_dangerous(npc, me.level, me.max_hp) || !is_prey(npc)) return true;   // a monster that is no prey is a boss
+	fighter rested = me;
+	rested.hp = std::max(me.max_hp, 1);
+	return !score_target(npc, monster ? monster(npc.id) : nullptr, rested, 1).eligible;
+}
+
+double dangerous_share(const game_data& data, const hunting_spot& spot, const fighter& me, const std::function<const monster_stats*(int)>& monster)
+{
+	double total = 0.0;
+	double dangerous = 0.0;
+	for (const mix_entry& entry : spot.mix)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (!npc || npc->exp_max <= 0) continue;   // no monster
+		total += entry.weight;
+		if (too_strong(*npc, me, monster)) dangerous += entry.weight;
+	}
+	return total > 0.0 ? dangerous / total : 0.0;
+}
+
+std::vector<int> dangerous_kinds(const game_data& data, const hunting_spot& spot, int level, int max_hp)
+{
+	std::vector<int> kinds;
+	for (const mix_entry& entry : spot.mix)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (npc && is_dangerous(*npc, level, max_hp)) kinds.push_back(entry.npc_config_id);
+	}
+	return kinds;
+}
+
+/// <summary>A matcher for the record of a spot: the brain file keys a spot by its map and corner.</summary>
+static auto record_of(const hunting_spot& spot)
+{
+	return [&spot](const spot_stats& entry) { return entry.map == spot.map && entry.cell_x == spot.x && entry.cell_y == spot.y; };
+}
+
+const spot_stats* learned_at(const std::vector<spot_stats>& learned, const hunting_spot& spot)
+{
+	const auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
+	return found != learned.end() ? &*found : nullptr;
+}
+
+double blended_exp_per_hour(const travel_settings& settings, double prior, const spot_stats* learned)
+{
+	const double weight = static_cast<double>(std::max(settings.prior_weight_seconds, 1));
+	const double seconds = learned ? std::max(learned->seconds, 0.0) : 0.0;
+	const double exp = learned ? std::max(learned->exp, 0.0) : 0.0;
+	return (prior * weight / 3600.0 + exp) / (weight + seconds) * 3600.0;
+}
+
+double exploration_bonus(const travel_settings& settings, double curiosity, int total_visits, int visits)
+{
+	return std::clamp(curiosity, 0.0, 1.0) * settings.curiosity_weight
+		* std::sqrt(std::log(static_cast<double>(std::max(total_visits, 0)) + 1.0) / (std::max(visits, 0) + 1.0));
+}
+
+void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learned, const hunting_spot& spot, double seconds, double exp,
+	int kills, int deaths, int potions, bool bad_end, std::int64_t unix_now)
+{
+	auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
+	if (found == learned.end())
+	{
+		spot_stats fresh;
+		fresh.map = spot.map;
+		fresh.cell_x = spot.x;
+		fresh.cell_y = spot.y;
+		learned.push_back(std::move(fresh));
+		found = std::prev(learned.end());
+	}
+	spot_stats& entry = *found;
+	entry.seconds += std::max(seconds, 0.0);
+	entry.exp += std::max(exp, 0.0);
+	entry.kills += std::max(kills, 0);
+	entry.deaths += std::max(deaths, 0);
+	entry.potions_used += std::max(potions, 0);
+	entry.bad_ends += bad_end ? 1.0 : 0.0;
+	++entry.visits;
+	entry.last_unix = unix_now;
+	// Older time fades: what it earned at level 30 says little at level 60
+	const double window = static_cast<double>(std::max(settings.learn_window_seconds, 1));
+	if (entry.seconds > window)
+	{
+		const double keep = window / entry.seconds;
+		entry.seconds *= keep;
+		entry.exp *= keep;
+		entry.kills *= keep;
+		entry.deaths *= keep;
+		entry.damage_taken *= keep;
+		entry.potions_used *= keep;
+		entry.bad_ends *= keep;
+	}
+}
+
+bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, bool visit_ended_badly)
+{
+	const auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
+	if (found == learned.end()) return false;
+	found->deaths += 1.0;
+	if (!visit_ended_badly) found->bad_ends += 1.0;   // a visit closed badly counted its bad end already
+	return true;
+}
+
+bool died_leaving(const travel_settings& settings, const hunting_spot& spot, std::string_view death_map, std::int64_t seconds_since_close)
+{
+	return death_map == spot.map && seconds_since_close >= 0 && seconds_since_close <= settings.bad_end_seconds;
+}
+
+std::optional<int> doors_from(const world_data& world, std::string_view town, std::string_view map, int level, std::string_view enemy_town)
+{
+	if (town.empty()) return std::nullopt;
+	const auto route = find_map_route(world, town, map, level, enemy_town);
+	return route ? std::optional<int>(static_cast<int>(route->size())) : std::nullopt;
+}
+
+std::string_view too_deep(const travel_settings& settings, int depth, const travel_input& input)
+{
+	const int past = depth - settings.deep_free_doors;
+	if (past <= 0) return {};
+	if (input.food == 0 && input.hunger >= 0 && input.hunger < settings.deep_min_hunger) return "too hungry to go that deep without food";
+	if (input.health_potions < settings.deep_fight_potions) return "too few health potions to fight its way back out";
+	if (input.can_recall) return {};
+	if (input.health_potions < settings.deep_fight_potions + past * settings.deep_potions_per_door)
+	{
+		return "too few health potions for that depth, and no recall";
+	}
+	const double walk = static_cast<double>(depth) * settings.deep_walk_seconds_per_door;
+	if (walk > input.logout_timeout_seconds * settings.deep_timeout_share) return "the walk home would outlast a logout, and no recall";
+	return {};
+}
+
+std::string_view drained(const travel_settings& settings, int depth, int health_potions, bool can_recall, int food, int hunger)
+{
+	if (depth <= settings.deep_free_doors) return {};
+	if (food == 0 && hunger >= 0 && hunger <= settings.deep_leave_hunger) return "hungry with no food";
+	if (health_potions < settings.deep_leave_potions) return can_recall ? "low on health potions" : "low on health potions, and no recall";
+	return {};
+}
+
+std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
+	const travel_input& input)
+{
+	const world_data& world = data.world();
+	const int level = std::max(input.me.level, 1);
+	const std::string enemy(enemy_town_of(input.location));
+	const std::string farm = home_farm_of(input.home_town);
+	const double caution = std::clamp(input.me.caution, 0.0, 1.0);
+	const std::vector<spot_stats> none;
+	const std::vector<spot_stats>& learned = input.learned ? *input.learned : none;
+	int total_visits = 0;
+	for (const spot_stats& entry : learned) total_visits += entry.visits;
+
+	// Routes, depths and danger zones per map: a catalogue has many spots on few maps
+	struct map_reach
+	{
+		std::optional<int> cost;
+		int depth = 0;
+		std::vector<danger_zone> zones;
+	};
+	std::map<std::string, map_reach, std::less<>> reach;
+	const auto reach_of = [&](const std::string& map) -> const map_reach&
+	{
+		const auto known = reach.find(map);
+		if (known != reach.end()) return known->second;
+		map_reach entry;
+		const auto route = find_map_route(world, input.current_map, map, level, enemy);
+		if (route) entry.cost = route->empty() ? 0 : map_route_cost(world, *route);
+		// Doors from its town; with no route from there, the doors from where it stands (never 0 for an unknown depth)
+		entry.depth = doors_from(world, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
+		entry.zones = danger_zones(data, {map}, level, input.me.max_hp);
+		return reach.emplace(map, std::move(entry)).first->second;
+	};
+
+	std::vector<double> death_factors;
+	if (input.deaths) death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution);
+
+	std::vector<spot_rank> ranks;
+	ranks.reserve(spots.size());
+	for (std::size_t i = 0; i < spots.size(); ++i)
+	{
+		const hunting_spot& spot = spots[i];
+		spot_rank rank;
+		rank.index = i;
+		ranks.push_back(rank);
+		spot_rank& out = ranks.back();
+		const map_info* info = world.find_map(spot.map);
+		if (std::find(settings.avoid_maps.begin(), settings.avoid_maps.end(), spot.map) != settings.avoid_maps.end())
+		{
+			out.why_not = "avoided map";
+			continue;
+		}
+		if (info && info->recall_impossible)
+		{
+			out.why_not = "no recall there";
+			continue;
+		}
+		if (!enemy.empty() && info && info->location == enemy)
+		{
+			out.why_not = "the other town's map";
+			continue;
+		}
+		if (!map_admits_level(world, spot.map, level, settings.level_band_margin))
+		{
+			out.why_not = "outside the map's level band";
+			continue;
+		}
+		if (!spot.random_cell && std::any_of(spot.mix.begin(), spot.mix.end(), [&](const mix_entry& entry)
+		{
+			const npc_info* npc = data.npc(entry.npc_config_id);
+			return !entry.roaming && npc && is_dangerous(*npc, level, input.me.max_hp);
+		}))
+		{
+			out.why_not = "its monster would kill it fast";
+			continue;
+		}
+		const map_reach& where = reach_of(spot.map);
+		if (!where.cost)
+		{
+			out.why_not = "unreachable";
+			continue;
+		}
+		if (!spot.random_cell && std::any_of(where.zones.begin(), where.zones.end(),
+			[&spot](const danger_zone& zone) { return zone.overlaps(spot.map, spot.x, spot.y, spot.width, spot.height); }))
+		{
+			out.why_not = "next to monsters that would kill it fast";
+			continue;
+		}
+		out.danger_share = dangerous_share(data, spot, input.me, input.monster);
+		if (out.danger_share > settings.max_danger_share * (settings.danger_caution_base - caution))
+		{
+			out.why_not = "too many of the monsters about it are too strong for it";
+			continue;
+		}
+		out.route_cost = *where.cost;
+		out.depth = where.depth;
+		if (const std::string_view deep = too_deep(settings, out.depth, input); !deep.empty())
+		{
+			out.why_not = deep;
+			continue;
+		}
+		out.prior = prior_exp_per_hour(settings, data, spot, input.me, input.monster);
+		if (out.prior <= 0.0)
+		{
+			out.why_not = "nothing there it would take";
+			continue;
+		}
+		const spot_stats* measured = learned_at(learned, spot);
+		out.estimate = blended_exp_per_hour(settings, out.prior, measured);
+		out.learned_hours = measured ? measured->seconds / 3600.0 : 0.0;
+		out.visits = measured ? measured->visits : 0;
+		out.bad_ends = measured ? std::max(measured->bad_ends, 0.0) : 0.0;
+		out.death_factor = i < death_factors.size() ? death_factors[i] : 1.0;
+		out.explore = exploration_bonus(settings, input.curiosity, total_visits, out.visits);
+		double score = out.estimate * std::pow(1.0 - out.danger_share, settings.danger_weight) * out.death_factor * (1.0 + out.explore)
+			/ (1.0 + out.bad_ends * settings.bad_end_weight) / (1.0 + out.route_cost * settings.door_penalty);
+		if (spot.map == input.current_map) score *= settings.current_map_bonus;
+		if (!farm.empty() && spot.map == farm) score *= settings.home_farm_bonus;
+		if (!input.last_spot.empty() && spot.key() == input.last_spot) score *= settings.last_spot_bonus;
+		out.score = score;
+		out.eligible = true;
+	}
+	return ranks;
+}
+
+std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random)
+{
+	const double spread = std::clamp(curiosity, 0.0, 1.0) / 2.0;
+	std::uniform_real_distribution<double> stretch(1.0 - spread, 1.0 + spread);
+	std::optional<std::size_t> best;
+	double best_score = 0.0;
+	for (std::size_t i = 0; i < ranks.size(); ++i)
+	{
+		if (!ranks[i].eligible) continue;
+		const double score = ranks[i].score * stretch(random);
+		if (!best || score > best_score)
+		{
+			best = i;
+			best_score = score;
+		}
+	}
+	return best;
+}
+
+std::optional<william_trip> william_route(const travel_settings& settings, const game_data& data, std::string_view location, int level,
+	std::uint64_t gold, std::string_view from, std::string_view to)
+{
+	if (!settings.william) return std::nullopt;
+	const std::string town = location == "aresden" || location == "elvine" ? std::string(location) : std::string();
+	const std::string hall = cityhall_of(town);
+	if (hall.empty()) return std::nullopt;   // a traveller or a hunter: the rows need a citizen of the town (and hunters are refused)
+	const world_data& world = data.world();
+	const std::string_view enemy = enemy_town_of(location);
+	const auto direct = find_map_route(world, from, to, level, enemy);
+	const auto to_hall = find_map_route(world, from, hall, level, enemy);
+	if (!to_hall) return std::nullopt;
+	const int hall_cost = to_hall->empty() ? 0 : map_route_cost(world, *to_hall);
+	std::optional<william_trip> best;
+	for (const paid_teleport& row : data.paid_teleports())
+	{
+		if (row.npc_name != "William" || row.source_location != town) continue;
+		if (row.side != town && row.side != "both" && row.side != "all") continue;
+		if (level < row.min_level || level >= row.max_level || !map_admits_level(world, row.dest_map, level)) continue;
+		if (gold < static_cast<std::uint64_t>(std::max(row.cost, 0)) + static_cast<std::uint64_t>(std::max(settings.william_gold_reserve, 0))) continue;
+		const auto onward = find_map_route(world, row.dest_map, to, level, enemy);
+		if (!onward) continue;
+		const int via = hall_cost + settings.william_door_cost + (onward->empty() ? 0 : map_route_cost(world, *onward));
+		const int saving = direct ? (direct->empty() ? 0 : map_route_cost(world, *direct)) - via : settings.william_min_saving;
+		if (saving < settings.william_min_saving || (best && saving <= best->saving)) continue;
+		best = william_trip{row.id, hall, row.dest_map, row.cost, saving};
+	}
+	return best;
+}
+
+} // namespace hb::bot_host

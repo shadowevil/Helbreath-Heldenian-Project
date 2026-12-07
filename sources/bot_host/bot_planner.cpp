@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <format>
 
 namespace hb::bot_host
 {
@@ -37,6 +38,16 @@ constexpr double low_level_multiplier_top = 80.0; // get_exp: 1.025 + 0.025 x (8
 static double exp_multiplier(int level)
 {
 	return level < low_level_multiplier_top ? 1.025 + 0.025 * (low_level_multiplier_top - level) : 1.0;
+}
+
+double kill_exp(const npc_info& npc, int level)
+{
+	return (npc.exp_min + npc.exp_max) / 2.0 * exp_multiplier(level);
+}
+
+std::string hunting_spot::key() const
+{
+	return std::format("{} {},{}", map, x, y);
 }
 
 bool is_prey(const npc_info& npc)
@@ -147,7 +158,7 @@ target_score score_target(const npc_info& npc, const monster_stats* learned, con
 		score.why_not = "too risky";
 		return score;
 	}
-	const double exp_mid = (npc.exp_min + npc.exp_max) / 2.0 * exp_multiplier(me.level);
+	const double exp_mid = kill_exp(npc, me.level);
 	const double seconds = score.seconds_to_kill + std::max(distance - 1, 0) * walk_seconds_per_tile;
 	score.value = exp_mid / std::max(seconds, 0.5) * (1.0 - std::min(score.risk, 1.0));
 	score.eligible = true;
@@ -323,23 +334,15 @@ item_judgement judge_item(const game_data& data, const bot_character& character,
 	return {keep_verdict::keep, "worth selling"};
 }
 
-const std::vector<std::string>& starter_maps()
+bool map_admits_level(const world_data& world, std::string_view map, int level, int margin)
 {
-	static const std::vector<std::string> maps{"default", "arefarm", "elvfarm"};
-	return maps;
-}
-
-/// <summary>Whether a map's level range lets a character of this level in (maps rows; a map world.db lacks is let in).</summary>
-static bool map_admits(const game_data& data, const std::string& map, int level)
-{
-	const map_info* info = data.world().find_map(map);
+	const map_info* info = world.find_map(map);
 	if (!info) return true;
 	if (info->level_limit > 0 && level < info->level_limit) return false;
-	return info->upper_level_limit <= 0 || level <= info->upper_level_limit;
+	return info->upper_level_limit <= 0 || level + std::max(margin, 0) <= info->upper_level_limit;
 }
 
-/// <summary>Whether a monster is too strong to go near: two hits at its maximum kill the bot, or the stone golem and giant ant overrides.</summary>
-static bool dangerous(const npc_info& npc, int level, int max_hp)
+bool is_dangerous(const npc_info& npc, int level, int max_hp)
 {
 	if (npc.id == stone_golem_config && level < stone_golem_safe_level) return true;
 	if (npc.id == giant_ant_config && level < giant_ant_safe_level) return true;
@@ -353,7 +356,7 @@ std::vector<danger_zone> danger_zones(const game_data& data, const std::vector<s
 	{
 		if (std::find(maps.begin(), maps.end(), spot.map) == maps.end()) continue;
 		const npc_info* npc = data.npc(spot.npc_config_id);
-		if (!npc || !dangerous(*npc, level, max_hp)) continue;
+		if (!npc || !is_dangerous(*npc, level, max_hp)) continue;
 		zones.push_back({spot.map, spot.x - danger_margin, spot.y - danger_margin, spot.x + spot.width - 1 + danger_margin,
 			spot.y + spot.height - 1 + danger_margin, spot.npc_config_id});
 	}
@@ -363,64 +366,6 @@ std::vector<danger_zone> danger_zones(const game_data& data, const std::vector<s
 bool in_danger(const std::vector<danger_zone>& zones, std::string_view map, tile_pos tile)
 {
 	return std::any_of(zones.begin(), zones.end(), [&](const danger_zone& zone) { return zone.contains(map, tile); });
-}
-
-std::vector<hunting_spot> hunting_spots(const game_data& data, const std::vector<std::string>& maps, int level, int max_hp)
-{
-	const std::vector<danger_zone> zones = danger_zones(data, maps, level, max_hp);
-	std::vector<hunting_spot> spots;
-	for (const spot_generator& spot : data.spot_generators())
-	{
-		if (std::find(maps.begin(), maps.end(), spot.map) == maps.end() || !map_admits(data, spot.map, level)) continue;
-		const npc_info* npc = data.npc(spot.npc_config_id);
-		if (!npc || !is_prey(*npc) || dangerous(*npc, level, max_hp) || spot.width <= 0 || spot.height <= 0 || spot.max_mobs <= 0) continue;
-		if (std::any_of(zones.begin(), zones.end(), [&spot](const danger_zone& zone) { return zone.overlaps(spot.map, spot.x, spot.y, spot.width, spot.height); }))
-		{
-			continue;
-		}
-		const double hp_mid = std::max((npc->hp_min + npc->hp_max) / 2.0, 1.0);
-		const double exp_mid = (npc->exp_min + npc->exp_max) / 2.0;
-		spots.push_back({spot.map, spot.x, spot.y, spot.width, spot.height, spot.npc_config_id, spot.max_mobs, spot.max_mobs * exp_mid / hp_mid});
-	}
-	return spots;
-}
-
-std::vector<std::optional<int>> spot_doors(const world_data& world, std::string_view from, const std::vector<hunting_spot>& spots, int level)
-{
-	std::vector<std::optional<int>> doors;
-	doors.reserve(spots.size());
-	for (const hunting_spot& spot : spots)
-	{
-		const auto route = find_map_route(world, from, spot.map, level);
-		doors.push_back(route ? std::optional<int>(static_cast<int>(route->size())) : std::nullopt);
-	}
-	return doors;
-}
-
-std::optional<std::size_t> choose_spot(const std::vector<hunting_spot>& spots, const std::vector<std::optional<int>>& doors,
-	std::string_view current_map, std::string_view home_farm, double curiosity, std::mt19937& random, const std::vector<double>& factors)
-{
-	constexpr double current_map_bonus = 1.5;   // a player hunts where they stand before travelling
-	constexpr double home_farm_bonus = 1.25;
-	const double spread = std::clamp(curiosity, 0.0, 1.0) / 2.0;
-	std::uniform_real_distribution<double> stretch(1.0 - spread, 1.0 + spread);
-	std::optional<std::size_t> best;
-	double best_score = 0.0;
-	for (std::size_t i = 0; i < spots.size() && i < doors.size(); ++i)
-	{
-		if (!doors[i]) continue;
-		double score = spots[i].value / (1.0 + *doors[i] * 0.5);
-		if (spots[i].map == current_map) score *= current_map_bonus;
-		if (!home_farm.empty() && spots[i].map == home_farm) score *= home_farm_bonus;
-		if (i < factors.size()) score *= factors[i];
-		score *= stretch(random);
-		if (!best || score > best_score)
-		{
-			best = i;
-			best_score = score;
-		}
-	}
-	return best;
 }
 
 std::string home_farm_of(std::string_view town)
@@ -452,20 +397,6 @@ std::string_view citizenship_refusal(int level, std::string_view location, std::
 	if (map != hall) return "not in the home town's city hall";
 	if (!map_row || map_row->location != home_town) return "the city hall's maps row is not of the home town";
 	return {};
-}
-
-std::vector<std::string> maps_for_side(const world_data& world, const std::vector<std::string>& maps, std::string_view location)
-{
-	std::string_view enemy;
-	if (location.starts_with("are")) enemy = "elvine";
-	else if (location.starts_with("elv")) enemy = "aresden";
-	std::vector<std::string> allowed;
-	for (const std::string& map : maps)
-	{
-		const map_info* row = world.find_map(map);
-		if (enemy.empty() || !row || row->location != enemy) allowed.push_back(map);
-	}
-	return allowed;
 }
 
 } // namespace hb::bot_host

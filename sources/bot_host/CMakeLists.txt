@@ -39,6 +39,7 @@ set(BOT_HOST_SOURCES
     bot_population.cpp
     bot_routes.cpp
     bot_session.cpp
+    bot_spots.cpp
     bot_tasks.cpp
     bot_tasks_hunt.cpp
     bot_tasks_survival.cpp

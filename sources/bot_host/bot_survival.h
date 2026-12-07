@@ -164,11 +164,11 @@ double area_danger(const std::vector<death_record>& deaths, std::string_view map
 /// <summary>The summed weights of the deaths by a monster kind (killer_config), times killer_kind_share.</summary>
 double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds);
 
-/// <summary>The factor a danger puts on a score: 1 / (1 + (20 + 20 x caution) x danger). A fresh death is 21 to 41 times less, above
-/// choose_spot's largest bonus-and-stretch spread (about 5.6), so the bot avoids it while any other spot is reachable.</summary>
+/// <summary>The factor a danger puts on a score: 1 / (1 + (20 + 20 x caution) x danger). A fresh death is 21 to 41 times less, so a
+/// spot it just died at loses to any comparable one (rank_spots, bot_spots.h).</summary>
 double danger_factor(double danger, double caution);
 
-/// <summary>Each spot's factor for choose_spot: the danger of deaths round it and by its monster kind.</summary>
+/// <summary>Each spot's factor for rank_spots: the danger of deaths round it and by its monster kind.</summary>
 std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
 	double caution);
 

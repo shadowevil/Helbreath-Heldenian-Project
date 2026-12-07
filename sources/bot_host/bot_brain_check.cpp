@@ -8,8 +8,10 @@
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_magic.h"
+#include "bot_map.h"
 #include "bot_planner.h"
 #include "bot_routes.h"
+#include "bot_spots.h"
 #include "bot_stat_plan.h"
 #include "bot_survival.h"
 #include "bot_wire.h"
@@ -25,6 +27,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <random>
 #include <string>
@@ -529,28 +532,9 @@ static void check_judge_item(check_list& checks, const game_data& data)
 static void check_spots(check_list& checks, const game_data& data)
 {
 	const bot_character character = level_one(data);
-	const std::vector<danger_zone> zones = danger_zones(data, starter_maps(), 1, character.max_hp);
+	const std::vector<danger_zone> zones = danger_zones(data, {"default", "arefarm", "elvfarm"}, 1, character.max_hp);
 	const bool golem_zone = std::any_of(zones.begin(), zones.end(), [](const danger_zone& zone) { return zone.map == "arefarm" && zone.npc_config_id == 13; });
 	checks.expect(golem_zone, "spots: the arefarm stone golems are a danger zone at level 1", std::format("{} zones", zones.size()));
-
-	const std::vector<hunting_spot> spots = hunting_spots(data, starter_maps(), 1, character.max_hp);
-	bool clear = true;
-	bool on_default = false;
-	for (const hunting_spot& spot : spots)
-	{
-		on_default = on_default || spot.map == "default";
-		for (const danger_zone& zone : zones) clear = clear && !zone.overlaps(spot.map, spot.x, spot.y, spot.width, spot.height);
-	}
-	checks.expect(!spots.empty() && on_default && clear, "spots: level-1 hunting spots, some on default, none in a danger zone",
-		std::format("{} spots", spots.size()));
-
-	const std::vector<std::optional<int>> doors = spot_doors(data.world(), "default", spots, 1);
-	std::mt19937 random(7);
-	const auto choice = choose_spot(spots, doors, "default", home_farm_of("aresden"), 0.5, random);
-	checks.expect(choice.has_value(), "spots: a bot on default finds a reachable spot", choice ? std::format("{} {},{} npc {}", spots[*choice].map,
-		spots[*choice].x, spots[*choice].y, spots[*choice].npc_config_id) : std::string("none"));
-	const std::vector<std::optional<int>> unreachable(spots.size());
-	checks.expect(!choose_spot(spots, unreachable, "default", "", 0.5, random), "spots: nothing chosen when no spot is reachable");
 }
 
 static void check_survival_thresholds(check_list& checks)
@@ -715,8 +699,9 @@ static void check_death_memory(check_list& checks, const game_data& data)
 		"death memory: another map or a spot far from it is untouched");
 	checks.expect(kind_danger(deaths, 3, 0.0) == killer_kind_share && kind_danger(deaths, 0, 0.0) == 0.0,
 		"death memory: its killer's kind counts half against that kind only");
-	checks.expect(danger_factor(1.0, 0.5) < 1.0 / 5.6 && danger_factor(0.0, 0.5) == 1.0, "death memory: a fresh death outweighs choose_spot's spread",
-		std::format("factor {:.4f}", danger_factor(1.0, 0.5)));
+	checks.expect(std::abs(danger_factor(1.0, 0.0) - 1.0 / 21.0) < 1e-9 && std::abs(danger_factor(1.0, 0.5) - 1.0 / 31.0) < 1e-9
+		&& danger_factor(0.0, 0.5) == 1.0, "death memory: a fresh death divides a spot's score by 21 (caution 0) to 41 (caution 1); none leaves it",
+		std::format("factor {:.4f} at caution 0.5", danger_factor(1.0, 0.5)));
 	checks.expect(killer_config(data, "npc.giant_ant.name") == 3 && killer_config(data, "SomePlayer") == -1 && killer_config(data, "npc..name") == -1,
 		"death memory: the killer key names npc config 3 (giant ant); a player's name none");
 
@@ -729,34 +714,10 @@ static void check_death_memory(check_list& checks, const game_data& data)
 	forget_old_deaths(many, static_cast<double>(many.size()));
 	checks.expect(many.size() == max_deaths_kept && many.front().play_seconds == 5.0, "death memory: at most 40 kept, the oldest dropped");
 
-	// choose_spot: the spot a steady bot picks, then a death in it
 	const bot_character character = level_one(data);
-	const std::vector<hunting_spot> spots = hunting_spots(data, starter_maps(), 1, character.max_hp);
-	const std::vector<std::optional<int>> doors = spot_doors(data.world(), "default", spots, 1);
-	std::mt19937 random(11);
-	const auto usual = choose_spot(spots, doors, "default", home_farm_of("aresden"), 0.0, random);
-	if (!usual)
-	{
-		checks.expect(false, "death memory: a spot to die in");
-		return;
-	}
-	const hunting_spot& spot = spots[*usual];
-	const std::vector<death_record> there{{spot.map, spot.x + spot.width / 2, spot.y + spot.height / 2, "npc.slime.name", 1, 0.0, spot.npc_config_id, 0}};
-	const std::vector<double> factors = spot_death_factors(spots, there, 0.0, 0.5);
-	int returns = 0;
-	for (std::uint32_t seed = 1; seed <= 40; ++seed)
-	{
-		std::mt19937 draw(seed);
-		const auto chosen = choose_spot(spots, doors, "default", home_farm_of("aresden"), 1.0, draw, factors);
-		if (!chosen || chosen == usual) ++returns;
-	}
-	checks.expect(returns == 0, "death memory: after a death there, 40 draws never pick that spot", std::format("{} {},{} npc {}; factor {:.4f}",
-		spot.map, spot.x, spot.y, spot.npc_config_id, factors[*usual]));
-	const std::vector<double> faded = spot_death_factors(spots, there, death_memory_seconds * 5.0, 0.5);
-	checks.expect(faded[*usual] > 0.6, "death memory: 15 h of play later the spot is mostly forgiven", std::format("factor {:.3f}", faded[*usual]));
-
-	const std::vector<danger_zone> young = danger_zones(data, starter_maps(), 1, character.max_hp);
-	const std::vector<danger_zone> older = danger_zones(data, starter_maps(), 5, data.max_hp(5, 14, 17));
+	const std::vector<std::string> farms{"default", "arefarm", "elvfarm"};
+	const std::vector<danger_zone> young = danger_zones(data, farms, 1, character.max_hp);
+	const std::vector<danger_zone> older = danger_zones(data, farms, 5, data.max_hp(5, 14, 17));
 	const auto has_ants = [](const std::vector<danger_zone>& zones)
 	{
 		return std::any_of(zones.begin(), zones.end(), [](const danger_zone& zone) { return zone.npc_config_id == 3; });
@@ -967,13 +928,6 @@ static void check_citizenship(check_list& checks, const game_data& data)
 	}
 	checks.expect(routes, "citizenship: a level 5 traveller can walk to its city hall from default, the farms, the towns and their buildings",
 		missing.empty() ? std::string() : "no route:" + missing);
-
-	const auto for_aresden = maps_for_side(world, starter_maps(), "aresden");
-	const auto for_elvine = maps_for_side(world, starter_maps(), "elvhunter");
-	const auto for_traveller = maps_for_side(world, starter_maps(), "NONE");
-	const auto has = [](const std::vector<std::string>& maps, std::string_view map) { return std::find(maps.begin(), maps.end(), map) != maps.end(); };
-	checks.expect(!has(for_aresden, "elvfarm") && has(for_aresden, "arefarm") && has(for_aresden, "default") && !has(for_elvine, "arefarm")
-		&& has(for_elvine, "elvfarm") && for_traveller.size() == starter_maps().size(), "citizenship: a citizen hunts off the other town's farm");
 
 	// The parser takes the location from either answer
 	bot_character character;
@@ -1797,6 +1751,439 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	std::filesystem::remove(dir, ec);
 }
 
+/// <summary>A sweep's fighter at a level (HH-0669): a warrior puts a point a level into strength and vitality, a mage only into
+/// vitality; each wields the best blacksmith weapon it could (choose_weapon, no budget limit), judged as make_hunt judges it
+/// (weapon_of: a caster too is ranked by its weapon).</summary>
+static fighter sweep_fighter(const game_data& data, const errand_settings& errands, int level, bool mage)
+{
+	bot_character character;
+	character.level = level;
+	character.stats = stat_block{mage ? 10 : std::min(14 + level - 1, 200), std::min(13 + level - 1, 200), 13, 10, 10, 10};
+	character.max_hp = std::max(data.max_hp(level, character.stats.str, character.stats.vit), 1);
+	const auto offer = choose_weapon(errands, data, character, world_stock(data, errand_keeper::blacksmith), std::numeric_limits<std::int32_t>::max(),
+		weapon_rate(nullptr, character.stats.str));
+	if (offer) character.bag[0] = bag_item(data, offer->item_id, -1, true);
+	const weapon_arm arm = weapon_of(data, character);
+	fighter me;
+	me.level = level;
+	me.max_hp = character.max_hp;
+	me.hp = me.max_hp;
+	me.damage_per_swing = arm.damage;
+	me.swing_ms = arm.swing_ms;
+	me.caution = 0.5;
+	return me;
+}
+
+/// <summary>The maps B7 sends a levelling bot to off the farms (HH-0669).</summary>
+constexpr std::array<std::string_view, 6> deep_maps{"aresdend1", "elvined1", "huntzone1", "huntzone2", "huntzone3", "huntzone4"};
+
+static bool on_deep_map(const hunting_spot& spot)
+{
+	return std::find(deep_maps.begin(), deep_maps.end(), spot.map) != deep_maps.end();
+}
+
+/// <summary>A sweep bot in its town, well supplied (10 potions, a recall scroll, food), choosing without curiosity.</summary>
+static travel_input sweep_input(const game_data& data, const bot_config& config, std::string_view town, int level, bool mage)
+{
+	travel_input input;
+	input.me = sweep_fighter(data, config.errands, level, mage);
+	input.location = level >= 5 ? std::string(town) : std::string("NONE");
+	input.home_town = std::string(town);
+	input.current_map = std::string(town);
+	input.curiosity = 0.0;
+	input.health_potions = 10;
+	input.can_recall = true;
+	input.food = 3;
+	input.hunger = 80;
+	input.logout_timeout_seconds = config.logout.task_timeout_seconds;
+	return input;
+}
+
+static void check_spot_catalogue(check_list& checks, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	const auto cells_on = [&spots](std::string_view map)
+	{
+		return std::count_if(spots.begin(), spots.end(), [map](const hunting_spot& spot) { return spot.random_cell && spot.map == map && !spot.mix.empty(); });
+	};
+	const auto fixed = std::count_if(spots.begin(), spots.end(), [](const hunting_spot& spot) { return !spot.random_cell; });
+	bool all = true;
+	std::string counts;
+	for (const std::string_view map : deep_maps)
+	{
+		const auto cells = cells_on(map);
+		all = all && cells > 0;
+		counts += std::format(" {}:{}", map, cells);
+	}
+	checks.expect(fixed > 0 && all, "travel catalogue: spawn areas, and random cells with a mix on each d1 map and huntzone",
+		std::format("{} spots, {} spawn areas;{}", spots.size(), fixed, counts));
+	const hunting_spot* found = spots.empty() ? nullptr : catalogue.find(spots.back().key());
+	checks.expect(found == &spots.back() && !catalogue.find("nowhere 0,0"), "travel catalogue: a spot is found by its key, a missing key finds nothing");
+}
+
+static void check_travel_sweep(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	// Levels 1-180 from the town, both sides, both builds: a spot in its level band at every level, a d1 map or huntzone open at 20-60,
+	// and where the priors alone would send it (HH-0669)
+	const travel_settings& travel = config.travel;
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	std::mt19937 random(11);
+	for (const std::string_view town : {std::string_view("aresden"), std::string_view("elvine")})
+	{
+		for (const bool mage : {false, true})
+		{
+			bool always = true;
+			std::string gaps;
+			std::optional<int> moved;
+			bool deep_open = true;
+			std::string deep_gaps;
+			std::string last_map;
+			std::string path;
+			for (int level = 1; level <= 180; ++level)
+			{
+				const std::vector<spot_rank> ranks = rank_spots(travel, data, spots, sweep_input(data, config, town, level, mage));
+				const auto choice = pick_spot(ranks, 0.0, random);
+				const std::string map = choice ? spots[ranks[*choice].index].map : std::string("none");
+				if (!choice || !map_admits_level(data.world(), map, level))
+				{
+					always = false;
+					if (gaps.size() < 200) gaps += std::format(" {}", level);
+				}
+				if (!moved && choice && on_deep_map(spots[ranks[*choice].index])) moved = level;
+				// The best open spot on a d1 map or huntzone, against the choice
+				const spot_rank* best_deep = nullptr;
+				for (const spot_rank& rank : ranks)
+				{
+					if (rank.eligible && on_deep_map(spots[rank.index]) && (!best_deep || rank.score > best_deep->score)) best_deep = &rank;
+				}
+				if (level >= 20 && level <= 60 && !best_deep)
+				{
+					deep_open = false;
+					deep_gaps += std::format(" {}", level);
+				}
+				if (level % 10 == 0 && level <= 60)
+				{
+					path += std::format(" [{}: {} {:.0f}/h, best deep {} {:.0f}/h]", level, choice ? spots[ranks[*choice].index].key() : map,
+						choice ? ranks[*choice].estimate : 0.0, best_deep ? spots[best_deep->index].key() : "none", best_deep ? best_deep->estimate : 0.0);
+				}
+				if (map != last_map)
+				{
+					path += std::format(" {}:{}", level, map);
+					last_map = map;
+				}
+			}
+			const std::string who = std::format("{} {}", town, mage ? "mage" : "warrior");
+			checks.expect(always, std::format("travel sweep: {}: a reachable spot inside its level band at every level 1-180", who),
+				always ? std::format("maps by level:{}", path) : std::format("none at levels{}; maps by level:{}", gaps, path));
+			// On priors alone a lone bot may keep to a dense spawn area (the town's scorpions, the farm's golems); the move off them comes
+			// from what it measures there (crowding, a slow kill), which check_travel_learning covers. Reported, not required.
+			hb::logger::log("brain-check NOTE travel sweep: {}: first on a d1 map or huntzone by prior alone: {}", who,
+				moved ? std::format("level {}", *moved) : std::string("never"));
+			checks.expect(deep_open, std::format("travel sweep: {}: a d1 map or huntzone of its side is open to it at every level 20-60", who),
+				deep_open ? std::string() : std::format("closed at levels{}", deep_gaps));
+		}
+	}
+}
+
+static void check_travel_learning(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	// A warrior of level 30 to 45 whose spots measure a fifth of their prior (crowded, or slower kills than the model) moves on from
+	// them, and reaches a d1 map or huntzone within a few sessions (HH-0669)
+	constexpr int sessions = 30;
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	for (const int level : {30, 38, 45})
+	{
+		std::vector<spot_stats> learned;
+		std::mt19937 random(5);
+		std::string path;
+		std::optional<int> reached_deep;
+		for (int session = 1; session <= sessions; ++session)
+		{
+			travel_input input = sweep_input(data, config, "aresden", level, false);
+			input.learned = &learned;
+			const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
+			const auto choice = pick_spot(ranks, 0.0, random);
+			if (!choice) break;
+			const hunting_spot& spot = spots[ranks[*choice].index];
+			path += std::format(" {}:{} {:.0f}/h", session, spot.key(), ranks[*choice].estimate);
+			if (session == sessions)
+			{
+				// Why the deep maps lost, for the report
+				const spot_rank* best_deep = nullptr;
+				for (const spot_rank& rank : ranks)
+				{
+					if (rank.eligible && on_deep_map(spots[rank.index]) && (!best_deep || rank.score > best_deep->score)) best_deep = &rank;
+				}
+				path += std::format(" | chosen score {:.0f}; best deep {}", ranks[*choice].score, best_deep ? std::format("{} score {:.0f} ({:.0f}/h, "
+					"danger {:.0f}%, route {})", spots[best_deep->index].key(), best_deep->score, best_deep->estimate, best_deep->danger_share * 100.0,
+					best_deep->route_cost) : std::string("none"));
+			}
+			if (on_deep_map(spot))
+			{
+				reached_deep = session;
+				break;
+			}
+			learn_visit(config.travel, learned, spot, 3600.0, ranks[*choice].prior * 0.2, 0, 0, 0, false, 0);
+		}
+		checks.expect(reached_deep.has_value(), std::format("travel learning: a level-{} warrior's spots that measure a fifth of their prior "
+			"give way to a d1 map or huntzone within {} sessions", level, sessions),
+			std::format("{};{}", reached_deep ? std::format("session {}", *reached_deep) : std::string("never"), path));
+	}
+}
+
+static void check_spot_choice(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	// A new character on default finds a spot clear of the danger zones; from a map with no route, nothing
+	travel_input input = sweep_input(data, config, "aresden", 1, false);
+	input.current_map = "default";
+	std::mt19937 random(7);
+	std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
+	const auto usual = pick_spot(ranks, 0.0, random);
+	const hunting_spot* spot = usual ? &spots[ranks[*usual].index] : nullptr;
+	const std::vector<danger_zone> zones = spot ? danger_zones(data, {spot->map}, 1, input.me.max_hp) : std::vector<danger_zone>{};
+	const bool clear = spot && std::none_of(zones.begin(), zones.end(),
+		[spot](const danger_zone& zone) { return zone.overlaps(spot->map, spot->x, spot->y, spot->width, spot->height); });
+	checks.expect(clear, "spots: a level-1 bot on default finds a reachable spot clear of the danger zones", spot ? spot->key() : std::string("none"));
+	// The arefarm slimes at 193,102 lie inside the stone golems' danger zone (185,80, grown by danger_margin) at level 1
+	const auto near_golems = std::find_if(ranks.begin(), ranks.end(), [&spots](const spot_rank& rank)
+	{
+		const hunting_spot& candidate = spots[rank.index];
+		return !candidate.random_cell && candidate.map == "arefarm" && candidate.x == 193 && candidate.y == 102;
+	});
+	checks.expect(near_golems != ranks.end() && !near_golems->eligible && near_golems->why_not == "next to monsters that would kill it fast",
+		"spots: a spawn area overlapping a danger zone is not taken", near_golems != ranks.end() ? std::string(near_golems->why_not) : "no such spot");
+	input.current_map = "nowhere";
+	checks.expect(!pick_spot(rank_spots(config.travel, data, spots, input), 0.0, random), "spots: nothing chosen when no spot is reachable");
+	if (!spot) return;
+
+	// HH-0666 death memory: a fresh death at its usual spot keeps it away; 15 h of play later it is mostly forgiven
+	input.current_map = "default";
+	input.curiosity = 1.0;
+	const std::vector<death_record> there{{spot->map, spot->x + spot->width / 2, spot->y + spot->height / 2, "npc.slime.name", 1, 0.0, spot->npc_config_id, 0}};
+	input.deaths = &there;
+	ranks = rank_spots(config.travel, data, spots, input);
+	int returns = 0;
+	for (std::uint32_t seed = 1; seed <= 40; ++seed)
+	{
+		std::mt19937 draw(seed);
+		const auto chosen = pick_spot(ranks, input.curiosity, draw);
+		if (!chosen || spots[ranks[*chosen].index].key() == spot->key()) ++returns;
+	}
+	const std::vector<double> factors = spot_death_factors(spots, there, 0.0, 0.5);
+	const std::vector<double> faded = spot_death_factors(spots, there, death_memory_seconds * 5.0, 0.5);
+	const std::size_t index = ranks[*usual].index;
+	checks.expect(returns == 0, "death memory: after a death there, 40 draws never pick that spot", std::format("{}; factor {:.4f}", spot->key(),
+		factors[index]));
+	checks.expect(faded[index] > 0.6, "death memory: 15 h of play later the spot is mostly forgiven", std::format("factor {:.3f}", faded[index]));
+
+	// A citizen hunts off the other town's maps (the server force-recalls it there); a traveller keeps them
+	const auto open_on = [&](std::string_view town, std::string_view location, std::string_view map)
+	{
+		travel_input side = sweep_input(data, config, town, 10, false);
+		side.location = std::string(location);
+		const std::vector<spot_rank> judged = rank_spots(config.travel, data, spots, side);
+		return std::any_of(judged.begin(), judged.end(), [&](const spot_rank& rank) { return rank.eligible && spots[rank.index].map == map; });
+	};
+	checks.expect(!open_on("aresden", "aresden", "elvfarm") && open_on("aresden", "aresden", "arefarm") && !open_on("elvine", "elvine", "arefarm")
+		&& open_on("aresden", "NONE", "elvfarm"), "citizenship: a citizen hunts off the other town's farm; a traveller may use both");
+}
+
+static void check_spot_danger(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	// HH-0669 live run: level 22-27 bots died on 2ndmiddle's skeleton spot (152,51) under "danger 0%", to skeletons, helhounds, a troll,
+	// a zombie and a clay golem; its own spawns were the only kind counted. A fighter like theirs: HP 159 (measured, the escape line),
+	// a weapon of 6 a swing (unverified)
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	const auto found = std::find_if(spots.begin(), spots.end(), [](const hunting_spot& spot)
+	{
+		return !spot.random_cell && spot.map == "2ndmiddle" && spot.x == 152 && spot.y == 51;
+	});
+	if (found == spots.end())
+	{
+		checks.expect(false, "spot danger: 2ndmiddle 152,51 is in the catalogue");
+		return;
+	}
+	const auto roaming = std::count_if(found->mix.begin(), found->mix.end(), [](const mix_entry& entry) { return entry.roaming; });
+	travel_input input = sweep_input(data, config, "aresden", 25, false);
+	input.me.max_hp = 159;
+	input.me.hp = 159;
+	input.me.damage_per_swing = 6.0;
+	input.me.swing_ms = 700;
+	const std::size_t index = static_cast<std::size_t>(found - spots.begin());
+	const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
+	const spot_rank& rank = ranks[index];
+	std::string kinds;
+	for (const mix_entry& entry : found->mix)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		kinds += std::format(" {}{}:{:.1f}{}", entry.roaming ? "~" : "", npc ? npc->name : "?", entry.weight,
+			npc && too_strong(*npc, input.me, input.monster) ? "!" : "");
+	}
+	checks.expect(roaming > 0 && rank.danger_share > 0.0, "spot danger: 2ndmiddle's skeleton spot counts the random generator's monsters and "
+		"the spawn areas about it, and some are too strong for a level-25 bot of 159 HP",
+		std::format("danger {:.0f}%, {}{}; kinds (~ roaming, ! too strong):{}", rank.danger_share * 100.0, rank.eligible ? "open" : "closed: ",
+			rank.eligible ? "" : std::string(rank.why_not), kinds));
+
+	// A visit there that ended badly halves the score; a second takes it to a third
+	if (!rank.eligible) return;
+	spot_stats bad;
+	bad.map = found->map;
+	bad.cell_x = found->x;
+	bad.cell_y = found->y;
+	bad.visits = 1;
+	bad.bad_ends = 1.0;
+	std::vector<spot_stats> learned{bad};
+	input.learned = &learned;
+	const double once = rank_spots(config.travel, data, spots, input)[index].score;
+	learned[0].bad_ends = 2.0;
+	const double twice = rank_spots(config.travel, data, spots, input)[index].score;
+	checks.expect(std::abs(once / rank.score - 0.5) < 1e-6 && std::abs(twice / rank.score - 1.0 / 3.0) < 1e-6,
+		"spot danger: one visit that ended badly halves a spot's score, two take it to a third (bad_end_weight 1)",
+		std::format("{:.0f} -> {:.0f} -> {:.0f}", rank.score, once, twice));
+}
+
+static void check_william(check_list& checks, const game_data& data)
+{
+	// teleport_destinations rows 3 and 4: William to dglv2 for 3000 gold, levels 20-250; dglv2 itself admits level 40 and up
+	const travel_settings travel;
+	const auto trip = william_route(travel, data, "aresden", 45, 100000, "aresden", "dglv2");
+	const auto elvine = william_route(travel, data, "elvine", 45, 100000, "elvine", "dglv2");
+	checks.expect(trip && trip->dest_map == "dglv2" && elvine && elvine->dest_map == "dglv2", "william: a level-45 citizen of either town takes William to dglv2",
+		trip ? std::format("{} from {}, {} gold, saves {}", trip->dest_map, trip->hall, trip->cost, trip->saving) : std::string("none"));
+	travel_settings off;
+	off.william = false;
+	checks.expect(!william_route(travel, data, "aresden", 30, 100000, "aresden", "dglv2") && !william_route(travel, data, "aresden", 45, 1000, "aresden", "dglv2")
+		&& !william_route(travel, data, "NONE", 45, 100000, "aresden", "dglv2") && !william_route(off, data, "aresden", 45, 100000, "aresden", "dglv2"),
+		"william: no trip below the destination's level band, without the gold, for a traveller, or with travel.william off");
+}
+
+static void check_depth_limits(check_list& checks)
+{
+	// deep_free_doors 1, 4 potions to fight back out, 2 more a door without a recall, walk 75 s a door inside 80% of the timeout
+	const travel_settings travel;
+	travel_input input;
+	input.logout_timeout_seconds = 600;
+	input.food = 1;
+	input.hunger = 80;
+	input.can_recall = false;
+	input.health_potions = 3;
+	const bool free_ok = too_deep(travel, 1, input).empty();
+	const bool few = !too_deep(travel, 2, input).empty();
+	input.health_potions = 6;
+	const bool enough = too_deep(travel, 2, input).empty();
+	input.can_recall = true;
+	input.health_potions = 3;
+	// 2ndmiddle (depth 2) in the live run: escapes there with a recall scroll and no potions; the scroll is no help mid-fight
+	const bool recall_needs_potions = !too_deep(travel, 2, input).empty();
+	input.health_potions = 4;
+	const bool recall_ok = too_deep(travel, 2, input).empty();
+	input.can_recall = false;
+	input.health_potions = 100;
+	const bool far_walk = !too_deep(travel, 7, input).empty();
+	input.can_recall = true;
+	const bool far_recall_ok = too_deep(travel, 7, input).empty();
+	input.food = 0;
+	input.hunger = 30;
+	const bool hungry = !too_deep(travel, 3, input).empty();
+	checks.expect(free_ok && few && enough && recall_needs_potions && recall_ok && far_walk && far_recall_ok && hungry,
+		"travel depth: free within 1 door; past it 4 potions to fight back out, recall or not, and 2 more a door without one; no walk home "
+		"longer than the logout allows; no deep trip hungry without food");
+	const bool stay_shallow = drained(travel, 1, 0, false, 0, 0).empty();
+	const bool no_potions = !drained(travel, 2, 1, false, 1, 80).empty();
+	const bool recall_leaves = !drained(travel, 2, 1, true, 1, 80).empty();
+	const bool supplied_stays = drained(travel, 2, 2, true, 1, 80).empty();
+	const bool starving = !drained(travel, 3, 5, true, 0, 25).empty();
+	const bool fed = drained(travel, 3, 5, true, 1, 10).empty();
+	checks.expect(stay_shallow && no_potions && recall_leaves && supplied_stays && starving && fed,
+		"travel drain: a deep hunt leaves under 2 potions, recall or not, or hungry without food; a shallow one never");
+}
+
+static void check_spot_learning(check_list& checks)
+{
+	const travel_settings travel;   // prior weight 900 s, learn window 14400 s
+	hunting_spot spot;
+	spot.map = "huntzone1";
+	spot.x = 100;
+	spot.y = 100;
+	spot.width = 50;
+	spot.height = 50;
+	std::vector<spot_stats> learned;
+	const double before = blended_exp_per_hour(travel, 1000.0, learned_at(learned, spot));
+	learn_visit(travel, learned, spot, 1800.0, 3000.0, 10, 0, 1, false, 0);
+	const spot_stats* entry = learned_at(learned, spot);
+	const double after = blended_exp_per_hour(travel, 1000.0, entry);
+	checks.expect(std::abs(before - 1000.0) < 0.5 && entry && entry->visits == 1 && std::abs(after - 4333.3) < 1.0,
+		"travel learning: the prior alone before a visit; a 6000/h half hour pulls 1000/h to (250 + 3000) / 2700 s = 4333/h",
+		std::format("{:.1f} then {:.1f}", before, after));
+	learn_visit(travel, learned, spot, 20000.0, -500.0, 0, 1, 0, true, 0);
+	entry = learned_at(learned, spot);
+	const bool faded = entry && learned.size() == 1 && entry->visits == 2 && std::abs(entry->seconds - 14400.0) < 0.01
+		&& std::abs(entry->exp - 3000.0 * 14400.0 / 21800.0) < 0.01 && entry->deaths > 0.0
+		&& std::abs(entry->bad_ends - 14400.0 / 21800.0) < 0.001;
+	checks.expect(faded, "travel learning: a loss counts as no exp, and past the 4 h window the record fades to it (bad ends too)",
+		entry ? std::format("{:.0f} s, {:.0f} exp, {} visits, {:.3f} bad ends", entry->seconds, entry->exp, entry->visits, entry->bad_ends)
+			: std::string("none"));
+
+	// A death on the way out (live run: an escape dropped the visit, the bot died crossing the map): a fled visit counted its bad
+	// end, so the death adds a death only; after a normal close it adds a bad end too; a spot never visited is not charged
+	std::vector<spot_stats> record;
+	learn_visit(travel, record, spot, 150.0, 5000.0, 14, 0, 8, true, 0);
+	const bool fled_charged = charge_death(record, spot, true) && std::abs(record[0].deaths - 1.0) < 1e-9 && std::abs(record[0].bad_ends - 1.0) < 1e-9;
+	const bool normal_charged = charge_death(record, spot, false) && std::abs(record[0].deaths - 2.0) < 1e-9 && std::abs(record[0].bad_ends - 2.0) < 1e-9;
+	hunting_spot elsewhere = spot;
+	elsewhere.x = 1;
+	checks.expect(fled_charged && normal_charged && !charge_death(record, elsewhere, false),
+		"travel learning: a death after a visit closed is charged to that spot (a bad end only if the close was not one already)",
+		record.empty() ? std::string("none") : std::format("{:.0f} deaths, {:.0f} bad ends", record[0].deaths, record[0].bad_ends));
+	// Only a death on the spot's own map, soon after: a trip from it to another spot that dies on the way is the trip's
+	const bool same_map_soon = died_leaving(travel, spot, spot.map, 60);
+	const bool other_map = !died_leaving(travel, spot, "huntzone2", 60);
+	const bool too_late = !died_leaving(travel, spot, spot.map, travel.bad_end_seconds + 1);
+	checks.expect(same_map_soon && other_map && too_late,
+		"travel learning: a death is charged to the last spot only on its map and within bad_end_seconds; a death on the way elsewhere is not");
+	const double bonus_new = exploration_bonus(travel, 1.0, 10, 0);
+	const double bonus_old = exploration_bonus(travel, 1.0, 10, 9);
+	checks.expect(bonus_new > bonus_old && exploration_bonus(travel, 0.0, 10, 0) == 0.0,
+		"travel curiosity: an unvisited spot gets the larger bonus; a bot without curiosity none", std::format("{:.3f} vs {:.3f}", bonus_new, bonus_old));
+}
+
+static void check_travel_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: the travel keys are range-checked; a bots.json without them loads the defaults
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"errands\": {\"health_base\": 6}}");
+	const auto tuned = load("{\"travel\": {\"cell_tiles\": 40, \"avoid_maps\": [\"Abaddon\"], \"william\": false, \"deep_free_doors\": 3}}");
+	const auto small_cell = load("{\"travel\": {\"cell_tiles\": 5}}");
+	const auto bad_share = load("{\"travel\": {\"max_danger_share\": 1.5}}");
+	const auto crossed = load("{\"travel\": {\"min_search_seconds\": 50, \"max_search_seconds\": 10}}");
+	const auto new_keys = load("{\"travel\": {\"spot_reach_tiles\": 20, \"deep_fight_potions\": 6, \"bad_end_weight\": 2.5, \"bad_end_seconds\": 60}}");
+	const auto bad_reach = load("{\"travel\": {\"spot_reach_tiles\": 101}}");
+	const auto bad_weight = load("{\"travel\": {\"bad_end_weight\": -1}}");
+	const travel_settings defaults;
+	const bool new_ok = new_keys && new_keys->travel.spot_reach_tiles == 20 && new_keys->travel.deep_fight_potions == 6
+		&& new_keys->travel.bad_end_weight == 2.5 && new_keys->travel.bad_end_seconds == 60 && !bad_reach && !bad_weight;
+	const bool missing_ok = missing && missing->travel.cell_tiles == defaults.cell_tiles && missing->travel.avoid_maps == defaults.avoid_maps
+		&& missing->travel.william == defaults.william && missing->travel.prior_weight_seconds == defaults.prior_weight_seconds;
+	const bool tuned_ok = tuned && tuned->travel.cell_tiles == 40 && tuned->travel.avoid_maps == std::vector<std::string>{"abaddon"} && !tuned->travel.william
+		&& tuned->travel.deep_free_doors == 3 && tuned->travel.door_penalty == defaults.door_penalty;
+	checks.expect(missing_ok && tuned_ok && new_ok && !small_cell && !bad_share && !crossed,
+		"travel config: missing keys keep their defaults, tuned keys are read (avoid_maps lowercased, the reach, fight potions and bad-end keys); "
+		"a cell under 20 tiles, a danger share past 1, a reach past 100, a negative bad-end weight or a search minimum above its maximum fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -1825,8 +2212,19 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_magic_learning(checks, *data, config.magic);
 		check_magic_choices(checks, *data, config);
 		check_magic_parser(checks, *data);
+		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));
+		spot_catalogue catalogue(*data, maps, config.travel);
+		check_spot_catalogue(checks, catalogue);
+		check_spot_choice(checks, *data, config, catalogue);
+		check_spot_danger(checks, *data, config, catalogue);
+		check_travel_sweep(checks, *data, config, catalogue);
+		check_travel_learning(checks, *data, config, catalogue);
+		check_william(checks, *data);
 	}
 	check_magic_config(checks, config_dir);
+	check_travel_config(checks, config_dir);
+	check_depth_limits(checks);
+	check_spot_learning(checks);
 	check_gait(checks);
 	check_failed_goals(checks);
 	check_movement_config(checks, config_dir);

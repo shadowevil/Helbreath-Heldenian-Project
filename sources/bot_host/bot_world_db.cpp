@@ -22,7 +22,8 @@ std::optional<world_data> world_data::read(sqlite3* db)
 		});
 	if (!teleports_read) return std::nullopt;
 	const bool maps_read = for_each_row(db, "maps",
-		"SELECT map_name, location_name, level_limit, upper_level_limit, random_mob_generator_enabled FROM maps",
+		"SELECT m.map_name, m.location_name, m.level_limit, m.upper_level_limit, m.random_mob_generator_enabled, m.random_mob_generator_level,"
+		" m.recall_impossible, EXISTS (SELECT 1 FROM active_maps a WHERE a.map_name = m.map_name AND a.active <> 0), m.maximum_object FROM maps m",
 		[&data](sqlite3_stmt* row)
 		{
 			map_info info;
@@ -30,6 +31,10 @@ std::optional<world_data> world_data::read(sqlite3* db)
 			info.level_limit = sqlite3_column_int(row, 2);
 			info.upper_level_limit = sqlite3_column_int(row, 3);
 			info.random_mobs = sqlite3_column_int(row, 4) != 0;
+			info.random_level = sqlite3_column_int(row, 5);
+			info.recall_impossible = sqlite3_column_int(row, 6) != 0;
+			info.active = sqlite3_column_int(row, 7) != 0;
+			info.maximum_object = sqlite3_column_int(row, 8);
 			data.m_maps[lowercase_map_name(column_text(row, 0))] = std::move(info);
 		});
 	if (!maps_read) return std::nullopt;

@@ -4,7 +4,9 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_planner.h"
+#include "bot_routes.h"
 #include "bot_session.h"
+#include "bot_spots.h"
 #include "bot_stat_plan.h"
 #include "bot_tasks.h"
 #include "bot_tasks_hunt.h"
@@ -71,6 +73,9 @@ void bot_brain::on_login()
 	m_next_urgent_check_ms = 0;
 	m_urgent_errand = false;
 	m_food_run_failed = false;
+	m_william_after_ms = 0;   // m_spot and m_last_good_spot are kept across the run's sessions
+	m_last_visit.reset();
+	m_visit_open = false;
 	m_casting = true;
 	m_unpaid_in_row = 0;
 	m_cast_backoff_until_ms = 0;
@@ -326,6 +331,15 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 	forget_old_deaths(deaths, m_knowledge.play_seconds());
 	hb::logger::log<hb::log_channel::brain>("{}: died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered", m_knowledge.account(),
 		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size());
+	// Dead on the way out of a spot (an escape dropped the visit, then the walk away killed it): the spot pays for it
+	if (!m_visit_open && m_last_visit
+		&& died_leaving(m_config.travel, m_last_visit->spot, last->map, unix_seconds() - m_last_visit->closed_unix)
+		&& charge_death(m_knowledge.spots(), m_last_visit->spot, m_last_visit->bad))
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: the death is charged to spot {}, left {} s before", m_knowledge.account(),
+			m_last_visit->spot.key(), unix_seconds() - m_last_visit->closed_unix);
+	}
+	m_last_visit.reset();
 	m_knowledge.save(m_knowledge_dir);
 }
 
@@ -546,20 +560,89 @@ void bot_brain::note_errand(bool ok, const errand_totals& totals, const bot_sess
 	m_knowledge.save(m_knowledge_dir);
 }
 
+/// <summary>The town a bot lives from: its side's town, else its home town.</summary>
+static std::string town_of(const bot_character& character, std::string_view home_town)
+{
+	const std::string side = character.side();
+	return side != "none" ? side : std::string(home_town);
+}
+
+bool bot_brain::can_recall(const bot_session& session) const
+{
+	// A scroll only: the hunt's leaving recall reads one (recall_before_ending); the spell stays the escape task's
+	return count_for(m_data, session.character(), item_use::recall) > 0;
+}
+
+void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well,
+	bool bad_end)
+{
+	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, exp, kills, deaths, potions, bad_end, unix_seconds());
+	m_visit_open = false;
+	if (deaths > 0) m_last_visit.reset();   // its death is counted
+	else m_last_visit = closed_visit{spot, unix_seconds(), bad_end};
+	const spot_stats* learned = learned_at(m_knowledge.spots(), spot);
+	const std::string key = spot.key();
+	m_last_good_spot = went_well ? key : std::string();
+	const double hours = learned ? learned->seconds / 3600.0 : 0.0;
+	const double measured = learned && learned->seconds > 0.0 ? learned->exp / learned->seconds * 3600.0 : 0.0;
+	const int visits = learned ? learned->visits : 0;
+	if (m_spot.key == key)
+	{
+		m_spot.learned_hours = hours;
+		m_spot.learned_exp_per_hour = measured;
+		m_spot.visits = visits;
+	}
+	hb::logger::log<hb::log_channel::brain>("{}: spot {} visit: {:.1f} min, {:.0f} exp ({:.0f}/h), {} kills, {} deaths, {} potions{}; measured there "
+		"{:.0f}/h over {:.2f} h in {} visits, {:.1f} bad ends", m_knowledge.account(), key, seconds / 60.0, exp,
+		seconds > 0.0 ? exp / seconds * 3600.0 : 0.0, kills, deaths, potions, bad_end ? ", ended badly" : "", measured, hours, visits,
+		learned ? learned->bad_ends : 0.0);
+	m_knowledge.save(m_knowledge_dir);
+}
+
+void bot_brain::note_william(bool ok, std::string_view dest, std::string_view why)
+{
+	if (ok) return;
+	m_william_after_ms = now_ms() + static_cast<bot_time>(m_config.travel.william_backoff_minutes) * 60000;
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: William trip to {} failed ({}); no other for {} min", m_knowledge.account(), dest,
+		why, m_config.travel.william_backoff_minutes);
+}
+
 std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wander_score, std::string_view note)
 {
 	const bot_character& character = context.session.character();
 	const navigator& nav = context.session.navigation();
 	const int level = std::max(character.level, 1);
-	// A citizen keeps off the other town's farm (the server recalls it from there)
-	const std::vector<std::string> maps = maps_for_side(m_data.world(), starter_maps(), character.location);
-	const std::vector<hunting_spot> spots = hunting_spots(m_data, maps, level, character.max_hp);
-	const std::vector<std::optional<int>> doors = spot_doors(m_data.world(), nav.map_name(), spots, level);
-	// Where it died lately, and to what, weighs against a spot while the memory lasts (HH-0666)
-	const std::vector<double> factors = spot_death_factors(spots, m_knowledge.deaths(), m_knowledge.play_seconds(), m_knowledge.traits().caution);
-	const auto penalised = std::count_if(factors.begin(), factors.end(), [](double factor) { return factor < 0.99; });
-	const auto choice = choose_spot(spots, doors, nav.map_name(), home_farm_of(context.home_town), m_knowledge.traits().curiosity, context.random,
-		factors);
+	const travel_settings& travel = m_config.travel;
+	const personality& traits = m_knowledge.traits();
+
+	travel_input input;
+	const weapon_arm arm = weapon_of(m_data, character);
+	input.me.level = level;
+	input.me.hp = std::max(character.max_hp, 1);
+	input.me.max_hp = std::max(character.max_hp, 1);
+	input.me.damage_per_swing = arm.damage;
+	input.me.swing_ms = arm.swing_ms;
+	input.me.caution = traits.caution;
+	input.location = character.location;
+	input.home_town = town_of(character, context.home_town);
+	input.current_map = nav.map_name();
+	input.curiosity = traits.curiosity;
+	input.health_potions = count_for(m_data, character, item_use::health);
+	input.can_recall = can_recall(context.session);
+	input.food = count_for(m_data, character, item_use::food);
+	input.hunger = character.hunger;
+	input.logout_timeout_seconds = m_config.logout.task_timeout_seconds;
+	input.learned = &m_knowledge.spots();
+	input.deaths = &m_knowledge.deaths();
+	input.play_seconds = m_knowledge.play_seconds();
+	input.last_spot = m_last_good_spot;
+	input.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
+
+	// The whole world's spots (HH-0669), ranked; a caster is judged by its weapon here: its spells only widen what it can take
+	const std::vector<hunting_spot>& spots = context.world.spots.spots();
+	const std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
+	const auto choice = pick_spot(ranks, traits.curiosity, context.random);
+	const auto eligible = std::count_if(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	if (!choice)
 	{
 		// Once per no_spot_warning_ms at warn (it holds until the bot levels or moves); the repeats on debug
@@ -577,15 +660,36 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 		}
 		return nullptr;
 	}
-	const hunting_spot& spot = spots[*choice];
-	// A hunt lasts 10 to 40 minutes, longer for a bot that likes long sessions
-	const double length_scale = std::clamp(m_knowledge.traits().session_minutes / 90.0, 0.5, 2.0);
-	const int minutes = static_cast<int>(random_between(context.random, 10, 40) * length_scale);
+	const spot_rank& rank = ranks[*choice];
+	const hunting_spot& spot = spots[rank.index];
+	const spot_stats* learned = learned_at(m_knowledge.spots(), spot);
+	m_spot = {spot.key(), rank.estimate, learned && learned->seconds > 0.0 ? learned->exp / learned->seconds * 3600.0 : 0.0, rank.learned_hours,
+		rank.visits};
 	const npc_info* npc = m_data.npc(spot.npc_config_id);
-	const std::string memory = penalised > 0 ? std::format(", {} spots under death memory, this one x{:.2f}", penalised, factors[*choice]) : "";
-	log_decision(context, std::format("hunt({} {},{} {} x{}) {:.2f} | wander {:.2f}{} ({} spots, {} doors away, {} min{})", spot.map, spot.x, spot.y,
-		npc ? npc->name : "?", spot.max_mobs, spot.value, wander_score, note, spots.size(), doors[*choice].value_or(0), minutes, memory));
-	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000);
+	const auto own_kinds = std::count_if(spot.mix.begin(), spot.mix.end(), [](const mix_entry& entry) { return !entry.roaming; });
+	const std::string what = spot.random_cell ? std::format("mix of {} kinds, mostly {}", own_kinds, npc ? npc->name : "?")
+		: std::format("{} x{}", npc ? npc->name : "?", spot.max_mobs);
+	const std::string why = std::format("exp/h {:.0f} (prior {:.0f}, measured {:.2f} h in {} visits), danger {:.0f}%, deaths x{:.2f}, bad ends {:.1f}, "
+		"curiosity +{:.2f}, route {}, depth {}; {} of {} spots open", rank.estimate, rank.prior, rank.learned_hours, rank.visits,
+		rank.danger_share * 100.0, rank.death_factor, rank.bad_ends, rank.explore, rank.route_cost, rank.depth, eligible, spots.size());
+
+	// William's teleport when it saves the walk (HH-0669)
+	if (spot.map != nav.map_name() && reached(now_ms(), m_william_after_ms))
+	{
+		if (const auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map))
+		{
+			log_decision(context, std::format("travel(william {} -> {}, {} gold, saves {}) for hunt({} {}) {:.0f} | wander {:.2f}{} ({})", trip->hall,
+				trip->dest_map, trip->cost, trip->saving, spot.key(), what, rank.score, wander_score, note, why));
+			return std::make_unique<william_task>(context, trip->teleport_id, trip->hall, trip->dest_map, trip->cost);
+		}
+	}
+
+	// A hunt lasts 10 to 40 minutes, longer for a bot that likes long sessions
+	const double length_scale = std::clamp(traits.session_minutes / 90.0, 0.5, 2.0);
+	const int minutes = static_cast<int>(random_between(context.random, 10, 40) * length_scale);
+	log_decision(context, std::format("hunt({} {}) {:.0f} | wander {:.2f}{} ({}, {} min)", spot.key(), what, rank.score, wander_score, note, why,
+		minutes));
+	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000, rank.depth);
 }
 
 void bot_brain::note_kill(int config_id, int swings, int damage_taken, int hits_taken, bool by_spell)

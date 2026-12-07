@@ -311,7 +311,8 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 		{
 			m_spots.push_back({entry.at("map").get<std::string>(), entry.value("cell_x", 0), entry.value("cell_y", 0), entry.value("seconds", 0.0),
 				entry.value("kills", 0.0), entry.value("exp", 0.0), entry.value("deaths", 0.0), entry.value("damage_taken", 0.0),
-				entry.value("potions_used", 0.0)});
+				entry.value("potions_used", 0.0), std::max(entry.value("visits", 0), 0), entry.value("last_unix", std::int64_t{0}),
+				std::max(entry.value("bad_ends", 0.0), 0.0)});
 		}
 		for (const auto& entry : root.value("monsters", json::array()))
 		{
@@ -371,7 +372,8 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 	for (const spot_stats& spot : m_spots)
 	{
 		spots.push_back({{"map", spot.map}, {"cell_x", spot.cell_x}, {"cell_y", spot.cell_y}, {"seconds", spot.seconds}, {"kills", spot.kills},
-			{"exp", spot.exp}, {"deaths", spot.deaths}, {"damage_taken", spot.damage_taken}, {"potions_used", spot.potions_used}});
+			{"exp", spot.exp}, {"deaths", spot.deaths}, {"damage_taken", spot.damage_taken}, {"potions_used", spot.potions_used},
+			{"visits", spot.visits}, {"last_unix", spot.last_unix}, {"bad_ends", spot.bad_ends}});
 	}
 	json monsters = json::array();
 	for (const monster_stats& monster : m_monsters)

@@ -34,6 +34,10 @@ struct map_info
 	int level_limit = 0;     // minimum level to enter, 0 none
 	int upper_level_limit = 0;   // maximum level to enter, 0 none
 	bool random_mobs = false;    // random_mob_generator_enabled: monsters spawn here
+	int random_level = 0;        // random_mob_generator_level: which mix the random generator draws (entity_manager.cpp)
+	bool recall_impossible = false;
+	bool active = false;         // an active_maps row with active set: the server loads it
+	int maximum_object = 0;      // the map's object limit: its random generator keeps maximum_object - 30 alive (entity_manager.cpp)
 };
 
 /// <summary>The teleport rows and map rows of world.db, by lowercase map name.</summary>
@@ -56,6 +60,8 @@ public:
 
 	/// <summary>The map's row; nullptr when world.db has none.</summary>
 	const map_info* find_map(std::string_view map) const;
+	/// <summary>Every maps row, by lowercase map name.</summary>
+	const std::map<std::string, map_info, std::less<>>& maps() const { return m_maps; }
 
 private:
 	std::map<std::string, std::vector<teleport_row>, std::less<>> m_teleports;

@@ -269,7 +269,19 @@ item_judgement judge_item(const game_data& data, const bot_character& character,
 /// <tags>planner, weight</tags>
 long long carried_weight(const game_data& data, const bot_character& character);
 
-/// <summary>A place to hunt: one spawn area (map_spot_mob_generators) of a monster the bot can take.</summary>
+/// <summary>One monster kind at a spot and how many of it are about: the spot's own spawns, or kinds that reach it from around
+/// (HH-0669: a spawn area nearby, the map's random generator).</summary>
+/// <tags>planner, hunting spot, spawn</tags>
+struct mix_entry
+{
+	int npc_config_id = 0;
+	double weight = 0.0;      // monsters of the kind about the spot (random_mix: its share of the spawns)
+	bool roaming = false;     // reaches the spot from around it; not the spot's own spawn
+	bool operator==(const mix_entry&) const = default;
+};
+
+/// <summary>A place to hunt: one spawn area (map_spot_mob_generators) of one monster, or one cell of a map whose random generator
+/// spawns a mix anywhere on it (HH-0669, bot_spots.h).</summary>
 /// <tags>planner, hunting spot</tags>
 struct hunting_spot
 {
@@ -278,11 +290,29 @@ struct hunting_spot
 	int y = 0;
 	int width = 0;
 	int height = 0;
-	int npc_config_id = 0;
-	int max_mobs = 0;
-	double value = 0.0;   // max_mobs x exp_mid / hp_mid: how much there is to earn
+	int npc_config_id = 0;     // the spawn area's monster; a random cell's most common kind
+	int max_mobs = 0;          // a random cell's: its share of the map's living monsters
+	bool random_cell = false;  // a random generator's cell: mix holds the kinds and their shares
+	std::vector<mix_entry> mix;
 	bool contains(tile_pos tile) const { return tile.x >= x && tile.y >= y && tile.x < x + width && tile.y < y + height; }
+	/// <summary>"map x,y": the spot's key in the logs, the brain file (map, cell_x, cell_y) and the progress CSV.</summary>
+	std::string key() const;
 };
+
+/// <summary>The exp a kill of this monster gives a character of this level, on average: exp_mid times the server's low-level multiplier
+/// (3.0 at 1, 1.0 from 80; player_progression.cpp get_exp).</summary>
+/// <tags>planner, exp</tags>
+double kill_exp(const npc_info& npc, int level);
+
+/// <summary>Whether a map's level range lets a character of this level stay: at its level_limit or above, and margin levels or more
+/// below its upper_level_limit (the server recalls past it, connection_monitor.cpp). A map world.db lacks is let in.</summary>
+/// <tags>planner, level band</tags>
+bool map_admits_level(const world_data& world, std::string_view map, int level, int margin = 0);
+
+/// <summary>Whether a monster is too strong to go near: two hits at its maximum kill the bot, or the stone golem (below level 6) and
+/// giant ant (below level 4) overrides.</summary>
+/// <tags>planner, danger</tags>
+bool is_dangerous(const npc_info& npc, int level, int max_hp);
 
 /// <summary>An area to keep out of: a spawn area of a monster too strong for the bot, grown by danger_margin tiles.</summary>
 /// <tags>planner, danger</tags>
@@ -303,12 +333,6 @@ struct danger_zone
 };
 constexpr int danger_margin = 8;
 
-/// <summary>The starter maps B2 hunts on: default (where a new character starts) and the two farms.</summary>
-/// <tags>planner, hunting spot</tags>
-/// <remarks>The deployed default has only slime spawns (its random generator is off); the farms have slimes, ants, snakes, scorpions
-/// and, on arefarm, stone golems. B7 widens this as bots level.</remarks>
-const std::vector<std::string>& starter_maps();
-
 /// <summary>The spawn areas on maps that are too dangerous: a monster whose two hits at its maximum would kill a bot of this max HP, a
 /// stone golem (13) below level 6 (the plan's override for arefarm, whatever the HP), or a giant ant (3) below level 4 (HH-0666).</summary>
 /// <tags>planner, danger</tags>
@@ -316,24 +340,6 @@ std::vector<danger_zone> danger_zones(const game_data& data, const std::vector<s
 
 /// <summary>Whether a tile is in any of the zones.</summary>
 bool in_danger(const std::vector<danger_zone>& zones, std::string_view map, tile_pos tile);
-
-/// <summary>The spawn areas on the maps a bot of this level may enter (maps rows) whose monster is prey it can take (not a danger zone
-/// monster), not overlapping a danger zone.</summary>
-/// <tags>planner, hunting spot</tags>
-std::vector<hunting_spot> hunting_spots(const game_data& data, const std::vector<std::string>& maps, int level, int max_hp);
-
-/// <summary>The doors from a map to each spot's map for a character of this level (find_map_route), nullopt where it cannot get there:
-/// what choose_spot takes.</summary>
-/// <tags>planner, hunting spot, routes</tags>
-std::vector<std::optional<int>> spot_doors(const world_data& world, std::string_view from, const std::vector<hunting_spot>& spots, int level);
-
-/// <summary>Picks a spot: value / (1 + doors x 0.5), a bonus for the map the bot is on and for its home town's farm, times the spot's
-/// factor (HH-0666 death memory, spot_death_factors; none given or past its end: 1), then a random stretch of +-curiosity/2 so bots
-/// spread. doors is the number of doors to reach each spot's map (nullopt: unreachable, skipped). nullopt when nothing is reachable;
-/// a factor only lowers a spot, so the least bad one is still chosen when every spot carries one.</summary>
-/// <tags>planner, hunting spot, death memory</tags>
-std::optional<std::size_t> choose_spot(const std::vector<hunting_spot>& spots, const std::vector<std::optional<int>>& doors,
-	std::string_view current_map, std::string_view home_farm, double curiosity, std::mt19937& random, const std::vector<double>& factors = {});
 
 /// <summary>The farm of a home town: arefarm for aresden, elvfarm for elvine; empty for any other.</summary>
 std::string home_farm_of(std::string_view town);
@@ -357,10 +363,5 @@ constexpr int citizenship_level = 5;   // d-161: 2.20's RequestCivilRightHandler
 /// default).</remarks>
 std::string_view citizenship_refusal(int level, std::string_view location, std::string_view map, const map_info* map_row,
 	std::string_view home_town);
-
-/// <summary>The maps a character of this location may hunt on: every map but those whose maps row location is the other town (the
-/// server force-recalls an aresden citizen from elvfarm and an elvine one from arefarm, connection_monitor.cpp). A traveller keeps all.</summary>
-/// <tags>planner, hunting spot, citizenship</tags>
-std::vector<std::string> maps_for_side(const world_data& world, const std::vector<std::string>& maps, std::string_view location);
 
 } // namespace hb::bot_host

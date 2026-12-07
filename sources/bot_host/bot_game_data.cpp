@@ -161,7 +161,7 @@ bool game_data::read_tables(sqlite3* db)
 				teleport.cost = sqlite3_column_int(row, 6);
 				teleport.min_level = sqlite3_column_int(row, 7);
 				teleport.max_level = sqlite3_column_int(row, 8);
-				teleport.side = sqlite3_column_int(row, 9);
+				teleport.side = lowercase_map_name(column_text(row, 9));
 				teleport.hunter_allowed = sqlite3_column_int(row, 10) != 0;
 				teleport.neutral_allowed = sqlite3_column_int(row, 11) != 0;
 				teleport.criminal_allowed = sqlite3_column_int(row, 12) != 0;

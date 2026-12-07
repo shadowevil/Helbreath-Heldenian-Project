@@ -62,6 +62,9 @@ public:
 	virtual bool answers_hit(const bot_session& /*session*/, bot_time /*now*/) const { return false; }
 	/// <summary>Whether the bot is in a fight now (closing in, swinging, looting): a player spends no stat points then (HH-0665).</summary>
 	virtual bool busy_fighting() const { return false; }
+	/// <summary>The task is dropped before it ended (an escape takes over, a fault, the session ended): it books what it has open
+	/// (HH-0669: a hunt's visit; losing_fight, an escape took over, is a bad end). Never sends anything.</summary>
+	virtual void abandon(task_context& /*context*/, bot_time /*now*/, bool /*losing_fight*/) {}
 	void request_stop() { m_stop_requested = true; }
 	const std::string& failure() const { return m_failure; }
 

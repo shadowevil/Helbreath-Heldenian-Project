@@ -113,6 +113,11 @@ struct bot_character
 	int retrieves = 0;                   // ResponseRetrieveItem confirmed
 	int retrieves_refused = 0;           // ResponseRetrieveItem rejected
 	int skills_trained = 0;              // SkillTrainSuccess (a manual read)
+	// William's paid teleport (HH-0669)
+	std::vector<int> teleport_offers;    // the teleport ids of the last ResponseTeleportList (empty: a Reject, nothing offered)
+	int teleport_lists = 0;              // ResponseTeleportList answers
+	int charged_refused = 0;             // ResponseChargedTeleport Reject
+	int charged_refusal = 0;             // its reason (1 level, 2 hunter, 3 neutral, 4 criminal, 5 side, 6 gold, 7 heldenian)
 
 	/// <summary>Poisoned as the server last said (HH-0666): MagicEffectOn/Off for poison and the poison notices; a death clears it.
 	/// Unknown at login until the first poison tick's notice.</summary>
@@ -162,6 +167,10 @@ private:
 	void on_init_data(const char* data, std::size_t size);
 	void on_civil_right(std::uint16_t code, const char* data, std::size_t size);
 	void on_retrieve_item(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>ResponseTeleportList: the ids William offers here (teleport_list_manager.cpp: a header with a count, then the entries).</summary>
+	void on_teleport_list(std::uint16_t code, const char* data, std::size_t size);
+	/// <summary>ResponseChargedTeleport: sent only as a refusal with its reason (a granted teleport answers with init data).</summary>
+	void on_charged_teleport(std::uint16_t code, const char* data, std::size_t size);
 	void on_mp(const char* data, std::size_t size);
 	void on_sp(const char* data, std::size_t size);
 	void on_exp(const char* data, std::size_t size);

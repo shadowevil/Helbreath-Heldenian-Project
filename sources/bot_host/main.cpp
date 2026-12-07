@@ -28,6 +28,7 @@
 #include "bot_net.h"
 #include "bot_population.h"
 #include "bot_session.h"
+#include "bot_spots.h"
 #include "bot_walk_test.h"
 #include "log.h"
 #include "version.h"
@@ -337,7 +338,13 @@ static int run(int argc, char** argv)
 	if (!data) return 1;
 	map_cache maps(resolve_config_path(config_dir, config->world.mapdata_dir));
 	path_finder finder;
-	const navigation_world navigation{maps, data->world(), finder};
+	// The spot catalogue is built here, before any session, so no bot's first hunt waits for it (HH-0669)
+	spot_catalogue spots(*data, maps, config->travel);
+	const auto catalogue_start = std::chrono::steady_clock::now();
+	const std::size_t spot_count = spots.spots().size();
+	hb::logger::log("Spot catalogue: {} spots in {} ms", spot_count,
+		std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - catalogue_start).count());
+	const navigation_world navigation{maps, data->world(), finder, spots};
 	const std::filesystem::path knowledge_dir = resolve_config_path(config_dir, config->brain.knowledge_dir);
 
 	std::signal(SIGINT, on_stop_signal);

@@ -71,13 +71,16 @@ struct navigator_settings
 	int no_path_tries = 15;
 };
 
-/// <summary>The world the navigators plan on, and the one path finder they share (its search buffers are a map's size; every
-/// session runs on the main thread, so one is enough).</summary>
+class spot_catalogue;
+
+/// <summary>The world the navigators plan on, the one path finder they share (its search buffers are a map's size; every session runs
+/// on the main thread, so one is enough) and the hunting-spot catalogue the brains choose from (HH-0669).</summary>
 struct navigation_world
 {
 	map_cache& maps;
 	const world_data& world;
 	path_finder& finder;
+	spot_catalogue& spots;
 };
 
 /// <summary>One bot's position, its view of the map, and the walk or door task it is running.</summary>

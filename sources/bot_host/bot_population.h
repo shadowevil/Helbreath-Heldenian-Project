@@ -126,6 +126,9 @@ private:
 	void bench_if_faulty(bot_agent& agent, bot_time now);
 	/// <summary>Drops the session and resets its per-session state; cannot throw.</summary>
 	static void clear_session(bot_agent& agent) noexcept;
+	/// <summary>Drops the agent's task, letting it book what it has open first (bot_task::abandon); cannot throw (a throw is logged).
+	/// losing_fight: an escape takes over.</summary>
+	void drop_task(bot_agent& agent, bot_time now, bool losing_fight = false) noexcept;
 #ifndef NDEBUG
 	/// <summary>Throws when --inject-fault names this bot and its moment has come (Debug builds only).</summary>
 	void maybe_inject_fault(bot_agent& agent, bot_time now);

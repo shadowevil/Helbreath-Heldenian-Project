@@ -26,7 +26,28 @@ static bool level_admits(const map_info* info, int level)
 	return info->upper_level_limit <= 0 || level <= info->upper_level_limit;
 }
 
-std::optional<std::vector<std::string>> find_map_route(const world_data& world, std::string_view from, std::string_view to, int level)
+/// <summary>What entering dest costs on the way to goal: a door, and more when dest has random monsters and is not the goal.</summary>
+static int step_cost(const map_info* info, const std::string& dest, const std::string& goal)
+{
+	return door_cost + (dest != goal && info && info->random_mobs ? monster_map_cost : 0);
+}
+
+int map_route_cost(const world_data& world, const std::vector<std::string>& route)
+{
+	int cost = 0;
+	for (const std::string& map : route) cost += step_cost(world.find_map(map), map, route.back());
+	return cost;
+}
+
+std::string_view enemy_town_of(std::string_view location)
+{
+	if (location.starts_with("are")) return "elvine";
+	if (location.starts_with("elv")) return "aresden";
+	return {};
+}
+
+std::optional<std::vector<std::string>> find_map_route(const world_data& world, std::string_view from, std::string_view to, int level,
+	std::string_view enemy_town)
 {
 	const std::string start = lowercase_map_name(from);
 	const std::string goal = lowercase_map_name(to);
@@ -51,7 +72,8 @@ std::optional<std::vector<std::string>> find_map_route(const world_data& world, 
 		{
 			const map_info* info = world.find_map(dest);
 			if (!level_admits(info, level)) continue;
-			const int step = door_cost + (dest != goal && info && info->random_mobs ? monster_map_cost : 0);
+			if (!enemy_town.empty() && info && info->location == enemy_town) continue;
+			const int step = step_cost(info, dest, goal);
 			const auto known = cost.find(dest);
 			if (known != cost.end() && known->second <= so_far + step) continue;
 			cost[dest] = so_far + step;
@@ -66,9 +88,10 @@ std::optional<std::vector<std::string>> find_map_route(const world_data& world, 
 	return std::vector<std::string>(route.rbegin(), route.rend());
 }
 
-void route_walker::start(std::string target_map)
+void route_walker::start(std::string target_map, std::string_view enemy_town)
 {
 	m_target = lowercase_map_name(target_map);
+	m_enemy_town = std::string(enemy_town);
 	m_failure.clear();
 	m_door_started = false;
 	m_failures = 0;
@@ -94,7 +117,7 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 	if (nav.map_name() == m_target) return result::arrived;
 	if (nav.busy() || !reached(now, m_retry_at_ms)) return result::running;
 
-	const auto route = find_map_route(world, nav.map_name(), m_target, std::max(level, 1));
+	const auto route = find_map_route(world, nav.map_name(), m_target, std::max(level, 1), m_enemy_town);
 	if (!route || route->empty())
 	{
 		m_failures = max_route_failures;

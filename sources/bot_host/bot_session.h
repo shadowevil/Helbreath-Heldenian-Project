@@ -15,6 +15,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -179,6 +180,14 @@ public:
 	/// <summary>Asks for citizenship as the city hall menu does: RequestCivilRight (0x0FC9420E) header only, msg_type Confirm. The
 	/// caller checks the map first (citizenship_refusal). False when not in the game or dead.</summary>
 	bool request_civil_right();
+	/// <summary>Asks the city hall's paid teleporter for its list as the city hall menu's teleport link does (HH-0669): RequestTeleportList
+	/// with the NPC's name ("William"), msg_type 0. ResponseTeleportList answers (bot_character::teleport_offers). False when not in the
+	/// game or dead.</summary>
+	bool request_teleport_list(std::string_view npc_name);
+	/// <summary>Buys a listed teleport as the menu's destination click does: RequestChargedTeleport with its id, msg_type 0. Granted, it
+	/// comes as init data on the destination (no auth step, teleport_list_manager.cpp); refused, ResponseChargedTeleport Reject with the
+	/// reason. False when not in the game or dead.</summary>
+	bool request_charged_teleport(int teleport_id);
 	/// <summary>Uses a bag item as the client does for a potion, food or scroll (dialog_box_inventory.cpp, screen_on_game_hotkeys.cpp):
 	/// CommandCommon ReqUseItem with the slot, target 0,0 and dest_item_index -1. False when not in the game, dead or the slot is empty.</summary>
 	/// <remarks>The server drops a use sooner than 100 ms after the last with no reply (d-076); otherwise it answers with

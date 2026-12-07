@@ -1,0 +1,215 @@
+// bot_spots.h: where to hunt (HH-0655 B7, HH-0669): the catalogue of every hunting spot in the world, the exp per hour a bot expects at
+// each (a prior from the spawn mix, blended with what it measured there over its sessions), danger and curiosity, level bands, how deep
+// it may go for what it carries, and William's paid teleport. Pure functions over the game data, so --brain-check runs them.
+
+#pragma once
+
+#include "bot_clock.h"
+#include "bot_planner.h"
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+class game_data;
+class map_cache;
+class world_data;
+struct death_record;
+struct monster_stats;
+struct spot_stats;
+struct travel_settings;
+
+/// <summary>The kinds a map's random generator spawns at a generator level, by share of the spawns: a mirror of the server's
+/// process_random_spawns (entity_manager.cpp, the level switch and spawn_table), counted per master spawn (groups not counted). Empty
+/// for a level the server has no mix for.</summary>
+/// <tags>spots, spawn, random generator</tags>
+/// <remarks>Kept in code, not bots.json: it is the server's rule, not a behaviour (d-167). Change it with entity_manager.cpp. A result
+/// whose spawn_table row has no config (-1) spawns nothing and is left out; a dice face the switch misses falls to the table's default
+/// (orc, config 5), as the server does.</remarks>
+const std::vector<mix_entry>& random_mix(int generator_level);
+
+/// <summary>Every hunting spot in the world (HH-0669): each spawn area (map_spot_mob_generators; generators on one rectangle make one
+/// spot of their kinds) and each cell of a map with a random generator, on the maps the server loads. Built once, when first asked, from world.db and the .amd tile maps; shared by every bot.</summary>
+/// <tags>spots, catalogue</tags>
+/// <remarks>A random map is cut into travel.cell_tiles squares inside the server's edge margin; a square with less than
+/// min_cell_walkable_share walkable tiles is no spot. Each spot's mix also lists, as roaming, the monsters within spot_reach_tiles of it:
+/// spawn areas by the share of their area inside, and for a spawn area on a random map the generator's monsters on the walkable tiles
+/// inside (a random cell's mix is in monsters alive there, so the two weigh alike). Which spots a bot may use is rank_spots's business (level band, side, danger,
+/// avoid_maps, depth). Main thread only, like the map cache.</remarks>
+class spot_catalogue
+{
+public:
+	spot_catalogue(const game_data& data, map_cache& maps, const travel_settings& settings);
+
+	/// <summary>The spots, built on the first call (main makes it before any session starts, and logs the count and time).</summary>
+	const std::vector<hunting_spot>& spots();
+	/// <summary>The spot with this key ("map x,y"); nullptr when there is none.</summary>
+	const hunting_spot* find(std::string_view key);
+
+private:
+	void build();
+
+	const game_data& m_data;
+	map_cache& m_maps;
+	const travel_settings& m_settings;
+	bool m_built = false;
+	std::vector<hunting_spot> m_spots;
+};
+
+/// <summary>What the bot is and carries, as rank_spots needs it.</summary>
+/// <tags>spots, ranking</tags>
+struct travel_input
+{
+	fighter me;                       // hp at its maximum: a spot is judged as the bot is when it arrives
+	std::string location;             // the character's location: NONE, aresden, elvine
+	std::string home_town;            // where it lives (its side's town, else its home town)
+	std::string current_map;
+	double curiosity = 0.3;
+	int health_potions = 0;
+	bool can_recall = false;          // a recall scroll held (bot_brain::can_recall)
+	int food = 0;
+	int hunger = 100;
+	int logout_timeout_seconds = 600;
+	const std::vector<spot_stats>* learned = nullptr;
+	const std::vector<death_record>* deaths = nullptr;
+	double play_seconds = 0.0;
+	std::string last_spot;            // the key of the spot it last hunted, if that hunt went well (hysteresis)
+	std::function<const monster_stats*(int)> monster;   // what it learned of a monster kind; may be empty
+};
+
+/// <summary>One spot as rank_spots judged it.</summary>
+/// <tags>spots, ranking</tags>
+struct spot_rank
+{
+	std::size_t index = 0;            // into the catalogue
+	bool eligible = false;
+	std::string_view why_not;         // empty when eligible
+	double prior = 0.0;               // exp per hour from the mix, for this fighter
+	double estimate = 0.0;            // the prior blended with what it measured there
+	double learned_hours = 0.0;
+	int visits = 0;
+	double danger_share = 0.0;        // of the monsters about the spot, those too strong for it (dangerous_share)
+	double bad_ends = 0.0;            // its visits there that ended badly (faded)
+	double death_factor = 1.0;        // its deaths there and by its kinds (HH-0666)
+	double explore = 0.0;             // the curiosity bonus
+	int route_cost = 0;               // find_map_route's cost from where it stands
+	int depth = 0;                    // doors from its town
+	double score = 0.0;               // before the random stretch
+};
+
+/// <summary>The exp per hour a fighter expects from a spot's mix: per spawn met, the mix's average exp of the kinds it would take
+/// (score_target eligible at full HP, not is_dangerous), over the search time plus their average seconds to kill. 0 when it would take
+/// none.</summary>
+/// <tags>spots, exp per hour, prior</tags>
+/// <remarks>Search time: search_seconds x sqrt(area / max_mobs) / 10, clamped to min_search_seconds..max_search_seconds; a random cell's max_mobs is its share (by
+/// walkable tiles) of the maximum_object - 30 monsters the map's generator keeps alive. A monster it learned (5 kills) uses its learned swings and damage, as score_target does.</remarks>
+double prior_exp_per_hour(const travel_settings& settings, const game_data& data, const hunting_spot& spot, const fighter& me,
+	const std::function<const monster_stats*(int)>& monster);
+
+/// <summary>Whether a monster is too strong for the fighter at full HP: is_dangerous, a boss (no prey), or score_target would not take it
+/// (one hit could kill, or too risky for its caution). For monsters only: a town NPC is no prey either.</summary>
+/// <tags>spots, danger</tags>
+bool too_strong(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster);
+
+/// <summary>The share of the monsters about a spot (its own spawns and those that reach it, mix_entry::roaming) that are too_strong for
+/// the fighter (HH-0669 live run: 2ndmiddle's skeleton areas showed "danger 0%" among the random generator's golems and helhounds).</summary>
+/// <tags>spots, danger</tags>
+double dangerous_share(const game_data& data, const hunting_spot& spot, const fighter& me, const std::function<const monster_stats*(int)>& monster);
+
+/// <summary>The kinds about a spot (its own and those that reach it) that would kill the fighter fast (is_dangerous): a hunt never takes
+/// them, wherever they wander.</summary>
+/// <tags>spots, danger</tags>
+std::vector<int> dangerous_kinds(const game_data& data, const hunting_spot& spot, int level, int max_hp);
+
+/// <summary>What the bot measured at a spot; nullptr before its first visit.</summary>
+/// <tags>spots, learning</tags>
+const spot_stats* learned_at(const std::vector<spot_stats>& learned, const hunting_spot& spot);
+
+/// <summary>The prior blended with the measurements: (prior x prior_weight_seconds / 3600 + exp) / (prior_weight_seconds + seconds) per
+/// hour. The prior alone before a visit; the measurement more as time there grows.</summary>
+/// <tags>spots, learning, exp per hour</tags>
+double blended_exp_per_hour(const travel_settings& settings, double prior, const spot_stats* learned);
+
+/// <summary>The curiosity bonus (UCB): curiosity x curiosity_weight x sqrt(ln(total_visits + 1) / (visits + 1)).</summary>
+/// <tags>spots, curiosity</tags>
+double exploration_bonus(const travel_settings& settings, double curiosity, int total_visits, int visits);
+
+/// <summary>One visit's measurements folded into the bot's record of a spot: time, exp (never below 0: a death's loss is the death's),
+/// kills, deaths, potions, and whether it ended badly (a death, a flight, a drop); past learn_window_seconds the old part fades so the
+/// record follows the bot as it grows.</summary>
+/// <tags>spots, learning</tags>
+void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learned, const hunting_spot& spot, double seconds, double exp,
+	int kills, int deaths, int potions, bool bad_end, std::int64_t unix_now);
+
+/// <summary>A death soon after a visit ended (within bad_end_seconds, on the way out) charged to that spot's record: one death and one
+/// bad end more, nothing else (HH-0669 live run: an escape dropped the visit, then the bot died crossing the map). False when the bot
+/// has no record of the spot.</summary>
+/// <tags>spots, learning, death</tags>
+bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, bool visit_ended_badly);
+
+/// <summary>Whether a death is the last visited spot's to pay for (charge_death): on the spot's own map, at most bad_end_seconds after
+/// the visit closed. A death on another map is the trip's, not the spot it came from.</summary>
+/// <tags>spots, learning, death</tags>
+bool died_leaving(const travel_settings& settings, const hunting_spot& spot, std::string_view death_map, std::int64_t seconds_since_close);
+
+/// <summary>The doors from a town to a map for a character of this level (enemy maps never entered); nullopt when unreachable.</summary>
+/// <tags>spots, depth</tags>
+std::optional<int> doors_from(const world_data& world, std::string_view town, std::string_view map, int level, std::string_view enemy_town);
+
+/// <summary>Why a spot this many doors from the bot's town is too deep for what it carries; empty when it may go. Past deep_free_doors it
+/// needs deep_fight_potions health potions to fight its way back out (a recall is read only once it got away, HH-0669 live run), and with
+/// no recall deep_potions_per_door more a door past them; with no food, deep_min_hunger; and with no recall, a walk home
+/// (deep_walk_seconds_per_door a door) inside deep_timeout_share of the logout timeout, so a leaving bot makes its building.</summary>
+/// <tags>spots, depth, supplies</tags>
+std::string_view too_deep(const travel_settings& settings, int depth, const travel_input& input);
+
+/// <summary>Whether a hunt on a map this deep should turn back now (HH-0669 drain limits): past deep_free_doors with fewer than
+/// deep_leave_potions health potions (recall or not: a recall is no help mid-fight), or with no food at deep_leave_hunger or below.
+/// Empty when it may stay; else why.</summary>
+/// <tags>spots, depth, supplies, leave</tags>
+std::string_view drained(const travel_settings& settings, int depth, int health_potions, bool can_recall, int food, int hunger);
+
+/// <summary>Ranks every spot of the catalogue for a bot (HH-0669): not eligible on an avoided, recall-impossible or enemy-town map, a map
+/// whose level band excludes it (level_band_margin below the upper limit), unreachable, too deep (too_deep; doors from its town, else
+/// from where it stands), a spawn area whose own kind is is_dangerous or that overlaps a danger zone (danger_zones), a spot whose
+/// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution), or a mix it
+/// would take nothing of. The score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 +
+/// bad_end_weight x its bad ends there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands
+/// on, its home farm and the spot it just hunted well.</summary>
+/// <tags>spots, ranking</tags>
+std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
+	const travel_input& input);
+
+/// <summary>The best eligible spot after a random stretch of +-curiosity/2 on each score (bots spread, d-159); nullopt when none is.</summary>
+/// <tags>spots, ranking</tags>
+std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random);
+
+/// <summary>A trip by William's paid teleport (teleport_destinations): the row, the city hall it is bought at, where it lands.</summary>
+/// <tags>spots, william, teleport</tags>
+struct william_trip
+{
+	int teleport_id = 0;
+	std::string hall;        // the city hall of the bot's town
+	std::string dest_map;
+	int cost = 0;
+	int saving = 0;          // route cost saved against the doors
+};
+
+/// <summary>Whether to reach a map by William (HH-0669): a teleport_destinations row whose source location is the citizen's town, side its
+/// own (or both, all), level in [min_level, max_level) (3.82: max exclusive), its destination's level band admitting the bot (the server
+/// would recall it after it paid), gold for the cost and william_gold_reserve; and the route through the city hall (its cost +
+/// william_door_cost + the route on from the landing map) at least william_min_saving cheaper than the doors. nullopt otherwise.</summary>
+/// <tags>spots, william, teleport</tags>
+/// <remarks>The server checks only the map's location, not where in the city hall the bot stands (teleport_list_manager.cpp). Rows of
+/// location "lost" match no map in this world. Heldenian rows (side heldenian) are left out: the winner's side is not known here.</remarks>
+std::optional<william_trip> william_route(const travel_settings& settings, const game_data& data, std::string_view location, int level,
+	std::uint64_t gold, std::string_view from, std::string_view to);
+
+} // namespace hb::bot_host

@@ -4,6 +4,9 @@
 #include "bot_brain.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_map.h"
+#include "bot_routes.h"
+#include "bot_spots.h"
 #include "bot_survival.h"
 #include "log.h"
 #include <algorithm>
@@ -42,8 +45,9 @@ static std::string item_name(const game_data& data, int item_id)
 	return item ? item->name : std::format("item {}", item_id);
 }
 
-hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms)
-	: m_spot(std::move(spot))
+hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth)
+	: m_depth(depth)
+	, m_spot(std::move(spot))
 	, m_duration_ms(duration_ms)
 	, m_seen_deaths(context.session.deaths())
 	, m_cannot_carry_before(context.session.character().cannot_carry)
@@ -79,6 +83,10 @@ std::string_view hunt_task::phase_name() const
 task_result hunt_task::update(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
+	if (session.dead() && m_visit_since_ms && !m_death_exp)
+	{
+		m_death_exp = context.data.total_exp(session.character().level, session.character().exp);   // before the death's exp loss lands
+	}
 	if (session.current_state() != bot_session::state::in_game || session.dead()) return task_result::running;
 	if (m_phase == phase::starting)
 	{
@@ -100,13 +108,18 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	{
 		// Restarted somewhere else: whatever it was fighting is gone; back to the spot
 		m_seen_deaths = session.deaths();
+		close_visit(context, now, visit_end::died);
 		hb::logger::log<hb::log_channel::brain>("{}: hunt goes on after death {}; back to {}", session.account(), m_seen_deaths, m_spot.map);
 		forget_area(context);
 		begin(context, now);
 	}
 	else if (session.navigation().map_name() != m_map)
 	{
+		const bool on_spot_map = session.navigation().map_name() == m_spot.map;
+		if (!on_spot_map) close_visit(context, now, visit_end::normal);   // through a door, or recalled, away from it
 		forget_area(context);   // a door on the way: kills and loot of the last map are out of reach
+		// Back through a door onto the spot's map mid-hunt: a new visit (travel's arrival opens its own)
+		if (on_spot_map && m_phase != phase::travel && m_phase != phase::ending && !begin_visit(context, now)) return task_result::running;
 	}
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
 	if (m_caster.holding() && m_phase != phase::fight) return task_result::running;   // a heal stands still to its release
@@ -127,7 +140,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 
 bool hunt_task::wrapping_up(bot_time now) const
 {
-	return m_stop_requested || reached(now, m_end_ms);
+	return m_stop_requested || m_leaving || reached(now, m_end_ms);
 }
 
 bool hunt_task::grace_over(bot_time now)
@@ -174,8 +187,9 @@ bool hunt_task::too_hurt(const task_context& context) const
 void hunt_task::begin(task_context& context, bot_time now)
 {
 	const bot_character& character = context.session.character();
-	m_zones = danger_zones(context.data, starter_maps(), character.level, character.max_hp);
-	m_zone_configs.clear();
+	// The spawn areas too strong for it on the spot's map, and the kinds of its mix that would kill it fast (HH-0669)
+	m_zones = danger_zones(context.data, {m_spot.map}, character.level, character.max_hp);
+	m_zone_configs = dangerous_kinds(context.data, m_spot, character.level, character.max_hp);
 	for (const danger_zone& zone : m_zones) m_zone_configs.push_back(zone.npc_config_id);
 	m_map = context.session.navigation().map_name();
 	m_prey_seen_ms = now;
@@ -187,10 +201,11 @@ void hunt_task::begin(task_context& context, bot_time now)
 	}
 	if (context.session.navigation().map_name() != m_spot.map)
 	{
-		m_route.start(m_spot.map);
+		m_route.start(m_spot.map, enemy_town_of(character.location));
 		m_phase = phase::travel;
 		return;
 	}
+	if (!begin_visit(context, now)) return;
 	roam(context, now);
 }
 
@@ -212,8 +227,112 @@ task_result hunt_task::update_travel(task_context& context, bot_time now)
 	case route_walker::result::arrived: break;
 	}
 	m_prey_seen_ms = now;
+	if (!begin_visit(context, now)) return task_result::running;
 	roam(context, now);
 	return task_result::running;
+}
+
+/// <summary>Whether any of a few tiles spread over the spot is walkable and reachable from where the bot stands.</summary>
+static bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot)
+{
+	constexpr int samples = 5;   // a side: samples x samples tiles
+	for (int i = 0; i < samples; ++i)
+	{
+		for (int j = 0; j < samples; ++j)
+		{
+			const tile_pos tile{spot.x + spot.width * (2 * i + 1) / (2 * samples), spot.y + spot.height * (2 * j + 1) / (2 * samples)};
+			if (grid.walkable(tile.x, tile.y) && grid.statically_reachable(from, tile)) return true;
+		}
+	}
+	return false;
+}
+
+bool hunt_task::begin_visit(task_context& context, bot_time now)
+{
+	if (m_defend || m_visit_since_ms) return true;
+	const bot_session& session = context.session;
+	const bot_character& character = session.character();
+	const map_grid* grid = context.world.maps.get(m_spot.map);
+	if (grid && !spot_reachable(*grid, session.navigation().position(), m_spot))
+	{
+		// A part of the map its door does not lead to (dglv2's islands): booked as a long visit with nothing, so the estimate drops
+		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: spot {} cannot be reached from ({},{}); booked as {} s with no exp",
+			session.account(), m_spot.key(), session.navigation().position().x, session.navigation().position().y,
+			context.config.travel.unreachable_seconds);
+		context.brain.note_spot_visit(m_spot, context.config.travel.unreachable_seconds, 0.0, 0, 0, 0, false, false);
+		m_phase = phase::ending;
+		return false;
+	}
+	m_visit_since_ms = now;
+	m_visit_exp = context.data.total_exp(character.level, character.exp);
+	m_visit_kills = m_kill_count;
+	m_visit_potions = count_for(context.data, character, item_use::health);
+	m_visit_found_prey = false;
+	context.brain.note_visit_open();
+	return true;
+}
+
+void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
+{
+	if (!m_visit_since_ms) return;
+	const bot_character& character = context.session.character();
+	const double seconds = (now - *m_visit_since_ms) / 1000.0;
+	// A death's exp loss is the death's: the exp counted is what it had when the death was first seen
+	const std::uint64_t exp_now = m_death_exp ? *m_death_exp : context.data.total_exp(character.level, character.exp);
+	const double exp = exp_now > m_visit_exp ? static_cast<double>(exp_now - m_visit_exp) : 0.0;
+	const int potions = std::max(m_visit_potions - count_for(context.data, character, item_use::health), 0);
+	const bool died = end == visit_end::died;
+	m_visit_since_ms.reset();
+	m_death_exp.reset();
+	context.brain.note_spot_visit(m_spot, seconds, exp, m_kill_count - m_visit_kills, died ? 1 : 0, potions,
+		m_visit_found_prey && end == visit_end::normal, died || end == visit_end::fled);
+}
+
+void hunt_task::abandon(task_context& context, bot_time now, bool losing_fight)
+{
+	close_visit(context, now, losing_fight ? visit_end::fled : visit_end::dropped);
+}
+
+void hunt_task::check_leave(task_context& context, bot_time now)
+{
+	if (m_defend || m_leaving || !reached(now, m_next_drain_check_ms)) return;
+	const travel_settings& travel = context.config.travel;
+	m_next_drain_check_ms = now + static_cast<bot_time>(travel.drain_check_seconds) * 1000;
+	const bot_session& session = context.session;
+	const bot_character& character = session.character();
+	std::string_view why;
+	if (!map_admits_level(context.world.world, m_spot.map, character.level, travel.level_band_margin))
+	{
+		why = "its level is leaving the map's band";
+	}
+	else
+	{
+		why = drained(travel, m_depth, count_for(context.data, character, item_use::health), context.brain.can_recall(session),
+			count_for(context.data, character, item_use::food), character.hunger);
+	}
+	if (why.empty()) return;
+	m_leaving = true;
+	hb::logger::log<hb::log_channel::brain>("{}: leaves {} ({} doors deep): {}", session.account(), m_spot.key(), m_depth, why);
+}
+
+bool hunt_task::recall_before_ending(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	if (m_recall_sent_ms)
+	{
+		// The teleport moves it (a new placement), or the wait runs out (refused, or the scroll was not read)
+		return session.placements() == m_recall_placements
+			&& !reached(now, *m_recall_sent_ms + static_cast<bot_time>(context.config.travel.recall_wait_ms));
+	}
+	const travel_settings& travel = context.config.travel;
+	if (m_recall_tried || m_defend || !travel.deep_recall_on_leave || m_depth <= travel.deep_free_doors || !(m_stop_requested || m_leaving)) return false;
+	if (count_for(context.data, session.character(), item_use::recall) == 0) return false;
+	m_recall_tried = true;   // one try: a refused read ends the hunt where it stands
+	m_recall_placements = session.placements();
+	if (!context.brain.survival().use_recall(session, context.data, now)) return false;
+	m_recall_sent_ms = now;
+	hb::logger::log<hb::log_channel::brain>("{}: reads a recall scroll to leave {} ({} doors deep)", session.account(), m_spot.map, m_depth);
+	return true;
 }
 
 void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from)
@@ -289,6 +408,7 @@ void hunt_task::pause(task_context& context, bot_time now)
 void hunt_task::update_roam(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
+	check_leave(context, now);
 	if (reached(now, m_next_scan_ms))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
@@ -315,6 +435,7 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 
 void hunt_task::update_pause(task_context& context, bot_time now)
 {
+	check_leave(context, now);
 	if (wrapping_up(now))
 	{
 		if (!context.session.navigation().busy()) m_phase = phase::ending;
@@ -567,6 +688,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_hits_taken = 0;
 	m_last_hp = session.hp();
 	m_prey_seen_ms = now;
+	m_visit_found_prey = true;
 	m_hit_pending = false;   // it turns to fight: an idle hit before this is answered
 	m_by_spell = by_spell;   // no spell affordable now (a potion is due): fight_by_spell waits for the MP or turns to the weapon
 	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
@@ -1117,6 +1239,8 @@ task_result hunt_task::update_ending(task_context& context, bot_time now)
 	if (nav.status() == task_status::running) nav.cancel();
 	if (nav.busy()) return task_result::running;
 	settle_pickups(context);
+	close_visit(context, now, visit_end::normal);
+	if (recall_before_ending(context, now)) return task_result::running;
 	// Combat mode off again, as a player puts the weapon away (it also blocks party invites and trades); a toggle sent just before
 	// is waited out, up to ending_timeout_ms
 	if (!m_ending_since_ms) m_ending_since_ms = now;
