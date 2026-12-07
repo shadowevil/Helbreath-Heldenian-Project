@@ -1,0 +1,28 @@
+{
+  "id": "HH-0688",
+  "summary": "Bot intelligence trait 0.0-1.0: perfect play at 1, plausible mistakes below, new-player habits near 0 (d-182)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T02:58:53Z",
+  "updated": "2026-12-07T02:59:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0686",
+      "HH-0687"
+    ]
+  },
+  "body": "The user, 2026-12-06 (d-182): \"All of these should be a \"intelligence\" toggle between 0.0 and 1.0 - higher is more intelligent, perfect play, perfect moves, etc... Lower means mistakes can happen, even lower means like a new player\".\n\nAdd an `intelligence` personality trait (range in bots.json `personality`, drawn per bot like caution and curiosity; bot_config.h personality_ranges) and make every bot decision read it: target choice, positioning and pack avoidance (HH-0686), loadout and weapon swaps (HH-0687), potion and escape timing (HH-0666), spot and route choice (HH-0669), errands, stat plans, spell choice (HH-0668), and later party, trade and PvP. At 1.0: perfect choices and moves. Lower: a chance of a plausible mistake (a suboptimal target, a late potion, standing in a pack, a wrong turn, a forgotten restock), more often as it falls; near 0: new-player habits. How intelligence maps to each mistake's chance is tunable in bots.json (d-167). Log each deliberate mistake at debug level so runs can be measured.\n\n**Done when:** the trait exists with defaults, each existing behaviour has at least one intelligence-scaled mistake, brain-check covers 0.0 / 0.5 / 1.0, and a live run shows deaths and exp/h ordered by intelligence (measured).\n\nSource: user ruling, 2026-12-06.\n\n**Clarified, 2026-12-06:** \"But this should be a single slider toggle - so it controls every aspect of intelligence, not individual\". One `intelligence` value per bot (its range in bots.json `personality`) drives every aspect; no per-behaviour intelligence knobs. Any mapping from intelligence to a mistake's chance stays internal or a single shared curve, not a per-aspect slider.\n"
+}

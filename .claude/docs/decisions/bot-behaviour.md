@@ -13,6 +13,7 @@
 - d-171 Bots run by default and walk only where a player would. Before changing bot movement.
 - d-174 Opt-in exploit-hunting bots, 10 per side, probe gameplay and protocol and report. Before building or enabling exploit bots.
 - d-175 Every player-facing feature gets a blocking bot-support sub-task. Before filing or closing a feature ticket.
+- d-182 Every bot has an intelligence from 0.0 (a new player) to 1.0 (perfect play) that scales how well it decides and moves. Before writing or tuning any bot decision.
 
 ## d-159 Bots behave like real players
 
@@ -76,4 +77,11 @@
 - Quote: "Yes, every feature (Recommended)" (asked whether every new player-facing feature gets a bot-support sub-task so bots learn to use it when it ships, after asking what happens to the bots when a new system is added).
 - Decided: every new player-facing feature or mechanic ticket gets a blocking sub-task for bot support (messages, task, planner score, bots.json tunables per d-167); the feature is not done until bots can use it. New content that bots read from world data (monsters, items, prices, maps) needs no sub-task unless it adds a mechanic.
 - Recorded in: HH-0676. Checked by hook P1 (log-only, server and shared features; .claude/hooks/hook-rules/p1-bot-support.md).
+
+## d-182 Bot intelligence, 0.0 to 1.0
+
+- Date: 2026-12-06.
+- Quote: "All of these should be a "intelligence" toggle between 0.0 and 1.0 - higher is more intelligent, perfect play, perfect moves, etc... Lower means mistakes can happen, even lower means like a new player" (said of the behaviours just filed from watching bots: getting surrounded by monsters, HH-0686, and mages carrying swords and daggers, HH-0687).
+- Decided: every bot has an intelligence value from 0.0 to 1.0, a personality trait drawn per bot from a range in bots.json (d-167). At 1.0 it plays perfectly: best targets, positions, loadout, timing and moves. Lower values let mistakes happen (getting surrounded, a poor loadout, a late potion, a bad spot or route), more often the lower it goes; near 0 it plays like a new player. Every bot decision reads it, today's behaviours and every new one. Then: "But this should be a single slider toggle - so it controls every aspect of intelligence, not individual" - one intelligence value per bot drives all of it; there are no separate per-aspect intelligence settings.
+- Recorded in: HH-0688.
 
