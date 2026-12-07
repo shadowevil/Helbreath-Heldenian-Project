@@ -210,6 +210,19 @@ std::vector<purchase> plan_supplies(const game_data& data, const bot_character& 
 	return plan;
 }
 
+std::optional<item_use::type> forget_supply(std::vector<purchase>& plan, std::mt19937& random)
+{
+	std::vector<item_use::type> kinds;
+	for (const purchase& line : plan)
+	{
+		if (line.use && *line.use != item_use::food && *line.use != item_use::health && std::find(kinds.begin(), kinds.end(), *line.use) == kinds.end()) kinds.push_back(*line.use);
+	}
+	if (kinds.empty()) return std::nullopt;
+	const item_use::type forgotten = kinds[std::uniform_int_distribution<std::size_t>(0, kinds.size() - 1)(random)];
+	std::erase_if(plan, [forgotten](const purchase& line) { return line.use == forgotten; });
+	return forgotten;
+}
+
 /// <summary>Whether something is worn on a place (a full-body robe covers body, arms and legs).</summary>
 static bool worn_on(const game_data& data, const bot_character& character, EquipPos place)
 {

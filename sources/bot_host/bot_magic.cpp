@@ -173,13 +173,15 @@ bool can_afford_spell(const magic_settings& settings, const magic_info& spell, s
 	return spell.gold_cost >= 0 && gold >= static_cast<std::int64_t>(spell.gold_cost) + settings.learn_gold_reserve;
 }
 
-std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
-	const npc_info& npc, bool area_ok)
+/// <summary>choose_attack_spell's rule over every spell but skip_id (-1: none skipped).</summary>
+static std::optional<spell_choice> best_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, bool area_ok, int skip_id)
 {
 	const double hp = std::max((npc.hp_min + npc.hp_max) / 2.0, 1.0);
 	std::optional<spell_choice> best;
 	for (const auto& [id, spell] : data.magics())
 	{
+		if (id == skip_id) continue;
 		if (role_of(spell) != spell_role::attack || !castable(settings, character, spell) || spell.mana_cost > character.mp) continue;
 		if (area_reach(spell) > 0 && !(area_ok && settings.area_spells)) continue;
 		const double damage = spell_damage(spell, character.stats.mag) * cast_chance(character, spell) * spell_hit_chance(settings, character, spell, npc);
@@ -189,6 +191,18 @@ std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, 
 		if (better) best = spell_choice{id, spell.mana_cost, damage, casts};
 	}
 	return best;
+}
+
+std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, bool area_ok)
+{
+	return best_attack_spell(settings, data, character, npc, area_ok, -1);
+}
+
+std::optional<spell_choice> weaker_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, const spell_choice& best)
+{
+	return best_attack_spell(settings, data, character, npc, false, best.magic_id);
 }
 
 int cheapest_attack_mana(const magic_settings& settings, const game_data& data, const bot_character& character)

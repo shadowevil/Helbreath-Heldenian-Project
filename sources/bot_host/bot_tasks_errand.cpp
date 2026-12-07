@@ -755,6 +755,15 @@ errand_task::step errand_task::act_shop(task_context& context, bot_time now)
 		const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
 		m_queue = plan_supplies(context.data, character, targets(context), stock,
 			{static_cast<std::int64_t>(character.gold()), free_slots, settings.free_slots_after_buying, settings.supply_keep_gold});
+		// A slip forgets one kind of supply (HH-0688): it hunts short of it until the next errand
+		const wits wit = context.brain.mind();
+		if (wit.slips(context.random))
+		{
+			if (const auto forgotten = forget_supply(m_queue, context.random))
+			{
+				wit.note(session.account(), "restock", std::format("forgets the {}s", item_use_name(*forgotten)));
+			}
+		}
 	}
 	return buy_next(context);
 }

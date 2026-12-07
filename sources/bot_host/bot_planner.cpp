@@ -264,6 +264,18 @@ std::vector<tile_pos> walk_away_tiles(tile_pos from, tile_pos away_from, int min
 	return tiles;
 }
 
+std::vector<double> slip_target_scores(const std::vector<double>& values, const std::vector<bool>& attacking)
+{
+	const bool under_attack = std::find(attacking.begin(), attacking.end(), true) != attacking.end();
+	std::vector<double> scores(values.size(), -1.0);
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		const bool attacker = i < attacking.size() && attacking[i];
+		if (values[i] > 0.0 && (attacker || !under_attack)) scores[i] = values[i];
+	}
+	return scores;
+}
+
 prey_check check_prey(const npc_info& npc, const monster_stats* learned, const fighter& me, int distance, int others_max_damage)
 {
 	prey_check check;

@@ -205,7 +205,18 @@ void bot_brain::send_stat_batch(bot_session& session, bot_time now)
 	const stat_plan& plan = settle_plan();
 	const int pool = character.stat_points;
 	const int batch = batch_points(pool, std::uniform_real_distribution<double>(0.0, 1.0)(m_random));
-	const stat_block added = allocate_points(plan, character.stats, batch, session.base_stat(), character.max_stat_value);
+	stat_block added = allocate_points(plan, character.stats, batch, session.base_stat(), character.max_stat_value);
+	// A slip puts one point in another stat of the plan than the best (HH-0688)
+	const wits wit = mind();
+	if (added.total() > 0 && wit.slips(m_random))
+	{
+		const stat_block moved = misplace_point(plan, character.stats, added, character.max_stat_value, m_random);
+		if (moved != added)
+		{
+			wit.note(m_knowledge.account(), "stat_point", std::format("spends {} instead of {}", describe_added(moved), describe_added(added)));
+			added = moved;
+		}
+	}
 	m_spend_at_ms.reset();
 	if (added.total() <= 0)
 	{
@@ -282,7 +293,7 @@ void bot_brain::update_survival(bot_session& session, bool fighting, bot_time no
 {
 	if (!m_character_known) return;
 	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data),
-		m_random, now);
+		m_random, now, mind());
 }
 
 bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, bot_time now) const
@@ -641,7 +652,22 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	// The whole world's spots (HH-0669), ranked; a caster is judged by its weapon here: its spells only widen what it can take
 	const std::vector<hunting_spot>& spots = context.world.spots.spots();
 	const std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
-	const auto choice = pick_spot(ranks, traits.curiosity, context.random);
+	auto choice = pick_spot(ranks, traits.curiosity, context.random);
+	const wits wit = mind();
+	if (choice)
+	{
+		// A slip takes the next-best open spot (HH-0688): every open spot already passed the danger, level and depth rules
+		std::vector<double> scores;
+		scores.reserve(ranks.size());
+		for (const spot_rank& rank : ranks) scores.push_back(rank.eligible ? rank.score : -1.0);
+		const auto other = runner_up(scores, *choice);
+		if (other && wit.slips(context.random))
+		{
+			wit.note(m_knowledge.account(), "spot", std::format("hunts {} (score {:.0f}) instead of {} ({:.0f})", spots[ranks[*other].index].key(),
+				ranks[*other].score, spots[ranks[*choice].index].key(), ranks[*choice].score));
+			choice = other;
+		}
+	}
 	const auto eligible = std::count_if(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	if (!choice)
 	{
@@ -676,7 +702,14 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	// William's teleport when it saves the walk (HH-0669)
 	if (spot.map != nav.map_name() && reached(now_ms(), m_william_after_ms))
 	{
-		if (const auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map))
+		const auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map);
+		// A slip forgets the city hall's teleport and walks the long way (HH-0688)
+		if (trip && wit.slips(context.random))
+		{
+			wit.note(m_knowledge.account(), "travel", std::format("walks to {} instead of William's teleport to {} (saves {})", spot.map, trip->dest_map,
+				trip->saving));
+		}
+		else if (trip)
 		{
 			log_decision(context, std::format("travel(william {} -> {}, {} gold, saves {}) for hunt({} {}) {:.0f} | wander {:.2f}{} ({})", trip->hall,
 				trip->dest_map, trip->cost, trip->saving, spot.key(), what, rank.score, wander_score, note, why));

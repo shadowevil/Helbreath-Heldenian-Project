@@ -4,6 +4,7 @@
 #pragma once
 
 #include "bot_knowledge.h"
+#include <random>
 
 namespace hb::bot_host
 {
@@ -36,5 +37,11 @@ constexpr double goal_boost = 2.0;
 /// <tags>brain, stat plan, pacing</tags>
 int batch_points(int pool, double roll);
 constexpr int batch_whole_pool = 9;
+
+/// <summary>A deliberate mistake on a request (HH-0688): added with one point moved from the stat it gave most to another stat the plan
+/// weights (drawn at random), one under cap with the point. The sum is unchanged and no stat passes cap, so the server takes it; added
+/// unchanged when no such stat exists.</summary>
+/// <tags>brain, stat plan, intelligence, mistakes</tags>
+stat_block misplace_point(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, std::mt19937& random);
 
 } // namespace hb::bot_host

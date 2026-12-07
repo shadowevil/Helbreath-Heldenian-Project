@@ -6,9 +6,11 @@
 #include "bot_errands.h"
 #include "bot_gait.h"
 #include "bot_game_data.h"
+#include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_magic.h"
 #include "bot_map.h"
+#include "bot_navigator.h"
 #include "bot_planner.h"
 #include "bot_routes.h"
 #include "bot_spots.h"
@@ -1583,15 +1585,21 @@ static void check_magic_learning(check_list& checks, const game_data& data, cons
 		&& !can_afford_spell(settings, *missile, missile->gold_cost + settings.learn_gold_reserve - 1), "magic learning: the price and the gold reserve");
 }
 
-static void check_magic_choices(check_list& checks, const game_data& data, const bot_config& config)
+/// <summary>The weakest prey monster of the data with some HP (20 or more), by the same rules the hunt uses; nullptr when none.</summary>
+static const npc_info* weakest_prey(const game_data& data)
 {
-	const magic_settings& settings = config.magic;
-	// A monster of the data with some HP, by the same rules the hunt uses
 	const npc_info* prey = nullptr;
 	for (const auto& [id, npc] : data.npcs())
 	{
 		if (is_prey(npc) && npc.hp_max >= 20 && (!prey || npc.hp_max < prey->hp_max)) prey = &npc;
 	}
+	return prey;
+}
+
+static void check_magic_choices(check_list& checks, const game_data& data, const bot_config& config)
+{
+	const magic_settings& settings = config.magic;
+	const npc_info* prey = weakest_prey(data);
 	checks.expect(prey != nullptr, "magic choice: a prey monster in the data");
 	if (!prey) return;
 	bot_character caster = mage(20, 24, {0, 10, 20});
@@ -2184,6 +2192,213 @@ static void check_travel_config(check_list& checks, const std::filesystem::path&
 	std::filesystem::remove(dir, ec);
 }
 
+static void check_intelligence_curve(check_list& checks, const bot_config& config)
+{
+	// HH-0688: one curve; a bot at 1 never errs nor draws, at 0 and 0.5 it errs at the curve's rate over many seeded decisions
+	const intelligence_settings& curve = config.brain.intelligence;
+	constexpr int trials = 20000;
+	bool rates_ok = true;
+	std::string rates;
+	for (const double intelligence : {0.0, 0.5, 1.0})
+	{
+		const wits wit{intelligence, curve};
+		std::mt19937 random(static_cast<std::mt19937::result_type>(intelligence * 1000.0) + 7u);
+		const std::mt19937 before = random;
+		int slips = 0;
+		for (int i = 0; i < trials; ++i) slips += wit.slips(random) ? 1 : 0;
+		const double expected = mistake_chance(curve, intelligence);
+		const double measured = static_cast<double>(slips) / trials;
+		const double tolerance = 4.0 * std::sqrt(std::max(expected * (1.0 - expected), 1e-12) / trials);   // four standard errors
+		const bool ok = intelligence < 1.0 ? std::abs(measured - expected) <= tolerance : slips == 0 && random == before;
+		rates_ok = rates_ok && ok;
+		rates += std::format("{}{:.1f}: {:.4f} (curve {:.4f})", rates.empty() ? "" : ", ", intelligence, measured, expected);
+	}
+	checks.expect(rates_ok, "intelligence: 1.0 makes no deliberate mistake and draws nothing; 0.0 and 0.5 slip at the curve's rate (4 standard errors)",
+		rates);
+	const bool shape = mistake_chance(curve, 1.0) == 0.0 && mistake_chance(curve, 0.0) == curve.peak_mistake_chance
+		&& mistake_chance(curve, 0.3) > mistake_chance(curve, 0.6) && mistake_chance(curve, -1.0) == mistake_chance(curve, 0.0)
+		&& wits{}.chance() == 0.0;
+	checks.expect(shape, "intelligence: the curve is the peak at 0, falls as intelligence rises, 0 at 1; a default wits never errs");
+
+	std::vector<double> scores{5.0, -1.0, 3.0, 9.0};
+	const bool runner_ok = runner_up(scores, 3) == std::size_t{0} && runner_up(scores, 0) == std::size_t{3}
+		&& !runner_up(std::vector<double>{-1.0, 4.0, -1.0}, 1) && !runner_up(std::vector<double>{}, 0);
+	checks.expect(runner_ok, "intelligence: the runner-up is the best other candidate, never a non-candidate (target and spot slips)");
+
+	bool dealt_ok = true;
+	for (int account = 1; account <= 60; ++account)
+	{
+		const double intelligence = personality::from_seed(account, config.brain).intelligence;
+		dealt_ok = dealt_ok && intelligence >= config.brain.personality.intelligence.min && intelligence <= config.brain.personality.intelligence.max;
+	}
+	checks.expect(dealt_ok, "intelligence: every dealt intelligence falls in brain.personality.intelligence");
+}
+
+static void check_intelligence_mistakes(check_list& checks, const game_data& data, const bot_config& config, map_cache& maps)
+{
+	// Every mistake path still makes a decision the server takes (HH-0688)
+	std::mt19937 random(11);
+	bool stats_ok = true;
+	int moved_count = 0;
+	for (const build_kind build : {build_kind::warrior, build_kind::mage})
+	{
+		const stat_plan plan = make_stat_plan(build, 1, config.brain.seed, personality{});
+		for (int trial = 0; trial < 50; ++trial)
+		{
+			const stat_block stats{10, 10, 10, 10, 10, 10};
+			const stat_block added = allocate_points(plan, stats, 9, 10, 200);
+			const stat_block moved = misplace_point(plan, stats, added, 200, random);
+			int gained = -1;
+			for (int i = 0; i < stat_block::count; ++i)
+			{
+				if (moved.value(i) > added.value(i)) gained = i;
+			}
+			stats_ok = stats_ok && request_valid(stats, moved, 9, 200) && moved.total() == added.total() && gained >= 0
+				&& plan.weights.value(gained) > 0;
+			moved_count += moved != added ? 1 : 0;
+		}
+	}
+	// A stat at cap takes no misplaced point
+	const stat_plan warrior = make_stat_plan(build_kind::warrior, 1, config.brain.seed, personality{});
+	const stat_block capped{20, 20, 19, 10, 10, 20};
+	const stat_block one_dex{0, 0, 1, 0, 0, 0};
+	const bool cap_ok = misplace_point(warrior, capped, one_dex, 20, random) == one_dex;
+	checks.expect(stats_ok && cap_ok && moved_count == 100, "intelligence stat slip: one point moves to another stat the plan weights, the total "
+		"and every cap kept (a valid request); unchanged when no planned stat can take it");
+
+	std::vector<purchase> plan{{1, 3, 10, item_use::health}, {2, 2, 5, item_use::food}, {3, 2, 10, item_use::mana}, {4, 1, 10, item_use::health}};
+	bool restock_ok = true;
+	for (int trial = 0; trial < 50; ++trial)
+	{
+		std::vector<purchase> copy = plan;
+		const auto forgotten = forget_supply(copy, random);
+		const bool food_left = std::any_of(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::food; });
+		const bool health_left = std::count_if(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::health; }) == 2;
+		const bool kind_gone = forgotten && std::none_of(copy.begin(), copy.end(), [&](const purchase& line) { return line.use == forgotten; });
+		restock_ok = restock_ok && forgotten == item_use::mana && food_left && health_left && kind_gone;
+	}
+	std::vector<purchase> needs_only{{2, 2, 5, item_use::food}, {1, 3, 10, item_use::health}};
+	restock_ok = restock_ok && !forget_supply(needs_only, random) && needs_only.size() == 2;
+	checks.expect(restock_ok, "intelligence restock slip: one whole supply kind is forgotten, never food nor health potions; a plan of only "
+		"those is kept");
+
+	// The target slip: never past a candidate worth nothing, and while anything attacks the bot only another attacker
+	const std::vector<double> values{4.0, 3.0, 0.0, 2.0};
+	const auto calm = runner_up(slip_target_scores(values, {false, false, false, false}), 0);
+	const auto attacked = runner_up(slip_target_scores(values, {true, false, false, true}), 0);
+	const auto lone_attacker = runner_up(slip_target_scores(values, {true, false, false, false}), 0);
+	const auto worthless = runner_up(slip_target_scores({4.0, 0.0, -1.0}, {false, false, false}), 0);
+	checks.expect(calm == std::size_t{1} && attacked == std::size_t{3} && !lone_attacker && !worthless,
+		"intelligence target slip: the next-best monster; under attack only another attacker (none: no slip); never one valued 0 or less");
+
+	if (const npc_info* prey = weakest_prey(data))
+	{
+		bot_character caster = mage(60, 60, config.magic.learn_order);
+		caster.stats.mag = 60;
+		const auto best = choose_attack_spell(config.magic, data, caster, *prey, true);
+		const auto weaker = best ? weaker_attack_spell(config.magic, data, caster, *prey, *best) : std::nullopt;
+		const magic_info* spell = weaker ? data.magic(weaker->magic_id) : nullptr;
+		const bool weaker_ok = spell && weaker->magic_id != best->magic_id && area_reach(*spell) == 0 && weaker->mana <= caster.mp
+			&& (weaker->casts > best->casts || (weaker->casts == best->casts && weaker->mana >= best->mana));
+		const bot_character single = mage(20, 24, {0});
+		const auto only = choose_attack_spell(config.magic, data, single, *prey, true);
+		const bool none_ok = only && !weaker_attack_spell(config.magic, data, single, *prey, *only);
+		checks.expect(weaker_ok && none_ok, "intelligence spell slip: a weaker known spell it can pay for, never an area spell; none when it knows one",
+			std::format("on {}: {} ({} casts) instead of {} ({} casts)", prey->name, weaker ? weaker->magic_id : -1, weaker ? weaker->casts : 0,
+				best ? best->magic_id : -1, best ? best->casts : 0));
+	}
+
+	// The detour: on a real town map, every waypoint is walkable and on the way's region, so the walk always goes on to the goal
+	const map_grid* grid = maps.get("aresden");
+	checks.expect(grid != nullptr, "intelligence detour: the aresden map loads");
+	if (!grid) return;
+	std::optional<tile_pos> from;
+	std::optional<tile_pos> goal;
+	const tile_pos middle{grid->size_x() / 2, grid->size_y() / 2};
+	for (int r = 0; r < grid->size_x() && !from; ++r)
+	{
+		for (int dx = -r; dx <= r && !from; ++dx)
+		{
+			if (grid->walkable(middle.x + dx, middle.y - r)) from = tile_pos{middle.x + dx, middle.y - r};
+		}
+	}
+	for (int y = 0; from && y < grid->size_y() && !goal; ++y)
+	{
+		for (int x = 0; x < grid->size_x() && !goal; ++x)
+		{
+			if (std::max(std::abs(x - from->x), std::abs(y - from->y)) >= 40 && grid->walkable(x, y) && grid->statically_reachable(*from, {x, y}))
+			{
+				goal = tile_pos{x, y};
+			}
+		}
+	}
+	checks.expect(from && goal, "intelligence detour: a start and a goal 40 tiles apart on aresden");
+	if (!from || !goal) return;
+	int found = 0;
+	bool detour_ok = true;
+	const detour_shape shape{static_cast<double>(config.wander.detour_min_degrees), static_cast<double>(config.wander.detour_max_degrees),
+		config.wander.detour_left_chance, config.wander.detour_tries};
+	// An avoided half-plane stands in for a hunt's danger zones: no waypoint may land in it
+	const tile_filter avoid = [from](int x, int) { return x > from->x + 3; };
+	for (int trial = 0; trial < 200; ++trial)
+	{
+		const int length = std::max(config.wander.leg_min_tiles, 1) + trial % std::max(config.wander.leg_max_tiles - config.wander.leg_min_tiles + 1, 1);
+		const auto via = detour_waypoint(*grid, *from, *goal, length, shape, avoid, random);
+		if (!via) continue;
+		++found;
+		detour_ok = detour_ok && grid->walkable(via->x, via->y) && !grid->teleport_tile(via->x, via->y) && !avoid(via->x, via->y)
+			&& grid->statically_reachable(*from, *via) && grid->statically_reachable(*via, *goal)
+			&& std::max(std::abs(via->x - from->x), std::abs(via->y - from->y)) <= length + 1;
+	}
+	checks.expect(detour_ok && found > 0, "intelligence detour: each waypoint is walkable, a wander leg off the way, in the region of the goal, "
+		"never a teleport tile nor an avoided one",
+		std::format("{} of 200 draws found one from ({},{}) to ({},{})", found, from->x, from->y, goal->x, goal->y));
+}
+
+static void check_intelligence_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: the intelligence keys are range-checked; a bots.json without them loads the defaults
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"brain\": {\"seed\": 3}}");
+	const auto tuned = load("{\"brain\": {\"personality\": {\"intelligence\": [0.0, 1.0]}, \"intelligence\": {\"peak_mistake_chance\": 0.5, "
+		"\"curve_exponent\": 1.5}}}");
+	const auto bad_peak = load("{\"brain\": {\"intelligence\": {\"peak_mistake_chance\": 1.5}}}");
+	const auto bad_exponent = load("{\"brain\": {\"intelligence\": {\"curve_exponent\": 0}}}");
+	const auto bad_range = load("{\"brain\": {\"personality\": {\"intelligence\": [0.5, 1.2]}}}");
+	const auto wander_tuned = load("{\"wander\": {\"detour_min_degrees\": 30, \"detour_max_degrees\": 90, \"detour_left_chance\": 0.25, "
+		"\"detour_tries\": 4}}");
+	const auto wander_crossed = load("{\"wander\": {\"detour_min_degrees\": 100, \"detour_max_degrees\": 90}}");
+	const auto wander_bad = load("{\"wander\": {\"detour_tries\": 0}}");
+	const wander_settings wander_defaults;
+	const bool wander_ok = wander_tuned && wander_tuned->wander.detour_min_degrees == 30 && wander_tuned->wander.detour_max_degrees == 90
+		&& wander_tuned->wander.detour_left_chance == 0.25 && wander_tuned->wander.detour_tries == 4 && !wander_crossed && !wander_bad
+		&& missing && missing->wander.detour_tries == wander_defaults.detour_tries && missing->wander.detour_min_degrees == wander_defaults.detour_min_degrees;
+	checks.expect(wander_ok, "wander detour config: the wrong turn's shape keys are read with defaults; a minimum angle above the maximum or "
+		"0 tries fail the load");
+	const brain_settings defaults;
+	const bool missing_ok = missing && missing->brain.intelligence.peak_mistake_chance == defaults.intelligence.peak_mistake_chance
+		&& missing->brain.intelligence.curve_exponent == defaults.intelligence.curve_exponent
+		&& missing->brain.personality.intelligence.min == defaults.personality.intelligence.min
+		&& missing->brain.personality.intelligence.max == defaults.personality.intelligence.max;
+	const bool tuned_ok = tuned && tuned->brain.intelligence.peak_mistake_chance == 0.5 && tuned->brain.intelligence.curve_exponent == 1.5
+		&& tuned->brain.personality.intelligence.min == 0.0 && tuned->brain.personality.intelligence.max == 1.0;
+	checks.expect(missing_ok && tuned_ok && !bad_peak && !bad_exponent && !bad_range,
+		"intelligence config: missing keys keep their defaults, tuned keys are read; a peak past 1, an exponent under 0.1 or an intelligence "
+		"range outside 0..1 fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -2214,6 +2429,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_magic_parser(checks, *data);
 		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));
 		spot_catalogue catalogue(*data, maps, config.travel);
+		check_intelligence_mistakes(checks, *data, config, maps);
 		check_spot_catalogue(checks, catalogue);
 		check_spot_choice(checks, *data, config, catalogue);
 		check_spot_danger(checks, *data, config, catalogue);
@@ -2223,6 +2439,8 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	}
 	check_magic_config(checks, config_dir);
 	check_travel_config(checks, config_dir);
+	check_intelligence_config(checks, config_dir);
+	check_intelligence_curve(checks, config);
 	check_depth_limits(checks);
 	check_spot_learning(checks);
 	check_gait(checks);

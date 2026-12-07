@@ -3,7 +3,9 @@
 #include "bot_stat_plan.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace hb::bot_host
 {
@@ -107,6 +109,27 @@ int batch_points(int pool, double roll)
 	if (pool <= batch_whole_pool) return std::max(pool, 0);
 	const int share = static_cast<int>(std::lround(pool * (0.4 + 0.6 * std::clamp(roll, 0.0, 1.0))));
 	return std::clamp(share, batch_whole_pool, pool);
+}
+
+stat_block misplace_point(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, std::mt19937& random)
+{
+	int from = -1;
+	for (int i = 0; i < stat_block::count; ++i)
+	{
+		if (added.value(i) > 0 && (from < 0 || added.value(i) > added.value(from))) from = i;
+	}
+	if (from < 0) return added;
+	std::vector<int> to;
+	for (int i = 0; i < stat_block::count; ++i)
+	{
+		if (i != from && plan.weights.value(i) > 0 && stats.value(i) + added.value(i) < cap) to.push_back(i);
+	}
+	if (to.empty()) return added;
+	const int pick = to[std::uniform_int_distribution<std::size_t>(0, to.size() - 1)(random)];
+	stat_block moved = added;
+	--moved.value(from);
+	++moved.value(pick);
+	return moved;
 }
 
 } // namespace hb::bot_host

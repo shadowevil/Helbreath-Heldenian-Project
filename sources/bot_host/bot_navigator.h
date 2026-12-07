@@ -4,6 +4,7 @@
 #pragma once
 
 #include "bot_gait.h"
+#include "bot_intelligence.h"
 #include "bot_map.h"
 #include "bot_path.h"
 #include "bot_world_db.h"
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,6 +61,15 @@ enum class motion_result : std::uint8_t
 	no_map,
 };
 
+/// <summary>The shape of a wrong turn (HH-0688), from bots.json wander.detour_*: the angle off the way, the side and the draws.</summary>
+struct detour_shape
+{
+	double min_degrees = 45.0;
+	double max_degrees = 135.0;
+	double left_chance = 0.5;
+	int tries = 8;
+};
+
 /// <summary>Movement settings from bots.json (movement_settings, range-checked on load).</summary>
 struct navigator_settings
 {
@@ -69,7 +80,17 @@ struct navigator_settings
 	std::size_t plan_expansions = 60000;
 	std::size_t retry_plan_expansions = 4000;
 	int no_path_tries = 15;
+	int detour_min_tiles = 6;    // HH-0688: how far off its way a wrong turn takes it, wander.leg_min_tiles .. leg_max_tiles (a wander
+	int detour_max_tiles = 25;   // leg's worth); only a walk longer than detour_max_tiles takes one
+	detour_shape detour;
 };
+
+/// <summary>A wrong turn's waypoint (HH-0688): a walkable tile length tiles from from, off to one side of the line to goal (the angle
+/// and side drawn by shape), in from's static region so the walk can always go on to the goal; never a door or teleport tile, nor one
+/// avoid marks (a hunt's danger zones). nullopt when shape.tries draws find none.</summary>
+/// <tags>navigation, intelligence, mistakes</tags>
+std::optional<tile_pos> detour_waypoint(const map_grid& grid, tile_pos from, tile_pos goal, int length, const detour_shape& shape,
+	const tile_filter& avoid, std::mt19937& random);
 
 class spot_catalogue;
 
@@ -111,13 +132,15 @@ public:
 	/// <summary>The body as the server last told it (stamina, invisible, frozen), read before each step and each step's confirm.</summary>
 	using body_function = std::function<gait_body()>;
 
+	/// <summary>mind is the bot's wits (HH-0688): now and then a long travel or arrive walk takes a wrong turn first (detour_waypoint),
+	/// drawn from a stream of its own seeded by mistake_seed. A default wits never does.</summary>
 	navigator(const navigation_world& world, const navigator_settings& settings, gait_chooser gait, std::string owner, send_function send,
-		body_function body);
+		body_function body, wits mind = {}, std::uint32_t mistake_seed = 0);
 
 	/// <summary>Starts going to (x, y) on map at pace, replacing any task. False (and failed) when the bot is not on that map or the tile
 	/// cannot be reached over the terrain; false, leaving any running task alone, when no path reached the tile lately
-	/// (goal_failed_recently) or while a teleport is in flight.</summary>
-	bool walk_to(const std::string& map, int x, int y, travel_pace pace = travel_pace::travel);
+	/// (goal_failed_recently) or while a teleport is in flight. A wrong turn this walk takes (HH-0688) never goes by a tile avoid marks.</summary>
+	bool walk_to(const std::string& map, int x, int y, travel_pace pace = travel_pace::travel, tile_filter avoid = {});
 
 	/// <summary>Starts going to the nearest door of the current map that leads to dest_map, then through it. False (and failed) when
 	/// this map has no reachable one; false while a teleport is in flight (a running door task is left as it is).</summary>
@@ -238,6 +261,9 @@ private:
 	void finish(task_status status, const std::string& why = {});
 	void step(bot_time now);
 	bool plan(bot_time now);
+	/// <summary>A wrong turn (HH-0688): steps, the planned walk, replaced by a walk to a detour_waypoint and on from it to the goals;
+	/// left as it is when either leg finds no path.</summary>
+	void take_wrong_turn(std::vector<tile_pos>& steps, const tile_filter& blocked, std::size_t expansions);
 	void send_step(bot_time now, tile_pos next);
 	/// <summary>The bot's body now; nothing known (0 SP: walks) without a body function.</summary>
 	gait_body body() const;
@@ -261,6 +287,8 @@ private:
 	std::string m_owner;   // the account, for the log
 	send_function m_send;
 	body_function m_body;
+	wits m_mind;
+	std::mt19937 m_mistake_random;
 	world_view m_view;
 	failed_goals m_failed_goals;
 
@@ -274,6 +302,7 @@ private:
 	task_status m_status = task_status::none;
 	std::string m_failure;
 	std::vector<tile_pos> m_goals;   // walk: one tile; door: the doorway's source tiles
+	tile_filter m_detour_avoid;      // walk: tiles a wrong turn never goes by (the caller's danger zones); cleared with each task
 	std::string m_dest_map;          // door only
 	door_phase m_door_phase = door_phase::walking;
 	std::vector<tile_pos> m_path;    // steps still to take, the next first

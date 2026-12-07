@@ -145,13 +145,14 @@ personality personality::from_seed(int account_number, const brain_settings& set
 	traits.curiosity = draw(state, ranges.curiosity);
 	traits.session_minutes = draw(state, ranges.session_minutes);
 	traits.pause_scale = draw(state, ranges.pause_scale);
+	traits.intelligence = draw(state, ranges.intelligence);   // last: every trait before it keeps the value it had
 	return traits;
 }
 
 std::string personality::describe() const
 {
-	return std::format("{} caution {:.2f} sociability {:.2f} chattiness {:.2f} greed {:.2f} curiosity {:.2f} session {:.0f} min pauses x{:.2f}",
-		build_name(build), caution, sociability, chattiness, greed, curiosity, session_minutes, pause_scale);
+	return std::format("{} caution {:.2f} sociability {:.2f} chattiness {:.2f} greed {:.2f} curiosity {:.2f} session {:.0f} min pauses x{:.2f} "
+		"intelligence {:.2f}", build_name(build), caution, sociability, chattiness, greed, curiosity, session_minutes, pause_scale, intelligence);
 }
 
 bot_knowledge::bot_knowledge(std::string account, int account_number, const brain_settings& settings)
@@ -401,6 +402,7 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 			{"curiosity", m_traits.curiosity},
 			{"session_minutes", m_traits.session_minutes},
 			{"pause_scale", m_traits.pause_scale},
+			{"intelligence", m_traits.intelligence},
 		}},
 		{"sessions", m_sessions},
 		{"play_seconds", m_play_seconds},

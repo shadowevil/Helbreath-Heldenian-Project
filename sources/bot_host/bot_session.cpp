@@ -97,9 +97,14 @@ static std::size_t name_stride(int number, std::size_t count)
 }
 
 /// <summary>The navigator's settings from bots.json's movement section (range-checked on load).</summary>
-static navigator_settings navigator_settings_from(const movement_settings& movement)
+static navigator_settings navigator_settings_from(const bot_config& config)
 {
+	const movement_settings& movement = config.movement;
 	navigator_settings settings;
+	settings.detour_min_tiles = config.wander.leg_min_tiles;   // a wrong turn goes a wander leg's worth off the way (HH-0688)
+	settings.detour_max_tiles = config.wander.leg_max_tiles;
+	settings.detour = {static_cast<double>(config.wander.detour_min_degrees), static_cast<double>(config.wander.detour_max_degrees),
+		config.wander.detour_left_chance, config.wander.detour_tries};
 	settings.step_interval_ms = movement.step_interval_ms;
 	settings.run_step_interval_ms = movement.run_step_interval_ms;
 	settings.task_timeout_ms = static_cast<bot_time>(movement.task_timeout_seconds) * 1000;
@@ -121,6 +126,19 @@ static gait_chooser gait_chooser_for(const bot_config& config, int number)
 	return gait_chooser(config.movement, profile, seed);
 }
 
+/// <summary>The account's wits for its navigator (HH-0688): the intelligence its brain draws, on brain.intelligence's curve.</summary>
+static wits wits_for(const bot_config& config, int number)
+{
+	return {personality::from_seed(number, config.brain).intelligence, config.brain.intelligence};
+}
+
+/// <summary>The seed of the navigator's wrong-turn stream: apart from the gait's and the session's streams of the same account.</summary>
+static std::uint32_t mistake_seed_for(const bot_config& config, int number)
+{
+	// fixed: a seed mixer (the 32-bit golden ratio), not a behaviour
+	return static_cast<std::uint32_t>(number) * 2654435769u + static_cast<std::uint32_t>(config.brain.seed) * 40503u;
+}
+
 bot_session::bot_session(const session_context& context, int number, build_kind build)
 	: m_context(context)
 	, m_account(bot_account_name(context.config.accounts, number))
@@ -129,9 +147,10 @@ bot_session::bot_session(const session_context& context, int number, build_kind 
 	, m_name_index(static_cast<std::size_t>(number) % context.names.size())
 	, m_name_stride(name_stride(number, context.names.size()))
 	, m_random(static_cast<std::mt19937::result_type>(number))
-	, m_nav(context.world, navigator_settings_from(context.config.movement), gait_chooser_for(context.config, number), m_account,
+	, m_nav(context.world, navigator_settings_from(context.config), gait_chooser_for(context.config, number), m_account,
 		[this](const void* data, std::size_t size) { send_game(data, size); },
-		[this] { return gait_body{m_stats.sp, m_stats.max_sp, m_stats.invisible, m_stats.frozen}; })
+		[this] { return gait_body{m_stats.sp, m_stats.max_sp, m_stats.invisible, m_stats.frozen}; }, wits_for(context.config, number),
+		mistake_seed_for(context.config, number))
 	, m_parser(m_stats, context.data, m_account)
 {
 }

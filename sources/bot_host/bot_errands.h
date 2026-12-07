@@ -10,6 +10,7 @@
 #include "bot_survival.h"
 #include <cstdint>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -114,6 +115,13 @@ struct supply_limits
 /// <tags>errands, supplies, shop</tags>
 std::vector<purchase> plan_supplies(const game_data& data, const bot_character& character, const supply_targets& targets,
 	const std::vector<int>& stock, const supply_limits& limits);
+
+/// <summary>A deliberate mistake (HH-0688): every line of one supply kind dropped from a plan (a forgotten restock item), the kind
+/// drawn at random among those it holds. Never food (hunger is a need: a starving bot that forgot it would only come back for it) and
+/// never health potions (the one supply a hunt cannot do without); a cure, mana or recall may be forgotten. The kind dropped; nullopt
+/// when the plan holds no other kind.</summary>
+/// <tags>errands, supplies, intelligence, mistakes</tags>
+std::optional<item_use::type> forget_supply(std::vector<purchase>& plan, std::mt19937& random);
 
 /// <summary>What to do with a bag slot on an errand.</summary>
 enum class bag_verdict : std::uint8_t

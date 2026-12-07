@@ -71,8 +71,8 @@ struct wander_settings
 {
 	int min_minutes = 1;
 	int max_minutes = 5;
-	int leg_min_tiles = 6;
-	int leg_max_tiles = 25;      // a short leg keeps a leaving bot's wait short
+	int leg_min_tiles = 6;       // also how far off its way a wrong turn (HH-0688, a low-intelligence detour) takes a bot,
+	int leg_max_tiles = 25;      // a short leg keeps a leaving bot's wait short; also: only a walk longer than this takes a wrong turn
 	int pause_min_seconds = 2;
 	int pause_max_seconds = 8;
 	double long_pause_chance = 0.15;     // a pause that runs long instead, as a player reading chat or the map
@@ -81,6 +81,11 @@ struct wander_settings
 	int building_weight = 4;             // where a leg goes: near a listed building's entrance,
 	int player_weight = 2;               // near another player in view,
 	int random_weight = 4;               // or a random reachable tile
+	// The shape of a wrong turn (HH-0688, a low-intelligence detour: geometry, not an intelligence knob); each key range-checked
+	int detour_min_degrees = 45;         // it leaves its way at an angle from this (0..180) ...
+	int detour_max_degrees = 135;        // ... to this (0..180, not below the minimum), drawn per wrong turn
+	double detour_left_chance = 0.5;     // to the left with this chance, else to the right (0..1)
+	int detour_tries = 8;                // waypoints drawn before the wrong turn is given up (1..100)
 };
 
 /// <summary>Joining a town (HH-0655 will request it): never below min_level (2.20 Game.cpp RequestCivilRightHandler: level 5).</summary>
@@ -119,6 +124,19 @@ struct personality_ranges
 	trait_range curiosity{0.1, 0.6};        // how often it tries a hunting spot it knows little about
 	trait_range session_minutes{30.0, 180.0};   // how long it likes to play in one sitting
 	trait_range pause_scale{0.7, 1.5};      // stretches every pause it makes
+	trait_range intelligence{0.3, 0.9};     // HH-0688 (d-182): 1 plays perfectly, lower makes mistakes, 0 plays like a new player; within
+	                                        // 0..1. The default deals no perfect bot and no hopeless one: at 0.9 a mistake is rare (about 1
+	                                        // decision in 300 with the default curve), at 0.3 about 1 in 6
+};
+
+/// <summary>The one curve every deliberate mistake follows (HH-0688, d-182: a single intelligence slider, never one per aspect): the
+/// chance of a mistake at a decision is peak_mistake_chance x (1 - intelligence) ^ curve_exponent, so 0 at intelligence 1.</summary>
+/// <tags>bots.json, brain, intelligence, mistakes</tags>
+/// <remarks>Each key has its range; a value outside it fails the load. Every behaviour rolls this same chance (bot_intelligence.h).</remarks>
+struct intelligence_settings
+{
+	double peak_mistake_chance = 0.35;   // the chance at intelligence 0, a new player: about one decision in three goes wrong (0..1)
+	double curve_exponent = 2.0;         // above 1 keeps the clever bots nearly clean while the weak ones err often (0.1..10)
 };
 
 /// <summary>The brain (HH-0655): the seed its personalities come from, the build weights, the trait ranges, where each bot's knowledge
@@ -132,6 +150,7 @@ struct brain_settings
 	int warrior_weight = 60;                // builds.warrior
 	int mage_weight = 40;                   // builds.mage
 	personality_ranges personality;
+	intelligence_settings intelligence;     // brain.intelligence: the mistake curve
 	std::string knowledge_dir = "brains";   // relative to the config folder unless absolute
 	bool decision_log = true;               // one line per decision on the brain log
 };

@@ -154,6 +154,7 @@ struct personality
 	double curiosity = 0.3;
 	double session_minutes = 90.0;
 	double pause_scale = 1.0;
+	double intelligence = 1.0;   // HH-0688: drawn last, so adding it dealt no older trait anew; 1 makes no deliberate mistake
 
 	static personality from_seed(int account_number, const brain_settings& settings);
 	bool operator==(const personality&) const = default;

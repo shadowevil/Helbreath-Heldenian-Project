@@ -12,7 +12,10 @@
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <format>
+#include <numbers>
 #include <string_view>
 
 namespace hb::bot_host
@@ -96,15 +99,35 @@ std::string motion_stats::rejected_text() const
 }
 
 navigator::navigator(const navigation_world& world, const navigator_settings& settings, gait_chooser gait, std::string owner, send_function send,
-	body_function body)
+	body_function body, wits mind, std::uint32_t mistake_seed)
 	: m_world(world)
 	, m_settings(settings)
 	, m_gait(std::move(gait))
 	, m_owner(std::move(owner))
 	, m_send(std::move(send))
 	, m_body(std::move(body))
+	, m_mind(mind)
+	, m_mistake_random(mistake_seed)
 	, m_failed_goals(settings.failed_goal_memory_ms)
 {
+}
+
+std::optional<tile_pos> detour_waypoint(const map_grid& grid, tile_pos from, tile_pos goal, int length, const detour_shape& shape,
+	const tile_filter& avoid, std::mt19937& random)
+{
+	constexpr double radians_per_degree = std::numbers::pi / 180.0;
+	const double heading = std::atan2(static_cast<double>(goal.y - from.y), static_cast<double>(goal.x - from.x));
+	const double low = std::clamp(shape.min_degrees, 0.0, 180.0);
+	std::uniform_real_distribution<double> turn(low * radians_per_degree, std::clamp(shape.max_degrees, low, 180.0) * radians_per_degree);
+	std::bernoulli_distribution left(std::clamp(shape.left_chance, 0.0, 1.0));
+	for (int attempt = 0; attempt < shape.tries; ++attempt)
+	{
+		const double angle = heading + (left(random) ? turn(random) : -turn(random));
+		const tile_pos tile{from.x + static_cast<int>(std::lround(length * std::cos(angle))), from.y + static_cast<int>(std::lround(length * std::sin(angle)))};
+		if (tile == from || !grid.walkable(tile.x, tile.y) || grid.teleport_tile(tile.x, tile.y) || (avoid && avoid(tile.x, tile.y))) continue;
+		if (grid.statically_reachable(from, tile)) return tile;
+	}
+	return std::nullopt;
 }
 
 gait_body navigator::body() const
@@ -130,13 +153,14 @@ void navigator::count(int motion_stats::* field)
 	++(m_total_stats.*field);
 }
 
-bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace)
+bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace, tile_filter avoid)
 {
 	// Refused quietly before the task starts, so a walk already running is left alone: the failure that put the goal here was
 	// logged, and a caller may ask again every tick
 	if (m_failed_goals.contains(lowercase_map_name(map), {x, y}, now_ms())) return false;
 	if (!start_task(task_kind::walk, pace)) return false;
 	m_goals = {{x, y}};
+	m_detour_avoid = std::move(avoid);
 	if (!m_grid || lowercase_map_name(map) != m_map_name)
 	{
 		finish(task_status::failed, std::format("the bot is on {}, not {}", m_map_name, map));
@@ -322,6 +346,7 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	m_status = task_status::running;
 	m_failure.clear();
 	m_goals.clear();
+	m_detour_avoid = nullptr;
 	m_dest_map.clear();
 	m_path.clear();
 	m_path_next = 0;
@@ -467,11 +492,42 @@ bool navigator::plan(bot_time now)
 		m_retry_at_ms = now + no_path_retry_ms;
 		return false;
 	}
+	// Now and then the first plan of a long walk takes a wrong turn (HH-0688): never a flight, an approach or a stroll
+	const travel_pace pace = m_gait.pace();
+	if (m_task_stats.plans == 0 && (pace == travel_pace::travel || pace == travel_pace::arrive)
+		&& steps->size() > static_cast<std::size_t>(std::max(m_settings.detour_max_tiles, 1)) && m_mind.slips(m_mistake_random))
+	{
+		take_wrong_turn(*steps, blocked, expansions);
+	}
 	m_failed_plans = 0;
 	m_path = std::move(*steps);
 	m_path_next = 0;
 	count(&motion_stats::plans);
 	return true;
+}
+
+void navigator::take_wrong_turn(std::vector<tile_pos>& steps, const tile_filter& blocked, std::size_t expansions)
+{
+	const int low = std::max(m_settings.detour_min_tiles, 1);
+	const int length = std::uniform_int_distribution<int>(low, std::max(m_settings.detour_max_tiles, low))(m_mistake_random);
+	// Never by a door's source tile, nor by a tile the caller avoids (a hunt's danger zones)
+	const std::vector<teleport_row>& doors = m_world.world.teleports_from(m_map_name);
+	const tile_filter avoid = [this, &doors](int x, int y)
+	{
+		const bool door = std::any_of(doors.begin(), doors.end(), [x, y](const teleport_row& row) { return row.src == tile_pos{x, y}; });
+		return door || (m_detour_avoid && m_detour_avoid(x, y));
+	};
+	const auto via = detour_waypoint(*m_grid, m_pos, steps.back(), length, m_settings.detour, avoid, m_mistake_random);
+	if (!via) return;
+	const std::array<tile_pos, 1> via_goal{*via};
+	auto out = m_world.finder.find(*m_grid, m_pos, via_goal, blocked, expansions);
+	if (!out || out->empty()) return;
+	auto back = m_world.finder.find(*m_grid, *via, m_goals, blocked, expansions);
+	if (!back) return;
+	m_mind.note(m_owner, "detour", std::format("{}: by ({},{}) on {}, {} steps instead of {}", task_text(), via->x, via->y, m_map_name,
+		out->size() + back->size(), steps.size()));
+	out->insert(out->end(), back->begin(), back->end());
+	steps = std::move(*out);
 }
 
 void navigator::send_step(bot_time now, tile_pos next)

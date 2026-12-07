@@ -226,6 +226,12 @@ struct prey_check
 /// <tags>planner, target score, retreat</tags>
 prey_check check_prey(const npc_info& npc, const monster_stats* learned, const fighter& me, int distance, int others_max_damage);
 
+/// <summary>The scores a target slip (HH-0688) takes its runner-up from (bot_intelligence.h runner_up): each candidate's value, or -1
+/// (no candidate) for a value of 0 or less; and when any candidate is attacking the bot, -1 for every one that is not, so a slip never
+/// leaves an attacker unanswered.</summary>
+/// <tags>planner, target score, intelligence, mistakes</tags>
+std::vector<double> slip_target_scores(const std::vector<double>& values, const std::vector<bool>& attacking);
+
 /// <summary>A kill credited to the bot: its own target, which it swung at and no player had.</summary>
 /// <tags>planner, loot, courtesy</tags>
 struct own_kill

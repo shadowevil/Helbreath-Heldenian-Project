@@ -292,6 +292,8 @@ private:
 	bool m_shield_tried = false;      // the shield draw was made for this target
 	int m_cast_distance = 1;          // drawn per target
 	int m_interrupts_in_row = 0;
+	int m_spell_roll_cast = -1;       // HH-0688: the release (m_casts) the slip below was rolled for: one roll a cast, -1 none yet
+	bool m_weaker_spell = false;      // that cast goes out with a weaker spell than the best
 
 	// Loot
 	std::vector<own_kill> m_kills;

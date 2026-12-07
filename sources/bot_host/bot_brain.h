@@ -6,6 +6,7 @@
 #include "bot_clock.h"
 #include "bot_config.h"
 #include "bot_errands.h"
+#include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_magic.h"
 #include "bot_planner.h"
@@ -140,6 +141,8 @@ public:
 	survival_view view_of(const bot_session& session, bool fighting) const;
 	/// <summary>The thresholds its caution sets.</summary>
 	survival_thresholds thresholds() const { return survival_thresholds_for(m_knowledge.traits().caution); }
+	/// <summary>Its wits (HH-0688): its intelligence on the one mistake curve every behaviour rolls.</summary>
+	wits mind() const { return {m_knowledge.traits().intelligence, m_config.brain.intelligence}; }
 
 	static constexpr bot_time spend_after_level_up_min_ms = 4000;
 	static constexpr bot_time spend_after_level_up_max_ms = 40000;

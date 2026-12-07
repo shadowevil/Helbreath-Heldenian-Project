@@ -77,6 +77,29 @@ static void for_each_trait(ranges_type& ranges, visitor&& visit)
 	visit("curiosity", ranges.curiosity);
 	visit("session_minutes", ranges.session_minutes);
 	visit("pause_scale", ranges.pause_scale);
+	visit("intelligence", ranges.intelligence);
+}
+
+/// <summary>The wander keys that are range-checked (HH-0688: a wrong turn's shape), in one place for writing, reading and checking:
+/// visit(name, field, low, high).</summary>
+/// <tags>bots.json, wander, intelligence</tags>
+template <typename settings_type, typename visitor>
+static void for_each_wander_detour_key(settings_type& s, visitor&& visit)
+{
+	visit("detour_min_degrees", s.detour_min_degrees, 0, 180);
+	visit("detour_max_degrees", s.detour_max_degrees, 0, 180);
+	visit("detour_left_chance", s.detour_left_chance, 0.0, 1.0);
+	visit("detour_tries", s.detour_tries, 1, 100);
+}
+
+/// <summary>The intelligence curve keys with their ranges (d-167, HH-0688), in one place for writing, reading and checking: visit(name,
+/// field, low, high).</summary>
+/// <tags>bots.json, brain, intelligence</tags>
+template <typename settings_type, typename visitor>
+static void for_each_intelligence_key(settings_type& s, visitor&& visit)
+{
+	visit("peak_mistake_chance", s.peak_mistake_chance, 0.0, 1.0);
+	visit("curve_exponent", s.curve_exponent, 0.1, 10.0);
 }
 
 /// <summary>The errand keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).</summary>
@@ -287,6 +310,23 @@ static ordered_json to_json(const bot_config& config)
 	}
 	ordered_json personality = ordered_json::object();
 	for_each_trait(config.brain.personality, [&personality](const char* name, const trait_range& range) { personality[name] = range_json(range); });
+	ordered_json intelligence = ordered_json::object();
+	for_each_intelligence_key(config.brain.intelligence, [&intelligence](const char* name, const auto& field, auto, auto) { intelligence[name] = field; });
+	ordered_json wander = {
+		{"min_minutes", config.wander.min_minutes},
+		{"max_minutes", config.wander.max_minutes},
+		{"leg_min_tiles", config.wander.leg_min_tiles},
+		{"leg_max_tiles", config.wander.leg_max_tiles},
+		{"pause_min_seconds", config.wander.pause_min_seconds},
+		{"pause_max_seconds", config.wander.pause_max_seconds},
+		{"long_pause_chance", config.wander.long_pause_chance},
+		{"long_pause_max_seconds", config.wander.long_pause_max_seconds},
+		{"stop_chance", config.wander.stop_chance},
+		{"building_weight", config.wander.building_weight},
+		{"player_weight", config.wander.player_weight},
+		{"random_weight", config.wander.random_weight},
+	};
+	for_each_wander_detour_key(config.wander, [&wander](const char* name, const auto& field, auto, auto) { wander[name] = field; });
 	ordered_json errands = ordered_json::object();
 	for_each_errand_key(config.errands, [&errands](const char* name, const auto& field, auto, auto) { errands[name] = field; });
 	ordered_json movement = ordered_json::object();
@@ -329,20 +369,7 @@ static ordered_json to_json(const bot_config& config)
 			{"task_timeout_seconds", config.logout.task_timeout_seconds},
 			{"max_building_failures", config.logout.max_building_failures},
 		}},
-		{"wander", {
-			{"min_minutes", config.wander.min_minutes},
-			{"max_minutes", config.wander.max_minutes},
-			{"leg_min_tiles", config.wander.leg_min_tiles},
-			{"leg_max_tiles", config.wander.leg_max_tiles},
-			{"pause_min_seconds", config.wander.pause_min_seconds},
-			{"pause_max_seconds", config.wander.pause_max_seconds},
-			{"long_pause_chance", config.wander.long_pause_chance},
-			{"long_pause_max_seconds", config.wander.long_pause_max_seconds},
-			{"stop_chance", config.wander.stop_chance},
-			{"building_weight", config.wander.building_weight},
-			{"player_weight", config.wander.player_weight},
-			{"random_weight", config.wander.random_weight},
-		}},
+		{"wander", wander},
 		{"citizenship", {
 			{"min_level", config.citizenship.min_level},
 		}},
@@ -362,6 +389,7 @@ static ordered_json to_json(const bot_config& config)
 				{"mage", config.brain.mage_weight},
 			}},
 			{"personality", personality},
+			{"intelligence", intelligence},
 			{"knowledge_dir", config.brain.knowledge_dir},
 			{"decision_log", config.brain.decision_log},
 		}},
@@ -478,6 +506,17 @@ static bot_config from_json(const ordered_json& root)
 
 	read_key(section("reports"), "dir", config.reports.dir);
 
+	// Every bad ranged key from here on is named, then the load fails once
+	std::string bad;
+	for_each_wander_detour_key(config.wander, [&wander, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(wander, name, field);
+		if (field < low || field > high) bad += std::format("{}wander.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	if (config.wander.detour_min_degrees > config.wander.detour_max_degrees)
+	{
+		bad += std::format("{}wander.detour_min_degrees is above detour_max_degrees", bad.empty() ? "" : "; ");
+	}
 	const ordered_json brain = section("brain");
 	read_key(brain, "seed", config.brain.seed);
 	const auto builds = brain.find("builds");
@@ -494,12 +533,24 @@ static bot_config from_json(const ordered_json& root)
 			read_range(*personality, "brain.personality", name, range);
 		});
 	}
+	// Intelligence is a share: 1 plays perfectly, 0 like a new player (HH-0688)
+	const trait_range& wit = config.brain.personality.intelligence;
+	if (wit.min < 0.0 || wit.max > 1.0)
+	{
+		bad += std::format("{}brain.personality.intelligence = [{}, {}] is outside 0..1", bad.empty() ? "" : "; ", wit.min, wit.max);
+	}
+	const auto intelligence = brain.find("intelligence");
+	const ordered_json curve = intelligence != brain.end() ? *intelligence : ordered_json::object();
+	for_each_intelligence_key(config.brain.intelligence, [&curve, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(curve, name, field);
+		if (field < low || field > high) bad += std::format("{}brain.intelligence.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
 	read_key(brain, "knowledge_dir", config.brain.knowledge_dir);
 	read_key(brain, "decision_log", config.brain.decision_log);
 
-	// Every bad errand key is named, then the load fails once
+	// The errand keys
 	const ordered_json errands = section("errands");
-	std::string bad;
 	for_each_errand_key(config.errands, [&errands, &bad](const char* name, auto& field, auto low, auto high)
 	{
 		read_key(errands, name, field);

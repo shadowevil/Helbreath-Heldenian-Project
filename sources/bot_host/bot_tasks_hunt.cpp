@@ -344,13 +344,15 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 	{
 		const tile_pos from = nav.position();
 		const travel_pace pace = away_from ? travel_pace::flee : travel_pace::travel;   // walking away under attack is an escape
+		// A wrong turn on the way keeps out of the danger zones too (HH-0688); the filter holds its own copy of them
+		const tile_filter avoid = [zones = m_zones, map = m_spot.map](int x, int y) { return in_danger(zones, map, {x, y}); };
 		for (int attempt = 0; attempt < roam_tile_tries; ++attempt)
 		{
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
 			if (chebyshev(from, tile) < 3 || in_danger(m_zones, m_spot.map, tile) || !standable(*grid, nav, from, tile)) continue;
 			if (away_from && chebyshev(*away_from, tile) < min_from) continue;
-			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace))
+			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace, avoid))
 			{
 				m_phase = phase::roam;
 				return;
@@ -603,6 +605,16 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	target_score best_score;
 	double best_value = 0.0;
 	int held_back = 0;
+	// Every monster it could fight, for a slip that takes a worse one (HH-0688)
+	struct candidate
+	{
+		const seen_entity* npc = nullptr;
+		target_score score;
+	};
+	std::vector<candidate> candidates;
+	std::vector<double> values;
+	std::vector<bool> attacking;
+	std::size_t chosen = 0;   // best's place in candidates
 	const int threat_next_to_it = adjacent_threat(context.session, context.data);
 	for (const seen_entity* npc : nav.view().npcs())
 	{
@@ -650,8 +662,12 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
 			context.brain.knowledge().play_seconds()), me.caution);
 		const double value = check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
+		candidates.push_back({npc, check.score});
+		values.push_back(value);
+		attacking.push_back(attacker);
 		if (!best || value > best_value)
 		{
+			chosen = candidates.size() - 1;
 			best = npc;
 			best_score = check.score;
 			best_value = value;
@@ -661,6 +677,17 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	{
 		if (held_back > 0) m_prey_seen_ms = now;   // prey it is too hurt for: resting, not a want of prey
 		return false;
+	}
+	// A slip takes the next-best monster it could fight instead (HH-0688): it passed the same prey checks, so it is never one it must not
+	// take, and while anything attacks the bot only another attacker (slip_target_scores)
+	const wits wit = context.brain.mind();
+	if (const auto other = runner_up(slip_target_scores(values, attacking), chosen); other && wit.slips(context.random))
+	{
+		wit.note(session.account(), "target", std::format("{} ({}, value {:.2f}) instead of {} ({}, value {:.2f})",
+			npc_name(context.data, candidates[*other].npc->config_id), candidates[*other].npc->id, values[*other],
+			npc_name(context.data, best->config_id), best->id, best_value));
+		best = candidates[*other].npc;
+		best_score = candidates[*other].score;
 	}
 
 	m_target = best->id;
@@ -694,6 +721,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
 	m_shield_tried = false;
 	m_interrupts_in_row = 0;
+	m_spell_roll_cast = -1;
 	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill{}",
 		session.account(), npc_name(context.data, m_target_config), m_target, best->tile.x, best->tile.y, chebyshev(from, best->tile),
 		best_score.value, best_score.risk, best_score.seconds_to_kill, m_by_spell ? std::format(", by spell from {} tiles", m_cast_distance) : "");
@@ -1024,12 +1052,30 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		if (!area_clear(target.tile, reach, magic.area_clearance_tiles, from, others)) choice = choose_attack_spell(magic, context.data, character, *info, false);
 	}
 	if (!choice) return;   // no MP for one: survival_guard drinks, or casting() turns to the weapon
+	// A slip casts a weaker spell (HH-0688), rolled once a release; the weaker one is never an area spell, so the area rule above holds
+	const wits wit = context.brain.mind();
+	if (m_spell_roll_cast != m_casts)
+	{
+		m_spell_roll_cast = m_casts;
+		m_weaker_spell = wit.slips(context.random);
+	}
+	const std::optional<spell_choice> best_choice = choice;
+	if (m_weaker_spell)
+	{
+		if (const auto weaker = weaker_attack_spell(magic, context.data, character, *info, *choice)) choice = weaker;
+	}
 	const magic_info& chosen = *context.data.magic(choice->magic_id);
 	// A fizzle or a resist leaves no damage entry: the give-up allows the misses its chances expect (HH-0668 review M1)
 	const int dry_limit = dry_cast_limit(magic, cast_chance(character, chosen) * spell_hit_chance(magic, character, chosen, *info));
 	if (!follow_target_hits(context, target, seen, dry_limit, now)) return;
 	if (!m_caster.begin(session, context.data, choice->magic_id, target.tile, target.id, now)) return;
 	m_cast_at_target = true;
+	if (choice->magic_id != best_choice->magic_id)
+	{
+		const magic_info* best_spell = context.data.magic(best_choice->magic_id);
+		wit.note(session.account(), "spell", std::format("{} ({} casts to kill) instead of {} ({}) at {}", chosen.name, choice->casts,
+			best_spell ? best_spell->name : "?", best_choice->casts, npc_name(context.data, m_target_config)));
+	}
 	hb::logger::debug<hb::log_channel::brain>("{}: casts {} at {} ({}) on ({},{}), {} tiles, {} MP", session.account(),
 		chosen.name, npc_name(context.data, m_target_config), m_target, target.tile.x, target.tile.y, distance, character.mp);
 }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "bot_clock.h"
+#include "bot_intelligence.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -216,9 +217,11 @@ public:
 
 	/// <summary>At login: nothing out, nothing wanted, the counts at 0.</summary>
 	void reset();
-	/// <summary>Every tick in the game while alive: follows a use out, else uses what next_item_use wants once its reaction time passed.</summary>
+	/// <summary>Every tick in the game while alive: follows a use out, else uses what next_item_use wants once its reaction time passed.
+	/// A need newly seen may be a slip of mind (HH-0688): the bot notices it late, one more ordinary reaction time later, even when HP is
+	/// critical.</summary>
 	void update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
-		std::mt19937& random, bot_time now);
+		std::mt19937& random, bot_time now, const wits& mind = {});
 	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
 	bool use_recall(bot_session& session, const game_data& data, bot_time now);
 	/// <summary>Reads the manual in a bag slot now when no use is out (on the potions' channel, so their pacing holds); true when the

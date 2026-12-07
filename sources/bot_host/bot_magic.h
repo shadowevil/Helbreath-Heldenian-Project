@@ -135,6 +135,12 @@ struct spell_choice
 std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
 	const npc_info& npc, bool area_ok);
 
+/// <summary>A deliberate mistake (HH-0688): the attack spell next after best by choose_attack_spell's rule, never an area spell (so
+/// it never needs the area check, d-159), castable with the MP it has. nullopt when it knows no other.</summary>
+/// <tags>magic, spell choice, intelligence, mistakes</tags>
+std::optional<spell_choice> weaker_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, const spell_choice& best);
+
 /// <summary>The mana of the cheapest attack spell it knows and could cast (cast_chance at min_cast_chance); 0 when none.</summary>
 int cheapest_attack_mana(const magic_settings& settings, const game_data& data, const bot_character& character);
 

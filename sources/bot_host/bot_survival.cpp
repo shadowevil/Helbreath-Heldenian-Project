@@ -293,7 +293,7 @@ std::uint8_t survival_guard::blocked(bot_time now) const
 }
 
 void survival_guard::update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
-	std::mt19937& random, bot_time now)
+	std::mt19937& random, bot_time now, const wits& mind)
 {
 	if (session.dead() || session.current_state() != bot_session::state::in_game)
 	{
@@ -322,10 +322,20 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		// A player sees the need, then reaches for the item: quicker when it is bad
 		m_wanted = wanted;
 		const bool critical = view.hp < view.max_hp * limits.flee_hp;
-		const int low = critical ? 150 : 300;
-		const int high = critical ? 450 : 1200;
-		const double scale = critical ? 1.0 : std::clamp(traits.pause_scale, 0.5, 3.0);
-		m_act_at_ms = now + static_cast<bot_time>(std::uniform_int_distribution<int>(low, high)(random) * scale);
+		const double pause_scale = std::clamp(traits.pause_scale, 0.5, 3.0);
+		const auto calm_reaction = [&random, pause_scale]
+		{
+			return static_cast<bot_time>(std::uniform_int_distribution<int>(300, 1200)(random) * pause_scale);
+		};
+		m_act_at_ms = now + (critical ? std::uniform_int_distribution<int>(150, 450)(random) : calm_reaction());
+		// A slip of mind (HH-0688): it notices the need late, one more ordinary reaction time later (a late potion, critical or not)
+		if (mind.slips(random))
+		{
+			const bot_time late = calm_reaction();
+			m_act_at_ms += late;
+			mind.note(session.account(), "late_use", std::format("{} {} ms late at hp {}/{} mp {}/{}", item_use_name(*wanted), late, view.hp,
+				view.max_hp, view.mp, view.max_mp));
+		}
 	}
 	if (!reached(now, m_act_at_ms)) return;
 
