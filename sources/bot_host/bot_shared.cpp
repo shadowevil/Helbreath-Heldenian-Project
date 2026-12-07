@@ -5,8 +5,11 @@
 #include "json.hpp"
 #include "log.h"
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <chrono>
 #include <cmath>
+#include <concepts>
 #include <cstdlib>
 #include <exception>
 #include <format>
@@ -338,57 +341,310 @@ void shared_pool::clear()
 	m_dirty = false;
 }
 
+/// <summary>Writes compact JSON text straight into one string, without a json tree (HH-0713: building and dumping the tree of a pool at its
+/// caps cost most of a save's time). Keys come out in the order they are written, like the ordered_json it replaced.</summary>
+/// <remarks>
+/// - Strings are escaped (quote, backslash, control characters); other UTF-8 is written as it is. A byte that is not well-formed UTF-8
+///   becomes U+FFFD, so the file always parses (the tree refused such a name and the pool then never saved). Two keys (spot keys, leg
+///   names) that differ only in their invalid bytes therefore collapse to the same key on reload; the later record replaces the earlier.
+/// - Numbers are the shortest text that reads back to the same double (std::to_chars); a whole double keeps a ".0", as nlohmann wrote it;
+///   one that is not finite is null, which the loader refuses, as it always did.
+/// </remarks>
+class json_text_writer
+{
+public:
+	explicit json_text_writer(std::size_t reserve_bytes) { m_text.reserve(reserve_bytes); }
+
+	void begin_object()
+	{
+		begin_value();
+		m_text += '{';
+		m_first = true;
+	}
+	void end_object()
+	{
+		m_text += '}';
+		m_first = false;
+	}
+	void begin_array()
+	{
+		begin_value();
+		m_text += '[';
+		m_first = true;
+	}
+	void end_array()
+	{
+		m_text += ']';
+		m_first = false;
+	}
+	/// <summary>A key; the next value written is its value.</summary>
+	void key(std::string_view name)
+	{
+		begin_value();
+		write_string(name);
+		m_text += ':';
+		m_after_key = true;
+	}
+	void value(std::string_view text)
+	{
+		begin_value();
+		write_string(text);
+	}
+	void value(double number)
+	{
+		begin_value();
+		if (!std::isfinite(number))
+		{
+			m_text += "null";
+			return;
+		}
+		std::array<char, 40> digits;
+		const auto result = std::to_chars(digits.data(), digits.data() + digits.size(), number);
+		const std::string_view written(digits.data(), result.ptr);
+		m_text += written;
+		if (written.find_first_of(".eE") == std::string_view::npos) m_text += ".0";
+	}
+	template <std::integral integer_type>
+		requires (!std::same_as<integer_type, bool>)
+	void value(integer_type number)
+	{
+		begin_value();
+		std::array<char, 24> digits;
+		const auto result = std::to_chars(digits.data(), digits.data() + digits.size(), number);
+		m_text.append(digits.data(), result.ptr);
+	}
+	template <typename value_type>
+	void field(std::string_view name, const value_type& content)
+	{
+		key(name);
+		value(content);
+	}
+	std::string take() { return std::move(m_text); }
+
+private:
+	/// <summary>The comma between two values of one list, none after a key.</summary>
+	void begin_value()
+	{
+		if (m_after_key)
+		{
+			m_after_key = false;
+			return;
+		}
+		if (!m_first) m_text += ',';
+		m_first = false;
+	}
+
+	/// <summary>How many bytes of well-formed UTF-8 start at text[at] (multi-byte only: the lead is 0x80 or more); 0 when they are not
+	/// (Unicode table 3-7: no overlong forms, surrogates or code points past U+10FFFF).</summary>
+	static std::size_t utf8_length(std::string_view text, std::size_t at)
+	{
+		const auto byte_at = [&](std::size_t index) { return static_cast<unsigned char>(text[index]); };
+		const unsigned char lead = byte_at(at);
+		unsigned char low = 0x80;
+		unsigned char high = 0xBF;
+		std::size_t length = 0;
+		if (lead >= 0xC2 && lead <= 0xDF)
+		{
+			length = 2;
+		}
+		else if (lead >= 0xE0 && lead <= 0xEF)
+		{
+			length = 3;
+			if (lead == 0xE0) low = 0xA0;
+			if (lead == 0xED) high = 0x9F;
+		}
+		else if (lead >= 0xF0 && lead <= 0xF4)
+		{
+			length = 4;
+			if (lead == 0xF0) low = 0x90;
+			if (lead == 0xF4) high = 0x8F;
+		}
+		else
+		{
+			return 0;
+		}
+		if (at + length > text.size()) return 0;
+		if (byte_at(at + 1) < low || byte_at(at + 1) > high) return 0;
+		for (std::size_t i = 2; i < length; ++i)
+		{
+			if ((byte_at(at + i) & 0xC0) != 0x80) return 0;
+		}
+		return length;
+	}
+
+	void write_string(std::string_view text)
+	{
+		m_text += '"';
+		std::size_t run_start = 0;   // the bytes from here are written as they are, once the run ends
+		std::size_t at = 0;
+		while (at < text.size())
+		{
+			const auto lead = static_cast<unsigned char>(text[at]);
+			if (lead >= 0x20 && lead < 0x80 && lead != '"' && lead != '\\')
+			{
+				++at;
+				continue;
+			}
+			std::size_t length = 1;
+			std::string_view replacement;
+			if (lead >= 0x80)
+			{
+				length = utf8_length(text, at);
+				if (length > 0)
+				{
+					at += length;
+					continue;
+				}
+				length = 1;
+				replacement = "\xEF\xBF\xBD";
+			}
+			m_text.append(text, run_start, at - run_start);
+			if (!replacement.empty())
+			{
+				m_text += replacement;
+			}
+			else
+			{
+				switch (lead)
+				{
+				case '"': m_text += "\\\""; break;
+				case '\\': m_text += "\\\\"; break;
+				case '\b': m_text += "\\b"; break;
+				case '\f': m_text += "\\f"; break;
+				case '\n': m_text += "\\n"; break;
+				case '\r': m_text += "\\r"; break;
+				case '\t': m_text += "\\t"; break;
+				default: m_text += std::format("\\u{:04x}", static_cast<unsigned>(lead)); break;
+				}
+			}
+			at += length;
+			run_start = at;
+		}
+		m_text.append(text, run_start, text.size() - run_start);
+		m_text += '"';
+	}
+
+	std::string m_text;
+	bool m_first = true;        // no value yet in the object or list being written
+	bool m_after_key = false;   // a key was just written: its value follows with no comma
+};
+
 std::string shared_pool::to_file_text(std::int64_t saved_at_unix) const
 {
-	json spots = json::array();
+	// About what a record takes, so the string rarely grows while it is written (a pool at the default caps is 3.0 MB)
+	constexpr std::size_t spot_bytes = 320;
+	constexpr std::size_t reporter_bytes = 120;
+	constexpr std::size_t death_bytes = 130;
+	constexpr std::size_t hazard_bytes = 130;
+	constexpr std::size_t box_in_bytes = 140;
+	constexpr std::size_t leg_bytes = 170;
+	std::size_t reporter_count = 0;
+	for (const auto& [id, lore] : m_spots) reporter_count += lore.reporters.size();
+	json_text_writer out(512 + m_spots.size() * spot_bytes + reporter_count * reporter_bytes + m_deaths.size() * death_bytes
+		+ m_hazards.size() * hazard_bytes + m_box_ins.size() * box_in_bytes + m_legs.size() * leg_bytes);
+	out.begin_object();
+	out.field("version", file_version);
+	out.field("faction", m_faction);
+	out.field("saved_at_unix", saved_at_unix);
+	out.field("pool_clock", m_clock);
+	out.key("spots");
+	out.begin_array();
 	for (const auto& [id, lore] : m_spots)
 	{
-		json reporters = json::array();
+		out.begin_object();
+		out.field("key", lore.key);
+		out.field("band", lore.band);
+		out.field("build", build_name(lore.build));
+		out.field("seconds", lore.seconds);
+		out.field("exp", lore.exp);
+		out.field("kills", lore.kills);
+		out.field("deaths", lore.deaths);
+		out.field("flights", lore.flights);
+		out.field("bad_ends", lore.bad_ends);
+		out.field("clock", lore.clock);
+		out.key("reporters");
+		out.begin_array();
 		for (const spot_reporter& reporter : lore.reporters)
 		{
-			reporters.push_back({{"bot", reporter.bot}, {"seconds", reporter.seconds}, {"exp", reporter.exp}, {"bad_ends", reporter.bad_ends},
-				{"clock", reporter.clock}});
+			out.begin_object();
+			out.field("bot", reporter.bot);
+			out.field("seconds", reporter.seconds);
+			out.field("exp", reporter.exp);
+			out.field("bad_ends", reporter.bad_ends);
+			out.field("clock", reporter.clock);
+			out.end_object();
 		}
-		spots.push_back({{"key", lore.key}, {"band", lore.band}, {"build", build_name(lore.build)}, {"seconds", lore.seconds}, {"exp", lore.exp},
-			{"kills", lore.kills}, {"deaths", lore.deaths}, {"flights", lore.flights}, {"bad_ends", lore.bad_ends}, {"clock", lore.clock},
-			{"reporters", reporters}, {"others", {{"seconds", lore.others.seconds}, {"exp", lore.others.exp}, {"bad_ends", lore.others.bad_ends}}}});
+		out.end_array();
+		out.key("others");
+		out.begin_object();
+		out.field("seconds", lore.others.seconds);
+		out.field("exp", lore.others.exp);
+		out.field("bad_ends", lore.others.bad_ends);
+		out.end_object();
+		out.end_object();
 	}
-	json deaths = json::array();
+	out.end_array();
+	out.key("deaths");
+	out.begin_array();
 	for (const death_lore& death : m_deaths)
 	{
-		deaths.push_back({{"map", death.map}, {"x", death.x}, {"y", death.y}, {"killer_config", death.killer_config}, {"band", death.band},
-			{"clock", death.clock}, {"bot", death.bot}});
+		out.begin_object();
+		out.field("map", death.map);
+		out.field("x", death.x);
+		out.field("y", death.y);
+		out.field("killer_config", death.killer_config);
+		out.field("band", death.band);
+		out.field("clock", death.clock);
+		out.field("bot", death.bot);
+		out.end_object();
 	}
-	json hazards = json::array();
+	out.end_array();
+	out.key("hazards");
+	out.begin_array();
 	for (const hazard_lore& hazard : m_hazards)
 	{
-		hazards.push_back({{"map", hazard.map}, {"x", hazard.x}, {"y", hazard.y}, {"config_id", hazard.config_id}, {"radius", hazard.radius},
-			{"clock", hazard.clock}, {"bot", hazard.bot}});
+		out.begin_object();
+		out.field("map", hazard.map);
+		out.field("x", hazard.x);
+		out.field("y", hazard.y);
+		out.field("config_id", hazard.config_id);
+		out.field("radius", hazard.radius);
+		out.field("clock", hazard.clock);
+		out.field("bot", hazard.bot);
+		out.end_object();
 	}
-	json box_ins = json::array();
+	out.end_array();
+	out.key("box_ins");
+	out.begin_array();
 	for (const box_in_lore& box_in : m_box_ins)
 	{
-		box_ins.push_back({{"map", box_in.map}, {"x", box_in.x}, {"y", box_in.y}, {"spot", box_in.spot}, {"clock", box_in.clock},
-			{"bot", box_in.bot}});
+		out.begin_object();
+		out.field("map", box_in.map);
+		out.field("x", box_in.x);
+		out.field("y", box_in.y);
+		out.field("spot", box_in.spot);
+		out.field("clock", box_in.clock);
+		out.field("bot", box_in.bot);
+		out.end_object();
 	}
-	json legs = json::array();
+	out.end_array();
+	out.key("legs");
+	out.begin_array();
 	for (const auto& [id, leg] : m_legs)
 	{
-		legs.push_back({{"from", leg.from}, {"dest", leg.dest}, {"mean_seconds", leg.mean_seconds}, {"samples", leg.samples},
-			{"deaths", leg.deaths}, {"failures", leg.failures}, {"clock", leg.clock}});
+		out.begin_object();
+		out.field("from", leg.from);
+		out.field("dest", leg.dest);
+		out.field("mean_seconds", leg.mean_seconds);
+		out.field("samples", leg.samples);
+		out.field("deaths", leg.deaths);
+		out.field("failures", leg.failures);
+		out.field("clock", leg.clock);
+		out.end_object();
 	}
-	const json root = {
-		{"version", file_version},
-		{"faction", m_faction},
-		{"saved_at_unix", saved_at_unix},
-		{"pool_clock", m_clock},
-		{"spots", spots},
-		{"deaths", deaths},
-		{"hazards", hazards},
-		{"box_ins", box_ins},
-		{"legs", legs},
-	};
-	return root.dump();
+	out.end_array();
+	out.end_object();
+	return out.take();
 }
 
 constexpr double max_pool_clock = 1e10;   // seconds; far past any real run, and still exact in a double
@@ -925,6 +1181,8 @@ bool shared_store::save(faction_file& entry, std::int64_t unix_now)
 
 void shared_store::upkeep(std::int64_t unix_now, bool every_pool)
 {
+	++m_upkeeps;
+	faction_file* due = nullptr;   // an ordinary upkeep saves one changed pool: the one tried longest ago
 	for (faction_file& entry : m_files)
 	{
 		if (entry.locked)
@@ -944,8 +1202,19 @@ void shared_store::upkeep(std::int64_t unix_now, bool every_pool)
 			}
 		}
 		entry.pool->prune();
-		if (entry.locked && (every_pool || entry.pool->dirty())) save(entry, unix_now);
+		if (!entry.locked) continue;
+		if (every_pool)
+		{
+			save(entry, unix_now);
+		}
+		else if (entry.pool->dirty() && (!due || entry.tried_upkeep < due->tried_upkeep))
+		{
+			due = &entry;
+		}
 	}
+	if (!due) return;
+	due->tried_upkeep = m_upkeeps;   // tried, not saved: a file that will not save does not starve the other
+	save(*due, unix_now);
 }
 
 void shared_store::update(double run_seconds, std::int64_t unix_now)

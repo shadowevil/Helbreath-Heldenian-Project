@@ -1,7 +1,7 @@
 {
   "id": "HH-0713",
   "summary": "Shared pool save stalls the main thread (1.7 s Debug at caps): faster or background save",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T19:27:34Z",
-  "updated": "2026-12-07T20:04:15Z",
+  "updated": "2026-12-07T20:14:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,35 +30,35 @@
     {
       "id": "G1",
       "title": "Measure, then make the shared save cheap on the main thread",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Measure Release and Debug at the caps (before)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T20:14:34Z",
+          "done": "2026-12-07T20:14:34Z"
         },
         {
           "id": "S2",
           "title": "Write the file text straight into a reserved string, with a round-trip check",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T20:14:34Z",
+          "done": "2026-12-07T20:14:34Z"
         },
         {
           "id": "S3",
           "title": "Save one faction per upkeep (longest unsaved first)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T20:14:34Z",
+          "done": "2026-12-07T20:14:34Z"
         },
         {
           "id": "S4",
           "title": "Build Windows and Linux, run brain-check, measure after",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T20:14:35Z",
+          "done": "2026-12-07T20:14:35Z"
         }
       ]
     }

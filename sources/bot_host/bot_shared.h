@@ -289,7 +289,8 @@ public:
 	const std::filesystem::path& dir() const { return m_dir; }
 
 	/// <summary>Each tick: every pool's clock to its loaded clock + run_seconds; every save_seconds the locks are refreshed (or tried
-	/// again), the pools pruned and the changed ones saved. Never throws.</summary>
+	/// again), the pools pruned and one changed pool saved (HH-0713: the one tried longest ago, so a save never stalls the tick for
+	/// both files; with both changed each is saved every second upkeep). Never throws.</summary>
 	void update(double run_seconds, std::int64_t unix_now);
 	/// <summary>Prunes and saves every pool it holds the lock for, changed or not (the end of a run). Never throws.</summary>
 	void save_all(std::int64_t unix_now);
@@ -308,6 +309,7 @@ private:
 		bool load_warned = false;   // a file it could not read was warned about (once, until a load works)
 		bool oversize_warned = false;   // a save over max_file_bytes was refused and reported (once, until a save works)
 		bool maybe_locked = false;  // its lock was written but could not be read back: removed at the end if it carries this host's token
+		std::uint64_t tried_upkeep = 0;   // the upkeep that last tried to save it (0: none yet)
 	};
 
 	/// <summary>How a try for the lock ended.</summary>
@@ -346,6 +348,7 @@ private:
 	std::int64_t m_started_unix = 0;
 	double m_run_seconds = 0.0;
 	double m_next_upkeep_seconds = 0.0;   // run seconds of the next refresh, prune and save
+	std::uint64_t m_upkeeps = 0;          // upkeeps run so far (the final save counts as one)
 	std::vector<faction_file> m_files;
 };
 
