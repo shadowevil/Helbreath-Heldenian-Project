@@ -1,0 +1,27 @@
+{
+  "id": "HH-0686",
+  "summary": "Bots let monsters surround them: avoid packs, fight at the edge, back off to limit attackers",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T02:56:24Z",
+  "updated": "2026-12-07T02:56:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0669"
+    ],
+    "blocks": [
+      "HH-0655"
+    ]
+  },
+  "body": "The user, 2026-12-06, watching bots through /spectate: \"Some bots were allowing themselves to be surrounded by mobs for one\". Players avoid fighting several monsters at once: they pull one, back off to a wall or doorway, fight at the edge of a pack, or leave before more arrive. Bots today pick a target by score and fight in place; the escape only triggers on HP share (HH-0666, `threat` in the escape line reaches 75-80 in the B7 rerun log .claude/scratch/pm/hh0669/b7_live2.log, measured) - so being ringed is never avoided, only fled from.\n\nScope: count attackers and monsters closing in; prefer targets at the edge of a group; step back to keep at most N attackers adjacent (N by caution); disengage early when a pack aggroes; all constants in bots.json (d-167). d-159: as close to real players as realistically possible.\n\n**Done when:** in a live run, bots rarely have more than the configured number of monsters adjacent (measured from the log), with deaths not higher than the B7 rerun's.\n\nSource: user observation via /spectate, 2026-12-06.\n"
+}

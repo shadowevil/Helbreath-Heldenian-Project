@@ -500,8 +500,8 @@ bool DialogBox_Inventory::on_double_click()
 
 PressResult DialogBox_Inventory::on_press()
 {
-	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
-	if (hb::client::spectate::is_active()) return PressResult::Normal;
+	// A spectating GM may pick a bag item up to move it on this screen only (d-180); nothing is pointed at or used
+	const bool spectating = hb::client::spectate::is_active();
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal)) return PressResult::Normal;
@@ -528,7 +528,7 @@ PressResult DialogBox_Inventory::on_press()
 		inventory_manager::get().set_item_order(0, item_id);
 
 		bool handled_pointing = false;
-		if (m_game->on_game()->m_is_get_pointing_mode &&
+		if (!spectating && m_game->on_game()->m_is_get_pointing_mode &&
 			m_game->on_game()->m_point_command_type >= 0 &&
 			m_game->on_game()->m_point_command_type < 100 &&
 			player().m_item_list[m_game->on_game()->m_point_command_type] != nullptr &&
@@ -556,8 +556,8 @@ PressResult DialogBox_Inventory::on_press()
 
 bool DialogBox_Inventory::on_item_drop()
 {
-	// A spectating GM watches the sheet: nothing on it is used (HH-0679)
-	if (hb::client::spectate::is_active()) return false;
+	// A spectating GM moves the watched player's bag items on this screen only: no packet, never an equipped item (d-180)
+	const bool spectating = hb::client::spectate::is_active();
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (player().m_Controller.get_command() < 0) return false;
@@ -565,6 +565,7 @@ bool DialogBox_Inventory::on_item_drop()
 	int selected_id = CursorTarget::get_selected_id();
 	if (selected_id < 0 || selected_id >= hb::shared::limits::MaxItems) return false;
 	if (player().m_item_list[selected_id] == nullptr) return false;
+	if (spectating && m_game->m_is_item_equipped[selected_id]) return false;
 
 	// Can't move equipped items while using a skill
 	if (m_game->on_game()->m_skill_using_status && m_game->m_is_item_equipped[selected_id])
@@ -598,46 +599,35 @@ bool DialogBox_Inventory::on_item_drop()
 	dX = static_cast<short>(std::clamp<int>(dX, hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
 	dY = static_cast<short>(std::clamp<int>(dY, hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
 
-	player().m_item_list[selected_id]->m_x = dX;
-	player().m_item_list[selected_id]->m_y = dY;
+	// Places the item; the server hears of it only when it is the GM's own bag
+	const auto place_item = [&](int item_id)
+	{
+		player().m_item_list[item_id]->m_x = dX;
+		player().m_item_list[item_id]->m_y = dY;
+		if (spectating) return;
+		hb::net::PacketRequestSetItemPos req{};
+		req.header.msg_id = MsgId::RequestSetItemPos;
+		req.header.msg_type = 0;
+		req.dir = static_cast<uint8_t>(item_id);
+		req.x = static_cast<int16_t>(dX);
+		req.y = static_cast<int16_t>(dY);
+		send_game_packet(req, false);
+	};
 
 	if (hb::shared::input::is_shift_down())
 	{
+		player().m_item_list[selected_id]->m_x = dX;
+		player().m_item_list[selected_id]->m_y = dY;
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
-			if (m_game->m_item_order[hb::shared::limits::MaxItems - 1 - i] != -1)
-			{
-				int item_id = m_game->m_item_order[hb::shared::limits::MaxItems - 1 - i];
-				if (player().m_item_list[item_id] != nullptr &&
-					player().m_item_list[item_id]->m_id_num == player().m_item_list[selected_id]->m_id_num)
-				{
-					player().m_item_list[item_id]->m_x = dX;
-					player().m_item_list[item_id]->m_y = dY;
-					{
-				hb::net::PacketRequestSetItemPos req{};
-				req.header.msg_id = MsgId::RequestSetItemPos;
-				req.header.msg_type = 0;
-				req.dir = static_cast<uint8_t>(item_id);
-				req.x = static_cast<int16_t>(dX);
-				req.y = static_cast<int16_t>(dY);
-				send_game_packet(req, false);
-			}
-				}
-			}
+			const int item_id = m_game->m_item_order[hb::shared::limits::MaxItems - 1 - i];
+			if ((item_id != -1) && (player().m_item_list[item_id] != nullptr) &&
+				(player().m_item_list[item_id]->m_id_num == player().m_item_list[selected_id]->m_id_num))
+				place_item(item_id);
 		}
 	}
 	else
-	{
-		{
-				hb::net::PacketRequestSetItemPos req{};
-				req.header.msg_id = MsgId::RequestSetItemPos;
-				req.header.msg_type = 0;
-				req.dir = static_cast<uint8_t>(selected_id);
-				req.x = static_cast<int16_t>(dX);
-				req.y = static_cast<int16_t>(dY);
-				send_game_packet(req, false);
-			}
-	}
+		place_item(selected_id);
 
 	// If item was equipped, unequip it — server will send Notify::ItemReleased with message + sound
 	if (m_game->m_is_item_equipped[selected_id] && !inventory_manager::get().take_off_item(selected_id)) return false;

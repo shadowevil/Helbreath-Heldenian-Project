@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T05:44:02Z",
-  "updated": "2026-12-06T17:29:49Z",
+  "updated": "2026-12-07T02:56:28Z",
   "links": {
     "commits": [],
     "files": [
@@ -34,7 +34,8 @@
       "HH-0669",
       "HH-0670",
       "HH-0671",
-      "HH-0672"
+      "HH-0672",
+      "HH-0686"
     ]
   },
   "body": "Weighted behaviour state machines from bots.json, each with a finish-task exit: solo and party hunting, trading (respecting the 3 per 10 s limit), shop buy/sell, bank, crusade/Heldenian duties; full interaction with real players (d-155). May split into one ticket per behaviour when started.\n\nPart of HH-0649; plan .claude/design/plans/hh-0649-bot-host.md (read it and its research.md first).\n\n**Done when:** each behaviour runs for a bot live and completes its task loop, seen live.\n\nSource: HH-0649 plan, 2026-12-05.\n\n**Scope update, 2026-12-06 (pm):** user rulings d-163 (\"I want them to be able to play the game naturally. From level 1-180\") and d-164 (\"Real rates. The bots should have an optimize progressive brain. So they always improve gradually.\"). This ticket becomes the progression brain: level-appropriate hunting and travel, stat spending, gear, magic, survival, citizenship at level 5, parties and trades, each choice optimised and improving over time, at real exp rates only. It will be split into sub-tickets once the level 1-180 progression research is in. Organic movement is HH-0660.\n\n**Loot, 2026-12-06 (user: \"Don't forget item obtaining from mob kills\"):** the brain picks up what its kills drop like a player: walk onto the drop tile, GetItem motion (msg_type 5, own tile holding the item) -> ItemObtained / CannotCarryMoreItem (.claude/scratch/researcher/hh0654/report.md section 4); judge what is worth keeping (gold, potions, usable or sellable gear) against bag space (50) and weight; sell or bank the rest; never loot-race real players unnaturally. Its own sub-ticket when HH-0655 is split.\n\n**Split, 2026-12-06 (pm):** plan .claude/design/plans/hh-0655-bot-brain.md (Opus design). Sub-tickets in order: HH-0663 B1 character model and isolation, HH-0664 B2 melee and loot, HH-0665 B3 stats and citizenship, HH-0666 B4 survival, HH-0667 B5 errands and gear, HH-0668 B6 magic, HH-0669 B7 travel and spot learning, HH-0670 B8 party/trade/chat, HH-0671 B9 tuning and budget. HH-0660 (organic movement) follows B2.\n"

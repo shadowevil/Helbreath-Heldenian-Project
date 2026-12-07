@@ -572,16 +572,19 @@ namespace hb::client
 		CursorTarget::set_cursor_status(CursorStatus::AwaitRelease);
 	}
 
-	/// <summary>Dialog input only, nothing pressed: a left press goes to the dialogs (read_only: an item it picks up is let
-	/// go at once), a right press closes the dialog under it.</summary>
+	/// <summary>Dialog input only, nothing pressed: a left press goes to the dialogs (read_only: only the bag and the
+	/// character sheet may pick an item up, d-180; anywhere else it is let go at once), a right press closes the dialog
+	/// under it.</summary>
 	/// <tags>mouse, dialog input, spectate, text input</tags>
 	static void dialog_input_idle(CGame* game, char left_button, char right_button, bool read_only)
 	{
 		DialogBoxManager& dialogs = game->get_dialog_box_manager();
 		if (left_button != 0)
 		{
+			const int pressed_dialog = dialogs.dialog_at_mouse();
 			const int result = dialogs.handle_mouse_down();
-			if (read_only && (CursorTarget::GetSelectedType() == SelectedObjectType::Item))
+			if (read_only && (CursorTarget::GetSelectedType() == SelectedObjectType::Item)
+				&& (pressed_dialog != DialogBoxId::Inventory) && (pressed_dialog != DialogBoxId::CharacterInfo))
 			{
 				CursorTarget::clear_selection();
 				CursorTarget::set_cursor_status(CursorStatus::AwaitRelease);
@@ -602,8 +605,21 @@ namespace hb::client
 			game->get_dialog_box_manager().handle_dragging_item_release();
 	}
 
+	/// <summary>Spectating, a held item let go (d-180): a bag item dropped on the bag moves there on this screen only (the
+	/// bag sends nothing while spectating); anything else, an equipped item included, goes back where it was.</summary>
+	/// <tags>mouse, dialog input, item drag, spectate, read-only</tags>
+	static void dialog_input_release_item_local(CGame* game)
+	{
+		if (CursorTarget::GetSelectedType() != SelectedObjectType::Item) return;
+		const int item_id = CursorTarget::get_selected_id();
+		if ((item_id < 0) || (item_id >= hb::shared::limits::MaxItems) || game->m_is_item_equipped[item_id]) return;
+		DialogBoxManager& dialogs = game->get_dialog_box_manager();
+		if (dialogs.dialog_at_mouse() == DialogBoxId::Inventory)
+			dialogs.handle_item_drop(DialogBoxId::Inventory);
+	}
+
 	/// <summary>Dialog input only, a press on a dialog: released, a click (a double-click too unless read_only, as the full
-	/// processor reads it); moved, a dialog drag (an item drag too unless read_only).</summary>
+	/// processor reads it); moved, a dialog or item drag.</summary>
 	/// <tags>mouse, dialog input, dialog drag</tags>
 	static void dialog_input_selected(CGame* game, short mouse_x, short mouse_y, char left_button, bool read_only)
 	{
@@ -633,7 +649,7 @@ namespace hb::client
 			return;
 		}
 		const bool draggable = (CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
-			|| (!read_only && (CursorTarget::GetSelectedType() == SelectedObjectType::Item));
+			|| (CursorTarget::GetSelectedType() == SelectedObjectType::Item);
 		if (draggable &&
 			((abs(CursorTarget::get_prev_x() - mouse_x) > input_config::double_click_tolerance) ||
 			(abs(CursorTarget::get_prev_y() - mouse_y) > input_config::double_click_tolerance)))
@@ -644,9 +660,9 @@ namespace hb::client
 	}
 
 	/// <summary>Dialog input only, a drag: held, a dialog follows the mouse (not the fixed HUD panel); released, the dialog
-	/// lands, or the item lands on a dialog or goes back.</summary>
+	/// lands, or the item lands on a dialog (read_only: only a bag item on the bag, locally) or goes back.</summary>
 	/// <tags>mouse, dialog input, dialog drag, item drag</tags>
-	static void dialog_input_dragging(CGame* game, short mouse_x, short mouse_y, char left_button)
+	static void dialog_input_dragging(CGame* game, short mouse_x, short mouse_y, char left_button, bool read_only)
 	{
 		DialogBoxManager& dialogs = game->get_dialog_box_manager();
 		if (left_button != 0)
@@ -666,12 +682,15 @@ namespace hb::client
 		CursorTarget::set_cursor_status(CursorStatus::Null);
 		if (CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
 			finish_dialog_drag(game, mouse_x, mouse_y);
-		dialog_input_release_item(game);
+		if (read_only)
+			dialog_input_release_item_local(game);
+		else
+			dialog_input_release_item(game);
 		CursorTarget::clear_selection();
 	}
 
 	/// <summary>command_processor when only dialogs take input: while spectating (HH-0679, read_only: no double-click,
-	/// no item drag) and while a chat or other text input is active (d-178). Dialogs take presses, clicks and
+	/// item drags local to the bag, d-180) and while a chat or other text input is active (d-178). Dialogs take presses, clicks and
 	/// right-clicks and their windows drag; nothing reaches the world.</summary>
 	/// <tags>mouse, dialog input, spectate, text input, read-only</tags>
 	static void dialog_input_only(CGame* game, short mouse_x, short mouse_y, char left_button, char right_button, bool read_only)
@@ -682,7 +701,7 @@ namespace hb::client
 		case CursorStatus::AwaitRelease: if (!hb::client::mouse_button_held()) CursorTarget::set_cursor_status(CursorStatus::Null); return;
 		case CursorStatus::Pressed: if (left_button == 0) CursorTarget::set_cursor_status(CursorStatus::Null); return;
 		case CursorStatus::Selected: dialog_input_selected(game, mouse_x, mouse_y, left_button, read_only); return;
-		case CursorStatus::Dragging: dialog_input_dragging(game, mouse_x, mouse_y, left_button); return;
+		case CursorStatus::Dragging: dialog_input_dragging(game, mouse_x, mouse_y, left_button, read_only); return;
 		}
 	}
 

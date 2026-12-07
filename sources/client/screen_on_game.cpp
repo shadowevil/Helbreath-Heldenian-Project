@@ -393,7 +393,7 @@ void Screen_OnGame::on_update()
         if (!update_logout_countdown()) hb::client::check_config_wait(m_game);
         return;
     }
-    // The spectate bar in place of the HUD panel while watching, the HUD panel back after
+    // The spectate cycle dialog above the HUD panel while watching, gone after
     hb::client::spectate::keep_bar(m_game);
 
     audio_manager::get().set_listener_position(m_game->m_player->m_player_x, m_game->m_player->m_player_y);

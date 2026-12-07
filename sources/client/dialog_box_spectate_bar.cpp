@@ -19,7 +19,6 @@ namespace hb::client::spectate_bar
 	constexpr int bar_w = 360;
 	constexpr int bar_h = 48;
 	constexpr int bar_margin = 4;   // above the chat input line
-	constexpr int chat_line_h = 16; // the chat input line, between the HUD panel and this dialog
 	constexpr int arrow_w = 32;
 	constexpr int button_h = hb::client::regular_button.y;
 	constexpr int button_y = (bar_h - button_h) / 2;
@@ -52,11 +51,11 @@ namespace hb::client::spectate_bar
 		return line;
 	}
 
-	/// <summary>The dialog's height plus the gap below it: it sits above the HUD panel and its chat input line
+	/// <summary>The dialog's height plus the gap below it: it sits above the chat input line, which sits on the HUD panel
 	/// (y 479 in the 800x600 UI rect).</summary>
 	static int height_above_bottom()
 	{
-		return ICON_PANEL_HEIGHT() + chat_line_h + bar_margin + bar_h;
+		return (LOGICAL_HEIGHT() - CHAT_INPUT_Y()) + bar_margin + bar_h;
 	}
 }
 

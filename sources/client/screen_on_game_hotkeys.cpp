@@ -16,6 +16,7 @@
 #include "dialog_box_guide_map.h"
 #include "dialog_box_item_drop_amount.h"
 #include "inventory_manager.h"
+#include "spectate_view.h"
 #include "lan_eng.h"
 #include "localization.h"
 #include "global_def.h"
@@ -93,6 +94,15 @@ void Screen_OnGame::register_hotkeys()
 	{
 		return [this, step] { get_dialog_box_manager().get_dialog_as<DialogBox_GuideMap>(DialogBoxId::GuideMap)->step_zoom(step); };
 	};
+	// A gameplay action does nothing while spectating: the GM watches and must not act (HH-0679, d-181); windows still open
+	const auto gameplay = [](auto action)
+	{
+		return [action]
+		{
+			if (!hb::client::spectate::is_active())
+				action();
+		};
+	};
 
 	// Windows
 	hotkeys.register_hotkey(hotkey_action::help, toggle_help);
@@ -112,13 +122,13 @@ void Screen_OnGame::register_hotkeys()
 	hotkeys.register_hotkey(hotkey_action::guide_map, in_game_toggle(DialogBoxId::GuideMap));
 
 	// Combat and magic
-	hotkeys.register_hotkey(hotkey_action::shortcut_f2, [this] { hb::client::use_shortcut(m_game, 2); });
-	hotkeys.register_hotkey(hotkey_action::shortcut_f3, [this] { hb::client::use_shortcut(m_game, 3); });
-	hotkeys.register_hotkey(hotkey_action::cast_magic, [this]
+	hotkeys.register_hotkey(hotkey_action::shortcut_f2, gameplay([this] { hb::client::use_shortcut(m_game, 2); }));
+	hotkeys.register_hotkey(hotkey_action::shortcut_f3, gameplay([this] { hb::client::use_shortcut(m_game, 3); }));
+	hotkeys.register_hotkey(hotkey_action::cast_magic, gameplay([this]
 	{
 		if (in_main_game())
 			magic_casting_system::get().begin_cast(m_game->m_magic_short_cut);
-	});
+	}));
 	// Magic circles 1-10 open the Magic dialog on that circle (type 1 = explicit circle selection)
 	for (int circle = 0; circle < 10; circle++)
 	{
@@ -128,16 +138,16 @@ void Screen_OnGame::register_hotkeys()
 				get_dialog_box_manager().enable_dialog_box(DialogBoxId::Magic, 1, circle, 0);
 		});
 	}
-	hotkeys.register_hotkey(hotkey_action::special_ability, [this] { hotkey_special_ability(); });
-	hotkeys.register_hotkey(hotkey_action::combat_mode, [this] { hotkey_tab_toggle_combat(); });
-	hotkeys.register_hotkey(hotkey_action::safe_attack, [this]
+	hotkeys.register_hotkey(hotkey_action::special_ability, gameplay([this] { hotkey_special_ability(); }));
+	hotkeys.register_hotkey(hotkey_action::combat_mode, gameplay([this] { hotkey_tab_toggle_combat(); }));
+	hotkeys.register_hotkey(hotkey_action::safe_attack, gameplay([this]
 	{
 		if (in_main_game())
 			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ToggleSafeAttackMode));
-	});
-	hotkeys.register_hotkey(hotkey_action::force_attack, [this] { hotkey_toggle_force_attack(); });
-	hotkeys.register_hotkey(hotkey_action::health_potion, [this] { hotkey_use_health_potion(); });
-	hotkeys.register_hotkey(hotkey_action::mana_potion, [this] { hotkey_use_mana_potion(); });
+	}));
+	hotkeys.register_hotkey(hotkey_action::force_attack, gameplay([this] { hotkey_toggle_force_attack(); }));
+	hotkeys.register_hotkey(hotkey_action::health_potion, gameplay([this] { hotkey_use_health_potion(); }));
+	hotkeys.register_hotkey(hotkey_action::mana_potion, gameplay([this] { hotkey_use_mana_potion(); }));
 
 	// Interface
 	hotkeys.register_hotkey(hotkey_action::transparency, [] { config_manager::get().toggle_dialog_transparency(); });
