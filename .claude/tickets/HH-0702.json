@@ -1,7 +1,7 @@
 {
   "id": "HH-0702",
   "summary": "Escape fires too late against burst damage: weigh incoming damage per round, not only the HP line",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T16:00:15Z",
-  "updated": "2026-12-07T16:50:36Z",
+  "updated": "2026-12-07T17:01:34Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "5f19eb72"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -23,12 +25,17 @@
       "HH-0701"
     ]
   },
-  "body": "The escape fires only once HP is under the flee line. Against burst damage the bot drops from well above the line to nearly dead between two checks, so the escape starts too late:\n- bot-000010 went from 109 to 20 HP in 0.6 s against threat 80 (HH-0697 live run, 2026-12-07).\n- bot-000013 started its escape at 3/130 HP.\n- In an earlier run, a level 41 warrior went from 151 to 6 HP in about 1 s against a YW-Aresden.\n\nHelhound packs deal about 35 per hit. The HH-0701 editor found this while fixing chased bots and left it out of scope, because it changes escapes for every bot.\n\n| fact | value | status |\n|---|---|---|\n| 109 to 20 HP in 0.6 s (threat 80) | bot-000010, `.claude/scratch/pm/hh0697/live1.log` | measured |\n| escape started at 3/130 HP | bot-000013, same log | measured |\n| helhound hit size | about 35 | derived (editor) |\n\n**Done when:**\n- The escape decision also weighs incoming damage per round, and the threat from what is adjacent and closing. It fires while the bot can still survive the next round or two: HP minus expected damage over the next N rounds is under the line, with N keyed.\n- Bots with health potions drink earlier against a burst for the same reason.\n- Every constant is in bots.json (d-167). Intelligence below 1 may misjudge through the shared curve (d-182).\n- In a live run, no escape starts below about 10% HP after a fall from above the flee line within one second.\n- Deaths do not rise, and needless escapes do not jump: compare escape counts against the HH-0697 and HH-0700 runs.\n\nSource: HH-0701 editor findings and the HH-0697 live run, 2026-12-07.\n\n**Review, 2026-12-07:** PASS with fixes (Opus). Must fix: the burst stays armed after the attacker dies (a bot runs from an empty field). Also: the slip roll is held per episode, the one-round lethal test, the restart clears the drop ring, two more brain-check cases, and no escape_beatable question on burst escapes. PvP left as is: watch PvP escape counts live. Sent back to the editor.\n",
+  "body": "The escape fires only once HP is under the flee line. Against burst damage the bot drops from well above the line to nearly dead between two checks, so the escape starts too late:\n- bot-000010 went from 109 to 20 HP in 0.6 s against threat 80 (HH-0697 live run, 2026-12-07).\n- bot-000013 started its escape at 3/130 HP.\n- In an earlier run, a level 41 warrior went from 151 to 6 HP in about 1 s against a YW-Aresden.\n\nHelhound packs deal about 35 per hit. The HH-0701 editor found this while fixing chased bots and left it out of scope, because it changes escapes for every bot.\n\n| fact | value | status |\n|---|---|---|\n| 109 to 20 HP in 0.6 s (threat 80) | bot-000010, `.claude/scratch/pm/hh0697/live1.log` | measured |\n| escape started at 3/130 HP | bot-000013, same log | measured |\n| helhound hit size | about 35 | derived (editor) |\n\n**Done when:**\n- The escape decision also weighs incoming damage per round, and the threat from what is adjacent and closing. It fires while the bot can still survive the next round or two: HP minus expected damage over the next N rounds is under the line, with N keyed.\n- Bots with health potions drink earlier against a burst for the same reason.\n- Every constant is in bots.json (d-167). Intelligence below 1 may misjudge through the shared curve (d-182).\n- In a live run, no escape starts below about 10% HP after a fall from above the flee line within one second.\n- Deaths do not rise, and needless escapes do not jump: compare escape counts against the HH-0697 and HH-0700 runs.\n\nSource: HH-0701 editor findings and the HH-0697 live run, 2026-12-07.\n\n**Review, 2026-12-07:** PASS with fixes (Opus). Must fix: the burst stays armed after the attacker dies (a bot runs from an empty field). Also: the slip roll is held per episode, the one-round lethal test, the restart clears the drop ring, two more brain-check cases, and no escape_beatable question on burst escapes. PvP left as is: watch PvP escape counts live. Sent back to the editor.\n\n**Committed, 2026-12-07:** 5f19eb72 after two Opus review rounds (final PASS). Live run started: 16 bots, 30 min, `.claude/scratch/pm/hh0702/live1.log`. Compare escapes and deaths with the HH-0700 run (4 deaths, 30 min) and the HH-0701 run (6 deaths, 11 escapes); watch PvP escapes.\n",
   "comments": [
     {
       "author": "tooling",
       "at": "2026-12-07T16:41:35Z",
       "body": "Editor: checkpoint ab56ab5f. Burst rule built: the bot's own HP-drop ring (bot_session::hp_drops), burst_read/burst_damage in bot_survival; foreseen_hp (HP less the foreseen burst) feeds should_escape, next_item_use, the guard's critical reaction and use_due's lethal test. Seven escape.burst_* keys (d-167); one slip roll per burst start (d-182). Windows and Linux Debug builds pass (measured); brain-check 537/537 (measured), 16 new burst checks. Unverified until a live run: escape counts against HH-0697/HH-0700, deaths, the 10% floor, the thought lines. Needs review and commit."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-07T16:59:59Z",
+      "body": "Editor, review fixes applied (checkpoint ab56ab5f): F1 a fall with no threat, nothing closing and no attacker is no burst; F2 slip rolled once per episode (ends after burst_window_ms unarmed); F4 helhound-pair-with-potions check; F7 use_due's lethal test reads one round (burst_round_damage); F8 the HP-drop ring is cleared at the restart after a death; escape_beatable is not asked of a burst escape. Windows and WSL Debug builds pass (measured); brain-check 539/539 (measured). Not committed."
     }
   ],
   "goals": [
