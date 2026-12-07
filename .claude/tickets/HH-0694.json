@@ -1,0 +1,24 @@
+{
+  "id": "HH-0694",
+  "summary": "Logging-out bot ignores ranged hits and stands under fire",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T10:57:46Z",
+  "updated": "2026-12-07T10:57:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0693"
+    ]
+  },
+  "body": "A bot that is logging out answers a hit only when the attacker is adjacent (`logout_task::answers_hit`, `sources/bot_host/bot_tasks.h:210` as of 2026-12-07). HH-0693 taught escapes and the wander task about ranged attackers, such as YW-Aresden (npc config 93, attack range 3), but deliberately left the logout task alone. So a bot standing to log out under ranged fire still stands. This comes from code reading in the HH-0693 review and has not been seen live (unverified).\n\n**Done when:** a bot that is logging out and is hit by any NPC within `escape.attacker_memory_ms` stops the logout stand and hands over to the escape or defence path. A brain-check case covers it.\n\nSource: HH-0693 review, 2026-12-07.\n"
+}
