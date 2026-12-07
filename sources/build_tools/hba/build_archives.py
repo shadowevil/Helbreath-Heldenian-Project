@@ -1,13 +1,15 @@
 """Build the client's .hba archives from the asset tree (HH-0609), the step before deploy.
 
 Usage:
-	python build_archives.py [--tree <staged/client/data>] [--out <build/hba/client>] [--jobs N]
+	python build_archives.py [--tree <staged/client/data>] [--out <build/hba/client>] [--jobs N] [--full]
 
 The tree (staged/client/data, the source of truth) holds one folder per pack and general/master.json; each pack
 folder carries manifest.json, the size and sha256 of every file in it. A pack is packed again only when its
-manifest.json changed since the last build (the stamp beside the archive); a manifest that no longer matches its
-pack's files stops the build, since then the tree changed without `hba_pack.py manifest`. Each archive is written
-to <out>/.tmp first and moved into place, so a failed pack never leaves a half archive. Archives in <out> that no
+manifest.json changed since the last build (the stamp beside the archive). Packing again is per entry: the
+<archive>.entries file beside each archive keeps the source hash of every entry; an entry whose hash is
+unchanged is copied as stored from the old archive and only new or changed ones are encoded (--full encodes
+everything). A manifest that no longer matches its pack's files stops the build, since then the tree changed
+without `hba_pack.py manifest`. Each archive is written to <out>/.tmp first and moved into place, so a failed pack never leaves a half archive. Archives in <out> that no
 pack names are removed. The client reads only these archives (user, 2026-12-01: "we can drop the uncompressed
 loading in favor of only using compressed format").
 
@@ -49,6 +51,7 @@ def main():
 	p.add_argument("--out", default=os.path.join(REPO, "build", "hba", "client"))
 	p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
 	p.add_argument("--level", type=int, default=9)
+	p.add_argument("--full", action="store_true", help="encode every entry again instead of reusing the unchanged ones")
 	a = p.parse_args()
 	try:
 		packs = [name for name, _ in hba_pack.groups(a.tree, None, False)]
@@ -73,18 +76,24 @@ def main():
 		want = stamp_of(a.tree, name, a.level)
 		if os.path.isfile(archive) and read_text(archive + STAMP) == want:
 			continue
-		args = argparse.Namespace(tree=a.tree, out=tmp, only=[name], single=False, jobs=a.jobs, level=a.level, raw_audio=False)
-		if hba_pack.cmd_pack(args) != 0:
+		args = argparse.Namespace(tree=a.tree, out=tmp, only=[name], single=False, jobs=a.jobs, level=a.level, raw_audio=False, prev=None if a.full else a.out)
+		try:
+			failed = hba_pack.cmd_pack(args) != 0
+		except (hba.hba_error, hba_pack.hba_frames.frames_error, OSError, ValueError) as err:
+			print("archives: %s" % ascii(str(err))[1:-1])
+			failed = True
+		if failed:
 			print("archives: FAILED packing %s" % name)
 			return 1
 		if os.path.exists(archive + STAMP):
 			os.remove(archive + STAMP)
 		os.replace(os.path.join(tmp, name + ".hba"), archive)
+		os.replace(os.path.join(tmp, name + ".hba" + hba_pack.ENTRY_KEYS), archive + hba_pack.ENTRY_KEYS)
 		with open(archive + STAMP, "w", encoding="ascii", newline="\n") as f:
 			f.write(want)
 		built += 1
 	for n in sorted(os.listdir(a.out)):
-		stem = n[:-len(".hba" + STAMP)] if n.endswith(".hba" + STAMP) else n[:-4] if n.endswith(".hba") else None
+		stem = next((n[:-len(s)] for s in (".hba" + STAMP, ".hba" + hba_pack.ENTRY_KEYS, ".hba") if n.endswith(s)), None)
 		if stem is not None and stem not in packs:
 			os.remove(os.path.join(a.out, n))
 			print("archives: removed %s (no pack of that name)" % n)

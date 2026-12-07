@@ -1,7 +1,7 @@
 """Test the conversion of the asset tree to .hba archives (HH-0609).
 
 Usage:
-	python hba_pack.py pack    <tree> <out> [--level 9] [--jobs N] [--only a,b] [--single] [--raw-audio]
+	python hba_pack.py pack    <tree> <out> [--level 9] [--jobs N] [--only a,b] [--single] [--raw-audio] [--prev <folder>]
 	python hba_pack.py verify  <tree> <out> [--jobs N] [--only a,b] [--single]
 	python hba_pack.py unpack  <archive.hba> <folder>
 	python hba_pack.py list    <archive.hba>
@@ -49,6 +49,8 @@ import xxh3_fast
 Image.MAX_IMAGE_PIXELS = None
 MASTER = "general/master.json"
 MANIFEST = "manifest.json"
+ENTRY_KEYS = ".entries"
+KEY_FORMAT = 1  # raise it when load() or the entry encoding changes, so no old entry is reused
 _frames = {}
 
 
@@ -230,17 +232,84 @@ def cmd_manifest(a):
 	return 0
 
 
+def source_key(tree, rel):
+	"""sha256 of everything an entry is encoded from: its file, and for a picture its .frames.json."""
+	h = hashlib.sha256()
+	paths = [rel] + ([rel[:-4] + hba_frames.SUFFIX] if rel.lower().endswith(".png") else [])
+	for p in paths:
+		try:
+			with open(os.path.join(tree, p), "rb") as f:
+				h.update(hashlib.sha256(f.read()).digest())
+		except FileNotFoundError:
+			raise hba.hba_error("%s: no %s beside it (every picture has frames)" % (rel, hba_frames.SUFFIX) if p != rel else "%s: not in the tree" % rel)
+	return h.hexdigest()
+
+
+def read_entry_keys(archive_path, params):
+	"""{rel: source key} the archive was packed from, or None when the sidecar is missing, was written for other
+	encoding settings, or does not belong to this very archive (its footer differs)."""
+	try:
+		with open(archive_path + ENTRY_KEYS, encoding="ascii") as f:
+			doc = json.load(f)
+		with hba.archive(archive_path) as arc:
+			footer = arc.footer.hex()
+	except (OSError, ValueError, hba.hba_error):
+		return None
+	if not isinstance(doc, dict) or doc.get("format") != 1 or doc.get("params") != params or doc.get("footer") != footer or not isinstance(doc.get("entries"), dict):
+		return None
+	return doc["entries"]
+
+
+def write_entry_keys(archive_path, params, keys):
+	with hba.archive(archive_path) as arc:
+		footer = arc.footer.hex()
+	with open(archive_path + ENTRY_KEYS, "w", encoding="ascii", newline="\n") as f:
+		json.dump({"format": 1, "params": params, "footer": footer, "entries": keys}, f, sort_keys=True, indent=0)
+
+
+def incremental_entries(pool, a, rels, keys, old, old_keys, redone):
+	"""The archive's entries in order: unchanged ones are taken from the old archive as stored, the rest are encoded.
+	redone collects the paths that were encoded."""
+	todo = [r for r in rels if old_keys.get(r) != keys[r] or old.find(r) is None]
+	redone.extend(todo)
+	encoded = ordered(pool, encode_file, ((a.tree, r, a.level, a.raw_audio) for r in todo), a.jobs * 4)
+	changed = set(todo)
+	for r in rels:
+		yield next(encoded) if r in changed else old.stored_entry(r)
+
+
 def cmd_pack(a):
+	"""Pack the tree into a.out. With a.prev (a folder of earlier archives) an entry whose source key is unchanged since
+	that archive was packed is reused as stored; the rest are encoded. The result equals a full pack (build_archives
+	--full and omitting --prev both encode everything). The sidecar keys are not kept for --single."""
 	os.makedirs(a.out, exist_ok=True)
+	prev = getattr(a, "prev", None)
+	if prev and os.path.normcase(os.path.abspath(prev)) == os.path.normcase(os.path.abspath(a.out)):
+		raise hba.hba_error("--prev must not be the output folder")
+	params = "key format %d zstandard %s level %d raw_audio %d" % (KEY_FORMAT, zstandard.__version__, a.level, a.raw_audio)
 	total = 0
 	with concurrent.futures.ProcessPoolExecutor(a.jobs) as pool:
 		for name, rels in groups(a.tree, a.only, a.single):
 			t = time.perf_counter()
-			jobs = ((a.tree, r, a.level, a.raw_audio) for r in rels)
-			count, shared, size = hba.write_archive(os.path.join(a.out, name + ".hba"), ordered(pool, encode_file, jobs, a.jobs * 4))
+			out_path = os.path.join(a.out, name + ".hba")
+			keys = {} if a.single else {r: source_key(a.tree, r) for r in rels}
+			old_path = os.path.join(prev, name + ".hba") if prev and not a.single else None
+			old_keys = read_entry_keys(old_path, params) if old_path else None
+			redone = []
+			if old_keys is None:
+				redone.extend(rels)
+				count, shared, size = hba.write_archive(out_path, ordered(pool, encode_file, ((a.tree, r, a.level, a.raw_audio) for r in rels), a.jobs * 4))
+			else:
+				with hba.archive(old_path) as old:
+					count, shared, size = hba.write_archive(out_path, incremental_entries(pool, a, rels, keys, old, old_keys, redone))
+			if not a.single:
+				write_entry_keys(out_path, params, keys)
 			disk = sum(os.path.getsize(os.path.join(a.tree, r)) for r in rels)
 			total += size
-			print("%-15s %5d entries, %3d shared, tree %7.1f MB -> %7.1f MB, %5.1f s" % (name, count, shared, disk / 1e6, size / 1e6, time.perf_counter() - t))
+			note = ", %d encoded, %d reused" % (len(redone), count - len(redone)) if old_keys is not None else ""
+			print("%-15s %5d entries, %3d shared, tree %7.1f MB -> %7.1f MB, %5.1f s%s" % (name, count, shared, disk / 1e6, size / 1e6, time.perf_counter() - t, note))
+			if old_keys is not None and redone:
+				print("  encoded: " + ascii(", ".join(redone[:8]) + (" ..." if len(redone) > 8 else ""))[1:-1])
 			sys.stdout.flush()
 	print("total %.1f MB" % (total / 1e6))
 	return 0
@@ -450,6 +519,26 @@ def cmd_selftest(a):
 				check(False, what + " accepted")
 			except hba.hba_error:
 				check(os.listdir(d) == ["t.hba"], what + " left files")
+	with tempfile.TemporaryDirectory(dir=a.scratch) as d:
+		tree = os.path.join(d, "tree")
+		for pack in ("one", "general"):
+			os.makedirs(os.path.join(tree, pack, "s"))
+			for i in range(8):
+				with open(os.path.join(tree, pack, "s", "f%d.txt" % i), "wb") as f:
+					f.write(b"%s entry %d " % (pack.encode(), i) * 100)
+		with open(os.path.join(tree, MASTER), "w", encoding="utf-8") as f:
+			json.dump({"packs": {"one": {"archive": "one.hba"}, "general": {"archive": "general.hba"}}}, f)
+		pack_args = lambda out, prev: argparse.Namespace(tree=tree, out=os.path.join(d, out), only=None, single=False, jobs=1, level=9, raw_audio=False, prev=prev and os.path.join(d, prev))
+		cmd_pack(pack_args("first", None))
+		with open(os.path.join(tree, "one", "s", "f3.txt"), "ab") as f:
+			f.write(b"changed")
+		os.remove(os.path.join(tree, "one", "s", "f4.txt"))
+		with open(os.path.join(tree, "one", "s", "new.txt"), "wb") as f:
+			f.write(b"new" * 40)
+		cmd_pack(pack_args("inc", "first"))
+		cmd_pack(pack_args("full", None))
+		for n in ("one.hba", "general.hba", "one.hba" + ENTRY_KEYS, "general.hba" + ENTRY_KEYS):
+			check(open(os.path.join(d, "inc", n), "rb").read() == open(os.path.join(d, "full", n), "rb").read(), "incremental pack differs from a full pack: " + n)
 	for f in fails[:20]:
 		print("FAIL " + f)
 	print("selftest " + ("ok" if not fails else "FAILED: %d" % len(fails)))
@@ -474,6 +563,7 @@ def main():
 		if name == "pack":
 			s.add_argument("--level", type=int, default=9)
 			s.add_argument("--raw-audio", action="store_true")
+			s.add_argument("--prev", default=None, help="folder of earlier archives (with their .entries files): unchanged entries are reused from them")
 	s = sub.add_parser("unpack")
 	s.set_defaults(fn=cmd_unpack)
 	s.add_argument("archive")

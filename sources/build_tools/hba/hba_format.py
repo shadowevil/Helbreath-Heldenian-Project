@@ -179,7 +179,8 @@ class archive:
 		(magic, minor, flags, _, enc, kdf, data_o, used, dict_o, dict_n, meta_o, meta_n, path_o, path_n, index_o, index_n, hash_o, count,
 			slots) = HEADER.unpack(f.read(HEADER_SIZE))
 		f.seek(size - FOOTER_SIZE)
-		trailer_o, trailer_hash, parts, foot = FOOTER.unpack(f.read(FOOTER_SIZE))
+		self.footer = f.read(FOOTER_SIZE)
+		trailer_o, trailer_hash, parts, foot = FOOTER.unpack(self.footer)
 		need(magic == MAGIC and foot == MAGIC, "magic")
 		need(minor <= 1 and flags == 0 and enc == 0 and kdf == 0 and parts == 0, "a feature this reader does not support")
 		need(dict_o == 0 and dict_n == 0, "dictionary")
@@ -251,6 +252,24 @@ class archive:
 				raise hba_error("corrupt archive: %s: zstd decode failed (%s)" % (path, err))
 		self._need(len(blob) == raw_n and digest_128(blob) == content, "%s: content hash" % path)
 		return type_, meta, blob
+
+	def stored_entry(self, path):
+		"""The entry of a path as it is stored (blob still compressed, content hash from the record), for writing it into
+		another archive without encoding it again. The blob is not decoded, so only its length and its zstd frame's declared
+		size are checked, not its bytes against the content hash: `hba_pack.py verify` catches bit rot."""
+		r = self.find(path)
+		if r is None:
+			raise KeyError(path)
+		_, _, content, off, stored, raw_n, type_, flag, meta = r
+		self._file.seek(off)
+		blob = self._file.read(stored)
+		self._need(len(blob) == stored, "%s: short blob" % path)
+		if flag & FLAG_ZSTD:
+			try:
+				self._need(zstandard.frame_content_size(blob) in (-1, raw_n), "%s: frame size" % path)
+			except zstandard.ZstdError as err:
+				raise hba_error("corrupt archive: %s: zstd frame (%s)" % (path, err))
+		return entry(path, type_, meta, blob, raw_n, content, flag)
 
 	def sizes(self):
 		"""(path, type, stored size, raw size) of every entry."""
