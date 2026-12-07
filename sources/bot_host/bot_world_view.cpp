@@ -1,6 +1,7 @@
 // bot_world_view.cpp: the bot's picture of who and what stands where. Notes: bot_world_view.h.
 
 #include "bot_world_view.h"
+#include "bot_wire.h"
 #include "entity/dynamic_object_id.h"
 #include "game/action/action_result.h"
 #include "net_messages.h"
@@ -110,17 +111,15 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		return true;
 	};
 	// An owner entry: the player or NPC struct, chosen by the id as the client does (network_messages_map.cpp read_map_data)
+	const hb::net::PacketMapDataObjectPlayer* player = nullptr;   // the last owner's struct when it was a player (its name, HH-0670)
 	const auto take_owner = [&](std::uint16_t& id, int& config_id) -> bool
 	{
 		const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
 		if (!base) return false;
 		id = base->object_id;
 		config_id = -1;
-		if (hb::shared::object_id::is_player_id(id))
-		{
-			const hb::net::PacketMapDataObjectPlayer* player = nullptr;
-			return take(player);
-		}
+		player = nullptr;
+		if (hb::shared::object_id::is_player_id(id)) return take(player);
 		const hb::net::PacketMapDataObjectNpc* npc = nullptr;
 		if (!take(npc)) return false;
 		config_id = npc->config_id;
@@ -140,6 +139,7 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		{
 			if (!take_owner(id, config_id)) return false;
 			place(id, tile, now, config_id);
+			if (player) name_player(id, read_fixed(player->name), player->appearance.is_walking);
 		}
 		if ((entry->flags & 0x02) != 0 && !take_owner(id, config_id)) return false;   // a corpse does not block
 		if ((entry->flags & 0x04) != 0)
@@ -206,6 +206,10 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 			break;
 		}
 		place(entry.object_id, pos, now, config_id);
+		if (entry.has_body && entry.kind == hb::shared::entity_kind::player)
+		{
+			name_player(entry.object_id, read_fixed(entry.player_body.name), entry.player_body.appearance.is_walking);
+		}
 		break;
 	case hb::net::entity_op::damage_move:
 		place(entry.object_id, pos, now);
@@ -390,6 +394,24 @@ std::vector<tile_pos> world_view::player_tiles() const
 		if (entity.is_player()) tiles.push_back(entity.tile);
 	}
 	return tiles;
+}
+
+void world_view::name_player(std::uint16_t id, std::string_view name, bool combat_mode)
+{
+	const auto found = m_entities.find(id);
+	if (found == m_entities.end()) return;
+	if (!name.empty()) found->second.name = name;
+	found->second.combat_mode = combat_mode;
+}
+
+std::vector<const seen_entity*> world_view::players() const
+{
+	std::vector<const seen_entity*> list;
+	for (const auto& [id, entity] : m_entities)
+	{
+		if (entity.is_player()) list.push_back(&entity);
+	}
+	return list;
 }
 
 std::vector<const seen_entity*> world_view::npcs() const

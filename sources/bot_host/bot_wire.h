@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace hb::bot_host
@@ -15,6 +16,15 @@ template <std::size_t field_size>
 std::string read_fixed(const char (&field)[field_size])
 {
 	return std::string(field, std::find(field, field + field_size, '\0'));
+}
+
+/// <summary>Copies text into a fixed wire field, cut to leave its terminating NUL.</summary>
+template <std::size_t field_size>
+void write_fixed(char (&field)[field_size], std::string_view text)
+{
+	const std::size_t count = std::min(text.size(), field_size - 1);
+	std::copy_n(text.data(), count, field);
+	field[count] = '\0';
 }
 
 /// <summary>A wire struct's bytes, ready to send or to feed a parser.</summary>

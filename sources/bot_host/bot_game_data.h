@@ -36,6 +36,7 @@ struct item_info
 	int gender_requirement = 0;
 	int related_skill = 0;
 	bool stackable = false;
+	std::string display_name;        // the localization's item.<name>.name (enUS), what a player calls it; the row's name when it has none
 };
 
 /// <summary>An npc_configs row: what a bot needs to pick, fight and value a monster.</summary>
@@ -199,9 +200,19 @@ public:
 	const std::map<int, std::vector<shop_entry>>& shops() const { return m_shops; }
 	const std::map<int, int>& npc_shops() const { return m_npc_shops; }
 
+	/// <summary>Whether any shop stocks the item.</summary>
+	bool sold_in_shop(int item_id) const;
+	/// <summary>The best chance a single kill drops the item (HH-0670): over every drop table and tier, the tier's base chance (the server's
+	/// 10% primary, 5% secondary) times the item's share of the tier's weight; 0 when no table drops it.</summary>
+	double drop_chance(int item_id) const;
+
 private:
 	bool read_tables(sqlite3* db);
 	bool read_formulas(const std::filesystem::path& formulas_dir);
+	/// <summary>The localization's item names onto the items read before (HH-0670).</summary>
+	bool read_item_names(sqlite3* db);
+	/// <summary>drop_entries into m_drop_chance (HH-0670).</summary>
+	bool read_drop_chances(sqlite3* db);
 
 	world_data m_world;
 	hb::shared::formula_engine m_formulas;
@@ -216,6 +227,7 @@ private:
 	std::vector<map_npc> m_map_npcs;
 	std::map<int, std::vector<shop_entry>> m_shops;   // shop_id -> stock in sort order
 	std::map<int, int> m_npc_shops;                   // npc_config_id -> shop_id
+	std::map<int, double> m_drop_chance;              // item_id -> best chance a kill drops it (drop_chance)
 };
 
 } // namespace hb::bot_host

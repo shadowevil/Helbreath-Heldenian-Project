@@ -286,6 +286,83 @@ static void for_each_pack_key(settings_type& s, visitor&& visit)
 	visit("summary_seconds", s.summary_seconds, 10, 86400);
 }
 
+/// <summary>The chat keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking: visit(name, field, low,
+/// high).</summary>
+/// <tags>bots.json, chat</tags>
+template <typename settings_type, typename visitor>
+static void for_each_chat_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("shout_check_seconds", s.shout_check_seconds, 10, 3600);
+	visit("shout_chance", s.shout_chance, 0.0, 1.0);
+	visit("shout_spacing_minutes", s.shout_spacing_minutes, 1, 1440);
+	visit("shout_weight_sell", s.shout_weight_sell, 0, 100);
+	visit("shout_weight_buy", s.shout_weight_buy, 0, 100);
+	visit("shout_weight_party", s.shout_weight_party, 0, 100);
+	visit("shout_weight_help", s.shout_weight_help, 0, 100);
+	visit("local_check_seconds", s.local_check_seconds, 10, 3600);
+	visit("local_chance", s.local_chance, 0.0, 1.0);
+	visit("local_spacing_minutes", s.local_spacing_minutes, 1, 1440);
+	visit("reply_chance_base", s.reply_chance_base, 0.0, 1.0);
+	visit("reply_chance_per_chattiness", s.reply_chance_per_chattiness, 0.0, 1.0);
+	visit("reply_delay_min_ms", s.reply_delay_min_ms, 0, 120000);
+	visit("reply_delay_max_ms", s.reply_delay_max_ms, 0, 120000);
+	visit("reply_ms_per_char", s.reply_ms_per_char, 0, 1000);
+	visit("sender_cooldown_seconds", s.sender_cooldown_seconds, 5, 3600);
+	visit("sender_max_replies", s.sender_max_replies, 1, 100);
+	visit("max_replies", s.max_replies, 1, 1000);
+	visit("reply_window_minutes", s.reply_window_minutes, 1, 1440);
+	visit("whisper_answer_ms", s.whisper_answer_ms, 500, 30000);
+	visit("ad_memory_minutes", s.ad_memory_minutes, 1, 240);
+	visit("social_hold_seconds", s.social_hold_seconds, 0, 600);
+	visit("hold_cap_seconds", s.hold_cap_seconds, 0, 3600);
+	visit("hold_window_minutes", s.hold_window_minutes, 1, 120);
+	visit("sell_price_margin", s.sell_price_margin, 1.0, 10.0);
+	visit("buy_price_margin", s.buy_price_margin, 0.1, 1.0);
+}
+
+/// <summary>The party keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, party</tags>
+template <typename settings_type, typename visitor>
+static void for_each_party_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("ask_check_seconds", s.ask_check_seconds, 5, 3600);
+	visit("ask_chance", s.ask_chance, 0.0, 1.0);
+	visit("ask_radius_tiles", s.ask_radius_tiles, 1, 15);
+	visit("ask_cooldown_minutes", s.ask_cooldown_minutes, 1, 1440);
+	visit("ask_timeout_seconds", s.ask_timeout_seconds, 5, 600);
+	visit("accept_base", s.accept_base, 0.0, 1.0);
+	visit("accept_per_sociability", s.accept_per_sociability, 0.0, 1.0);
+	visit("answer_delay_min_ms", s.answer_delay_min_ms, 0, 60000);
+	visit("answer_delay_max_ms", s.answer_delay_max_ms, 0, 60000);
+	visit("answer_wait_seconds", s.answer_wait_seconds, 1, 600);
+	visit("leave_grace_seconds", s.leave_grace_seconds, 0, 3600);
+	visit("answer_cooldown_seconds", s.answer_cooldown_seconds, 0, 3600);
+}
+
+/// <summary>The trade keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking. rarity_source, a word,
+/// is read on its own.</summary>
+/// <tags>bots.json, trade</tags>
+template <typename settings_type, typename visitor>
+static void for_each_trade_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("confirm_delay_min_ms", s.confirm_delay_min_ms, 0, 60000);
+	visit("confirm_delay_max_ms", s.confirm_delay_max_ms, 0, 60000);
+	visit("timeout_seconds", s.timeout_seconds, 10, 600);
+	visit("partner_cooldown_seconds", s.partner_cooldown_seconds, 0, 3600);
+	visit("max_trades", s.max_trades, 1, 100);
+	visit("trade_window_seconds", s.trade_window_seconds, 1, 3600);
+	visit("fair_ratio", s.fair_ratio, 1.0, 10.0);
+	visit("rarity_weight", s.rarity_weight, 0.0, 20.0);
+	visit("rarity_common_drop", s.rarity_common_drop, 0.000001, 1.0);
+	visit("rarity_rare_drop", s.rarity_rare_drop, 0.000000001, 0.1);
+	visit("own_use_factor", s.own_use_factor, 1.0, 10.0);
+	visit("attribute_factor", s.attribute_factor, 1.0, 20.0);
+	visit("value_slip_share", s.value_slip_share, 0.0, 0.5);
+}
+
 /// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
 /// The [min, max] keys are for_each_movement_range.</summary>
 /// <tags>bots.json, movement</tags>
@@ -375,6 +452,13 @@ static ordered_json to_json(const bot_config& config)
 	for_each_travel_key(config.travel, [&travel](const char* name, const auto& field, auto, auto) { travel[name] = field; });
 	ordered_json pack = ordered_json::object();
 	for_each_pack_key(config.pack, [&pack](const char* name, const auto& field, auto, auto) { pack[name] = field; });
+	ordered_json chat = ordered_json::object();
+	for_each_chat_key(config.chat, [&chat](const char* name, const auto& field, auto, auto) { chat[name] = field; });
+	ordered_json party = ordered_json::object();
+	for_each_party_key(config.party, [&party](const char* name, const auto& field, auto, auto) { party[name] = field; });
+	ordered_json trade = ordered_json::object();
+	for_each_trade_key(config.trade, [&trade](const char* name, const auto& field, auto, auto) { trade[name] = field; });
+	trade["rarity_source"] = config.trade.rarity_source;
 
 	return {
 		{"server", {
@@ -434,6 +518,9 @@ static ordered_json to_json(const bot_config& config)
 		{"magic", magic},
 		{"travel", travel},
 		{"pack", pack},
+		{"chat", chat},
+		{"party", party},
+		{"trade", trade},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -671,6 +758,42 @@ static bot_config from_json(const ordered_json& root)
 	if (config.pack.back_off_min_tiles > config.pack.back_off_max_tiles)
 	{
 		bad += std::format("{}pack.back_off_min_tiles is above back_off_max_tiles", bad.empty() ? "" : "; ");
+	}
+
+	// The chat, party and trade keys the same way (HH-0670)
+	const auto read_section = [&root, &bad](std::string_view name, auto& settings, auto&& for_each_key)
+	{
+		const auto found = root.find(name);
+		const ordered_json object = found != root.end() ? *found : ordered_json::object();
+		for_each_key(settings, [&object, &bad, name](const char* key, auto& field, auto low, auto high)
+		{
+			read_key(object, key, field);
+			if (field < low || field > high) bad += std::format("{}{}.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, key, field, low, high);
+		});
+		return object;
+	};
+	const chat_settings& c = config.chat;
+	read_section("chat", config.chat, [](auto& s, auto&& visit) { for_each_chat_key(s, visit); });
+	if (c.reply_delay_min_ms > c.reply_delay_max_ms) bad += std::format("{}chat.reply_delay_min_ms is above reply_delay_max_ms", bad.empty() ? "" : "; ");
+	read_section("party", config.party, [](auto& s, auto&& visit) { for_each_party_key(s, visit); });
+	if (config.party.answer_delay_min_ms > config.party.answer_delay_max_ms)
+	{
+		bad += std::format("{}party.answer_delay_min_ms is above answer_delay_max_ms", bad.empty() ? "" : "; ");
+	}
+	const ordered_json trade = read_section("trade", config.trade, [](auto& s, auto&& visit) { for_each_trade_key(s, visit); });
+	read_key(trade, "rarity_source", config.trade.rarity_source);
+	const std::string& rarity = config.trade.rarity_source;
+	if (rarity != "drops" && rarity != "shop" && rarity != "none")
+	{
+		bad += std::format("{}trade.rarity_source = \"{}\" is not drops, shop or none", bad.empty() ? "" : "; ", rarity);
+	}
+	if (config.trade.confirm_delay_min_ms > config.trade.confirm_delay_max_ms)
+	{
+		bad += std::format("{}trade.confirm_delay_min_ms is above confirm_delay_max_ms", bad.empty() ? "" : "; ");
+	}
+	if (config.trade.rarity_rare_drop >= config.trade.rarity_common_drop)
+	{
+		bad += std::format("{}trade.rarity_rare_drop is not below rarity_common_drop", bad.empty() ? "" : "; ");
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

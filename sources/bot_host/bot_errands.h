@@ -9,6 +9,7 @@
 #include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_survival.h"
+#include "item/item_enums.h"
 #include <cstdint>
 #include <optional>
 #include <random>
@@ -61,6 +62,10 @@ int repair_price(const item_info& info, int durability);
 /// value 4 (10 STR .. 15 CHR) at effect value 5.</summary>
 /// <tags>errands, equip</tags>
 bool can_wear(const item_info& info, const bot_character& character);
+
+/// <summary>Whether something is worn on a place (a full-body robe covers body, arms and legs; a two-hander both hands).</summary>
+/// <tags>errands, equip</tags>
+bool worn_on(const game_data& data, const bot_character& character, hb::shared::item::EquipPos place);
 
 /// <summary>A weapon's average damage a second for this STR: its dice (value1 x (value2 + 1) / 2 + value3) over the swing time of its
 /// attack delay; fists (no item) by fist_damage over the bare swing.</summary>

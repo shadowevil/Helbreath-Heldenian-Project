@@ -441,7 +441,8 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
 	check_leave(context, now);
-	if (reached(now, m_next_scan_ms))
+	// A player's trade or party request holds it (HH-0670): no new fight, so its weapon can stay away
+	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
 		if (!wrapping_up(now) && scan(context, now)) return;
@@ -484,7 +485,7 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 		if (!context.session.navigation().busy()) m_phase = phase::ending;
 		return;
 	}
-	if (reached(now, m_next_scan_ms))
+	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
 		if (scan(context, now)) return;

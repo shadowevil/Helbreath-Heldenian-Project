@@ -37,6 +37,11 @@ set(BOT_HOST_SOURCES
     bot_navigator.cpp
     bot_net.cpp
     bot_pack.cpp
+    bot_chat.cpp
+    bot_party.cpp
+    bot_social.cpp
+    bot_social_check.cpp
+    bot_trade.cpp
     bot_path.cpp
     bot_population.cpp
     bot_routes.cpp

@@ -2,8 +2,8 @@
 //
 //   BotHost [--config-dir <dir>] [--wave] [--duration-minutes <n>] [--min <n>] [--max <n>] [--period-minutes <n>]
 //   BotHost [--config-dir <dir>] --once [--walk-test [--door <map>]] [--bot <number>]
-//     --config-dir  the folder holding bots.json, bot-names.json, the logs and reports (default: bots, beside the
-//                   server when run from game/server); bots.json and bot-names.json are generated there on first run
+//     --config-dir  the folder holding bots.json, bot-names.json, bot-chat.json, the logs and reports (default: bots, beside the
+//                   server when run from game/server); bots.json, bot-names.json and bot-chat.json are generated there on first run
 //     --wave        the population (the default without --once, HH-0654): bots log in and leave on the sine wave of bots.json's
 //                   population section until stopped (Ctrl+C: they leave through buildings; twice: where they stand)
 //     --duration-minutes  with the wave: drain and exit after this long
@@ -17,6 +17,7 @@
 //   Debug builds only: --inject-fault <number> with the wave: that bot throws from its update now and then (HH-0663 isolation test)
 
 #include "bot_brain_check.h"
+#include "bot_chat.h"
 #include "bot_config.h"
 #include "bot_clock.h"
 #include "bot_credentials.h"
@@ -192,11 +193,11 @@ static std::optional<options> parse_options(int argc, char** argv)
 
 /// <summary>Logs one bot in, keeps it in the game for once_stay_ms (or runs the walk test), logs it out cleanly. 0 when all of that worked.</summary>
 /// <tags>bot host, test, login, logout, walk test</tags>
-static int run_once(const bot_config& config, const std::vector<std::string>& names, std::shared_ptr<const bot_secret> secret,
+static int run_once(const bot_config& config, const std::vector<std::string>& names, const chat_book& chat, std::shared_ptr<const bot_secret> secret,
 	const navigation_world& world, const game_data& data, const std::filesystem::path& knowledge_dir, int number, const options& parsed)
 {
 	net_service net;
-	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir};
+	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir, chat};
 	// No brain runs here; a character it creates still spends its stats by the bot's build (read only, never saved)
 	bot_knowledge knowledge(bot_account_name(config.accounts, number), number, config.brain);
 	knowledge.load(knowledge_dir);
@@ -233,12 +234,12 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 /// <summary>Runs the population until the duration is up or a stop signal came, then lets every bot leave: through a building until
 /// drain_minutes have passed (or a second signal), then where it stands. 0 when it ended without a forced logout.</summary>
 /// <tags>bot host, population, wave</tags>
-static int run_wave(const bot_config& config, const std::vector<std::string>& names, std::shared_ptr<const bot_secret> secret,
+static int run_wave(const bot_config& config, const std::vector<std::string>& names, const chat_book& chat, std::shared_ptr<const bot_secret> secret,
 	const navigation_world& world, const game_data& data, const std::filesystem::path& knowledge_dir, const std::filesystem::path& log_dir,
 	const options& parsed)
 {
 	net_service net;
-	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir};
+	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir, chat};
 	bot_population population(context, log_dir);
 #ifndef NDEBUG
 	if (parsed.inject_fault)
@@ -315,6 +316,8 @@ static int run(int argc, char** argv)
 	if (!config) return 1;
 	const auto names = load_or_create_names(config_dir);
 	if (!names) return 1;
+	const auto chat = load_or_create_chat_book(config_dir);
+	if (!chat) return 1;
 
 	if (parsed->brain_check) return run_brain_check(*config, config_dir);   // no server, no secret
 
@@ -349,8 +352,8 @@ static int run(int argc, char** argv)
 
 	std::signal(SIGINT, on_stop_signal);
 	std::signal(SIGTERM, on_stop_signal);
-	if (!parsed->once) return run_wave(*config, *names, secret, navigation, *data, knowledge_dir, config_dir / "logs", *parsed);
-	return run_once(*config, *names, secret, navigation, *data, knowledge_dir, number, *parsed);
+	if (!parsed->once) return run_wave(*config, *names, *chat, secret, navigation, *data, knowledge_dir, config_dir / "logs", *parsed);
+	return run_once(*config, *names, *chat, secret, navigation, *data, knowledge_dir, number, *parsed);
 }
 
 } // namespace hb::bot_host

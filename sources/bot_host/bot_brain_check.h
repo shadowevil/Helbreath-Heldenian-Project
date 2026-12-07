@@ -3,9 +3,45 @@
 #pragma once
 
 #include "bot_config.h"
+#include "log.h"
+#include <filesystem>
+#include <string>
+#include <string_view>
 
 namespace hb::bot_host
 {
+
+class game_data;
+
+/// <summary>Counts the checks and logs each: PASS at info, FAIL at error.</summary>
+class check_list
+{
+public:
+	void expect(bool passed, std::string_view what, const std::string& detail = {})
+	{
+		++m_checks;
+		if (passed)
+		{
+			hb::logger::log("brain-check PASS {}{}{}", what, detail.empty() ? "" : ": ", detail);
+			return;
+		}
+		++m_failures;
+		hb::logger::error("brain-check FAIL {}{}{}", what, detail.empty() ? "" : ": ", detail);
+	}
+
+	int checks() const { return m_checks; }
+	int failures() const { return m_failures; }
+
+private:
+	int m_checks = 0;
+	int m_failures = 0;
+};
+
+/// <summary>HH-0670's checks (bot_social_check.cpp): templates, intents, rate limits, party answers, trade values and verdicts, the
+/// offer-revision swap guard, the exchange and party parsers, and intelligence 1.0 drawing nothing.</summary>
+void check_social(check_list& checks, const game_data& data, const bot_config& config);
+/// <summary>HH-0670's bots.json keys: defaults kept, tuned keys read, bad values refused.</summary>
+void check_social_config(check_list& checks, const std::filesystem::path& config_dir);
 
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>

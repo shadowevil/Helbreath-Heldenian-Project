@@ -38,15 +38,6 @@ constexpr int min_logout_idle_seconds = 11;                     // the client's 
 constexpr bot_time restart_delay_ms = 3000;                // a player reads the death notice before pressing Restart
 constexpr bot_time restart_retry_ms = 10000;               // RequestRestart again when no init data answered it
 
-/// <summary>Copies text into a fixed wire field, cut to leave its terminating NUL; the rest of the field stays zero.</summary>
-template <std::size_t field_size>
-static void write_fixed(char (&field)[field_size], std::string_view text)
-{
-	const std::size_t count = std::min(text.size(), field_size - 1);
-	std::copy_n(text.data(), count, field);
-	field[count] = '\0';
-}
-
 /// <summary>Fills the version gate of a login or enter-game request, after its msg_id is set (the proof signs it).</summary>
 /// <tags>protocol, build token, login</tags>
 /// <remarks>The same as client/login_version.h fill_login_version, which the bot host cannot include.</remarks>
@@ -372,6 +363,92 @@ bool bot_session::give_item(int slot, int amount, std::uint16_t target_object_id
 	request.item_index = static_cast<std::uint8_t>(slot);
 	request.amount = amount;
 	request.target_object_id = target_object_id;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::send_chat(std::string_view text)
+{
+	if (m_state != state::in_game || m_dead || text.empty()) return false;
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::CommandChatMsg;
+	request.header.msg_type = 0;
+	std::vector<char> message = packet_bytes(request);
+	const std::string_view line = text.substr(0, max_chat_bytes);
+	message.insert(message.end(), line.begin(), line.end());
+	message.push_back('\0');
+	send_game(message.data(), message.size());
+	return true;
+}
+
+bool bot_session::request_party(std::string_view name)
+{
+	if (m_state != state::in_game || m_dead || name.empty()) return false;
+	hb::net::PacketRequestPartyInvite request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::RequestPartyInvite;
+	write_fixed(request.name, name);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::answer_party(bool accept)
+{
+	if (m_state != state::in_game || m_dead) return false;
+	hb::net::PacketRequestAnswer request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::RequestAcceptJoinParty;
+	request.accept = accept ? 1 : 0;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+/// <summary>A header-only CommandCommon request of the given type.</summary>
+static hb::net::PacketRequestHeaderOnly common_request(std::uint16_t type)
+{
+	hb::net::PacketRequestHeaderOnly request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = type;
+	return request;
+}
+
+bool bot_session::leave_party()
+{
+	if (m_state != state::in_game) return false;
+	const auto request = common_request(net::CommonType::RequestPartyLeave);
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::offer_exchange_item(int slot, int amount)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size()) || amount < 1) return false;
+	const item_slot& item = m_stats.bag[static_cast<std::size_t>(slot)];
+	if (item.empty() || item.equipped || item.count < static_cast<std::uint64_t>(amount)) return false;
+	hb::net::PacketRequestItemAmount request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::set_exchange_item;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	request.amount = amount;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::confirm_exchange(std::uint32_t offer_revision)
+{
+	if (m_state != state::in_game || m_dead || offer_revision == 0) return false;
+	hb::net::PacketRequestConfirmExchange request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::confirm_exchange_item;
+	request.offer_revision = offer_revision;
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+bool bot_session::cancel_exchange()
+{
+	if (m_state != state::in_game) return false;
+	const auto request = common_request(net::CommonType::cancel_exchange_item);
 	send_game(&request, sizeof(request));
 	return true;
 }
@@ -897,6 +974,7 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 	case net::MsgId::DynamicObject:       m_nav.view().apply_dynamic_object(data, size); return;
 	case net::MsgId::EventCommon:         m_nav.view().apply_ground_item_event(data, size); return;
 	case net::MsgId::Notify:              on_notify(header->msg_type, data, size); return;
+	case net::MsgId::CommandChatMsg:      m_social.on_chat(data, size, m_nav.view().own_id()); return;
 	default:                              return;   // the rest of the world as a player sees it; bots need none of it yet
 	}
 }
@@ -944,6 +1022,7 @@ void bot_session::on_init_data(const char* data, std::size_t size)
 
 void bot_session::on_notify(std::uint16_t code, const char* data, std::size_t size)
 {
+	if (m_social.on_notify(code, data, size, m_character)) return;   // chat, party and trade (HH-0670)
 	switch (code)
 	{
 	case net::Notify::TeleportApproved:

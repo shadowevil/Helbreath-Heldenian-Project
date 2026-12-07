@@ -42,6 +42,7 @@ bot_brain::bot_brain(std::string account, int account_number, const bot_config& 
 	, m_knowledge(std::move(account), account_number, config.brain)
 	, m_account_number(account_number)
 	, m_random(static_cast<std::uint32_t>(account_number) ^ static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()))
+	, m_social(account_number)
 {
 }
 
@@ -76,6 +77,7 @@ void bot_brain::on_login()
 	m_william_after_ms = 0;   // m_spot and m_last_good_spot are kept across the run's sessions
 	m_last_visit.reset();
 	m_visit_open = false;
+	m_social.reset();
 	m_casting = true;
 	m_melee_linger_until_ms = 0;
 	m_next_loadout_ms = 0;
@@ -290,6 +292,24 @@ void bot_brain::note_citizenship_trip_failed(std::string_view why)
 survival_view bot_brain::view_of(const bot_session& session, bool fighting) const
 {
 	return survival_view_of(m_data, session.character(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data));
+}
+
+void bot_brain::update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now)
+{
+	if (!m_character_known || session.dead()) return;
+	m_social.update(session, m_config, m_data, book, social_traits(), mind(), spot, fighting, leaving, now);
+}
+
+void bot_brain::social_escape(bot_session& session, const chat_book& book, bot_time now)
+{
+	m_social.on_escape(session, m_config, m_data, book, social_traits(), mind(), now);
+}
+
+personality bot_brain::social_traits() const
+{
+	personality traits = m_knowledge.traits();
+	traits.build = m_knowledge.build();
+	return traits;
 }
 
 void bot_brain::update_survival(bot_session& session, bool fighting, bot_time now)

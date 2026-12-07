@@ -9,6 +9,7 @@
 #include "bot_knowledge.h"
 #include "bot_navigator.h"
 #include "bot_net.h"
+#include "bot_social.h"
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -34,6 +35,7 @@ struct session_context
 	navigation_world world;
 	const game_data& data;
 	std::filesystem::path knowledge_dir;
+	const chat_book& chat;   // bot-chat.json (HH-0670)
 };
 
 /// <summary>One bot played through the player protocol, driven by update() on the main thread.</summary>
@@ -194,6 +196,24 @@ public:
 	/// ItemDepletedEraseItem (spent) or set_item_count use_refused (kept, d-131). A recall scroll's teleport comes as init data
 	/// (teleport_handler.cpp request_teleport_handler: no auth step). The caller paces its uses (survival_guard).</remarks>
 	bool use_item(int slot);
+	/// <summary>What the server said about chat, the party and trades (HH-0670); bot_social reads and drains it.</summary>
+	social_inbox& social() { return m_social; }
+	/// <summary>Says a line as the client's chat box does (CommandChatMsg: the bare header, then the NUL-terminated text): local chat,
+	/// a shout with its "!", or a slash command such as /to. Cut to max_chat_bytes. False when not in the game, dead or empty.</summary>
+	bool send_chat(std::string_view text);
+	/// <summary>Asks to join the named player's party (CommandCommon RequestPartyInvite): the player is asked, and leads if yes.</summary>
+	bool request_party(std::string_view name);
+	/// <summary>Answers a QueryJoinParty (CommandCommon RequestAcceptJoinParty, 1 yes, 0 no); a yes makes the bot the leader.</summary>
+	bool answer_party(bool accept);
+	/// <summary>Leaves the party, or withdraws a pending ask (CommandCommon RequestPartyLeave, header only).</summary>
+	bool leave_party();
+	/// <summary>Adds a bag slot's item to the open trade (CommandCommon set_exchange_item); false when the slot is empty or worn.</summary>
+	bool offer_exchange_item(int slot, int amount);
+	/// <summary>Confirms the open trade at the offer revision the bot valued (CommandCommon confirm_exchange_item).</summary>
+	bool confirm_exchange(std::uint32_t offer_revision);
+	/// <summary>Cancels the open trade (CommandCommon cancel_exchange_item, header only).</summary>
+	bool cancel_exchange();
+
 	/// <summary>Where and by whom the bot was last killed, taken when the Killed notify came (the restart moves it 3 s later).</summary>
 	struct death_note
 	{
@@ -299,6 +319,7 @@ private:
 	// The character as the server reports it: HP written by set_hp, the rest by the parser
 	bot_character m_stats;
 	character_parser m_parser;
+	social_inbox m_social;
 	bool m_have_hp = false;
 	std::optional<bot_time> m_last_hp_drop_ms;
 	bool m_logout_hurt = false;   // hurt during the logout wait, not yet taken

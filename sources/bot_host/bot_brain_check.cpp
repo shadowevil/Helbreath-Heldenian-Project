@@ -45,30 +45,6 @@ namespace hb::bot_host
 
 namespace net = hb::shared::net;
 
-/// <summary>Counts the checks and logs each: PASS at info, FAIL at error.</summary>
-class check_list
-{
-public:
-	void expect(bool passed, std::string_view what, const std::string& detail = {})
-	{
-		++m_checks;
-		if (passed)
-		{
-			hb::logger::log("brain-check PASS {}{}{}", what, detail.empty() ? "" : ": ", detail);
-			return;
-		}
-		++m_failures;
-		hb::logger::error("brain-check FAIL {}{}{}", what, detail.empty() ? "" : ": ", detail);
-	}
-
-	int checks() const { return m_checks; }
-	int failures() const { return m_failures; }
-
-private:
-	int m_checks = 0;
-	int m_failures = 0;
-};
-
 /// <summary>A wire struct's bytes appended to a message being built.</summary>
 template <typename packet_type>
 static void append(std::vector<char>& message, const packet_type& packet)
@@ -2893,7 +2869,9 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_caster_sweep(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
+		check_social(checks, *data, config);
 	}
+	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);
 	check_travel_config(checks, config_dir);
 	check_intelligence_config(checks, config_dir);

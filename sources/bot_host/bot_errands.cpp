@@ -225,8 +225,7 @@ std::optional<item_use::type> forget_supply(std::vector<purchase>& plan, std::mt
 	return forgotten;
 }
 
-/// <summary>Whether something is worn on a place (a full-body robe covers body, arms and legs).</summary>
-static bool worn_on(const game_data& data, const bot_character& character, EquipPos place)
+bool worn_on(const game_data& data, const bot_character& character, EquipPos place)
 {
 	for (const item_slot& slot : character.bag)
 	{

@@ -372,6 +372,95 @@ struct pack_settings
 	int summary_seconds = 300;               // the debug line of attackers-next-to-it counts comes this often, and at a hunt's end (10..86400)
 };
 
+/// <summary>Chat (HH-0670, d-172, d-159: sparse and natural, never spam): shouts backed by the bot's real bag, needs and plans, idle local
+/// lines, and replies to whispers and to nearby lines that name it, all from bot-chat.json's templates. Each key has its range; a value
+/// outside it fails the load with one line per bad key.</summary>
+/// <tags>bots.json, chat, shout, whisper</tags>
+/// <remarks>The server's shout gate (level above 10, 5 SP: chat_handler.cpp; a failed gate silently goes local) and the 90-byte line stay
+/// in code (bot_chat.h). Chances are per check, times the chattiness trait (0..1). A slip (HH-0688) misreads a message's intent (the
+/// runner-up intent) or misprices an advertised item by up to trade.value_slip_share; no key of its own (d-182).</remarks>
+struct chat_settings
+{
+	bool enabled = true;
+	// Shouts (d-172): what it sells, wants, a party, help
+	int shout_check_seconds = 60;          // how often a shout is considered (10..3600)
+	double shout_chance = 0.1;             // the chance at a check, times chattiness (0..1)
+	int shout_spacing_minutes = 20;        // at least this long between two shouts of one bot (1..1440)
+	int shout_weight_sell = 4;             // the kinds a shout is drawn from, among those its state backs (0..100)
+	int shout_weight_buy = 2;
+	int shout_weight_party = 2;
+	int shout_weight_help = 1;
+	// Idle local lines
+	int local_check_seconds = 120;         // (10..3600)
+	double local_chance = 0.08;            // times chattiness (0..1)
+	int local_spacing_minutes = 10;        // (1..1440)
+	// Replies
+	double reply_chance_base = 0.6;        // the chance it answers a line addressed to it: base + per_chattiness x chattiness, at most 1
+	double reply_chance_per_chattiness = 0.6;
+	int reply_delay_min_ms = 2500;         // reading the line, then typing (0..120000)
+	int reply_delay_max_ms = 8000;
+	int reply_ms_per_char = 90;            // typing time a character of the reply (0..1000)
+	int sender_cooldown_seconds = 45;      // never two replies to one sender closer than this (also ends reply chains between bots) (5..3600)
+	int sender_max_replies = 4;            // replies to one sender within reply_window_minutes (1..100)
+	int max_replies = 8;                   // replies to anyone within reply_window_minutes (1..1000)
+	int reply_window_minutes = 30;         // (1..1440)
+	int whisper_answer_ms = 4000;          // a /to the server does not answer with whisper mode this long: the reply is dropped (500..30000)
+	int ad_memory_minutes = 15;            // an advertised sale or purchase stands this long for a trade (1..240)
+	int social_hold_seconds = 60;          // a player who asks it to trade or party: it puts its weapon away and starts no fight this long (0..600)
+	int hold_cap_seconds = 180;            // holds granted within hold_window_minutes add up to this at most (0..3600)
+	int hold_window_minutes = 10;          // (1..120)
+	double sell_price_margin = 1.25;       // a sell shout asks the item's value times this (1..10)
+	double buy_price_margin = 0.8;         // a buy shout offers its value times this (0.1..1)
+};
+
+/// <summary>Parties (HH-0670, d-179: social, as players do; whoever accepts leads). Each key has its range; a value outside it fails the
+/// load with one line per bad key.</summary>
+/// <tags>bots.json, party</tags>
+/// <remarks>The server's party cap (8) and its refusals stay in code. RequestPartyInvite asks to join the named player's party; the
+/// server has no timeouts, so the bot always answers an ask, withdraws its own unanswered one and leaves on a spot change or a logout.</remarks>
+struct party_settings
+{
+	bool enabled = true;
+	int ask_check_seconds = 30;            // how often a bot at a hunting spot looks for someone to party with (5..3600)
+	double ask_chance = 0.15;              // the chance at a check, times sociability (0..1)
+	int ask_radius_tiles = 8;              // only a player this near, out of combat mode (1..15)
+	int ask_cooldown_minutes = 10;         // one ask per player this long (1..1440)
+	int ask_timeout_seconds = 30;          // an unanswered ask is withdrawn after this (5..600)
+	double accept_base = 0.3;              // the chance it accepts an ask: base + per_sociability x sociability, at most 1 (0..1)
+	double accept_per_sociability = 0.7;   // (0..1)
+	int answer_delay_min_ms = 1500;        // (0..60000)
+	int answer_delay_max_ms = 6000;
+	int answer_wait_seconds = 20;          // an ask that comes in a fight is answered after it, or declined after this (1..600)
+	int leave_grace_seconds = 90;          // away from its hunt this long (an errand, a rest elsewhere) and it leaves (0..3600)
+	int answer_cooldown_seconds = 120;     // an ask from a player it answered within this is declined at once, with no hold (0..3600)
+};
+
+/// <summary>Trades (HH-0670, d-179): gifts and fair deals. Value = usefulness to a player (the items row's price, worn down by
+/// durability) times 1 + rarity_weight x rarity, times own_use_factor when the bot can use it. Each key has its range; a value outside it
+/// fails the load with one line per bad key.</summary>
+/// <tags>bots.json, trade, exchange</tags>
+/// <remarks>Hard floors in code (bot_trade.h): never below the shop's sale price, never above a shop's buy price, never the pocket gold,
+/// only judge_bag's sell or bank slots it advertised, never worn gear. The confirm carries the offer revision it valued; any later offer
+/// values again. rarity_source: drops (drop tables and shop stock), shop (shop stock only) or none.</remarks>
+struct trade_settings
+{
+	bool enabled = true;
+	int confirm_delay_min_ms = 1500;       // looking the offer over before the confirm (0..60000)
+	int confirm_delay_max_ms = 5000;
+	int timeout_seconds = 60;              // a trade still open this long is cancelled (the server has no timeout) (10..600)
+	int partner_cooldown_seconds = 30;     // a trade it declined or cancelled: that partner's next open within this is cancelled at once (0..3600)
+	int max_trades = 3;                    // trades opened with it within trade_window_seconds; more are cancelled at once (1..100)
+	int trade_window_seconds = 60;         // (1..3600)
+	double fair_ratio = 1.0;               // what it takes must be worth this times what it gives (1..10)
+	double rarity_weight = 2.0;            // (0..20)
+	std::string rarity_source = "drops";
+	double rarity_common_drop = 0.1;       // drops: a kill drops it at this chance or more, rarity 0 (0.000001..1)
+	double rarity_rare_drop = 0.00001;     // drops: at this chance or less, rarity 1, a log scale between (0.000000001..0.1; below common)
+	double own_use_factor = 1.5;           // (1..10)
+	double attribute_factor = 2.0;         // an item with the strongest attribute (value 13); a weaker one adds its share of it (1..20)
+	double value_slip_share = 0.1;         // a slip misjudges a price by up to this share (the floors still hold) (0..0.5)
+};
+
 /// <summary>A whole-number range in bots.json, [min, max].</summary>
 /// <tags>bots.json, range</tags>
 struct count_range
@@ -432,6 +521,9 @@ struct bot_config
 	magic_settings magic;
 	travel_settings travel;
 	pack_settings pack;
+	chat_settings chat;
+	party_settings party;
+	trade_settings trade;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

@@ -1,0 +1,656 @@
+// bot_social_check.cpp: --brain-check's HH-0670 cases (chat, party, trade). Notes: bot_brain_check.h.
+
+#include "bot_brain_check.h"
+#include "bot_character.h"
+#include "bot_chat.h"
+#include "bot_errands.h"
+#include "bot_game_data.h"
+#include "bot_intelligence.h"
+#include "bot_party.h"
+#include "bot_social.h"
+#include "bot_survival.h"
+#include "bot_trade.h"
+#include "bot_wire.h"
+#include "item/item_enums.h"
+#include "net_messages.h"
+#include "packet/shared_packets.h"
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <fstream>
+#include <random>
+#include <system_error>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+namespace net = hb::shared::net;
+
+/// <summary>A notify of type packet_type with its header set.</summary>
+template <typename packet_type>
+static packet_type social_notify(std::uint16_t code)
+{
+	packet_type packet{};
+	packet.header.msg_id = net::MsgId::Notify;
+	packet.header.msg_type = code;
+	return packet;
+}
+
+/// <summary>A header-only notify.</summary>
+static hb::net::PacketHeader notify_header(std::uint16_t code)
+{
+	hb::net::PacketHeader header{};
+	header.msg_id = net::MsgId::Notify;
+	header.msg_type = code;
+	return header;
+}
+
+/// <summary>An exchange offer notify: side, item and amount, owner and revision.</summary>
+static hb::net::PacketNotifyExchangeOffer offer_notify(std::uint16_t code, std::uint8_t side, int item_id, std::uint64_t count,
+	std::string_view owner, std::uint32_t revision, int slot = 0xFF)
+{
+	auto offer = social_notify<hb::net::PacketNotifyExchangeOffer>(code);
+	offer.side = side;
+	offer.item_index = static_cast<std::uint8_t>(slot);
+	offer.amount = static_cast<std::int32_t>(count);
+	write_fixed(offer.owner_name, owner);
+	offer.item.item_id = static_cast<std::int16_t>(item_id);
+	offer.item.count = count;
+	offer.item.cur_durability = 100;
+	offer.offer_revision = revision;
+	return offer;
+}
+
+/// <summary>A level 20 warrior with room in its bag and the carry limit of its stats.</summary>
+static bot_character social_character(const game_data& data)
+{
+	bot_character character;
+	character.level = 20;
+	character.stats = {40, 20, 30, 10, 10, 10};
+	character.max_load = data.max_load(character.level, character.stats.str);
+	character.location = "aresden";
+	character.gender = 1;
+	return character;
+}
+
+/// <summary>The cheapest item a shop sells for a supply kind; 0 when none.</summary>
+static int shop_supply(const game_data& data, item_use::type use)
+{
+	int best = 0;
+	int price = 0;
+	for (const auto& [id, info] : data.items())
+	{
+		if (!serves(info, use) || info.sell_price <= 0 || !data.sold_in_shop(id)) continue;
+		if (best == 0 || info.sell_price < price)
+		{
+			best = id;
+			price = info.sell_price;
+		}
+	}
+	return best;
+}
+
+/// <summary>A trade offer of an item at the given durability (a potion's is 1, its full durability).</summary>
+static trade_offer offer_of(int item_id, std::uint64_t amount, int slot = -1, int durability = 1)
+{
+	trade_offer offer;
+	offer.slot = slot;
+	offer.item.item_id = item_id;
+	offer.item.count = amount;
+	offer.item.durability = durability;
+	offer.amount = amount;
+	return offer;
+}
+
+static void check_chat_templates(check_list& checks)
+{
+	const chat_book book = default_chat_book();
+	chat_fill full{{"item", "Long Sword"}, {"price", "1250"}, {"count", "3"}, {"spot", "huntzone2"}, {"map", "huntzone2"}, {"level", "42"},
+		{"me", "Alwen"}, {"name", "Tester"}};
+	std::string bad;
+	for (const auto& [group, lines] : book.groups)
+	{
+		if (lines.empty()) bad += std::format(" {} is empty;", group);
+		for (const std::string& line : lines)
+		{
+			if (!fill_template(line, full)) bad += std::format(" {} '{}' does not fill;", group, line);
+		}
+	}
+	checks.expect(bad.empty(), "chat: every default template fills from a full set of values within 90 bytes", bad);
+
+	const auto filled = fill_template("Selling {item} for {price} gold", full);
+	checks.expect(filled && *filled == "Selling Long Sword for 1250 gold", "chat: placeholders fill from the bot's values", filled.value_or("none"));
+	checks.expect(!fill_template("hi {player}", full) && !template_valid("hi {player}"), "chat: a template naming an unknown placeholder is refused");
+	checks.expect(!fill_template("hi {name}", chat_fill{{"me", "Alwen"}}), "chat: a placeholder with no value leaves the template unused");
+	const auto slash = fill_template("/kick {name}", full);
+	const auto shout = fill_template("!!~$ free stuff", full);
+	checks.expect(slash && (*slash)[0] != '/' && shout && *shout == "free stuff", "chat: a leading slash command or chat prefix is removed (data, "
+		"never a command)", std::format("'{}', '{}'", slash.value_or(""), shout.value_or("")));
+	checks.expect(!fill_template(std::string(91, 'a'), full) && sanitize_chat(std::string(200, 'b')).size() == max_chat_bytes
+		&& sanitize_chat("hi\x01\x7F there\xC3\xA9") == "hi there", "chat: a line past 90 bytes is not sent, control and non-ASCII bytes are dropped");
+	checks.expect(is_valid_whisper_name("Alwen") && !is_valid_whisper_name("Al wen") && !is_valid_whisper_name("Bob;/kick") && !is_valid_whisper_name(""),
+		"chat: /to takes a plain character name only");
+}
+
+static void check_chat_intents(check_list& checks)
+{
+	const chat_book book = default_chat_book();
+	wits perfect;   // intelligence 1: never errs
+	std::mt19937 random(7);
+	bool slipped = false;
+	const auto read = [&](std::string_view text) { return read_intent(book, text, perfect, random, slipped); };
+	checks.expect(read("hi Alwen") == chat_intent::greeting && read("how much for the sword?") == chat_intent::price
+		&& read("want to party?") == chat_intent::party && read("wts long sword, trade?") == chat_intent::trade
+		&& read("the weather is nice") == chat_intent::unknown, "chat: intents read from key words (greeting, price, party, trade, unknown)");
+	checks.expect(read("ship it") == chat_intent::unknown && read("this is hilarious") == chat_intent::unknown, "chat: a key word inside another "
+		"word is not a match (hi in ship, hilarious)");
+	checks.expect(names_me("hey alwen, wts?", "Alwen") && !names_me("alwenson is here", "Alwen") && names_me("ALWEN!", "Alwen"),
+		"chat: a line names the bot by its whole name, any case");
+
+	// A weak bot misreads now and then: always another intent the line could mean, never something it has no reading for
+	wits weak;
+	weak.intelligence = 0.0;
+	weak.curve.peak_mistake_chance = 1.0;
+	std::mt19937 weak_random(11);
+	const std::string_view line = "hi, want to party?";
+	const chat_intent right = read(line);
+	const chat_intent misread = read_intent(book, line, weak, weak_random, slipped);
+	const bool plausible = misread == chat_intent::greeting || misread == chat_intent::party || misread == chat_intent::unknown;
+	checks.expect(slipped && misread != right && plausible, "chat: a slip takes the runner-up reading of the line (the other of greeting and "
+		"party, or unknown, for 'hi, want to party?'; never price or trade)", std::format("{} read as {}", intent_name(right), intent_name(misread)));
+}
+
+static void check_chat_limits(check_list& checks)
+{
+	chat_settings settings;
+	settings.sender_cooldown_seconds = 45;
+	settings.sender_max_replies = 2;
+	settings.max_replies = 3;
+	settings.reply_window_minutes = 10;
+	reply_limiter limiter;
+	bool ok = limiter.allow(settings, "Tester", 0);
+	limiter.note("Tester", 0);
+	ok = ok && !limiter.allow(settings, "tester", 10000);         // inside the cooldown (any case)
+	ok = ok && limiter.allow(settings, "Tester", 46000);
+	limiter.note("Tester", 46000);
+	ok = ok && !limiter.allow(settings, "Tester", 200000);        // two to one sender within the window
+	ok = ok && limiter.allow(settings, "Other", 200000);
+	limiter.note("Other", 200000);
+	ok = ok && !limiter.allow(settings, "Third", 210000);         // three in all within the window
+	ok = ok && limiter.allow(settings, "Tester", 10 * 60000 + 47000);   // the window passed
+	checks.expect(ok, "chat: replies are limited per sender (cooldown, count) and in all, and the limits pass with the window");
+
+	// Two bots whispering each other: each reply is a whisper the other would answer, and the cooldown ends the chain
+	reply_limiter a;
+	reply_limiter b;
+	int lines = 0;
+	bot_time now = 0;
+	for (int i = 0; i < 20; ++i, now += 3000)
+	{
+		reply_limiter& replier = i % 2 == 0 ? a : b;
+		const std::string_view sender = i % 2 == 0 ? "BotB" : "BotA";
+		if (!replier.allow(settings, sender, now)) break;
+		replier.note(sender, now);
+		++lines;
+	}
+	checks.expect(lines == 2, "chat: a reply chain between two bots ends at the first line inside a sender's cooldown", std::format("{} lines", lines));
+}
+
+static void check_chat_book_file(check_list& checks, const std::filesystem::path& config_dir)
+{
+	const std::filesystem::path dir = config_dir / "brain-check-chat";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bot-chat.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto written = load_or_create_chat_book(dir);
+	const auto reread = load_or_create_chat_book(dir);
+	const bool round_trip = written && reread && reread->groups == written->groups && reread->keywords == written->keywords;
+	{
+		std::ofstream out(dir / "bot-chat.json", std::ios::binary | std::ios::trunc);
+		out << R"({"groups": {"local": ["fine {me}", "bad {player}", "/stuck"], "reply.unknown": []}, "intents": {"party": ["Raid"]}})" << '\n';
+	}
+	const auto edited = load_or_create_chat_book(dir);
+	const bool edited_ok = edited && edited->group("local").size() == 2 && edited->group("local")[0] == "fine {me}" && edited->group("reply.unknown").empty()
+		&& !edited->group("shout.sell").empty() && edited->keywords[static_cast<std::size_t>(chat_intent::party)] == std::vector<std::string>{"raid"};
+	{
+		std::ofstream out(dir / "bot-chat.json", std::ios::binary | std::ios::trunc);
+		out << "{ not json" << '\n';
+	}
+	const auto broken = load_or_create_chat_book(dir);
+	checks.expect(round_trip && edited_ok && !broken, "chat: bot-chat.json is written on first run and read back the same; an edited file keeps the "
+		"defaults for groups it lacks and skips a bad template; a file that does not parse fails the load");
+	std::filesystem::remove(dir / "bot-chat.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
+static void check_party(check_list& checks)
+{
+	party_settings settings;
+	settings.accept_base = 0.3;
+	settings.accept_per_sociability = 0.7;
+	std::mt19937 random(5);
+	const auto accepts = [&](double sociability)
+	{
+		int yes = 0;
+		for (int i = 0; i < 2000; ++i) yes += std::uniform_real_distribution<double>(0.0, 1.0)(random) < party_accept_chance(settings, sociability) ? 1 : 0;
+		return yes;
+	};
+	const int shy = accepts(0.1);
+	const int social = accepts(0.9);
+	checks.expect(party_accept_chance(settings, 0.0) == 0.3 && party_accept_chance(settings, 2.0) == 1.0 && shy > 600 && shy < 1000
+		&& social > 1800, "party: a sociable bot accepts most asks, a shy one about a third (sociability 0.1: 37%, 0.9: 93%)",
+		std::format("{} and {} of 2000", shy, social));
+
+	const std::map<std::string, bot_time> asked{{"recent", 1000}};
+	const std::vector<party_candidate> seen{{"Near", 3, false}, {"Fighting", 2, true}, {"Far", 12, false}, {"Recent", 2, false}, {"Member", 1, false},
+		{"", 1, false}};
+	const auto targets = party_targets(settings, seen, asked, {"member"}, 60000);
+	checks.expect(targets == std::vector<std::string>{"Near"}, "party: it asks only a named player near it, out of combat mode, not asked lately "
+		"and not in its party", std::format("{} target(s)", targets.size()));
+
+	// The server's messages: an ask, its own ask refused, joining, a member leaving, leaving itself
+	party_state state;
+	std::vector<char> query = packet_bytes(notify_header(net::Notify::QueryJoinParty));
+	const std::string inviter = "Tester1234XYZ";   // more than 10 bytes and no NUL: only 10 are the name
+	query.insert(query.end(), inviter.begin(), inviter.end());
+	state.on_notify(net::Notify::QueryJoinParty, query.data(), query.size(), "Alwen");
+	const auto name = state.take_query();
+	auto refused = social_notify<hb::net::PacketNotifyPartyResult>(net::Notify::Party);
+	refused.event = net::party_event::already_in_party;
+	const auto refused_bytes = packet_bytes(refused);
+	state.on_notify(net::Notify::Party, refused_bytes.data(), refused_bytes.size(), "Alwen");
+	const bool refused_ok = state.refusals() == 1 && !state.in_party();
+	auto joined = social_notify<hb::net::PacketNotifyPartyMember>(net::Notify::PartyMember);
+	joined.event = net::party_event::member_joined;
+	joined.result = 1;
+	write_fixed(joined.name, "Leader");
+	auto joined_bytes = packet_bytes(joined);
+	state.on_notify(net::Notify::PartyMember, joined_bytes.data(), joined_bytes.size(), "Alwen");
+	const bool joined_ok = state.in_party() && state.members() == std::vector<std::string>{"Leader"};
+	auto left = joined;
+	left.event = net::party_event::member_left;
+	write_fixed(left.name, "alwen");
+	const auto left_bytes = packet_bytes(left);
+	state.on_notify(net::Notify::PartyMember, left_bytes.data(), left_bytes.size(), "Alwen");
+	checks.expect(name && *name == "Tester1234" && !state.take_query() && refused_ok && joined_ok && !state.in_party() && state.joins() == 1
+		&& state.leaves() == 1, "party: an ask's name (10 bytes, unterminated), its ask refused (event 7), joining (member_joined) and its own leave "
+		"(member_left naming it) are read from the server's messages", name.value_or("none"));
+}
+
+static void check_trade_values(check_list& checks, const game_data& data, const bot_config& config)
+{
+	const trade_settings& settings = config.trade;
+	bot_character character = social_character(data);
+	const supply_targets targets = supply_targets_for(config.errands, build_kind::warrior, 0.5);
+	const int potion = shop_supply(data, item_use::health);
+	checks.expect(potion > 0, "trade: world.db has a health potion a shop sells", std::to_string(potion));
+	if (potion <= 0) return;
+	const item_info* potion_info = data.item(potion);
+	constexpr int gold = hb::shared::item::ItemId::Gold;
+
+	// Rarity: a shop item is common; an item only monsters drop is rarer, and its value higher than a shop item of the same price
+	int rare = 0;
+	for (const auto& [id, info] : data.items())
+	{
+		if (info.sell_price > 0 && !data.sold_in_shop(id) && data.drop_chance(id) > 0.0 && data.drop_chance(id) < 0.001)
+		{
+			rare = id;
+			break;
+		}
+	}
+	const auto rarity_by = [&](std::string_view source, int item_id)
+	{
+		trade_settings by = settings;
+		by.rarity_source = std::string(source);
+		return item_rarity(by, data, item_id);
+	};
+	const double rare_rarity = rare ? rarity_by("drops", rare) : 0.0;
+	item_slot rare_item;
+	rare_item.item_id = rare;
+	rare_item.count = 1;
+	rare_item.durability = rare && data.item(rare) ? data.item(rare)->durability : 0;
+	const double rare_value = rare ? item_value(settings, data, rare_item, 1, false) : 0.0;
+	checks.expect(rarity_by("drops", potion) == 0.0 && rarity_by("drops", gold) == 0.0 && rare && rare_rarity > 0.4
+		&& rare_value > data.item(rare)->sell_price * 1.5 && rarity_by("none", rare) == 0.0 && rarity_by("shop", rare) == 1.0,
+		"trade: a shop item and gold are common; an item a kill drops below 1 in 1000 is rare and worth well past its listed price",
+		std::format("item {} rarity {:.2f} value {:.0f} (listed {})", rare, rare_rarity, rare_value, rare ? data.item(rare)->sell_price : 0));
+
+	// A broken item is worth nothing (as a shop pays), whatever its price and rarity: 1 gold and a broken rare item for a sale is unfair
+	if (rare && data.item(rare)->durability > 0)
+	{
+		bot_character seller = social_character(data);
+		seller.bag[2] = rare_item;
+		const std::vector<trade_offer> broken_deal{offer_of(gold, 1), offer_of(rare, 1, -1, 0)};
+		const trade_view broken = view_trade(settings, data, seller, targets, {}, broken_deal, {offer_of(rare, 1, 2, rare_item.durability)});
+		checks.expect(item_value(settings, data, broken_deal[1].item, 1, true) == 0.0 && judge_trade(settings, broken) == trade_verdict::unfair
+			&& judge_trade(settings, broken, settings.value_slip_share) == trade_verdict::unfair,
+			"trade: a broken item is worth nothing to it, so gold and a broken rare item for its own is unfair, a slip included",
+			std::format("takes {:.0f} for {:.0f}", broken.theirs, broken.mine));
+	}
+
+	// The review's exploit: 1 gold (so it adds its advertised item) plus a made-only item with a weak attribute it may even use. Made-only
+	// is neutral rarity, a weak attribute adds little, and what it takes at a shop's price must pay what a shop pays for what it gives
+	int made = 0;
+	for (const auto& [id, info] : data.items())
+	{
+		if (info.sell_price > 0 && info.durability > 0 && !data.sold_in_shop(id) && data.drop_chance(id) <= 0.0 && id != rare)
+		{
+			made = id;
+			break;
+		}
+	}
+	if (rare && made)
+	{
+		bot_character seller = social_character(data);
+		seller.bag[2] = rare_item;
+		trade_offer crafted = offer_of(made, 1, -1, data.item(made)->durability);
+		crafted.item.prefix_type = 1;
+		crafted.item.prefix_value = 1;
+		trade_offer strong = crafted;
+		strong.item.prefix_value = 13;
+		const std::vector<trade_offer> mine_rare{offer_of(rare, 1, 2, rare_item.durability)};
+		const trade_view exploit = view_trade(settings, data, seller, targets, {}, {offer_of(gold, 1), crafted}, mine_rare);
+		const double rare_floor = give_floor(data, rare_item, 1);
+		const trade_view genuine = view_trade(settings, data, seller, targets, {},
+			{offer_of(gold, static_cast<std::uint64_t>(std::max(exploit.mine, rare_floor) * settings.fair_ratio) + 1)}, mine_rare);
+		const double weak_value = item_value(settings, data, crafted.item, 1, false);
+		const double strong_value = item_value(settings, data, strong.item, 1, false);
+		const double plain_value = static_cast<double>(data.item(made)->sell_price);
+		checks.expect(rarity_by("drops", made) == 0.0 && weak_value < strong_value && std::abs(strong_value - plain_value * settings.attribute_factor) < 0.01
+			&& judge_trade(settings, exploit) == trade_verdict::unfair && judge_trade(settings, exploit, settings.value_slip_share) == trade_verdict::unfair
+			&& judge_trade(settings, genuine) == trade_verdict::fair,
+			"trade: 1 gold and a crafted item with a weak attribute for its advertised rare item is declined (made-only rarity neutral, attribute by "
+			"strength, what it takes at a shop's price must pay what a shop pays for what it gives); fair gold still buys it",
+			std::format("crafted {}: weak {:.0f}, strong {:.0f}; exploit takes {:.0f} (shop {:.0f}) for floor {:.0f}", made, weak_value, strong_value,
+				exploit.theirs, exploit.take_floor, exploit.floor));
+	}
+	checks.expect(rare && made, "trade: world.db has a drop-only item and a made-only item for the exploit case", std::format("{}, {}", rare, made));
+
+	// Rarity only adds on top of the floor: a rare drop it values past its own shop item still does not buy that item when a shop pays less
+	// for the drop than for its own (a pair from world.db: the drop priced below the shop item, its rarity lifting its value past it)
+	bool pair_found = false;
+	for (const auto& [drop_id, drop] : data.items())
+	{
+		if (pair_found || drop.sell_price <= 0 || drop.durability <= 0 || data.sold_in_shop(drop_id) || rarity_by("drops", drop_id) < 0.3) continue;
+		for (const auto& [shop_id, shop] : data.items())
+		{
+			if (shop.durability <= 0 || !data.sold_in_shop(shop_id) || shop.sell_price <= drop.sell_price || shop.sell_price > drop.sell_price * 3 / 2)
+			{
+				continue;
+			}
+			bot_character seller = social_character(data);
+			item_slot own;
+			own.item_id = shop_id;
+			own.count = 1;
+			own.durability = shop.durability;
+			seller.bag[4] = own;
+			const trade_view view = view_trade(settings, data, seller, targets, {}, {offer_of(drop_id, 1, -1, drop.durability)},
+				{offer_of(shop_id, 1, 4, shop.durability)});
+			checks.expect(view.theirs >= view.mine && view.take_floor < view.floor && judge_trade(settings, view) == trade_verdict::unfair,
+				"trade: rarity never stands in for the floor: a rare drop valued past its shop item is declined when a shop pays less for it",
+				std::format("drop {} (listed {}) for shop item {} (listed {}): values {:.0f} vs {:.0f}, shop {:.0f} vs {:.0f}", drop_id, drop.sell_price,
+					shop_id, shop.sell_price, view.theirs, view.mine, view.take_floor, view.floor));
+			pair_found = true;
+			break;
+		}
+	}
+	checks.expect(pair_found, "trade: world.db has a rare drop priced a little under a shop item, for the floor case");
+
+	// Own use: potions it is short of are worth more to it than potions it has plenty of
+	// A potion is one item per slot (not stackable) at durability 1, its full durability
+	item_slot a_potion;
+	a_potion.item_id = potion;
+	a_potion.count = 1;
+	a_potion.durability = potion_info->durability;
+	const bool short_of = useful_to_bot(data, character, targets, potion, {});
+	bot_character stocked = character;
+	for (int i = 0; i < targets.health + 1; ++i) stocked.bag[static_cast<std::size_t>(i)] = a_potion;
+	const bool full = useful_to_bot(data, stocked, targets, potion, {});
+	const double needed = item_value(settings, data, a_potion, 1, short_of);
+	const double spare = item_value(settings, data, a_potion, 1, full);
+	checks.expect(short_of && !full && needed > spare && std::abs(needed - spare * settings.own_use_factor) < 0.01,
+		"trade: an item the bot can use is worth own_use_factor more to it (potions short of its target vs a full stock)",
+		std::format("{:.1f} vs {:.1f}", needed, spare));
+
+	// Verdicts on hand-built trades: a gift, a fair sale, a low offer, a bag that cannot take it
+	bot_character seller = character;
+	seller.bag[3] = a_potion;
+	const std::vector<trade_offer> mine{offer_of(potion, 1, 3)};
+	const trade_view gift = view_trade(settings, data, character, targets, {}, {offer_of(potion, 1)}, {});
+	const double ask = item_value(settings, data, a_potion, 1, false);
+	const trade_view fair = view_trade(settings, data, seller, targets, {}, {offer_of(gold, static_cast<std::uint64_t>(ask * settings.fair_ratio) + 1)}, mine);
+	const trade_view low = view_trade(settings, data, seller, targets, {}, {offer_of(gold, 1)}, mine);
+	bot_character laden = character;
+	laden.max_load = 0;
+	const trade_view heavy = view_trade(settings, data, laden, targets, {}, {offer_of(potion, 1)}, {});
+	bot_character crammed = character;
+	for (item_slot& slot : crammed.bag) slot = a_potion;
+	crammed.max_load = 1000000;
+	const trade_view no_room = view_trade(settings, data, crammed, targets, {}, {offer_of(potion, 1)}, {});
+	checks.expect(judge_trade(settings, gift) == trade_verdict::gift && judge_trade(settings, fair) == trade_verdict::fair
+		&& judge_trade(settings, low) == trade_verdict::unfair && judge_trade(settings, heavy) == trade_verdict::cannot_carry
+		&& judge_trade(settings, no_room) == trade_verdict::cannot_carry && judge_trade(settings, trade_view{}) == trade_verdict::empty,
+		"trade: a gift is taken, gold at its value or more is fair, a low offer unfair, a trade past its carry weight or free slots refused",
+		std::format("gift {}, fair {:.0f} for {:.0f}, low {:.0f}", verdict_name(judge_trade(settings, gift)), fair.theirs, fair.mine, low.theirs));
+
+	// The floor: whatever a slip makes it think, it never gives an item for less than a shop pays
+	// (valued by hand: what a slip may move, and where the floor stops it)
+	const double floor = give_floor(data, seller.bag[3], 1);
+	const trade_view near_floor{.theirs = 940.0, .mine = 1000.0, .floor = 950.0, .take_floor = 960.0, .their_items = 1, .my_items = 1};
+	const trade_view slip_window{.theirs = 950.0, .mine = 1000.0, .floor = 500.0, .take_floor = 950.0, .their_items = 1, .my_items = 1};
+	const double full_slip = settings.value_slip_share;
+	checks.expect(floor > 0.0 && floor <= ask && judge_trade(settings, near_floor, full_slip) == trade_verdict::unfair
+		&& judge_trade(settings, slip_window) == trade_verdict::unfair && judge_trade(settings, slip_window, full_slip) == trade_verdict::fair,
+		"trade: a slip prices its side a little low (950 for 1000 taken at a full slip), never below what a shop pays (the floor)",
+		std::format("potion floor {:.0f}, value {:.0f}", floor, ask));
+
+	// What it sells and buys: never worn gear; potions when short, at no more than a shop asks
+	bot_character owner = character;
+	item_slot worn;
+	worn.item_id = 1;   // a dagger
+	worn.count = 1;
+	worn.durability = data.item(1) ? data.item(1)->durability : 0;
+	worn.equipped = true;
+	owner.bag[0] = worn;
+	const auto worn_sale = pick_sale(config, data, owner, build_kind::warrior, targets, {});
+	bot_character rich = character;
+	rich.bag[0].item_id = gold;
+	rich.bag[0].count = 100000;
+	const auto purchase = pick_purchase(config, data, rich, build_kind::warrior, targets);
+	checks.expect(!(worn_sale && worn_sale->slot == 0) && purchase && purchase->item_id == potion
+		&& purchase->price <= buy_price(potion_info->sell_price, rich.stats.chr) && purchase->price > sale_price(*potion_info, a_potion, false)
+		&& purchase->count == static_cast<std::uint64_t>(targets.health),
+		"trade: it never offers worn gear for sale; it asks to buy the potions it lacks, above what a shop would pay the seller and no more "
+		"than a shop asks",
+		purchase ? std::format("{} x{} at {}", purchase->item_id, purchase->count, purchase->price) : std::string("none"));
+	if (!purchase) return;
+
+	// Its advertised purchase goes through at its own price: the potions it lacks count at a shop's price (the take floor's buy branch)
+	std::vector<trade_offer> potions_offered(static_cast<std::size_t>(purchase->count), offer_of(potion, 1));
+	const auto paid = static_cast<std::uint64_t>(purchase->price) * purchase->count;
+	const trade_view bought = view_trade(settings, data, rich, targets, {}, potions_offered, {offer_of(gold, paid, 0)});
+	// Past its need, or broken, the buy branch adds nothing: extra potions count at what a shop pays, a broken one at 0
+	std::vector<trade_offer> surplus(potions_offered.size() * 3, offer_of(potion, 1));
+	const trade_view glut = view_trade(settings, data, rich, targets, {}, surplus, {});
+	const double expected_glut = static_cast<double>(buy_price(potion_info->sell_price, rich.stats.chr)) * static_cast<double>(purchase->count)
+		+ shop_pays(data, a_potion, 1, rich.side() == "none") * static_cast<double>(surplus.size() - purchase->count);
+	std::uint64_t one_needed = 1;
+	trade_offer broken_potion = offer_of(potion, 1, -1, 0);
+	checks.expect(judge_trade(settings, bought) == trade_verdict::fair && std::abs(glut.take_floor - expected_glut) < 0.01
+		&& take_floor(data, rich, broken_potion.item, 1, one_needed) == 0.0,
+		"trade: its advertised purchase at its own price is fair; past its shortfall a supply counts at what a shop pays, a broken one at 0",
+		std::format("pays {} for {}: shop value {:.0f}; {} offered: {:.0f}", paid, purchase->count, bought.take_floor, surplus.size(), glut.take_floor));
+
+	// The ask for an attributed item is at least what a shop pays for it, attributes included (item_manager.cpp sale_price)
+	item_slot attributed = worn;
+	attributed.equipped = false;
+	attributed.prefix_type = 3;
+	attributed.prefix_value = 1;
+	bot_character banker = character;
+	banker.bag[5] = attributed;
+	const double plain_floor = give_floor(data, worn, 1);
+	const double attributed_floor = give_floor(data, attributed, 1);
+	const auto ask_attributed = pick_sale(config, data, banker, build_kind::warrior, targets, {});
+	checks.expect(attributed_floor > plain_floor * 10.0 && ask_attributed && ask_attributed->slot == 5
+		&& static_cast<double>(ask_attributed->price) >= attributed_floor,
+		"trade: an attributed item's floor counts its attribute as a shop does (prefix 3 at value 1: over ten times plain), and its ask is no lower",
+		std::format("plain {:.0f}, attributed {:.0f}, ask {}", plain_floor, attributed_floor, ask_attributed ? ask_attributed->price : 0));
+
+	// A traveller bot gives at the citizen's floor (a citizen buyer sells it on at full price) but values what it takes at its own half
+	bot_character traveller = banker;
+	traveller.location = "none";   // no town: a traveller (side "none")
+	std::uint64_t no_need = 0;
+	const double traveller_take = take_floor(data, traveller, attributed, 1, no_need);
+	trade_offer attributed_offer = offer_of(attributed.item_id, 1, 5, attributed.durability);
+	attributed_offer.item = attributed;
+	const trade_view traveller_view = view_trade(settings, data, traveller, targets, {}, {}, {attributed_offer});
+	const auto traveller_ask = pick_sale(config, data, traveller, build_kind::warrior, targets, {});
+	checks.expect(traveller.side() == "none" && std::abs(traveller_view.floor - attributed_floor) < 0.01
+		&& std::abs(traveller_take - shop_pays(data, attributed, 1, true)) < 0.01 && traveller_take < attributed_floor && traveller_ask
+		&& static_cast<double>(traveller_ask->price) >= attributed_floor,
+		"trade: a traveller bot gives an attributed item no cheaper than a citizen would sell it to a shop, and values what it takes at its own "
+		"traveller price", std::format("give floor {:.0f} (citizen {:.0f}), take floor {:.0f}, ask {}", traveller_view.floor, attributed_floor,
+			traveller_take, traveller_ask ? traveller_ask->price : 0));
+
+	// An old advert is checked again: a spare weapon sells while a better one is wielded, and is kept once that one broke
+	int strong = 0;
+	int weak = 0;
+	for (const auto& [id, info] : data.items())
+	{
+		const bool melee = (info.equip_pos == static_cast<int>(hb::shared::item::EquipPos::RightHand))
+			&& static_cast<hb::shared::item::ItemEffectType>(info.effect_type) == hb::shared::item::ItemEffectType::Attack && info.sell_price > 0
+			&& info.durability > 0 && can_wear(info, character) && weapon_rate(&info, character.stats.str) > 0.0;
+		if (!melee) continue;
+		if (!weak || weapon_rate(&info, character.stats.str) < weapon_rate(data.item(weak), character.stats.str)) weak = id;
+		if (!strong || weapon_rate(&info, character.stats.str) > weapon_rate(data.item(strong), character.stats.str)) strong = id;
+	}
+	if (strong && weak && strong != weak)
+	{
+		bot_character fighter = character;
+		fighter.skill_mastery.fill(20);   // it knows its weapons' skills (a weapon whose skill is 0 is no use to it, HH-0667)
+		item_slot main_hand;
+		main_hand.item_id = strong;
+		main_hand.count = 1;
+		main_hand.durability = data.item(strong)->durability;
+		main_hand.equipped = true;
+		item_slot spare = main_hand;
+		spare.item_id = weak;
+		spare.durability = data.item(weak)->durability;
+		spare.equipped = false;
+		fighter.bag[0] = main_hand;
+		fighter.bag[1] = spare;
+		const bool sells_spare = still_for_sale(config, data, fighter, build_kind::warrior, targets, {}, 1);
+		fighter.bag[0].durability = 0;
+		fighter.bag[0].equipped = false;   // the server takes a broken weapon off
+		const bool keeps_spare = !still_for_sale(config, data, fighter, build_kind::warrior, targets, {}, 1);
+		checks.expect(sells_spare && keeps_spare, "trade: an advertised spare weapon stays for sale while a better one is wielded and is "
+			"withdrawn once that one broke", std::format("wielded {}, spare {}: {} then {}", strong, weak, sells_spare, keeps_spare));
+	}
+	checks.expect(strong && weak && strong != weak, "trade: world.db has two wieldable melee weapons for the advert case");
+}
+
+static void check_trade_guard(check_list& checks)
+{
+	// The swap guard: a confirm only for the revision it valued, after its delay
+	const bool guard_ok = confirm_guard(5, 6, 1000, false, 5000) == confirm_step::revalue
+		&& confirm_guard(5, 5, 1000, false, 500) == confirm_step::wait && confirm_guard(5, 5, std::nullopt, false, 5000) == confirm_step::wait
+		&& confirm_guard(5, 5, 1000, false, 5000) == confirm_step::confirm && confirm_guard(5, 5, 1000, true, 5000) == confirm_step::wait;
+	checks.expect(guard_ok, "trade: the swap guard confirms only the revision it valued once its delay passed; a later offer values again");
+
+	// The window as the server sends it: a player opens with gold (revision 1), the bot adds its item (2), the player adds a second
+	// offer at the last second (3): a confirm for 2 would be refused, so the guard values 3 first
+	exchange_state window;
+	constexpr int gold = hb::shared::item::ItemId::Gold;
+	const auto open = offer_notify(net::Notify::OpenExchangeWindow, net::exchange_side::theirs, gold, 500, "Tester", 1);
+	const auto own = offer_notify(net::Notify::set_exchange_item, net::exchange_side::mine, 1, 1, "Alwen", 2, 4);
+	const auto swap = offer_notify(net::Notify::set_exchange_item, net::exchange_side::theirs, 1, 1, "Tester", 3);
+	const auto feed = [&window](const auto& packet)
+	{
+		const auto bytes = packet_bytes(packet);
+		window.on_notify(packet.header.msg_type, bytes.data(), bytes.size());
+	};
+	feed(open);
+	const bool opened = window.open() && window.partner() == "Tester" && window.theirs().size() == 1 && window.theirs()[0].amount == 500
+		&& window.revision() == 1 && window.opens() == 1;
+	feed(own);
+	const std::uint32_t valued = window.revision();
+	feed(swap);
+	const bool swapped = window.mine().size() == 1 && window.mine()[0].slot == 4 && window.theirs().size() == 2
+		&& confirm_guard(valued, window.revision(), 0, false, 10000) == confirm_step::revalue;
+	const auto cancel = notify_header(net::Notify::cancel_exchange_item);
+	const auto cancel_bytes = packet_bytes(cancel);
+	window.on_notify(net::Notify::cancel_exchange_item, cancel_bytes.data(), cancel_bytes.size());
+	checks.expect(opened && swapped && !window.open() && window.cancels() == 1 && window.theirs().empty(), "trade: the exchange window is read from "
+		"the server's messages (open, offers by side, revisions, cancel); an offer after the valued one sends the guard to value again");
+}
+
+static void check_social_intelligence(check_list& checks, const bot_config& config)
+{
+	// Intelligence 1 draws nothing: its stream is where it was after every social decision that rolls a slip
+	wits perfect;
+	perfect.intelligence = 1.0;
+	perfect.curve = config.brain.intelligence;
+	std::mt19937 random(99);
+	const std::mt19937 before = random;
+	bool slipped = false;
+	const chat_book book = default_chat_book();
+	for (int i = 0; i < 50; ++i) read_intent(book, "hi, how much for that?", perfect, random, slipped);
+	for (int i = 0; i < 50; ++i) perfect.slips(random);
+	checks.expect(random == before && !slipped && perfect.chance() == 0.0, "intelligence 1.0: chat and trade decisions draw nothing from the random "
+		"stream and never slip");
+}
+
+void check_social(check_list& checks, const game_data& data, const bot_config& config)
+{
+	check_chat_templates(checks);
+	check_chat_intents(checks);
+	check_chat_limits(checks);
+	check_party(checks);
+	check_trade_values(checks, data, config);
+	check_trade_guard(checks);
+	check_social_intelligence(checks, config);
+
+	// bot-chat.json item names come from the localization, not the row's name
+	const item_info* dagger = data.item(1);
+	checks.expect(dagger && !dagger->display_name.empty() && dagger->display_name != dagger->name, "chat: item names come from the localization "
+		"(what a player calls them)", dagger ? std::format("{} -> {}", dagger->name, dagger->display_name) : std::string("no item 1"));
+}
+
+void check_social_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	check_chat_book_file(checks, config_dir);
+	const std::filesystem::path dir = config_dir / "brain-check-social-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"brain\": {\"seed\": 3}}");
+	const auto tuned = load("{\"chat\": {\"shout_chance\": 0.5, \"enabled\": false, \"hold_cap_seconds\": 30}, "
+		"\"party\": {\"ask_radius_tiles\": 5, \"answer_cooldown_seconds\": 5}, "
+		"\"trade\": {\"fair_ratio\": 1.2, \"rarity_source\": \"shop\", \"rarity_rare_drop\": 0.0001}}");
+	const auto bad_chance = load("{\"chat\": {\"shout_chance\": 1.5}}");
+	const auto bad_source = load("{\"trade\": {\"rarity_source\": \"price\"}}");
+	const auto bad_ratio = load("{\"trade\": {\"fair_ratio\": 0.5}}");
+	const auto crossed = load("{\"party\": {\"answer_delay_min_ms\": 9000, \"answer_delay_max_ms\": 1000}}");
+	const auto crossed_rarity = load("{\"trade\": {\"rarity_common_drop\": 0.01, \"rarity_rare_drop\": 0.05}}");
+	const chat_settings chat;
+	const trade_settings trade;
+	const bool missing_ok = missing && missing->chat.shout_chance == chat.shout_chance && missing->trade.rarity_source == trade.rarity_source
+		&& missing->party.ask_cooldown_minutes == 10 && missing->trade.rarity_common_drop == trade.rarity_common_drop;
+	const bool tuned_ok = tuned && tuned->chat.shout_chance == 0.5 && !tuned->chat.enabled && tuned->party.ask_radius_tiles == 5
+		&& tuned->chat.hold_cap_seconds == 30 && tuned->party.answer_cooldown_seconds == 5 && tuned->trade.fair_ratio == 1.2 && tuned->trade.rarity_source == "shop" && tuned->trade.rarity_rare_drop == 0.0001;
+	checks.expect(missing_ok && tuned_ok && !bad_chance && !bad_source && !bad_ratio && !crossed && !crossed_rarity, "social config: missing "
+		"chat, party and trade keys keep their defaults, tuned keys are read; a chance past 1, an unknown rarity source, a fair ratio below 1, "
+		"crossed delays or a rare drop chance not below the common one fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
+} // namespace hb::bot_host

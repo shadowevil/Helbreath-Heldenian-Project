@@ -192,7 +192,76 @@ bool game_data::read_tables(sqlite3* db)
 				npc.move_type = sqlite3_column_int(row, 2);
 				npc.name_prefix = column_text(row, 3);
 				m_map_npcs.push_back(std::move(npc));
-			});
+			})
+		&& read_item_names(db)
+		&& read_drop_chances(db);
+}
+
+bool game_data::read_item_names(sqlite3* db)
+{
+	constexpr std::string_view prefix = "item.";
+	constexpr std::string_view suffix = ".name";
+	std::map<std::string, std::string, std::less<>> names;   // unique name -> display name
+	const bool read = for_each_row(db, "localization", "SELECT key, enUS FROM localization WHERE key LIKE 'item.%.name'",
+		[&names, prefix, suffix](sqlite3_stmt* row)
+		{
+			const std::string key = column_text(row, 0);
+			if (key.size() <= prefix.size() + suffix.size()) return;
+			names[key.substr(prefix.size(), key.size() - prefix.size() - suffix.size())] = column_text(row, 1);
+		});
+	if (!read) return false;
+	for (auto& [id, item] : m_items)
+	{
+		const auto found = names.find(item.name);
+		item.display_name = found != names.end() && !found->second.empty() ? found->second : item.name;
+	}
+	return true;
+}
+
+bool game_data::read_drop_chances(sqlite3* db)
+{
+	// The server's base chances a kill rolls each tier (entity_manager.cpp BASE_PRIMARY_DROP_CHANCE, BASE_SECONDARY_DROP_CHANCE, of 10000)
+	constexpr double primary_chance = 0.10;
+	constexpr double secondary_chance = 0.05;
+	struct drop_row
+	{
+		int table = 0;
+		int tier = 0;
+		int item_id = 0;
+		int weight = 0;
+	};
+	std::vector<drop_row> rows;
+	const bool read = for_each_row(db, "drop_entries", "SELECT drop_table_id, tier, item_id, weight FROM drop_entries",
+		[&rows](sqlite3_stmt* row)
+		{
+			rows.push_back({sqlite3_column_int(row, 0), sqlite3_column_int(row, 1), sqlite3_column_int(row, 2), sqlite3_column_int(row, 3)});
+		});
+	if (!read) return false;
+	std::map<std::pair<int, int>, long long> totals;   // (table, tier) -> summed weight
+	for (const drop_row& row : rows) totals[{row.table, row.tier}] += std::max(row.weight, 0);
+	for (const drop_row& row : rows)
+	{
+		const long long total = totals[{row.table, row.tier}];
+		if (total <= 0 || row.weight <= 0) continue;
+		const double chance = (row.tier == 1 ? primary_chance : secondary_chance) * static_cast<double>(row.weight) / static_cast<double>(total);
+		double& best = m_drop_chance[row.item_id];
+		best = std::max(best, chance);
+	}
+	return true;
+}
+
+bool game_data::sold_in_shop(int item_id) const
+{
+	return std::any_of(m_shops.begin(), m_shops.end(), [item_id](const auto& shop)
+	{
+		return std::any_of(shop.second.begin(), shop.second.end(), [item_id](const shop_entry& entry) { return entry.item_id == item_id; });
+	});
+}
+
+double game_data::drop_chance(int item_id) const
+{
+	const auto found = m_drop_chance.find(item_id);
+	return found != m_drop_chance.end() ? found->second : 0.0;
 }
 
 bool game_data::read_formulas(const std::filesystem::path& formulas_dir)

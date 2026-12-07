@@ -67,6 +67,18 @@ int population_wave::target(bot_time elapsed_ms)
 	return std::clamp(static_cast<int>(std::lround(value)), low, high);
 }
 
+/// <summary>The hunting spot a bot stands at for its social life (HH-0670): the hunt's spot key once it is on the spot's map past its
+/// travel; empty otherwise (a party is for the bots and players sharing a spot).</summary>
+static std::string social_spot(const bot_agent& agent)
+{
+	if (!agent.task || agent.task->name() != "hunt" || !agent.session) return {};
+	const std::string_view phase = agent.task->phase_name();
+	if (phase == "travel" || phase == "starting") return {};
+	const std::string& key = agent.brain->current_spot().key;
+	const std::string& map = agent.session->navigation().map_name();
+	return key.size() > map.size() && key.starts_with(map) && key[map.size()] == ' ' ? key : std::string();
+}
+
 /// <summary>A seed from random_device mixed with the steady clock and a salt, so runs differ even where random_device is deterministic.</summary>
 static std::mt19937 seeded_engine(std::random_device& device, int salt)
 {
@@ -264,6 +276,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	agent.brain->update_stats(session, fighting, now);
 	agent.brain->update_survival(session, fighting, now);
 	agent.brain->update_loadout(session, fighting, now);
+	agent.brain->update_social(session, m_context.chat, social_spot(agent), fighting, agent.leaving, now);
 	// A citizen's home is its town, whatever its number says (one that joined the other town before HH-0665 would be recalled from it)
 	if (const std::string side = session.character().side(); side != "none" && side != agent.home_town)
 	{
@@ -298,6 +311,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	{
 		// Losing a fight: whatever it was doing, it runs (a leaving bot too; its logout is chosen again afterwards)
 		if (session.navigation().status() == task_status::running) session.navigation().cancel();
+		agent.brain->social_escape(session, m_context.chat, now);
 		drop_task(agent, now, true);
 		agent.task = agent.brain->escape_task(context);
 		agent.logout_assigned = false;

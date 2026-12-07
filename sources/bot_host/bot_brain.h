@@ -10,6 +10,7 @@
 #include "bot_knowledge.h"
 #include "bot_magic.h"
 #include "bot_planner.h"
+#include "bot_social.h"
 #include "bot_survival.h"
 #include <cstdint>
 #include <filesystem>
@@ -130,6 +131,13 @@ public:
 	/// fight while it does not cast (casting), put away outside a fight once it casts again, never between fights before (a release
 	/// waits for its ItemReleased, unmarked after magic.hands_answer_ms); in a fight the cast frees the hands. Each equip and release is logged.</summary>
 	void update_loadout(bot_session& session, bool fighting, bot_time now);
+	/// <summary>Every tick in the game while alive (HH-0670): chat, party and trade beside the task (bot_social). spot is the hunting
+	/// spot's key while it hunts there, empty otherwise.</summary>
+	void update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now);
+	/// <summary>An escape began: an open trade is cancelled and an unanswered party ask withdrawn.</summary>
+	void social_escape(bot_session& session, const chat_book& book, bot_time now);
+	/// <summary>Whether a player's trade or party request holds it still: a hunt starts no new fight (HH-0670).</summary>
+	bool social_hold(bot_time now) const { return m_social.holding(now); }
 	/// <summary>Sets a caster's hands at the next tick rather than at the next check (a fight that just ran out of mana).</summary>
 	void hands_now() { m_next_loadout_ms = 0; }
 	/// <summary>The cast gear item ids the server refused to equip (HH-0687): collected by update_loadout from the session's refusals and
@@ -203,6 +211,8 @@ public:
 	std::optional<std::uint64_t> session_start_exp() const { return m_start_exp; }
 
 private:
+	/// <summary>The personality with the build it plays (the file's or inferred), which its supplies follow (HH-0670).</summary>
+	personality social_traits() const;
 	void on_character_known(const bot_session& session, bot_time now);
 	void note(const bot_session& session, bot_time now);
 	/// <summary>One line on the brain log: the goal scores of a choice (the chosen first) and the bot's state.</summary>
@@ -312,6 +322,8 @@ private:
 	};
 	std::optional<closed_visit> m_last_visit;     // reset at each login
 	bool m_visit_open = false;                    // a hunt holds an open visit (note_visit_open .. note_spot_visit); reset at each login
+
+	bot_social m_social;                          // chat, party and trade (HH-0670); reset at each login
 };
 
 } // namespace hb::bot_host

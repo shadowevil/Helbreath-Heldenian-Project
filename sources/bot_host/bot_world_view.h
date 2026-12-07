@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -37,6 +39,9 @@ struct seen_entity
 	// An NPC's moves towards the bot (HH-0686): steps in a row that brought it nearer, and the last of them. A step away resets the run
 	int closing_steps = 0;
 	std::optional<bot_time> closing_ms;
+	// A player's name and combat mode (HH-0670), from the map block's player struct and every entity body; empty until one came
+	std::string name;
+	bool combat_mode = false;                    // appearance.is_walking: the server refuses a party ask or a trade with such a player
 
 	bool is_player() const;
 };
@@ -137,6 +142,9 @@ public:
 	/// <summary>The living NPCs in view.</summary>
 	std::vector<const seen_entity*> npcs() const;
 
+	/// <summary>The other players in view (HH-0670: with their names once a body or map block named them).</summary>
+	std::vector<const seen_entity*> players() const;
+
 	/// <summary>The living player or NPC with this id; nullptr when it is not in view.</summary>
 	const seen_entity* find(std::uint16_t id) const;
 
@@ -161,6 +169,8 @@ private:
 	/// the bot's tile adds to its closing run, a step away ends it.</summary>
 	void place(std::uint16_t id, tile_pos tile, bot_time now, int config_id = -1);
 	void remove(std::uint16_t id);
+	/// <summary>A player's name and combat mode from a body or a map block, when the player is in view.</summary>
+	void name_player(std::uint16_t id, std::string_view name, bool combat_mode);
 	void apply_entry(const hb::net::entity_entry& entry, bot_time now);
 	void apply_own_entry(const hb::net::entity_entry& entry);
 	/// <summary>A damage entry on an entity in view: its last damage time, hits and the damage they carried.</summary>

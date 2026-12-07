@@ -138,6 +138,11 @@
     <ClCompile Include="bot_navigator.cpp" />
     <ClCompile Include="bot_net.cpp" />
     <ClCompile Include="bot_pack.cpp" />
+    <ClCompile Include="bot_chat.cpp" />
+    <ClCompile Include="bot_party.cpp" />
+    <ClCompile Include="bot_social.cpp" />
+    <ClCompile Include="bot_social_check.cpp" />
+    <ClCompile Include="bot_trade.cpp" />
     <ClCompile Include="bot_path.cpp" />
     <ClCompile Include="bot_population.cpp" />
     <ClCompile Include="bot_routes.cpp" />
@@ -190,6 +195,10 @@
     <ClInclude Include="bot_navigator.h" />
     <ClInclude Include="bot_net.h" />
     <ClInclude Include="bot_pack.h" />
+    <ClInclude Include="bot_chat.h" />
+    <ClInclude Include="bot_party.h" />
+    <ClInclude Include="bot_social.h" />
+    <ClInclude Include="bot_trade.h" />
     <ClInclude Include="bot_path.h" />
     <ClInclude Include="bot_population.h" />
     <ClInclude Include="bot_routes.h" />
