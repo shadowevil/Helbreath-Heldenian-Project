@@ -1,7 +1,7 @@
 {
   "id": "HH-0679",
   "summary": "/spectate: GM watches any player's view through a player cycle bar, read-only panels, no control",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T20:12:33Z",
-  "updated": "2026-12-06T23:29:19Z",
+  "updated": "2026-12-07T00:53:28Z",
   "links": {
     "commits": [
       "47cd8ff5"
@@ -60,6 +60,48 @@
           "title": "Review, build, deploy, live check",
           "status": "active",
           "started": "2026-12-06T22:03:01Z",
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "User test fixes: first target stalls then black; bare /spectate; action bar reuse (mockup first)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fix the first-target stall and black screen",
+          "status": "active",
+          "started": "2026-12-07T00:53:28Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Bare /spectate starts on the first watchable player",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Target's inventory, equipment, skills and spell book open read-only",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Action bar reuse: in-game mockup, user look, then build",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Review, deploy, user test",
+          "status": "pending",
+          "started": null,
           "done": null
         }
       ]
