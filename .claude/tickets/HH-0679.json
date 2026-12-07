@@ -1,7 +1,7 @@
 {
   "id": "HH-0679",
   "summary": "/spectate: GM watches any player's view through a player cycle bar, read-only panels, no control",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T20:12:33Z",
-  "updated": "2026-12-07T02:47:50Z",
+  "updated": "2026-12-07T02:56:56Z",
   "links": {
     "commits": [
       "47cd8ff5"
@@ -115,9 +115,9 @@
         {
           "id": "S4",
           "title": "Action bar reuse: in-game mockup, user look, then build",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T01:39:04Z",
-          "done": null
+          "done": "2026-12-07T02:56:56Z"
         },
         {
           "id": "S5",
@@ -131,21 +131,21 @@
     {
       "id": "G3",
       "title": "Local-only bag moves and equipped pick-up while spectating; block gameplay hotkeys",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Build and client-check",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T02:56:55Z",
+          "done": "2026-12-07T02:56:55Z"
         },
         {
           "id": "S2",
           "title": "Review, commit, deploy",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T02:56:56Z",
+          "done": "2026-12-07T02:56:56Z"
         }
       ]
     }
