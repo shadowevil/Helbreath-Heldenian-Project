@@ -307,6 +307,20 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("leg_retry_ms", s.leg_retry_ms, 50, 5000);
 }
 
+/// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, survival, hazard</tags>
+template <typename settings_type, typename visitor>
+static void for_each_hazard_key(settings_type& s, visitor&& visit)
+{
+	visit("margin_tiles", s.margin_tiles, 0, 10);
+	visit("keep_out_of_notice", s.keep_out_of_notice, false, true);
+	visit("closing_buffer_tiles", s.closing_buffer_tiles, 0, 10);
+	visit("flee_slack_tiles", s.flee_slack_tiles, 0, 10);
+	visit("step_aside_cooldown_ms", s.step_aside_cooldown_ms, 1000, 120000);
+	visit("through_zone_refusal_ms", s.through_zone_refusal_ms, 1000, 600000);
+	visit("max_door_waits", s.max_door_waits, 1, 600);
+}
+
 /// <summary>The PvP keys with their ranges (d-167, HH-0672), in one place for writing, reading and checking.</summary>
 /// <tags>bots.json, pvp</tags>
 template <typename settings_type, typename visitor>
@@ -522,6 +536,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_hunt_key(config.hunt, [&hunt](const char* name, const auto& field, auto, auto) { hunt[name] = field; });
 	ordered_json escape = ordered_json::object();
 	for_each_escape_key(config.escape, [&escape](const char* name, const auto& field, auto, auto) { escape[name] = field; });
+	ordered_json hazard = ordered_json::object();
+	for_each_hazard_key(config.hazard, [&hazard](const char* name, const auto& field, auto, auto) { hazard[name] = field; });
 	ordered_json pvp = ordered_json::object();
 	for_each_pvp_key(config.pvp, [&pvp](const char* name, const auto& field, auto, auto) { pvp[name] = field; });
 	ordered_json chat = ordered_json::object();
@@ -592,6 +608,7 @@ static ordered_json to_json(const bot_config& config)
 		{"pack", pack},
 		{"hunt", hunt},
 		{"escape", escape},
+		{"hazard", hazard},
 		{"pvp", pvp},
 		{"chat", chat},
 		{"party", party},
@@ -854,6 +871,7 @@ static bot_config from_json(const ordered_json& root)
 	};
 	read_section("hunt", config.hunt, [](auto& s, auto&& visit) { for_each_hunt_key(s, visit); });
 	read_section("escape", config.escape, [](auto& s, auto&& visit) { for_each_escape_key(s, visit); });
+	read_section("hazard", config.hazard, [](auto& s, auto&& visit) { for_each_hazard_key(s, visit); });
 	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });
 	if (config.pvp.misjudge_mild > config.pvp.misjudge_gross) bad += std::format("{}pvp.misjudge_mild is above misjudge_gross", bad.empty() ? "" : "; ");
 	const chat_settings& c = config.chat;

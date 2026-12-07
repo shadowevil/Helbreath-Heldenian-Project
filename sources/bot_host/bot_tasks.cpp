@@ -369,7 +369,14 @@ logout_task::logout_task(task_context& context)
 	, m_seen_deaths(context.session.deaths())
 	, m_checked_hp(context.session.hp())
 	, m_attacker_memory_ms(context.config.escape.attacker_memory_ms)
+	, m_closing_buffer(context.config.hazard.closing_buffer_tiles)
 {
+}
+
+bool logout_task::leaves_hazard(const bot_session& session) const
+{
+	const navigator& nav = session.navigation();
+	return m_hit_answers < max_hit_answers && pressing_hazard(nav.hazards(), nav.position(), m_closing_buffer);
 }
 
 std::string_view logout_task::phase_name() const
@@ -638,9 +645,21 @@ void logout_task::update_walk_off(task_context& context)
 	if (context.session.navigation().status() != task_status::running) settle(context);
 }
 
+bool logout_task::step_out_first(task_context& context)
+{
+	const navigator& nav = context.session.navigation();
+	if (m_hit_answers >= max_hit_answers || !pressing_hazard(nav.hazards(), nav.position(), context.config.hazard.closing_buffer_tiles)) return false;
+	++m_hit_answers;   // the hits' budget: a bot that cannot get out logs out where it stands in the end
+	hb::logger::log<hb::log_channel::sessions>("{}: a hostile unit's zone at ({},{}); steps out of it before logging out ({} of {})",
+		context.session.account(), nav.position().x, nav.position().y, m_hit_answers, max_hit_answers);
+	m_defence = hunt_task::defend(context);   // walks it out (HH-0695); the logout starts over from where it ends
+	return true;
+}
+
 void logout_task::settle(task_context& context)
 {
 	const navigator& nav = context.session.navigation();
+	if (step_out_first(context)) return;
 	if (context.session.character().poisoned)
 	{
 		if (m_phase != phase::poison_wait)
@@ -659,6 +678,7 @@ void logout_task::settle(task_context& context)
 
 void logout_task::fall_back(task_context& context, const std::string& why)
 {
+	if (step_out_first(context)) return;
 	const navigator& nav = context.session.navigation();
 	hb::logger::warn<hb::log_channel::sessions>("{}: report candidate: could not log out in a building of {} ({}); logging out on {} ({},{})",
 		context.session.account(), context.home_town, why, nav.map_name(), nav.position().x, nav.position().y);

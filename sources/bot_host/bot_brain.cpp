@@ -3,6 +3,7 @@
 #include "bot_brain.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_pack.h"
 #include "bot_party.h"
 #include "bot_planner.h"
 #include "bot_pvp.h"
@@ -307,6 +308,61 @@ survival_view bot_brain::view_of(const bot_session& session, bool fighting) cons
 		threat_round(session, m_data, now_ms(), m_config.escape.attacker_memory_ms));
 }
 
+void bot_brain::update_hazards(bot_session& session, bot_time now)
+{
+	if (!reached(now, m_next_hazard_ms)) return;
+	m_next_hazard_ms = now + hazard_refresh_ms;
+	const hazard_settings& rules = m_config.hazard;
+	const bot_character& character = session.character();
+	const int own_side = side_number(character.side());
+	const bool criminal = character.pk_count > 0;
+	navigator& nav = session.navigation();
+	const tile_pos self = nav.position();
+	m_hazards.clear();
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		const npc_info* info = m_data.npc(npc->config_id);
+		if (!info || !hostile_unit(*info, own_side, criminal)) continue;
+		const int radius = hazard_reach(*info, rules.margin_tiles, rules.keep_out_of_notice);
+		auto read = std::find_if(m_hazard_reads.begin(), m_hazard_reads.end(), [npc](const hazard_read& known)
+		{
+			return known.id == npc->id && known.life == npc->life;
+		});
+		if (read == m_hazard_reads.end())
+		{
+			// One read of its zone while it stays in view: a slip reads it short (HH-0688)
+			const wits wit = mind();
+			const int judged = judged_radius(radius, std::min(info->attack_range + 1, radius), wit, m_random);
+			if (judged != radius) wit.note(m_knowledge.account(), "hazard", std::format("reads the zone of {} ({}) as {} tiles, not {}", info->name, npc->id, judged, radius));
+			hb::logger::debug<hb::log_channel::brain>("{}: sees {} ({}) at ({},{}), hostile: keeps {} tiles off", m_knowledge.account(), info->name,
+				npc->id, npc->tile.x, npc->tile.y, judged);
+			m_hazard_reads.push_back({npc->id, npc->life, judged, now});
+			read = m_hazard_reads.end() - 1;
+		}
+		read->seen_ms = now;
+		// Walking at it from anywhere near its zone counts, not only from the pack's closing radius
+		pack_settings closing = m_config.pack;
+		closing.closing_radius_tiles = read->radius + rules.closing_buffer_tiles;
+		m_hazards.push_back({npc->id, npc->config_id, npc->tile, read->radius, closing_in(*npc, self, now, closing)});
+	}
+	std::erase_if(m_hazard_reads, [now](const hazard_read& known) { return known.seen_ms != now; });
+	nav.set_hazards(m_hazards);
+}
+
+bool bot_brain::hazard_step_aside(const bot_session& session, const bot_task& task, bot_time now)
+{
+	const std::string_view name = task.name();
+	if (name == "hunt" || name == "defend" || name == "escape" || name == "pvp" || name == "logout" || name == "civil_right") return false;
+	if (!reached(now, m_step_aside_after_ms)) return false;
+	const hazard_zone* zone = pressing_hazard(m_hazards, session.navigation().position(), m_config.hazard.closing_buffer_tiles);
+	if (!zone) return false;
+	m_step_aside_after_ms = now + m_config.hazard.step_aside_cooldown_ms;
+	const npc_info* info = m_data.npc(zone->config_id);
+	hb::logger::log<hb::log_channel::brain>("{}: leaves its {} task: {} ({}) at ({},{}) is {}; steps aside", m_knowledge.account(), name,
+		info ? info->name : "a hostile unit", zone->id, zone->centre.x, zone->centre.y, zone->closing ? "closing in" : "too near");
+	return true;
+}
+
 void bot_brain::update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now,
 	invite_board& invites)
 {
@@ -487,7 +543,9 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 	if (!safe_point) return nullptr;
 	const personality& traits = m_knowledge.traits();
 	// Rested enough for a fight it picks (a hurt bot answers attacks but starts none)
-	const bool fit = reached(now, m_pvp_after_ms) && !wants_rest(view_of(context.session, false), thresholds());
+	// No fight it starts while it stands in a hostile unit's zone either (HH-0695): the step aside comes first
+	const bool fit = reached(now, m_pvp_after_ms) && !wants_rest(view_of(context.session, false), thresholds())
+		&& !in_hazard(m_hazards, context.session.navigation().position());
 	const auto shuns = [&](double grudge) { return grudge > 0.0 && grudge >= settings.grudge_avoid && traits.aggression < 0.5; };
 
 	const seen_entity* best = nullptr;
@@ -501,7 +559,8 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 		const double grudge = grudge_of(player->name);
 		const auto cooldown = m_pvp_target_after.find(player->name);
 		const bool cooling = cooldown != m_pvp_target_after.end() && !reached(now, cooldown->second);
-		if (!fit || !may_start_fight(settings, traits.aggression, verdict_now(context, *player), bots.is_bot(player->name), cooling))
+		const bool by_hazard = in_hazard(m_hazards, player->tile, 1);   // no fight it starts inside a hostile unit's zone (HH-0695)
+		if (!fit || by_hazard || !may_start_fight(settings, traits.aggression, verdict_now(context, *player), bots.is_bot(player->name), cooling))
 		{
 			if (shuns(grudge)) shunned = player;
 			continue;
@@ -740,9 +799,11 @@ errand_call bot_brain::assess_errand(const bot_session& session, std::string_vie
 	return errand_due(settings, state);
 }
 
-/// <summary>Whether the bot has a town to run errands in: its side's, else its home town, with shops (aresden or elvine).</summary>
+/// <summary>Whether the bot has a town to run errands in: its side's, else its home town, with shops (aresden or elvine). None while it
+/// is a criminal (HH-0695): the town's guards would attack it, so it hunts on until its PK count is gone.</summary>
 static bool has_errand_town(std::string_view home_town, const bot_session& session)
 {
+	if (session.character().pk_count > 0) return false;
 	const std::string side = session.character().side();
 	return !errand_buildings(side != "none" ? std::string_view(side) : home_town, "gshop").empty();
 }

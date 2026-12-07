@@ -89,6 +89,10 @@ bool sheathe_now(const hunt_settings& settings, double sociability, double cauti
 ///   mistake size (wits): a late back-off (half the cooldown for a bright bot, up to twice it for a new player), closing monsters not
 ///   counted (missed_closers, rolled when the pack first reaches the limit), a target slip that takes a worse target by its value without
 ///   the pack's discount (wits::worse_pick), which may pull from inside a pack, and a slow look round after a kill (m_dawdle_ms).
+/// - Hostile units (HH-0695, bots.json hazard): a war unit or guard that would attack it on sight (hostile_unit) is a zone it keeps out
+///   of. No roam, walk-away or back-off tile inside one, no target in one or next to it, no approach tile inside one; in one, or with one
+///   closing on it, it leaves what it does and walks out (check_hazard), in a defence too. A flight counts as a pack break-off towards
+///   leaving the spot (a fled visit).
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -167,6 +171,14 @@ private:
 	void retreat(task_context& context, bot_time now, tile_pos from_target);
 	/// <summary>Forgets kills, loot and ignored monsters: after a death or on another map they name other things.</summary>
 	void forget_area(task_context& context);
+	/// <summary>Keeps out of the hostile units' zones (HH-0695, navigator::hazards): in one, or one closing on it (pressing_hazard), it
+	/// leaves its target and walks to flee_slack_tiles past the zone, clear of every zone; nothing else runs until that walk ends. True
+	/// while it walks out (or has just started to). A walk that could not start is tried again escape.leg_retry_ms later. Outside a defence
+	/// each flight counts as a break-off towards pack.disengage_leave_count.</summary>
+	bool check_hazard(task_context& context, bot_time now);
+	/// <summary>A break-off or hazard flight counted: disengage_leave_count of them within disengage_window_seconds and it leaves the spot
+	/// once the walk away is done (m_leave_after_flight, a fled visit).</summary>
+	void note_flight(const task_context& context, bot_time now);
 	/// <summary>The bot's HP is below its caution share: it does not take a new target until it has some back.</summary>
 	bool too_hurt(const task_context& context) const;
 	/// <summary>should_retreat against the target's best hit plus the rest of the threat round the bot (threat_round: every other monster
@@ -378,6 +390,10 @@ private:
 	bot_time m_next_sample_ms = 0;
 	bot_time m_next_summary_ms = 0;
 	bot_time m_next_reject_log_ms = 0;
+
+	// Hostile units (HH-0695)
+	bool m_hazard_walk = false;                        // walking out of a hostile unit's zone (check_hazard)
+	bot_time m_hazard_retry_ms = 0;                    // no new try to walk out before this, after one could not start
 
 	// Loot
 	std::vector<own_kill> m_kills;

@@ -7,6 +7,7 @@
 #include "bot_intelligence.h"
 #include "bot_map.h"
 #include "bot_path.h"
+#include "bot_planner.h"
 #include "bot_world_db.h"
 #include "bot_world_view.h"
 #include <array>
@@ -77,6 +78,8 @@ struct navigator_settings
 	bot_time run_step_interval_ms = 312;   // run slide time; never below the honest minimum (296 ms, frozen 364)
 	bot_time task_timeout_ms = 300000;
 	bot_time failed_goal_memory_ms = 120000;
+	bot_time hazard_refusal_ms = 30000;    // hazard.through_zone_refusal_ms: refuse_goals' hold (HH-0695)
+	int max_door_waits = 30;               // hazard.max_door_waits: route_walker's doors held by a hostile unit in a row before a trip fails
 	std::size_t plan_expansions = 60000;
 	std::size_t retry_plan_expansions = 4000;
 	int no_path_tries = 15;
@@ -139,15 +142,40 @@ public:
 
 	/// <summary>Starts going to (x, y) on map at pace, replacing any task. False (and failed) when the bot is not on that map or the tile
 	/// cannot be reached over the terrain; false, leaving any running task alone, when no path reached the tile lately
-	/// (goal_failed_recently) or while a teleport is in flight. A wrong turn this walk takes (HH-0688) never goes by a tile avoid marks.</summary>
+	/// (goal_failed_recently), when it lies in a hostile unit's zone and the bot stands in none (HH-0695) or while a teleport is in flight. A wrong turn this walk
+	/// takes (HH-0688) never goes by a tile avoid marks.</summary>
 	bool walk_to(const std::string& map, int x, int y, travel_pace pace = travel_pace::travel, tile_filter avoid = {});
 
-	/// <summary>Starts going to the nearest door of the current map that leads to dest_map, then through it. False (and failed) when
-	/// this map has no reachable one; false while a teleport is in flight (a running door task is left as it is).</summary>
+	/// <summary>Starts going to the nearest door of the current map that leads to dest_map, then through it, by none of its doorway tiles
+	/// refused lately (refuse_goals) or inside a hostile unit's zone (HH-0695). False (and failed) when this map has no such reachable one;
+	/// false while a teleport is in flight (a running door task is left as it is).</summary>
 	bool go_through_door(const std::string& dest_map, travel_pace pace = travel_pace::arrive);
 
-	/// <summary>Whether no path reached this tile of the current map within failed_goal_memory_ms: walk_to refuses it, so pick another.</summary>
+	/// <summary>Whether walk_to refuses this tile of the current map, so pick another: no path reached it within failed_goal_memory_ms, or
+	/// it lies in a hostile unit's zone.</summary>
 	bool goal_failed_recently(tile_pos tile) const;
+
+	/// <summary>On a step aside from a hostile unit (HH-0695), before cancel(): when the running walk or door task was planned through a
+	/// zone (no way round, refuses_after_step_aside), its goals are refused for hazard_refusal_ms, so the task chosen next is not sent the
+	/// same way in again. A unit merely closing near a path clear of the zones refuses nothing.</summary>
+	void refuse_goals();
+
+	/// <summary>Whether the last walk or door task failed for a hostile unit (every doorway in a zone or refused by refuse_goals), not for
+	/// the terrain: a route counts no failure for it (route_walker).</summary>
+	bool failed_by_hazard() const { return m_failed_by_hazard; }
+
+	/// <summary>Counts the tasks started: a caller tells by it whether the task it started is still the one running or ended.</summary>
+	std::uint32_t task_serial() const { return m_task_serial; }
+
+	/// <summary>hazard.max_door_waits: how many doors in a row a route lets a hostile unit hold before the trip fails.</summary>
+	int max_door_waits() const { return m_settings.max_door_waits; }
+
+	/// <summary>The danger zones of the hostile units in view (HH-0695, the brain's every few ticks; a copy is kept). Every walk plans
+	/// round them while it neither starts in one nor has every goal in one, and a path clear of them (planned so, or before the unit came
+	/// into view) is planned again when a unit moves onto its next step; when no path round them is found it walks the plain way (the
+	/// hunt's own checks then walk it out).</summary>
+	void set_hazards(const std::vector<hazard_zone>& zones) { m_hazards.assign(zones.begin(), zones.end()); }
+	const std::vector<hazard_zone>& hazards() const { return m_hazards; }
 	/// <summary>The bot's running habits.</summary>
 	const gait_profile& gait_habits() const { return m_gait.profile(); }
 
@@ -291,6 +319,7 @@ private:
 	std::mt19937 m_mistake_random;
 	world_view m_view;
 	failed_goals m_failed_goals;
+	failed_goals m_hazard_goals;   // goals refused by refuse_goals (hazard_refusal_ms): kept apart from the terrain's failures
 
 	// Where the bot is
 	const map_grid* m_grid = nullptr;
@@ -307,6 +336,10 @@ private:
 	door_phase m_door_phase = door_phase::walking;
 	std::vector<tile_pos> m_path;    // steps still to take, the next first
 	std::size_t m_path_next = 0;
+	std::vector<hazard_zone> m_hazards;   // the hostile units' zones (set_hazards); kept across tasks and maps until the next set
+	bool m_path_shuns_hazards = false;    // m_path was clear of m_hazards when planned: a unit stepping onto it calls for a new plan
+	bool m_failed_by_hazard = false;      // failed_by_hazard(); cleared with each task
+	std::uint32_t m_task_serial = 0;
 	bot_time m_task_started_ms = 0;
 	bot_time m_phase_since_ms = 0;
 	bot_time m_retry_at_ms = 0;   // no-path retry

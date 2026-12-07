@@ -517,6 +517,223 @@ static void check_escape_threat(check_list& checks, const game_data& data)
 		"escape recall wait: a hit while it waits out the recall lock starts another leg; untouched it waits; never over a running defence");
 }
 
+static void check_hazards(check_list& checks, const game_data& data, const bot_config& config, map_cache& maps)
+{
+	// HH-0695: who would attack the bot on sight (entity_manager.cpp target_search), from the real npc_configs rows
+	const npc_info* yw_aresden = data.npc(93);
+	const npc_info* yw_elvine = data.npc(94);
+	const npc_info* guard_elvine = data.npc(60);
+	const npc_info* guard_neutral = data.npc(61);
+	const npc_info* gate = data.npc(51);
+	const npc_info* monster = weakest_prey(data);
+	if (!yw_aresden || !yw_elvine || !guard_elvine || !guard_neutral || !gate || !monster)
+	{
+		checks.expect(false, "hazard: npc configs 93, 94, 60, 61, 51 and a prey kind are in the data");
+		return;
+	}
+	constexpr int aresden = 1;
+	constexpr int elvine = 2;
+	constexpr int traveller = 0;
+	checks.expect(side_number("aresden") == aresden && side_number("elvine") == elvine && side_number("none") == traveller,
+		"hazard: sides number as the server's (aresden 1, elvine 2, a traveller 0)");
+	checks.expect(hostile_unit(*yw_aresden, elvine, false) && !hostile_unit(*yw_aresden, aresden, false) && !hostile_unit(*yw_elvine, elvine, false)
+		&& hostile_unit(*guard_elvine, aresden, false), "hazard: a war unit or guard of the other town is hostile; one of its own is not");
+	checks.expect(!hostile_unit(*yw_aresden, traveller, false) && hostile_unit(*yw_aresden, traveller, true) && hostile_unit(*yw_aresden, aresden, true),
+		"hazard: a traveller is safe unless a criminal; a criminal citizen is a target of its own town's units too");
+	checks.expect(!hostile_unit(*guard_neutral, elvine, false) && !hostile_unit(*guard_neutral, elvine, true) && hostile_unit(*guard_neutral, traveller, true),
+		"hazard: a neutral guard (side 0) never targets a citizen, only a criminal traveller");
+	checks.expect(!hostile_unit(*monster, elvine, true) && !hostile_unit(*gate, aresden, false), "hazard: a monster (prey) and a gate (no damage) are no hazard");
+
+	// The zone: the notice range (7 for a war unit, 8 for a guard) and the margin, or the attack range alone
+	const hazard_settings rules;
+	const int war_reach = hazard_reach(*yw_aresden, rules.margin_tiles, rules.keep_out_of_notice);
+	checks.expect(yw_aresden->target_search_range == 7 && yw_aresden->attack_range == 3 && war_reach == 7 + rules.margin_tiles
+		&& hazard_reach(*yw_aresden, 1, false) == 4 && hazard_reach(*guard_elvine, 0, true) == 8,
+		"hazard: a zone runs to the unit's notice range plus the margin (its attack range alone without keep_out_of_notice)",
+		std::format("war unit {} tiles", war_reach));
+
+	// HH-0695 replay: the YW-Aresden at (150,127) on elvine, the Elvine bot at (147,127), shot from 3 tiles
+	const tile_pos unit{150, 127};
+	const tile_pos self{147, 127};
+	const std::vector<hazard_zone> zones{{10005, 93, unit, war_reach, false}};
+	const tile_pos outside{unit.x + war_reach + 1, unit.y};
+	checks.expect(in_hazard(zones, self) && in_hazard(zones, {151, 128}, 1) && !in_hazard(zones, outside) && in_hazard(zones, outside, 1),
+		"hazard replay: the bot 3 tiles off stands in the zone; a prey next to the unit is in it; the first tile past the edge is out");
+	const hazard_zone* pressing = pressing_hazard(zones, self, rules.closing_buffer_tiles);
+	checks.expect(pressing && pressing->id == 10005, "hazard replay: a bot in the zone walks away (it presses)");
+	std::vector<hazard_zone> idle{{1, 93, unit, war_reach, false}};
+	std::vector<hazard_zone> walking = idle;
+	walking[0].closing = true;
+	const tile_pos near_edge{unit.x + war_reach + rules.closing_buffer_tiles, unit.y};
+	const tile_pos past_buffer{near_edge.x + 1, unit.y};
+	checks.expect(!pressing_hazard(idle, near_edge, rules.closing_buffer_tiles) && pressing_hazard(walking, near_edge, rules.closing_buffer_tiles)
+		&& !pressing_hazard(walking, past_buffer, rules.closing_buffer_tiles),
+		"hazard closing: a unit walking at it presses from closing_buffer_tiles outside its zone; an idle one only once it is inside");
+	const std::vector<hazard_zone> two{{1, 93, {100, 100}, 8, false}, {2, 93, {106, 100}, 3, false}};
+	const hazard_zone* nearest = pressing_hazard(two, {104, 100}, 0);
+	checks.expect(nearest && nearest->id == 1, "hazard closing: of two zones it stands in, the one it stands deepest in presses");
+
+	// The walk out ends past the closing band, so a unit still walking at it no longer presses it there (no flight after flight)
+	const auto on_spot_flight = plan_hazard_flight(walking, near_edge, rules.flee_slack_tiles, rules.closing_buffer_tiles, true);
+	const int flight_end = war_reach + rules.closing_buffer_tiles + 1;
+	checks.expect(on_spot_flight && on_spot_flight->min_from == flight_end && on_spot_flight->counts
+		&& !plan_hazard_flight(walking, {unit.x + flight_end, unit.y}, rules.flee_slack_tiles, rules.closing_buffer_tiles, true)
+		&& !plan_hazard_flight(idle, near_edge, rules.flee_slack_tiles, rules.closing_buffer_tiles, true),
+		"hazard flight: the walk out ends past the closing band (radius + closing_buffer + 1), where the closing unit presses no more",
+		std::format("ends {} tiles off, zone {}", on_spot_flight ? on_spot_flight->min_from : -1, war_reach));
+	// A hunt still travelling to its spot walks out of a closing unit's way too, and that is no break-off from the spot
+	const auto travel_flight = plan_hazard_flight(walking, near_edge, rules.flee_slack_tiles, rules.closing_buffer_tiles, false);
+	checks.expect(travel_flight && travel_flight->zone.id == 1 && !travel_flight->counts && travel_flight->min_from == flight_end,
+		"hazard flight: a travelling hunt (or a defence) walks away from a unit closing on it before it is inside, and it counts no break-off");
+
+	// An errand's or a route's goal in a zone is refused: the doorway tiles inside drop, and with all inside none is left (the walk fails)
+	std::vector<tile_pos> doorway{self, {self.x, self.y + 1}, outside};
+	std::vector<tile_pos> held_door{self, {self.x, self.y + 1}};
+	drop_hazard_goals(doorway, zones);
+	drop_hazard_goals(held_door, zones);
+	checks.expect(doorway.size() == 1 && doorway.front() == outside && held_door.empty(),
+		"hazard goals: a door's tiles inside a zone are dropped; a door the unit holds whole is refused, not walked into and stepped aside from");
+	// A step aside refuses a walk's goals only when its way ahead was planned through a zone: a unit closing near a walk whose path and goal
+	// lie outside every zone refuses nothing (its distant shop tile or doorway stays open)
+	const std::vector<tile_pos> clear_ahead{{near_edge.x + 1, unit.y + 1}, {near_edge.x + 2, unit.y + 2}, {near_edge.x + 3, unit.y + 3}};
+	const std::vector<tile_pos> through_ahead{{outside.x, unit.y}, {unit.x + 1, unit.y}, self};
+	const tile_pos start_out{near_edge.x + 1, unit.y};
+	checks.expect(!refuses_after_step_aside(walking, start_out, clear_ahead, true) && !refuses_after_step_aside(walking, start_out, clear_ahead, false)
+		&& !refuses_after_step_aside(walking, start_out, through_ahead, true) && refuses_after_step_aside(walking, start_out, through_ahead, false)
+		&& !refuses_after_step_aside(walking, start_out, {}, false),
+		"hazard refusal: a unit closing near a walk clear of the zones refuses no goal; only a way planned through a zone (no way round) does");
+	// From inside a zone the first steps walk out: a goal reached round the zone once out is not refused; one that goes back in is
+	const std::vector<tile_pos> out_then_clear{{unit.x + 2, unit.y}, {outside.x, unit.y}, {outside.x + 1, unit.y + 1}};
+	const std::vector<tile_pos> out_then_back{{unit.x + 2, unit.y}, {outside.x, unit.y}, {unit.x + 2, unit.y + 1}};
+	checks.expect(!refuses_after_step_aside(walking, self, out_then_clear, false) && refuses_after_step_aside(walking, self, out_then_back, false),
+		"hazard refusal: a walk starting inside a zone is not refused for its way out; only for a zone it enters again once out");
+
+	// Only an NPC that searches for targets is a unit: a shopkeeper (side 0, no search range) is none even to a criminal traveller
+	// Side-0 monsters that search (rabbit 1, cat 2, unicorn 37) are prey, so the hunt judges them, not the zones
+	const npc_info* keeper = data.npc(56);
+	const npc_info* rabbit = data.npc(1);
+	const npc_info* unicorn = data.npc(37);
+	checks.expect(keeper && rabbit && unicorn && keeper->target_search_range == 0 && !hostile_unit(*keeper, traveller, true)
+		&& !hostile_unit(*rabbit, traveller, true) && !hostile_unit(*unicorn, traveller, true) && hostile_unit(*guard_neutral, traveller, true),
+		"hazard: a shopkeeper or a side-0 monster (rabbit, unicorn) is no hazard to a criminal traveller; the neutral guard still is");
+
+	// Paths: round the zones from outside; the plain way from inside one (its way out) or when every goal is inside
+	const std::vector<tile_pos> to_outside{outside};
+	const std::vector<tile_pos> to_inside{self};
+	const std::vector<tile_pos> to_either{self, {outside.x + 5, outside.y}};
+	checks.expect(!shuns_hazards(zones, self, to_outside) && shuns_hazards(zones, outside, to_either) && !shuns_hazards(zones, outside, to_inside)
+		&& !shuns_hazards({}, outside, to_inside), "hazard path: a walk plans round the zones only from outside them and towards a goal outside");
+	const map_grid* grid = maps.get("elvine");
+	checks.expect(grid != nullptr, "hazard path: the elvine map loads");
+	if (grid)
+	{
+		path_finder finder;
+		const tile_filter none;
+		const tile_filter shun = [&zones](int x, int y) { return in_hazard(zones, {x, y}); };
+		const auto walkable_near = [grid](tile_pos at) -> std::optional<tile_pos>
+		{
+			for (int r = 0; r < 4; ++r)
+			{
+				for (int dy = -r; dy <= r; ++dy)
+				{
+					for (int dx = -r; dx <= r; ++dx)
+					{
+						if (grid->walkable(at.x + dx, at.y + dy)) return tile_pos{at.x + dx, at.y + dy};
+					}
+				}
+			}
+			return std::nullopt;
+		};
+		// A start and a goal on opposite sides of the unit whose plain path crosses the zone
+		const int across = war_reach + 4;
+		bool tested = false;
+		bool round_ok = true;
+		std::string detail = "no pair whose plain path crosses the zone";
+		for (const tile_pos side : {tile_pos{1, 0}, tile_pos{0, 1}, tile_pos{1, 1}, tile_pos{1, -1}})
+		{
+			const auto start = walkable_near({unit.x - side.x * across, unit.y - side.y * across});
+			const auto goal = walkable_near({unit.x + side.x * across, unit.y + side.y * across});
+			if (!start || !goal || in_hazard(zones, *start) || in_hazard(zones, *goal) || !grid->statically_reachable(*start, *goal)) continue;
+			const std::array<tile_pos, 1> goals{*goal};
+			const auto plain = finder.find(*grid, *start, goals, none);
+			if (!plain || std::none_of(plain->begin(), plain->end(), [&zones](tile_pos tile) { return in_hazard(zones, tile); })) continue;
+			const auto detour = finder.find(*grid, *start, goals, shun);
+			tested = true;
+			round_ok = detour && !detour->empty() && detour->back() == *goal
+				&& std::none_of(detour->begin(), detour->end(), [&zones](tile_pos tile) { return in_hazard(zones, tile); });
+			detail = std::format("({},{}) to ({},{}): plain {} steps, round {} steps", start->x, start->y, goal->x, goal->y, plain->size(),
+				detour ? static_cast<int>(detour->size()) : -1);
+			break;
+		}
+		checks.expect(tested && round_ok, "hazard path: on elvine a walk past the war unit goes round its zone, every step outside it", detail);
+	}
+
+	// The slip: at intelligence 1 the zone is read whole and nothing is drawn; a new player reads some short, never inside the unit's reach
+	const int reach_floor = yw_aresden->attack_range + 1;
+	std::mt19937 bright_random(5);
+	const std::mt19937 bright_before = bright_random;
+	const bool bright_ok = judged_radius(war_reach, reach_floor, wits{1.0, config.brain.intelligence}, bright_random) == war_reach
+		&& bright_random == bright_before;
+	std::mt19937 newbie_random(9);
+	const wits newbie{0.0, config.brain.intelligence};
+	int shortest = war_reach;
+	int short_reads = 0;
+	for (int trial = 0; trial < 400; ++trial)
+	{
+		const int judged = judged_radius(war_reach, reach_floor, newbie, newbie_random);
+		shortest = std::min(shortest, judged);
+		short_reads += judged < war_reach ? 1 : 0;
+	}
+	checks.expect(bright_ok && short_reads > 0 && shortest == reach_floor, "hazard slip: intelligence 1 reads the zone whole and draws nothing; a new "
+		"player reads some short, down to the unit's attack range + 1 and never inside its reach",
+		std::format("{} of 400 short, shortest {} (floor {})", short_reads, shortest, reach_floor));
+}
+
+static void check_hazard_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167 (HH-0695): the hazard keys are written with their defaults on a first run, read when tuned and range-checked
+	const std::filesystem::path dir = config_dir / "brain-check-hazard";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto tuned = load("{\"hazard\": {\"margin_tiles\": 3, \"keep_out_of_notice\": false, \"closing_buffer_tiles\": 5, \"flee_slack_tiles\": 4, "
+		"\"step_aside_cooldown_ms\": 20000, \"through_zone_refusal_ms\": 45000, \"max_door_waits\": 12}}");
+	const auto bad_waits = load("{\"hazard\": {\"max_door_waits\": 0}}");
+	const auto bad_margin = load("{\"hazard\": {\"margin_tiles\": 11}}");
+	const auto bad_buffer = load("{\"hazard\": {\"closing_buffer_tiles\": -1}}");
+	const auto bad_cooldown = load("{\"hazard\": {\"step_aside_cooldown_ms\": 500}}");
+	const auto bad_refusal = load("{\"hazard\": {\"through_zone_refusal_ms\": 999}}");
+	const hazard_settings defaults;
+	const bool created_ok = created && created->hazard.margin_tiles == defaults.margin_tiles && created->hazard.keep_out_of_notice == defaults.keep_out_of_notice
+		&& created->hazard.closing_buffer_tiles == defaults.closing_buffer_tiles && created->hazard.flee_slack_tiles == defaults.flee_slack_tiles
+		&& created->hazard.step_aside_cooldown_ms == defaults.step_aside_cooldown_ms && written.find("\"hazard\"") != std::string::npos
+		&& written.find("\"keep_out_of_notice\"") != std::string::npos && written.find("\"step_aside_cooldown_ms\"") != std::string::npos
+		&& created->hazard.through_zone_refusal_ms == defaults.through_zone_refusal_ms && written.find("\"through_zone_refusal_ms\"") != std::string::npos
+		&& created->hazard.max_door_waits == defaults.max_door_waits && written.find("\"max_door_waits\"") != std::string::npos;
+	const bool tuned_ok = tuned && tuned->hazard.margin_tiles == 3 && !tuned->hazard.keep_out_of_notice && tuned->hazard.closing_buffer_tiles == 5
+		&& tuned->hazard.flee_slack_tiles == 4 && tuned->hazard.step_aside_cooldown_ms == 20000 && tuned->hazard.through_zone_refusal_ms == 45000
+		&& tuned->hazard.max_door_waits == 12;
+	checks.expect(created_ok && tuned_ok && !bad_margin && !bad_buffer && !bad_cooldown && !bad_refusal && !bad_waits, "hazard config: a first run "
+		"writes the hazard keys with their defaults, tuned keys are read; a margin over 10, a negative closing buffer, a step-aside cooldown or a "
+		"through-zone refusal under 1000 ms, or 0 door waits fails the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 static void check_escape_config(check_list& checks, const std::filesystem::path& config_dir)
 {
 	// d-167 (HH-0693): the escape keys are written with their defaults on a first run, read when tuned and range-checked
@@ -3167,6 +3384,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_william(checks, *data);
 		check_social(checks, *data, config);
 		check_escape_threat(checks, *data);
+		check_hazards(checks, *data, config, maps);
 		check_pvp(checks, *data, config, config_dir);
 	}
 	check_social_config(checks, config_dir);
@@ -3195,6 +3413,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_pack(checks);
 	check_pack_config(checks, config_dir);
 	check_escape_config(checks, config_dir);
+	check_hazard_config(checks, config_dir);
 	check_pvp_config(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());

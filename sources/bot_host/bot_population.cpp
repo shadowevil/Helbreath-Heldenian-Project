@@ -6,6 +6,7 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_planner.h"
+#include "bot_tasks_hunt.h"
 #include "game/action/action_result.h"
 #include "log.h"
 #include <algorithm>
@@ -260,6 +261,12 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	{
 		session.resume_after_hurt();
 	}
+	// A hostile unit's zone reaches it during its own logout's wait (HH-0695): the task steps out of it and asks again
+	if (session.current_state() == bot_session::state::logging_out && agent.logout_assigned && agent.task && !m_forced && !agent.fault_logout)
+	{
+		agent.brain->update_hazards(session, now);
+		if (agent.task->leaves_hazard(session)) session.resume_after_hurt();
+	}
 	if (session.current_state() != bot_session::state::in_game) return;
 	if (agent.fault_logout)
 	{
@@ -277,6 +284,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	agent.brain->update_stats(session, fighting, now);
 	agent.brain->update_survival(session, fighting, now);
 	agent.brain->update_loadout(session, fighting, now);
+	agent.brain->update_hazards(session, now);
 	agent.brain->update_social(session, m_context.chat, social_spot(agent), fighting, agent.leaving, now, m_invites);
 	// A citizen's home is its town, whatever its number says (one that joined the other town before HH-0665 would be recalled from it)
 	if (const std::string side = session.character().side(); side != "none" && side != agent.home_town)
@@ -326,6 +334,15 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		drop_task(agent, now, pvp->name() == "escape");
 		agent.task = std::move(pvp);
 		agent.logout_assigned = false;
+	}
+	else if (agent.brain->hazard_step_aside(session, *agent.task, now))
+	{
+		// A hostile unit it will not fight presses it (HH-0695): the task in hand is dropped, and a defence walks it out of the unit's zone.
+		// A walk planned through the zone (no way round) has its goals refused a while, so the next task is not sent the same way in again
+		session.navigation().refuse_goals();
+		if (session.navigation().status() == task_status::running) session.navigation().cancel();
+		drop_task(agent, now, false);
+		agent.task = hunt_task::defend(context);
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{

@@ -95,6 +95,7 @@ void route_walker::start(std::string target_map, std::string_view enemy_town)
 	m_failure.clear();
 	m_door_started = false;
 	m_failures = 0;
+	m_hazard_waits = 0;
 	m_retry_at_ms = 0;
 }
 
@@ -110,9 +111,10 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 	if (m_failures >= max_route_failures) return result::failed;
 	if (m_door_started)
 	{
-		if (nav.status() == task_status::running) return result::running;
+		if (nav.status() == task_status::running) return result::running;   // the door, or the caller's walk that replaced it
 		m_door_started = false;
-		if (nav.status() == task_status::failed && count_failure(nav.failure(), now) == result::failed) return result::failed;
+		const bool own_task = nav.task_serial() == m_door_serial;   // a walk out of a hostile unit's zone that replaced it counts nothing
+		if (own_task && nav.status() == task_status::failed && count_failure(nav.failure(), now) == result::failed) return result::failed;
 	}
 	if (nav.map_name() == m_target) return result::arrived;
 	if (nav.busy() || !reached(now, m_retry_at_ms)) return result::running;
@@ -124,8 +126,19 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 		m_failure = std::format("no chain of doors from {} to {}", nav.map_name(), m_target);
 		return result::failed;
 	}
-	if (!nav.go_through_door(route->front(), travel_pace::arrive)) return count_failure(nav.failure(), now);
+	if (!nav.go_through_door(route->front(), travel_pace::arrive))
+	{
+		if (!nav.failed_by_hazard()) return count_failure(nav.failure(), now);
+		// A hostile unit holds the door: wait and try again, no door failure; a unit that stays ends the trip after hazard.max_door_waits
+		m_failure = nav.failure();
+		m_retry_at_ms = now + route_retry_ms;
+		if (++m_hazard_waits < nav.max_door_waits()) return result::running;
+		m_failures = max_route_failures;
+		return result::failed;
+	}
+	m_hazard_waits = 0;
 	m_door_started = true;
+	m_door_serial = nav.task_serial();
 	return result::running;
 }
 

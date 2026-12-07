@@ -144,6 +144,9 @@ task_result hunt_task::update(task_context& context, bot_time now)
 		hb::logger::log<hb::log_channel::brain>("{}: leaves {}: broke off from {} packs in {} s", session.account(), m_spot.key(),
 			m_disengages.size(), context.config.pack.disengage_window_seconds);
 	}
+	// Travel too (HH-0695): a unit closing on a bot on its way to the spot is walked away from before it strikes
+	const bool watching = m_phase != phase::ending && m_phase != phase::starting;
+	if (watching && check_hazard(context, now)) return task_result::running;
 
 	switch (m_phase)
 	{
@@ -200,6 +203,7 @@ void hunt_task::forget_area(task_context& context)
 	m_hold_until_ms.reset();
 	m_fight_max_adjacent = 0;
 	m_leave_after_flight = false;   // a death or a door ended the flight: no fled visit for it
+	m_hazard_walk = false;
 }
 
 bot_time hunt_task::fought_ms(bot_time now) const
@@ -227,7 +231,9 @@ void hunt_task::begin(task_context& context, bot_time now)
 	m_last_hp = context.session.hp();
 	if (m_defend)
 	{
-		on_hit_idle(context, now);   // its attacker when it can beat it, else away from it
+		// Out of a hostile unit's zone first (a step aside, HH-0695), else its attacker when it can beat it, else away from it
+		if (!check_hazard(context, now)) on_hit_idle(context, now);
+		else if (m_phase == phase::starting) m_phase = phase::roam;   // a step still out: the walk out starts next tick, the start runs once
 		return;
 	}
 	if (context.session.navigation().map_name() != m_spot.map)
@@ -377,18 +383,18 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 	{
 		const tile_pos from = nav.position();
 		const travel_pace pace = away_from ? travel_pace::flee : travel_pace::travel;   // walking away under attack is an escape
-		// A wrong turn on the way keeps out of the danger zones too (HH-0688), and clear of the monsters shunned (HH-0686); the filter
-		// holds its own copies
-		const tile_filter avoid = [zones = m_zones, map = m_spot.map, shun, clear_tiles](int x, int y)
+		// A wrong turn on the way keeps out of the danger zones too (HH-0688), out of the hostile units' zones (HH-0695) and clear of the
+		// monsters shunned (HH-0686); the filter holds its own copies
+		const tile_filter avoid = [zones = m_zones, hazards = nav.hazards(), map = m_spot.map, shun, clear_tiles](int x, int y)
 		{
-			return in_danger(zones, map, {x, y}) || near_any({x, y}, shun, clear_tiles);
+			return in_danger(zones, map, {x, y}) || in_hazard(hazards, {x, y}) || near_any({x, y}, shun, clear_tiles);
 		};
 		for (int attempt = 0; attempt < roam_tile_tries; ++attempt)
 		{
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
-			if (chebyshev(from, tile) < 3 || in_danger(m_zones, m_spot.map, tile) || !standable(*grid, nav, from, tile)) continue;
-			if ((away_from && chebyshev(*away_from, tile) < min_from) || near_any(tile, shun, clear_tiles)) continue;
+			if (chebyshev(from, tile) < 3 || avoid(tile.x, tile.y) || !standable(*grid, nav, from, tile)) continue;
+			if (away_from && chebyshev(*away_from, tile) < min_from) continue;
 			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace, avoid))
 			{
 				m_phase = phase::roam;
@@ -418,7 +424,10 @@ bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_fro
 	const tile_pos from = nav.position();
 	const std::string map = nav.map_name();
 	auto tiles = walk_away_tiles(from, away_from, min_from, reach,
-		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && !near_any(tile, shun, clear_tiles) && standable(*grid, nav, from, tile); });
+		[&](tile_pos tile)
+		{
+			return !in_danger(m_zones, map, tile) && !near_any(tile, shun, clear_tiles) && standable(*grid, nav, from, tile);   // standable: no hazard tile
+		});
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
 	for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
 	{
@@ -582,6 +591,54 @@ void hunt_task::on_hit_idle(task_context& context, bot_time now)
 	roam(context, now, away, retreat_distance);
 }
 
+bool hunt_task::check_hazard(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (m_hazard_walk)
+	{
+		if (nav.status() == task_status::running) return true;   // walking out: no scan, no fight until it is out
+		m_hazard_walk = false;
+	}
+	if (!reached(now, m_hazard_retry_ms)) return false;
+	const hazard_settings& rules = context.config.hazard;
+	const tile_pos from = nav.position();
+	const bool travelling = m_phase == phase::travel;
+	const auto flight = plan_hazard_flight(nav.hazards(), from, rules.flee_slack_tiles, rules.closing_buffer_tiles, !m_defend && !travelling);
+	if (!flight) return false;
+	if (nav.busy()) return true;   // a step or swing still out: the walk starts at its answer
+	const hazard_zone& zone = flight->zone;
+	const bot_session& session = context.session;
+	if (m_target != 0) drop_target(context, now, ignore_lost_ms, give_up::lost, "a hostile unit is near");
+	// On the way to the spot: a doorway walked for through the zone (no way round) is refused a while, so the route waits rather than
+	// send it the same way in again; a unit merely closing near a clear path refuses nothing and the route goes on after the walk out
+	if (travelling) nav.refuse_goals();
+	if (!walk_away(context, zone.centre, flight->min_from, flight->min_from + walk_away_slack, travel_pace::flee))
+	{
+		m_hazard_retry_ms = now + context.config.escape.leg_retry_ms;
+		hb::logger::debug<hb::log_channel::brain>("{}: no tile out of the zone of {} ({}) from ({},{})", session.account(),
+			npc_name(context.data, zone.config_id), zone.id, from.x, from.y);
+		return false;
+	}
+	m_hazard_walk = true;
+	if (!travelling) m_phase = phase::roam;   // a route to the spot goes on from where the walk out ends (route_walker plans again)
+	m_idle_hp = session.hp();
+	hb::logger::log<hb::log_channel::brain>("{}: keeps out of {} ({}) at ({},{}): {} tiles off, its zone {} tiles{}; walks away", session.account(),
+		npc_name(context.data, zone.config_id), zone.id, zone.centre.x, zone.centre.y, chebyshev(from, zone.centre), zone.radius,
+		zone.closing ? ", closing in" : "");
+	if (flight->counts) note_flight(context, now);   // driven off again and again, it leaves the spot as after the packs' break-offs
+	return true;
+}
+
+void hunt_task::note_flight(const task_context& context, bot_time now)
+{
+	const pack_settings& rules = context.config.pack;
+	const bot_time window_ms = static_cast<bot_time>(rules.disengage_window_seconds) * 1000;
+	std::erase_if(m_disengages, [now, window_ms](bot_time at) { return now - at > window_ms; });
+	m_disengages.push_back(now);
+	// It leaves once the walk away is done (a wrap-up now would cancel it inside the danger)
+	if (!m_leaving && static_cast<int>(m_disengages.size()) >= rules.disengage_leave_count) m_leave_after_flight = true;
+}
+
 void hunt_task::check_weapon(task_context& context, bot_time now)
 {
 	if (!reached(now, m_next_weapon_check_ms)) return;
@@ -643,8 +700,9 @@ void hunt_task::maybe_sheathe(task_context& context, bot_time now)
 	const auto& traits = context.brain.knowledge().traits();
 	const navigator& nav = session.navigation();
 	const threat_count threat = count_threat(pack_of(context, now), nav.position());
-	if (!sheathe_now(context.config.hunt, traits.sociability, traits.caution, m_idle_since_ms, now, threat,
-		in_danger(m_zones, nav.map_name(), nav.position())))
+	const bool danger_near = in_danger(m_zones, nav.map_name(), nav.position())
+		|| in_hazard(nav.hazards(), nav.position(), context.config.hazard.closing_buffer_tiles);
+	if (!sheathe_now(context.config.hunt, traits.sociability, traits.caution, m_idle_since_ms, now, threat, danger_near))
 	{
 		return;
 	}
@@ -734,6 +792,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end()) continue;   // wandered out
 		const int distance = chebyshev(from, npc->tile);
 		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile)) continue;
+		// In a hostile unit's zone, or next to it: its approach tile would be (HH-0695). One hitting the bot is still answered
+		if (!attacker && in_hazard(nav.hazards(), npc->tile, 1)) continue;
 		if (!grid->statically_reachable(from, npc->tile)) continue;
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info) continue;
@@ -979,6 +1039,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		for (int dx = -1; dx <= 1; ++dx)
 		{
 			const tile_pos tile{target->tile.x + dx, target->tile.y + dy};
+			// standable: never into a hostile unit's zone for prey (HH-0695)
 			if ((dx == 0 && dy == 0) || !standable(*grid, nav, from, tile) || nav.view().blocked(tile.x, tile.y, now)) continue;
 			const int distance = chebyshev(from, tile);
 			if (distance < goal_distance)
@@ -1214,9 +1275,6 @@ bool hunt_task::check_disengage(task_context& context, const std::vector<pack_np
 	m_packed_since_ms.reset();
 	m_missed_closers = 0;
 	m_missed_noted = false;
-	const bot_time window_ms = static_cast<bot_time>(rules.disengage_window_seconds) * 1000;
-	std::erase_if(m_disengages, [now, window_ms](bot_time at) { return now - at > window_ms; });
-	m_disengages.push_back(now);
 	++m_disengage_count;
 	const tile_pos at = session.navigation().position();
 	hb::logger::debug<hb::log_channel::brain>("{}: pack: disengages at ({},{}) from {} attackers next to it and {} closing (best hits {} against "
@@ -1232,8 +1290,7 @@ bool hunt_task::check_disengage(task_context& context, const std::vector<pack_np
 	}
 	roam(context, now, threat.centre, rules.disengage_tiles, others, rules.disengage_clear_tiles);
 	if (m_phase != phase::roam && !others.empty() && rules.disengage_clear_tiles > 0) roam(context, now, threat.centre, rules.disengage_tiles);
-	// Too many packs here: it leaves the spot once the walk away is done (a wrap-up now would cancel it inside the pack)
-	if (!m_leaving && static_cast<int>(m_disengages.size()) >= rules.disengage_leave_count) m_leave_after_flight = true;
+	note_flight(context, now);   // too many packs here: it leaves the spot
 	return true;
 }
 
@@ -1272,10 +1329,13 @@ bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc
 	{
 		if (npc.attacking || npc.closing || chebyshev(npc.tile, from) <= 1) crowd.push_back(npc.tile);   // engaged, or next to it
 	}
-	const auto usable = [&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile) && !nav.view().blocked(tile.x, tile.y, now); };
+	const auto usable = [&](tile_pos tile)
+	{
+		return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile) && !nav.view().blocked(tile.x, tile.y, now);   // standable: no hazard tile
+	};
 	const auto open = [grid](tile_pos tile) { return grid->walkable(tile.x, tile.y); };
 	const auto tile = back_off_tile(from, crowd, rules.back_off_min_tiles, rules.back_off_max_tiles, usable, open);
-	const tile_filter avoid = [zones = m_zones, map](int x, int y) { return in_danger(zones, map, {x, y}); };
+	const tile_filter avoid = [zones = m_zones, hazards = nav.hazards(), map](int x, int y) { return in_danger(zones, map, {x, y}) || in_hazard(hazards, {x, y}); };
 	if (!tile || !nav.walk_to(map, tile->x, tile->y, travel_pace::flee, avoid))
 	{
 		hb::logger::debug<hb::log_channel::brain>("{}: pack: nowhere to back off to from {} attackers next to it at ({},{})", session.account(),

@@ -3,6 +3,7 @@
 #include "bot_planner.h"
 #include "bot_character.h"
 #include "bot_game_data.h"
+#include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_routes.h"
 #include "bot_world_view.h"
@@ -378,6 +379,84 @@ std::vector<danger_zone> danger_zones(const game_data& data, const std::vector<s
 bool in_danger(const std::vector<danger_zone>& zones, std::string_view map, tile_pos tile)
 {
 	return std::any_of(zones.begin(), zones.end(), [&](const danger_zone& zone) { return zone.contains(map, tile); });
+}
+
+int side_number(std::string_view side)
+{
+	if (side == "aresden") return 1;
+	if (side == "elvine") return 2;
+	return 0;
+}
+
+bool hostile_unit(const npc_info& npc, int own_side, bool criminal)
+{
+	if (npc.side >= 10 || npc.max_damage <= 0 || npc.target_search_range <= 0 || is_prey(npc)) return false;
+	if (own_side == 0) return criminal;
+	if (npc.side == 0) return false;
+	return criminal || npc.side != own_side;
+}
+
+int hazard_reach(const npc_info& npc, int margin_tiles, bool keep_out_of_notice)
+{
+	const int reach = keep_out_of_notice ? std::max(npc.attack_range, npc.target_search_range) : npc.attack_range;
+	return std::max(reach, 1) + std::max(margin_tiles, 0);
+}
+
+bool in_hazard(const std::vector<hazard_zone>& zones, tile_pos tile, int slack)
+{
+	return std::any_of(zones.begin(), zones.end(), [&](const hazard_zone& zone) { return zone.contains(tile, slack); });
+}
+
+bool shuns_hazards(const std::vector<hazard_zone>& zones, tile_pos start, const std::vector<tile_pos>& goals)
+{
+	return !zones.empty() && !in_hazard(zones, start)
+		&& std::any_of(goals.begin(), goals.end(), [&zones](tile_pos goal) { return !in_hazard(zones, goal); });
+}
+
+const hazard_zone* pressing_hazard(const std::vector<hazard_zone>& zones, tile_pos self, int closing_buffer)
+{
+	const hazard_zone* deepest = nullptr;
+	int deepest_edge = 0;
+	for (const hazard_zone& zone : zones)
+	{
+		if (!zone.contains(self) && !(zone.closing && zone.contains(self, std::max(closing_buffer, 0)))) continue;
+		const int edge = std::max(std::abs(self.x - zone.centre.x), std::abs(self.y - zone.centre.y)) - zone.radius;
+		if (!deepest || edge < deepest_edge)
+		{
+			deepest = &zone;
+			deepest_edge = edge;
+		}
+	}
+	return deepest;
+}
+
+std::optional<hazard_flight> plan_hazard_flight(const std::vector<hazard_zone>& zones, tile_pos self, int flee_slack, int closing_buffer,
+	bool on_spot)
+{
+	const hazard_zone* pressing = pressing_hazard(zones, self, closing_buffer);
+	if (!pressing) return std::nullopt;
+	const int min_from = pressing->radius + std::max({flee_slack, std::max(closing_buffer, 0) + 1, 1});
+	return hazard_flight{*pressing, min_from, on_spot};
+}
+
+void drop_hazard_goals(std::vector<tile_pos>& goals, const std::vector<hazard_zone>& zones)
+{
+	std::erase_if(goals, [&zones](tile_pos goal) { return in_hazard(zones, goal); });
+}
+
+bool refuses_after_step_aside(const std::vector<hazard_zone>& zones, tile_pos self, const std::vector<tile_pos>& ahead, bool planned_round)
+{
+	if (planned_round) return false;
+	const auto inside = [&zones](tile_pos tile) { return in_hazard(zones, tile); };
+	// From inside a zone the first steps are the way out: only a zone the path enters again once out counts
+	const auto out = in_hazard(zones, self) ? std::find_if_not(ahead.begin(), ahead.end(), inside) : ahead.begin();
+	return std::any_of(out, ahead.end(), inside);
+}
+
+int judged_radius(int radius, int floor, const wits& mind, std::mt19937& random)
+{
+	if (radius <= floor || !mind.slips(random)) return radius;
+	return radius - static_cast<int>(std::lround(mind.grow(1.0, static_cast<double>(radius - floor))));
 }
 
 std::string home_farm_of(std::string_view town)

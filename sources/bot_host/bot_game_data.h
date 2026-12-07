@@ -54,8 +54,9 @@ struct npc_info
 	int gold_max = 0;
 	int min_damage = 0;
 	int max_damage = 0;
-	int side = 0;
+	int side = 0;                    // 1 aresden, 2 elvine, 0 neutral, 10 monsters (entity_manager.cpp target_search)
 	int attack_range = 0;
+	int target_search_range = 0;     // how far it looks for a target, and then walks up to it (HH-0695)
 	int magic_level = 0;
 	int resist_magic = 0;            // against a spell's hit ratio (combat_manager.cpp check_resisting_magic_success)
 };

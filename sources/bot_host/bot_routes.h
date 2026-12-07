@@ -48,7 +48,10 @@ public:
 	/// <summary>Starts (or restarts) the trip to target_map, forgetting earlier failures; no map of enemy_town is entered on the way.</summary>
 	void start(std::string target_map, std::string_view enemy_town = {});
 
-	/// <summary>Runs the trip: the next door when the last one is through. The caller gives the navigator no other task meanwhile.</summary>
+	/// <summary>Runs the trip: the next door when the last one is through. A task the caller gave the navigator meanwhile (a hunt's walk
+	/// out of a hostile unit's zone, HH-0695) ends uncounted, as does a door refused for a hostile unit (navigator::failed_by_hazard): the
+	/// route waits and tries again, and only the terrain's failures count toward max_route_failures; a unit holding the door
+	/// hazard.max_door_waits times in a row (navigator::max_door_waits) fails the trip.</summary>
 	result update(navigator& nav, const world_data& world, int level, bot_time now);
 
 	const std::string& target() const { return m_target; }
@@ -62,7 +65,9 @@ private:
 	std::string m_enemy_town;
 	std::string m_failure;
 	bool m_door_started = false;
+	std::uint32_t m_door_serial = 0;   // the navigator's task_serial of the door task started
 	int m_failures = 0;
+	int m_hazard_waits = 0;            // doors held by a hostile unit in a row (failed_by_hazard)
 	bot_time m_retry_at_ms = 0;
 };
 

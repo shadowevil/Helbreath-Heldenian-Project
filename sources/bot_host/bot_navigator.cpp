@@ -109,6 +109,7 @@ navigator::navigator(const navigation_world& world, const navigator_settings& se
 	, m_mind(mind)
 	, m_mistake_random(mistake_seed)
 	, m_failed_goals(settings.failed_goal_memory_ms)
+	, m_hazard_goals(settings.hazard_refusal_ms)
 {
 }
 
@@ -144,7 +145,17 @@ bot_time navigator::step_interval(gait step_gait, bool frozen) const
 
 bool navigator::goal_failed_recently(tile_pos tile) const
 {
-	return m_failed_goals.contains(m_map_name, tile, now_ms());
+	const bot_time now = now_ms();
+	return m_failed_goals.contains(m_map_name, tile, now) || m_hazard_goals.contains(m_map_name, tile, now) || in_hazard(m_hazards, tile);
+}
+
+void navigator::refuse_goals()
+{
+	if (m_status != task_status::running || (m_kind != task_kind::walk && m_kind != task_kind::door)) return;
+	const std::vector<tile_pos> ahead(m_path.begin() + static_cast<std::ptrdiff_t>(std::min(m_path_next, m_path.size())), m_path.end());
+	if (!refuses_after_step_aside(m_hazards, m_pos, ahead, m_path_shuns_hazards)) return;
+	const bot_time now = now_ms();
+	for (const tile_pos goal : m_goals) m_hazard_goals.remember(m_map_name, goal, now);
 }
 
 void navigator::count(int motion_stats::* field)
@@ -157,11 +168,14 @@ bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace, 
 {
 	// Refused quietly before the task starts, so a walk already running is left alone: the failure that put the goal here was
 	// logged, and a caller may ask again every tick
-	if (m_failed_goals.contains(lowercase_map_name(map), {x, y}, now_ms())) return false;
+	const std::string goal_map = lowercase_map_name(map);
+	if (m_failed_goals.contains(goal_map, {x, y}, now_ms()) || m_hazard_goals.contains(goal_map, {x, y}, now_ms())) return false;
+	// Inside a hostile unit's zone (HH-0695), unless the bot stands in one already: a flight with no tile outside may still gain ground
+	if (goal_map == m_map_name && in_hazard(m_hazards, {x, y}) && !in_hazard(m_hazards, m_pos)) return false;
 	if (!start_task(task_kind::walk, pace)) return false;
 	m_goals = {{x, y}};
 	m_detour_avoid = std::move(avoid);
-	if (!m_grid || lowercase_map_name(map) != m_map_name)
+	if (!m_grid || goal_map != m_map_name)
 	{
 		finish(task_status::failed, std::format("the bot is on {}, not {}", m_map_name, map));
 		return false;
@@ -193,6 +207,15 @@ bool navigator::go_through_door(const std::string& dest_map, travel_pace pace)
 	if (m_goals.empty())
 	{
 		finish(task_status::failed, std::format("{} has no door to {}", m_map_name, m_dest_map));
+		return false;
+	}
+	const bot_time now = now_ms();
+	std::erase_if(m_goals, [this, now](tile_pos tile) { return m_hazard_goals.contains(m_map_name, tile, now); });
+	drop_hazard_goals(m_goals, m_hazards);
+	if (m_goals.empty())
+	{
+		m_failed_by_hazard = true;
+		finish(task_status::failed, std::format("a hostile unit holds every door of {} to {}", m_map_name, m_dest_map));
 		return false;
 	}
 	if (!check_reachable()) return false;
@@ -342,6 +365,8 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 		return false;
 	}
 	m_kind = kind;
+	++m_task_serial;
+	m_failed_by_hazard = false;
 	m_gait.start_task(pace);
 	m_status = task_status::running;
 	m_failure.clear();
@@ -468,8 +493,10 @@ void navigator::step(bot_time now)
 		return;
 	}
 
+	// A path clear of the hostile units' zones is planned again when a unit moved onto its next step (HH-0695)
 	const bool path_usable = m_path_next < m_path.size() && is_neighbour(m_pos, m_path[m_path_next])
-		&& !m_view.blocked(m_path[m_path_next].x, m_path[m_path_next].y, now);
+		&& !m_view.blocked(m_path[m_path_next].x, m_path[m_path_next].y, now)
+		&& !(m_path_shuns_hazards && in_hazard(m_hazards, m_path[m_path_next]));
 	if (!path_usable && !plan(now)) return;
 	send_step(now, m_path[m_path_next]);
 }
@@ -480,7 +507,19 @@ bool navigator::plan(bot_time now)
 	// the way: retries search a shorter way, enough to find a gap that opened or a way round
 	const tile_filter blocked = [this, now](int x, int y) { return m_view.blocked(x, y, now); };
 	const std::size_t expansions = m_failed_plans == 0 ? m_settings.plan_expansions : m_settings.retry_plan_expansions;
-	auto steps = m_world.finder.find(*m_grid, m_pos, m_goals, blocked, expansions);
+	// Round the hostile units' zones first (HH-0695), unless it starts in one (that walk is the way out) or every goal is in one; the
+	// plain way when no path round them is found
+	const bool shun = shuns_hazards(m_hazards, m_pos, m_goals);
+	std::optional<std::vector<tile_pos>> steps;
+	if (shun)
+	{
+		const tile_filter shunned = [this, now](int x, int y) { return m_view.blocked(x, y, now) || in_hazard(m_hazards, {x, y}); };
+		steps = m_world.finder.find(*m_grid, m_pos, m_goals, shunned, expansions);
+	}
+	if (!shun || !steps || steps->empty()) steps = m_world.finder.find(*m_grid, m_pos, m_goals, blocked, expansions);
+	// A path clear of the zones (round them, or planned before any unit was in view) is planned again when a unit steps onto it; one
+	// out of a zone or through one (no way round) is walked as it is
+	m_path_shuns_hazards = steps && std::none_of(steps->begin(), steps->end(), [this](tile_pos tile) { return in_hazard(m_hazards, tile); });
 	if (!steps || steps->empty())
 	{
 		// Players and NPCs move on: try again a little later before giving up, and then refuse this goal for a while
@@ -604,6 +643,7 @@ void navigator::on_init_data(const char* data, std::size_t size)
 	m_pos = {init->pivot_x + hb::shared::view::PlayerPivotOffsetX, init->pivot_y + hb::shared::view::PlayerPivotOffsetY};
 	m_grid = m_world.maps.get(m_map_name);
 	m_view.reset(static_cast<std::uint16_t>(init->player_object_id), m_pos);
+	m_hazards.clear();   // the last map's units; the brain sets this map's
 	const tile_pos origin{init->pivot_x + hb::shared::view::MapDataBufferX, init->pivot_y + hb::shared::view::MapDataBufferY};
 	if (!m_view.apply_map_block(origin, data + sizeof(*init), size - sizeof(*init)))
 	{

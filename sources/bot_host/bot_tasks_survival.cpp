@@ -141,6 +141,16 @@ bool survival_task::walk_away(task_context& context, tile_pos away_from, int min
 	const std::string map = nav.map_name();
 	auto tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack,
 		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile); });
+	if (tiles.empty() && in_hazard(nav.hazards(), from))
+	{
+		// Every tile far enough lies in a hostile unit's zone (HH-0695; standable refuses those): from inside one, ground gained beats
+		// standing under its fire, so those tiles are taken too (walk_to lets a bot in a zone walk to one)
+		tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack, [&](tile_pos tile)
+		{
+			return !in_danger(m_zones, map, tile) && grid->walkable(tile.x, tile.y) && !grid->teleport_tile(tile.x, tile.y)
+				&& !nav.view().occupied(tile.x, tile.y) && grid->statically_reachable(from, tile);
+		});
+	}
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
 	for (std::size_t i = 0; i < std::min(tiles.size(), walk_tries); ++i)
 	{
@@ -260,6 +270,14 @@ void survival_task::settle(task_context& context, bot_time now)
 	const auto monster = nearest_monster(context, rest_clearance);
 	const navigator& nav = context.session.navigation();
 	const bool in_zone = in_danger(m_zones, nav.map_name(), nav.position());
+	// No rest in a hostile unit's zone either (HH-0695): out past its closing band first. Every leg's tile is standable, so outside them all
+	const hazard_settings& rules = context.config.hazard;
+	if (const auto flight = plan_hazard_flight(nav.hazards(), nav.position(), rules.flee_slack_tiles, rules.closing_buffer_tiles, false);
+		flight && m_settle_legs < max_settle_legs && walk_away(context, flight->zone.centre, flight->min_from))
+	{
+		++m_settle_legs;
+		return;
+	}
 	if ((monster || in_zone) && m_settle_legs < max_settle_legs && walk_away(context, monster.value_or(nav.position()), rest_clearance + 2))
 	{
 		++m_settle_legs;

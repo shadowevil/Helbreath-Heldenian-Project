@@ -135,6 +135,14 @@ public:
 	/// fight while it does not cast (casting), put away outside a fight once it casts again, never between fights before (a release
 	/// waits for its ItemReleased, unmarked after magic.hands_answer_ms); in a fight the cast frees the hands. Each equip and release is logged.</summary>
 	void update_loadout(bot_session& session, bool fighting, bot_time now);
+	/// <summary>Every tick in the game while alive (HH-0695), at most every hazard_refresh_ms: the danger zones of the hostile units in view
+	/// (hostile_unit, hazard_reach, closing_in), each read once while it stays in view (judged_radius: a slip reads it short), given to the
+	/// navigator (navigator::set_hazards). A unit newly seen is logged on debug.</summary>
+	void update_hazards(bot_session& session, bot_time now);
+	/// <summary>Whether a task other than a hunt, a defence, an escape, a fight, a logout or a citizenship request should be dropped for a
+	/// defence that walks out of a hostile unit's zone (HH-0695): a zone presses it (pressing_hazard), at most once every
+	/// hazard.step_aside_cooldown_ms. Logged when it says yes.</summary>
+	bool hazard_step_aside(const bot_session& session, const bot_task& task, bot_time now);
 	/// <summary>Every tick in the game while alive (HH-0670): chat, party and trade beside the task (bot_social). spot is the hunting
 	/// spot's key while it hunts there, empty otherwise.</summary>
 	void update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now,
@@ -198,6 +206,7 @@ public:
 	static constexpr bot_time attacked_window_ms = 1500;
 	static constexpr bot_time attack_check_ms = 250;     // players' attacks are looked for this often (HH-0672)
 	static constexpr bot_time answer_retry_ms = 500;     // an attack it could neither answer nor run from is weighed again this much later
+	static constexpr bot_time hazard_refresh_ms = 200;   // the hostile units' zones are read this often (an NPC steps every 600 ms or more)
 
 	/// <summary>A hunt's time at its spot ended (HH-0669): the visit is folded into the brain file's record of the spot (bot_spots.h
 	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
@@ -367,6 +376,20 @@ private:
 	std::map<std::string, bot_time, std::less<>> m_pvp_target_after;   // name -> no fight started with them before this
 	std::map<std::string, bot_time, std::less<>> m_attack_noted;       // name -> their last attack counted in the grudge
 	std::map<std::string, bot_time, std::less<>> m_avoided;            // name -> a hunt left for them; not again before this
+
+	// Hostile units (HH-0695); rebuilt from the view, so a login starts empty
+	/// <summary>How the bot reads one unit's zone while it stays in view (one slip roll a sighting).</summary>
+	struct hazard_read
+	{
+		std::uint16_t id = 0;
+		std::uint32_t life = 0;   // seen_entity.life: a reused id is another unit
+		int radius = 0;
+		bot_time seen_ms = 0;     // the last refresh that saw it; one that did not drops the read
+	};
+	std::vector<hazard_zone> m_hazards;
+	std::vector<hazard_read> m_hazard_reads;
+	bot_time m_next_hazard_ms = 0;
+	bot_time m_step_aside_after_ms = 0;
 };
 
 } // namespace hb::bot_host

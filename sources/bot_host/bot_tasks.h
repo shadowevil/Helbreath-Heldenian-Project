@@ -60,6 +60,9 @@ public:
 	/// <summary>Whether a hit now should hand the bot back to this task (to answer it), during the session's logout wait too, instead
 	/// of only restarting the wait.</summary>
 	virtual bool answers_hit(const bot_session& /*session*/, bot_time /*now*/) const { return false; }
+	/// <summary>Whether a hostile unit's zone pressing the bot during the session's logout wait should hand it back to this task to step
+	/// out first (HH-0695).</summary>
+	virtual bool leaves_hazard(const bot_session& /*session*/) const { return false; }
 	/// <summary>Whether the bot is in a fight now (closing in, swinging, looting): a player spends no stat points then (HH-0665).</summary>
 	virtual bool busy_fighting() const { return false; }
 	/// <summary>The task is dropped before it ended (an escape takes over, a fault, the session ended): it books what it has open
@@ -197,7 +200,7 @@ private:
 /// counting as a building failure. A hit on the way or during the wait (the population hands it back, answers_hit) by a monster is answered
 /// first (HH-0664): a defence (hunt_task::defend) fights back at the attacker when it can beat it, else walks away from it, then the
 /// task starts again from where the bot is; at most max_hit_answers times a visit, so it never stands still under attack for long.
-/// The task never finishes by itself: the session ends.</remarks>
+/// It never starts the logout's wait inside a hostile unit's zone (HH-0695, step_out_first). The task never finishes by itself: the session ends.</remarks>
 class logout_task : public bot_task
 {
 public:
@@ -211,6 +214,8 @@ public:
 	{
 		return m_hit_answers < max_hit_answers && monster_attacks_me(session, now, m_attacker_memory_ms);
 	}
+	/// <summary>A hostile unit's zone presses it during the wait, and it has answers left this visit (step_out_first spends one).</summary>
+	bool leaves_hazard(const bot_session& session) const override;
 	bool busy_fighting() const override { return m_defence != nullptr; }
 
 private:
@@ -237,6 +242,9 @@ private:
 	void choose_building(task_context& context, bot_time now);
 	void building_failed(task_context& context, bot_time now, const std::string& why);
 	void start_walk_off(task_context& context);
+	/// <summary>Whether a hostile unit's zone presses the bot (HH-0695): then a defence walks it out first and the logout starts over from
+	/// where that ends, spending one of the max_hit_answers, so a bot that cannot get out still logs out in the end.</summary>
+	bool step_out_first(task_context& context);
 	void settle(task_context& context);
 	/// <summary>Logs out where the bot stands: a report candidate.</summary>
 	void fall_back(task_context& context, const std::string& why);
@@ -259,6 +267,7 @@ private:
 	std::unique_ptr<bot_task> m_defence;    // answering a hit; the logout goes on after it
 	int m_hit_answers = 0;
 	bot_time m_attacker_memory_ms = 0;      // escape.attacker_memory_ms, for answers_hit (no context there)
+	int m_closing_buffer = 0;               // hazard.closing_buffer_tiles, for leaves_hazard (no context there)
 };
 
 } // namespace hb::bot_host

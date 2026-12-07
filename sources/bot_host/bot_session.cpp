@@ -100,6 +100,8 @@ static navigator_settings navigator_settings_from(const bot_config& config)
 	settings.run_step_interval_ms = movement.run_step_interval_ms;
 	settings.task_timeout_ms = static_cast<bot_time>(movement.task_timeout_seconds) * 1000;
 	settings.failed_goal_memory_ms = static_cast<bot_time>(movement.failed_goal_memory_seconds) * 1000;
+	settings.hazard_refusal_ms = config.hazard.through_zone_refusal_ms;
+	settings.max_door_waits = config.hazard.max_door_waits;
 	settings.plan_expansions = static_cast<std::size_t>(movement.plan_expansions);
 	settings.retry_plan_expansions = static_cast<std::size_t>(movement.retry_plan_expansions);
 	settings.no_path_tries = movement.no_path_tries;

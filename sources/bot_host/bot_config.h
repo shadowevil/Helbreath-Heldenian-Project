@@ -407,6 +407,26 @@ struct escape_settings
 	                                      // (50..5000)
 };
 
+/// <summary>Hostile units it will not fight (HH-0695): a war unit or guard of the other town (of any town once it is a criminal) is a
+/// danger zone round where it stands. A bot keeps out of it: no path, roam or flight tile inside, no target in or next to it, and a bot in
+/// it or that sees one closing walks away. A key outside its range fails the load.</summary>
+/// <tags>bots.json, survival, hazard, war units, guards</tags>
+/// <remarks>Who is hostile is the server's rule, not behaviour, and stays in code (bot_planner.h hostile_unit). The zone's radius is the
+/// unit's attack range, or its target search range when keep_out_of_notice and that is larger (a unit walks up to what it notices), plus
+/// margin_tiles. A slip (HH-0688, d-182: the one intelligence curve) misjudges a zone short by one tile for a bright bot, down to the
+/// unit's attack range + 1 for a new player, rolled once each time a unit comes into view; intelligence 1 draws nothing. Hazard flights count with the pack's
+/// break-offs towards pack.disengage_leave_count, so a spot it keeps being driven off ends as a fled visit.</remarks>
+struct hazard_settings
+{
+	int margin_tiles = 1;                  // tiles past the unit's reach the zone runs (0..10)
+	bool keep_out_of_notice = true;        // the reach is its target search range when larger than its attack range
+	int closing_buffer_tiles = 3;          // a unit walking at it counts from this far outside its zone (0..10)
+	int flee_slack_tiles = 2;              // a step away walks at least this far outside the zone, and past the closing band always (0..10)
+	int step_aside_cooldown_ms = 10000;    // a task other than a hunt is dropped to step aside at most this often (1000..120000)
+	int through_zone_refusal_ms = 30000;   // a walk stepped aside from on a path through a zone (no way round) is refused this long (1000..600000)
+	int max_door_waits = 30;               // doors held by a hostile unit in a row (2 s apart) before a trip fails (1..600)
+};
+
 /// <summary>PvP (HH-0672, d-168: bots pick their fights as players do): when a bot starts a fight with a player, answers one or runs, and
 /// what it remembers of the players it fought (bot_pvp.h). Each key has its range; a value outside it fails the load with one line per bad
 /// key.</summary>
@@ -619,6 +639,7 @@ struct bot_config
 	pack_settings pack;
 	hunt_settings hunt;
 	escape_settings escape;
+	hazard_settings hazard;
 	pvp_settings pvp;
 	chat_settings chat;
 	party_settings party;

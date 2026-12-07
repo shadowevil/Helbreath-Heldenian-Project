@@ -25,6 +25,7 @@ struct item_info;
 struct map_info;
 struct monster_stats;
 struct npc_info;
+struct wits;
 class world_data;
 
 /// <summary>Whether a monster is game for a bot at all: it gives exp (shopkeepers, guards and town NPCs give none) and is no boss.</summary>
@@ -347,6 +348,88 @@ std::vector<danger_zone> danger_zones(const game_data& data, const std::vector<s
 
 /// <summary>Whether a tile is in any of the zones.</summary>
 bool in_danger(const std::vector<danger_zone>& zones, std::string_view map, tile_pos tile);
+
+/// <summary>A side's number as npc_configs and the server count it: 1 aresden, 2 elvine, 0 anything else (a traveller).</summary>
+/// <tags>planner, hazard, side</tags>
+int side_number(std::string_view side);
+
+/// <summary>Whether an NPC would attack the bot on sight (HH-0695): the server's target_search (entity_manager.cpp) for an NPC of side
+/// under 10 that deals damage, searches for targets (target_search_range above 0, so no shopkeeper, official or gail) and is no prey (a war
+/// unit, a guard, a tower). A traveller only when it is a criminal (the neutral guard, side 0, takes it too); a citizen when the NPC is of
+/// the other side, or of its own once it is a criminal; a neutral NPC (side 0) never targets a citizen.</summary>
+/// <tags>planner, hazard, war units, guards</tags>
+/// <remarks>The server's rule, so it stays in code (d-167). Monsters (side 10) are prey or bosses: the hunt's own rules judge them.</remarks>
+bool hostile_unit(const npc_info& npc, int own_side, bool criminal);
+
+/// <summary>The radius of a hostile unit's danger zone: its attack range, or its target search range when keep_out_of_notice and that is
+/// larger, plus margin_tiles (hazard_settings).</summary>
+/// <tags>planner, hazard</tags>
+int hazard_reach(const npc_info& npc, int margin_tiles, bool keep_out_of_notice);
+
+/// <summary>A hostile unit in view as a danger zone: a square of radius tiles round it (the server measures ranges by the larger of the
+/// two axis distances).</summary>
+/// <tags>planner, hazard</tags>
+struct hazard_zone
+{
+	std::uint16_t id = 0;
+	int config_id = -1;
+	tile_pos centre;
+	int radius = 0;          // as the bot judges it: a slip's misjudgement is taken off (judged_radius)
+	bool closing = false;    // walking at the bot (bot_pack.h closing_in)
+	bool contains(tile_pos tile, int slack = 0) const
+	{
+		const int dx = tile.x > centre.x ? tile.x - centre.x : centre.x - tile.x;
+		const int dy = tile.y > centre.y ? tile.y - centre.y : centre.y - tile.y;
+		return (dx > dy ? dx : dy) <= radius + slack;
+	}
+};
+
+/// <summary>Whether a tile is in any of the zones, each grown by slack tiles.</summary>
+/// <tags>planner, hazard</tags>
+bool in_hazard(const std::vector<hazard_zone>& zones, tile_pos tile, int slack = 0);
+
+/// <summary>Whether a walk plans round the zones (navigator::plan): there are some, it does not start in one (that walk is the way out),
+/// and some goal lies outside them.</summary>
+/// <tags>planner, hazard, pathing</tags>
+bool shuns_hazards(const std::vector<hazard_zone>& zones, tile_pos start, const std::vector<tile_pos>& goals);
+
+/// <summary>The zone the bot must walk away from now: one it stands in, or one whose unit walks at it from within closing_buffer tiles of
+/// its edge; of those, the one it stands deepest in (its distance less the radius the smallest). nullptr when none presses.</summary>
+/// <tags>planner, hazard, closing</tags>
+const hazard_zone* pressing_hazard(const std::vector<hazard_zone>& zones, tile_pos self, int closing_buffer);
+
+/// <summary>A walk out of a pressing zone (hunt_task::check_hazard): the zone, the least distance from its unit the walk ends at, and
+/// whether it counts toward the hunt's break-offs (pack_settings disengage_leave_count).</summary>
+/// <tags>planner, hazard</tags>
+struct hazard_flight
+{
+	hazard_zone zone;
+	int min_from = 0;      // past the closing band (radius + closing_buffer), and at least radius + flee_slack
+	bool counts = false;   // a hunt on its spot only: neither a defence nor a hunt still travelling to the spot
+};
+
+/// <summary>The walk out a bot standing at self needs now, if a zone presses it (pressing_hazard). It ends past the closing band, so a unit
+/// still walking at the bot no longer presses it there and the flight is not taken again at once.</summary>
+/// <tags>planner, hazard, closing</tags>
+std::optional<hazard_flight> plan_hazard_flight(const std::vector<hazard_zone>& zones, tile_pos self, int flee_slack, int closing_buffer,
+	bool on_spot);
+
+/// <summary>Drops the goals inside any zone (navigator::walk_to, go_through_door): a walk never ends where a hostile unit would attack,
+/// so an errand or a hunt's route to a door a unit stands by fails at once rather than walking in and being stepped aside again.</summary>
+/// <tags>planner, hazard, pathing</tags>
+void drop_hazard_goals(std::vector<tile_pos>& goals, const std::vector<hazard_zone>& zones);
+
+/// <summary>Whether a walk stepped aside from refuses its goals a while (navigator::refuse_goals): its steps still ahead go through a zone
+/// and were planned that way (no way round). A path planned clear of the zones (planned_round) is planned again round a unit that comes
+/// near, so a unit merely closing refuses nothing. A bot at self inside a zone walks out by the first steps: those count for nothing.</summary>
+/// <tags>planner, hazard, pathing</tags>
+bool refuses_after_step_aside(const std::vector<hazard_zone>& zones, tile_pos self, const std::vector<tile_pos>& ahead, bool planned_round);
+
+/// <summary>The radius a bot reads a zone as (HH-0688 slip, d-182): the radius, or after a slip short by one tile for a bright bot, down
+/// to floor for a new player (wits::grow). The caller's floor is the unit's attack range + 1, so a slip costs a chase, never a stand inside
+/// its reach. No slip when the radius is at the floor already. Draws only when the chance is above 0, so intelligence 1 draws nothing.</summary>
+/// <tags>planner, hazard, intelligence, mistakes</tags>
+int judged_radius(int radius, int floor, const wits& mind, std::mt19937& random);
 
 /// <summary>The farm of a home town: arefarm for aresden, elvfarm for elvine; empty for any other.</summary>
 std::string home_farm_of(std::string_view town);
