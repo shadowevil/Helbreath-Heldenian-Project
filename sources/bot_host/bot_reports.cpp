@@ -233,10 +233,15 @@ struct report_book::state
 	std::optional<std::int64_t> last_flush_ms;
 	bool full_warned = false;
 	std::optional<std::int64_t> last_write_warn_ms;   // cleared by a flush that wrote everything
+	std::optional<std::int64_t> last_lock_warn_ms;    // the heartbeat's failed lock refresh, throttled on its own
 	bool waiting_for_lock = false;   // configured, but another host holds the folder: each due flush tries to take it
 
 	/// <summary>Takes dir's host lock unless a live host holds it: written, then read back to make sure the token is ours.</summary>
 	bool take_lock(std::int64_t now_ms);
+	/// <summary>Whether the lock still holds this host's token. A failed read is tried once more (it may have caught another write
+	/// between its steps); a lock still missing is written again and read back, so only another token, or a lock that cannot be read or
+	/// written at all, counts as lost.</summary>
+	bool still_ours(std::int64_t now_ms) const;
 	/// <summary>Loads the report files in dir into records (cleared first) and turns the book on.</summary>
 	void load_files();
 	/// <summary>The error line for a folder another host holds; the book waits for the lock.</summary>
@@ -306,6 +311,14 @@ static std::optional<host_lock> read_lock(const std::filesystem::path& dir)
 	if (!(in >> lock.token >> lock.unix_ms)) return std::nullopt;
 	if (!(in >> lock.pid)) lock.pid = 0;
 	return lock;
+}
+
+/// <summary>Whether dir's host lock is surely gone: false when it exists, and false when the check itself fails (an unreadable lock may
+/// still be another host's live one).</summary>
+static bool lock_missing(const std::filesystem::path& dir)
+{
+	std::error_code ec;
+	return !std::filesystem::exists(dir / writing_folder / lock_name, ec) && !ec;
 }
 
 /// <summary>Whether another host holds lock now: not ours, refreshed within the stale time, and its process still running. A host that
@@ -459,6 +472,16 @@ bool report_book::state::take_lock(std::int64_t now_ms)
 	return mine && mine->token == token;
 }
 
+bool report_book::state::still_ours(std::int64_t now_ms) const
+{
+	auto held = read_lock(dir);
+	if (!held) held = read_lock(dir);
+	// Rewritten only when the file is truly gone: one that exists but will not open may be another host's live lock (sharing violation,
+	// virus scan), so it counts as lost
+	if (!held && lock_missing(dir) && write_lock(dir, token, now_ms)) held = read_lock(dir);
+	return held && held->token == token;
+}
+
 void report_book::state::lose_lock(std::string_view why)
 {
 	const auto held = read_lock(dir);
@@ -472,6 +495,7 @@ void report_book::state::lose_lock(std::string_view why)
 	records.clear();
 	full_warned = false;
 	last_write_warn_ms.reset();
+	last_lock_warn_ms.reset();
 }
 
 void report_book::state::load_files()
@@ -705,11 +729,13 @@ void report_book::flush_if_due(std::int64_t unix_ms) noexcept
 		}
 		else
 		{
-			// The heartbeat: a lock not refreshed goes stale for the next host. A failed refresh is not a lost lock yet (flush() checks
-			// that), but it is said, as a failed report write is
-			if (!write_lock(s.dir, s.token, unix_ms) && (!s.last_write_warn_ms || unix_ms - *s.last_write_warn_ms >= write_warn_every_ms))
+			// The heartbeat: a lock not refreshed goes stale for the next host. A lock that exists but will not open is not rewritten
+			// (it may be another host's); flush() then judges it. A failed refresh is not a lost lock yet (flush() checks that), but it
+			// is said, as a failed report write is
+			if ((held || lock_missing(s.dir)) && !write_lock(s.dir, s.token, unix_ms)
+				&& (!s.last_lock_warn_ms || unix_ms - *s.last_lock_warn_ms >= write_warn_every_ms))
 			{
-				s.last_write_warn_ms = unix_ms;
+				s.last_lock_warn_ms = unix_ms;
 				hb::logger::warn("Reports: cannot refresh the lock {}; another host may take the folder once it is stale",
 					(s.dir / writing_folder / lock_name).string());
 			}
@@ -731,9 +757,9 @@ std::size_t report_book::flush() noexcept
 		state& s = *m_state;
 		if (!s.enabled) return 0;
 		// Only the lock's holder writes (close() included): a host that stalled past the stale time may have lost the folder to another
-		if (const auto held = read_lock(s.dir); !held || held->token != s.token)
+		if (!s.still_ours(unix_ms_now()))
 		{
-			s.lose_lock(held ? "now held by another bot host" : "without its lock (removed by someone else)");
+			s.lose_lock("no longer its own (another bot host took it, or it cannot be read or written)");
 			return 0;
 		}
 		const std::filesystem::path writing = s.dir / writing_folder;

@@ -3,6 +3,7 @@
 // bot_brain_check.h.
 
 #include "bot_brain_check.h"
+#include "bot_platform.h"
 #include "bot_shared.h"
 #include "json.hpp"
 #include <algorithm>
@@ -283,6 +284,25 @@ static void check_store_files(check_list& checks, const std::filesystem::path& c
 	}
 	const bool intruder_kept = read_lock_token_is(aresden_lock, "intruder");
 	checks.expect(intruder_kept && !std::filesystem::exists(elvine_lock), "shared store: at the end a host removes only the locks still its own");
+
+	// HH-0744: a fresh lock whose process is gone (a host the recycle killed) is taken at once; one whose process runs is live
+	constexpr std::uint32_t gone_pid = 4'000'000'001u;   // above every pid_max and every Windows process id seen (as bot_reports_check.cpp)
+	write_text(aresden_lock, std::format("{{\"token\": \"killed\", \"started_unix\": {0}, \"heartbeat_unix\": {0}, \"pid\": {1}}}\n",
+		corrupt_unix + 500, gone_pid));
+	{
+		shared_store store(settings, dir, corrupt_unix + 510);
+		checks.expect(!process_alive(gone_pid) && !store.read_only("aresden") && !read_lock_token_is(aresden_lock, "killed"),
+			"shared store: a lock refreshed 10 s ago whose process is gone is taken at once (the recycle's killed host)");
+	}
+	write_text(aresden_lock, std::format("{{\"token\": \"running\", \"started_unix\": {0}, \"heartbeat_unix\": {0}, \"pid\": {1}}}\n",
+		corrupt_unix + 600, current_process_id()));
+	{
+		shared_store store(settings, dir, corrupt_unix + 610);
+		checks.expect(store.read_only("aresden") && read_lock_token_is(aresden_lock, "running"), "shared store: a fresh lock whose process "
+			"still runs is live: the pool runs read-only");
+	}
+	std::error_code removed;
+	std::filesystem::remove(aresden_lock, removed);
 
 	// A stale lock is taken over; a live one is waited out and taken once it goes stale, the file read again
 	write_other_lock(aresden_lock, "gone", corrupt_unix + 1000 - stale - 1);

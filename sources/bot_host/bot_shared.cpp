@@ -1,6 +1,7 @@
 // bot_shared.cpp: the faction pools and their files. Notes: bot_shared.h.
 
 #include "bot_shared.h"
+#include "bot_platform.h"
 #include "bot_thoughts.h"
 #include "json.hpp"
 #include "log.h"
@@ -789,6 +790,7 @@ struct lock_owner
 	std::string token;
 	std::int64_t heartbeat_unix = 0;
 	bool old = false;   // garbage whose file is older than lock_stale_seconds
+	std::uint32_t pid = 0;   // the holder's process (HH-0744); 0 in a lock written before it: judged by heartbeat age alone
 };
 
 /// <summary>A file's whole text; nullopt when it cannot be opened or read to the end (on Linux a folder opens, and its read throws).</summary>
@@ -822,7 +824,11 @@ static lock_owner read_lock(const std::filesystem::path& lock, std::int64_t unix
 		const json root = json::parse(*text);
 		if (!root.is_object() || !root.contains("heartbeat_unix")) throw std::runtime_error("no heartbeat_unix");
 		const std::int64_t beat = whole64(root, "heartbeat_unix");
-		return {state::held, root.at("token").get<std::string>(), std::clamp<std::int64_t>(beat, 0, unix_now + max_heartbeat_ahead)};
+		// A pid that is not a whole number is no pid: the lock keeps its token and is judged by heartbeat age alone
+		const auto found_pid = root.find("pid");
+		const std::int64_t pid = found_pid != root.end() && found_pid->is_number_integer() ? whole64(root, "pid") : 0;
+		return {state::held, root.at("token").get<std::string>(), std::clamp<std::int64_t>(beat, 0, unix_now + max_heartbeat_ahead), false,
+			pid > 0 && pid <= std::numeric_limits<std::uint32_t>::max() ? static_cast<std::uint32_t>(pid) : 0};
 	}
 	catch (const std::exception&)
 	{
@@ -968,7 +974,7 @@ bool shared_store::write_lock(const faction_file& entry, std::int64_t unix_now) 
 {
 	std::filesystem::path temporary = entry.lock;
 	temporary += std::format(".{}.tmp", m_token);
-	const json root = {{"token", m_token}, {"started_unix", m_started_unix}, {"heartbeat_unix", unix_now}};
+	const json root = {{"token", m_token}, {"started_unix", m_started_unix}, {"heartbeat_unix", unix_now}, {"pid", current_process_id()}};
 	std::error_code ec;
 	{
 		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
@@ -1004,10 +1010,21 @@ shared_store::lock_attempt shared_store::try_lock(faction_file& entry, std::int6
 	{
 		const std::int64_t stale = m_settings.lock_stale_seconds;
 		// A heartbeat far in the future (a clock set back) is not trusted to stay live either
-		const bool live = !owner.token.empty() && owner.heartbeat_unix + stale > unix_now && owner.heartbeat_unix <= unix_now + stale;
-		if (live) return lock_attempt::live;
-		hb::logger::log("Shared pool {}: the lock {} is stale (last heartbeat {} s ago); taken over", entry.pool->faction(), entry.lock.string(),
-			unix_now - owner.heartbeat_unix);
+		const bool fresh = !owner.token.empty() && owner.heartbeat_unix + stale > unix_now && owner.heartbeat_unix <= unix_now + stale;
+		// A host stopped without its release (the 2-hourly recycle kills it) leaves a fresh lock whose process is gone: taken at once
+		// (HH-0744). A lock with no pid keeps the age rule alone
+		const bool process_gone = owner.pid != 0 && !process_alive(owner.pid);
+		if (fresh && !process_gone) return lock_attempt::live;
+		if (process_gone && fresh)
+		{
+			hb::logger::log("Shared pool {}: the lock {} belongs to process {}, which is gone (last heartbeat {} s ago); taken over",
+				entry.pool->faction(), entry.lock.string(), owner.pid, unix_now - owner.heartbeat_unix);
+		}
+		else
+		{
+			hb::logger::log("Shared pool {}: the lock {} is stale (last heartbeat {} s ago); taken over", entry.pool->faction(), entry.lock.string(),
+				unix_now - owner.heartbeat_unix);
+		}
 	}
 	if (!write_lock(entry, unix_now)) return lock_attempt::failed;
 	// Another host renaming its own in the same instant wins here

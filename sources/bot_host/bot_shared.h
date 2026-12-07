@@ -261,9 +261,12 @@ private:
 /// - A file that is there but cannot be read (not a regular file, a sharing lock, an antivirus scan), or cannot be moved aside, is never
 ///   written over: the host lets that faction's lock go, runs the pool read-only and tries again every save_seconds. Only a good load,
 ///   no file at all, or a bad file moved aside makes a faction writable.
-/// - Lock: &lt;faction&gt;.json.lock holds {token, started_unix, heartbeat_unix}. The heartbeat is rewritten every save_seconds; a lock not
-///   refreshed for lock_stale_seconds is taken over. A lock that cannot be opened counts as live; one that opens but does not parse is
-///   stale only when its file is older than lock_stale_seconds. A host that finds a live lock runs that pool read-only (it learns in
+/// - Lock: &lt;faction&gt;.json.lock holds {token, started_unix, heartbeat_unix, pid}. The heartbeat is rewritten every save_seconds; a
+///   lock not refreshed for lock_stale_seconds is taken over, and so is one whose process is gone, at once (process_alive, bot_platform.h;
+///   HH-0744: a host the recycle killed never releases its lock). The pid check assumes the shared folder is local to one machine: never
+///   point two machines' hosts at one shared.dir. A lock with no pid (written before HH-0744), or a pid that is not a whole number, is
+///   judged by its heartbeat alone. A lock that cannot be opened counts as live; one that opens but does not parse is stale only when its
+///   file is older than lock_stale_seconds. A host that finds a live lock runs that pool read-only (it learns in
 ///   memory, never writes the file) and tries again every save_seconds; on taking the lock then it reloads the file. A lock found holding
 ///   another token at a refresh makes the pool read-only. The lock is removed at the end, if still its own. C++20 has no exclusive
 ///   create, so the lock is written, renamed into place and read back; two hosts starting in the same instant can both believe they hold
