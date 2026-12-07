@@ -489,6 +489,51 @@ static void for_each_thought_key(settings_type& s, visitor&& visit)
 	visit("save_cooldown_seconds", s.save_cooldown_seconds, 1, 3600);
 }
 
+/// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
+/// read on its own.</summary>
+/// <tags>bots.json, shared learning</tags>
+template <typename settings_type, typename visitor>
+static void for_each_shared_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("save_seconds", s.save_seconds, 10, 3600);
+	visit("lock_stale_seconds", s.lock_stale_seconds, 30, 86400);
+	visit("level_band_width", s.level_band_width, 1, 50);
+	visit("neighbour_band_weight", s.neighbour_band_weight, 0.0, 1.0);
+	visit("spot_memory_hours", s.spot_memory_hours, 0.1, 240.0);
+	visit("danger_memory_hours", s.danger_memory_hours, 0.1, 240.0);
+	visit("hazard_memory_minutes", s.hazard_memory_minutes, 1.0, 1440.0);
+	visit("box_in_memory_hours", s.box_in_memory_hours, 0.1, 240.0);
+	visit("leg_memory_hours", s.leg_memory_hours, 0.1, 720.0);
+	visit("min_weight", s.min_weight, 0.0, 0.5);
+	visit("max_reporters", s.max_reporters, 1, 8);
+	visit("shared_weight", s.shared_weight, 0.0, 1.0);
+	visit("max_shared_seconds", s.max_shared_seconds, 60.0, 86400.0);
+	visit("min_support", s.min_support, 1, 50);
+	visit("curiosity_discount", s.curiosity_discount, 0.0, 1.0);
+	visit("caution_danger_base", s.caution_danger_base, 0.0, 1.0);
+	visit("caution_danger_weight", s.caution_danger_weight, 0.0, 1.0);
+	visit("shared_death_scale", s.shared_death_scale, 0.0, 40.0);
+	visit("shared_bad_end_weight", s.shared_bad_end_weight, 0.0, 1.0);
+	visit("hazard_spot_factor", s.hazard_spot_factor, 0.0, 1.0);
+	visit("hazard_map_cost", s.hazard_map_cost, 0.0, 50.0);
+	visit("crowd_weight", s.crowd_weight, 0.0, 5.0);
+	visit("crowd_free", s.crowd_free, 0, 20);
+	visit("leg_seconds_per_cost", s.leg_seconds_per_cost, 1.0, 600.0);
+	visit("leg_prior_samples", s.leg_prior_samples, 0.0, 100.0);
+	visit("leg_window_samples", s.leg_window_samples, 1, 1000);
+	visit("leg_death_cost", s.leg_death_cost, 0.0, 100.0);
+	visit("failed_leg_seconds", s.failed_leg_seconds, 0.0, 3600.0);
+	visit("max_leg_seconds", s.max_leg_seconds, 60.0, 7200.0);
+	// The cap ranges keep the largest pool file under shared_pool::max_file_bytes (HH-0705 review; --brain-check builds that pool)
+	visit("max_spot_records", s.max_spot_records, 100, 3500);
+	visit("max_deaths", s.max_deaths, 10, 3000);
+	visit("max_hazards", s.max_hazards, 10, 1000);
+	visit("max_box_ins", s.max_box_ins, 10, 1000);
+	visit("max_legs", s.max_legs, 10, 3000);
+	visit("note_share", s.note_share, 0.0, 1.0);
+}
+
 /// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
 /// The [min, max] keys are for_each_movement_range.</summary>
 /// <tags>bots.json, movement</tags>
@@ -595,6 +640,9 @@ static ordered_json to_json(const bot_config& config)
 	trade["rarity_source"] = config.trade.rarity_source;
 	ordered_json thoughts = ordered_json::object();
 	for_each_thought_key(config.thoughts, [&thoughts](const char* name, const auto& field, auto, auto) { thoughts[name] = field; });
+	ordered_json shared = ordered_json::object();
+	shared["dir"] = config.shared.dir;
+	for_each_shared_key(config.shared, [&shared](const char* name, const auto& field, auto, auto) { shared[name] = field; });
 
 	return {
 		{"server", {
@@ -662,6 +710,7 @@ static ordered_json to_json(const bot_config& config)
 		{"party", party},
 		{"trade", trade},
 		{"thoughts", thoughts},
+		{"shared", shared},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -957,6 +1006,14 @@ static bot_config from_json(const ordered_json& root)
 	if (config.thoughts.default_lines > config.thoughts.max_reply_lines)
 	{
 		bad += std::format("{}thoughts.default_lines is above max_reply_lines", bad.empty() ? "" : "; ");
+	}
+	const ordered_json shared = read_section("shared", config.shared, [](auto& s, auto&& visit) { for_each_shared_key(s, visit); });
+	read_key(shared, "dir", config.shared.dir);
+	if (config.shared.dir.empty()) bad += std::format("{}shared.dir is empty", bad.empty() ? "" : "; ");
+	// The heartbeat comes a little after every save_seconds: twice that, so one slow tick never loses a live host its lock
+	if (config.shared.lock_stale_seconds < 2 * config.shared.save_seconds)
+	{
+		bad += std::format("{}shared.lock_stale_seconds is under twice save_seconds", bad.empty() ? "" : "; ");
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

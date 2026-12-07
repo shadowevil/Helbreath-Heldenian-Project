@@ -1,0 +1,547 @@
+// bot_shared_check.cpp: HH-0699 P1's offline checks (the shared pools: fading, pruning and caps, the file round trip, a bad file, the
+// lock and its read-only fallback, and the bots.json keys), run by --brain-check in a scratch folder of the config folder. Notes:
+// bot_brain_check.h.
+
+#include "bot_brain_check.h"
+#include "bot_shared.h"
+#include "json.hpp"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+namespace hb::bot_host
+{
+
+/// <summary>Whether a and b agree to within 1e-6 of the larger.</summary>
+static bool near_value(double a, double b)
+{
+	return std::abs(a - b) <= 1e-6 * std::max({1.0, std::abs(a), std::abs(b)});
+}
+
+static std::string read_text(const std::filesystem::path& file)
+{
+	std::ifstream in(file, std::ios::binary);
+	return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+static void write_text(const std::filesystem::path& file, std::string_view text)
+{
+	std::ofstream out(file, std::ios::binary | std::ios::trunc);
+	out << text;
+}
+
+/// <summary>Removes every file in the check's own scratch folder, then the folder (it holds nothing else).</summary>
+static void empty_scratch(const std::filesystem::path& dir)
+{
+	std::error_code ec;
+	for (const auto& entry : std::filesystem::directory_iterator(dir, ec))
+	{
+		if (entry.is_regular_file(ec)) std::filesystem::remove(entry.path(), ec);
+	}
+	std::filesystem::remove(dir, ec);
+}
+
+/// <summary>A lock file as another host writes it.</summary>
+static void write_other_lock(const std::filesystem::path& lock, std::string_view token, std::int64_t heartbeat_unix)
+{
+	write_text(lock, std::format("{{\"token\": \"{}\", \"started_unix\": {}, \"heartbeat_unix\": {}}}\n", token, heartbeat_unix, heartbeat_unix));
+}
+
+/// <summary>Whether the lock file is there and holds token.</summary>
+static bool read_lock_token_is(const std::filesystem::path& lock, std::string_view token)
+{
+	try
+	{
+		return nlohmann::json::parse(read_text(lock)).at("token").get<std::string>() == token;
+	}
+	catch (const std::exception&)
+	{
+		return false;
+	}
+}
+
+static void check_pool_fading(check_list& checks)
+{
+	const shared_settings settings;
+	shared_pool pool("aresden", settings);
+	pool.add_death("huntzone1", 100, 100, 12, 25, "bot-000001");
+	pool.add_visit("huntzone1 100,100", 25, build_kind::warrior, "bot-000001", {100.0, 5000.0, 10.0, 0.0, false});
+	pool.set_clock(pool.danger_memory());
+	const double after_one_memory = pool.death_weight_near("huntzone1", 102, 98, 3);
+	const double out_of_reach = pool.death_weight_near("huntzone1", 110, 100, 3);
+	checks.expect(near_value(after_one_memory, std::exp(-1.0)) && out_of_reach == 0.0, "shared pool: a death weighs exp(-1) after one danger "
+		"memory on the pool clock, and nothing past the radius asked", std::format("{:.4f}", after_one_memory));
+
+	pool.set_clock(pool.spot_memory());
+	pool.add_visit("huntzone1 100,100", 25, build_kind::warrior, "bot-000001", {100.0, 5000.0, 10.0, 1.0, true});
+	const spot_lore* lore = pool.find_spot("huntzone1 100,100", pool.band_of(25), build_kind::warrior);
+	const double faded = 100.0 * std::exp(-1.0) + 100.0;
+	checks.expect(lore && near_value(lore->seconds, faded) && near_value(lore->kills, 10.0 * std::exp(-1.0) + 10.0) && near_value(lore->deaths, 1.0)
+		&& lore->bad_ends == 1.0 && lore->reporters.size() == 1 && near_value(lore->reporters[0].seconds, faded) && pool.band_of(25) == 2,
+		"shared pool: a second visit one spot memory later adds to the first faded by exp(-1), in the band level / 10 and the bot's reporter "
+		"entry", lore ? std::format("{:.2f} s", lore->seconds) : std::string("no record"));
+
+	pool.set_clock(pool.spot_memory() + 0.5);
+	pool.set_clock(1.0);
+	checks.expect(near_value(pool.clock(), pool.spot_memory() + 0.5), "shared pool: the clock never goes back");
+
+	pool.add_leg("aresden", "huntzone1", 100.0);
+	pool.add_leg("aresden", "huntzone1", 200.0);
+	pool.add_leg("aresden", "huntzone1", settings.max_leg_seconds + 1.0);
+	pool.add_leg_death("aresden", "huntzone1");
+	const leg_lore* leg = pool.find_leg("aresden", "huntzone1");
+	const bool leg_ok = leg && near_value(leg->mean_seconds, 150.0) && near_value(leg->samples, 2.0) && near_value(leg->deaths, 1.0);
+	pool.add_leg_failure("aresden", "huntzone1");
+	checks.expect(leg_ok && leg && near_value(leg->failures, 1.0) && near_value(leg->samples, 3.0)
+		&& near_value(leg->mean_seconds, 150.0 + (settings.failed_leg_seconds - 150.0) / 3.0), "shared pool: a leg's mean time averages its "
+		"samples, one over max_leg_seconds is dropped, a death counts without a time and a failed door is a sample of failed_leg_seconds",
+		leg ? std::format("mean {:.1f} s over {:.1f}", leg->mean_seconds, leg->samples) : std::string("no leg"));
+
+	pool.add_hazard("huntzone1", 50, 50, 40, 6, "bot-000001");
+	pool.add_hazard("huntzone1", 53, 52, 40, 6, "bot-000002");
+	pool.add_hazard("huntzone1", 80, 80, 40, 6, "bot-000002");
+	pool.add_box_in("huntzone1", 20, 20, "huntzone1 100,100", "bot-000001");
+	pool.add_box_in("huntzone1", 20, 20, "huntzone1 100,100", "bot-000002");
+	checks.expect(pool.hazards().size() == 2 && pool.hazards()[0].x == 53 && pool.hazards()[0].bot == "bot-000002" && pool.box_ins().size() == 1
+		&& near_value(pool.hazard_weight_near("huntzone1", 58, 52, 0), 1.0) && pool.hazard_weight_near("huntzone1", 60, 52, 0) == 0.0
+		&& near_value(pool.box_in_weight("huntzone1 100,100"), 1.0), "shared pool: the same unit seen again within its radius refreshes its "
+		"record, one further off is another; a box-in at the same tile refreshes; a zone reaches radius tiles");
+
+	pool.occupy("huntzone1 100,100", 1);
+	pool.occupy("huntzone1 100,100", 2);
+	pool.occupy("huntzone2 10,10", 2);
+	const int moved = pool.occupants("huntzone1 100,100");
+	pool.vacate(1);
+	checks.expect(moved == 1 && pool.occupants("huntzone1 100,100") == 0 && pool.occupants("huntzone2 10,10") == 1, "shared pool: occupancy holds "
+		"one spot per bot, a new one replaces the old, and vacate lets it go");
+
+	shared_pool old("elvine", settings);
+	old.add_hazard("middleland", 10, 10, 41, 5, "bot-000002");
+	old.add_death("middleland", 10, 10, -1, 40, "bot-000002");
+	old.set_clock(old.hazard_memory() * 5.0);   // exp(-5) < min_weight 0.02; the death, at hours of memory, stays
+	old.mark_clean();
+	old.prune();
+	checks.expect(old.hazards().empty() && old.deaths().size() == 1 && old.dirty(), "shared pool: prune drops a record faded under min_weight "
+		"(a hazard after five hazard memories) and keeps the rest");
+}
+
+static void check_pool_caps(check_list& checks)
+{
+	shared_settings settings;
+	settings.max_deaths = 10;
+	settings.max_spot_records = 100;
+	settings.max_reporters = 2;
+	settings.min_weight = 0.0;
+	shared_pool pool("aresden", settings);
+	for (int i = 0; i < 15; ++i)
+	{
+		pool.set_clock(i);
+		pool.add_death("huntzone1", i, i, 3, 10, "bot-000001");
+	}
+	for (int i = 0; i < 105; ++i)
+	{
+		pool.set_clock(100.0 + i);
+		pool.add_visit(std::format("huntzone1 {},0", i), 10, build_kind::mage, "bot-000001", {60.0, 100.0, 1.0, 0.0, false});
+	}
+	pool.prune();
+	bool newest_deaths = pool.deaths().size() == 10;
+	for (const death_lore& death : pool.deaths()) newest_deaths = newest_deaths && death.x >= 5;
+	checks.expect(newest_deaths && pool.spots().size() == 100 && !pool.find_spot("huntzone1 4,0", 1, build_kind::mage)
+		&& pool.find_spot("huntzone1 5,0", 1, build_kind::mage), "shared pool: past a cap (10 deaths, 100 spot records) the oldest, lowest "
+		"weight, go first", std::format("{} deaths, {} spots", pool.deaths().size(), pool.spots().size()));
+
+	pool.add_visit("huntzone2 0,0", 10, build_kind::warrior, "bot-000001", {10.0, 1.0, 0.0, 0.0, false});
+	pool.set_clock(pool.clock() + 1.0);
+	pool.add_visit("huntzone2 0,0", 10, build_kind::warrior, "bot-000002", {20.0, 2.0, 0.0, 0.0, false});
+	pool.set_clock(pool.clock() + 1.0);
+	pool.add_visit("huntzone2 0,0", 10, build_kind::warrior, "bot-000003", {30.0, 3.0, 0.0, 0.0, true});
+	const spot_lore* lore = pool.find_spot("huntzone2 0,0", 1, build_kind::warrior);
+	const double fold_fade = std::exp(-2.0 / pool.spot_memory());
+	checks.expect(lore && lore->reporters.size() == 2 && lore->reporters[0].bot == "bot-000002" && lore->reporters[1].bot == "bot-000003"
+		&& near_value(lore->others.seconds, 10.0 * fold_fade) && near_value(lore->others.exp, 1.0 * fold_fade) && lore->bad_ends == 1.0,
+		"shared pool: with max_reporters 2 a third bot folds the oldest reporter into others", lore ? std::format("others {:.3f} s",
+		lore->others.seconds) : std::string("no record"));
+}
+
+static void check_store_files(check_list& checks, const std::filesystem::path& config_dir)
+{
+	const std::filesystem::path dir = config_dir / "brain-check-shared";
+	empty_scratch(dir);
+	const shared_settings settings;
+	constexpr std::int64_t start_unix = 1765000000;
+	const std::int64_t stale = settings.lock_stale_seconds;
+	const std::filesystem::path aresden_file = dir / "aresden.json";
+	const std::filesystem::path aresden_lock = dir / "aresden.json.lock";
+	const std::filesystem::path elvine_file = dir / "elvine.json";
+	const std::filesystem::path elvine_lock = dir / "elvine.json.lock";
+
+	// Round trip, and the clock carried across downtime
+	shared_pool expected("aresden", settings);
+	{
+		shared_store store(settings, dir, start_unix);
+		const bool locked = !store.read_only("aresden") && !store.read_only("elvine") && std::filesystem::exists(aresden_lock);
+		store.update(50.0, start_unix + 50);
+		shared_pool& pool = *store.pool("aresden");
+		pool.add_visit("huntzone1 100,100", 31, build_kind::mage, "bot-000001", {300.0, 9000.0, 20.0, 1.0, true});
+		pool.add_flight("huntzone1 100,100", 31, build_kind::mage, "bot-000003");
+		pool.add_death("huntzone1", 101, 99, 12, 31, "bot-000001");
+		pool.add_hazard("huntzone1", 60, 60, 40, 7, "bot-000003");
+		pool.add_box_in("huntzone1", 90, 95, "huntzone1 100,100", "bot-000001");
+		pool.add_leg("william:cityhall_1>huntzone1", "huntzone1", 42.5);
+		expected.from_file_text(pool.to_file_text(start_unix + 50));
+		store.save_all(start_unix + 60);
+		checks.expect(locked && store.pool("middleland") == nullptr && store.pool("none") == nullptr, "shared store: a fresh folder takes both "
+			"factions' locks; any other faction name has no pool");
+	}
+	const bool locks_gone = !std::filesystem::exists(aresden_lock) && !std::filesystem::exists(elvine_lock);
+	{
+		shared_store store(settings, dir, start_unix + 1000000);   // a long downtime fades nothing
+		const shared_pool& pool = *store.pool("aresden");
+		const bool same = pool.spots() == expected.spots() && pool.deaths() == expected.deaths() && pool.hazards() == expected.hazards()
+			&& pool.box_ins() == expected.box_ins() && pool.legs() == expected.legs() && near_value(pool.clock(), 50.0);
+		checks.expect(same && locks_gone && std::filesystem::exists(elvine_file) && store.pool("elvine")->counts() == shared_counts{}
+			&& pool.counts() == shared_counts{1, 1, 1, 1, 1}, "shared store: every record kind, reporters included, and the pool clock survive a "
+			"save and a load; both faction files are written (elvine empty) and the locks removed at the end", std::format("clock {:.0f} s",
+			pool.clock()));
+		store.update(10.0, start_unix + 1000010);
+		checks.expect(near_value(store.pool("aresden")->clock(), 60.0) && near_value(store.pool("aresden")->death_weight_near("huntzone1", 101, 99, 0),
+			std::exp(-10.0 / store.pool("aresden")->danger_memory())), "shared store: after a restart the clock runs on from the saved clock "
+			"(downtime fades nothing)");
+	}
+
+	// A bad file and another version are moved aside and the pools start empty
+	write_text(aresden_file, "{\"version\": 1, \"faction\": \"aresden\", \"pool_clock\": 5, \"spots\": [{\"key\": ");
+	write_text(elvine_file, "{\"version\": 99, \"faction\": \"elvine\", \"pool_clock\": 5}");
+	constexpr std::int64_t corrupt_unix = start_unix + 2000000;
+	{
+		shared_store store(settings, dir, corrupt_unix);
+		const std::string aside = std::format(".corrupt-{}", corrupt_unix);
+		std::filesystem::path aresden_aside = aresden_file;
+		aresden_aside += aside;
+		std::filesystem::path elvine_aside = elvine_file;
+		elvine_aside += aside;
+		checks.expect(store.pool("aresden")->counts() == shared_counts{} && store.pool("elvine")->counts() == shared_counts{}
+			&& std::filesystem::exists(aresden_aside) && std::filesystem::exists(elvine_aside) && !std::filesystem::exists(aresden_file)
+			&& !std::filesystem::exists(elvine_file), "shared store: a cut-off file and a file of another version go to .corrupt-<unix> and the "
+			"pools start empty");
+		store.update(50.0, corrupt_unix + 50);
+		store.pool("aresden")->add_death("huntzone1", 1, 1, 3, 1, "bot-000001");
+		store.save_all(corrupt_unix + 60);
+	}
+
+	// A live lock: the second host reads but never writes, and leaves the first host's lock alone
+	{
+		shared_store first(settings, dir, corrupt_unix + 100);
+		const std::string before = read_text(aresden_file);
+		{
+			shared_store second(settings, dir, corrupt_unix + 101);
+			const bool read_only = second.read_only("aresden") && second.read_only("elvine") && second.pool("aresden")->counts().deaths == 1;
+			second.pool("aresden")->add_death("huntzone1", 2, 2, 3, 1, "bot-000002");
+			second.update(settings.save_seconds, corrupt_unix + 200);
+			second.save_all(corrupt_unix + 201);
+			second.release();
+			checks.expect(read_only && second.read_only("aresden") && read_text(aresden_file) == before && std::filesystem::exists(aresden_lock),
+				"shared store: a second host finding a live lock runs read-only: it reads the pool, its saves write nothing and its release leaves "
+				"the first host's lock");
+		}
+		checks.expect(!first.read_only("aresden") && std::filesystem::exists(aresden_lock), "shared store: the first host keeps its lock while "
+			"the second runs and leaves");
+
+		// The lock taken by another host: the holder stops writing at its next refresh
+		write_other_lock(aresden_lock, "intruder", corrupt_unix + 150);
+		first.update(settings.save_seconds, corrupt_unix + 150);
+		checks.expect(first.read_only("aresden") && !first.read_only("elvine"), "shared store: a lock found holding another token at a refresh "
+			"makes that pool read-only");
+	}
+	const bool intruder_kept = read_lock_token_is(aresden_lock, "intruder");
+	checks.expect(intruder_kept && !std::filesystem::exists(elvine_lock), "shared store: at the end a host removes only the locks still its own");
+
+	// A stale lock is taken over; a live one is waited out and taken once it goes stale, the file read again
+	write_other_lock(aresden_lock, "gone", corrupt_unix + 1000 - stale - 1);
+	{
+		shared_store store(settings, dir, corrupt_unix + 1000);
+		checks.expect(!store.read_only("aresden"), "shared store: a lock not refreshed for lock_stale_seconds is taken over");
+	}
+	write_other_lock(aresden_lock, "alive", corrupt_unix + 2000);
+	{
+		shared_store store(settings, dir, corrupt_unix + 2000);
+		const bool waits = store.read_only("aresden") && !store.read_only("elvine");
+		store.pool("aresden")->add_death("huntzone1", 3, 3, 3, 1, "bot-000004");   // learned while read-only: the reload replaces it
+		store.update(settings.save_seconds - 1.0, corrupt_unix + 2000 + stale + 1);
+		const bool not_yet = store.read_only("aresden") && store.pool("aresden")->counts().deaths == 2;
+		store.update(settings.save_seconds, corrupt_unix + 2000 + stale + 1);
+		checks.expect(waits && not_yet && !store.read_only("aresden") && store.pool("aresden")->counts().deaths == 1, "shared store: a live lock "
+			"is tried again every save_seconds; once stale it is taken and the pool read again from the file (1 death, not the 2 held in memory)");
+	}
+	checks.expect(!std::filesystem::exists(aresden_lock) && !std::filesystem::exists(elvine_lock), "shared store: no lock is left behind");
+
+	// A lock that opens but does not parse: live while fresh, taken once its file is older than lock_stale_seconds
+	write_text(aresden_lock, "{\"token\": ");
+	{
+		shared_store store(settings, dir, corrupt_unix + 3000);
+		checks.expect(store.read_only("aresden") && !store.read_only("elvine") && std::filesystem::exists(aresden_lock), "shared store: a fresh "
+			"lock that does not parse counts as live (perhaps mid-write) and is left alone");
+	}
+	std::error_code ec;
+	std::filesystem::last_write_time(aresden_lock, std::filesystem::file_time_type::clock::now() - std::chrono::seconds(2 * stale), ec);
+	{
+		shared_store store(settings, dir, corrupt_unix + 3001);
+		checks.expect(!ec && !store.read_only("aresden"), "shared store: a lock that does not parse and is older than lock_stale_seconds is taken over");
+	}
+	// A lock that cannot be read as a file (a folder in its place): never taken, the pool read-only, the folder left alone
+	std::filesystem::create_directory(aresden_lock, ec);
+	{
+		shared_store store(settings, dir, corrupt_unix + 3002);
+		store.save_all(corrupt_unix + 3003);
+		checks.expect(store.read_only("aresden") && !store.read_only("elvine") && std::filesystem::is_directory(aresden_lock), "shared store: a "
+			"lock that cannot be opened counts as live; the pool is read-only and the lock left alone");
+	}
+	std::filesystem::remove(aresden_lock, ec);
+
+	// A pool file that is there but cannot be read (a folder in its place): never written over, its lock let go
+	const std::string kept = read_text(aresden_file);
+	std::filesystem::path real_file = aresden_file;
+	real_file += ".kept";
+	std::filesystem::rename(aresden_file, real_file, ec);
+	std::filesystem::create_directory(aresden_file, ec);
+	{
+		shared_store store(settings, dir, corrupt_unix + 4000);
+		store.pool("aresden")->add_death("huntzone1", 4, 4, 3, 1, "bot-000005");
+		store.update(settings.save_seconds, corrupt_unix + 4100);
+		store.save_all(corrupt_unix + 4101);
+		checks.expect(store.read_only("aresden") && !store.read_only("elvine") && std::filesystem::is_directory(aresden_file)
+			&& !std::filesystem::exists(aresden_lock), "shared store: a pool file that cannot be read is never written over: the faction's lock "
+			"is let go and the pool runs read-only");
+	}
+	std::filesystem::remove(aresden_file, ec);
+	std::filesystem::rename(real_file, aresden_file, ec);
+	checks.expect(read_text(aresden_file) == kept, "shared store: the unreadable pool file's content is untouched afterwards");
+
+	// L6: a pool at every cap, saved once
+	{
+		shared_store store(settings, dir, corrupt_unix + 5000);
+		store.update(10.0, corrupt_unix + 5010);
+		shared_pool& pool = *store.pool("aresden");
+		for (int i = 0; i < settings.max_spot_records; ++i)
+		{
+			for (int bot = 0; bot < settings.max_reporters; ++bot)
+			{
+				pool.add_visit(std::format("huntzone{} {},{}", i % 7, i % 300, i / 300), 40, build_kind::warrior, std::format("bot-{:06}", bot),
+					{600.0, 40000.0, 30.0, 0.0, false});
+			}
+		}
+		for (int i = 0; i < settings.max_deaths; ++i) pool.add_death("huntzone2", i % 300, i / 300, 12, 40, "bot-000001");
+		for (int i = 0; i < settings.max_hazards; ++i) pool.add_hazard("middleland", i % 300, (i / 300) * 100, 1000 + i, 8, "bot-000001");
+		for (int i = 0; i < settings.max_box_ins; ++i) pool.add_box_in("huntzone3", i % 300, i / 300, "huntzone3 10,10", "bot-000001");
+		for (int i = 0; i < settings.max_legs; ++i) pool.add_leg(std::format("map{}", i % 50), std::format("map{}", i / 50 + 50), 60.0);
+		const auto started = std::chrono::steady_clock::now();
+		store.save_all(corrupt_unix + 5020);   // prunes to the caps first (the file's own death is one over)
+		const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+		const shared_counts full = pool.counts();
+		const std::uintmax_t size = std::filesystem::file_size(aresden_file, ec);
+		checks.expect(!ec && full == shared_counts{3000, 2000, 500, 500, 2000} && size < shared_pool::max_file_bytes, "shared store: a pool at "
+			"every cap (3000 spots of 8 reporters, 2000 deaths, 500 hazards, 500 box-ins, 2000 legs) saves under the file size limit",
+			std::format("{} bytes, save_all {} ms (both factions)", size, ms));
+	}
+	empty_scratch(dir);
+}
+
+/// <summary>Whether from_file_text refuses text and leaves the pool empty.</summary>
+static bool refused(shared_pool& pool, const std::string& text)
+{
+	try
+	{
+		pool.from_file_text(text);
+	}
+	catch (const std::exception&)
+	{
+		return pool.counts() == shared_counts{};
+	}
+	return false;
+}
+
+static void check_pool_file_input(check_list& checks)
+{
+	const shared_settings settings;
+	shared_pool pool("aresden", settings);
+	const std::string head = "{\"version\": 1, \"faction\": \"aresden\", \"pool_clock\": 100";
+	const bool refuses = refused(pool, "{\"version\": 1, \"pool_clock\": 100}")
+		&& refused(pool, "{\"version\": 1, \"faction\": \"aresden\", \"pool_clock\": \"soon\"}")
+		&& refused(pool, "{\"version\": 1, \"faction\": \"aresden\", \"pool_clock\": 1e11}")
+		&& refused(pool, "{\"version\": 1, \"faction\": \"aresden\"}")
+		&& refused(pool, "[1, 2, 3]")
+		&& refused(pool, head + ", \"spots\": [5]}")
+		&& refused(pool, head + ", \"spots\": {\"a\": 1}}")
+		&& refused(pool, head + ", \"deaths\": [{\"map\": \"huntzone1\", \"x\": 1.5, \"y\": 2}]}")
+		&& refused(pool, head + ", \"deaths\": [{\"map\": \"huntzone1\", \"x\": \"1\", \"y\": 2}]}")
+		&& refused(pool, head + ", \"spots\": [{\"key\": \"k\", \"band\": 1, \"build\": \"warrior\", \"seconds\": 1e999}]}")
+		&& refused(pool, head + ", \"legs\": [{\"from\": \"a\", \"dest\": \"b\", \"samples\": \"many\"}]}")
+		&& refused(pool, head + ", \"hazards\": [{\"map\": \"middleland\", \"x\": 1, \"y\": 1}]}");
+	checks.expect(refuses, "shared pool file: a missing faction or pool_clock, a pool_clock that is text or past 1e10, a root that is not an "
+		"object, a spot that is not an object, a list that is an object, a tile that is fractional or text, a non-finite amount, a text "
+		"amount and a hazard with no config_id are all refused, the pool left empty");
+
+	std::string reporters;
+	for (int i = 0; i < 20; ++i) reporters += std::format("{}{{\"bot\": \"bot-{:06}\", \"seconds\": 10, \"clock\": {}}}", i == 0 ? "" : ", ", i, i);
+	const std::string clamped = head + ", \"hazards\": [{\"map\": \"middleland\", \"x\": 5000, \"y\": -3, \"config_id\": 40, \"radius\": 1000000, "
+		"\"clock\": 500}], \"deaths\": [{\"map\": \"huntzone1\", \"x\": 1, \"y\": 1, \"band\": 99999999999}], \"spots\": [{\"key\": \"k\", "
+		"\"band\": 1, \"build\": \"mage\", \"seconds\": 200, \"clock\": 100, \"reporters\": [" + reporters + "]}]}";
+	bool loaded = true;
+	try
+	{
+		pool.from_file_text(clamped);
+	}
+	catch (const std::exception&)
+	{
+		loaded = false;
+	}
+	const hazard_lore* hazard = pool.hazards().empty() ? nullptr : &pool.hazards().front();
+	const spot_lore* lore = pool.find_spot("k", 1, build_kind::mage);
+	double folded = 0.0;
+	for (int i = 0; i < 12; ++i) folded += 10.0 * std::exp(-(100.0 - i) / pool.spot_memory());
+	checks.expect(loaded && hazard && hazard->x == 1023 && hazard->y == 0 && hazard->radius == 64 && hazard->clock == 100.0
+		&& pool.deaths().size() == 1 && pool.deaths().front().band == 1000 && lore && lore->reporters.size() == 8
+		&& lore->reporters.front().bot == "bot-000019" && near_value(lore->others.seconds, folded), "shared pool file: a huge radius, tile and band "
+		"are clamped (64, 0..1023, 1000), a clock past the pool's is brought back, and 20 reporters fold to the newest 8 with the rest in others",
+		lore ? std::format("others {:.3f} s", lore->others.seconds) : std::string("no spot"));
+}
+
+static void check_pool_size_limits(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// The largest pool bots.json allows (every cap and max_reporters at its range's top), with long names and full-precision numbers
+	shared_settings widest;
+	widest.max_spot_records = 3500;
+	widest.max_reporters = 8;
+	widest.max_deaths = 3000;
+	widest.max_hazards = 1000;
+	widest.max_box_ins = 1000;
+	widest.max_legs = 3000;
+	widest.min_weight = 0.0;
+	shared_pool pool("aresden", widest);
+	const auto odd = [](int i) { return 600.0 / 7.0 * (1.0 + (i % 97) / 13.0); };
+	for (int i = 0; i < widest.max_spot_records; ++i)
+	{
+		pool.set_clock(i * 0.37 + 1.0 / 3.0);
+		for (int bot = 0; bot < widest.max_reporters; ++bot)
+		{
+			pool.add_visit(std::format("middleland_dungeon{} {},{}", i % 9, 100 + i % 300, 100 + i / 300), 180, build_kind::warrior,
+				std::format("bot-{:06}", 900000 + bot), {odd(i + bot), odd(i) * 71.0, odd(bot) / 9.0, 1.0 / 7.0, (i + bot) % 3 == 0});
+		}
+	}
+	for (int i = 0; i < widest.max_deaths; ++i) pool.add_death("middleland_dungeon3", 1000 - i % 1000, i / 1000, 123456, 180, "bot-999999");
+	for (int i = 0; i < widest.max_hazards; ++i) pool.add_hazard("middleland_dungeon4", i % 1000, (i / 1000) * 500, 100000 + i, 64, "bot-999999");
+	for (int i = 0; i < widest.max_box_ins; ++i)
+	{
+		pool.add_box_in("middleland_dungeon5", i % 1000, i / 1000, "middleland_dungeon5 1000,1000", "bot-999999");
+	}
+	for (int i = 0; i < widest.max_legs; ++i)
+	{
+		pool.add_leg(std::format("william:cityhall_{}>middleland_dungeon{}", i % 70, i % 70), std::format("middleland_dungeon{}", i / 70 + 100), odd(i));
+	}
+	pool.prune();
+	const std::size_t widest_bytes = pool.to_file_text(1765000000).size() + 1;
+	checks.expect(pool.counts() == shared_counts{3500, 3000, 1000, 1000, 3000} && widest_bytes < shared_pool::max_file_bytes, "shared pool: the "
+		"largest pool the bots.json ranges allow (3500 spots of 8 reporters, 3000 deaths, 1000 hazards, 1000 box-ins, 3000 legs, long names, "
+		"full-precision numbers) stays under the file size limit", std::format("{} bytes of {}", widest_bytes, shared_pool::max_file_bytes));
+
+	// A pool past the limit is never saved: the old file stays
+	const std::filesystem::path dir = config_dir / "brain-check-shared-size";
+	empty_scratch(dir);
+	const shared_settings settings;
+	{
+		shared_store store(settings, dir, 1765000000);
+		store.pool("aresden")->add_death("huntzone1", 1, 1, 3, 1, "bot-000001");
+		store.save_all(1765000001);
+	}
+	const std::string before = read_text(dir / "aresden.json");
+	bool refused_save = false;
+	{
+		shared_store store(settings, dir, 1765000100);
+		shared_pool& big = *store.pool("aresden");
+		const std::string padding(2 * 1024 * 1024, 'k');
+		for (int i = 0; i < 5; ++i) big.add_visit(std::format("{}{}", padding, i), 10, build_kind::mage, "bot-000001", {1.0, 1.0, 0.0, 0.0, false});
+		store.save_all(1765000101);
+		refused_save = big.dirty() && read_text(dir / "aresden.json") == before;
+	}
+	checks.expect(refused_save && !before.empty(), "shared store: a pool over the file size limit is not saved (reported once); the old file stays "
+		"and the pool stays changed in memory");
+	empty_scratch(dir);
+}
+
+void check_shared(check_list& checks, const std::filesystem::path& config_dir)
+{
+	check_pool_size_limits(checks, config_dir);
+	check_pool_fading(checks);
+	check_pool_caps(checks);
+	check_pool_file_input(checks);
+	check_store_files(checks, config_dir);
+}
+
+void check_shared_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167 (HH-0699): every shared key is written with its default on a first run, read when tuned and range-checked
+	const std::filesystem::path dir = config_dir / "brain-check-shared-config";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	const std::string written = read_text(dir / "bots.json");
+	const auto load = [&dir](std::string_view text)
+	{
+		write_text(dir / "bots.json", std::format("{}\n", text));
+		return load_or_create_config(dir);
+	};
+	constexpr std::array keys{"enabled", "dir", "save_seconds", "lock_stale_seconds", "level_band_width", "neighbour_band_weight",
+		"spot_memory_hours", "danger_memory_hours", "hazard_memory_minutes", "box_in_memory_hours", "leg_memory_hours", "min_weight",
+		"max_reporters", "shared_weight", "max_shared_seconds", "min_support", "curiosity_discount", "caution_danger_base",
+		"caution_danger_weight", "shared_death_scale", "shared_bad_end_weight", "hazard_spot_factor", "hazard_map_cost", "crowd_weight",
+		"crowd_free", "leg_seconds_per_cost", "leg_prior_samples", "leg_window_samples", "leg_death_cost", "failed_leg_seconds",
+		"max_leg_seconds", "max_spot_records", "max_deaths", "max_hazards", "max_box_ins", "max_legs", "note_share"};
+	std::size_t present = 0;
+	std::size_t written_keys = 0;
+	try
+	{
+		const nlohmann::ordered_json shared = nlohmann::ordered_json::parse(written).at("shared");
+		written_keys = shared.size();
+		for (const char* key : keys) present += shared.contains(key) ? 1 : 0;
+	}
+	catch (const std::exception&)
+	{
+		present = 0;
+	}
+	const auto tuned = load("{\"shared\": {\"enabled\": false, \"dir\": \"pools\", \"save_seconds\": 30, \"lock_stale_seconds\": 90, "
+		"\"level_band_width\": 5, \"hazard_memory_minutes\": 10, \"max_reporters\": 4, \"max_legs\": 50, \"note_share\": 0.2}}");
+	const auto fast_save = load("{\"shared\": {\"save_seconds\": 5}}");
+	const auto stale_under_save = load("{\"shared\": {\"save_seconds\": 600, \"lock_stale_seconds\": 1199}}");
+	const auto no_reporters = load("{\"shared\": {\"max_reporters\": 0}}");
+	const auto no_dir = load("{\"shared\": {\"dir\": \"\"}}");
+	const auto heavy_weight = load("{\"shared\": {\"min_weight\": 0.6}}");
+	const auto many_reporters = load("{\"shared\": {\"max_reporters\": 9}}");
+	const auto many_spots = load("{\"shared\": {\"max_spot_records\": 3501}}");
+	const auto many_deaths = load("{\"shared\": {\"max_deaths\": 3001}}");
+	const shared_settings defaults;
+	const bool created_ok = created && created->shared.enabled && created->shared.dir == defaults.dir && created->shared.save_seconds == defaults.save_seconds
+		&& created->shared.max_spot_records == defaults.max_spot_records && created->shared.note_share == defaults.note_share
+		&& present == keys.size() && written_keys == keys.size();
+	const shared_settings* s = tuned ? &tuned->shared : nullptr;
+	const bool tuned_ok = s && !s->enabled && s->dir == "pools" && s->save_seconds == 30 && s->lock_stale_seconds == 90 && s->level_band_width == 5
+		&& s->hazard_memory_minutes == 10.0 && s->max_reporters == 4 && s->max_legs == 50 && s->note_share == 0.2;
+	checks.expect(created_ok && tuned_ok && !fast_save && !stale_under_save && !no_reporters && !no_dir && !heavy_weight && !many_reporters
+		&& !many_spots && !many_deaths, "shared config: a first run writes all 37 shared keys with their defaults, tuned keys are read; a save "
+		"under 10 s, a lock staleness under twice save_seconds, 0 or 9 reporters, 3501 spot records, 3001 deaths, an empty dir or a min_weight "
+		"over 0.5 fails the load", std::format("{} of {} keys written", present, keys.size()));
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
+} // namespace hb::bot_host

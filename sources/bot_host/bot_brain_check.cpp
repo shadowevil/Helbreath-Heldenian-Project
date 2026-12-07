@@ -4132,6 +4132,8 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_pvp_config(checks, config_dir);
 	check_thoughts(checks, config_dir);
 	check_thought_config(checks, config_dir);
+	check_shared(checks, config_dir);
+	check_shared_config(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;

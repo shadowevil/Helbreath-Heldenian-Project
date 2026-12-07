@@ -6,6 +6,7 @@
 #include "bot_brain.h"
 #include "bot_config.h"
 #include "bot_session.h"
+#include "bot_shared.h"
 #include "bot_tasks.h"
 #include <cstdint>
 #include <deque>
@@ -75,11 +76,19 @@ struct bot_agent
 /// fails is retried after a growing pause; after max_task_failures in a row the bot is sent home (one report-candidate line).
 /// Every bot's update runs inside a try/catch (HH-0663): an exception logs the bot, task and phase as a report candidate, drops the
 /// task and gives the bot a 60 s wander; a third in an hour logs that bot out where it stands, and one more while it logs out closes
-/// its session. The other bots never notice. Every 10 minutes a row per online bot goes to logs/progress_&lt;start&gt;.csv.</remarks>
+/// its session. The other bots never notice. Every 10 minutes a row per online bot goes to logs/progress_&lt;start&gt;.csv.
+/// It owns the faction pools of shared learning (HH-0699, bot_shared.h) when shared.enabled: loaded here, saved when changed every
+/// shared.save_seconds and once by finish_shared() at the end of the run.</remarks>
 class bot_population
 {
 public:
-	bot_population(const session_context& context, const std::filesystem::path& log_dir);
+	/// <summary>shared_dir: where the faction pool files go (bots.json shared.dir, resolved).</summary>
+	bot_population(const session_context& context, const std::filesystem::path& log_dir, const std::filesystem::path& shared_dir);
+
+	/// <summary>The faction pools; nullptr when shared.enabled is off.</summary>
+	shared_store* shared() { return m_shared.get(); }
+	/// <summary>Saves every pool this host holds and lets its locks go (the end of the run).</summary>
+	void finish_shared();
 
 #ifndef NDEBUG
 	/// <summary>Debug builds: makes the bot with this account number throw from its update 20 s into each session and every 70 s after
@@ -149,6 +158,7 @@ private:
 
 	const session_context& m_context;
 	std::optional<population_wave> m_wave;     // set in the constructor, once its engine is seeded
+	std::unique_ptr<shared_store> m_shared;    // before the agents, so it outlives the brains that will point at it (HH-0699)
 	std::vector<std::unique_ptr<bot_agent>> m_agents;
 	invite_board m_invites;                    // party invites by target, shared by every bot (HH-0670)
 	std::mt19937 m_random;

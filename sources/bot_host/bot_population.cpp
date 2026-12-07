@@ -90,9 +90,20 @@ static std::mt19937 seeded_engine(std::random_device& device, int salt)
 	return std::mt19937(seq);
 }
 
-bot_population::bot_population(const session_context& context, const std::filesystem::path& log_dir)
+bot_population::bot_population(const session_context& context, const std::filesystem::path& log_dir, const std::filesystem::path& shared_dir)
 	: m_context(context)
 {
+	if (context.config.shared.enabled)
+	{
+		try
+		{
+			m_shared = std::make_unique<shared_store>(context.config.shared, shared_dir, unix_seconds());
+		}
+		catch (const std::exception& failure)
+		{
+			hb::logger::warn("Shared pools: cannot be set up ({}); the run goes on without shared learning", failure.what());
+		}
+	}
 	std::random_device device;
 	m_wave.emplace(context.config.population, seeded_engine(device, -1));
 	m_random = seeded_engine(device, -2);
@@ -109,12 +120,12 @@ bot_population::bot_population(const session_context& context, const std::filesy
 		m_agents.push_back(std::move(agent));
 	}
 
-	const auto unix_seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-	const std::filesystem::path csv_file = log_dir / std::format("population_{}.csv", unix_seconds);
+	const std::int64_t started_unix = unix_seconds();
+	const std::filesystem::path csv_file = log_dir / std::format("population_{}.csv", started_unix);
 	m_csv.open(csv_file, std::ios::binary | std::ios::trunc);
 	if (!m_csv) hb::logger::warn("Population: cannot write {}; the run goes on without its CSV", csv_file.string());
 	m_csv << "minute,elapsed_s,target,online,logging_in,in_game,leaving,logins,logouts_inside,logouts_outside,failures,deaths\n";
-	const std::filesystem::path progress_file = log_dir / std::format("progress_{}.csv", unix_seconds);
+	const std::filesystem::path progress_file = log_dir / std::format("progress_{}.csv", started_unix);
 	m_progress.open(progress_file, std::ios::binary | std::ios::trunc);
 	if (!m_progress) hb::logger::warn("Population: cannot write {}; the run goes on without it", progress_file.string());
 	m_progress << "elapsed_s,account,character,build,level,exp,exp_to_next,exp_per_hour,gold,map,deaths,online_s,task,kills,kills_per_hour,"
@@ -137,6 +148,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 void bot_population::update()
 {
 	const bot_time now = now_ms();
+	if (m_shared) m_shared->update(static_cast<double>(now - m_started_ms) / 1000.0, unix_seconds());
 	for (auto& agent : m_agents) update_agent(*agent, now);
 
 	if (m_forced)
@@ -703,6 +715,13 @@ void bot_population::write_progress_rows(bot_time now)
 		m_progress << std::format(",{},{:.0f},{:.0f},{:.2f},{}\n", spot_key, spot.estimate, spot.learned_exp_per_hour, spot.learned_hours, spot.visits);
 	}
 	m_progress.flush();
+}
+
+void bot_population::finish_shared()
+{
+	if (!m_shared) return;
+	m_shared->save_all(unix_seconds());
+	m_shared->release();
 }
 
 void bot_population::log_summary() const

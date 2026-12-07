@@ -234,15 +234,16 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 }
 
 /// <summary>Runs the population until the duration is up or a stop signal came, then lets every bot leave: through a building until
-/// drain_minutes have passed (or a second signal), then where it stands. 0 when it ended without a forced logout.</summary>
+/// drain_minutes have passed (or a second signal), then where it stands. 0 when it ended without a forced logout. The shared pools
+/// (HH-0699) load here and are saved once more after the drain.</summary>
 /// <tags>bot host, population, wave</tags>
 static int run_wave(const bot_config& config, const std::vector<std::string>& names, const chat_book& chat, std::shared_ptr<const bot_secret> secret,
 	const navigation_world& world, const game_data& data, const std::filesystem::path& knowledge_dir, const std::filesystem::path& log_dir,
-	const options& parsed)
+	const std::filesystem::path& shared_dir, const options& parsed)
 {
 	net_service net;
 	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir, chat};
-	bot_population population(context, log_dir);
+	bot_population population(context, log_dir, shared_dir);
 	// The thought stream's endpoint (HH-0698): 127.0.0.1 only; a port it cannot have is a warning, the run goes on
 	thought_server thought_endpoint(thoughts(), log_dir);
 	if (config.thoughts.enabled) thought_endpoint.start();
@@ -273,6 +274,7 @@ static int run_wave(const bot_config& config, const std::vector<std::string>& na
 	}
 
 	net.shutdown();   // lets the closing game connections flush and send their FIN
+	population.finish_shared();
 	population.log_summary();
 	hb::logger::log("--wave finished{}", population.forced() ? " (bots were logged out where they stood)" : "");
 	return population.forced() ? 1 : 0;
@@ -358,7 +360,11 @@ static int run(int argc, char** argv)
 
 	std::signal(SIGINT, on_stop_signal);
 	std::signal(SIGTERM, on_stop_signal);
-	if (!parsed->once) return run_wave(*config, *names, *chat, secret, navigation, *data, knowledge_dir, config_dir / "logs", *parsed);
+	if (!parsed->once)
+	{
+		return run_wave(*config, *names, *chat, secret, navigation, *data, knowledge_dir, config_dir / "logs",
+			resolve_config_path(config_dir, config->shared.dir), *parsed);
+	}
 	return run_once(*config, *names, *chat, secret, navigation, *data, knowledge_dir, number, *parsed);
 }
 

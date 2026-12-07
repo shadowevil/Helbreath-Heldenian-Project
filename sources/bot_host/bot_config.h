@@ -648,6 +648,55 @@ struct thought_settings
 	int save_cooldown_seconds = 30;       // one /save this often; another inside it is refused (429) (1..3600)
 };
 
+/// <summary>Shared learning (HH-0699, d-186): one pool of spot, death, hazard, box-in and door-leg records per faction, kept in
+/// &lt;config&gt;/&lt;dir&gt;/&lt;faction&gt;.json (bot_shared.h). Each key has its range; a value outside it fails the load (d-167).</summary>
+/// <tags>bots.json, shared learning, pool</tags>
+/// <remarks>Every weight fades as exp(-age / memory), the age counted on the pool's clock (the seconds hosts have run), so downtime fades
+/// nothing. A host holds a faction's file through &lt;faction&gt;.json.lock, refreshed every save_seconds; a lock not refreshed for
+/// lock_stale_seconds is taken over, and a host that finds a live one runs with that pool read-only. The read keys (shared_weight onward)
+/// are used from HH-0699 P3 and P4.</remarks>
+struct shared_settings
+{
+	bool enabled = true;                   // off: no pool, no file, no lock
+	std::string dir = "shared";            // relative to the config folder unless absolute
+	int save_seconds = 120;                // a changed pool is saved this often, the lock refreshed as often (10..3600)
+	int lock_stale_seconds = 600;          // a lock not refreshed this long belongs to a host that is gone (30..86400; at least twice save_seconds)
+	int level_band_width = 10;             // levels per band: a record is for band level / width (1..50)
+	double neighbour_band_weight = 0.5;    // the bands either side of a bot's count this much (0..1)
+	double spot_memory_hours = 6.0;        // (0.1..240)
+	double danger_memory_hours = 3.0;      // deaths (0.1..240)
+	double hazard_memory_minutes = 20.0;   // (1..1440)
+	double box_in_memory_hours = 6.0;      // (0.1..240)
+	double leg_memory_hours = 24.0;        // door legs (0.1..720)
+	double min_weight = 0.02;              // a record faded below this is dropped at the next prune (0..0.5)
+	int max_reporters = 8;                 // bots named in a spot record; the oldest folds into "others" (1..8)
+	double shared_weight = 0.5;            // (0..1)
+	double max_shared_seconds = 3600.0;    // (60..86400)
+	int min_support = 3;                   // (1..50)
+	double curiosity_discount = 0.6;       // (0..1)
+	double caution_danger_base = 0.5;      // (0..1)
+	double caution_danger_weight = 0.5;    // (0..1)
+	double shared_death_scale = 2.0;       // (0..40)
+	double shared_bad_end_weight = 0.5;    // (0..1)
+	double hazard_spot_factor = 0.3;       // (0..1)
+	double hazard_map_cost = 3.0;          // (0..50)
+	double crowd_weight = 0.25;            // (0..5)
+	int crowd_free = 1;                    // (0..20)
+	double leg_seconds_per_cost = 30.0;    // (1..600)
+	double leg_prior_samples = 3.0;        // (0..100)
+	int leg_window_samples = 20;           // a leg's mean time averages about this many samples (1..1000)
+	double leg_death_cost = 5.0;           // (0..100)
+	double failed_leg_seconds = 300.0;     // a failed door counts as a leg this long (0..3600)
+	double max_leg_seconds = 1800.0;       // a leg longer than this is dropped (60..7200)
+	// The cap ranges keep the largest pool file under 8 MB (shared_pool::max_file_bytes); the defaults measured 3.0 MB
+	int max_spot_records = 3000;           // per faction; the lowest weight goes first (100..3500)
+	int max_deaths = 2000;                 // (10..3000)
+	int max_hazards = 500;                 // (10..1000)
+	int max_box_ins = 500;                 // (10..1000)
+	int max_legs = 2000;                   // (10..3000)
+	double note_share = 0.1;               // (0..1)
+};
+
 /// <summary>A whole-number range in bots.json, [min, max].</summary>
 /// <tags>bots.json, range</tags>
 struct count_range
@@ -716,6 +765,7 @@ struct bot_config
 	party_settings party;
 	trade_settings trade;
 	thought_settings thoughts;
+	shared_settings shared;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

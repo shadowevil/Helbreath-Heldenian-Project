@@ -55,6 +55,13 @@ void check_thoughts(check_list& checks, const std::filesystem::path& config_dir)
 /// <summary>HH-0698's bots.json keys: defaults written, tuned keys read, bad values refused.</summary>
 void check_thought_config(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0699 P1's checks (bot_shared_check.cpp): the pools' fading, pruning and caps, then the store in a scratch folder under
+/// config_dir (removed): the file round trip, a bad file and another version moved aside, the lock's read-only fallback, a lock taken
+/// from a holder, and a stale lock taken over.</summary>
+void check_shared(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0699's bots.json shared keys: all written with defaults, tuned keys read, bad values refused.</summary>
+void check_shared_config(check_list& checks, const std::filesystem::path& config_dir);
+
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>
 /// <tags>brain, self test, brain check</tags>

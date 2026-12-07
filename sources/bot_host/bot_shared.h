@@ -1,0 +1,352 @@
+// bot_shared.h: shared learning (HH-0699, d-186; plan .claude/design/plans/hh-0699-shared-learning.md): one pool per faction of what the
+// bots learned (spots, deaths, hazards, box-ins, door legs), fading on the pool's own clock, and the store that keeps each pool in
+// <config>/<shared.dir>/<faction>.json. P1 is the store and the file; the bots write to it from P2 and read from it from P3.
+
+#pragma once
+
+#include "bot_config.h"
+#include "bot_knowledge.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace hb::bot_host
+{
+
+/// <summary>One bot's part of a spot record, so a reader can take its own part out (nothing counted twice).</summary>
+/// <tags>shared learning, spot</tags>
+struct spot_reporter
+{
+	std::string bot;       // account name
+	double seconds = 0.0;
+	double exp = 0.0;
+	double bad_ends = 0.0;
+	double clock = 0.0;    // pool clock of its last report; the sums above are faded to it
+	bool operator==(const spot_reporter&) const = default;
+};
+
+/// <summary>What the reporters folded out of a full list added up to.</summary>
+/// <tags>shared learning, spot</tags>
+struct spot_sums
+{
+	double seconds = 0.0;
+	double exp = 0.0;
+	double bad_ends = 0.0;
+	bool operator==(const spot_sums&) const = default;
+};
+
+/// <summary>A faction's time at one hunting spot, for one level band and build.</summary>
+/// <tags>shared learning, spot</tags>
+/// <remarks>Every sum is faded to clock, the pool clock of the last report: its value now is sum x exp(-(now - clock) / spot memory).</remarks>
+struct spot_lore
+{
+	std::string key;       // the spot key (bot_brain spot_view::key)
+	int band = 0;          // level / shared.level_band_width
+	build_kind build = build_kind::warrior;
+	double seconds = 0.0;
+	double exp = 0.0;
+	double kills = 0.0;
+	double deaths = 0.0;
+	double flights = 0.0;
+	double bad_ends = 0.0;
+	double clock = 0.0;
+	std::vector<spot_reporter> reporters;   // at most shared.max_reporters, the oldest folded into others
+	spot_sums others;
+	bool operator==(const spot_lore&) const = default;
+};
+
+/// <summary>A bot of the faction died here.</summary>
+/// <tags>shared learning, death</tags>
+struct death_lore
+{
+	std::string map;
+	int x = 0;
+	int y = 0;
+	int killer_config = -1;   // the killer's npc config id, -1 when not a monster
+	int band = 0;
+	double clock = 0.0;
+	std::string bot;
+	bool operator==(const death_lore&) const = default;
+};
+
+/// <summary>A hostile unit (war unit, guard) seen here, with the true radius of its zone.</summary>
+/// <tags>shared learning, hazard</tags>
+struct hazard_lore
+{
+	std::string map;
+	int x = 0;
+	int y = 0;
+	int config_id = 0;
+	int radius = 0;
+	double clock = 0.0;
+	std::string bot;
+	bool operator==(const hazard_lore&) const = default;
+};
+
+/// <summary>A bot of the faction was boxed in here (HH-0687) while hunting the spot.</summary>
+/// <tags>shared learning, box-in</tags>
+struct box_in_lore
+{
+	std::string map;
+	int x = 0;
+	int y = 0;
+	std::string spot;
+	double clock = 0.0;
+	std::string bot;
+	bool operator==(const box_in_lore&) const = default;
+};
+
+/// <summary>The time a map-to-map leg takes: from going through a door of from to standing on dest ("william:&lt;hall&gt;&gt;&lt;dest&gt;"
+/// for a William teleport).</summary>
+/// <tags>shared learning, route, leg</tags>
+/// <remarks>mean_seconds is a moving average over about shared.leg_window_samples legs and does not fade; samples, deaths and failures
+/// are faded to clock with the leg memory.</remarks>
+struct leg_lore
+{
+	std::string from;
+	std::string dest;
+	double mean_seconds = 0.0;
+	double samples = 0.0;
+	double deaths = 0.0;
+	double failures = 0.0;
+	double clock = 0.0;
+	bool operator==(const leg_lore&) const = default;
+};
+
+/// <summary>One finished visit to a spot, as add_visit takes it.</summary>
+/// <tags>shared learning, spot</tags>
+struct spot_visit
+{
+	double seconds = 0.0;
+	double exp = 0.0;
+	double kills = 0.0;
+	double deaths = 0.0;
+	bool bad_end = false;
+};
+
+/// <summary>Record counts, for logs and checks.</summary>
+struct shared_counts
+{
+	std::size_t spots = 0;
+	std::size_t deaths = 0;
+	std::size_t hazards = 0;
+	std::size_t box_ins = 0;
+	std::size_t legs = 0;
+	bool operator==(const shared_counts&) const = default;
+};
+
+/// <summary>One faction's shared learning: its records and who hunts where right now. Main thread only, like spot_catalogue.</summary>
+/// <tags>shared learning, pool, fading</tags>
+/// <remarks>
+/// - The clock is the pool's own: seconds hosts have run, saved in the file, so downtime fades nothing. The store sets it every tick.
+/// - Every record fades as exp(-(clock - record clock) / memory), each kind with its own memory from bots.json. A write fades the record
+///   to now first, then adds, so old reports weigh less than new ones.
+/// - prune() drops records faded under shared.min_weight, then the lowest weight past each kind's cap.
+/// - Occupancy (spot key to the bots there) is live only, never saved.
+/// </remarks>
+class shared_pool
+{
+public:
+	shared_pool(std::string faction, const shared_settings& settings);
+
+	const std::string& faction() const { return m_faction; }
+	double clock() const { return m_clock; }
+	/// <summary>Moves the clock to seconds; it never goes back.</summary>
+	void set_clock(double seconds);
+	/// <summary>The level band: level / shared.level_band_width.</summary>
+	int band_of(int level) const;
+	/// <summary>exp(-age / memory_seconds), age = clock() - record_clock (0 when the record is newer).</summary>
+	double weight(double record_clock, double memory_seconds) const;
+	double spot_memory() const;
+	double danger_memory() const;
+	double hazard_memory() const;
+	double box_in_memory() const;
+	double leg_memory() const;
+
+	// Writes (HH-0699 P2)
+	/// <summary>A finished visit: its time, exp, kills, deaths and whether it ended badly, into the spot's record for the band and build
+	/// and the bot's reporter entry.</summary>
+	void add_visit(const std::string& spot, int level, build_kind build, const std::string& bot, const spot_visit& visit);
+	/// <summary>A flight from the spot (a route flee or an escape's bad end).</summary>
+	void add_flight(const std::string& spot, int level, build_kind build, const std::string& bot);
+	void add_death(const std::string& map, int x, int y, int killer_config, int level, const std::string& bot);
+	/// <summary>A sighting; the same unit (map and config) seen again within its radius refreshes the record instead of adding one.</summary>
+	void add_hazard(const std::string& map, int x, int y, int config_id, int radius, const std::string& bot);
+	/// <summary>A box-in; the same spot and tile again refreshes the record.</summary>
+	void add_box_in(const std::string& map, int x, int y, const std::string& spot, const std::string& bot);
+	/// <summary>A leg's time; dropped when over shared.max_leg_seconds.</summary>
+	void add_leg(const std::string& from, const std::string& dest, double seconds);
+	/// <summary>A death on the leg: deaths + 1, no time.</summary>
+	void add_leg_death(const std::string& from, const std::string& dest);
+	/// <summary>A failed door: failures + 1 and a sample of shared.failed_leg_seconds.</summary>
+	void add_leg_failure(const std::string& from, const std::string& dest);
+	/// <summary>The bot hunts the spot now (any spot it held before is let go).</summary>
+	void occupy(const std::string& spot, int bot);
+	void vacate(int bot);
+
+	// Reads (HH-0699 P3, P4)
+	const spot_lore* find_spot(const std::string& spot, int band, build_kind build) const;
+	const leg_lore* find_leg(const std::string& from, const std::string& dest) const;
+	/// <summary>The faded weights of the deaths on map within radius tiles (Chebyshev) of x, y.</summary>
+	double death_weight_near(const std::string& map, int x, int y, int radius) const;
+	/// <summary>The faded weights of the hazards on map whose zone (radius + extra) reaches x, y.</summary>
+	double hazard_weight_near(const std::string& map, int x, int y, int extra) const;
+	/// <summary>The faded weights of the box-ins at the spot.</summary>
+	double box_in_weight(const std::string& spot) const;
+	/// <summary>Bots hunting the spot now.</summary>
+	int occupants(const std::string& spot) const;
+	const std::map<std::tuple<std::string, int, build_kind>, spot_lore>& spots() const { return m_spots; }
+	const std::vector<death_lore>& deaths() const { return m_deaths; }
+	const std::vector<hazard_lore>& hazards() const { return m_hazards; }
+	const std::vector<box_in_lore>& box_ins() const { return m_box_ins; }
+	const std::map<std::pair<std::string, std::string>, leg_lore>& legs() const { return m_legs; }
+	shared_counts counts() const;
+
+	// Upkeep and the file
+	/// <summary>Drops records under shared.min_weight, then the lowest weights past each cap. Marks the pool changed when it dropped any.</summary>
+	void prune();
+	bool dirty() const { return m_dirty; }
+	void mark_clean() { m_dirty = false; }
+	/// <summary>Empties the records (occupancy stays, it is live).</summary>
+	void clear();
+	/// <summary>The file's text: {version, faction, saved_at_unix, pool_clock, spots, deaths, hazards, box_ins, legs}, compact.</summary>
+	std::string to_file_text(std::int64_t saved_at_unix) const;
+	/// <summary>Replaces the records and the clock with the file's; throws std::exception (the pool emptied) when the text is not a
+	/// pool file of this version and faction, or holds a number that is not finite or a tile, band or radius that is not a whole number.
+	/// Whole numbers are clamped (tiles 0..1023, radius 0..64, band 0..1000), record clocks to the pool clock (at most 1e10 s); an
+	/// over-long reporter list is folded; the caps apply.</summary>
+	void from_file_text(const std::string& text);
+
+	static constexpr int file_version = 1;
+	/// <summary>A bigger file is refused unread and never saved. A pool at the default caps measured 3.0 MB; the caps' ranges keep the
+	/// largest a bots.json allows under this (checked by --brain-check).</summary>
+	static constexpr std::uintmax_t max_file_bytes = 8u * 1024u * 1024u;
+
+private:
+	/// <summary>Fades the spot's sums to now and returns it, made when missing.</summary>
+	spot_lore& touch_spot(const std::string& spot, int level, build_kind build);
+	/// <summary>Fades the bot's reporter entry to now and returns it, made when missing (the oldest folded into others when full).</summary>
+	spot_reporter& touch_reporter(spot_lore& lore, const std::string& bot);
+	/// <summary>Keeps the newest keep reporters and folds the rest into others, faded from their clocks to the record's (one sort).</summary>
+	void fold_reporters(spot_lore& lore, std::size_t keep) const;
+	leg_lore& touch_leg(const std::string& from, const std::string& dest);
+	void add_leg_sample(leg_lore& leg, double seconds);
+
+	std::string m_faction;
+	const shared_settings& m_settings;
+	double m_clock = 0.0;
+	bool m_dirty = false;
+	std::map<std::tuple<std::string, int, build_kind>, spot_lore> m_spots;
+	std::vector<death_lore> m_deaths;
+	std::vector<hazard_lore> m_hazards;
+	std::vector<box_in_lore> m_box_ins;
+	std::map<std::pair<std::string, std::string>, leg_lore> m_legs;
+	std::map<int, std::string> m_occupied;   // bot number -> the spot it hunts now (live only)
+};
+
+/// <summary>Both factions' pools and their files, owned by bot_population for a wave run (--once never makes one).</summary>
+/// <tags>shared learning, persistence, lock file</tags>
+/// <remarks>
+/// - Files: &lt;dir&gt;/aresden.json and elvine.json, written whole to .tmp and renamed over (as bot_knowledge::save does).
+/// - A file that does not parse, holds another version or faction, or is over shared_pool::max_file_bytes is moved to
+///   .corrupt-&lt;unix&gt; with a report candidate, and its pool starts empty. Only a host holding the lock moves it.
+/// - A file that is there but cannot be read (not a regular file, a sharing lock, an antivirus scan), or cannot be moved aside, is never
+///   written over: the host lets that faction's lock go, runs the pool read-only and tries again every save_seconds. Only a good load,
+///   no file at all, or a bad file moved aside makes a faction writable.
+/// - Lock: &lt;faction&gt;.json.lock holds {token, started_unix, heartbeat_unix}. The heartbeat is rewritten every save_seconds; a lock not
+///   refreshed for lock_stale_seconds is taken over. A lock that cannot be opened counts as live; one that opens but does not parse is
+///   stale only when its file is older than lock_stale_seconds. A host that finds a live lock runs that pool read-only (it learns in
+///   memory, never writes the file) and tries again every save_seconds; on taking the lock then it reloads the file. A lock found holding
+///   another token at a refresh makes the pool read-only. The lock is removed at the end, if still its own. C++20 has no exclusive
+///   create, so the lock is written, renamed into place and read back; two hosts starting in the same instant can both believe they hold
+///   it until the first refresh. Lock .tmp files older than lock_stale_seconds are removed at start.
+/// - Time comes in from the caller (update's run seconds and unix time), so a check can run hours in an instant.
+/// </remarks>
+class shared_store
+{
+public:
+	static constexpr std::array<std::string_view, 2> factions{"aresden", "elvine"};
+
+	/// <summary>Takes each faction's lock and loads its file.</summary>
+	shared_store(const shared_settings& settings, std::filesystem::path dir, std::int64_t unix_now);
+	~shared_store();
+	shared_store(const shared_store&) = delete;
+	shared_store& operator=(const shared_store&) = delete;
+
+	/// <summary>The faction's pool; nullptr for any other name (so a side never invents a file).</summary>
+	shared_pool* pool(std::string_view faction);
+	const shared_pool* pool(std::string_view faction) const;
+	/// <summary>Whether the faction's file is another host's (a live lock): the pool is never saved.</summary>
+	bool read_only(std::string_view faction) const;
+	const std::filesystem::path& dir() const { return m_dir; }
+
+	/// <summary>Each tick: every pool's clock to its loaded clock + run_seconds; every save_seconds the locks are refreshed (or tried
+	/// again), the pools pruned and the changed ones saved. Never throws.</summary>
+	void update(double run_seconds, std::int64_t unix_now);
+	/// <summary>Prunes and saves every pool it holds the lock for, changed or not (the end of a run). Never throws.</summary>
+	void save_all(std::int64_t unix_now);
+	/// <summary>Removes the locks still its own; the destructor does it too. Never throws.</summary>
+	void release();
+
+private:
+	struct faction_file
+	{
+		std::unique_ptr<shared_pool> pool;
+		std::filesystem::path file;
+		std::filesystem::path lock;
+		double base_clock = 0.0;    // the clock the file held at load
+		bool locked = false;        // this host holds the lock
+		bool io_warned = false;     // a lock I/O failure was warned about (once, until the lock works again)
+		bool load_warned = false;   // a file it could not read was warned about (once, until a load works)
+		bool oversize_warned = false;   // a save over max_file_bytes was refused and reported (once, until a save works)
+		bool maybe_locked = false;  // its lock was written but could not be read back: removed at the end if it carries this host's token
+	};
+
+	/// <summary>How a try for the lock ended.</summary>
+	enum class lock_attempt
+	{
+		taken,
+		live,      // another host's live lock (or a fresh one that does not parse)
+		failed,    // the lock could not be read or written (I/O)
+	};
+
+	faction_file* find(std::string_view faction);
+	const faction_file* find(std::string_view faction) const;
+	/// <summary>Takes the lock when there is none, or it is stale, or its own.</summary>
+	lock_attempt try_lock(faction_file& entry, std::int64_t unix_now);
+	/// <summary>Rewrites the lock with a new heartbeat; false (now read-only, warned) when the lock holds another token.</summary>
+	bool refresh_lock(faction_file& entry, std::int64_t unix_now);
+	/// <summary>Writes the lock file with this host's token through .tmp and a rename; false when that failed.</summary>
+	bool write_lock(const faction_file& entry, std::int64_t unix_now) const;
+	/// <summary>Removes the lock if still its own and stops writing the pool.</summary>
+	void drop_lock(faction_file& entry) const;
+	/// <summary>Tries for the lock and, when taken (or always with load_unlocked, at start), reads the file; a file it cannot read
+	/// safely lets the lock go again. A lock I/O failure is warned about once.</summary>
+	void lock_and_load(faction_file& entry, std::int64_t unix_now, bool load_unlocked);
+	/// <summary>Reads the faction's file into its pool (empty when missing; moved aside when bad and the lock is ours). False when the
+	/// file is there but could not be read or moved aside: this host must not write it.</summary>
+	bool load(faction_file& entry, std::int64_t unix_now);
+	/// <summary>Removes lock .tmp files left by a host that died mid-write (older than lock_stale_seconds).</summary>
+	void remove_stale_lock_temporaries() const;
+	/// <summary>Writes the pool through .tmp and a rename; false (logged, still changed) when that failed.</summary>
+	bool save(faction_file& entry, std::int64_t unix_now);
+	void upkeep(std::int64_t unix_now, bool every_pool);
+
+	const shared_settings& m_settings;
+	std::filesystem::path m_dir;
+	std::string m_token;                  // this host's lock token: its start time and a random number
+	std::int64_t m_started_unix = 0;
+	double m_run_seconds = 0.0;
+	double m_next_upkeep_seconds = 0.0;   // run seconds of the next refresh, prune and save
+	std::vector<faction_file> m_files;
+};
+
+} // namespace hb::bot_host

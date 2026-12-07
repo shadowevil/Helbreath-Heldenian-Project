@@ -1,0 +1,1001 @@
+// bot_shared.cpp: the faction pools and their files. Notes: bot_shared.h.
+
+#include "bot_shared.h"
+#include "bot_thoughts.h"
+#include "json.hpp"
+#include "log.h"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <optional>
+#include <random>
+#include <stdexcept>
+#include <system_error>
+
+namespace hb::bot_host
+{
+
+using json = nlohmann::ordered_json;
+
+constexpr double seconds_per_hour = 3600.0;
+constexpr double seconds_per_minute = 60.0;
+
+shared_pool::shared_pool(std::string faction, const shared_settings& settings)
+	: m_faction(std::move(faction))
+	, m_settings(settings)
+{
+}
+
+void shared_pool::set_clock(double seconds)
+{
+	if (seconds > m_clock) m_clock = seconds;
+}
+
+int shared_pool::band_of(int level) const
+{
+	return std::max(level, 0) / std::max(m_settings.level_band_width, 1);
+}
+
+double shared_pool::weight(double record_clock, double memory_seconds) const
+{
+	if (memory_seconds <= 0.0) return 0.0;
+	return std::exp(-std::max(m_clock - record_clock, 0.0) / memory_seconds);
+}
+
+double shared_pool::spot_memory() const { return m_settings.spot_memory_hours * seconds_per_hour; }
+double shared_pool::danger_memory() const { return m_settings.danger_memory_hours * seconds_per_hour; }
+double shared_pool::hazard_memory() const { return m_settings.hazard_memory_minutes * seconds_per_minute; }
+double shared_pool::box_in_memory() const { return m_settings.box_in_memory_hours * seconds_per_hour; }
+double shared_pool::leg_memory() const { return m_settings.leg_memory_hours * seconds_per_hour; }
+
+/// <summary>Chebyshev distance, the game's tile reach.</summary>
+static int tile_distance(int ax, int ay, int bx, int by)
+{
+	return std::max(std::abs(ax - bx), std::abs(ay - by));
+}
+
+void shared_pool::fold_reporters(spot_lore& lore, std::size_t keep) const
+{
+	if (lore.reporters.size() <= keep) return;
+	std::stable_sort(lore.reporters.begin(), lore.reporters.end(), [](const spot_reporter& a, const spot_reporter& b) { return a.clock > b.clock; });
+	const double memory = spot_memory();
+	for (std::size_t i = keep; i < lore.reporters.size(); ++i)
+	{
+		const spot_reporter& folded = lore.reporters[i];
+		const double fade = memory > 0.0 ? std::exp(-std::max(lore.clock - folded.clock, 0.0) / memory) : 0.0;
+		lore.others.seconds += folded.seconds * fade;
+		lore.others.exp += folded.exp * fade;
+		lore.others.bad_ends += folded.bad_ends * fade;
+	}
+	lore.reporters.resize(keep);
+}
+
+spot_lore& shared_pool::touch_spot(const std::string& spot, int level, build_kind build)
+{
+	const int band = band_of(level);
+	auto [found, made] = m_spots.try_emplace({spot, band, build});
+	spot_lore& lore = found->second;
+	if (made)
+	{
+		lore.key = spot;
+		lore.band = band;
+		lore.build = build;
+	}
+	else
+	{
+		const double fade = weight(lore.clock, spot_memory());
+		for (double* sum : {&lore.seconds, &lore.exp, &lore.kills, &lore.deaths, &lore.flights, &lore.bad_ends, &lore.others.seconds,
+			&lore.others.exp, &lore.others.bad_ends})
+		{
+			*sum *= fade;
+		}
+	}
+	lore.clock = m_clock;
+	m_dirty = true;
+	return lore;
+}
+
+spot_reporter& shared_pool::touch_reporter(spot_lore& lore, const std::string& bot)
+{
+	const auto found = std::find_if(lore.reporters.begin(), lore.reporters.end(), [&bot](const spot_reporter& entry) { return entry.bot == bot; });
+	if (found != lore.reporters.end())
+	{
+		const double fade = weight(found->clock, spot_memory());
+		found->seconds *= fade;
+		found->exp *= fade;
+		found->bad_ends *= fade;
+		found->clock = m_clock;
+		return *found;
+	}
+	fold_reporters(lore, static_cast<std::size_t>(std::max(m_settings.max_reporters, 1) - 1));
+	lore.reporters.push_back({bot, 0.0, 0.0, 0.0, m_clock});
+	return lore.reporters.back();
+}
+
+void shared_pool::add_visit(const std::string& spot, int level, build_kind build, const std::string& bot, const spot_visit& visit)
+{
+	spot_lore& lore = touch_spot(spot, level, build);
+	const double bad_end = visit.bad_end ? 1.0 : 0.0;
+	lore.seconds += std::max(visit.seconds, 0.0);
+	lore.exp += std::max(visit.exp, 0.0);
+	lore.kills += std::max(visit.kills, 0.0);
+	lore.deaths += std::max(visit.deaths, 0.0);
+	lore.bad_ends += bad_end;
+	spot_reporter& reporter = touch_reporter(lore, bot);
+	reporter.seconds += std::max(visit.seconds, 0.0);
+	reporter.exp += std::max(visit.exp, 0.0);
+	reporter.bad_ends += bad_end;
+}
+
+void shared_pool::add_flight(const std::string& spot, int level, build_kind build, const std::string& bot)
+{
+	spot_lore& lore = touch_spot(spot, level, build);
+	lore.flights += 1.0;   // on the record only: a flight is no time there, so it does not make the bot a reporter
+}
+
+void shared_pool::add_death(const std::string& map, int x, int y, int killer_config, int level, const std::string& bot)
+{
+	m_deaths.push_back({map, x, y, killer_config, band_of(level), m_clock, bot});
+	m_dirty = true;
+}
+
+void shared_pool::add_hazard(const std::string& map, int x, int y, int config_id, int radius, const std::string& bot)
+{
+	m_dirty = true;
+	const auto same = std::find_if(m_hazards.begin(), m_hazards.end(), [&](const hazard_lore& entry)
+	{
+		return entry.config_id == config_id && entry.map == map && tile_distance(entry.x, entry.y, x, y) <= std::max(entry.radius, radius);
+	});
+	if (same == m_hazards.end())
+	{
+		m_hazards.push_back({map, x, y, config_id, radius, m_clock, bot});
+		return;
+	}
+	*same = {map, x, y, config_id, radius, m_clock, bot};
+}
+
+void shared_pool::add_box_in(const std::string& map, int x, int y, const std::string& spot, const std::string& bot)
+{
+	m_dirty = true;
+	const auto same = std::find_if(m_box_ins.begin(), m_box_ins.end(),
+		[&](const box_in_lore& entry) { return entry.x == x && entry.y == y && entry.map == map && entry.spot == spot; });
+	if (same == m_box_ins.end())
+	{
+		m_box_ins.push_back({map, x, y, spot, m_clock, bot});
+		return;
+	}
+	same->clock = m_clock;
+	same->bot = bot;
+}
+
+leg_lore& shared_pool::touch_leg(const std::string& from, const std::string& dest)
+{
+	auto [found, made] = m_legs.try_emplace({from, dest});
+	leg_lore& leg = found->second;
+	if (made)
+	{
+		leg.from = from;
+		leg.dest = dest;
+	}
+	else
+	{
+		const double fade = weight(leg.clock, leg_memory());
+		leg.samples *= fade;
+		leg.deaths *= fade;
+		leg.failures *= fade;
+	}
+	leg.clock = m_clock;
+	m_dirty = true;
+	return leg;
+}
+
+void shared_pool::add_leg_sample(leg_lore& leg, double seconds)
+{
+	leg.samples += 1.0;
+	// A moving average: the first sample is the mean, later ones weigh 1 / samples, never less than 1 / window
+	const double share = 1.0 / std::clamp(leg.samples, 1.0, static_cast<double>(std::max(m_settings.leg_window_samples, 1)));
+	leg.mean_seconds += (seconds - leg.mean_seconds) * share;
+}
+
+void shared_pool::add_leg(const std::string& from, const std::string& dest, double seconds)
+{
+	if (seconds < 0.0 || seconds > m_settings.max_leg_seconds) return;
+	add_leg_sample(touch_leg(from, dest), seconds);
+}
+
+void shared_pool::add_leg_death(const std::string& from, const std::string& dest)
+{
+	touch_leg(from, dest).deaths += 1.0;
+}
+
+void shared_pool::add_leg_failure(const std::string& from, const std::string& dest)
+{
+	leg_lore& leg = touch_leg(from, dest);
+	leg.failures += 1.0;
+	if (m_settings.failed_leg_seconds > 0.0) add_leg_sample(leg, m_settings.failed_leg_seconds);
+}
+
+void shared_pool::occupy(const std::string& spot, int bot)
+{
+	m_occupied[bot] = spot;
+}
+
+void shared_pool::vacate(int bot)
+{
+	m_occupied.erase(bot);
+}
+
+const spot_lore* shared_pool::find_spot(const std::string& spot, int band, build_kind build) const
+{
+	const auto found = m_spots.find({spot, band, build});
+	return found != m_spots.end() ? &found->second : nullptr;
+}
+
+const leg_lore* shared_pool::find_leg(const std::string& from, const std::string& dest) const
+{
+	const auto found = m_legs.find({from, dest});
+	return found != m_legs.end() ? &found->second : nullptr;
+}
+
+double shared_pool::death_weight_near(const std::string& map, int x, int y, int radius) const
+{
+	double sum = 0.0;
+	for (const death_lore& death : m_deaths)
+	{
+		if (death.map == map && tile_distance(death.x, death.y, x, y) <= radius) sum += weight(death.clock, danger_memory());
+	}
+	return sum;
+}
+
+double shared_pool::hazard_weight_near(const std::string& map, int x, int y, int extra) const
+{
+	double sum = 0.0;
+	for (const hazard_lore& hazard : m_hazards)
+	{
+		if (hazard.map == map && tile_distance(hazard.x, hazard.y, x, y) <= hazard.radius + extra) sum += weight(hazard.clock, hazard_memory());
+	}
+	return sum;
+}
+
+double shared_pool::box_in_weight(const std::string& spot) const
+{
+	double sum = 0.0;
+	for (const box_in_lore& box_in : m_box_ins)
+	{
+		if (box_in.spot == spot) sum += weight(box_in.clock, box_in_memory());
+	}
+	return sum;
+}
+
+int shared_pool::occupants(const std::string& spot) const
+{
+	return static_cast<int>(std::count_if(m_occupied.begin(), m_occupied.end(), [&spot](const auto& entry) { return entry.second == spot; }));
+}
+
+shared_counts shared_pool::counts() const
+{
+	return {m_spots.size(), m_deaths.size(), m_hazards.size(), m_box_ins.size(), m_legs.size()};
+}
+
+/// <summary>Drops the records of a list faded under min_weight, then the oldest past cap (each kind fades with one memory, so the
+/// oldest is the lowest weight). True when any went.</summary>
+template <typename record_type>
+static bool prune_list(std::vector<record_type>& records, const shared_pool& pool, double memory, double min_weight, int cap)
+{
+	const std::size_t before = records.size();
+	std::erase_if(records, [&](const record_type& record) { return pool.weight(record.clock, memory) < min_weight; });
+	const auto limit = static_cast<std::size_t>(std::max(cap, 0));
+	if (records.size() > limit)
+	{
+		std::stable_sort(records.begin(), records.end(), [](const record_type& a, const record_type& b) { return a.clock > b.clock; });
+		records.resize(limit);
+	}
+	return records.size() != before;
+}
+
+/// <summary>prune_list for a keyed map of records.</summary>
+template <typename map_type>
+static bool prune_map(map_type& records, const shared_pool& pool, double memory, double min_weight, int cap)
+{
+	const std::size_t before = records.size();
+	std::erase_if(records, [&](const auto& entry) { return pool.weight(entry.second.clock, memory) < min_weight; });
+	const auto limit = static_cast<std::size_t>(std::max(cap, 0));
+	if (records.size() > limit)
+	{
+		std::vector<typename map_type::iterator> order;
+		order.reserve(records.size());
+		for (auto it = records.begin(); it != records.end(); ++it) order.push_back(it);
+		std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a->second.clock > b->second.clock; });
+		for (std::size_t i = limit; i < order.size(); ++i) records.erase(order[i]);
+	}
+	return records.size() != before;
+}
+
+void shared_pool::prune()
+{
+	const double floor = m_settings.min_weight;
+	bool dropped = prune_map(m_spots, *this, spot_memory(), floor, m_settings.max_spot_records);
+	dropped |= prune_list(m_deaths, *this, danger_memory(), floor, m_settings.max_deaths);
+	dropped |= prune_list(m_hazards, *this, hazard_memory(), floor, m_settings.max_hazards);
+	dropped |= prune_list(m_box_ins, *this, box_in_memory(), floor, m_settings.max_box_ins);
+	dropped |= prune_map(m_legs, *this, leg_memory(), floor, m_settings.max_legs);
+	if (dropped) m_dirty = true;
+}
+
+void shared_pool::clear()
+{
+	m_spots.clear();
+	m_deaths.clear();
+	m_hazards.clear();
+	m_box_ins.clear();
+	m_legs.clear();
+	m_dirty = false;
+}
+
+std::string shared_pool::to_file_text(std::int64_t saved_at_unix) const
+{
+	json spots = json::array();
+	for (const auto& [id, lore] : m_spots)
+	{
+		json reporters = json::array();
+		for (const spot_reporter& reporter : lore.reporters)
+		{
+			reporters.push_back({{"bot", reporter.bot}, {"seconds", reporter.seconds}, {"exp", reporter.exp}, {"bad_ends", reporter.bad_ends},
+				{"clock", reporter.clock}});
+		}
+		spots.push_back({{"key", lore.key}, {"band", lore.band}, {"build", build_name(lore.build)}, {"seconds", lore.seconds}, {"exp", lore.exp},
+			{"kills", lore.kills}, {"deaths", lore.deaths}, {"flights", lore.flights}, {"bad_ends", lore.bad_ends}, {"clock", lore.clock},
+			{"reporters", reporters}, {"others", {{"seconds", lore.others.seconds}, {"exp", lore.others.exp}, {"bad_ends", lore.others.bad_ends}}}});
+	}
+	json deaths = json::array();
+	for (const death_lore& death : m_deaths)
+	{
+		deaths.push_back({{"map", death.map}, {"x", death.x}, {"y", death.y}, {"killer_config", death.killer_config}, {"band", death.band},
+			{"clock", death.clock}, {"bot", death.bot}});
+	}
+	json hazards = json::array();
+	for (const hazard_lore& hazard : m_hazards)
+	{
+		hazards.push_back({{"map", hazard.map}, {"x", hazard.x}, {"y", hazard.y}, {"config_id", hazard.config_id}, {"radius", hazard.radius},
+			{"clock", hazard.clock}, {"bot", hazard.bot}});
+	}
+	json box_ins = json::array();
+	for (const box_in_lore& box_in : m_box_ins)
+	{
+		box_ins.push_back({{"map", box_in.map}, {"x", box_in.x}, {"y", box_in.y}, {"spot", box_in.spot}, {"clock", box_in.clock},
+			{"bot", box_in.bot}});
+	}
+	json legs = json::array();
+	for (const auto& [id, leg] : m_legs)
+	{
+		legs.push_back({{"from", leg.from}, {"dest", leg.dest}, {"mean_seconds", leg.mean_seconds}, {"samples", leg.samples},
+			{"deaths", leg.deaths}, {"failures", leg.failures}, {"clock", leg.clock}});
+	}
+	const json root = {
+		{"version", file_version},
+		{"faction", m_faction},
+		{"saved_at_unix", saved_at_unix},
+		{"pool_clock", m_clock},
+		{"spots", spots},
+		{"deaths", deaths},
+		{"hazards", hazards},
+		{"box_ins", box_ins},
+		{"legs", legs},
+	};
+	return root.dump();
+}
+
+constexpr double max_pool_clock = 1e10;   // seconds; far past any real run, and still exact in a double
+constexpr int max_tile = 1023;
+constexpr int max_radius = 64;
+constexpr int max_band = 1000;
+constexpr int max_config_id = 1000000;
+
+/// <summary>A non-negative amount from a record (0 when missing); throws when it is not a finite number.</summary>
+static double amount(const json& entry, const char* key)
+{
+	const auto found = entry.find(key);
+	if (found == entry.end()) return 0.0;
+	if (!found->is_number()) throw std::runtime_error(std::format("'{}' is not a number", key));
+	const double value = found->get<double>();
+	if (!std::isfinite(value)) throw std::runtime_error(std::format("'{}' is not finite", key));
+	return std::max(value, 0.0);
+}
+
+/// <summary>A present key's whole number, 64-bit (an unsigned one past the signed range is held at its top); throws when it is not one.</summary>
+static std::int64_t whole64(const json& entry, const char* key)
+{
+	const json& value = entry.at(key);
+	if (!value.is_number_integer()) throw std::runtime_error(std::format("'{}' is not a whole number", key));
+	if (!value.is_number_unsigned()) return value.get<std::int64_t>();
+	return static_cast<std::int64_t>(std::min<std::uint64_t>(value.get<std::uint64_t>(),
+		static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())));
+}
+
+/// <summary>A whole number from a record, clamped to [low, high] (fallback when missing); throws when it is not a whole number.</summary>
+static int whole(const json& entry, const char* key, int fallback, int low, int high)
+{
+	if (!entry.contains(key)) return fallback;
+	return static_cast<int>(std::clamp<std::int64_t>(whole64(entry, key), low, high));
+}
+
+/// <summary>A list of records (empty when missing); throws when the key holds anything but an array.</summary>
+static const json& records(const json& root, const char* key)
+{
+	static const json none = json::array();
+	const auto found = root.find(key);
+	if (found == root.end()) return none;
+	if (!found->is_array()) throw std::runtime_error(std::format("'{}' is not a list", key));
+	return *found;
+}
+
+void shared_pool::from_file_text(const std::string& text)
+{
+	clear();
+	const json root = json::parse(text);
+	if (!root.is_object()) throw std::runtime_error("it is not an object");
+	const int version = whole(root, "version", -1, -1, max_config_id);
+	if (version != file_version) throw std::runtime_error(std::format("version {} (this host reads {})", version, file_version));
+	const std::string faction = root.at("faction").get<std::string>();
+	if (faction != m_faction) throw std::runtime_error(std::format("it is the {} pool, not {}", faction, m_faction));
+	if (!root.contains("pool_clock")) throw std::runtime_error("it has no pool_clock");
+	const double pool_clock = amount(root, "pool_clock");
+	if (pool_clock > max_pool_clock) throw std::runtime_error(std::format("pool_clock {} is past {}", pool_clock, max_pool_clock));
+	// A record clock past the pool's (a hand edit) would never fade: brought back to the pool clock
+	const auto clock_of = [pool_clock](const json& entry) { return std::min(amount(entry, "clock"), pool_clock); };
+	const auto tile = [](const json& entry, const char* key) { return whole(entry, key, 0, 0, max_tile); };
+
+	decltype(m_spots) spots;
+	for (const json& entry : records(root, "spots"))
+	{
+		const auto build = parse_build(entry.at("build").get<std::string>());
+		if (!build) throw std::runtime_error(std::format("spot build '{}' is not one", entry.at("build").get<std::string>()));
+		spot_lore lore;
+		lore.key = entry.at("key").get<std::string>();
+		lore.band = whole(entry, "band", 0, 0, max_band);
+		lore.build = *build;
+		lore.seconds = amount(entry, "seconds");
+		lore.exp = amount(entry, "exp");
+		lore.kills = amount(entry, "kills");
+		lore.deaths = amount(entry, "deaths");
+		lore.flights = amount(entry, "flights");
+		lore.bad_ends = amount(entry, "bad_ends");
+		lore.clock = clock_of(entry);
+		for (const json& reporter : records(entry, "reporters"))
+		{
+			lore.reporters.push_back({reporter.at("bot").get<std::string>(), amount(reporter, "seconds"), amount(reporter, "exp"),
+				amount(reporter, "bad_ends"), clock_of(reporter)});
+		}
+		const json others = entry.value("others", json::object());
+		if (!others.is_object()) throw std::runtime_error("spot 'others' is not an object");
+		lore.others = {amount(others, "seconds"), amount(others, "exp"), amount(others, "bad_ends")};
+		spots[{lore.key, lore.band, lore.build}] = std::move(lore);
+	}
+	std::vector<death_lore> deaths;
+	for (const json& entry : records(root, "deaths"))
+	{
+		deaths.push_back({entry.at("map").get<std::string>(), tile(entry, "x"), tile(entry, "y"), whole(entry, "killer_config", -1, -1, max_config_id),
+			whole(entry, "band", 0, 0, max_band), clock_of(entry), entry.value("bot", std::string())});
+	}
+	std::vector<hazard_lore> hazards;
+	for (const json& entry : records(root, "hazards"))
+	{
+		if (!entry.contains("config_id")) throw std::runtime_error("a hazard has no config_id");
+		hazards.push_back({entry.at("map").get<std::string>(), tile(entry, "x"), tile(entry, "y"), whole(entry, "config_id", 0, 0, max_config_id),
+			whole(entry, "radius", 0, 0, max_radius), clock_of(entry), entry.value("bot", std::string())});
+	}
+	std::vector<box_in_lore> box_ins;
+	for (const json& entry : records(root, "box_ins"))
+	{
+		box_ins.push_back({entry.at("map").get<std::string>(), tile(entry, "x"), tile(entry, "y"), entry.value("spot", std::string()),
+			clock_of(entry), entry.value("bot", std::string())});
+	}
+	decltype(m_legs) legs;
+	for (const json& entry : records(root, "legs"))
+	{
+		leg_lore leg{entry.at("from").get<std::string>(), entry.at("dest").get<std::string>(), amount(entry, "mean_seconds"),
+			amount(entry, "samples"), amount(entry, "deaths"), amount(entry, "failures"), clock_of(entry)};
+		legs[{leg.from, leg.dest}] = std::move(leg);
+	}
+
+	// Whole or nothing: only a file read to the end replaces the pool
+	m_clock = pool_clock;
+	m_spots = std::move(spots);
+	m_deaths = std::move(deaths);
+	m_hazards = std::move(hazards);
+	m_box_ins = std::move(box_ins);
+	m_legs = std::move(legs);
+	const auto keep = static_cast<std::size_t>(std::max(m_settings.max_reporters, 1));
+	for (auto& [id, lore] : m_spots) fold_reporters(lore, keep);
+	m_dirty = false;
+	prune();   // bots.json may hold smaller caps than the file was written with
+}
+
+constexpr std::int64_t max_heartbeat_ahead = 86400;   // a heartbeat read further ahead than this is brought back to it
+
+/// <summary>What a lock file says.</summary>
+struct lock_owner
+{
+	enum class state
+	{
+		missing,
+		unknown,   // there, but it could not be opened or read: treated as live
+		garbage,   // it opens but does not parse
+		held,
+	};
+	state status = state::missing;
+	std::string token;
+	std::int64_t heartbeat_unix = 0;
+	bool old = false;   // garbage whose file is older than lock_stale_seconds
+};
+
+/// <summary>A file's whole text; nullopt when it cannot be opened or read to the end (on Linux a folder opens, and its read throws).</summary>
+static std::optional<std::string> read_whole_file(const std::filesystem::path& file)
+{
+	try
+	{
+		std::ifstream in(file, std::ios::binary);
+		if (!in) return std::nullopt;
+		std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+		if (in.bad()) return std::nullopt;
+		return text;
+	}
+	catch (const std::exception&)
+	{
+		return std::nullopt;
+	}
+}
+
+static lock_owner read_lock(const std::filesystem::path& lock, std::int64_t unix_now, int stale_seconds)
+{
+	using state = lock_owner::state;
+	std::error_code ec;
+	const bool exists = std::filesystem::exists(lock, ec);
+	if (ec) return {state::unknown};
+	if (!exists) return {state::missing};
+	const std::optional<std::string> text = read_whole_file(lock);
+	if (!text) return {state::unknown};
+	try
+	{
+		const json root = json::parse(*text);
+		if (!root.is_object() || !root.contains("heartbeat_unix")) throw std::runtime_error("no heartbeat_unix");
+		const std::int64_t beat = whole64(root, "heartbeat_unix");
+		return {state::held, root.at("token").get<std::string>(), std::clamp<std::int64_t>(beat, 0, unix_now + max_heartbeat_ahead)};
+	}
+	catch (const std::exception&)
+	{
+		// Half-written by a host that died mid-write, or a stray file: stale only once it has sat untouched as long as a stale lock
+		const auto written = std::filesystem::last_write_time(lock, ec);
+		const bool old = !ec && std::filesystem::file_time_type::clock::now() - written > std::chrono::seconds(stale_seconds);
+		return {state::garbage, std::string(), 0, old};
+	}
+}
+
+shared_store::shared_store(const shared_settings& settings, std::filesystem::path dir, std::int64_t unix_now)
+	: m_settings(settings)
+	, m_dir(std::move(dir))
+	, m_started_unix(unix_now)
+	, m_next_upkeep_seconds(settings.save_seconds)
+{
+	std::random_device device;
+	const std::uint64_t salt = (static_cast<std::uint64_t>(device()) << 32) | device();
+	m_token = std::format("{}-{:016x}", unix_now, salt);
+	std::error_code ec;
+	std::filesystem::create_directories(m_dir, ec);
+	if (ec) hb::logger::warn("Shared pools: cannot make {} ({}); the pools run in memory only", m_dir.string(), ec.message());
+	remove_stale_lock_temporaries();
+
+	m_files.reserve(factions.size());
+	try
+	{
+		for (const std::string_view faction : factions)
+		{
+			// Into the list first, so a throw below still has its lock released
+			faction_file& entry = m_files.emplace_back();
+			entry.pool = std::make_unique<shared_pool>(std::string(faction), m_settings);
+			entry.file = m_dir / std::format("{}.json", faction);
+			entry.lock = m_dir / std::format("{}.json.lock", faction);
+			lock_and_load(entry, unix_now, true);
+			if (!entry.locked && !entry.io_warned && !entry.load_warned)
+			{
+				hb::logger::warn("Shared pool {}: {} is held by another host (a live lock); this host reads the pool but never writes it, and "
+					"tries for the lock every {} s", faction, entry.file.string(), m_settings.save_seconds);
+			}
+			entry.base_clock = entry.pool->clock();
+		}
+	}
+	catch (...)
+	{
+		release();   // no destructor runs for a constructor that throws
+		throw;
+	}
+}
+
+void shared_store::remove_stale_lock_temporaries() const
+{
+	const auto now = std::filesystem::file_time_type::clock::now();
+	try
+	{
+		std::error_code ec;
+		for (const auto& item : std::filesystem::directory_iterator(m_dir, ec))
+		{
+			try
+			{
+				const std::string name = item.path().filename().string();
+				const bool lock_temporary = name.ends_with(".tmp") && std::any_of(factions.begin(), factions.end(),
+					[&name](std::string_view faction) { return name.starts_with(std::format("{}.json.lock.", faction)); });
+				if (!lock_temporary) continue;
+				std::error_code item_ec;
+				const auto written = std::filesystem::last_write_time(item.path(), item_ec);
+				if (item_ec || now - written <= std::chrono::seconds(m_settings.lock_stale_seconds)) continue;   // perhaps a live host's write
+				if (std::filesystem::remove(item.path(), item_ec)) hb::logger::log("Shared pools: removed a leftover lock file {}", name);
+			}
+			catch (const std::exception& failure)
+			{
+				hb::logger::warn("Shared pools: cannot look at {} ({}); left alone", item.path().string(), failure.what());
+			}
+		}
+	}
+	catch (const std::exception& failure)
+	{
+		hb::logger::warn("Shared pools: cannot list {} for leftover lock files ({})", m_dir.string(), failure.what());
+	}
+}
+
+void shared_store::lock_and_load(faction_file& entry, std::int64_t unix_now, bool load_unlocked)
+{
+	const lock_attempt attempt = try_lock(entry, unix_now);
+	entry.locked = attempt == lock_attempt::taken;
+	if (attempt == lock_attempt::failed && !entry.io_warned)
+	{
+		entry.io_warned = true;
+		hb::logger::warn("Shared pool {}: the lock {} cannot be read or written; this host runs the pool read-only and tries again every {} s",
+			entry.pool->faction(), entry.lock.string(), m_settings.save_seconds);
+	}
+	if (entry.locked) entry.io_warned = false;
+	if (!entry.locked && !load_unlocked) return;
+	if (!load(entry, unix_now)) drop_lock(entry);
+}
+
+void shared_store::drop_lock(faction_file& entry) const
+{
+	if (!entry.locked && !entry.maybe_locked) return;
+	entry.locked = false;
+	entry.maybe_locked = false;
+	const lock_owner owner = read_lock(entry.lock, 0, m_settings.lock_stale_seconds);
+	std::error_code ec;
+	if (owner.status == lock_owner::state::held && owner.token == m_token) std::filesystem::remove(entry.lock, ec);
+}
+
+shared_store::~shared_store()
+{
+	release();
+}
+
+shared_store::faction_file* shared_store::find(std::string_view faction)
+{
+	const auto found = std::find_if(m_files.begin(), m_files.end(), [faction](const faction_file& entry) { return entry.pool->faction() == faction; });
+	return found != m_files.end() ? &*found : nullptr;
+}
+
+const shared_store::faction_file* shared_store::find(std::string_view faction) const
+{
+	const auto found = std::find_if(m_files.begin(), m_files.end(), [faction](const faction_file& entry) { return entry.pool->faction() == faction; });
+	return found != m_files.end() ? &*found : nullptr;
+}
+
+shared_pool* shared_store::pool(std::string_view faction)
+{
+	faction_file* entry = find(faction);
+	return entry ? entry->pool.get() : nullptr;
+}
+
+const shared_pool* shared_store::pool(std::string_view faction) const
+{
+	const faction_file* entry = find(faction);
+	return entry ? entry->pool.get() : nullptr;
+}
+
+bool shared_store::read_only(std::string_view faction) const
+{
+	const faction_file* entry = find(faction);
+	return !entry || !entry->locked;
+}
+
+bool shared_store::write_lock(const faction_file& entry, std::int64_t unix_now) const
+{
+	std::filesystem::path temporary = entry.lock;
+	temporary += std::format(".{}.tmp", m_token);
+	const json root = {{"token", m_token}, {"started_unix", m_started_unix}, {"heartbeat_unix", unix_now}};
+	std::error_code ec;
+	{
+		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+		out << root.dump() << '\n';
+		out.close();
+		if (!out)
+		{
+			std::filesystem::remove(temporary, ec);
+			return false;
+		}
+	}
+	std::filesystem::rename(temporary, entry.lock, ec);
+	if (ec)
+	{
+		std::filesystem::remove(temporary, ec);
+		return false;
+	}
+	return true;
+}
+
+shared_store::lock_attempt shared_store::try_lock(faction_file& entry, std::int64_t unix_now)
+{
+	using state = lock_owner::state;
+	const lock_owner owner = read_lock(entry.lock, unix_now, m_settings.lock_stale_seconds);
+	if (owner.status == state::unknown) return lock_attempt::failed;   // perhaps a live host's: never taken unread
+	if (owner.status == state::garbage)
+	{
+		if (!owner.old) return lock_attempt::live;
+		hb::logger::log("Shared pool {}: the lock {} does not parse and is older than {} s; taken over", entry.pool->faction(), entry.lock.string(),
+			m_settings.lock_stale_seconds);
+	}
+	if (owner.status == state::held && owner.token != m_token)
+	{
+		const std::int64_t stale = m_settings.lock_stale_seconds;
+		// A heartbeat far in the future (a clock set back) is not trusted to stay live either
+		const bool live = !owner.token.empty() && owner.heartbeat_unix + stale > unix_now && owner.heartbeat_unix <= unix_now + stale;
+		if (live) return lock_attempt::live;
+		hb::logger::log("Shared pool {}: the lock {} is stale (last heartbeat {} s ago); taken over", entry.pool->faction(), entry.lock.string(),
+			unix_now - owner.heartbeat_unix);
+	}
+	if (!write_lock(entry, unix_now)) return lock_attempt::failed;
+	// Another host renaming its own in the same instant wins here
+	const lock_owner check = read_lock(entry.lock, unix_now, m_settings.lock_stale_seconds);
+	if (check.status == state::held)
+	{
+		entry.maybe_locked = false;
+		return check.token == m_token ? lock_attempt::taken : lock_attempt::live;
+	}
+	// Written but not read back: the file may carry this host's token, so drop_lock (or the end) removes it if so
+	entry.maybe_locked = true;
+	drop_lock(entry);
+	std::error_code ec;
+	if (std::filesystem::exists(entry.lock, ec) || ec) entry.maybe_locked = true;   // still there, unread: tried again at the end
+	return lock_attempt::failed;
+}
+
+bool shared_store::refresh_lock(faction_file& entry, std::int64_t unix_now)
+{
+	const lock_owner owner = read_lock(entry.lock, unix_now, m_settings.lock_stale_seconds);
+	if (owner.status == lock_owner::state::held && !owner.token.empty() && owner.token != m_token)
+	{
+		entry.locked = false;
+		hb::logger::warn("Shared pool {}: the lock {} now belongs to another host; this host stops writing the pool", entry.pool->faction(),
+			entry.lock.string());
+		return false;
+	}
+	if (write_lock(entry, unix_now))
+	{
+		entry.io_warned = false;
+	}
+	else if (!entry.io_warned)
+	{
+		entry.io_warned = true;
+		hb::logger::warn("Shared pool {}: cannot refresh the lock {}; tried again every {} s", entry.pool->faction(), entry.lock.string(),
+			m_settings.save_seconds);
+	}
+	return true;
+}
+
+bool shared_store::load(faction_file& entry, std::int64_t unix_now)
+{
+	shared_pool& pool = *entry.pool;
+	pool.clear();
+	// The file is there but this host cannot read it: it must never be written over (an empty pool would replace it)
+	const auto unsafe = [&](std::string_view why)
+	{
+		if (!entry.load_warned)
+		{
+			hb::logger::warn("Shared pool {}: {} {}; this host leaves it alone, runs the pool read-only and tries again every {} s", pool.faction(),
+				entry.file.string(), why, m_settings.save_seconds);
+		}
+		else
+		{
+			hb::logger::debug("Shared pool {}: {} {} (again)", pool.faction(), entry.file.string(), why);
+		}
+		entry.load_warned = true;
+		return false;
+	};
+	std::error_code ec;
+	const bool exists = std::filesystem::exists(entry.file, ec);
+	if (ec) return unsafe(std::format("cannot be checked ({})", ec.message()));
+	if (!exists)
+	{
+		entry.load_warned = false;
+		hb::logger::log("Shared pool {}: no file yet ({}); starting empty{}", pool.faction(), entry.file.string(), entry.locked ? "" : " (read-only)");
+		return true;
+	}
+	if (!std::filesystem::is_regular_file(entry.file, ec) || ec) return unsafe("is not a regular file");
+	const std::uintmax_t size = std::filesystem::file_size(entry.file, ec);
+	if (ec) return unsafe(std::format("has no readable size ({})", ec.message()));
+
+	std::string why_bad;   // set when the file was read and is not a pool file: the corrupt path
+	if (size > shared_pool::max_file_bytes)
+	{
+		why_bad = std::format("{} bytes, over the {} a pool file may be", size, shared_pool::max_file_bytes);
+	}
+	else
+	{
+		const std::optional<std::string> text = read_whole_file(entry.file);
+		if (!text) return unsafe("cannot be opened or read to the end");
+		if (text->size() != size) return unsafe(std::format("read {} of its {} bytes", text->size(), size));   // a short read is not a bad file
+		try
+		{
+			pool.from_file_text(*text);
+		}
+		catch (const std::exception& failure)
+		{
+			why_bad = failure.what();
+		}
+	}
+	if (!why_bad.empty())
+	{
+		pool.clear();
+		if (!entry.locked)
+		{
+			// Another host's file: never moved by this one
+			hb::logger::warn("Shared pool {}: {} is not a pool file ({}); held by another host, so left alone; this host starts empty (read-only)",
+				pool.faction(), entry.file.string(), why_bad);
+			return true;
+		}
+		std::filesystem::path aside = entry.file;
+		aside += std::format(".corrupt-{}", unix_now);
+		std::filesystem::rename(entry.file, aside, ec);
+		if (ec) return unsafe(std::format("is not a pool file ({}) and cannot be moved aside ({})", why_bad, ec.message()));
+		report_candidate(std::format("shared-{}", pool.faction()), "shared_file", std::format("shared pool file {} is unreadable ({}); moved to {}, "
+			"starting empty", entry.file.string(), why_bad, aside.filename().string()), "was the shared pool file edited by hand or written by "
+			"another version");
+		entry.load_warned = false;
+		return true;
+	}
+	entry.load_warned = false;
+	const shared_counts counts = pool.counts();
+	hb::logger::log("Shared pool {}: read {}: {} spot records, {} deaths, {} hazards, {} box-ins, {} legs, clock {:.0f} s{}", pool.faction(),
+		entry.file.string(), counts.spots, counts.deaths, counts.hazards, counts.box_ins, counts.legs, pool.clock(),
+		entry.locked ? "" : " (read-only)");
+	return true;
+}
+
+bool shared_store::save(faction_file& entry, std::int64_t unix_now)
+{
+	shared_pool& pool = *entry.pool;
+	const auto started = std::chrono::steady_clock::now();
+	std::filesystem::path temporary = entry.file;
+	temporary += ".tmp";
+	std::error_code ec;
+	std::size_t bytes = 0;
+	try
+	{
+		const std::string text = pool.to_file_text(unix_now);
+		bytes = text.size() + 1;   // with its newline
+		if (bytes > shared_pool::max_file_bytes)
+		{
+			// Written, the next load would refuse it and move it aside: the old file stays, the pool is kept in memory
+			if (!entry.oversize_warned)
+			{
+				entry.oversize_warned = true;
+				report_candidate(std::format("shared-{}", pool.faction()), "shared_oversize", std::format("shared pool {} would be {} bytes, over "
+					"the {} a pool file may be; not saved, {} kept as it was", pool.faction(), bytes, shared_pool::max_file_bytes,
+					entry.file.string()), "are the shared caps in bots.json too high");
+			}
+			return false;
+		}
+		std::filesystem::create_directories(m_dir, ec);
+		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+		out << text << '\n';
+		out.close();   // the flush on close can fail too: check after it
+		if (!out)
+		{
+			hb::logger::warn("Shared pool {}: cannot write {}", pool.faction(), temporary.string());
+			return false;
+		}
+	}
+	catch (const std::exception& failure)
+	{
+		hb::logger::warn("Shared pool {}: cannot save ({}); kept in memory", pool.faction(), failure.what());
+		return false;
+	}
+	std::filesystem::rename(temporary, entry.file, ec);   // replaces the old file on Windows and POSIX alike
+	if (ec)
+	{
+		hb::logger::warn("Shared pool {}: cannot replace {} ({})", pool.faction(), entry.file.string(), ec.message());
+		return false;
+	}
+	pool.mark_clean();
+	entry.oversize_warned = false;
+	hb::logger::debug("Shared pool {}: saved {} bytes in {} ms", pool.faction(), bytes,
+		std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
+	return true;
+}
+
+void shared_store::upkeep(std::int64_t unix_now, bool every_pool)
+{
+	for (faction_file& entry : m_files)
+	{
+		if (entry.locked)
+		{
+			refresh_lock(entry, unix_now);
+		}
+		else
+		{
+			// The other host is gone (or the file readable again): the file is the newer truth, so it replaces what this host learned
+			// while read-only
+			lock_and_load(entry, unix_now, false);
+			if (entry.locked)
+			{
+				hb::logger::log("Shared pool {}: took the lock {}; the pool was read again and is written from now on", entry.pool->faction(),
+					entry.lock.string());
+				entry.base_clock = entry.pool->clock() - m_run_seconds;
+			}
+		}
+		entry.pool->prune();
+		if (entry.locked && (every_pool || entry.pool->dirty())) save(entry, unix_now);
+	}
+}
+
+void shared_store::update(double run_seconds, std::int64_t unix_now)
+{
+	m_run_seconds = run_seconds;
+	for (faction_file& entry : m_files) entry.pool->set_clock(entry.base_clock + run_seconds);
+	if (run_seconds < m_next_upkeep_seconds) return;
+	m_next_upkeep_seconds = run_seconds + m_settings.save_seconds;
+	try
+	{
+		upkeep(unix_now, false);
+	}
+	catch (const std::exception& failure)
+	{
+		hb::logger::warn("Shared pools: upkeep failed ({}); tried again in {} s", failure.what(), m_settings.save_seconds);
+	}
+}
+
+void shared_store::save_all(std::int64_t unix_now)
+{
+	try
+	{
+		upkeep(unix_now, true);
+		for (const faction_file& entry : m_files)
+		{
+			const shared_counts counts = entry.pool->counts();
+			hb::logger::log("Shared pool {}: {} spot records, {} deaths, {} hazards, {} box-ins, {} legs, clock {:.0f} s{}", entry.pool->faction(),
+				counts.spots, counts.deaths, counts.hazards, counts.box_ins, counts.legs, entry.pool->clock(),
+				entry.locked ? std::format("; saved to {}", entry.file.string()) : std::string(" (read-only, not saved)"));
+		}
+	}
+	catch (const std::exception& failure)
+	{
+		hb::logger::warn("Shared pools: the final save failed ({})", failure.what());
+	}
+}
+
+void shared_store::release()
+{
+	for (faction_file& entry : m_files)
+	{
+		try
+		{
+			drop_lock(entry);
+		}
+		catch (...)
+		{
+			// The lock goes stale on its own after lock_stale_seconds
+		}
+	}
+}
+
+} // namespace hb::bot_host
