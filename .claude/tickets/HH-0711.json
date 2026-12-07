@@ -1,0 +1,27 @@
+{
+  "id": "HH-0711",
+  "summary": "Most escaping bots have no recall scroll: carry scrolls by hunting danger and level, not only caution",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T18:42:12Z",
+  "updated": "2026-12-07T18:42:12Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0703"
+    ]
+  },
+  "body": "Most bots that escape have no recall scroll, so they have to flee on foot, and fast packs (helhounds, cyclops) run them down. A bot carries recall scrolls only when its caution is at least `escape.recall_min_caution` (0.3, `bot_config.h:197` as of 2026-12-07). Every death in the HH-0703 run came after an escape or a long chase with no scroll.\n\n| run (16 bots, 30 min) | escapes | with 0 recall scrolls | status |\n|---|---|---|---|\n| HH-0701 | 11 | 7 | measured (grep of `escapes on`) |\n| HH-0702 | 9 | 8 | measured |\n| HH-0703 | 5 | 4 | measured |\n| deaths that followed a no-scroll escape | most of them (HH-0703: both; HH-0702: the only one) | measured for those two runs; not counted for HH-0701 |\n\nThe server refuses a recall within 10 s of damage, so a scroll alone doesn't save a chased bot. But the bot stays alive longer, because once the chase gaps it can read the scroll instead of resting nearby.\n\n**Done when:**\n- Whether a bot buys and carries recall scrolls depends on the danger of where it hunts and on its level, not only on caution. For example, every bot hunting a map with monsters that cast or run fast carries at least `n` scrolls. All keys stay in bots.json (d-167), and personality still varies the count.\n- A low-intelligence bot may forget to restock, through the shared curve (d-182).\n- In a live run, most escapes have a scroll, and no more gold goes on scrolls than the bots can afford (check the shop spend in the log).\n\nSource: HH-0701, HH-0702 and HH-0703 live runs, 2026-12-07.\n"
+}
