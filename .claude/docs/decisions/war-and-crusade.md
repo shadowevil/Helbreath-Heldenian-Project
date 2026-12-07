@@ -10,6 +10,7 @@
 - d-121 Heldenian: no preparation phase for now, a GM start command, the war's id saved with the character. Before changing Heldenian start or points.
 - d-124 World events are started and ended with one GM command, /event. Before adding an event command.
 - d-187 btfield's level-20 random spawn entry 53 (YW-Elvine) becomes the Beholder (22), the PM's call on the user's delegation. Before changing random-spawn tables.
+- d-188 The crusade town event keeps 3.82's six war units (YW/YY/XB/XW/XY by dice), not 2.20's YB only. Before changing the crusade special mob event.
 
 ## d-068 The 3.82 NPC content stays and its lookups are fixed
 
@@ -69,4 +70,11 @@
 - Date: 2026-12-07.
 - Quote: "I don't remember btfield so follow 2.20 and 3.82 and your best judgement" (answering whether `random_mob_generator_level` 20's 5% result 53, YW-Elvine, should be a Beholder, 22, or stay).
 - Decided: on the user's delegation, the PM chose the Beholder (22): 53 is a stale id from the 3.82 table renumbering, 2.20 has no war unit there, and a crusade unit outside a crusade fits neither version.
+- Recorded in: HH-0696.
+
+## d-188 Crusade town event keeps the 3.82 war units
+
+- Date: 2026-12-07.
+- Quote: "Keep 3.82" (answering whether the crusade special mob event on aresden and elvine keeps 3.82's dice over the YW/YY/XB/XW/XY war units or goes back to 2.20's YB-only spawn).
+- Decided: the 3.82 version stays as it is in `entity_manager.cpp`.
 - Recorded in: HH-0696.
