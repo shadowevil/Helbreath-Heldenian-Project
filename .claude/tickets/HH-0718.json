@@ -1,0 +1,24 @@
+{
+  "id": "HH-0718",
+  "summary": "Bots run until out of SP; mages refill with Staminar Recovery, some bots with stamina potions (d-190)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:43:49Z",
+  "updated": "2026-12-07T20:43:49Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0714"
+    ]
+  },
+  "body": "The user ruled on 2026-12-07 (d-190), after seeing bots walk with SP left: \"The average player is going to run and run until they cannot run anymore, a mage with stamina recovery will run indefinitely and fill up with the spell when needed.\", then \"Some players even use stamina potions\".\n\nToday (`sources/bot_host/bot_gait.cpp:111`, HH-0675 / d-171) a bot walks with SP left in four cases:\n1. It is tired: below its stop share (10-25% of max SP), it walks until it is back over its resume share (35-60%).\n2. The last 1-2 tiles of an approach to a target.\n3. The last 0-2 steps of an arrival at a door or counter.\n4. A stroll in town, with a 20-60% chance its last 8 steps are walked.\n\nBots drink revitalizing potions only in a fight (`bot_survival.h:44, 59`, stamina share 0.15). No bot casts Staminar Recovery (magic 23) or Great Staminar Recovery (magic 28). In the side server's first crowded run, 38% of 104,808 steps were runs and none were walked because SP was 0 (measured, `.claude/scratch/pm/side/bothost_run1.log`).\n\nInterim, on the side server's bots.json only: `run_stop_sp_share` 0-0, `run_resume_sp_share` 0.01-0.02, `approach_walk_tiles` 0-0 and `arrive_walk_steps` 0-0.\n\n**Steps:**\n1. Change the gait defaults in `bot_config.h` to match d-190. A bot runs until SP is 0, and no tired pause. Decide whether approach and arrival steps still walk. Strolls in town may stay as they are, since idling is not travelling.\n2. Mages that know Staminar Recovery or Great Staminar Recovery cast it on themselves when SP is low and nothing threatens them, so they run indefinitely. The threshold and the mana floor are bots.json keys (d-167).\n3. Some bots, by a personality trait drawn from bots.json ranges, drink revitalizing potions to refill SP while travelling, not only in fights. Shopping budgets must account for it.\n4. A bot-support check: the run share of steps in a live run, and a mage's stamina casts.\n\n**Done when:** in a side-server run, non-mages run almost every step until they reach 0 SP; mages with the spell refill and keep running; some bots drink stamina potions on the road; and the walk/run counts in the log show it.\n\nSource: user ruling d-190, 2026-12-07.\n"
+}

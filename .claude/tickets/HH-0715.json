@@ -1,0 +1,25 @@
+{
+  "id": "HH-0715",
+  "summary": "Client server selector (main or bot server) with LAN/WAN discovery - parked by the user",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "backlog",
+  "tags": [
+    12,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:13:46Z",
+  "updated": "2026-12-07T20:13:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0714"
+    ]
+  },
+  "body": "The user asked on 2026-12-07 for a server selector in the base client, to pick the main server or the side bot server (HH-0714), with servers announcing themselves over LAN and WAN. Then: \"Nevermind lets scrap that for now\" and \"No need for a mockup either for now\". This ticket parks the idea and keeps the survey.\n\nSurvey (researcher, 2026-12-07, verified unless marked):\n- The client reads one login host and two ports. The defaults are in `sources/client/global_def.h:13-18` (2500 and 9907). They can be overridden with `--login-host/--login-port/--game-port` (`server_address_flags.h`, `wmain.cpp:101-107`). There is no settings.json key for them (guess, from a grep with no hits).\n- The client ignores the game address and port in `PacketLogEnterGameConfirm`. `connect_to_game_server` (`net_link.cpp:715`) uses the login host plus `m_game_server_port`. A client pointed at the side server must also set `--game-port 9917`.\n- The login server accepts only world `WS1` and hard-codes `WS2` (`login_server.cpp:1361`). The realm name \"Apocalypse\" is loaded (`server_config.cpp:999`), but nothing uses it.\n- There is no discovery or UDP channel today. Networking is standalone ASIO over TCP. `asio::ip::udp` is available cross-platform, but nothing wraps it.\n- CControls has `dropdown`, and no listbox. Template screens: `screen_main_menu.cpp`, `screen_login.cpp`.\n\nBefore work starts: the user decides the WAN discovery design, and a mockup in the game's assets gets shown first.\n\n**Done when:** the user picks this up and rules on the design.\n\nSource: user request in chat, 2026-12-07; researcher survey the same day.\n"
+}

@@ -1,0 +1,76 @@
+{
+  "id": "HH-0716",
+  "summary": "Performance metrics: server tick time, bot request latency and time between bot decisions",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:18:53Z",
+  "updated": "2026-12-07T20:32:31Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0714"
+    ]
+  },
+  "body": "The user asked on 2026-12-07: \"Measure performance of both the server and bots - measure the latency and the time between decisions\". Nothing measures these today (researcher survey, 2026-12-07, verified by reading):\n\n- **Server:** `run_game_loop` (`sources/server/wmain.cpp:428`) runs a 20 ms tick (`300 / GameTickMultiplier`, `global_def.h:8`). It has no tick timing, no overrun count and no perf log.\n- **Bot host:** the main loop (`sources/bot_host/main.cpp:263-274`) runs `population.update()` and then sleeps 20 ms, untimed. `navigator::note_sent` (`bot_navigator.cpp:338`) stores `m_pending_sent_ms`, but neither the confirm path (`MotionConfirm`, `on_move_confirm`) nor `on_motion_reject` (:774) computes the reply time. `bot_session::update` (`bot_session.cpp:189`) and `bot_brain::update` (`bot_brain.cpp:112`) are untimed.\n\nMeasured from outside on the side server with 200 bots (2026-12-07 14:16, 30 s sample):\n\n| process | CPU (one core) | working set |\n|---|---|---|\n| side server | 39% | 522 MB |\n| bot host | 52% | 90 MB |\n| game/server (idle) | 4% | 478 MB |\n\n**Steps:**\n1. Server: a rolling window of tick time (min, avg, p95, max), whole-pass time, the count of late ticks (gap over 2 periods), and split times for npc_process, msg_process and force_recall_process. Log one line every N seconds; N is a server.json key.\n2. Bot host latency: request-to-reply time for each sent move or step (confirm or reject), by kind, plus attack and magic replies where they have a pending state. Log host-wide rolling stats every N seconds.\n3. Bot host decisions: the time per `bot_brain::update` call and the gap between one bot's successive decisions (host-wide distribution), plus `population.update()` time against the 20 ms tick.\n4. Every interval and window size is a bots.json or server.json key with a default (d-167). No per-tick allocations.\n\n**Done when:** both logs carry the periodic lines, and a side-server run with 200 bots records the numbers here.\n\nSource: user request in chat, 2026-12-07; researcher survey the same day.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Server tick metrics",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Rolling tick stats and late-tick count logged",
+          "status": "done",
+          "started": "2026-12-07T20:18:59Z",
+          "done": "2026-12-07T20:24:40Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Bot host latency and decision metrics",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Request-to-reply latency by kind",
+          "status": "done",
+          "started": "2026-12-07T20:32:31Z",
+          "done": "2026-12-07T20:32:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Decision time and gap between decisions",
+          "status": "done",
+          "started": "2026-12-07T20:32:31Z",
+          "done": "2026-12-07T20:32:31Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Measured on the side server",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "200-bot run numbers recorded",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -14,6 +14,7 @@
 - d-174 Opt-in exploit-hunting bots, 10 per side, probe gameplay and protocol and report. Before building or enabling exploit bots.
 - d-175 Every player-facing feature gets a blocking bot-support sub-task. Before filing or closing a feature ticket.
 - d-182 Every bot has an intelligence from 0.0 (a new player) to 1.0 (perfect play) that scales how well it decides and moves. Before writing or tuning any bot decision.
+- d-190 Bots run until they cannot run any more, then refill SP: mages with the stamina spell, and some bots with stamina potions. Before changing bot movement or stamina use.
 
 ## d-159 Bots behave like real players
 
@@ -85,3 +86,10 @@
 - Decided: every bot has an intelligence value from 0.0 to 1.0, a personality trait drawn per bot from a range in bots.json (d-167). At 1.0 it plays perfectly: best targets, positions, loadout, timing and moves. Lower values let mistakes happen (getting surrounded, a poor loadout, a late potion, a bad spot or route), more often the lower it goes; near 0 it plays like a new player. Every bot decision reads it, today's behaviours and every new one. Then: "But this should be a single slider toggle - so it controls every aspect of intelligence, not individual" - one intelligence value per bot drives all of it; there are no separate per-aspect intelligence settings.
 - Recorded in: HH-0688.
 
+
+## d-190 Bots run until they are out of stamina
+
+- Date: 2026-12-07.
+- Quotes: "The average player is going to run and run until they cannot run anymore, a mage with stamina recovery will run indefinitely and fill up with the spell when needed.", then "Some players even use stamina potions".
+- Decided: a bot runs until its SP runs out, with no rest-to-a-share pause while travelling. A mage that knows Staminar Recovery refills SP with it when needed and so runs indefinitely. Some bots, by personality, refill with stamina (revitalizing) potions. This narrows d-171 on where a bot walks.
+- Recorded in: HH-0718.
