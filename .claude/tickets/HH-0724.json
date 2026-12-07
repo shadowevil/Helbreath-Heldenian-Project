@@ -1,7 +1,7 @@
 {
   "id": "HH-0724",
   "summary": "Spectate mirrors the watched player's party, trade and query dialogs to the spectator",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:12:39Z",
-  "updated": "2026-12-07T21:12:39Z",
+  "updated": "2026-12-07T21:19:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,70 @@
       "HH-0719"
     ]
   },
-  "body": "While spectating a bot on the side server, the user saw bot party invites and a \"Your party has been dismissed\" dialog pop up (2026-12-07): \"I also noticed the bots get random party invites?\", \"\\\"Party was dismissed\\\" dialog pops up\", \"I am spectating, so maybe it's a bug on that part?\".\n\nCause (researcher, 2026-12-07, verified by reading):\n- **Server:** `spectate.cpp:310-313` taps the watched player's socket, and `forward` (`:198-208`) sends every payload to the watching GMs. The `mirrored()` filter (`:162-178`) drops only config messages, `ResponseInitPlayer`, and `Notify::ForceDisconn/ServerChange/OnlineList/OnlineListDelta`. So `Notify::Party` (dismissed, member events), `Notify::QueryJoinParty` (the invite dialog), `OpenExchangeWindow` (trade) and other personal dialog notifies reach the spectator.\n- **Client:** `HandleParty` (`network_messages_party.cpp:47-53`, which force-opens the Party dialog), `HandleQueryJoinParty` (`:135`) and the exchange handlers never check `spectate::is_active()`.\n\n**Steps:**\n1. Server: in `mirrored()`, block every notify that opens a dialog or asks the player something: party invite, party result and dismissal, trade/exchange open and confirm, and any other `Query*` or request. Scan `network_message_manager.cpp:240-330` for the full list. Keep the world view, entities and motion, the watched player's stats, HP/MP/SP, inventory, map and chat. The watched player's party member list may pass, for a party HUD, if the client shows it without opening a dialog.\n2. Client: a spectating client never opens these dialogs. Add an `is_active()` guard in each handler as a second line of defence.\n3. Live check: spectate a bot that joins and leaves parties and gets invited, and confirm no dialog pops up.\n\n**Done when:** a spectating admin sees no party, trade or query dialogs from the watched player in a live check on the side server.\n\nSource: user reports in chat, 2026-12-07; researcher trace the same day.\n"
+  "body": "While spectating a bot on the side server, the user saw bot party invites and a \"Your party has been dismissed\" dialog pop up (2026-12-07): \"I also noticed the bots get random party invites?\", \"\\\"Party was dismissed\\\" dialog pops up\", \"I am spectating, so maybe it's a bug on that part?\".\n\nCause (researcher, 2026-12-07, verified by reading):\n- **Server:** `spectate.cpp:310-313` taps the watched player's socket, and `forward` (`:198-208`) sends every payload to the watching GMs. The `mirrored()` filter (`:162-178`) drops only config messages, `ResponseInitPlayer`, and `Notify::ForceDisconn/ServerChange/OnlineList/OnlineListDelta`. So `Notify::Party` (dismissed, member events), `Notify::QueryJoinParty` (the invite dialog), `OpenExchangeWindow` (trade) and other personal dialog notifies reach the spectator.\n- **Client:** `HandleParty` (`network_messages_party.cpp:47-53`, which force-opens the Party dialog), `HandleQueryJoinParty` (`:135`) and the exchange handlers never check `spectate::is_active()`.\n\n**Steps:**\n1. Server: in `mirrored()`, block every notify that opens a dialog or asks the player something: party invite, party result and dismissal, trade/exchange open and confirm, and any other `Query*` or request. Scan `network_message_manager.cpp:240-330` for the full list. Keep the world view, entities and motion, the watched player's stats, HP/MP/SP, inventory, map and chat. The watched player's party member list may pass, for a party HUD, if the client shows it without opening a dialog.\n2. Client: a spectating client never opens these dialogs. Add an `is_active()` guard in each handler as a second line of defence.\n3. Live check: spectate a bot that joins and leaves parties and gets invited, and confirm no dialog pops up.\n\n**Done when:** a spectating admin sees no party, trade or query dialogs from the watched player in a live check on the side server.\n\nSource: user reports in chat, 2026-12-07; researcher trace the same day.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-12-07T21:15:53Z",
+      "body": "2026-12-07 ruling d-191 (user): \"We should see everything the player sees but not as if it's our own - as if it's theirs - so check for other gaps like that - I also noticed when I moved something around in the specatee's inventory, closing and reopening did not restore the original - we should add that in.\""
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Block interactive notifies for spectators",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Server mirrored() filter",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Client drops_notify second line",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Inventory layout restore on reopen",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Snapshot before first local move",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Restore in inventory on_enable",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Audit gaps and follow-ups",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Audit table in report",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

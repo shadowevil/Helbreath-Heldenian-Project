@@ -206,6 +206,7 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 	if (msg_id == MsgId::Notify)
 	{
+		if (hb::client::spectate::drops_notify(header->msg_type)) return true;
 		switch (header->msg_type)
 		{
 		// Stats

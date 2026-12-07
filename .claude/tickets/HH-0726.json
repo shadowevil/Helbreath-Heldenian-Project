@@ -1,0 +1,24 @@
+{
+  "id": "HH-0726",
+  "summary": "Spectate: show the watched player's personal events as theirs; close the crusade, level-up and quest dialog gaps",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:18:41Z",
+  "updated": "2026-12-07T21:18:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0724"
+    ]
+  },
+  "body": "Follow-up to HH-0724 (d-191: \"We should see everything the player sees but not as if it's our own - as if it's theirs\"). HH-0724 blocks the watched player's personal dialogs (party, trade, resurrect, NPC talk, shop quotes) on both sides instead of presenting them.\n\nLeft (review of HH-0724, 2026-12-07, by reading, unverified live):\n- Present the blocked events read-only as the watched player's (a notice line such as \"<name> was invited to a party\"), with localization lines and manifest entries.\n- Crusade dialogs still open while spectating: `HandleCrusade` (`network_messages_crusade.cpp:30-75`) opens CrusadeJob and Text 800-802; also `:294`, `:412`, `:662`, `:679`.\n- The level-up prompt (`dialog_box_status_overlay.cpp:126`, `dialog_box_character.cpp:503`) may open LevelUpSetting from the watched player's mirrored stat points.\n- Quest notifies (`network_message_manager.cpp:304-308`), Text 1000 and Help (`network_messages_system.cpp:961`, `:965`) not traced. Map, GuideMap and WarningBattleArea are probably wanted (what the player sees).\n- The inventory restore can overwrite a fresh server position for an item the watched player moved between the spectator's move and the reopen (`spectate_view.cpp:223-236`).\n\n**Done when:** every personal event shows as the watched player's, no spectator-owned dialog opens, checked live on the side server.\n\nSource: HH-0724 editor and review reports, 2026-12-07.\n"
+}

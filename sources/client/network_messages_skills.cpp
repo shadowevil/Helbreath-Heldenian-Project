@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "spectate_view.h"
 #include "floating_text_manager.h"
 #include "event_list_manager.h"
 #include "network_message_manager.h"
@@ -305,7 +306,8 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		apply_stat_snapshot(game, *pkt);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ChangeStatsMajestic);
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
+		if (!hb::client::spectate::is_active())
+			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
 	}
 
 	void HandleForceMasteryRefresh(CGame* game, char* data, uint32_t msg_size)

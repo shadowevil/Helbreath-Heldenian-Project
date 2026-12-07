@@ -1,0 +1,54 @@
+{
+  "id": "HH-0725",
+  "summary": "Bot metrics dashboard: local web page with exp/h, level, population, perf and reports",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:17:12Z",
+  "updated": "2026-12-07T21:17:19Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0714"
+    ]
+  },
+  "body": "The user asked on 2026-12-07: \"While we are waiting can we build a website that I can host locally to see the metrics of the bots such as exp per hour, average level per hour etc... just general information with graphs and professional looking UI\", then \"Maybe also see their bug or exploit reports\".\n\nSources (read-only): `game/bot_server/bots/logs/population_*.csv`, `bots/brains/*.json`, the bot host stdout log (visit exp/h, level at logout, deaths, Perf, Population lines), the side server Perf lines, `bots/reports/` (created by the host, empty until the exploit bots of HH-0677 run), report candidates in the logs and the thought stream on 127.0.0.1:9921.\n\n**Done when:** a stdlib Python server in `tools/bot_dashboard/` serves a dashboard with charts for exp/h, average level over time, online count, deaths and kills, server and bot host perf, plus a reports panel, and it is open in the in-app browser.\n\nSource: user request in chat, 2026-12-07.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Dashboard served locally",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Parsers for CSV, brains, logs, reports",
+          "status": "active",
+          "started": "2026-12-07T21:17:19Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Server and page with charts",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Open in the in-app browser",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

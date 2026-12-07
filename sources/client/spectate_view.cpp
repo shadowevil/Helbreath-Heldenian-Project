@@ -43,6 +43,18 @@ namespace hb::client::spectate
 		int own_party_status = 0;             // the GM's own party state (its member list comes from the server)
 		std::vector<std::string> own_whispers; // the GM's own whisper targets, most recent first
 		int own_whisper_index = 0;
+
+		/// <summary>One bag slot as the server last sent it.</summary>
+		struct bag_slot
+		{
+			bool held = false;
+			int id_num = 0;
+			short x = 0;
+			short y = 0;
+		};
+		bool bag_noted = false;
+		std::array<bag_slot, hb::shared::limits::MaxItems> bag{};
+		std::array<char, hb::shared::limits::MaxItems> bag_order{};
 	};
 
 	/// <summary>Keeps the GM's own party state and whisper targets as the spectate begins, for restore_own_state.</summary>
@@ -169,6 +181,61 @@ namespace hb::client::spectate
 		return spectate_state::get().player;
 	}
 
+	bool drops_notify(std::uint16_t notify_type)
+	{
+		if (!is_active()) return false;
+		switch (notify_type)
+		{
+		case Notify::Party:
+		case Notify::PartyMember:
+		case Notify::QueryJoinParty:
+		case Notify::OpenExchangeWindow:
+		case Notify::set_exchange_item:
+		case Notify::ExchangeItemComplete:
+		case Notify::cancel_exchange_item:
+		case Notify::ResurrectPlayer:
+		case Notify::NpcTalk:
+		case Notify::SellItemPrice:
+		case Notify::RepairItemPrice:
+		case Notify::RepairAllPrices:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	void note_bag_move(CGame* game)
+	{
+		spectate_state& state = spectate_state::get();
+		if (!state.active || state.bag_noted) return;
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		{
+			const CItem* item = game->m_player->m_item_list[i].get();
+			state.bag[i] = item ? spectate_state::bag_slot{true, item->m_id_num, item->m_x, item->m_y} : spectate_state::bag_slot{};
+			state.bag_order[i] = game->m_item_order[i];
+		}
+		state.bag_noted = true;
+	}
+
+	void restore_bag_layout(CGame* game)
+	{
+		spectate_state& state = spectate_state::get();
+		if (!state.active || !state.bag_noted) return;
+		state.bag_noted = false;
+		bool same_items = true;
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		{
+			CItem* item = game->m_player->m_item_list[i].get();
+			const spectate_state::bag_slot& slot = state.bag[i];
+			if ((item != nullptr) != slot.held) { same_items = false; continue; }
+			if (item == nullptr) continue;
+			if (item->m_id_num != slot.id_num) { same_items = false; continue; }
+			item->m_x = slot.x;
+			item->m_y = slot.y;
+		}
+		if (same_items) std::copy(state.bag_order.begin(), state.bag_order.end(), game->m_item_order);
+	}
+
 	void reset()
 	{
 		spectate_state::get() = spectate_state{};
@@ -191,6 +258,7 @@ namespace hb::client::spectate
 		state.player.object_id = pkt->object_id;
 		state.player.position = pkt->position;
 		state.player.count = pkt->count;
+		state.bag_noted = false;
 
 		// Before the snapshot, which places "me" under this name
 		game->m_player->m_player_name = state.player.name;

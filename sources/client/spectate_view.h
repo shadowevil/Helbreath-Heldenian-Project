@@ -65,6 +65,22 @@ namespace hb::client::spectate
 	/// <tags>spectate, send, gate</tags>
 	[[nodiscard]] bool admits_packet(const char* data, std::size_t size);
 
+	/// <summary>Whether a notify is dropped while spectating: one that opens a dialog or asks "me" something (a party
+	/// invite or result, a trade, a resurrect offer, an NPC talk, a shop quote). Second line behind the server's filter
+	/// (HH-0724); a read-only "as theirs" presentation is HH-0726.</summary>
+	/// <tags>spectate, notify, dialog</tags>
+	[[nodiscard]] bool drops_notify(std::uint16_t notify_type);
+
+	/// <summary>Spectating, remembers the bag's layout (item positions and order) as the server last sent it, before the
+	/// GM's first local move; kept until restore_bag_layout.</summary>
+	/// <tags>spectate, inventory, read-only</tags>
+	void note_bag_move(CGame* game);
+
+	/// <summary>Puts the remembered bag layout back, item by item where the slot still holds the same item: the bag shows
+	/// the watched player's real layout again when it opens.</summary>
+	/// <tags>spectate, inventory, read-only</tags>
+	void restore_bag_layout(CGame* game);
+
 	/// <summary>Keeps "me" on the watched player's tile: an entry about the local object id that names a tile moves the
 	/// player there (the client never predicted the move).</summary>
 	/// <tags>spectate, entity updates, motion</tags>

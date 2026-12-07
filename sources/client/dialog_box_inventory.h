@@ -18,6 +18,9 @@ public:
 	PressResult on_press() override;
 	bool on_item_drop() override;
 
+	/// <summary>Spectating, opening the bag shows the watched player's real layout again, undoing the GM's local moves.</summary>
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
+
 	bool cancels_text_input_on_enable() const override { return false; }
 
 	/// <summary>Returns where a picture with the frame rect draws for a stored position, relative to the dialog: moved by

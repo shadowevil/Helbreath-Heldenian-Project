@@ -498,6 +498,12 @@ bool DialogBox_Inventory::on_double_click()
 	return true;
 }
 
+bool DialogBox_Inventory::on_enable(int type, int64_t v1, int v2, std::string_view string)
+{
+	if (hb::client::spectate::is_active()) hb::client::spectate::restore_bag_layout(m_game);
+	return true;
+}
+
 PressResult DialogBox_Inventory::on_press()
 {
 	// A spectating GM may pick a bag item up to move it on this screen only (d-180); nothing is pointed at or used
@@ -525,6 +531,7 @@ PressResult DialogBox_Inventory::on_press()
 		const std::optional<hb::client::kit_point> place = pressed_place(*item, cfg, mouse_x, mouse_y);
 		if (!place) continue;
 
+		if (spectating) hb::client::spectate::note_bag_move(m_game);
 		inventory_manager::get().set_item_order(0, item_id);
 
 		bool handled_pointing = false;

@@ -157,8 +157,34 @@ static bool is_config_message(std::uint32_t msg_id)
 	}
 }
 
+/// <summary>Whether a notify opens a dialog or asks the watched player something (a party invite or result, a trade, a
+/// resurrect offer, an NPC talk, a shop quote): a spectator never sees it, so none of it pops up on its screen (HH-0724).</summary>
+/// <remarks>The party member list (PartyMembers) is not here: it only feeds a name list and opens nothing.</remarks>
+static bool opens_personal_dialog(std::uint16_t notify_type)
+{
+	switch (notify_type)
+	{
+	case Notify::Party:
+	case Notify::PartyMember:
+	case Notify::QueryJoinParty:
+	case Notify::OpenExchangeWindow:
+	case Notify::set_exchange_item:
+	case Notify::ExchangeItemComplete:
+	case Notify::cancel_exchange_item:
+	case Notify::ResurrectPlayer:
+	case Notify::NpcTalk:
+	case Notify::SellItemPrice:
+	case Notify::RepairItemPrice:
+	case Notify::RepairAllPrices:
+		return true;
+	default:
+		return false;
+	}
+}
+
 /// <summary>Whether a payload of the watched player's stream goes to its GMs: not what would act on the GM's own
-/// connection or session (login, config caches, a disconnect or server change, the player's own /online list).</summary>
+/// connection or session (login, config caches, a disconnect or server change, the player's own /online list) and not a
+/// personal dialog or query.</summary>
 static bool mirrored(const char* data, std::size_t size)
 {
 	if (size < sizeof(hb::net::PacketHeader)) return true;
@@ -171,7 +197,8 @@ static bool mirrored(const char* data, std::size_t size)
 		return false;
 	case MsgId::Notify:
 		return (header.msg_type != Notify::ForceDisconn) && (header.msg_type != Notify::ServerChange)
-			&& (header.msg_type != Notify::OnlineList) && (header.msg_type != Notify::OnlineListDelta);
+			&& (header.msg_type != Notify::OnlineList) && (header.msg_type != Notify::OnlineListDelta)
+			&& !opens_personal_dialog(header.msg_type);
 	default:
 		return true;
 	}
