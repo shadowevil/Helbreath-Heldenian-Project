@@ -1,7 +1,7 @@
 {
   "id": "HH-0702",
   "summary": "Escape fires too late against burst damage: weigh incoming damage per round, not only the HP line",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T16:00:15Z",
-  "updated": "2026-12-07T16:00:15Z",
+  "updated": "2026-12-07T16:50:36Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,5 +23,63 @@
       "HH-0701"
     ]
   },
-  "body": "The escape fires only once HP is under the flee line. Against burst damage the bot drops from well above the line to nearly dead between two checks, so the escape starts too late:\n- bot-000010 went from 109 to 20 HP in 0.6 s against threat 80 (HH-0697 live run, 2026-12-07).\n- bot-000013 started its escape at 3/130 HP.\n- In an earlier run, a level 41 warrior went from 151 to 6 HP in about 1 s against a YW-Aresden.\n\nHelhound packs deal about 35 per hit. The HH-0701 editor found this while fixing chased bots and left it out of scope, because it changes escapes for every bot.\n\n| fact | value | status |\n|---|---|---|\n| 109 to 20 HP in 0.6 s (threat 80) | bot-000010, `.claude/scratch/pm/hh0697/live1.log` | measured |\n| escape started at 3/130 HP | bot-000013, same log | measured |\n| helhound hit size | about 35 | derived (editor) |\n\n**Done when:**\n- The escape decision also weighs incoming damage per round, and the threat from what is adjacent and closing. It fires while the bot can still survive the next round or two: HP minus expected damage over the next N rounds is under the line, with N keyed.\n- Bots with health potions drink earlier against a burst for the same reason.\n- Every constant is in bots.json (d-167). Intelligence below 1 may misjudge through the shared curve (d-182).\n- In a live run, no escape starts below about 10% HP after a fall from above the flee line within one second.\n- Deaths do not rise, and needless escapes do not jump: compare escape counts against the HH-0697 and HH-0700 runs.\n\nSource: HH-0701 editor findings and the HH-0697 live run, 2026-12-07.\n"
+  "body": "The escape fires only once HP is under the flee line. Against burst damage the bot drops from well above the line to nearly dead between two checks, so the escape starts too late:\n- bot-000010 went from 109 to 20 HP in 0.6 s against threat 80 (HH-0697 live run, 2026-12-07).\n- bot-000013 started its escape at 3/130 HP.\n- In an earlier run, a level 41 warrior went from 151 to 6 HP in about 1 s against a YW-Aresden.\n\nHelhound packs deal about 35 per hit. The HH-0701 editor found this while fixing chased bots and left it out of scope, because it changes escapes for every bot.\n\n| fact | value | status |\n|---|---|---|\n| 109 to 20 HP in 0.6 s (threat 80) | bot-000010, `.claude/scratch/pm/hh0697/live1.log` | measured |\n| escape started at 3/130 HP | bot-000013, same log | measured |\n| helhound hit size | about 35 | derived (editor) |\n\n**Done when:**\n- The escape decision also weighs incoming damage per round, and the threat from what is adjacent and closing. It fires while the bot can still survive the next round or two: HP minus expected damage over the next N rounds is under the line, with N keyed.\n- Bots with health potions drink earlier against a burst for the same reason.\n- Every constant is in bots.json (d-167). Intelligence below 1 may misjudge through the shared curve (d-182).\n- In a live run, no escape starts below about 10% HP after a fall from above the flee line within one second.\n- Deaths do not rise, and needless escapes do not jump: compare escape counts against the HH-0697 and HH-0700 runs.\n\nSource: HH-0701 editor findings and the HH-0697 live run, 2026-12-07.\n\n**Review, 2026-12-07:** PASS with fixes (Opus). Must fix: the burst stays armed after the attacker dies (a bot runs from an empty field). Also: the slip roll is held per episode, the one-round lethal test, the restart clears the drop ring, two more brain-check cases, and no escape_beatable question on burst escapes. PvP left as is: watch PvP escape counts live. Sent back to the editor.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-07T16:41:35Z",
+      "body": "Editor: checkpoint ab56ab5f. Burst rule built: the bot's own HP-drop ring (bot_session::hp_drops), burst_read/burst_damage in bot_survival; foreseen_hp (HP less the foreseen burst) feeds should_escape, next_item_use, the guard's critical reaction and use_due's lethal test. Seven escape.burst_* keys (d-167); one slip roll per burst start (d-182). Windows and Linux Debug builds pass (measured); brain-check 537/537 (measured), 16 new burst checks. Unverified until a live run: escape counts against HH-0697/HH-0700, deaths, the 10% floor, the thought lines. Needs review and commit."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Burst-aware escape and health potion (editor, checkpoint ab56ab5f)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Bot's own damage ring in bot_session (shared damage_ring type)",
+          "status": "done",
+          "started": "2026-12-07T16:28:59Z",
+          "done": "2026-12-07T16:29:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Pure burst prediction in bot_survival; escape.burst_* keys in bots.json (d-167)",
+          "status": "done",
+          "started": "2026-12-07T16:29:46Z",
+          "done": "2026-12-07T16:32:02Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain: arming-edge slip (d-182), view carries burst damage, thought lines",
+          "status": "done",
+          "started": "2026-12-07T16:32:02Z",
+          "done": "2026-12-07T16:33:08Z"
+        },
+        {
+          "id": "S4",
+          "title": "Survival guard: burst drink is critical and lethal-aware",
+          "status": "done",
+          "started": "2026-12-07T16:33:09Z",
+          "done": "2026-12-07T16:33:09Z"
+        },
+        {
+          "id": "S5",
+          "title": "Brain-check pure checks for the burst cases",
+          "status": "done",
+          "started": "2026-12-07T16:33:09Z",
+          "done": "2026-12-07T16:41:28Z"
+        },
+        {
+          "id": "S6",
+          "title": "Build Windows and Linux, brain-check passes",
+          "status": "done",
+          "started": "2026-12-07T16:41:29Z",
+          "done": "2026-12-07T16:41:29Z"
+        }
+      ]
+    }
+  ]
 }
