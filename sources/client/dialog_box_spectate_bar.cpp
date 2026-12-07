@@ -19,7 +19,10 @@ namespace hb::client::spectate_bar
 {
 	constexpr int bar_w = 360;
 	constexpr int top_h = 48;           // the name, side and buttons row
-	constexpr int bar_h = top_h + 18;   // plus the auto-cycle row
+	constexpr int frame_margin = 13;    // the buttons' margin to the frame edge, kept all round
+	constexpr int check_size = 13;
+	constexpr int check_y = top_h - 6;  // under the buttons' bottom margin, so the row hugs the name lines above
+	constexpr int bar_h = check_y + check_size + frame_margin;
 	constexpr int bar_margin = 4;   // above the chat input line
 	constexpr int arrow_w = 32;
 	constexpr int button_h = hb::client::regular_button.y;
@@ -33,10 +36,9 @@ namespace hb::client::spectate_bar
 	constexpr int text_x2 = next_x - gap;
 	constexpr int name_y = 10;
 	constexpr int side_y = 25;
-	constexpr int check_size = 13;
 	constexpr int check_x = edge;
-	constexpr int check_y = top_h;
 	constexpr int check_text_x = check_x + check_size + gap;
+	constexpr int check_text_y = check_y - 2;   // the text's top, which centres the line on the box (measured live)
 
 	/// <summary>How long the auto-cycle waits before it moves to the next player (HH-0719). Not a client setting: the
 	/// client's settings have no gameplay section.</summary>
@@ -159,7 +161,7 @@ void DialogBox_SpectateBar::on_draw()
 	put_aligned_string(m_x + bar::text_x1, m_x + bar::text_x2, m_y + bar::name_y, player.name, hb::client::dialog_text::role::heading);
 	put_aligned_string(m_x + bar::text_x1, m_x + bar::text_x2, m_y + bar::side_y, bar::side_line(player), hb::client::dialog_text::role::label);
 	clip_content(m_x, m_y, {0, 0, bar::bar_w, bar::bar_h});
-	put_string(m_x + bar::check_text_x, m_y + bar::check_y, hb::client::tr("ui.spectate.auto_cycle"), hb::client::dialog_text::role::label);
+	put_string(m_x + bar::check_text_x, m_y + bar::check_text_y, hb::client::tr("ui.spectate.auto_cycle"), hb::client::dialog_text::role::label);
 	m_controls.render();
 }
 
