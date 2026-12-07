@@ -1,0 +1,24 @@
+{
+  "id": "HH-0729",
+  "summary": "Bots: spot gating by level and HP against the monster's best hit (scorpion deaths)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:37:40Z",
+  "updated": "2026-12-07T21:37:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0707"
+    ]
+  },
+  "body": "11 of 21 deaths in 40 min were giant scorpions (`elvfarm` 5, `arefarm` 2, `aresden` 2, `elvine` 2), for example `15:06:23 bot-000003 arefarm (146,203) hp was 1`. 2ndmiddle killed 4 (helhound 3, troll 1) in 9 visits, 9.3 min, 16 potions. The bots refuse after arriving: 98 \"will not fight giant_scorpion: too hurt\", 64 \"too risky\", 40 \"hit by giant_scorpion and will not fight it\" (about 200 refuse-and-leave events, measured).\n\nFix: gate a spot on level and max HP against the monster's best hit before walking there, and let measured deaths outweigh the prior. Keys in bots.json (d-167). Code: spot eligibility, `bot_spots.cpp` (guess).\n\n**Done when:** refuse-and-leave events at scorpion spots and scorpion deaths both fall in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "HH-0733",
+  "summary": "Bots: level-up stat points left unspent",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:37:41Z",
+  "updated": "2026-12-07T21:37:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "At the 15:24 progress snapshot, 14 of 82 bots had unspent stat points (63 in total, up to 9 on one bot; measured from `progress_*.csv`). Points should be spent at level-up by the build plan.\n\n**Done when:** no bot keeps unspent points longer than a bots.json grace period in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+}

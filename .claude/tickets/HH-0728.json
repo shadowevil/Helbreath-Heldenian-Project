@@ -1,0 +1,24 @@
+{
+  "id": "HH-0728",
+  "summary": "Bots: bounded idle - no regen waits near a shop, shorter mana waits, rests capped (d-193)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:37:40Z",
+  "updated": "2026-12-07T21:37:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0727"
+    ]
+  },
+  "body": "The user, 2026-12-07: \"Notice when the bots go idle - idle is fine, but we want to keep them moving as a real player would\" and \"Running away to heal is fine - but running away to wait to regen - is not unless they are out in the middle of no where, no where near a shop\" (d-193).\n\nMeasured (side server, 40 min, about 130k bot-seconds derived):\n- Escape rests: 150, 5,814 s (about 4.5% of bot-time, derived), median 30 s.\n- Rule breakers: 60 escapes with no potions on a map with a shop ended in a rest wait (2,932 s, 47 of them 30 s or more); 8 within 40 tiles of a shop, 29 within 100.\n- Mana waits at a pull: 165, 2,250 s, median 13 s; `magic.mana_wait_max_seconds` is 120.\n- Idle between fights: median 3 s - fine.\n\nWhere (verified): `survival_task::settle`/`start_rest` `bot_tasks_survival.cpp:519-578`, the no-recall rest branch `:485`, `waits_for_mana` `bot_tasks_hunt.cpp:895-914`.\n\nThe escape-to-heal cases (potions, shop near) are being built under HH-0727. This ticket covers the rest: a cap on any rest (`escape.rest_max_seconds`), a no-potion rest queues the restock errand, a lower mana-wait cap, and a log line plus counter for every idle stretch over a bots.json threshold so idling shows on the dashboard. All keys in bots.json (d-167).\n\n**Done when:** a side-server run shows no rest waits of 30 s or more within the shop distance with no potions, mana waits capped, and idle stretches counted in the log.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+}

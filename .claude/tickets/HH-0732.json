@@ -1,0 +1,24 @@
+{
+  "id": "HH-0732",
+  "summary": "Bots: reading a recall scroll the server refuses (combat lock) wastes 14-17 s in danger",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:37:41Z",
+  "updated": "2026-12-07T21:37:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0711"
+    ]
+  },
+  "body": "67 \"recall scroll in slot N kept by the server (it would do nothing now); no recall scroll for 14-17 s\" lines in 40 min (measured); it feeds 110 \"no recall scroll; rests where it fled to\". The cause is the server's refusal while recall is locked, not an empty bag (that is HH-0711).\n\nFix: the bot does not pick recall while it knows the lock is up; it runs for a shop or door instead. Code: `bot_tasks_survival.cpp:~485` (verified for the branch).\n\n**Done when:** refused recall reads fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+}

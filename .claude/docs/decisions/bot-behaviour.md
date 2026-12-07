@@ -16,6 +16,7 @@
 - d-182 Every bot has an intelligence from 0.0 (a new player) to 1.0 (perfect play) that scales how well it decides and moves. Before writing or tuning any bot decision.
 - d-190 Bots run until they cannot run any more, then refill SP: mages with the stamina spell, and some bots with stamina potions. Before changing bot movement or stamina use.
 - d-192 Poison does not send a bot away: it cures with a potion, keeps HP up with health potions and gets back into the fight. Before changing how bots react to poison or use potions.
+- d-193 Bots keep moving like real players: idling is fine but bounded; running away to heal is fine, running away to wait for regen is not unless far from any shop. Before changing bot rests, waits or idling.
 
 ## d-159 Bots behave like real players
 
@@ -101,3 +102,10 @@
 - Quote: "Seems like the trend for when getting poisoned is to run away and wait. However we should prioritize getting back in the fight as quick as possible as fighting scorpions and such will come with poison. Reduces overall productivity if they just perpetually run away. Also they should be using poison curing potions and health potions regularly".
 - Decided: being poisoned is not a reason to run away and wait it out. A poisoned bot cures with a poison-curing potion when it has one, drinks health potions regularly to stay in the fight, and returns to fighting as soon as possible. Bots carry and restock these potions, since poisoning monsters such as scorpions are part of normal hunting.
 - Recorded in: HH-0727.
+
+## d-193 Bots keep moving; no regen waits near a shop
+
+- Date: 2026-12-07.
+- Quotes: "Notice when the bots go idle - idle is fine, but we want to keep them moving as a real player would"; "Running away to heal is fine - but running away to wait to regen - is not unless they are out in the middle of no where, no where near a shop".
+- Decided: idle time is allowed but kept to what a real player would do, and it is measured. After running away a bot heals (drinks potions, or walks to a nearby shop to buy and drink them) and returns to the fight. Standing still to wait for natural HP or MP regeneration is allowed only when the bot is far from any shop.
+- Recorded in: HH-0727, HH-0728.

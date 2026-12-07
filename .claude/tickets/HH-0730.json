@@ -1,0 +1,24 @@
+{
+  "id": "HH-0730",
+  "summary": "Bots: spot visits flagged \"ended badly\" 93% of the time; the penalty carries no signal",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:37:40Z",
+  "updated": "2026-12-07T21:37:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0706"
+    ]
+  },
+  "body": "292 of 315 visits were flagged bad (measured); any flight or any \"broke off from N packs\" drop sets the flag (`bot_tasks_hunt.cpp:145, 862`), and `bad_end_weight` halves the spot score per bad visit (`bot_brain.cpp:1027-1047`, verified). Every spot is penalised, so the ranking loses its meaning. Partly a crowding symptom (HH-0706).\n\nFix: count only deaths and flights that cost real HP as bad ends; the rule and its weights in bots.json (d-167).\n\n**Done when:** the bad-end share reflects real failures (deaths, costly flights) in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+}

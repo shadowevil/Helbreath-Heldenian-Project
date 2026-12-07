@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:10Z",
-  "updated": "2026-12-07T18:38:10Z",
+  "updated": "2026-12-07T21:37:50Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0699"
     ]
   },
-  "body": "Phase P3 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, sections 3 and 4. `rank_spots` blends the shared exp rate as a prior under the bot's own record, applies a mild shared danger factor and a crowd penalty; curiosity and caution weight trust. One extra `wits::slips` per choice yields the four shared mistakes (wrong band, lucky report, warning ignored, crowd follow); intelligence 1.0 draws nothing (d-182).\n\n**Done when:** brain-check shows own over shared, no double count, support, crowd, the four slips and no draw at 1.0; live, a danger seeded by one bot makes other bots of its faction rank that spot down before dying there (thought \"shared: avoids\").\n\nSource: HH-0699 plan, 2026-12-07."
+  "body": "Phase P3 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, sections 3 and 4. `rank_spots` blends the shared exp rate as a prior under the bot's own record, applies a mild shared danger factor and a crowd penalty; curiosity and caution weight trust. One extra `wits::slips` per choice yields the four shared mistakes (wrong band, lucky report, warning ignored, crowd follow); intelligence 1.0 draws nothing (d-182).\n\n**Done when:** brain-check shows own over shared, no double count, support, crowd, the four slips and no draw at 1.0; live, a danger seeded by one bot makes other bots of its faction rank that spot down before dying there (thought \"shared: avoids\").\n\nSource: HH-0699 plan, 2026-12-07.\n\n**Side-server evidence, 2026-12-07 (researcher, measured over 40 min):** scorpion spots rated 44-54k exp/h by the prior earn 18-25k measured (`aresden` 18.5k, `elvine` 20.6k, `arefarm` 21.3k, `elvfarm` 25.1k), while dummy spots earn about 50k (`arebrk21`, `elvbrk22` 50.5k). For `elvfarm` 60 of 72 hunt plans had no own visits and the estimate stayed within 1% of the prior (43.7k vs 43.9k). `default` (slimes) earned 7.5k against a 15k prior and was still picked 17 times. Blending pooled measured exp/h into the estimate, weighted by pooled hours, is the fix this ticket owns.\n"
 }
