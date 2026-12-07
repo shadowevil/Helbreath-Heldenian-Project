@@ -23,9 +23,11 @@ python .claude/tools/bot_digest/digest.py ack --list | ack <id> --remove
   row). The host's stdout copy `bothost.log` repeats `bot_host.log` whole and is not read. DEBUG lines are counted and
   skipped. A file that shrinks or whose first 256 bytes change restarts from its top; first sight reads the last 2 MB;
   more than 24 MB behind skips ahead and records a gap. Offsets of files that no longer exist are pruned.
-- `game/bot_server/bots/reports/**`: each file is ONE finding, counted once by its relative path. A JSON file's `kind`
-  field (else the folder name, else `report`) picks the pattern `report candidate: <kind>`; the pattern's count is the
-  number of files and its example shows the path and the title/summary.
+- `game/bot_server/bots/reports/*.json` (top level only; `.writing/` is skipped): each file is one JSON object
+  (`kind`, `fact`, `count`, `bot_count`, `bots`, `topic`, ...) rewritten in place by the host, never an appended log.
+  Keyed by file name; a file that does not parse is retried next pass. A new file is a NEW report (kind, topic, fact,
+  count, bots); a rising `count` is a delta in the window. The digest's BOT REPORTS section groups by kind with window
+  delta and total. Test options: `--out-dir <dir>` and `--reports-dir <dir>` (before the command).
 - A thought and its log copy (same bot, same text, different source, within 45 s) count once, with a pending count so
   3 thoughts and 3 log copies count 3.
 - Failures: each stage (thoughts, bots, each log, reports, population) has its own try/except; an error is recorded in

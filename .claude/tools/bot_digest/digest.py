@@ -28,6 +28,17 @@ PID_PATH = os.path.join(OUT_DIR, "watch.pid")
 LOG_DIR = os.path.join(ROOT, "game", "bot_server", "bots", "logs")
 REPORT_DIR = os.path.join(ROOT, "game", "bot_server", "bots", "reports")
 
+
+def set_dirs(out_dir, reports_dir):
+	"""Point the state folder and/or the reports folder elsewhere (the --out-dir / --reports-dir test options)."""
+	global OUT_DIR, STATE_PATH, ACKS_PATH, REPORT_MARK_PATH, LOCK_PATH, PID_PATH, REPORT_DIR
+	if out_dir:
+		OUT_DIR = os.path.abspath(out_dir)
+		STATE_PATH, ACKS_PATH = os.path.join(OUT_DIR, "state.json"), os.path.join(OUT_DIR, "acks.json")
+		REPORT_MARK_PATH, LOCK_PATH, PID_PATH = (os.path.join(OUT_DIR, n) for n in ("last_report.json", "collect.lock", "watch.pid"))
+	if reports_dir:
+		REPORT_DIR = os.path.abspath(reports_dir)
+
 # (file, how): "own" = every line is new information; "rest" = only lines of channels the own files do not carry
 # (bot_host.log repeats the brain and sessions channels; the host's stdout copy, bothost.log, repeats bot_host.log whole
 # and is deliberately not read)
@@ -524,36 +535,48 @@ class Collector:
 		return count
 
 	def collect_reports(self):
-		if not os.path.isdir(REPORT_DIR):
-			return
-		"""Each file under reports/ (any depth) is one finding, counted once by its relative path. A JSON file's `kind` field
-		(else its folder name, else "report") picks the pattern; the count is the number of files of that kind."""
+		"""Each top-level *.json in reports/ is ONE rewritten-in-place report object (never an appended log), keyed by its file
+		name. A new file is a NEW report; a rising `count` is a delta in the window. The `.writing/` subfolder is skipped
+		(only top-level files are listed) and a file that does not parse is retried next pass."""
 		known = self.state.setdefault("reports", {})
-		paths = [p for p in glob.glob(os.path.join(REPORT_DIR, "**", "*"), recursive=True) if os.path.isfile(p)]
-		paths.sort(key=os.path.getmtime, reverse=True)
-		live = set()
-		for path in paths[:MAX_REPORT_FILES]:
-			rel = os.path.relpath(path, REPORT_DIR).replace("\\", "/")
-			live.add(rel)
-			if rel in known:
-				continue
-			known[rel] = int(os.path.getmtime(path))
-			kind = os.path.basename(os.path.dirname(rel)) or "report"
-			summary = raw = ""
+		for stale in [n for n, v in known.items() if not isinstance(v, dict) or "sig" not in v]:
+			del known[stale]   # entries from the earlier per-file layout
+		if not os.path.isdir(REPORT_DIR):
+			known.clear()
+			return
+		names = [n for n in os.listdir(REPORT_DIR) if n.endswith(".json") and os.path.isfile(os.path.join(REPORT_DIR, n))]
+		names = sorted(names, key=lambda n: -os.path.getmtime(os.path.join(REPORT_DIR, n)))[:MAX_REPORT_FILES]
+		minute = int(self.now // 60)
+		for name in names:
+			path = os.path.join(REPORT_DIR, name)
 			try:
-				with open(path, "r", encoding="utf-8", errors="replace") as handle:
-					raw = handle.read(65536)
-				data = json.loads(raw)
-				if isinstance(data, dict):
-					kind = str(data.get("kind") or kind)
-					summary = next((str(data[k]) for k in ("title", "summary", "finding", "message", "text") if data.get(k)), raw)
+				info = os.stat(path)
+				sig = [info.st_mtime_ns, info.st_size]
+				rec = known.get(name)
+				if rec and rec["sig"] == sig:
+					continue
+				with open(path, "r", encoding="utf-8") as handle:
+					data = json.load(handle)
 			except (OSError, ValueError):
-				summary = raw
-			kind = re.sub(r"[^a-z0-9]+", "-", kind.lower())[:40] or "report"
-			self.ingest("log", "WARN", self.now, None, "report candidate: %s" % kind, "report",
-				example="%s: %s" % (rel, RE_SPACE.sub(" ", summary)))
-		for rel in [r for r in known if r not in live]:
-			del known[rel]
+				continue   # missing, mid-rewrite or not JSON yet: retry next pass
+			if not isinstance(data, dict):
+				continue
+			count = data.get("count")
+			count = int(count) if isinstance(count, (int, float)) else len(data.get("examples") or []) or 1
+			if rec is None:
+				rec = known[name] = {"first": self.now, "count": 0, "b": {}}
+			delta = count - rec["count"] if count >= rec["count"] else count   # a smaller count is a restarted tally
+			bots = data.get("bots")
+			rec.update({"sig": sig, "count": count, "last": self.now,
+				"kind": re.sub(r"[^a-z0-9]+", "-", str(data.get("kind") or name.split("-")[0]).lower())[:40] or "report",
+				"topic": RE_SPACE.sub(" ", str(data.get("topic") or ""))[:60], "fact": RE_SPACE.sub(" ", str(data.get("fact") or ""))[:200],
+				"bot_count": int(data["bot_count"]) if isinstance(data.get("bot_count"), (int, float)) else (len(bots) if isinstance(bots, list) else 0)})
+			if delta > 0:
+				rec["b"][str(minute)] = rec["b"].get(str(minute), 0) + delta
+				self.add_series("reports:" + rec["kind"], delta, minute)
+		live = set(names)
+		for name in [n for n in known if n not in live]:
+			del known[name]
 
 	def collect_population(self):
 		files = glob.glob(os.path.join(LOG_DIR, "population_*.csv"))
@@ -577,6 +600,8 @@ class Collector:
 		for name in list(state["series"]):
 			entry = state["series"][name]
 			entry["b"] = {m: n for m, n in entry["b"].items() if int(m) >= cutoff_min}
+		for rec in state.get("reports", {}).values():
+			rec["b"] = {m: n for m, n in rec["b"].items() if int(m) >= cutoff_min}
 		recent = state["recent"]
 		for old in [k for k, v in recent.items() if self.now - v[2] > RECENT_WINDOW_S]:
 			del recent[old]
@@ -882,6 +907,32 @@ def build_report(state, acks, last_report, window_min, since_last, limits):
 	for item in rising[: limits["rising"]]:
 		out.extend(line_for(item))
 
+	# bot host report files, grouped by kind
+	reports = state.get("reports", {})
+	kinds = {}
+	for name, rec in reports.items():
+		cur = window_sum(rec["b"], lo, hi)
+		prev = window_sum(rec["b"], plo, lo)
+		entry = kinds.setdefault(rec["kind"], {"files": 0, "cur": 0, "prev": 0, "total": 0, "new": 0})
+		entry["files"] += 1
+		entry["cur"] += cur
+		entry["prev"] += prev
+		entry["total"] += rec["count"]
+		entry["new"] += rec["first"] >= new_since
+	out.append("")
+	out.append("== BOT REPORTS (host report files): %d files, %d kinds ==" % (len(reports), len(kinds)))
+	for kind, entry in sorted(kinds.items(), key=lambda kv: (-kv[1]["cur"], -kv[1]["total"]))[: limits["kinds"]]:
+		out.append(clip("  %-22s files=%d new=%d window +%d (prev +%d) total=%d" % (kind, entry["files"], entry["new"], entry["cur"],
+			entry["prev"], entry["total"]), width))
+	fresh = sorted(((n, r) for n, r in reports.items() if r["first"] >= new_since), key=lambda nr: -nr[1]["count"])
+	for name, rec in fresh[: limits["new_reports"]]:
+		out.append(clip("  NEW %s | %s | %s | count=%d bots=%d" % (rec["kind"], rec["topic"], rec["fact"], rec["count"], rec["bot_count"]), width))
+	if len(fresh) > limits["new_reports"]:
+		out.append("  ... %d more new reports (see the digest file)" % (len(fresh) - limits["new_reports"]))
+	risers = sorted(((window_sum(r["b"], lo, hi), n, r) for n, r in reports.items() if r["first"] < new_since), key=lambda t: -t[0])
+	for cur, name, rec in [t for t in risers if t[0] > 0][: limits["rep_files"]]:
+		out.append(clip("  +%d %s | %s | %s | total=%d bots=%d" % (cur, rec["kind"], rec["topic"], rec["fact"], rec["count"], rec["bot_count"]), width))
+
 	# report candidates
 	cands = sorted((i for i in active if "REPORT" in i["hints"]), key=lambda i: -i["cur"])
 	out.append("")
@@ -921,8 +972,10 @@ def build_report(state, acks, last_report, window_min, since_last, limits):
 	return out
 
 
-COMPACT = {"width": 140, "families": 10, "names": 4, "new": 4, "rising": 3, "cands": 3, "questions": 4, "flagged": 5, "top": 5}
-FULL = {"width": 200, "families": 40, "names": 12, "new": 60, "rising": 30, "cands": 25, "questions": 25, "flagged": 40, "top": 40}
+COMPACT = {"width": 140, "families": 10, "names": 4, "new": 4, "rising": 3, "cands": 3, "questions": 4, "flagged": 5, "top": 5,
+	"kinds": 6, "new_reports": 4, "rep_files": 3}
+FULL = {"width": 200, "families": 40, "names": 12, "new": 60, "rising": 30, "cands": 25, "questions": 25, "flagged": 40, "top": 40,
+	"kinds": 40, "new_reports": 60, "rep_files": 40}
 
 
 def cmd_report(args):
@@ -1006,7 +1059,10 @@ def main():
 	ack.add_argument("--ticket")
 	ack.add_argument("--list", action="store_true")
 	ack.add_argument("--remove", action="store_true")
+	parser.add_argument("--out-dir", help="state/digest folder (testing; default .claude/metrics/bot_digest)")
+	parser.add_argument("--reports-dir", help="bot host reports folder (testing; default game/bot_server/bots/reports)")
 	args = parser.parse_args()
+	set_dirs(args.out_dir, args.reports_dir)
 	return {"collect": cmd_collect, "report": cmd_report, "ack": cmd_ack}[args.cmd](args)
 
 
