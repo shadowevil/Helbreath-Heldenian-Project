@@ -4,10 +4,10 @@
 #include "bot_log_channels.h"
 #include "bot_session.h"
 #include "bot_tasks.h"
+#include "bot_wire.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
-#include "bot_wire.h"
 #include <algorithm>
 #include <chrono>
 
@@ -89,8 +89,7 @@ void bot_social::reset()
 	m_trade.reset();
 	m_sale.reset();
 	m_purchase.reset();
-	m_hold_until_ms = 0;
-	m_holds.clear();
+	m_hold.clear();
 }
 
 supply_targets bot_social::targets_of(const bot_config& config, const personality& traits)
@@ -105,10 +104,11 @@ social_tick bot_social::tick_of(bot_session& session, const bot_config& config, 
 }
 
 void bot_social::update(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book,
-	const personality& traits, const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now)
+	const personality& traits, const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now, invite_board& invites)
 {
 	social_tick tick = tick_of(session, config, data, book, traits, mind, spot, fighting, leaving, now);
-	if (m_hold_until_ms != 0 && reached(now, m_hold_until_ms)) m_hold_until_ms = 0;
+	tick.invites = &invites;
+	if (!m_hold.holding(now)) m_hold.drop();   // over
 	// Held: the weapon stays away (set_combat_mode paces its own toggles and sends nothing once the mode reads off)
 	if (holding(now) && !fighting && session.character().combat_mode != false) session.set_combat_mode(false);   // on or unknown
 	m_trade.update(tick);
@@ -122,7 +122,7 @@ void bot_social::on_escape(bot_session& session, const bot_config& config, const
 	social_tick tick = tick_of(session, config, data, book, traits, mind, {}, true, false, now);
 	m_trade.cancel(tick, "it runs");
 	if (m_party.pending()) m_party.leave(tick, "it runs");
-	m_hold_until_ms = 0;
+	m_hold.drop();
 }
 
 const std::optional<trade_ad>& bot_social::sale(const bot_character& character, bot_time now)
@@ -140,25 +140,67 @@ const std::optional<trade_ad>& bot_social::purchase(bot_time now)
 	return m_purchase;
 }
 
-bool bot_social::hold(social_tick& tick, std::string_view why)
+bool bot_social::hold(social_tick& tick, std::string_view why, int want_seconds)
 {
 	const chat_settings& settings = tick.config.chat;
 	if (settings.social_hold_seconds <= 0 || settings.hold_cap_seconds <= 0) return true;   // holds switched off: nothing to refuse
 	const bot_time window = static_cast<bot_time>(settings.hold_window_minutes) * 60000;
-	while (!m_holds.empty() && reached(tick.now, m_holds.front().first + window)) m_holds.pop_front();
-	int granted = 0;
-	for (const auto& entry : m_holds) granted += entry.second;
-	const int seconds = std::min(settings.social_hold_seconds, settings.hold_cap_seconds - granted);
-	if (seconds <= 0)
+	const int seconds = want_seconds > 0 ? want_seconds : settings.social_hold_seconds;
+	const bool was_holding = holding(tick.now);
+	// update puts the weapon away: combat mode refuses both a party ask and a trade
+	if (!m_hold.extend(tick.now, seconds, settings.hold_cap_seconds, window))
 	{
-		hb::logger::log<hb::log_channel::brain>("{}: social: no hold for {} (held {} s in {} min already)", tick.account(), why, granted,
-			settings.hold_window_minutes);
+		hb::logger::log<hb::log_channel::brain>("{}: social: no hold for {} (held {} s in {} min already)", tick.account(), why,
+			m_hold.charged(tick.now, window), settings.hold_window_minutes);
 		return false;
 	}
-	if (!holding(tick.now)) hb::logger::log<hb::log_channel::brain>("{}: social: holds still for {} s ({})", tick.account(), seconds, why);
-	m_holds.emplace_back(tick.now, seconds);
-	m_hold_until_ms = tick.now + static_cast<bot_time>(seconds) * 1000;   // update puts the weapon away: combat mode refuses both
+	if (!was_holding && holding(tick.now))
+	{
+		hb::logger::log<hb::log_channel::brain>("{}: social: holds still for {} s ({})", tick.account(), (m_hold.until() - tick.now + 999) / 1000, why);
+	}
 	return true;
+}
+
+int hold_ledger::charged(bot_time now, bot_time window_ms)
+{
+	while (!m_grants.empty() && reached(now, m_grants.front().first + window_ms)) m_grants.pop_front();
+	int total = 0;
+	for (const auto& grant : m_grants) total += grant.second;
+	return total;
+}
+
+bool hold_ledger::extend(bot_time now, int seconds, int cap_seconds, bot_time window_ms)
+{
+	const bot_time current = holding(now) ? m_until_ms : now;
+	const bot_time wanted = now + static_cast<bot_time>(seconds) * 1000;
+	if (wanted <= current) return true;   // the hold on already lasts past it: nothing to charge
+	const int added = std::min(static_cast<int>((wanted - current + 999) / 1000), cap_seconds - charged(now, window_ms));
+	if (added <= 0) return false;
+	m_grants.emplace_back(now, added);
+	m_until_ms = current + static_cast<bot_time>(added) * 1000;
+	return true;
+}
+
+void hold_ledger::release_to(bot_time now, bot_time back_to)
+{
+	if (!holding(now)) return;
+	const bot_time end = std::max(back_to, now);
+	if (end >= m_until_ms) return;   // never lengthens it
+	int unused = static_cast<int>((m_until_ms - end) / 1000);
+	while (unused > 0 && !m_grants.empty())
+	{
+		const int back = std::min(unused, m_grants.back().second);
+		m_grants.back().second -= back;
+		unused -= back;
+		if (m_grants.back().second == 0) m_grants.pop_back();
+	}
+	m_until_ms = end > now ? end : 0;
+}
+
+void hold_ledger::clear()
+{
+	m_until_ms = 0;
+	m_grants.clear();
 }
 
 } // namespace hb::bot_host

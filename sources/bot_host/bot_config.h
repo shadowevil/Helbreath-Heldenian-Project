@@ -436,8 +436,15 @@ struct chat_settings
 struct party_settings
 {
 	bool enabled = true;
-	int ask_check_seconds = 30;            // how often a bot at a hunting spot looks for someone to party with (5..3600)
-	double ask_chance = 0.15;              // the chance at a check, times sociability (0..1)
+	int ask_check_seconds = 30;            // how often a bot at a hunting spot, between fights, looks for someone to party with (5..3600)
+	double ask_chance = 0.15;              // the chance it asks at a check that found someone to ask, times sociability (0..1)
+	int miss_log_seconds = 300;            // a debug line of why its checks asked no one (counts per reason) comes this often at most (10..86400)
+	// The invite (d-179, as players do): with nobody it can ask, but someone near in combat mode and not fighting, it whispers a
+	// party.invite line with its own weapon away and waits for their ask; never while threatened, cut short when attacked
+	bool invite_enabled = true;
+	int invite_wait_seconds = 25;          // waits sheathed this long for the ask (a hold, under chat.hold_cap_seconds), then hunts on (5..120)
+	int invite_fight_memory_seconds = 5;   // a player with a fight sign (their swing or a monster's at them) this recent is fighting (1..60)
+	int invite_target_cooldown_seconds = 300;   // one invite to a player from any bot of the host this long (10..86400)
 	int ask_radius_tiles = 8;              // only a player this near, out of combat mode (1..15)
 	int ask_cooldown_minutes = 10;         // one ask per player this long (1..1440)
 	int ask_timeout_seconds = 30;          // an unanswered ask is withdrawn after this (5..600)

@@ -245,10 +245,77 @@ static void check_party(check_list& checks)
 
 	const std::map<std::string, bot_time> asked{{"recent", 1000}};
 	const std::vector<party_candidate> seen{{"Near", 3, false}, {"Fighting", 2, true}, {"Far", 12, false}, {"Recent", 2, false}, {"Member", 1, false},
-		{"", 1, false}};
-	const auto targets = party_targets(settings, seen, asked, {"member"}, 60000);
-	checks.expect(targets == std::vector<std::string>{"Near"}, "party: it asks only a named player near it, out of combat mode, not asked lately "
-		"and not in its party", std::format("{} target(s)", targets.size()));
+		{"", 1, false}, {"Enemy", 2, false, false}};
+	party_misses misses;
+	const auto targets = party_targets(settings, seen, asked, {"member"}, 60000, &misses);
+	checks.expect(targets == std::vector<std::string>{"Near"}, "party: it asks only a named player of its side near it, out of combat mode, "
+		"not asked lately and not in its party", std::format("{} target(s)", targets.size()));
+	checks.expect(misses.armed == 1 && misses.too_far == 1 && misses.asked == 1 && misses.member == 1 && misses.bad_name == 1
+		&& misses.other_side == 1 && misses.describe().find("armed 1") != std::string::npos, "party: each player passed over counts its first "
+		"reason for the miss line", misses.describe());
+
+	// The invite (d-179): whom it invites, the line, the target reading it, and the wait
+	const std::vector<party_candidate> nearby{{"Armed", 3, true}, {"Busy", 2, true, true, true}, {"Free", 2, false}, {"FarArmed", 12, true},
+		{"EnemyArmed", 2, true, false}, {"Recent", 2, true}};
+	party_misses invite_misses;
+	checks.expect(invite_targets(settings, nearby, asked, {}, 60000, &invite_misses) == std::vector<std::string>{"Armed"}
+		&& invite_misses.armed_fighting == 1, "party: it invites only a player held back by combat mode alone: not one fighting (counted for "
+		"the miss line), one it could ask, one too far, of the other side or asked lately");
+	const chat_book book = default_chat_book();
+	const chat_fill values{{"me", "Alwen"}, {"level", "31"}, {"map", "arefarm"}, {"spot", "arefarm"}, {"name", "Brin"}};
+	wits perfect;
+	std::mt19937 read_random(5);
+	std::string unread;
+	for (const std::string& line : book.group("party.invite"))
+	{
+		bool slipped = false;
+		const auto text = fill_template(line, values);
+		if (!text || read_intent(book, *text, perfect, read_random, slipped) != chat_intent::party) unread += std::format("[{}] ", line);
+	}
+	checks.expect(!book.group("party.invite").empty() && unread.empty() && acts_unanswered(chat_kind::whisper, chat_intent::party)
+		&& !acts_unanswered(chat_kind::local, chat_intent::party) && !acts_unanswered(chat_kind::whisper, chat_intent::greeting),
+		"party: every invite line fills and the target reads it as a party ask, acted on even when it does not answer in words (a whisper "
+		"only)", unread.empty() ? std::string("all read") : unread);
+	party_invite invite{"Brin", 30000};
+	const bool waits_armed = next_invite_step(invite, 1000, false, false) == invite_step::wait;
+	const bool says_sheathed = next_invite_step(invite, 2000, true, false) == invite_step::say;
+	invite.said = true;
+	const bool then_waits = next_invite_step(invite, 3000, true, false) == invite_step::wait;
+	checks.expect(waits_armed && says_sheathed && then_waits && next_invite_step(invite, 30000, true, false) == invite_step::timed_out
+		&& next_invite_step(invite, 4000, true, true) == invite_step::aborted, "party: an invite whispers once its weapon is away, waits, times "
+		"out at invite_wait_seconds and stops at once when threatened");
+	invite_board board;
+	const bool free_first = board.free("Brin", 1000, 300000);
+	board.claim("Brin", 1000);
+	checks.expect(free_first && !board.free("brin", 200000, 300000) && board.free("Cato", 200000, 300000) && board.free("Brin", 301000, 300000)
+		&& asks_first("alwen", "Brin") && !asks_first("Brin", "alwen"), "party: one invite to a player from the whole host per "
+		"invite_target_cooldown_seconds (any case); of two bots inviting each other the lower name asks");
+	board.note_bot("Alwen");
+	checks.expect(board.is_bot("alwen") && !board.is_bot("Brin"), "party: the lower-name rule knows the host's own bots (a real player "
+		"answering an invite always gets the ask)");
+
+	// The hold's ledger: a 60 s cap in a 600 s window
+	constexpr bot_time window = 600000;
+	hold_ledger ledger;
+	const bool first = ledger.extend(0, 30, 60, window);               // 0..30 s, 30 charged
+	const bool inside = ledger.extend(10000, 10, 60, window);          // ends at 20 s, inside: nothing charged
+	const int after_inside = ledger.charged(10000, window);
+	const bool longer = ledger.extend(10000, 50, 60, window);          // to 60 s, the 30 added are charged: 60
+	const bool capped = !ledger.extend(20000, 70, 60, window);         // the cap is spent
+	const int full = ledger.charged(20000, window);
+	ledger.release_to(20000, 40000);                                   // back to 40 s: 20 s refunded
+	const int after_partial = ledger.charged(20000, window);
+	const bot_time cut_end = ledger.until();
+	ledger.release_to(20000, 50000);                                   // never lengthens
+	const bool kept = ledger.until() == 40000;
+	ledger.release_to(20000, 0);                                       // ends now: 20 s more refunded
+	const int after_end = ledger.charged(20000, window);
+	ledger.release_to(20000, 0);                                       // nothing left to refund: no negative counts
+	checks.expect(first && inside && after_inside == 30 && longer && capped && full == 60 && after_partial == 40 && cut_end == 40000 && kept
+		&& after_end == 20 && ledger.charged(20000, window) == 20 && !ledger.holding(20000) && ledger.extend(20000, 30, 60, window)
+		&& ledger.until() == 50000, "social: a hold only extends and only what it adds is charged; the cap holds; a release refunds just the "
+		"seconds it cuts (to an earlier hold's end or now), never lengthens a hold and never counts below zero",
+		std::format("charged {} {} {} {}", after_inside, full, after_partial, after_end));
 
 	// The server's messages: an ask, its own ask refused, joining, a member leaving, leaving itself
 	party_state state;
@@ -631,17 +698,17 @@ static void check_sheathe(check_list& checks)
 	const bot_time start = 10000;
 	const double social = 0.8;
 	const double caution = 0.5;   // delay 4000 x 1.5 = 6000 ms
-	checks.expect(!sheathe_now(hunt, social, caution, start, start + 5999, calm, false) && sheathe_now(hunt, social, caution, start, start + 6000, calm, false),
-		"hunt: a bot sheathes once idle between fights for the delay times 1 + caution, not before");
-	checks.expect(!sheathe_now(hunt, social, caution, start, start + 60000, attacked, false) && !sheathe_now(hunt, social, caution, start, start + 60000, closing, false),
-		"hunt: it never sheathes while a monster attacks it or closes in");
+	checks.expect(!sheathe_now(hunt, social, caution, start, start + 5999, calm, false)
+		&& sheathe_now(hunt, social, caution, start, start + 6000, calm, false), "hunt: a bot sheathes once idle between fights for the delay times 1 + caution, not before");
+	checks.expect(!sheathe_now(hunt, social, caution, start, start + 60000, attacked, false)
+		&& !sheathe_now(hunt, social, caution, start, start + 60000, closing, false), "hunt: it never sheathes while a monster attacks it or closes in");
 	checks.expect(!sheathe_now(hunt, social, caution, start, start + 60000, calm, true), "hunt: it never sheathes inside a danger zone");
 	checks.expect(!sheathe_now(hunt, social, caution, std::nullopt, start + 60000, calm, false), "hunt: an engage clears the idle time, so it re-arms "
 		"(the swing turns combat mode on) and does not sheathe again until idle anew");
 	hunt_settings off = hunt;
 	off.sheathe_between_fights = false;
-	checks.expect(!sheathe_now(hunt, 0.2, caution, start, start + 60000, calm, false) && !sheathe_now(off, social, caution, start, start + 60000, calm, false),
-		"hunt: a bot of low sociability (below 1 - sheathe_share) keeps its weapon out, and so does every bot with sheathing off");
+	checks.expect(!sheathe_now(hunt, 0.2, caution, start, start + 60000, calm, false)
+		&& !sheathe_now(off, social, caution, start, start + 60000, calm, false), "hunt: a bot of low sociability (below 1 - sheathe_share) keeps its weapon out, and so does every bot with sheathing off");
 }
 
 void check_social_config(check_list& checks, const std::filesystem::path& config_dir)
@@ -661,11 +728,12 @@ void check_social_config(check_list& checks, const std::filesystem::path& config
 	};
 	const auto missing = load("{\"brain\": {\"seed\": 3}}");
 	const auto tuned = load("{\"chat\": {\"shout_chance\": 0.5, \"enabled\": false, \"hold_cap_seconds\": 30}, "
-		"\"party\": {\"ask_radius_tiles\": 5, \"answer_cooldown_seconds\": 5}, "
+		"\"party\": {\"ask_radius_tiles\": 5, \"answer_cooldown_seconds\": 5, \"miss_log_seconds\": 60, \"invite_wait_seconds\": 40}, "
 		"\"trade\": {\"fair_ratio\": 1.2, \"rarity_source\": \"shop\", \"rarity_rare_drop\": 0.0001}}");
 	const auto bad_chance = load("{\"chat\": {\"shout_chance\": 1.5}}");
 	const auto bad_source = load("{\"trade\": {\"rarity_source\": \"price\"}}");
 	const auto bad_ratio = load("{\"trade\": {\"fair_ratio\": 0.5}}");
+	const auto bad_wait = load("{\"party\": {\"invite_wait_seconds\": 1}}");
 	const auto crossed = load("{\"party\": {\"answer_delay_min_ms\": 9000, \"answer_delay_max_ms\": 1000}}");
 	const auto crossed_rarity = load("{\"trade\": {\"rarity_common_drop\": 0.01, \"rarity_rare_drop\": 0.05}}");
 	const auto hunt_tuned = load("{\"hunt\": {\"sheathe_between_fights\": false, \"sheathe_idle_ms\": 9000, \"sheathe_share\": 0.25}}");
@@ -679,10 +747,14 @@ void check_social_config(check_list& checks, const std::filesystem::path& config
 	const chat_settings chat;
 	const trade_settings trade;
 	const bool missing_ok = missing && missing->chat.shout_chance == chat.shout_chance && missing->trade.rarity_source == trade.rarity_source
-		&& missing->party.ask_cooldown_minutes == 10 && missing->trade.rarity_common_drop == trade.rarity_common_drop;
+		&& missing->party.ask_cooldown_minutes == 10 && missing->party.miss_log_seconds == 300
+		&& missing->trade.rarity_common_drop == trade.rarity_common_drop;
 	const bool tuned_ok = tuned && tuned->chat.shout_chance == 0.5 && !tuned->chat.enabled && tuned->party.ask_radius_tiles == 5
-		&& tuned->chat.hold_cap_seconds == 30 && tuned->party.answer_cooldown_seconds == 5 && tuned->trade.fair_ratio == 1.2 && tuned->trade.rarity_source == "shop" && tuned->trade.rarity_rare_drop == 0.0001;
-	checks.expect(missing_ok && tuned_ok && !bad_chance && !bad_source && !bad_ratio && !crossed && !crossed_rarity, "social config: missing "
+		&& tuned->party.miss_log_seconds == 60 && tuned->party.invite_wait_seconds == 40 && tuned->chat.hold_cap_seconds == 30
+		&& tuned->party.answer_cooldown_seconds == 5 && tuned->trade.fair_ratio == 1.2 && tuned->trade.rarity_source == "shop"
+		&& tuned->trade.rarity_rare_drop == 0.0001;
+	checks.expect(missing_ok && tuned_ok && !bad_chance && !bad_source && !bad_ratio && !bad_wait && !crossed && !crossed_rarity,
+		"social config: missing "
 		"chat, party and trade keys keep their defaults, tuned keys are read; a chance past 1, an unknown rarity source, a fair ratio below 1, "
 		"crossed delays or a rare drop chance not below the common one fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);

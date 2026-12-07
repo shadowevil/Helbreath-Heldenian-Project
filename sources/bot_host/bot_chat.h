@@ -126,6 +126,13 @@ std::array<double, static_cast<std::size_t>(chat_intent::count)> intent_scores(c
 /// instead (a misread line); slipped tells whether that changed the intent.</summary>
 chat_intent read_intent(const chat_book& book, std::string_view text, const wits& mind, std::mt19937& random, bool& slipped);
 
+/// <summary>Whether a line the bot does not answer in words is still acted on: a whispered party invite (the accept roll decides).</summary>
+/// <tags>chat, party</tags>
+inline bool acts_unanswered(std::uint8_t kind, chat_intent intent)
+{
+	return kind == chat_kind::whisper && intent == chat_intent::party;
+}
+
 /// <summary>The replies a bot made lately: per sender and in all, so it answers sparsely and a chain of replies between two bots ends
 /// at the first line inside a sender's cooldown.</summary>
 /// <tags>chat, rate limit</tags>
@@ -164,6 +171,11 @@ public:
 	/// <summary>Queues a line from a group after a human delay (typing time included); to names a whisper's target, empty for local.
 	/// False when the group has no template that fills.</summary>
 	bool say(social_tick& tick, std::string_view group, chat_fill values, std::string_view to, bot_time extra_delay_ms = 0);
+	/// <summary>Queues a party.invite whisper to name (its own name, level and map filled in): when it is due to go, or none when no
+	/// template fills.</summary>
+	std::optional<bot_time> invite(social_tick& tick, std::string_view name);
+	/// <summary>Drops whispers to name still waiting in the queue (an invite given up must not go out late).</summary>
+	void drop_whispers_to(std::string_view name);
 	/// <summary>Whether a line is waiting or a whisper is open.</summary>
 	bool busy() const { return !m_queue.empty() || m_whisper_until_ms != 0; }
 	int lines_sent() const { return m_sent; }
@@ -173,7 +185,8 @@ private:
 	void answer(social_tick& tick, const chat_line& line);
 	/// <summary>A price or trade question: its advertised sale (advertising one if it has none) filled in; the reply group.</summary>
 	std::string_view answer_trade(social_tick& tick, chat_intent intent, chat_fill& values);
-	/// <summary>A party question: yes (it holds and asks to join the speaker) by sociability; the reply group.</summary>
+	/// <summary>A party question: yes (it holds and asks to join the speaker) by sociability, or at once from a player it invited; the
+	/// yes group only when the ask went out. Empty (no reply) when both invited each other and the other asks (asks_first).</summary>
 	std::string_view answer_party(social_tick& tick, std::string_view sender);
 	void maybe_shout(social_tick& tick);
 	void maybe_idle_line(social_tick& tick);

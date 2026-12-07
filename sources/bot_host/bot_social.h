@@ -61,12 +61,37 @@ struct social_tick
 	bool fighting = false;
 	bool leaving = false;
 	bot_time now = 0;
+	invite_board* invites = nullptr;   // the host's, shared by every bot; none on an escape
 
 	const std::string& account() const;
 	/// <summary>A delay low..high stretched by the pause trait.</summary>
 	bot_time paced(int low_ms, int high_ms);
 	/// <summary>A draw: true with chance (held to 0..1).</summary>
 	bool chance(double p);
+};
+
+/// <summary>The hold's end and the seconds granted within the window (when, seconds), for the cap: a hold only ever extends, only the
+/// time it adds is charged, and a release refunds the seconds it cuts, newest grant first.</summary>
+/// <tags>social, hold</tags>
+class hold_ledger
+{
+public:
+	/// <summary>Extends the hold to now + seconds when that is later, charging the added time; false when the cap (cap_seconds within
+	/// window_ms) leaves nothing to add, true when nothing needed adding. A partly refused extension adds what the cap leaves.</summary>
+	bool extend(bot_time now, int seconds, int cap_seconds, bot_time window_ms);
+	/// <summary>Cuts the hold back to back_to (0, or a time already past, ends it now), refunding the cut seconds; never lengthens it.</summary>
+	void release_to(bot_time now, bot_time back_to);
+	/// <summary>Ends the hold with no refund (an escape: the time was spent running).</summary>
+	void drop() { m_until_ms = 0; }
+	void clear();
+	bool holding(bot_time now) const { return m_until_ms != 0 && !reached(now, m_until_ms); }
+	bot_time until() const { return m_until_ms; }
+	/// <summary>The seconds charged within window_ms of now.</summary>
+	int charged(bot_time now, bot_time window_ms);
+
+private:
+	bot_time m_until_ms = 0;
+	std::deque<std::pair<bot_time, int>> m_grants;
 };
 
 /// <summary>A bot's social life across one session: chat, party and trade drivers, its sale and purchase adverts (d-172: a shout's
@@ -80,9 +105,9 @@ public:
 	explicit bot_social(int account_number);
 
 	void reset();
-	/// <summary>Every tick in the game while alive, beside the task.</summary>
+	/// <summary>Every tick in the game while alive, beside the task; invites is the host's board.</summary>
 	void update(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book, const personality& traits,
-		const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now);
+		const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now, invite_board& invites);
 	/// <summary>An escape or a death: an open trade is cancelled and an unanswered ask withdrawn (the party is kept).</summary>
 	void on_escape(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book, const personality& traits,
 		const wits& mind, bot_time now);
@@ -102,10 +127,16 @@ public:
 
 	/// <summary>Starts (or extends) the hold: the hunt starts no fight and its weapon goes away (combat mode blocks a party ask and a trade).
 	/// Holds granted within chat.hold_window_minutes add up to chat.hold_cap_seconds at most, so nobody keeps a bot from fighting by asking
-	/// again and again; false when the cap refused it (true, holding nothing, when holds are switched off).</summary>
-	bool hold(social_tick& tick, std::string_view why);
+	/// again and again; false when the cap refused it (true, holding nothing, when holds are switched off). seconds 0 is
+	/// chat.social_hold_seconds. A hold never shortens the one on, and only the time it adds counts towards the cap.</summary>
+	bool hold(social_tick& tick, std::string_view why, int seconds = 0);
+	/// <summary>Cuts the hold back to back_to, where it stood before the caller's own hold (an invite given up): the cut seconds go back to
+	/// the window; with no earlier hold the hunt fights again, and its swing draws the weapon.</summary>
+	void release_hold(bot_time now, bot_time back_to) { m_hold.release_to(now, back_to); }
+	/// <summary>When the hold ends (0: none); a later hold moves it, so a caller can tell its own hold from another's.</summary>
+	bot_time hold_until() const { return m_hold.until(); }
 	/// <summary>Whether the hold is on: a hunt starts no new fight while it is.</summary>
-	bool holding(bot_time now) const { return m_hold_until_ms != 0 && !reached(now, m_hold_until_ms); }
+	bool holding(bot_time now) const { return m_hold.holding(now); }
 
 	/// <summary>Its supply targets (errand settings, build, caution).</summary>
 	static supply_targets targets_of(const bot_config& config, const personality& traits);
@@ -120,8 +151,7 @@ private:
 	trade_driver m_trade;
 	std::optional<trade_ad> m_sale;
 	std::optional<trade_ad> m_purchase;
-	bot_time m_hold_until_ms = 0;
-	std::deque<std::pair<bot_time, int>> m_holds;   // holds granted (when, seconds) within the window
+	hold_ledger m_hold;
 };
 
 } // namespace hb::bot_host

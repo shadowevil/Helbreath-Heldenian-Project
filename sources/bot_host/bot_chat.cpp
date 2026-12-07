@@ -107,6 +107,8 @@ chat_book default_chat_book()
 		{"reply.trade_none", {"nothing to trade right now", "sorry, got nothing you'd want", "not trading atm"}},
 		{"reply.party_yes", {"sure", "ok, sending a request", "sure, one sec", "yeah let's go"}},
 		{"reply.party_no", {"no thanks, soloing", "maybe later", "nah, I'm good"}},
+		{"party.invite", {"{name}, want to party? hunting {map}", "pt? I'm lvl {level}", "{name}, join me? we can hunt together",
+			"want to group up at {map}?"}},
 		{"reply.unknown", {"?", "what?", "huh", "sorry, busy", "hm?"}},
 		{"trade.thanks_gift", {"thanks!", "oh, thank you", "ty {name}", "thx"}},
 		{"trade.thanks_deal", {"thanks, good trade", "ty", "pleasure doing business", "deal, thanks"}},
@@ -390,6 +392,17 @@ bool chat_driver::say(social_tick& tick, std::string_view group, chat_fill value
 	return false;
 }
 
+std::optional<bot_time> chat_driver::invite(social_tick& tick, std::string_view name)
+{
+	if (!say(tick, "party.invite", base_fill(tick, name), name)) return std::nullopt;
+	return m_queue.back().due_ms;
+}
+
+void chat_driver::drop_whispers_to(std::string_view name)
+{
+	std::erase_if(m_queue, [name](const outgoing_line& line) { return line.kind == chat_kind::whisper && same_name(line.to, name); });
+}
+
 void chat_driver::update(social_tick& tick)
 {
 	read_inbox(tick);
@@ -421,24 +434,34 @@ void chat_driver::answer(social_tick& tick, const chat_line& line)
 {
 	const chat_settings& settings = tick.config.chat;
 	const std::string_view how = line.kind == chat_kind::whisper ? "whisper" : "local";
-	if (!m_limiter.allow(settings, line.sender, tick.now)
-		|| !tick.chance(settings.reply_chance_base + settings.reply_chance_per_chattiness * tick.traits.chattiness))
+	// The limiter gates everything (asking again and again rerolls nothing); the chattiness roll decides words or silence
+	const bool allowed = m_limiter.allow(settings, line.sender, tick.now);
+	const bool reply = allowed && tick.chance(settings.reply_chance_base + settings.reply_chance_per_chattiness * tick.traits.chattiness);
+	if (!allowed || (!reply && line.kind != chat_kind::whisper))
 	{
 		hb::logger::debug<hb::log_channel::brain>("{}: chat: {} line of {} bytes from {}: not answered", tick.account(), how, line.text.size(),
 			line.sender);
 		return;
 	}
-	m_limiter.note(line.sender, tick.now);
-	// A line it answers is read (and maybe misread) once
+	// A line it answers, or a whisper, is read (and maybe misread) once
 	bool slipped = false;
 	const chat_intent intent = read_intent(tick.book, line.text, tick.mind, tick.random, slipped);
 	// Never the player's words at info: their length and what the bot read into them
-	hb::logger::debug<hb::log_channel::brain>("{}: chat: {} line of {} bytes from {}: intent {}", tick.account(), how, line.text.size(), line.sender,
-		intent_name(intent));
+	hb::logger::debug<hb::log_channel::brain>("{}: chat: {} line of {} bytes from {}: intent {}{}", tick.account(), how, line.text.size(),
+		line.sender, intent_name(intent), reply ? "" : ", not answered");
 	if (slipped)
 	{
 		tick.mind.note(tick.account(), "chat", std::format("misread a line from {} as {}", line.sender, intent_name(intent)));
 	}
+	if (!reply)
+	{
+		// A whispered party invite it does not answer in words is still taken or left by the accept roll (d-179: as players do)
+		if (!acts_unanswered(line.kind, intent)) return;
+		m_limiter.note(line.sender, tick.now);
+		answer_party(tick, line.sender);
+		return;
+	}
+	m_limiter.note(line.sender, tick.now);
 
 	const std::string to = line.kind == chat_kind::whisper ? line.sender : std::string();
 	chat_fill values = base_fill(tick, line.sender);
@@ -487,9 +510,16 @@ std::string_view chat_driver::answer_trade(social_tick& tick, chat_intent intent
 
 std::string_view chat_driver::answer_party(social_tick& tick, std::string_view sender)
 {
-	const bool yes = tick.config.party.enabled && !tick.session.social().party.in_party() && !tick.leaving
-		&& tick.chance(party_accept_chance(tick.config.party, tick.traits.sociability)) && tick.social.hold(tick, "a player asked for a party");
-	if (yes) tick.social.party().ask(tick, sender, "a player asked in chat");
+	party_driver& party = tick.social.party();
+	const bool invited = party.invited(sender);
+	// Two bots that invited each other: the lower name asks, this one waits for that ask (and takes it) and says nothing. A real player
+	// who answers in chat always gets the ask
+	const bool fellow_bot = tick.invites && tick.invites->is_bot(sender);
+	if (invited && fellow_bot && !asks_first(tick.session.character_name(), sender)) return {};
+	bool yes = tick.config.party.enabled && !tick.session.social().party.in_party() && !tick.leaving
+		&& (invited || tick.chance(party_accept_chance(tick.config.party, tick.traits.sociability)))
+		&& tick.social.hold(tick, "a player asked for a party");
+	if (yes) yes = party.ask(tick, sender, invited ? "they answered its invite" : "a player asked in chat");   // the yes only once it is sent
 	return yes ? "reply.party_yes" : "reply.party_no";
 }
 

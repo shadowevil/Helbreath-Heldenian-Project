@@ -139,7 +139,7 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		{
 			if (!take_owner(id, config_id)) return false;
 			place(id, tile, now, config_id);
-			if (player) name_player(id, read_fixed(player->name), player->appearance.is_walking);
+			if (player) name_player(id, read_fixed(player->name), player->appearance.is_walking, player->status);
 		}
 		if ((entry->flags & 0x02) != 0 && !take_owner(id, config_id)) return false;   // a corpse does not block
 		if ((entry->flags & 0x04) != 0)
@@ -208,7 +208,7 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 		place(entry.object_id, pos, now, config_id);
 		if (entry.has_body && entry.kind == hb::shared::entity_kind::player)
 		{
-			name_player(entry.object_id, read_fixed(entry.player_body.name), entry.player_body.appearance.is_walking);
+			name_player(entry.object_id, read_fixed(entry.player_body.name), entry.player_body.appearance.is_walking, entry.player_body.status);
 		}
 		break;
 	case hb::net::entity_op::damage_move:
@@ -396,12 +396,14 @@ std::vector<tile_pos> world_view::player_tiles() const
 	return tiles;
 }
 
-void world_view::name_player(std::uint16_t id, std::string_view name, bool combat_mode)
+void world_view::name_player(std::uint16_t id, std::string_view name, bool combat_mode, const hb::shared::entity::PlayerStatus& status)
 {
 	const auto found = m_entities.find(id);
 	if (found == m_entities.end()) return;
 	if (!name.empty()) found->second.name = name;
 	found->second.combat_mode = combat_mode;
+	// The server refuses a party ask across sides (party_manager.cpp, reason 3); it sets these from m_side (entity_stream.cpp)
+	found->second.side = !status.citizen ? "none" : status.aresden ? "aresden" : "elvine";
 }
 
 std::vector<const seen_entity*> world_view::players() const

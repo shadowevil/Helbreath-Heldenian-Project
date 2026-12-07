@@ -294,10 +294,11 @@ survival_view bot_brain::view_of(const bot_session& session, bool fighting) cons
 	return survival_view_of(m_data, session.character(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data));
 }
 
-void bot_brain::update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now)
+void bot_brain::update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now,
+	invite_board& invites)
 {
 	if (!m_character_known || session.dead()) return;
-	m_social.update(session, m_config, m_data, book, social_traits(), mind(), spot, fighting, leaving, now);
+	m_social.update(session, m_config, m_data, book, social_traits(), mind(), spot, fighting, leaving, now, invites);
 }
 
 void bot_brain::social_escape(bot_session& session, const chat_book& book, bot_time now)

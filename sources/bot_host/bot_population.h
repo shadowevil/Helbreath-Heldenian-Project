@@ -150,6 +150,7 @@ private:
 	const session_context& m_context;
 	std::optional<population_wave> m_wave;     // set in the constructor, once its engine is seeded
 	std::vector<std::unique_ptr<bot_agent>> m_agents;
+	invite_board m_invites;                    // party invites by target, shared by every bot (HH-0670)
 	std::mt19937 m_random;
 	std::deque<bot_time> m_login_times;        // logins of the last minute
 	bot_time m_next_login_ms = 0;         // the spacing to the next login, drawn afresh each time

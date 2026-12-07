@@ -133,7 +133,8 @@ public:
 	void update_loadout(bot_session& session, bool fighting, bot_time now);
 	/// <summary>Every tick in the game while alive (HH-0670): chat, party and trade beside the task (bot_social). spot is the hunting
 	/// spot's key while it hunts there, empty otherwise.</summary>
-	void update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now);
+	void update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now,
+		invite_board& invites);
 	/// <summary>An escape began: an open trade is cancelled and an unanswered party ask withdrawn.</summary>
 	void social_escape(bot_session& session, const chat_book& book, bot_time now);
 	/// <summary>Whether a player's trade or party request holds it still: a hunt starts no new fight (HH-0670).</summary>

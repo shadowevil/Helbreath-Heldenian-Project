@@ -339,6 +339,11 @@ static void for_each_party_key(settings_type& s, visitor&& visit)
 	visit("enabled", s.enabled, false, true);
 	visit("ask_check_seconds", s.ask_check_seconds, 5, 3600);
 	visit("ask_chance", s.ask_chance, 0.0, 1.0);
+	visit("miss_log_seconds", s.miss_log_seconds, 10, 86400);
+	visit("invite_enabled", s.invite_enabled, false, true);
+	visit("invite_wait_seconds", s.invite_wait_seconds, 5, 120);
+	visit("invite_fight_memory_seconds", s.invite_fight_memory_seconds, 1, 60);
+	visit("invite_target_cooldown_seconds", s.invite_target_cooldown_seconds, 10, 86400);
 	visit("ask_radius_tiles", s.ask_radius_tiles, 1, 15);
 	visit("ask_cooldown_minutes", s.ask_cooldown_minutes, 1, 1440);
 	visit("ask_timeout_seconds", s.ask_timeout_seconds, 5, 600);

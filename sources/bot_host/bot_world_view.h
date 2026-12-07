@@ -42,6 +42,7 @@ struct seen_entity
 	// A player's name and combat mode (HH-0670), from the map block's player struct and every entity body; empty until one came
 	std::string name;
 	bool combat_mode = false;                    // appearance.is_walking: the server refuses a party ask or a trade with such a player
+	std::string_view side = "none";              // "aresden", "elvine" or "none" (status citizen and aresden, as bot_character::side names it)
 
 	bool is_player() const;
 };
@@ -169,8 +170,8 @@ private:
 	/// the bot's tile adds to its closing run, a step away ends it.</summary>
 	void place(std::uint16_t id, tile_pos tile, bot_time now, int config_id = -1);
 	void remove(std::uint16_t id);
-	/// <summary>A player's name and combat mode from a body or a map block, when the player is in view.</summary>
-	void name_player(std::uint16_t id, std::string_view name, bool combat_mode);
+	/// <summary>A player's name, combat mode and side from a body or a map block, when the player is in view.</summary>
+	void name_player(std::uint16_t id, std::string_view name, bool combat_mode, const hb::shared::entity::PlayerStatus& status);
 	void apply_entry(const hb::net::entity_entry& entry, bot_time now);
 	void apply_own_entry(const hb::net::entity_entry& entry);
 	/// <summary>A damage entry on an entity in view: its last damage time, hits and the damage they carried.</summary>
