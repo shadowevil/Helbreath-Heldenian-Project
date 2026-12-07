@@ -489,6 +489,16 @@ static void for_each_thought_key(settings_type& s, visitor&& visit)
 	visit("save_cooldown_seconds", s.save_cooldown_seconds, 1, 3600);
 }
 
+/// <summary>The performance-line keys with their ranges (d-167, HH-0716), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, performance</tags>
+template <typename settings_type, typename visitor>
+static void for_each_perf_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("report_seconds", s.report_seconds, 1, 3600);
+	visit("window_samples", s.window_samples, 100, 100000);
+}
+
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
 /// read on its own.</summary>
 /// <tags>bots.json, shared learning</tags>
@@ -640,6 +650,8 @@ static ordered_json to_json(const bot_config& config)
 	trade["rarity_source"] = config.trade.rarity_source;
 	ordered_json thoughts = ordered_json::object();
 	for_each_thought_key(config.thoughts, [&thoughts](const char* name, const auto& field, auto, auto) { thoughts[name] = field; });
+	ordered_json perf = ordered_json::object();
+	for_each_perf_key(config.perf, [&perf](const char* name, const auto& field, auto, auto) { perf[name] = field; });
 	ordered_json shared = ordered_json::object();
 	shared["dir"] = config.shared.dir;
 	for_each_shared_key(config.shared, [&shared](const char* name, const auto& field, auto, auto) { shared[name] = field; });
@@ -710,6 +722,7 @@ static ordered_json to_json(const bot_config& config)
 		{"party", party},
 		{"trade", trade},
 		{"thoughts", thoughts},
+		{"perf", perf},
 		{"shared", shared},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
@@ -1007,6 +1020,7 @@ static bot_config from_json(const ordered_json& root)
 	{
 		bad += std::format("{}thoughts.default_lines is above max_reply_lines", bad.empty() ? "" : "; ");
 	}
+	read_section("perf", config.perf, [](auto& s, auto&& visit) { for_each_perf_key(s, visit); });
 	const ordered_json shared = read_section("shared", config.shared, [](auto& s, auto&& visit) { for_each_shared_key(s, visit); });
 	read_key(shared, "dir", config.shared.dir);
 	if (config.shared.dir.empty()) bad += std::format("{}shared.dir is empty", bad.empty() ? "" : "; ");

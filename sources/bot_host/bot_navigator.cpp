@@ -3,6 +3,7 @@
 #include "bot_navigator.h"
 #include "bot_clock.h"
 #include "bot_log_channels.h"
+#include "bot_perf.h"
 #include "entity/action_id.h"
 #include "game/action/action_result.h"
 #include "game/action/action_timing.h"
@@ -348,8 +349,22 @@ void navigator::note_sent(motion_kind kind, std::uint16_t seq, tile_pos target, 
 	m_pending_seq = seq;
 	m_pending_target = target;
 	m_pending_sent_ms = now;
+	m_pending_sent_at = std::chrono::steady_clock::now();
 	m_next_step_ms = now + interval_ms;
 	if (kind != motion_kind::step) m_last_action_ms = now;   // a step counts once it is confirmed (on_move_confirm)
+}
+
+void navigator::note_reply_time(bool refused) const
+{
+	perf_kind kind = perf_kind::step;
+	switch (m_pending_kind)
+	{
+	case motion_kind::step:    kind = perf_kind::step; break;
+	case motion_kind::swing:   kind = perf_kind::swing; break;
+	case motion_kind::pickup:  kind = perf_kind::pickup; break;
+	case motion_kind::precast: kind = perf_kind::precast; break;
+	}
+	perf().note_reply(kind, std::chrono::steady_clock::now() - m_pending_sent_at, refused);
 }
 
 bool navigator::start_task(task_kind kind, travel_pace pace)
@@ -712,6 +727,7 @@ void navigator::on_motion_reply(const char* data, std::size_t size)
 		if (const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionConfirm>(data, size);
 			reply && m_pending && reply->seq == m_pending_seq)
 		{
+			note_reply_time(false);
 			m_pending = false;
 			if (m_pending_kind == motion_kind::precast && m_precast_sent)
 			{
@@ -737,6 +753,7 @@ void navigator::on_move_confirm(const char* data, std::size_t size, bot_time now
 		count(&motion_stats::stale_replies);
 		return;
 	}
+	note_reply_time(false);
 	m_pending = false;
 	if (m_pending_kind == motion_kind::step && m_pending_gait == gait::run && reply->stamina_cost == 0)
 	{
@@ -776,6 +793,7 @@ void navigator::on_motion_reject(const char* data, std::size_t size, bot_time no
 		count(&motion_stats::stale_replies);
 		return;
 	}
+	note_reply_time(true);
 	m_pending = false;
 	const tile_pos refused_target = m_pending_target;
 	const tile_pos sent_from = m_pos;

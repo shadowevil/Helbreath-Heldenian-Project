@@ -215,6 +215,11 @@ namespace hb::server::config
 				"Opens the bot host's port on 127.0.0.1 (and writes bots/bot_secret.key when missing)."),
 			integer_key("bots.port", 9909, 1, 65535, {}, restart,
 				"Port the bot host connects to, on 127.0.0.1 only; differs from the login and game ports."),
+
+			integer_key("perf.report_seconds", 60, 0, 86400, "s", live,
+				"Seconds between the performance log lines (tick, pass and split times, late ticks); 0 turns them off."),
+			integer_key("perf.window_ticks", 3000, 100, 100000, "ticks", restart,
+				"Ticks (20 ms each) the 95th percentile of the performance lines is taken over."),
 		};
 		for (std::string_view kind : database_keys)
 		{
@@ -234,6 +239,7 @@ namespace hb::server::config
 			{"notices", "Notice texts stay files; paths are relative to the server folder."},
 			{"realm", "The realm's name and sockets: read once at boot."},
 			{"bots", "The bot host's admission port (d-153): off unless the server's host turns it on."},
+			{"perf", "Performance log lines (HH-0716): tick time, whole-pass time, late ticks and the split of a tick."},
 			{"paths", "Files the server opens at boot."},
 		}, {
 			// the pre-HH-0145 server_config.json layout and the gamedata.db table the schedule came from
@@ -425,6 +431,9 @@ namespace hb::server::config
 
 		cfg.bots.enabled = at("bots.enabled").get<bool>();
 		cfg.bots.port = number("bots.port");
+
+		cfg.perf.report_seconds = number("perf.report_seconds");
+		cfg.perf.window_ticks = number("perf.window_ticks");
 
 		for (std::size_t i = 0; i < database_keys.size(); ++i)
 			cfg.paths.databases[i] = text(std::format("paths.databases.{}", database_keys[i]));

@@ -218,6 +218,13 @@ namespace hb::server::config
 			int port = 0;
 		} bots;
 
+		/// <summary>The performance log lines (HH-0716, server_perf.h).</summary>
+		struct
+		{
+			int report_seconds = 60;
+			int window_ticks = 3000;
+		} perf;
+
 		struct
 		{
 			// gamedata, player, world, logistics (hb::server::db::schema_kind order)

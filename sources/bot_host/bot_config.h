@@ -648,6 +648,16 @@ struct thought_settings
 	int save_cooldown_seconds = 30;       // one /save this often; another inside it is refused (429) (1..3600)
 };
 
+/// <summary>The performance log lines (HH-0716, bot_perf.h): request-to-reply time by kind, brain and decision times, population.update()
+/// against the tick. Each key has its range; a value outside it fails the load (d-167).</summary>
+/// <tags>bots.json, performance, latency</tags>
+struct perf_settings
+{
+	bool enabled = true;                  // off: nothing is timed or logged
+	int report_seconds = 30;              // seconds between the lines (1..3600)
+	int window_samples = 20000;           // samples per figure the 95th percentile is taken over: the tail of the interval (100..100000)
+};
+
 /// <summary>Shared learning (HH-0699, d-186): one pool of spot, death, hazard, box-in and door-leg records per faction, kept in
 /// &lt;config&gt;/&lt;dir&gt;/&lt;faction&gt;.json (bot_shared.h). Each key has its range; a value outside it fails the load (d-167).</summary>
 /// <tags>bots.json, shared learning, pool</tags>
@@ -765,6 +775,7 @@ struct bot_config
 	party_settings party;
 	trade_settings trade;
 	thought_settings thoughts;
+	perf_settings perf;
 	shared_settings shared;
 };
 

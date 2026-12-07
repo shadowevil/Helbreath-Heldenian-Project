@@ -21,6 +21,7 @@
 #include "log.h"
 #include "server_config.h"
 #include "server_log_channels.h"
+#include "server_perf.h"
 #include "version.h"
 #include "db/database_set.h"
 #include "db/logistics_log.h"
@@ -430,13 +431,20 @@ static void run_game_loop()
 	constexpr uint32_t tick_interval = 300 / GameTickMultiplier;
 	uint32_t last_tick = GameClock::GetTimeMS();
 
+	using perf_clock = hb::server::perf::tick_perf::clock;
+	hb::server::perf::tick_perf& perf = hb::server::perf::server_tick_perf();
+	perf.configure(G_pGame->m_loaded_server_config.values.perf.window_ticks, std::chrono::milliseconds(tick_interval));
+
 	while (G_bRunning && !s_stop_requested.load()) {
+		const perf_clock::time_point pass_start = perf_clock::now();
 		uint32_t now_ms = GameClock::GetTimeMS();
 
 		if (now_ms - last_tick >= tick_interval) {
+			perf.tick_started(pass_start);
 			G_pGame->on_timer(0);
 			G_pGame->game_process();
 			last_tick = now_ms;
+			perf.add_tick(perf_clock::now() - pass_start);
 		}
 
 		DrainAcceptQueues();
@@ -455,6 +463,10 @@ static void run_game_loop()
 
 		// After everything that may end a session in this pass: one batch of blocks for all of them (HH-0505)
 		G_pGame->m_unsaved_sessions->tick(hb::server::db::open_player_database(), std::chrono::steady_clock::now());
+
+		const perf_clock::time_point pass_end = perf_clock::now();
+		perf.add_pass(pass_end - pass_start);
+		perf.report_if_due(pass_end, G_pGame->m_loaded_server_config.values.perf.report_seconds);
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}

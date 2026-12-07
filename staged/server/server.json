@@ -157,6 +157,13 @@
 		// Port the bot host connects to, on 127.0.0.1 only; differs from the login and game ports. Range: 1 to 65535. [needs a restart]
 		"port": 9909
 	},
+	// Performance log lines (HH-0716): tick time, whole-pass time, late ticks and the split of a tick.
+	"perf": {
+		// Seconds between the performance log lines (tick, pass and split times, late ticks); 0 turns them off. Unit: s. Range: 0 to 86400. [live]
+		"report_seconds": 60,
+		// Ticks (20 ms each) the 95th percentile of the performance lines is taken over. Unit: ticks. Range: 100 to 100000. [needs a restart]
+		"window_ticks": 3000
+	},
 	// Files the server opens at boot.
 	"paths": {
 		"databases": {

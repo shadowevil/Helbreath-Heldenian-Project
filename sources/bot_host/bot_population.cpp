@@ -5,6 +5,7 @@
 #include "bot_errands.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_perf.h"
 #include "bot_planner.h"
 #include "bot_tasks_hunt.h"
 #include "bot_thoughts.h"
@@ -93,6 +94,7 @@ static std::mt19937 seeded_engine(std::random_device& device, int salt)
 bot_population::bot_population(const session_context& context, const std::filesystem::path& log_dir, const std::filesystem::path& shared_dir)
 	: m_context(context)
 {
+	perf().configure(context.config.perf);
 	if (context.config.shared.enabled)
 	{
 		try
@@ -147,6 +149,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 
 void bot_population::update()
 {
+	const auto update_start = std::chrono::steady_clock::now();
 	const bot_time now = now_ms();
 	if (m_shared) m_shared->update(static_cast<double>(now - m_started_ms) / 1000.0, unix_seconds());
 	for (auto& agent : m_agents) update_agent(*agent, now);
@@ -174,6 +177,19 @@ void bot_population::update()
 		write_progress_rows(now);
 		m_next_progress_ms += progress_interval_ms;
 	}
+
+	const auto update_end = std::chrono::steady_clock::now();
+	perf().note_population(update_end - update_start, m_last_update_start ? update_start - *m_last_update_start : std::chrono::steady_clock::duration::zero());
+	m_last_update_start = update_start;
+	perf().report_if_due(update_end, current.online());
+}
+
+void bot_population::note_decision(bot_agent& agent)
+{
+	const auto now = std::chrono::steady_clock::now();
+	perf().note_decision();
+	if (agent.last_decision_at) perf().note_decision_gap(now - *agent.last_decision_at);
+	agent.last_decision_at = now;
 }
 
 void bot_population::update_agent(bot_agent& agent, bot_time now)
@@ -292,7 +308,11 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		++m_entered;
 		m_invites.note_bot(session.character_name());
 	}
+	const auto brain_start = std::chrono::steady_clock::now();
+	if (agent.last_update_at) perf().note_update_gap(brain_start - *agent.last_update_at);
+	agent.last_update_at = brain_start;
 	agent.brain->update(session, now);
+	perf().note_brain_update(std::chrono::steady_clock::now() - brain_start);
 	const bool fighting = agent.task && agent.task->busy_fighting();
 	agent.brain->update_stats(session, fighting, now);
 	agent.brain->update_survival(session, fighting, now);
@@ -327,6 +347,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 			agent.task = choose_task(context, agent.leaving);
 			agent.logout_assigned = agent.task->name() == "logout";   // a leaving bot may rest first (HH-0666)
 		}
+		note_decision(agent);
 		agent.recovering = false;
 	}
 	else if (agent.brain->wants_escape(session, *agent.task, now))
@@ -337,6 +358,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		drop_task(agent, now, true);
 		agent.task = agent.brain->escape_task(context);
 		agent.logout_assigned = false;
+		note_decision(agent);
 	}
 	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving, m_invites, now))
 	{
@@ -347,6 +369,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		drop_task(agent, now, pvp->name() == "escape");
 		agent.task = std::move(pvp);
 		agent.logout_assigned = false;
+		note_decision(agent);
 	}
 	else if (agent.brain->hazard_step_aside(session, *agent.task, now))
 	{
@@ -356,6 +379,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		if (session.navigation().status() == task_status::running) session.navigation().cancel();
 		drop_task(agent, now, false);
 		agent.task = hunt_task::defend(context);
+		note_decision(agent);
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
@@ -519,6 +543,8 @@ void bot_population::clear_session(bot_agent& agent) noexcept
 	agent.leaving = false;
 	agent.logout_assigned = false;
 	agent.online_since_ms.reset();
+	agent.last_update_at.reset();
+	agent.last_decision_at.reset();
 	agent.leave_at_ms.reset();
 	agent.next_task_at_ms.reset();
 	agent.next_fault_ms.reset();

@@ -11,6 +11,7 @@
 #include "bot_world_db.h"
 #include "bot_world_view.h"
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -309,6 +310,8 @@ private:
 	motion_result prepare_motion(bot_time now);
 	/// <summary>Records a request just sent: in flight, and the next motion no sooner than interval_ms from now.</summary>
 	void note_sent(motion_kind kind, std::uint16_t seq, tile_pos target, bot_time now, bot_time interval_ms);
+	/// <summary>Records the in-flight request's reply time (a confirm, or a refusal) in the host's performance figures (bot_perf.h).</summary>
+	void note_reply_time(bool refused) const;
 	void send_teleport_auth(bot_time now);
 	void send_teleport(bot_time now);
 	void on_move_confirm(const char* data, std::size_t size, bot_time now);
@@ -367,6 +370,7 @@ private:
 	gait m_pending_gait = gait::walk;   // a step's gait
 	int m_dir = 5;   // facing: south until a step or swing turns it
 	bot_time m_pending_sent_ms = 0;
+	std::chrono::steady_clock::time_point m_pending_sent_at;   // the same moment at the clock's own resolution, for the reply-time figures (HH-0716)
 	std::uint16_t m_next_seq = 1;
 	std::optional<precast_state> m_precast_sent;   // the precast out, until its confirm opens m_precast
 	std::optional<precast_state> m_precast;

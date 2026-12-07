@@ -207,6 +207,7 @@
     <ClInclude Include="bot_party.h" />
     <ClInclude Include="bot_social.h" />
     <ClInclude Include="bot_trade.h" />
+    <ClInclude Include="bot_perf.h" />
     <ClInclude Include="bot_thoughts.h" />
     <ClInclude Include="bot_thought_server.h" />
     <ClInclude Include="bot_path.h" />

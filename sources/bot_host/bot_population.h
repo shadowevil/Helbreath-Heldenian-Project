@@ -8,6 +8,7 @@
 #include "bot_session.h"
 #include "bot_shared.h"
 #include "bot_tasks.h"
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -64,6 +65,8 @@ struct bot_agent
 	bot_time available_at_ms = 0;              // when it may log in again (0: from the start)
 	int consecutive_failures = 0;              // failed sessions in a row
 	int task_failures = 0;                     // failed tasks in a row, this session
+	std::optional<std::chrono::steady_clock::time_point> last_update_at;     // this session's previous in-game update (HH-0716 update gap)
+	std::optional<std::chrono::steady_clock::time_point> last_decision_at;   // this session's previous decision (HH-0716 decision gap)
 };
 
 /// <summary>Runs every bot of the population on the main thread, one update() per tick.</summary>
@@ -126,6 +129,8 @@ private:
 	/// <summary>One bot's tick inside the isolation: run_agent, and on_agent_fault for anything it throws.</summary>
 	void update_agent(bot_agent& agent, bot_time now);
 	void run_agent(bot_agent& agent, bot_time now);
+	/// <summary>Counts a decision (a task given to the bot) and the gap since its previous one in the host's performance figures.</summary>
+	static void note_decision(bot_agent& agent);
 	/// <summary>Handles a caught exception; if the handling throws as well, the session is dropped with no more bookkeeping.
 	/// Nothing a bot throws gets past this.</summary>
 	void on_agent_fault(bot_agent& agent, bot_time now, const std::string& what);
@@ -166,6 +171,7 @@ private:
 	bot_time m_next_login_ms = 0;         // the spacing to the next login, drawn afresh each time
 	bot_time m_next_leave_ms = 0;         // likewise for choosing the next bot to leave
 	bot_time m_started_ms = 0;
+	std::optional<std::chrono::steady_clock::time_point> m_last_update_start;   // the previous update() began then (HH-0716)
 	bot_time m_next_csv_ms = 0;
 	int m_csv_minute = 0;
 	std::ofstream m_csv;
