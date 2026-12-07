@@ -107,7 +107,7 @@ void hit_answer::reset(const bot_session& session)
 	m_seen_deaths = session.deaths();
 }
 
-hit_answer::result hit_answer::update(task_context& context, std::string_view task, bot_time now)
+hit_answer::result hit_answer::update(task_context& context, std::string_view task, bot_time now, const leg_bounds& walk_bounds)
 {
 	bot_session& session = context.session;
 	if (session.deaths() != m_seen_deaths)
@@ -132,7 +132,7 @@ hit_answer::result hit_answer::update(task_context& context, std::string_view ta
 	++m_answers;
 	hb::logger::log<hb::log_channel::sessions>("{}: hit during its {} task ({} HP); answers it before going on ({} of {})", session.account(), task,
 		hp, m_answers, max_answers);
-	m_defence = hunt_task::defend(context);
+	m_defence = hunt_task::defend(context, walk_bounds);
 	return result::defending;
 }
 

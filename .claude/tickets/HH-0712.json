@@ -1,7 +1,7 @@
 {
   "id": "HH-0712",
   "summary": "Escape legs walk back toward the attacker; an escape with no flight tile stands still and won't fight",
-  "status": "open",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T19:16:10Z",
-  "updated": "2026-12-07T19:16:10Z",
+  "updated": "2026-12-07T20:15:56Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,5 +23,96 @@
       "HH-0704"
     ]
   },
-  "body": "Two escape failures from the HH-0704 live run (2026-12-07, `.claude/scratch/pm/hh0704/live1.log`, measured):\n\n1. **A later flight leg walks back toward the attacker.**\n   - bot-000011, a level 42 warrior on 2ndmiddle, escapes from a troll at (126,108) with 195/262 HP.\n   - Leg 1 goes to (137,107), 11 tiles from the start. Leg 2 then goes to (125,117), 9 tiles from it: back toward the troll and into a helhound's spell range.\n   - It dies at 2 HP, 13 s after the escape began.\n   - HH-0704 keeps rest and settle walks from moving closer to the threat, but flight legs pass no threat (`flee_leg` -> `walk_away` with no threat, by design in HH-0704).\n2. **An escape with no tile to walk to stands still and won't fight.**\n   - bot-000004, a level 30 mage on middleland (243,120), is hit 12 times by an orc. It asks for an escape \"in a danger zone\", logs \"nowhere to walk away to\", and the escape runs 19 s with 0 flight legs while it drinks its last 3 potions.\n   - An orc is normally beatable for a level 30 mage, but the danger-zone reason kept it from fighting.\n\n| fact | value | status |\n|---|---|---|\n| bot-000011 leg 2 distance to the escape start | 11 -> 9 tiles | measured |\n| bot-000004 escape flight legs | 0 in 19 s | measured |\n| why the danger-zone rule refuses a beatable orc | - | unverified |\n\nThe run had 5 deaths and 20 escapes. Earlier runs: HH-0703 2 and 5, HH-0702 1 and 9. Which maps bots pick varies between runs, so the counts are not directly comparable (unverified).\n\n**Done when:**\n- Flight legs after the first never end closer to the attacker, or to the escape start when the attacker is unknown, than the leg before. This reuses HH-0704's `keeps_distance`.\n- An escape that finds no flight tile fights an attacker it can beat, the same way the HH-0697 box-in break-out works, instead of standing still. A danger zone alone does not stop it fighting a beatable monster that is hitting it.\n- Brain-check covers both.\n- In a live run, no escape has a leg back toward its attacker, and none stands still for more than a few seconds with 0 legs.\n\nSource: HH-0704 live run, 2026-12-07.\n"
+  "body": "Two escape failures from the HH-0704 live run (2026-12-07, `.claude/scratch/pm/hh0704/live1.log`, measured):\n\n1. **A later flight leg walks back toward the attacker.**\n   - bot-000011, a level 42 warrior on 2ndmiddle, escapes from a troll at (126,108) with 195/262 HP.\n   - Leg 1 goes to (137,107), 11 tiles from the start. Leg 2 then goes to (125,117), 9 tiles from it: back toward the troll and into a helhound's spell range.\n   - It dies at 2 HP, 13 s after the escape began.\n   - HH-0704 keeps rest and settle walks from moving closer to the threat, but flight legs pass no threat (`flee_leg` -> `walk_away` with no threat, by design in HH-0704).\n2. **An escape with no tile to walk to stands still and won't fight.**\n   - bot-000004, a level 30 mage on middleland (243,120), is hit 12 times by an orc. It asks for an escape \"in a danger zone\", logs \"nowhere to walk away to\", and the escape runs 19 s with 0 flight legs while it drinks its last 3 potions.\n   - An orc is normally beatable for a level 30 mage, but the danger-zone reason kept it from fighting.\n\n| fact | value | status |\n|---|---|---|\n| bot-000011 leg 2 distance to the escape start | 11 -> 9 tiles | measured |\n| bot-000004 escape flight legs | 0 in 19 s | measured |\n| why the danger-zone rule refuses a beatable orc | - | unverified |\n\nThe run had 5 deaths and 20 escapes. Earlier runs: HH-0703 2 and 5, HH-0702 1 and 9. Which maps bots pick varies between runs, so the counts are not directly comparable (unverified).\n\n**Done when:**\n- Flight legs after the first never end closer to the attacker, or to the escape start when the attacker is unknown, than the leg before. This reuses HH-0704's `keeps_distance`.\n- An escape that finds no flight tile fights an attacker it can beat, the same way the HH-0697 box-in break-out works, instead of standing still. A danger zone alone does not stop it fighting a beatable monster that is hitting it.\n- Brain-check covers both.\n- In a live run, no escape has a leg back toward its attacker, and none stands still for more than a few seconds with 0 legs.\n\nSource: HH-0704 live run, 2026-12-07.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-07T20:04:24Z",
+      "body": "Editor (checkpoint b2a1cb8f):\n- Later flight legs are bounded by both the threat and the escape start (`flight_leg_bounds`).\n- The scan no longer refuses a hitter for standing in a danger zone alone, when the hitter is next to the bot or the bot stands in a zone itself (`danger_zone_refuses`).\n- An escape with no tile reaches the hit_answer defence, with a thought.\n\nWindows and Linux builds are clean. Windows brain-check: the 8 new escape-legs checks pass. The one failure is a shared-store check in bot_shared_check.cpp, which is another agent's uncommitted work. The live run is still pending."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-07T20:15:56Z",
+      "body": "Editor follow-up (checkpoints b2a1cb8f and 1dad5cc6):\n- The danger-zone exemption is now for hitters next to the bot only.\n- A defence that an escape starts keeps the later legs' bounds on its walks away.\n- With no leg to take and too hurt for a defence, the bot breaks out (breaks_out).\nFinal tree: Windows build clean, Windows brain-check 607/607 with 9 escape-legs checks passing, Linux binary linked at 14:13 from the final sources. The live run is still pending."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Later flight legs never end nearer the attacker or the escape start",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "leg bounds helper and flee_leg wiring",
+          "status": "done",
+          "started": "2026-12-07T20:04:14Z",
+          "done": "2026-12-07T20:04:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "brain-check replays the live leg",
+          "status": "done",
+          "started": "2026-12-07T20:04:14Z",
+          "done": "2026-12-07T20:04:14Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "A danger zone alone does not refuse a beatable hitter; no-tile escape fights it",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "scan exempts a hitter next to it or with the bot in a zone",
+          "status": "done",
+          "started": "2026-12-07T20:04:14Z",
+          "done": "2026-12-07T20:04:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "no-tile thought and defence path traced",
+          "status": "done",
+          "started": "2026-12-07T20:04:15Z",
+          "done": "2026-12-07T20:04:15Z"
+        },
+        {
+          "id": "S3",
+          "title": "brain-check with real middleland zones",
+          "status": "done",
+          "started": "2026-12-07T20:04:15Z",
+          "done": "2026-12-07T20:04:15Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Build both platforms and Windows brain-check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Windows build",
+          "status": "done",
+          "started": "2026-12-07T20:04:16Z",
+          "done": "2026-12-07T20:04:16Z"
+        },
+        {
+          "id": "S2",
+          "title": "Linux build",
+          "status": "done",
+          "started": "2026-12-07T20:04:16Z",
+          "done": "2026-12-07T20:04:16Z"
+        },
+        {
+          "id": "S3",
+          "title": "brain-check",
+          "status": "done",
+          "started": "2026-12-07T20:04:16Z",
+          "done": "2026-12-07T20:04:16Z"
+        }
+      ]
+    }
+  ]
 }

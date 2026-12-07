@@ -38,7 +38,8 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 /// <tags>bot task, hunt, combat, loot</tags>
 /// <remarks>
 /// - Targets: the NPCs in view scored by bot_planner score_target (prey, not too risky, within max_target_range), never one in a danger
-///   zone or of a danger zone's kind (the arefarm stone golems) and never one a player has (player_engaged, d-159): whoever strikes
+///   zone (but a hitter next to it is judged as any other: danger_zone_refuses, HH-0712)
+///   or of a danger zone's kind (the arefarm stone golems) and never one a player has (player_engaged, d-159): whoever strikes
 ///   first keeps a monster. Before its first swing the bot yields to any player sign; once it has struck it fights on unless a
 ///   player clearly struck first, and then leaves it unlooted.
 /// - Fighting: combat mode on first (the server ignores a swing outside it, combat_manager.cpp swing_admitted; the flag follows the
@@ -141,8 +142,9 @@ public:
 	/// <summary>A hunt at spot for duration_ms; depth is the spot's doors from the bot's town (the drain limits).</summary>
 	hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth = 0);
 
-	/// <summary>A defence where the bot stands: fights back at what hits it when it can beat it, else walks away (see remarks).</summary>
-	static std::unique_ptr<hunt_task> defend(task_context& context);
+	/// <summary>A defence where the bot stands: fights back at what hits it when it can beat it, else walks away (see remarks), never to
+	/// a tile walk_bounds refuses (an escape's later flight legs, HH-0712).</summary>
+	static std::unique_ptr<hunt_task> defend(task_context& context, const leg_bounds& walk_bounds = {});
 
 	std::string_view name() const override { return m_defend ? "defend" : "hunt"; }
 	std::string_view phase_name() const override;
@@ -207,10 +209,11 @@ private:
 	/// found.</summary>
 	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0,
 		const std::vector<tile_pos>& shun = {}, int clear_tiles = 0);
-	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone and clear_tiles from shun (a few
-	/// tries); false when none could start.</summary>
+	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone, clear_tiles from shun and none
+	/// that bounds refuses (a few tries); false when none could start. Only the walk away from hits passes bounds (m_walk_bounds,
+	/// HH-0712): the walk out of a hostile unit's zone and a kite stay unbounded, as standing under a guard's fire is worse.</summary>
 	bool walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun = {},
-		int clear_tiles = 0);
+		int clear_tiles = 0, const leg_bounds& bounds = {});
 	/// <summary>Breaks off the fight on low HP (should_retreat) and walks away from the target.</summary>
 	void retreat(task_context& context, bot_time now, tile_pos from_target);
 	/// <summary>Forgets kills, loot and ignored monsters: after a death or on another map they name other things.</summary>
@@ -376,6 +379,8 @@ private:
 	};
 
 	bool m_defend = false;
+	leg_bounds m_walk_bounds;                           // a defence's walks away keep their distance from these (HH-0712)
+	std::uint16_t m_zone_hitter_noted = 0;              // the hitter in a danger zone it last thought about taking (HH-0712)
 	std::optional<bot_time> m_wrap_since_ms;            // when it first saw it should wrap up
 	std::optional<bot_time> m_chaser_noticed_ms;        // wrapping up, when something first attacked it (notice_chaser)
 	bot_time m_chaser_late_ms = 0;                      // a slip's wait from then before it answers (0: on time)

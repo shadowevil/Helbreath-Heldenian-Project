@@ -347,6 +347,12 @@ bool keeps_distance(tile_pos from, tile_pos tile, std::optional<tile_pos> threat
 	return !threat || chebyshev(*threat, tile) >= chebyshev(*threat, from);
 }
 
+leg_bounds flight_leg_bounds(int legs_started, std::optional<tile_pos> threat, std::optional<tile_pos> escape_start)
+{
+	if (legs_started <= 0) return {};
+	return {threat, escape_start};
+}
+
 tile_pos settle_away_from(std::optional<tile_pos> monster, tile_pos self)
 {
 	return monster.value_or(self);
@@ -355,6 +361,11 @@ tile_pos settle_away_from(std::optional<tile_pos> monster, tile_pos self)
 bool runs_again(bool hit_lately, bool defending)
 {
 	return hit_lately && !defending;
+}
+
+bool breaks_out(bool hit_lately, bool defending, bool legs_spent, bool no_leg, bool too_hurt)
+{
+	return hit_lately && !defending && (legs_spent || (no_leg && too_hurt));
 }
 
 double death_weight(const death_record& death, double play_seconds)

@@ -278,6 +278,26 @@ std::optional<tile_pos> escape_threat(std::optional<tile_pos> attacker, std::opt
 /// <tags>survival, escape, rest</tags>
 bool keeps_distance(tile_pos from, tile_pos tile, std::optional<tile_pos> threat);
 
+/// <summary>What an escape's walk keeps its distance from (keeps_distance): the escape's threat and, for a flight leg after the first,
+/// the escape's start too; nullopt for none.</summary>
+/// <tags>survival, escape, flee</tags>
+struct leg_bounds
+{
+	std::optional<tile_pos> threat;
+	std::optional<tile_pos> start;
+	/// <summary>Whether a walk from from to tile ends no closer to either than from.</summary>
+	bool keeps(tile_pos from, tile_pos tile) const { return keeps_distance(from, tile, threat) && keeps_distance(from, tile, start); }
+	/// <summary>Whether it bounds anything.</summary>
+	bool any() const { return threat.has_value() || start.has_value(); }
+};
+
+/// <summary>The bounds of a flight leg (HH-0712): none for the escape's first leg (legs_started 0: any way off); every later leg, a
+/// run-again and a run out of a break-out included, ends no closer to the escape's threat (escape_threat) nor to its start than the
+/// tile it stands on. A live leg 2 ran from (137,107) to (125,117), 11 then 9 tiles from the escape's start, back past the troll into a
+/// helhound's spells, and died.</summary>
+/// <tags>survival, escape, flee</tags>
+leg_bounds flight_leg_bounds(int legs_started, std::optional<tile_pos> threat, std::optional<tile_pos> escape_start);
+
 /// <summary>What a settle leg measures its length from: the nearest monster, else its own tile (out of a danger zone, a full leg any
 /// way keeps_distance allows). Never the threat itself (HH-0704 review): from a threat far off every tile near the bot is far enough,
 /// and the leg could end two steps away.</summary>
@@ -289,6 +309,13 @@ tile_pos settle_away_from(std::optional<tile_pos> monster, tile_pos self);
 /// leg, HH-0666 review).</summary>
 /// <tags>survival, escape, recall</tags>
 bool runs_again(bool hit_lately, bool defending);
+
+/// <summary>Whether an escape fights its way out (the break-out: the attacker next to it with the least HP left, however hurt): hit
+/// lately with no defence running, and its flight legs spent (HH-0697), or no leg to take at all while too hurt for the defence to fight
+/// (HH-0712: standing under the hits waiting for a recall lock they keep up kills it; above that line the defence answers a monster it
+/// can beat).</summary>
+/// <tags>survival, escape, break-out</tags>
+bool breaks_out(bool hit_lately, bool defending, bool legs_spent, bool no_leg, bool too_hurt);
 
 // Death memory (HH-0666). A death weighs 1 when it happens and exp(-age / death_memory_seconds) after, age in play seconds (the bot's
 // own time online, so a death is not forgotten while it is logged out).

@@ -5,6 +5,7 @@
 
 #include "bot_magic.h"
 #include "bot_planner.h"
+#include "bot_survival.h"
 #include "bot_tasks.h"
 #include <cstdint>
 #include <optional>
@@ -23,7 +24,11 @@ namespace hb::bot_host
 ///   coming, at most max_flee_legs. The attacker is any NPC that hit it within escape.attacker_memory_ms, from any range (HH-0693: a war unit
 ///   of the other town shoots from 3 tiles and is no prey); with none seen, the nearest monster; with none near while hits come, any
 ///   way off (flee_from). A hit while it waits for the recall lock starts another leg: the lock never runs out under hits. Every starter monster acts once in 1.0-2.1 s (npc_configs action_time) against the bot's 0.56 s
-///   step, so a few legs break contact.
+///   step, so a few legs break contact. The first leg runs any way off; every later one (a run-again and a run out of a break-out
+///   too) ends no closer to the escape's threat nor to its start than the tile it stands on (flight_leg_bounds, HH-0712). With no leg
+///   to take (danger zones, walls, or only tiles back toward the threat) it does not stand under the hits: the defence (hit_answer,
+///   its walks away held to the same bounds) fights back what it can beat, and once too hurt for a defence the break-out fights the
+///   weakest next to it (breaks_out), while it waits out the recall lock.
 /// - Recall: the server refuses a recall within 10 s of an attack or spell hit (poison does not count, item_manager.cpp; reactions.cpp
 ///   record_damage_time), so it waits that out (with a human's extra moment) after its last hit; then survival_guard::use_recall. The
 ///   teleport arrives as init data (session.placements() moves): a traveller lands on default, a citizen of level 80 or less on its
@@ -114,8 +119,9 @@ private:
 	/// again when that one dies or leaves, or takes no damage in hunt_task::max_dry_swings swings (break_out_after_dry). Bounded by
 	/// escape_limit_ms.</summary>
 	void update_break_out(task_context& context, bot_time now);
-	/// <summary>Starts the break-out from where it stands (no leg spent): its free sides now are the bar a side opening must pass.</summary>
-	void start_break_out(task_context& context, bot_time now);
+	/// <summary>Starts the break-out from where it stands (no leg spent): its free sides now are the bar a side opening must pass. no_leg:
+	/// no leg to take while too hurt for a defence (HH-0712), which is no box-in (not counted, no bad end for the spot).</summary>
+	void start_break_out(task_context& context, bot_time now, bool no_leg = false);
 	/// <summary>Whether a break-out has something to strike: a monster next to it (break_out_target). A guard or boss alone next to it
 	/// is not one; the old path (recall, defence, rest) takes it then.</summary>
 	bool break_out_possible(const task_context& context, bot_time now) const;
@@ -130,14 +136,20 @@ private:
 	void update_rest(task_context& context, bot_time now);
 	/// <summary>The nearest monster (prey) within reach tiles; nullopt when none.</summary>
 	std::optional<tile_pos> nearest_monster(const task_context& context, int reach) const;
-	/// <summary>Walks to one of tiles away from away_from, min_from or more steps, none of them closer to threat than it stands
-	/// (keeps_distance; a flight leg passes none); false when none could start.</summary>
-	bool walk_away(task_context& context, tile_pos away_from, int min_from, std::optional<tile_pos> threat = std::nullopt);
+	/// <summary>Walks to one of tiles away from away_from, min_from or more steps, none of them closer to what bounds holds than it
+	/// stands (leg_bounds: a settle leg the threat, a flight leg after the first the threat and the escape's start, flight_leg_bounds);
+	/// false when none could start.</summary>
+	bool walk_away(task_context& context, tile_pos away_from, int min_from, const leg_bounds& bounds = {});
 	/// <summary>Notes the attacker's tile its rest walks keep their distance from; on another map than the noted tiles the escape's start
 	/// is dropped (HH-0704 review).</summary>
 	void note_fled_from(const navigator& nav, tile_pos attacker);
 	/// <summary>The threat its rest walks keep their distance from (escape_threat); nullopt off the map the tiles were noted on.</summary>
 	std::optional<tile_pos> rest_threat(const navigator& nav) const;
+	/// <summary>The escape's start, on the map it began on only (HH-0712: later flight legs keep their distance from it).</summary>
+	std::optional<tile_pos> start_here(const navigator& nav) const;
+	/// <summary>The bounds of a flight leg or an escape defence's walk now (flight_leg_bounds): the attacker read this tick, else the
+	/// escape's start, never an attacker tile noted legs ago (HH-0712 review).</summary>
+	leg_bounds leg_bounds_now(const navigator& nav, std::optional<tile_pos> attacker) const;
 	/// <summary>Whether the rest's goal is met: the HP share, and for a logout no poison.</summary>
 	bool rested(const task_context& context) const;
 	void finish(task_context& context, bot_time now, std::string_view why);
@@ -164,6 +176,8 @@ private:
 	int m_legs_walked = 0;                       // of them, legs that took a step (broke_contact)
 	bool m_leg_open = false;                     // a leg's walk runs: counted in m_legs_walked when it ends having stepped
 	bot_time m_next_leg_try_ms = 0;              // no tile to flee to: no leg is tried before this (escape.leg_retry_ms)
+	bool m_no_leg = false;                       // the last leg search found no tile (thought once); cleared when a leg starts
+	bool m_no_leg_fight_noted = false;           // the thought that it fights out with no leg and too hurt, once an escape
 	// Break-out (HH-0697)
 	std::uint16_t m_break_target = 0;            // the attacker it swings at, 0 before the choice
 	int m_break_swings = 0;
@@ -172,6 +186,7 @@ private:
 	std::uint16_t m_break_skip = 0;              // the target left dry: the next choice passes it over (break_out_after_dry)
 	int m_break_free = 0;                        // free sides when it began (the lowest since): more than that is a side opened
 	int m_break_outs = 0;                        // times it was boxed in this escape
+	bool m_break_no_leg = false;                 // this break-out is for want of a leg, not a box-in (HH-0712): it runs once a leg turns up
 	int m_settle_legs = 0;
 	// What its rest walks keep their distance from (HH-0704, escape_threat); both cleared by a recall, and meaningless off m_threat_map
 	std::optional<tile_pos> m_escape_start;      // where an escape began; nullopt for a plain rest

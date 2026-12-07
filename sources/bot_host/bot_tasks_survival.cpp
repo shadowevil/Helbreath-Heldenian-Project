@@ -148,7 +148,7 @@ std::optional<tile_pos> survival_task::nearest_monster(const task_context& conte
 	return nearest;
 }
 
-bool survival_task::walk_away(task_context& context, tile_pos away_from, int min_from, std::optional<tile_pos> threat)
+bool survival_task::walk_away(task_context& context, tile_pos away_from, int min_from, const leg_bounds& bounds)
 {
 	navigator& nav = context.session.navigation();
 	const map_grid* grid = context.world.maps.get(nav.map_name());
@@ -157,15 +157,15 @@ bool survival_task::walk_away(task_context& context, tile_pos away_from, int min
 	const std::string map = nav.map_name();
 	auto tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack, [&](tile_pos tile)
 	{
-		return keeps_distance(from, tile, threat) && !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile);
+		return bounds.keeps(from, tile) && !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile);
 	});
 	if (tiles.empty() && in_hazard(nav.hazards(), from))
 	{
 		// Every tile far enough lies in a hostile unit's zone (HH-0695; standable refuses those): from inside one, ground gained beats
-		// standing under its fire, so those tiles are taken too (walk_to lets a bot in a zone walk to one)
+		// standing under its fire, so those tiles are taken too (walk_to lets a bot in a zone walk to one), bounds or not (HH-0712 review)
 		tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack, [&](tile_pos tile)
 		{
-			return keeps_distance(from, tile, threat) && !in_danger(m_zones, map, tile) && grid->walkable(tile.x, tile.y)
+			return !in_danger(m_zones, map, tile) && grid->walkable(tile.x, tile.y)
 				&& !grid->teleport_tile(tile.x, tile.y) && !nav.view().occupied(tile.x, tile.y) && grid->statically_reachable(from, tile);
 		});
 	}
@@ -198,21 +198,37 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	const auto attacker = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms);
 	const auto nearest = nearest_monster(context, 4);
 	const auto away = flee_from(nav.position(), attacker, nearest, hit_lately(now));
-	if (!away) return false;
+	if (!away)
+	{
+		m_no_leg = false;   // nothing to run from: not cornered
+		return false;
+	}
 	if (attacker) note_fled_from(nav, *attacker);   // its rest walks keep their distance from it (HH-0704)
-	if (walk_away(context, *away, flee_distance))
+	// After the first leg none walks back toward what it ran from nor toward where it began (HH-0712)
+	const leg_bounds bounds = leg_bounds_now(nav, attacker);
+	if (walk_away(context, *away, flee_distance, bounds))
 	{
 		context.session.navigation().fail_without_first_step();   // no standing through retries under the hits: it breaks out
 		++m_flee_legs;
 		m_leg_open = true;
+		m_no_leg = false;
 		m_phase = phase::flee;
-		keep_thought(thought_kind::escape, context.session.account(), std::format("flight leg {}: runs {}+ tiles from ({},{}) away from {} at ({},{})",
+		keep_thought(thought_kind::escape, context.session.account(), std::format("flight leg {}: runs {}+ tiles from ({},{}) away from {} at ({},{}){}",
 			m_flee_legs, flee_distance, nav.position().x, nav.position().y, attacker ? "its attacker" : nearest ? "the nearest monster"
-			: "the unseen hits", away->x, away->y));
+			: "the unseen hits", away->x, away->y, bounds.any() ? ", no nearer its attacker or the escape's start" : ""));
 		return true;
 	}
 	// Boxed in (no tile to run to): the tile search waits escape.leg_retry_ms rather than run every tick; a step in flight is no box
-	if (!nav.busy()) m_next_leg_try_ms = now + context.config.escape.leg_retry_ms;
+	if (nav.busy()) return false;
+	m_next_leg_try_ms = now + context.config.escape.leg_retry_ms;
+	if (!std::exchange(m_no_leg, true))
+	{
+		// Never stands under the hits for want of a tile (HH-0712): update_recall's defence fights what it can beat, the break-out
+		// anything next to it once too hurt for a defence
+		think(thought_kind::escape, context.session.account(), std::format("no flight leg from ({},{}){} (danger zones, walls or monsters "
+			"round it): fights back what hits it when it can beat it (too hurt, the weakest next to it), else waits out the recall lock",
+			nav.position().x, nav.position().y, bounds.any() ? " that keeps its distance from its attacker and the escape's start" : ""));
+	}
 	return false;
 }
 
@@ -243,7 +259,7 @@ void survival_task::update_flee(task_context& context, bot_time now)
 		nav.map_name(), nav.position().x, nav.position().y, context.session.hp()));
 }
 
-void survival_task::start_break_out(task_context& context, bot_time now)
+void survival_task::start_break_out(task_context& context, bot_time now, bool no_leg)
 {
 	navigator& nav = context.session.navigation();
 	if (nav.status() == task_status::running) nav.cancel();   // a leg planned before the ring closed
@@ -252,6 +268,18 @@ void survival_task::start_break_out(task_context& context, bot_time now)
 	m_break_target = 0;
 	m_break_skip = 0;
 	m_break_free = nav.free_sides(now);
+	m_break_no_leg = no_leg;
+	if (no_leg)
+	{
+		// No leg to take while too hurt for a defence (HH-0712): no box-in, so no bad end for the spot and no box-in count; it comes back
+		// here after each run that finds no leg, so it thinks once
+		if (!std::exchange(m_no_leg_fight_noted, true))
+		{
+			think(thought_kind::escape, context.session.account(), std::format("no flight leg and too hurt for a defence on {} ({},{}) at {} HP: "
+				"fights its way out through the weakest next to it", nav.map_name(), nav.position().x, nav.position().y, context.session.hp()));
+		}
+		return;
+	}
 	++m_break_outs;
 	context.brain.note_box_in(nav.map_name(), nav.position());   // the spot it just left, nearby, pays a bad end
 	think(thought_kind::escape, context.session.account(), std::format("boxed in on {} ({},{}) at {} HP: {} of 8 sides free and no step to take; "
@@ -278,7 +306,22 @@ void survival_task::update_break_out(task_context& context, bot_time now)
 	const int free = nav.free_sides(now);
 	const seen_entity* target = m_break_target != 0 ? nav.view().find(m_break_target) : nullptr;
 	const bool target_gone = m_break_target != 0 && (!target || chebyshev(target->tile, nav.position()) != 1);
-	if (free > 0 && (free > m_break_free || target_gone))
+	if (m_break_no_leg)
+	{
+		// No leg to take (HH-0712): its sides were open all along, so a side opening means nothing; a leg is looked for again every
+		// escape.leg_retry_ms (flee_leg waits that out itself) and taken when one turns up
+		if (reached(now, m_next_leg_try_ms) && flee_leg(context, now))
+		{
+			if (m_phase == phase::flee)   // else boxed in after all: flee_leg began a counted break-out
+			{
+				think(thought_kind::escape, session.account(), std::format("a flight leg opened from the fight at ({},{}) after {} swings; runs",
+					nav.position().x, nav.position().y, m_break_swings));
+				m_break_target = 0;
+			}
+			return;
+		}
+	}
+	else if (free > 0 && (free > m_break_free || target_gone))
 	{
 		m_next_leg_try_ms = 0;
 		run_from_break_out(context, now, "a side opened");
@@ -420,16 +463,21 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	// Hit again (next to it, from range or by something unseen; HH-0693): run on rather than stand under attack, the recall lock cannot
 	// run out under hits; never while a defence runs, which would resume against a gone target after the leg (HH-0666 review)
 	if (runs_again(hit_lately(now), m_hits.active()) && flee_leg(context, now)) return;
-	// Its legs spent and still hit by a monster it can strike (HH-0697): the break-out fights the weakest next to it, however hurt (a
-	// defence would not); a guard or boss next to it takes the old path below
-	if (hit_lately(now) && m_flee_legs >= max_flee_legs && !m_hits.active() && !reached(now, m_started_ms + escape_limit_ms)
+	// Its legs spent (HH-0697), or no leg to take while too hurt for a defence to fight (HH-0712), and still hit by a monster it can
+	// strike: the break-out fights the weakest next to it, however hurt; a guard or boss next to it takes the old path below
+	const bool legs_spent = m_flee_legs >= max_flee_legs;
+	const bool too_hurt = should_retreat(session.hp(), character.max_hp, context.brain.knowledge().traits().caution, 0);
+	if (breaks_out(hit_lately(now), m_hits.active(), legs_spent, m_no_leg, too_hurt) && !reached(now, m_started_ms + escape_limit_ms)
 		&& break_out_possible(context, now))
 	{
-		start_break_out(context, now);
+		start_break_out(context, now, !legs_spent);
 		return;
 	}
-	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up)
-	if (m_hits.update(context, name(), now) == hit_answer::result::defending) return;
+	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up);
+	// a defence's walk away keeps the later legs' bounds, from the attacker now, else the escape's start (HH-0712)
+	const auto attacker = last_attacker(session, context.data, now, context.config.escape.attacker_memory_ms);
+	if (attacker) note_fled_from(nav, *attacker);
+	if (m_hits.update(context, name(), now, leg_bounds_now(nav, attacker)) == hit_answer::result::defending) return;
 	const bool scroll = count_for(context.data, character, item_use::recall) > 0;
 	const bool by_spell = !scroll && can_cast_recall(context);
 	if (!scroll && !by_spell)
@@ -483,14 +531,14 @@ void survival_task::settle(task_context& context, bot_time now)
 	// No rest in a hostile unit's zone either (HH-0695): out past its closing band first. Every leg's tile is standable, so outside them all
 	const hazard_settings& rules = context.config.hazard;
 	if (const auto flight = plan_hazard_flight(nav.hazards(), nav.position(), rules.flee_slack_tiles, rules.closing_buffer_tiles, false);
-		flight && m_settle_legs < max_settle_legs && walk_away(context, flight->zone.centre, flight->min_from, threat))
+		flight && m_settle_legs < max_settle_legs && walk_away(context, flight->zone.centre, flight->min_from, {threat, std::nullopt}))
 	{
 		++m_settle_legs;
 		return;
 	}
 	// A full leg off from the monster, or out of a zone with none in sight from its own tile; keeps_distance turns it from the threat
 	if ((monster || in_zone) && m_settle_legs < max_settle_legs
-		&& walk_away(context, settle_away_from(monster, nav.position()), rest_clearance + 2, threat))
+		&& walk_away(context, settle_away_from(monster, nav.position()), rest_clearance + 2, {threat, std::nullopt}))
 	{
 		++m_settle_legs;
 		if (threat)
@@ -547,6 +595,18 @@ std::optional<tile_pos> survival_task::rest_threat(const navigator& nav) const
 {
 	if (nav.map_name() != m_threat_map) return std::nullopt;
 	return escape_threat(m_fled_from, m_escape_start);
+}
+
+std::optional<tile_pos> survival_task::start_here(const navigator& nav) const
+{
+	if (nav.map_name() != m_threat_map) return std::nullopt;
+	return m_escape_start;
+}
+
+leg_bounds survival_task::leg_bounds_now(const navigator& nav, std::optional<tile_pos> attacker) const
+{
+	const std::optional<tile_pos> start = start_here(nav);
+	return flight_leg_bounds(m_flee_legs, escape_threat(attacker, start), start);
 }
 
 bool survival_task::rested(const task_context& context) const

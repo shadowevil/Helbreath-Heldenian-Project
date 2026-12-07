@@ -558,6 +558,67 @@ static void check_escape_threat(check_list& checks, const game_data& data)
 		"escape rest: with only tiles toward the attacker open no leg is found");
 }
 
+static void check_escape_legs(check_list& checks, const game_data& data)
+{
+	// HH-0712 replay: bot-000011 escaped a troll from 2ndmiddle (126,108); leg 1 ran to (137,107), leg 2 to (125,117), 11 then 9 tiles from
+	// the start, into a helhound's spells, and it died
+	const tile_pos start{126, 108};
+	const tile_pos leg1_end{137, 107};
+	const tile_pos leg2_live{125, 117};
+	const leg_bounds first = flight_leg_bounds(0, start, start);
+	checks.expect(!first.any() && first.keeps(start, {115, 108}), "escape legs: the first flight leg runs any way off");
+	const leg_bounds unknown = flight_leg_bounds(1, escape_threat(std::nullopt, start), start);
+	const tile_pos troll_chasing{136, 107};
+	const leg_bounds chased = flight_leg_bounds(1, escape_threat(troll_chasing, start), start);
+	checks.expect(!unknown.keeps(leg1_end, leg2_live) && !chased.keeps(leg1_end, leg2_live) && keeps_distance(leg1_end, leg2_live, troll_chasing),
+		"escape legs: the live leg 2 back toward the escape's start is refused, the attacker unknown or chasing next to it (the attacker alone "
+		"would pass it)", std::format("{} -> {} tiles from the start", chebyshev(leg1_end, start), chebyshev(leg2_live, start)));
+	// As flee_leg searches (flee_distance, looking flee_slack 3 past it) away from the chasing troll: every tile keeps both distances
+	const int leg = survival_task::flee_distance;
+	const auto open_ground = [](tile_pos) { return true; };
+	const auto unbounded = walk_away_tiles(leg1_end, troll_chasing, leg, leg + 3, open_ground);
+	const auto legs = walk_away_tiles(leg1_end, troll_chasing, leg, leg + 3, [&](tile_pos tile) { return chased.keeps(leg1_end, tile); });
+	const auto has = [](const std::vector<tile_pos>& tiles, tile_pos tile) { return std::find(tiles.begin(), tiles.end(), tile) != tiles.end(); };
+	checks.expect(has(unbounded, leg2_live) && !has(legs, leg2_live) && !legs.empty() && legs.size() < unbounded.size(),
+		"escape legs: the search away from the chasing troll offers the live leg 2 tile unbounded, the bounded search drops it and still "
+		"finds legs", std::format("{} of {} tiles", legs.size(), unbounded.size()));
+	// Only a corridor back west toward the start open (a dead end): no leg, so the escape answers what hits it instead (the defence)
+	const auto dead_end = walk_away_tiles(leg1_end, troll_chasing, leg, leg + 3, [&](tile_pos tile)
+	{
+		return chased.keeps(leg1_end, tile) && tile.x < leg1_end.x && std::abs(tile.y - leg1_end.y) <= 3;
+	});
+	checks.expect(dead_end.empty(), "escape legs: with only tiles back toward the escape's start open no later leg is found");
+	const leg_bounds settle{start, std::nullopt};
+	checks.expect(settle.keeps(leg1_end, {147, 107}) && !settle.keeps(leg1_end, leg2_live), "escape legs: a settle leg keeps HH-0704's bound");
+
+	// HH-0712 replay: bot-000004, a level 30 mage (136 HP) resting on middleland (243,120), refused an orc next to it for standing in a
+	// danger zone, asked an escape that found no tile and stood under 12 hits
+	checks.expect(danger_zone_refuses(true, false, false) && danger_zone_refuses(true, false, true) && danger_zone_refuses(true, true, false)
+		&& !danger_zone_refuses(true, true, true) && !danger_zone_refuses(false, false, false), "escape legs: a danger zone passes over prey "
+		"in it and a hitter further off (the approach keeps out of the zone), but not a hitter next to the bot");
+	// No leg to take: above the too-hurt line the defence answers (no break-out); below it the break-out fights; legs spent as HH-0697
+	checks.expect(!breaks_out(true, false, false, true, false) && breaks_out(true, false, false, true, true) && breaks_out(true, false, true, false, false)
+		&& !breaks_out(true, true, false, true, true) && !breaks_out(false, false, true, true, true) && !breaks_out(true, false, false, false, true),
+		"escape legs: with no leg to take a bot too hurt for a defence breaks out, one above the line is left to the defence; never over a "
+		"running defence or unhit");
+	const std::vector<danger_zone> zones = danger_zones(data, {"middleland"}, 30, 136);
+	const tile_pos rested{243, 120};
+	const bool deep = in_danger(zones, "middleland", rested);
+	const auto out = walk_away_tiles(rested, rested, 10, 13, [&](tile_pos tile) { return !in_danger(zones, "middleland", tile); });
+	checks.expect(deep && out.empty(), "escape legs: the live rest tile lies in a middleland danger zone with no tile 10-13 steps off outside every "
+		"zone (\"nowhere to walk away to\")", std::format("{} zones on middleland, in one: {}, tiles out: {}", zones.size(), deep, out.size()));
+	const npc_info* orc = nullptr;
+	for (const auto& [id, info] : data.npcs())
+	{
+		if (info.name == "orc") orc = &info;
+	}
+	const bool orc_zoned = in_danger(zones, "middleland", {244, 120});
+	checks.expect(orc && !is_dangerous(*orc, 30, 136) && orc_zoned && danger_zone_refuses(orc_zoned, false, true)
+		&& !danger_zone_refuses(orc_zoned, true, true), "escape legs: the orc next to it stands in the zone and is no danger kind for a level "
+		"30 mage; the scan passed it over before and now judges it as a hitter",
+		orc ? std::format("orc max damage {}", orc->max_damage) : std::string("no orc in the data"));
+}
+
 static void check_hazards(check_list& checks, const game_data& data, const bot_config& config, map_cache& maps)
 {
 	// HH-0695: who would attack the bot on sight (entity_manager.cpp target_search), from the real npc_configs rows
@@ -4093,6 +4154,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_william(checks, *data);
 		check_social(checks, *data, config);
 		check_escape_threat(checks, *data);
+		check_escape_legs(checks, *data);
 		check_hazards(checks, *data, config, maps);
 		check_pvp(checks, *data, config, config_dir);
 		check_detours(checks, *data, config);

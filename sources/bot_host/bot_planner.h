@@ -266,6 +266,13 @@ constexpr bool unbeatable_escape_due(bool escape_on, const unbeatable_hits& epis
 /// <tags>planner, defence, escape</tags>
 constexpr bool counts_as_unbeatable(bool judged_hitter, bool held_by_self, bool answering) { return judged_hitter || (held_by_self && answering); }
 
+/// <summary>Whether a monster standing in a danger zone is passed over by the scan (HH-0712). Prey in a zone is, but a hitter (one
+/// hitting the bot, wrap_up_hitter) next to it is judged as any other (check_prey): answering it takes no step into the zone, and refusing
+/// it for the place alone counted it unbeatable (counts_as_unbeatable) and asked an escape that had no tile out of the zone to run to
+/// (live: a level 30 mage stood under an orc's 12 hits). A hitter further off stays refused: the approach walk keeps out of the zones.</summary>
+/// <tags>planner, danger, defence</tags>
+constexpr bool danger_zone_refuses(bool target_in_zone, bool hitter, bool adjacent) { return target_in_zone && !(hitter && adjacent); }
+
 /// <summary>How far from what hits it a walk away ends (HH-0703): retreat_tiles, and past the hitter's target search range, so it does not
 /// walk up again at once (search_range 0 for none seen).</summary>
 /// <tags>planner, defence, retreat</tags>

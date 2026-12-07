@@ -63,13 +63,14 @@ hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration
 {
 }
 
-std::unique_ptr<hunt_task> hunt_task::defend(task_context& context)
+std::unique_ptr<hunt_task> hunt_task::defend(task_context& context, const leg_bounds& walk_bounds)
 {
 	const navigator& nav = context.session.navigation();
 	const tile_pos at = nav.position();
 	hunting_spot round{nav.map_name(), at.x - defend_radius, at.y - defend_radius, 2 * defend_radius + 1, 2 * defend_radius + 1, -1, 0};
 	auto task = std::make_unique<hunt_task>(context, std::move(round), defend_duration_ms);
 	task->m_defend = true;
+	task->m_walk_bounds = walk_bounds;
 	return task;
 }
 
@@ -443,7 +444,7 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 		{
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
-			if (chebyshev(from, tile) < 3 || avoid(tile.x, tile.y) || !standable(*grid, nav, from, tile)) continue;
+			if (chebyshev(from, tile) < 3 || avoid(tile.x, tile.y) || !m_walk_bounds.keeps(from, tile) || !standable(*grid, nav, from, tile)) continue;
 			// Walking away goes a bounded way, never across the map with what hits it behind it (HH-0701)
 			if (away_from && (chebyshev(*away_from, tile) < min_from || !within_flee_reach(from, tile, context.config.hunt.flee_walk_max_tiles))) continue;
 			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace, avoid))
@@ -457,7 +458,7 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 	// the danger zones (never stand still under attack)
 	if (away_from)
 	{
-		if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace, shun, clear_tiles))
+		if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace, shun, clear_tiles, m_walk_bounds))
 		{
 			m_phase = phase::roam;
 			return;
@@ -485,7 +486,7 @@ void hunt_task::resume_travel(task_context& context, bot_time now)
 }
 
 bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun,
-	int clear_tiles)
+	int clear_tiles, const leg_bounds& bounds)
 {
 	navigator& nav = context.session.navigation();
 	const map_grid* grid = context.world.maps.get(nav.map_name());
@@ -495,7 +496,8 @@ bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_fro
 	auto tiles = walk_away_tiles(from, away_from, min_from, reach,
 		[&](tile_pos tile)
 		{
-			return !in_danger(m_zones, map, tile) && !near_any(tile, shun, clear_tiles) && standable(*grid, nav, from, tile);   // standable: no hazard tile
+			return !in_danger(m_zones, map, tile) && !near_any(tile, shun, clear_tiles) && bounds.keeps(from, tile)
+				&& standable(*grid, nav, from, tile);   // standable: no hazard tile
 		});
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
 	for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
@@ -1073,10 +1075,18 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		// Ringed, only what is next to it: a break_out_scores candidate
 		const double way_out = boxed && in_pack != pack.end() ? break_out[static_cast<std::size_t>(in_pack - pack.begin())] : -1.0;
 		if (boxed && way_out < 0.0) continue;
-		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile))
+		// A hitter in a danger zone next to it is judged as any other (HH-0712): a zone alone is no reason to stand under its hits
+		const bool zoned = in_danger(m_zones, nav.map_name(), npc->tile);
+		if (distance > max_target_range || danger_zone_refuses(zoned, hitter, distance <= 1))
 		{
 			if (hitter) reject_hitter(*npc, distance > max_target_range ? "out of its target range" : "in a danger zone");
 			continue;
+		}
+		if (zoned && m_zone_hitter_noted != npc->id)
+		{
+			m_zone_hitter_noted = npc->id;
+			think(thought_kind::fight, session.account(), std::format("{} ({}) hits it from next to it in a danger zone: judges it as any other "
+				"rather than stand under its hits", npc_name(context.data, npc->config_id), npc->id));
 		}
 		// In a hostile unit's zone, or next to it: its approach tile would be (HH-0695). One hitting the bot is still answered
 		if (!attacker && in_hazard(nav.hazards(), npc->tile, 1)) continue;
@@ -1382,6 +1392,12 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 	{
 		if (nav.status() == task_status::running) nav.cancel();
 		m_phase = phase::fight;
+		return;
+	}
+	// Out of reach in a danger zone (a hitter next to it taken there, HH-0712, that stepped off): not followed into the zone
+	if (in_danger(m_zones, nav.map_name(), target->tile))
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::lost, "it went into a danger zone");
 		return;
 	}
 
@@ -1738,7 +1754,8 @@ bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc
 	}
 	const auto usable = [&](tile_pos tile)
 	{
-		return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile) && !nav.view().blocked(tile.x, tile.y, now);   // standable: no hazard tile
+		return !in_danger(m_zones, map, tile) && m_walk_bounds.keeps(from, tile) && standable(*grid, nav, from, tile)
+			&& !nav.view().blocked(tile.x, tile.y, now);   // standable: no hazard tile
 	};
 	const auto open = [grid](tile_pos tile) { return grid->walkable(tile.x, tile.y); };
 	const auto tile = back_off_tile(from, crowd, rules.back_off_min_tiles, rules.back_off_max_tiles, usable, open);

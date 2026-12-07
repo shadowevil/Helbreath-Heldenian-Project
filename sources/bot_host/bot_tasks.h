@@ -7,6 +7,7 @@
 #include "bot_navigator.h"
 #include "bot_routes.h"
 #include "bot_session.h"
+#include "bot_survival.h"
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -115,8 +116,9 @@ public:
 
 	/// <summary>Takes the HP now as the baseline (at the task's start).</summary>
 	void reset(const bot_session& session);
-	/// <summary>Runs or starts a defence; call every tick the bot is alive. A death drops a running defence.</summary>
-	result update(task_context& context, std::string_view task, bot_time now);
+	/// <summary>Runs or starts a defence; call every tick the bot is alive. A death drops a running defence. A defence it starts walks
+	/// nowhere walk_bounds refuses (an escape's later flight legs, HH-0712).</summary>
+	result update(task_context& context, std::string_view task, bot_time now, const leg_bounds& walk_bounds = {});
 	bool active() const { return m_defence != nullptr; }
 
 private:
