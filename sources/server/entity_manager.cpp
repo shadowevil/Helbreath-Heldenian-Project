@@ -3487,7 +3487,7 @@ void CEntityManager::process_random_spawns(int map_index)
 						result = 40;
 					}
 					else if ((result >= 3) && (result < 8)) {
-						result = 53;
+						result = 22; // Beholder
 					}
 					else if ((result >= 8) && (result < 9)) {
 						result = 39;
