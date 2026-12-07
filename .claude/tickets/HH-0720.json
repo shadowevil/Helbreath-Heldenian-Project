@@ -1,0 +1,21 @@
+{
+  "id": "HH-0720",
+  "summary": "Online list tooltip shows the map's internal name instead of its display name",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:50:08Z",
+  "updated": "2026-12-07T20:50:08Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user reported on 2026-12-07: \"The online tool tip dialog shows the maps internal name and not the display name\". `DialogBox_OnlineList::draw_custom_hint` (`sources/client/dialog_box_online_list.cpp:388`) passed `player.map_name` straight into `ui.online.hint.location`. Every other dialog passes it through `hb::client::map_names::get_display_title` or `get_full_display_title`. The fix is to call `get_full_display_title` there.\n\n**Done when:** the tooltip shows, for example, \"Middleland\" and not \"middleland\".\n\nSource: user report in chat, 2026-12-07.\n"
+}

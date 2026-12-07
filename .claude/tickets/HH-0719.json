@@ -1,0 +1,21 @@
+{
+  "id": "HH-0719",
+  "summary": "Spectate: auto-cycle checkbox moves to the next player every 2 minutes",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:50:07Z",
+  "updated": "2026-12-07T20:50:07Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user asked on 2026-12-07: \"In spectate can we add a cycle every 2 minutes? Just a checkbox that enables auto-cycling\".\n\nThe spectate cycle dialog (`sources/client/dialog_box_spectate_bar.cpp`, d-180) has `<` / `>` to change the watched player and Leave. Nothing cycles on its own.\n\n**Steps:**\n1. Add a CControls `cc::check_box`, skinned like the system menu's (`hb::client::skin_check_box`, `dialog_box_sys_menu.cpp:504`), to the cycle dialog: \"Auto-cycle\". It is off by default.\n2. While it is checked, the view moves to the next watchable player every 2 minutes, exactly as `>` does. A manual `<` or `>` restarts the 2-minute timer. Leaving spectate turns it off.\n3. Put the interval in the client's settings (settings.json), defaulting to 120 s, if the client settings have a fitting section. Otherwise make it a named constexpr.\n4. The checkbox fits inside the dialog's content area and is clipped to it (d-082). It uses the standard kit, and the text has a drop shadow (d-034).\n\n**Done when:** in a live client spectating the side server, the checkbox on means the watched player changes every 2 minutes, a manual cycle restarts the timer, and off means no change.\n\nSource: user request in chat, 2026-12-07.\n"
+}

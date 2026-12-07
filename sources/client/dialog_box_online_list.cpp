@@ -3,6 +3,7 @@
 #include "game.h"
 #include "input.h"
 #include "localization.h"
+#include "map_names.h"
 #include "panel_kit.h"
 #include "player.h"
 #include "render_helpers.h"
@@ -385,7 +386,7 @@ bool DialogBox_OnlineList::draw_custom_hint() const
 	// The rows' texts
 	const std::string facts[] = {
 		tr("ui.online.hint.level_side", {{"level", number(player.level)}, {"side", tr(side_key)}}),
-		tr("ui.online.hint.location", {{"map", player.map_name}, {"x", number(player.x)}, {"y", number(player.y)}})};
+		tr("ui.online.hint.location", {{"map", hb::client::map_names::get_full_display_title(player.map_name)}, {"x", number(player.x)}, {"y", number(player.y)}})};
 	const std::string vital_labels[] = {tr("ui.online.hint.hp"), tr("ui.online.hint.mp"), tr("ui.online.hint.sp")};
 	const std::string vital_values[] = {
 		tr("ui.online.hint.vital", {{"value", number(player.hp)}, {"max", number(player.max_hp)}}),
