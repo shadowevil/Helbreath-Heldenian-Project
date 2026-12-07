@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T14:30:28Z",
-  "updated": "2026-12-07T15:42:56Z",
+  "updated": "2026-12-07T16:17:43Z",
   "links": {
     "commits": [],
     "files": [],
@@ -28,7 +28,7 @@
     {
       "id": "G1",
       "title": "Travelling bots don't loop on worthless or edge targets",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -47,9 +47,9 @@
         {
           "id": "S3",
           "title": "Live: no 0-kill pick/lose loop over a few minutes",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T15:42:56Z",
-          "done": null
+          "done": "2026-12-07T16:17:43Z"
         }
       ]
     }
