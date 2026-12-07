@@ -11,9 +11,7 @@
 - d-167 Every part of bot behaviour is tunable in bots.json. Before adding or changing any bot behaviour constant.
 - d-168 Bots choose when to PvP, as players do. Before designing bot PvP.
 - d-171 Bots run by default and walk only where a player would. Before changing bot movement.
-- d-172 Bots shout (sell, buy, party, help) with real intent, text from an editable bot-chat.json. Before building bot chat.
 - d-174 Opt-in exploit-hunting bots, 10 per side, probe gameplay and protocol and report. Before building or enabling exploit bots.
-- d-179 Bots take gifts and fair item deals in trades (value = usefulness to players, more if useful to the bot); parties are social, as players do. Before building bot trade or party.
 - d-175 Every player-facing feature gets a blocking bot-support sub-task. Before filing or closing a feature ticket.
 
 ## d-159 Bots behave like real players
@@ -65,13 +63,6 @@
 - Decided: a bot moves by running by default, as players do, and walks only where a player would: while invisible, when sneaking or hidden behind a building, when out of stamina, and similar cases. Every condition and threshold is tunable in bots.json (d-167). Server motion-timing limits stay in code.
 - Recorded in: HH-0675.
 
-## d-172 Bots shout, with real intent, from an editable bot-chat.json
-
-- Date: 2026-12-06.
-- Quote: "We should also implement communication in shouting. Advertising selling or looking for requests, etc..." Then "Editable bot-chat.json (Recommended)" (where shout text comes from) and "Yes, real intent (Recommended)" (whether shouts must be backed by what the bot really has and needs).
-- Decided: bots use shout chat as players do: advertising items to sell, asking to buy, looking for a party or help, and similar. The text comes from message templates in a hoster-editable bot-chat.json, filled from the bot's real bag, needs and plans; a bot only advertises what it carries and asks for what it needs, and a reply can lead to a real trade or party. How often and what kinds of shouts are tunable in bots.json (d-167). Answers the open bot-chat question.
-- Recorded in: HH-0670.
-
 ## d-174 Exploit-hunting bots: 10 per side, opt-in, gameplay and protocol
 
 - Date: 2026-12-06.
@@ -86,9 +77,3 @@
 - Decided: every new player-facing feature or mechanic ticket gets a blocking sub-task for bot support (messages, task, planner score, bots.json tunables per d-167); the feature is not done until bots can use it. New content that bots read from world data (monsters, items, prices, maps) needs no sub-task unless it adds a mechanic.
 - Recorded in: HH-0676. Checked by hook P1 (log-only, server and shared features; .claude/hooks/hook-rules/p1-bot-support.md).
 
-## d-179 Bot trades and parties
-
-- Date: 2026-12-06.
-- Quotes: "Gifts and fair deals (Recommended)" (what a bot accepts when a player trades with it) and "Social, as players do (Recommended)" (what bot parties are for, given that party exp is an even split).
-- Decided: a bot takes free items and trades its own loot for items it needs at a fair value, so its sell and buy shouts (d-172) can end in real trades; no gold haggling. Then, the same day: "Value is equated to how useful the item is to a player, higher value if it's useful to the bot" - an item's trade value is its usefulness to players in general, raised when the bot itself can use it (not the shop price alone). Bots ask to party with players and bots on the same spot, accept invites when not fighting, leave when they change spots; whoever accepts leads, as in 2.20.
-- Recorded in: HH-0670.
