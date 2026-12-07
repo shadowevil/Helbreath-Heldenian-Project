@@ -1,7 +1,7 @@
 {
   "id": "HH-0695",
   "summary": "Bots walk into range of hostile war units (YW/XW...) and die in seconds; treat them as danger zones",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T11:41:04Z",
-  "updated": "2026-12-07T13:04:45Z",
+  "updated": "2026-12-07T13:16:50Z",
   "links": {
     "commits": [],
     "files": [],
@@ -40,15 +40,15 @@
         {
           "id": "S2",
           "title": "Build, brain-check, review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T12:33:36Z",
-          "done": null
+          "done": "2026-12-07T13:16:50Z"
         },
         {
           "id": "S3",
           "title": "Live: no death to a war unit the bot walked up to",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-07T13:16:50Z",
           "done": null
         }
       ]
