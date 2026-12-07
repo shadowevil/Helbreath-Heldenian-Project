@@ -690,8 +690,8 @@ namespace hb::client
 	}
 
 	/// <summary>command_processor when only dialogs take input: while spectating (HH-0679, read_only: no double-click,
-	/// item drags local to the bag, d-180) and while a chat or other text input is active (d-178). Dialogs take presses, clicks and
-	/// right-clicks and their windows drag; nothing reaches the world.</summary>
+	/// item drags local to the bag, d-180) and while a chat or other text input is active (d-178). Dialogs take presses,
+	/// clicks and right-clicks and their windows drag; nothing reaches the world.</summary>
 	/// <tags>mouse, dialog input, spectate, text input, read-only</tags>
 	static void dialog_input_only(CGame* game, short mouse_x, short mouse_y, char left_button, char right_button, bool read_only)
 	{

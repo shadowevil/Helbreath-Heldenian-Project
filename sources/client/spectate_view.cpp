@@ -141,9 +141,27 @@ namespace hb::client::spectate
 		return same && ((text.size() == command.size()) || (text[command.size()] == ' ') || (text[command.size()] == '\t'));
 	}
 
+	/// <summary>Set by a begin or an end, cleared by the snapshot that follows; kept apart from spectate_state, which an
+	/// end resets.</summary>
+	static bool& snapshot_pending()
+	{
+		static bool pending = false;
+		return pending;
+	}
+
 	bool is_active()
 	{
 		return spectate_state::get().active;
+	}
+
+	bool awaits_snapshot()
+	{
+		return snapshot_pending();
+	}
+
+	void on_snapshot()
+	{
+		snapshot_pending() = false;
 	}
 
 	const watched_player& watched()
@@ -154,6 +172,7 @@ namespace hb::client::spectate
 	void reset()
 	{
 		spectate_state::get() = spectate_state{};
+		snapshot_pending() = false;
 	}
 
 	void on_begin(CGame* game, const char* data, std::uint32_t msg_size)
@@ -175,6 +194,7 @@ namespace hb::client::spectate
 
 		// Before the snapshot, which places "me" under this name
 		game->m_player->m_player_name = state.player.name;
+		snapshot_pending() = true;
 		stop_controls(game);
 		forget_watched_state(game);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::OnlineList);
@@ -201,6 +221,7 @@ namespace hb::client::spectate
 		forget_watched_state(game);
 		restore_own_state(game, state);
 		reset();
+		snapshot_pending() = true;
 		keep_bar(game);
 	}
 

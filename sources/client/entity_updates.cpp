@@ -123,11 +123,13 @@ namespace hb::client
 			game->m_player->m_playerAppearance = appearance;
 			game->m_player->m_playerStatus = status;
 			game->m_player->m_is_gm_mode = game->m_player->m_playerStatus.gm_mode;
+			// Across a spectate start, switch or leave the previous appearance was another player's: no notice then
+			const bool notify = !hb::client::spectate::awaits_snapshot();
 			if (!prev_combat_mode)
 			{
 				if (appearance.is_walking)
 				{
-					event_list_manager::get().add_event(hb::client::tr("notice.combat_mode.attack"), 10);
+					if (notify) event_list_manager::get().add_event(hb::client::tr("notice.combat_mode.attack"), 10);
 					game->m_player->m_is_combat_mode = true;
 				}
 			}
@@ -135,7 +137,7 @@ namespace hb::client
 			{
 				if (!appearance.is_walking)
 				{
-					event_list_manager::get().add_event(hb::client::tr("notice.combat_mode.peace"), 10);
+					if (notify) event_list_manager::get().add_event(hb::client::tr("notice.combat_mode.peace"), 10);
 					game->m_player->m_is_combat_mode = false;
 				}
 			}

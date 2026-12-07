@@ -15,8 +15,8 @@ namespace hb::client
 /// <summary>/spectate on the client (HH-0679): while the server mirrors another player's stream to this GM, "me" is that
 /// player (its name, object id, position and bars, all from the stream) and the client controls nothing.</summary>
 /// <remarks>Enforcement is the server's; the client keeps itself from trying: the send path admits only the pings and
-/// /spectate, command_processor takes no world input and no item drag, drop or use, and the HUD panel is replaced by the
-/// spectate bar.</remarks>
+/// /spectate, command_processor takes no world input and no item use (a bag item moves on this screen only, d-180), and
+/// the spectate cycle dialog sits above the HUD panel.</remarks>
 namespace hb::client::spectate
 {
 	/// <summary>The watched player as SpectateBegin named it.</summary>
@@ -38,17 +38,26 @@ namespace hb::client::spectate
 	/// <tags>spectate</tags>
 	[[nodiscard]] const watched_player& watched();
 
+	/// <summary>True from a spectate start, switch or leave until the snapshot that follows it: "me" has the new name but
+	/// still the previous player's appearance, so a change seen now is not the player's own (no combat-mode notice).</summary>
+	/// <tags>spectate, appearance, notice</tags>
+	[[nodiscard]] bool awaits_snapshot();
+
+	/// <summary>The init data's snapshot has set "me" up: awaits_snapshot ends.</summary>
+	/// <tags>spectate, snapshot</tags>
+	void on_snapshot();
+
 	/// <summary>Forgets any spectate: a new game session starts with none (Screen_OnGame::on_initialize).</summary>
 	/// <tags>spectate, session</tags>
 	void reset();
 
-	/// <summary>SpectateBegin: "me" becomes the named player (its snapshot follows), the controls stop, the bar replaces
-	/// the HUD panel.</summary>
+	/// <summary>SpectateBegin: "me" becomes the named player (its snapshot follows), the controls stop, the cycle dialog
+	/// comes up.</summary>
 	/// <tags>spectate, notify</tags>
 	void on_begin(CGame* game, const char* data, std::uint32_t msg_size);
 
 	/// <summary>SpectateEnd: the reason's line in the event list, and when it ends the spectate the GM's own name back (its
-	/// own snapshot follows) and the HUD panel back.</summary>
+	/// own snapshot follows) and the cycle dialog down.</summary>
 	/// <tags>spectate, notify</tags>
 	void on_end(CGame* game, const char* data, std::uint32_t msg_size);
 

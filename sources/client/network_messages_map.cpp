@@ -23,6 +23,7 @@
 #include "map_data.h"
 #include "object_id_range.h"
 #include "sprite_residency.h"
+#include "spectate_view.h"
 #include "teleport_manager.h"
 #include "weather_manager.h"
 #include <string_view>
@@ -327,6 +328,8 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_player_type = pkt->player_type;
 		game->m_player->m_playerAppearance = pkt->appearance;
 		game->m_player->m_playerStatus = pkt->status;
+		// "me" now has this player's own appearance: combat-mode changes are its own again
+		hb::client::spectate::on_snapshot();
 
 		if (game->m_player->m_playerStatus.illusion_movement)
 		{
