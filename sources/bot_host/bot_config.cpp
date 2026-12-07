@@ -247,6 +247,9 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("current_map_bonus", s.current_map_bonus, 1.0, 10.0);
 	visit("home_farm_bonus", s.home_farm_bonus, 1.0, 10.0);
 	visit("last_spot_bonus", s.last_spot_bonus, 1.0, 10.0);
+	visit("crowd_spot_players", s.crowd_spot_players, 1, 100);
+	visit("crowd_penalty", s.crowd_penalty, 0.0, 3.0);
+	visit("crowd_memory_minutes", s.crowd_memory_minutes, 1, 240);
 	visit("max_danger_share", s.max_danger_share, 0.0, 1.0);
 	visit("danger_caution_base", s.danger_caution_base, 1.0, 3.0);
 	visit("no_potion_danger_factor", s.no_potion_danger_factor, 0.0, 1.0);
@@ -332,6 +335,11 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("unbeatable_hit_window_ms", s.unbeatable_hit_window_ms, 3000, 120000);
 	visit("unbeatable_slip_max_hits", s.unbeatable_slip_max_hits, 1, 10);
 	visit("travel_hit_grace_ms", s.travel_hit_grace_ms, 0, 3000);
+	visit("leash_tiles", s.leash_tiles, 0, 200);
+	visit("leash_recentre_losses", s.leash_recentre_losses, 1, 20);
+	visit("contest_tiles", s.contest_tiles, 0, 6);
+	visit("crowd_players", s.crowd_players, 1, 50);
+	visit("crowd_radius_tiles", s.crowd_radius_tiles, 1, 20);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>

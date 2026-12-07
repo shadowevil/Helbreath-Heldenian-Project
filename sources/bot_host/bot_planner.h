@@ -371,6 +371,37 @@ bool near_lost_place(std::vector<lost_place>& places, tile_pos tile, int radius,
 /// <tags>planner, lost targets, thoughts</tags>
 bool loss_loop(std::vector<bot_time>& times, bot_time now, bot_time window_ms, int count);
 
+/// <summary>Whether prey is beyond the leash (HH-0740): more than leash_tiles from the spot's rectangle (tiles_from_spot). Only once the
+/// bot has been at its spot (arrived); on the way there prey is judged by the detour rules. A leash of 0 is off.</summary>
+/// <tags>planner, target score, leash</tags>
+constexpr bool beyond_leash(bool arrived, int prey_tiles_from_spot, int leash_tiles)
+{
+	return arrived && leash_tiles > 0 && prey_tiles_from_spot > leash_tiles;
+}
+
+/// <summary>A player in view: its object id and tile.</summary>
+/// <tags>planner, courtesy</tags>
+struct player_spot
+{
+	std::uint16_t id = 0;
+	tile_pos tile;
+};
+
+/// <summary>Whether another player will have this monster first (HH-0740): one stands within contest_tiles of it and nearer to it than the
+/// bot; at the same distance the lower object id takes it (both sides judge alike, so exactly one yields). A radius of 0 is off. The
+/// player's own hits are player_engaged's business (d-159); this is the prediction before any.</summary>
+/// <tags>planner, target score, courtesy</tags>
+bool contested_by_player(const std::vector<player_spot>& players, tile_pos monster, tile_pos self, std::uint16_t own_id, int contest_tiles);
+
+/// <summary>How many of the tiles lie within radius tiles of tile.</summary>
+/// <tags>planner, crowd</tags>
+int players_near(const std::vector<tile_pos>& players, tile_pos tile, int radius);
+
+/// <summary>The factor a spot's score takes for the crowd the bot saw there (HH-0740): 1 up to free_players players about it, falling to
+/// 1 / (1 + penalty) at twice as many, as the memory fades over memory_seconds. Bounded, so a crowded spot is dearer, never shut.</summary>
+/// <tags>planner, spots, crowd</tags>
+double crowd_factor(double players, double age_seconds, int free_players, double penalty, int memory_seconds);
+
 /// <summary>A kill credited to the bot: its own target, which it swung at and no player had.</summary>
 /// <tags>planner, loot, courtesy</tags>
 struct own_kill

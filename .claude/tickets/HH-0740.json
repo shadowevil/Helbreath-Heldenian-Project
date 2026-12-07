@@ -1,7 +1,7 @@
 {
   "id": "HH-0740",
   "summary": "Bots: pick-then-abandon churn (69% of leaves at 0 swings) and chasing prey far from the spot",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:29Z",
-  "updated": "2026-12-07T23:50:09Z",
+  "updated": "2026-12-07T23:53:07Z",
   "links": {
     "commits": [],
     "files": [],
@@ -51,9 +51,9 @@
         {
           "id": "S4",
           "title": "bots.json keys, brain checks, build, review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:53:06Z",
+          "done": "2026-12-07T23:53:06Z"
         },
         {
           "id": "S5",

@@ -1106,6 +1106,11 @@ void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double
 	m_knowledge.save(m_knowledge_dir);
 }
 
+void bot_brain::note_spot_crowd(const hunting_spot& spot, double players)
+{
+	m_crowds[spot.key()] = crowd_record{players, unix_seconds()};
+}
+
 void bot_brain::note_box_in(std::string_view map, tile_pos tile)
 {
 	// Ringed in a defence by the spot it just left (HH-0697: three errand defences at elvbrk22 after a visit closed well): that spot pays
@@ -1162,6 +1167,9 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.deaths = &m_knowledge.deaths();
 	input.play_seconds = m_knowledge.play_seconds();
 	input.last_spot = m_last_good_spot;
+	input.crowds = &m_crowds;
+	input.now_unix = unix_seconds();
+	input.crowd_tolerance = 0.7 + 0.6 * std::clamp(traits.sociability, 0.0, 1.0);
 	input.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
 
 	// A caster is judged by its spells against each kind at its full MP, not by its weapon (HH-0687)

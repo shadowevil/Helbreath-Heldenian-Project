@@ -11,6 +11,7 @@
 #include "bot_magic.h"
 #include "bot_planner.h"
 #include "bot_social.h"
+#include "bot_spots.h"
 #include "bot_survival.h"
 #include <cstdint>
 #include <deque>
@@ -236,6 +237,9 @@ public:
 	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
 	/// it died or fled there (bad_end_weight).</summary>
 	void note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well, bool bad_end);
+	/// <summary>The players it saw about the spot over a visit, averaged (HH-0740): the next spot choice divides the spot's score by
+	/// crowd_factor while the memory lasts. Kept for the run only, not in the brain file.</summary>
+	void note_spot_crowd(const hunting_spot& spot, double players);
 	/// <summary>A ring closed (or nearly) round it at tile with no visit open (a defence, HH-0697): on the map of the last closed visit
 	/// that counted no bad end, within travel.bad_end_seconds of its close and travel.spot_reach_tiles of the spot (tiles_from_spot), that
 	/// spot counts one now (charge_bad_end) and loses the last-spot bonus; else nothing.</summary>
@@ -398,6 +402,7 @@ private:
 	// back-off is reset at each login
 	spot_view m_spot;
 	std::string m_last_good_spot;                 // the spot it last hunted well (hysteresis, travel.last_spot_bonus)
+	std::map<std::string, crowd_record, std::less<>> m_crowds;   // the crowd it saw at each spot it hunted (note_spot_crowd)
 	bot_time m_william_after_ms = 0;
 	/// <summary>The last visit that closed without a death, for a death on the way out (record_death, travel.bad_end_seconds).</summary>
 	struct closed_visit

@@ -372,6 +372,36 @@ bool loss_loop(std::vector<bot_time>& times, bot_time now, bot_time window_ms, i
 	return static_cast<int>(times.size()) >= count;
 }
 
+/// <summary>The tile distance (the larger of the two axes) between two tiles.</summary>
+static int tile_distance(tile_pos a, tile_pos b)
+{
+	return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y));
+}
+
+bool contested_by_player(const std::vector<player_spot>& players, tile_pos monster, tile_pos self, std::uint16_t own_id, int contest_tiles)
+{
+	if (contest_tiles <= 0) return false;
+	const int mine = tile_distance(self, monster);
+	return std::any_of(players.begin(), players.end(), [&](const player_spot& player)
+	{
+		const int theirs = tile_distance(player.tile, monster);
+		return theirs <= contest_tiles && (theirs < mine || (theirs == mine && player.id < own_id));
+	});
+}
+
+int players_near(const std::vector<tile_pos>& players, tile_pos tile, int radius)
+{
+	return static_cast<int>(std::count_if(players.begin(), players.end(), [&](tile_pos player) { return tile_distance(player, tile) <= radius; }));
+}
+
+double crowd_factor(double players, double age_seconds, int free_players, double penalty, int memory_seconds)
+{
+	if (penalty <= 0.0 || free_players <= 0 || memory_seconds <= 0) return 1.0;
+	const double share = std::clamp((players - free_players) / free_players, 0.0, 1.0);
+	const double fade = std::clamp(1.0 - std::max(age_seconds, 0.0) / memory_seconds, 0.0, 1.0);
+	return 1.0 / (1.0 + penalty * share * fade);
+}
+
 prey_check check_prey(const npc_info& npc, const monster_stats* learned, const fighter& me, int distance, int others_max_damage)
 {
 	prey_check check;

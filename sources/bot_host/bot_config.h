@@ -330,6 +330,12 @@ struct travel_settings
 	double current_map_bonus = 1.5;        // a player hunts where it stands before travelling
 	double home_farm_bonus = 1.25;
 	double last_spot_bonus = 1.25;         // hysteresis: the spot it just hunted well keeps this much more
+	// Crowds (HH-0740): the players it saw about a spot while it hunted there (hunt.crowd_radius_tiles), averaged over the visit
+	int crowd_spot_players = 6;            // up to this many players about a spot are no crowd; twice as many is the full penalty (1..100)
+	double crowd_penalty = 0.6;            // a full crowd divides the spot's score by 1 + this (0..3; 0 off). With the default last_spot_bonus
+	                                       // (1.25) a full crowd at the spot it hunted well drops it under an equal spot (1.25 / 1.6 < 1); a
+	                                       // mild one (a fifth over crowd_spot_players) does not
+	int crowd_memory_minutes = 20;         // the penalty fades to nothing over this long after the visit (1..240)
 	double max_danger_share = 0.3;         // a spot is skipped when more of the monsters about it than this x (danger_caution_base - caution)
 	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
 	double no_potion_danger_factor = 0.3;  // with no health potion the danger-share limit is this share of itself, and a slip does not widen
@@ -449,6 +455,13 @@ struct hunt_settings
 	int unbeatable_slip_max_hits = 3;     // a slip (d-182) waits 1 more hit for a bright bot, up to this many for a new player (1..10)
 	int travel_hit_grace_ms = 600;        // an HP fall on the way waits this long for the spell that names its caster (the damage comes first)
 	                                      // before it walks on (0..3000)
+	// Leash, contest and crowd (HH-0740): prey it would leave at 0 swings is not picked, and it stays near its spot
+	int leash_tiles = 12;                 // once at the spot, prey farther than this from its rectangle is not taken, nor followed (0..200; 0 off)
+	int leash_recentre_losses = 2;        // targets lost out of sight with no swing within lost_loop_window_ms that send it back to the spot's centre
+	                                      // (1..20)
+	int contest_tiles = 2;                // prey with another player this near it, and no farther from it than the bot, is passed over (0..6; 0 off)
+	int crowd_players = 4;                // a roam tile with this many other players or more within crowd_radius_tiles is passed over (1..50)
+	int crowd_radius_tiles = 6;           // (1..20); the same radius counts the players about the spot for travel.crowd_spot_players
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker

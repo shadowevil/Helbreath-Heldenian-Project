@@ -4054,6 +4054,53 @@ static void check_detours(check_list& checks, const game_data& data, const bot_c
 		"a new player's slip chases some", std::format("{} of 200 new-player rolls chase", dim_slips));
 }
 
+static void check_churn(check_list& checks)
+{
+	// HH-0740 (live run: 69% of leaves at 0 swings, chases of 45 to 88 tiles, 505 courtesy leaves in 10 min at 121 bots)
+	const hunt_settings hunt;
+	const travel_settings travel;
+	// The leash: only once it is at the spot, past the leash from the rectangle, and 0 is off
+	checks.expect(!beyond_leash(false, 80, hunt.leash_tiles) && !beyond_leash(true, hunt.leash_tiles, hunt.leash_tiles)
+		&& beyond_leash(true, hunt.leash_tiles + 1, hunt.leash_tiles) && beyond_leash(true, 47, hunt.leash_tiles) && !beyond_leash(true, 47, 0),
+		"churn: prey past leash_tiles from the spot is passed over once the bot has arrived; on the way, at the leash, or with a leash of 0 it is not");
+	// Contest: the player nearer to the monster than the bot, and close to it, has it first
+	const std::vector<player_spot> players{{7, {100, 100}}, {8, {120, 90}}};
+	checks.expect(contested_by_player(players, {101, 101}, {110, 105}, 20, hunt.contest_tiles)
+		&& contested_by_player(players, {102, 102}, {110, 105}, 20, hunt.contest_tiles)
+		&& !contested_by_player(players, {102, 102}, {103, 103}, 20, hunt.contest_tiles)
+		&& !contested_by_player(players, {106, 100}, {110, 105}, 20, hunt.contest_tiles)
+		&& !contested_by_player(players, {101, 101}, {110, 105}, 20, 0) && !contested_by_player({}, {101, 101}, {110, 105}, 20, hunt.contest_tiles),
+		"churn: a monster a player stands within contest_tiles of and nearer to than the bot is passed over; one the bot is nearer to, one the "
+		"player is far from, a radius of 0 and no players are not");
+	// At the same distance exactly one of two bots yields: the one with the higher object id
+	const std::vector<player_spot> low_id{{7, {100, 100}}};
+	const std::vector<player_spot> high_id{{20, {104, 100}}};
+	checks.expect(contested_by_player(low_id, {102, 100}, {104, 100}, 20, hunt.contest_tiles)
+		&& !contested_by_player(high_id, {102, 100}, {100, 100}, 7, hunt.contest_tiles),
+		"churn: two bots two tiles from the same monster: the higher object id yields, the lower takes it");
+	// Crowd: a roam tile with crowd_players or more round it is passed over
+	const std::vector<tile_pos> crowd{{50, 50}, {52, 51}, {49, 53}, {55, 50}, {90, 90}};
+	checks.expect(players_near(crowd, {51, 51}, hunt.crowd_radius_tiles) == 4 && players_near(crowd, {51, 51}, hunt.crowd_radius_tiles) >= hunt.crowd_players
+		&& players_near(crowd, {80, 80}, hunt.crowd_radius_tiles) == 0 && players_near({}, {51, 51}, 6) == 0,
+		"churn: four players within crowd_radius_tiles of a tile reach crowd_players (4); a far tile and an empty view count none");
+	// The crowd's share of a spot's score: none within the free count, the whole penalty at twice it, fading with age, never past 1 / (1 + penalty)
+	const int memory = travel.crowd_memory_minutes * 60;
+	const double calm = crowd_factor(travel.crowd_spot_players, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	const double full = crowd_factor(travel.crowd_spot_players * 2, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	const double beyond = crowd_factor(travel.crowd_spot_players * 9, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	const double half_aged = crowd_factor(travel.crowd_spot_players * 2, memory / 2.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	const double forgotten = crowd_factor(travel.crowd_spot_players * 2, memory + 1.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	checks.expect(calm == 1.0 && std::abs(full - 1.0 / (1.0 + travel.crowd_penalty)) < 1e-9 && beyond == full && half_aged > full && half_aged < 1.0
+		&& forgotten == 1.0 && crowd_factor(40.0, 0.0, 6, 0.0, memory) == 1.0,
+		"churn: a crowd of up to crowd_spot_players costs a spot nothing, twice that the whole crowd_penalty and no more however many, the penalty "
+		"fades over crowd_memory_minutes, and a penalty of 0 is off");
+	// Against the last-spot hysteresis: a full crowd at the spot it hunted well drops it under an equal spot; a mild one (a fifth over the free
+	// count) does not; and the penalty is bounded, so a crowded spot is dearer and never shut
+	const double mild = crowd_factor(travel.crowd_spot_players * 1.2, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	checks.expect(full * travel.last_spot_bonus < 1.0 && mild * travel.last_spot_bonus > 1.0 && full > 0.5,
+		"churn: with last_spot_bonus a full crowd drops the last spot under an equal spot, a mild crowd does not, and no crowd costs more than half");
+}
+
 static void check_chasers(check_list& checks, const bot_config& config)
 {
 	// HH-0701 (live run: a level 30 mage left 2ndmiddle 20,70 (50x50) from (130,220) hit at 79/130 HP; on_hit_idle walked it at flee
@@ -4391,6 +4438,24 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		&& hitters_tuned->hunt.unbeatable_slip_max_hits == 5 && !bad_retreat && !bad_hits && !bad_hit_window && !bad_slip && !bad_grace, "hunt config "
 		"(HH-0703): missing hitter keys load 10 tiles, escape on, 2 hits in 20 s, a slip of up to 3 hits, a 600 ms travel grace; tuned ones are "
 		"read; a walk under 6 tiles, 0 hits, a 1 s window, a slip of 0 hits or a 4 s grace fail the load");
+	// HH-0740: the leash, contest and crowd keys
+	const auto churn_tuned = load("{\"hunt\": {\"leash_tiles\": 20, \"leash_recentre_losses\": 3, \"contest_tiles\": 0, \"crowd_players\": 6, "
+		"\"crowd_radius_tiles\": 8}, \"travel\": {\"crowd_spot_players\": 10, \"crowd_penalty\": 1.0, \"crowd_memory_minutes\": 30}}");
+	const auto bad_leash = load("{\"hunt\": {\"leash_tiles\": 201}}");
+	const auto bad_losses = load("{\"hunt\": {\"leash_recentre_losses\": 0}}");
+	const auto bad_contest = load("{\"hunt\": {\"contest_tiles\": 7}}");
+	const auto bad_crowd_players = load("{\"hunt\": {\"crowd_players\": 0}}");
+	const auto bad_penalty = load("{\"travel\": {\"crowd_penalty\": 3.5}}");
+	const auto bad_memory = load("{\"travel\": {\"crowd_memory_minutes\": 0}}");
+	const bool churn_defaults = missing && missing->hunt.leash_tiles == 12 && missing->hunt.leash_recentre_losses == 2 && missing->hunt.contest_tiles == 2
+		&& missing->hunt.crowd_players == 4 && missing->hunt.crowd_radius_tiles == 6 && missing->travel.crowd_spot_players == 6
+		&& missing->travel.crowd_penalty == 0.6 && missing->travel.crowd_memory_minutes == 20;
+	checks.expect(churn_defaults && churn_tuned && churn_tuned->hunt.leash_tiles == 20 && churn_tuned->hunt.leash_recentre_losses == 3
+		&& churn_tuned->hunt.contest_tiles == 0 && churn_tuned->hunt.crowd_players == 6 && churn_tuned->hunt.crowd_radius_tiles == 8
+		&& churn_tuned->travel.crowd_spot_players == 10 && churn_tuned->travel.crowd_penalty == 1.0 && churn_tuned->travel.crowd_memory_minutes == 30
+		&& !bad_leash && !bad_losses && !bad_contest && !bad_crowd_players && !bad_penalty && !bad_memory, "hunt config (HH-0740): missing leash, "
+		"contest and crowd keys load 12 tiles, 2 losses, 2 tiles, 4 players in 6 tiles, 6 players, a 0.6 penalty for 20 min; tuned ones are read; "
+		"a leash of 201, 0 losses, a contest of 7, 0 crowd players, a penalty of 3.5 or a memory of 0 fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -4485,6 +4550,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_hazards(checks, *data, config, maps);
 		check_pvp(checks, *data, config, config_dir);
 		check_detours(checks, *data, config);
+		check_churn(checks);
 		check_hitters(checks, *data, config);
 	}
 	check_social_config(checks, config_dir);

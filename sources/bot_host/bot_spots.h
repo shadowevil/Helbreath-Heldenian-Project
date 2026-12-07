@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <random>
 #include <string>
@@ -84,6 +85,14 @@ using spell_fit_fn = std::function<std::optional<spell_fit>(const npc_info&)>;
 spell_fit_fn caster_fit(const magic_settings& magic, const game_data& data, const bot_character& character, const fighter& base, bot_time cast_cycle,
 	bool caster);
 
+/// <summary>The players a bot saw about a spot while it hunted there (HH-0740): the visit's average, and when (unix seconds).</summary>
+/// <tags>spots, ranking, crowd</tags>
+struct crowd_record
+{
+	double players = 0.0;
+	std::int64_t seen_unix = 0;
+};
+
 /// <summary>What the bot is and carries, as rank_spots needs it.</summary>
 /// <tags>spots, ranking</tags>
 struct travel_input
@@ -105,6 +114,9 @@ struct travel_input
 	std::string last_spot;            // the key of the spot it last hunted, if that hunt went well (hysteresis)
 	std::function<const monster_stats*(int)> monster;   // what it learned of a monster kind; may be empty
 	double danger_slack = 0.0;        // HH-0688: a slip's share (0..1) of the way from its danger-share limit to 1 it also takes; 0 normally
+	const std::map<std::string, crowd_record, std::less<>>* crowds = nullptr;   // HH-0740: spot key -> the crowd it saw there; may be null
+	std::int64_t now_unix = 0;        // for the crowds' age
+	double crowd_tolerance = 1.0;     // scales travel.crowd_spot_players: a sociable bot minds a crowd less, so a crowd does not leave as one
 };
 
 /// <summary>One spot as rank_spots judged it.</summary>
@@ -121,6 +133,7 @@ struct spot_rank
 	double danger_share = 0.0;        // of the monsters about the spot, those too strong for it (dangerous_share)
 	double bad_ends = 0.0;            // its visits there that ended badly (faded)
 	double death_factor = 1.0;        // its deaths there and by its kinds (HH-0666)
+	double crowd = 1.0;               // the factor the crowd it saw there gave the score (HH-0740; 1: none)
 	double explore = 0.0;             // the curiosity bonus
 	int route_cost = 0;               // find_map_route's cost from where it stands
 	int depth = 0;                    // doors from its town

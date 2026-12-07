@@ -209,6 +209,11 @@ private:
 	/// found.</summary>
 	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0,
 		const std::vector<tile_pos>& shun = {}, int clear_tiles = 0);
+	/// <summary>Counts the players about the spot (hunt.crowd_radius_tiles of its rectangle) every few seconds, for the visit's average
+	/// (HH-0740); marks the bot arrived once it is within the leash.</summary>
+	void sample_crowd(task_context& context, bot_time now);
+	/// <summary>Walks to a standable tile at or near the spot's centre (HH-0740); false when none could start.</summary>
+	bool walk_to_centre(task_context& context);
 	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone, clear_tiles from shun and none
 	/// that bounds refuses (a few tries); false when none could start. Only the walk away from hits passes bounds (m_walk_bounds,
 	/// HH-0712): the walk out of a hostile unit's zone and a kite stay unbounded, as standing under a guard's fire is worse. With keep_out
@@ -443,6 +448,12 @@ private:
 	std::vector<lost_place> m_lost_places;             // where targets went out of sight before a swing: no prey near them for a while
 	std::vector<bot_time> m_losses;                    // when targets were lost out of sight with no swing (loss_loop)
 	std::map<std::uint16_t, std::pair<std::uint32_t, bool>> m_detour_slips;   // npc id -> (its life, a slip chases it): rolled once a monster
+	// Leash and crowd (HH-0740)
+	bool m_arrived = false;                            // within hunt.leash_tiles of the spot this visit: the leash holds from then on
+	bool m_recentre = false;                           // repeated losses out of sight: the next roam goes to the spot's centre
+	bot_time m_next_crowd_sample_ms = 0;
+	double m_crowd_sum = 0.0;                          // players seen about the spot, summed over the visit's samples
+	int m_crowd_samples = 0;
 
 	// The target
 	std::uint16_t m_target = 0;

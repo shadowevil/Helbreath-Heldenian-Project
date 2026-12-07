@@ -578,6 +578,16 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		if (spot.map == input.current_map) score *= settings.current_map_bonus;
 		if (!farm.empty() && spot.map == farm) score *= settings.home_farm_bonus;
 		if (!input.last_spot.empty() && spot.key() == input.last_spot) score *= settings.last_spot_bonus;
+		if (input.crowds)
+		{
+			if (const auto crowd = input.crowds->find(spot.key()); crowd != input.crowds->end())
+			{
+				const int free_players = std::max(1, static_cast<int>(std::lround(settings.crowd_spot_players * std::max(input.crowd_tolerance, 0.1))));
+				out.crowd = crowd_factor(crowd->second.players, static_cast<double>(input.now_unix - crowd->second.seen_unix), free_players,
+					settings.crowd_penalty, settings.crowd_memory_minutes * 60);
+				score *= out.crowd;
+			}
+		}
 		out.score = score;
 		out.eligible = true;
 	}

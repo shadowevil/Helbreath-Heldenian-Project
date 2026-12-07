@@ -20,6 +20,9 @@ namespace hb::bot_host
 {
 
 constexpr int roam_tile_tries = 40;
+constexpr int roam_crowd_tries = 30;       // of them, the tries that pass over a tile with a crowd round it (HH-0740); the rest take any
+constexpr bot_time crowd_sample_ms = 2000;   // the players about the spot are counted this often
+constexpr int centre_search_tiles = 4;     // a walk to the spot's centre takes a standable tile this near it
 constexpr int walk_away_slack = 3;               // walking away outside the spot looks this much past the distance it wants
 constexpr std::size_t walk_away_tries = 5;      // ... and tries this many of the tiles it found
 constexpr int pickup_jitter_min_ms = 120;
@@ -214,6 +217,7 @@ void hunt_task::forget_area(task_context& context)
 	m_fought_ms.clear();
 	m_lost_places.clear();
 	m_losses.clear();
+	m_recentre = false;
 	m_detour_slips.clear();
 	m_chaser_noticed_ms.reset();
 	// The packs of the last place are not here (a death or another map)
@@ -363,6 +367,10 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_visit_potions = count_for(context.data, character, item_use::health);
 	m_visit_found_prey = false;
 	m_visit_boxed = false;
+	m_arrived = false;
+	m_recentre = false;
+	m_crowd_sum = 0.0;
+	m_crowd_samples = 0;
 	context.brain.note_visit_open();
 	return true;
 }
@@ -382,6 +390,7 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 	const std::uint64_t gold_now = character.gold();
 	note_visit_rates(context.session.account(), character.level, m_spot.map, seconds / 60.0, exp,   // the spot's map: a fled bot is elsewhere
 		gold_now > m_visit_gold ? static_cast<double>(gold_now - m_visit_gold) : 0.0);
+	if (m_crowd_samples > 0) context.brain.note_spot_crowd(m_spot, m_crowd_sum / m_crowd_samples);
 	// A ring closed (or nearly) round it there: a bad end however well it paid (HH-0697: 55k exp/h and a death in the next visit)
 	context.brain.note_spot_visit(m_spot, seconds, exp, m_kill_count - m_visit_kills, died ? 1 : 0, potions,
 		m_visit_found_prey && end == visit_end::normal && !m_visit_boxed, died || end == visit_end::fled || m_visit_boxed);
@@ -435,6 +444,51 @@ bool hunt_task::recall_before_ending(task_context& context, bot_time now)
 	return true;
 }
 
+void hunt_task::sample_crowd(task_context& context, bot_time now)
+{
+	if (m_defend || !m_visit_since_ms || !reached(now, m_next_crowd_sample_ms)) return;
+	const hunt_settings& rules = context.config.hunt;
+	m_next_crowd_sample_ms = now + crowd_sample_ms;
+	const navigator& nav = context.session.navigation();
+	if (nav.map_name() != m_spot.map) return;
+	if (tiles_from_spot(m_spot, nav.position()) <= std::max(rules.leash_tiles, 1)) m_arrived = true;
+	if (!m_arrived) return;   // on the way: the players met there are no crowd of the spot
+	int players = 0;
+	for (const tile_pos tile : nav.view().player_tiles())
+	{
+		if (tiles_from_spot(m_spot, tile) <= rules.crowd_radius_tiles) ++players;
+	}
+	m_crowd_sum += players;
+	++m_crowd_samples;
+}
+
+bool hunt_task::walk_to_centre(task_context& context)
+{
+	navigator& nav = context.session.navigation();
+	const map_grid* grid = context.world.maps.get(m_spot.map);
+	if (!grid || nav.map_name() != m_spot.map) return false;
+	const tile_pos from = nav.position();
+	const tile_pos centre{m_spot.x + m_spot.width / 2, m_spot.y + m_spot.height / 2};
+	const tile_filter avoid = [zones = m_zones, hazards = nav.hazards(), map = m_spot.map](int x, int y)
+	{
+		return in_danger(zones, map, {x, y}) || in_hazard(hazards, {x, y});
+	};
+	for (int radius = 0; radius <= centre_search_tiles; ++radius)
+	{
+		for (int dy = -radius; dy <= radius; ++dy)
+		{
+			for (int dx = -radius; dx <= radius; ++dx)
+			{
+				if (std::max(std::abs(dx), std::abs(dy)) != radius) continue;
+				const tile_pos tile{centre.x + dx, centre.y + dy};
+				if (chebyshev(from, tile) < 3 || avoid(tile.x, tile.y) || !m_walk_bounds.keeps(from, tile) || !standable(*grid, nav, from, tile)) continue;
+				if (nav.walk_to(m_spot.map, tile.x, tile.y, travel_pace::travel, avoid)) return true;
+			}
+		}
+	}
+	return false;
+}
+
 void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from, const std::vector<tile_pos>& shun,
 	int clear_tiles)
 {
@@ -456,11 +510,25 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 		{
 			return in_danger(zones, map, {x, y}) || in_hazard(hazards, {x, y}) || near_any({x, y}, shun, clear_tiles);
 		};
+		// Back to the middle after repeated losses out of sight (HH-0740); a walk that cannot start falls through to the roam
+		if (m_recentre && !away_from)
+		{
+			m_recentre = false;
+			if (walk_to_centre(context))
+			{
+				m_phase = phase::roam;
+				return;
+			}
+		}
+		const hunt_settings& hunt_rules = context.config.hunt;
+		const std::vector<tile_pos> players = away_from ? std::vector<tile_pos>{} : nav.view().player_tiles();
 		for (int attempt = 0; attempt < roam_tile_tries; ++attempt)
 		{
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
 			if (chebyshev(from, tile) < 3 || avoid(tile.x, tile.y) || !m_walk_bounds.keeps(from, tile) || !standable(*grid, nav, from, tile)) continue;
+			// Another part of the spot when players crowd this one (HH-0740); the last tries take any
+			if (attempt < roam_crowd_tries && players_near(players, tile, hunt_rules.crowd_radius_tiles) >= hunt_rules.crowd_players) continue;
 			// Walking away goes a bounded way, never across the map with what hits it behind it (HH-0701)
 			if (away_from && (chebyshev(*away_from, tile) < min_from || !within_flee_reach(from, tile, context.config.hunt.flee_walk_max_tiles))) continue;
 			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace, avoid))
@@ -545,6 +613,7 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
 	check_leave(context, now);
+	sample_crowd(context, now);
 	if (wrapping_up(now))
 	{
 		// Wrapping up, it still turns on what hits it when it can beat it (HH-0701: a leaving mage walked 59 s with a chaser behind it)
@@ -629,6 +698,7 @@ void hunt_task::notice_chaser(task_context& context, bot_time now)
 void hunt_task::update_pause(task_context& context, bot_time now)
 {
 	check_leave(context, now);
+	sample_crowd(context, now);
 	const bool held = m_defend && ringed();   // a ringed defence stays open (HH-0697 review)
 	if (wrapping_up(now) && !held)
 	{
@@ -1030,10 +1100,18 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	const pack_settings& pack_rules = context.config.pack;
 	const std::vector<pack_npc>& pack = pack_of(context, now);
 	const threat_count threat = count_threat(pack, from);
+	const bool pack_blocked = should_disengage(threat, me.hp, pack_rules, me.caution);   // the break-off test now: no new prey while it holds
 	const std::vector<double> break_out = boxed ? break_out_scores(pack, from) : std::vector<double>{};
 	// On the way to the spot (HH-0700: 8.6 min of slimes and cats behind a fence 120 tiles short of it), prey must be worth the detour
 	const hunt_settings& hunt_rules = context.config.hunt;
-	const bool detour = !m_defend && !boxed && on_the_way(nav.map_name() == m_spot.map, tiles_from_spot(m_spot, from), hunt_rules.detour_from_spot_tiles);
+	const bool on_spot_map = nav.map_name() == m_spot.map;
+	std::vector<player_spot> players;
+	if (hunt_rules.contest_tiles > 0)
+	{
+		for (const seen_entity* player : nav.view().players()) players.push_back({player->id, player->tile});
+	}
+	const std::uint16_t own_id = nav.view().own_id();
+	const bool detour = !m_defend && !boxed && on_the_way(on_spot_map, tiles_from_spot(m_spot, from), hunt_rules.detour_from_spot_tiles);
 	// Walking to the spot is no want of prey; standing short of it (no walk, another map) is (HH-0700 review)
 	if (detour && m_phase == phase::roam && nav.status() == task_status::running) m_prey_seen_ms = now;
 	const npc_info* spot_prey = detour ? context.data.npc(m_spot.npc_config_id) : nullptr;
@@ -1121,6 +1199,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		// is still answered
 		const bool weighs_place = !hitter && !m_defend && !boxed;
 		if (weighs_place && near_view_edge(from, npc->tile, hunt_rules.view_edge_tiles)) continue;
+		// Never beyond the spot's leash once there (HH-0740: chases of 45 to 88 tiles); a hitter is answered wherever it is
+		if (weighs_place && on_spot_map && beyond_leash(m_arrived, tiles_from_spot(m_spot, npc->tile), hunt_rules.leash_tiles)) continue;
 		if (!grid->statically_reachable(from, npc->tile))
 		{
 			if (hitter) reject_hitter(*npc, "it cannot walk to it");
@@ -1155,6 +1235,24 @@ bool hunt_task::scan(task_context& context, bot_time now)
 			continue;
 		}
 		if (player_engaged(engagement_of(context, *npc), now)) continue;
+		// What the approach's first tick would leave at 0 swings is no candidate (HH-0740); it counts as no prey, so a dense spawn does not
+		// hold the hunt open (no_prey_timeout_ms). What hits it is exempt
+		if (!boxed && !m_defend && !attacker && !hitter)
+		{
+			const char* gated = pack_blocked ? "a pack is already aggroed round it" : should_retreat_now(context, *npc, now) ? "too hurt to fight it" : nullptr;
+			if (gated)
+			{
+				if (reached(now, m_next_reject_log_ms))
+				{
+					m_next_reject_log_ms = now + pack_reject_log_ms;
+					hb::logger::debug<hb::log_channel::brain>("{}: will not take {} ({}): {}", session.account(), npc_name(context.data, npc->config_id),
+						npc->id, gated);
+				}
+				continue;
+			}
+		}
+		// A player nearer to it will have it before the bot gets there: 0-swing courtesy leaves (HH-0740)
+		if (weighs_place && contested_by_player(players, npc->tile, from, own_id, hunt_rules.contest_tiles)) continue;
 		// Only prey it could take counts as waited on (HH-0700 review): prey it never could must not hold off the no-prey timeout
 		if (weighs_place && near_lost_place(m_lost_places, npc->tile, hunt_rules.lost_place_tiles, now))
 		{
@@ -1380,6 +1478,8 @@ void hunt_task::lose_target(task_context& context, bot_time now)
 	{
 		if (rules.lost_place_cooldown_ms > 0) m_lost_places.push_back({m_target_tile, now + rules.lost_place_cooldown_ms});
 		m_losses.push_back(now);
+		// Repeated losses out of sight: back to the spot's middle, where the prey is, not after what runs off (HH-0740)
+		if (m_arrived && loss_loop(m_losses, now, rules.lost_loop_window_ms, rules.leash_recentre_losses)) m_recentre = true;
 		if (loss_loop(m_losses, now, rules.lost_loop_window_ms, rules.lost_loop_count))
 		{
 			const tile_pos at = context.session.navigation().position();
@@ -1412,6 +1512,14 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 	if (wrapping_up(now) && !hits_me(context, *target, now))   // what hits it is answered to the end (HH-0701)
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, "the hunt is ending");   // no new fight once it should stop
+		return;
+	}
+	// Prey that ran past the leash is not followed (HH-0740); what hits it is answered wherever it goes
+	if (!m_defend && nav.map_name() == m_spot.map && !hits_me(context, *target, now)
+		&& beyond_leash(m_arrived, tiles_from_spot(m_spot, target->tile), context.config.hunt.leash_tiles))
+	{
+		m_recentre = true;
+		drop_target(context, now, ignore_lost_ms, give_up::lost, std::format("it went {} tiles from the spot, beyond the leash", tiles_from_spot(m_spot, target->tile)));
 		return;
 	}
 	if (const engagement seen = engagement_of(context, *target); player_engaged(seen, now))
