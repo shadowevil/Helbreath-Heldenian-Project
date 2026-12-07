@@ -1,7 +1,7 @@
 {
   "id": "HH-0739",
   "summary": "Bots: mages lose about 54% of casts (25% fizzled, 29% interrupted) and their kill-time estimate ignores it",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:05:52Z",
+  "updated": "2026-12-07T23:14:20Z",
   "links": {
     "commits": [],
     "files": [],
@@ -22,28 +22,28 @@
     {
       "id": "G1",
       "title": "Mage casts interrupted far less often; no more mage unkillable reports on weak targets",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "No precast with an enemy adjacent or closing; step back or kite first; back off on the interrupt share",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:14:03Z",
+          "done": "2026-12-07T23:14:03Z"
         },
         {
           "id": "S2",
           "title": "Never cast attack spells from a no-attack tile",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:14:04Z",
+          "done": "2026-12-07T23:14:04Z"
         },
         {
           "id": "S3",
           "title": "Kill-time estimate counts landed casts, not interrupted ones",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:14:04Z",
+          "done": "2026-12-07T23:14:04Z"
         },
         {
           "id": "S4",
