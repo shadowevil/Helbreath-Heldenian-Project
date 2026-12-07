@@ -234,6 +234,42 @@ prey_check check_prey(const npc_info& npc, const monster_stats* learned, const f
 /// <tags>planner, target score, intelligence, mistakes</tags>
 std::vector<double> slip_target_scores(const std::vector<double>& values, const std::vector<bool>& attacking);
 
+/// <summary>Whether prey met on the way to the spot is worth the detour (HH-0700): its value at least floor_share of the spot's prey's
+/// value at the same distance. With no value for the spot's prey (none, or no prey for this bot) any is.</summary>
+/// <tags>planner, target score, detour</tags>
+bool worth_detour(double value, double spot_value, double floor_share);
+
+/// <summary>Whether prey is met on the way to the spot (HH-0700): on the spot's map and farther than detour_tiles from its rectangle. Off
+/// the spot's map (a door mid-hunt) it is not: no floor there.</summary>
+/// <tags>planner, target score, detour</tags>
+bool on_the_way(bool on_spot_map, int tiles_from_spot, int detour_tiles);
+
+/// <summary>Whether a scan that found no target still saw prey it waits on (HH-0700 review): prey it is too hurt for, or prey near a
+/// lost place. Such a scan is no want of prey, so the no-prey timeout does not end the hunt for it.</summary>
+/// <tags>planner, target score, lost targets</tags>
+bool prey_waits(int held_back, int lost_skipped);
+
+/// <summary>Whether a tile lies within edge_tiles of the edge of the server's view round self (world_view::interest_x / interest_y), or past
+/// it: prey there leaves view at the bot's first step away (HH-0700). 0 edge tiles flags only what is past the edge.</summary>
+/// <tags>planner, target score, view</tags>
+bool near_view_edge(tile_pos self, tile_pos tile, int edge_tiles);
+
+/// <summary>Where a target went out of sight (HH-0700): where it was last seen, and until when no prey near it is taken.</summary>
+struct lost_place
+{
+	tile_pos tile;
+	bot_time until_ms = 0;
+};
+
+/// <summary>Drops the lost places whose time ran out, then whether tile lies within radius tiles of any left.</summary>
+/// <tags>planner, target score, lost targets</tags>
+bool near_lost_place(std::vector<lost_place>& places, tile_pos tile, int radius, bot_time now);
+
+/// <summary>Drops the times older than window_ms, then whether count or more are left: a bot that keeps picking prey and losing it
+/// (HH-0700).</summary>
+/// <tags>planner, lost targets, thoughts</tags>
+bool loss_loop(std::vector<bot_time>& times, bot_time now, bot_time window_ms, int count);
+
 /// <summary>A kill credited to the bot: its own target, which it swung at and no player had.</summary>
 /// <tags>planner, loot, courtesy</tags>
 struct own_kill

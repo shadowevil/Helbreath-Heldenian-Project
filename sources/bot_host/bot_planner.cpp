@@ -277,6 +277,41 @@ std::vector<double> slip_target_scores(const std::vector<double>& values, const 
 	return scores;
 }
 
+bool worth_detour(double value, double spot_value, double floor_share)
+{
+	return spot_value <= 0.0 || value >= floor_share * spot_value;
+}
+
+bool on_the_way(bool on_spot_map, int tiles_from_spot, int detour_tiles)
+{
+	return on_spot_map && tiles_from_spot > detour_tiles;
+}
+
+bool prey_waits(int held_back, int lost_skipped)
+{
+	return held_back > 0 || lost_skipped > 0;
+}
+
+bool near_view_edge(tile_pos self, tile_pos tile, int edge_tiles)
+{
+	return std::abs(tile.x - self.x) > world_view::interest_x - edge_tiles || std::abs(tile.y - self.y) > world_view::interest_y - edge_tiles;
+}
+
+bool near_lost_place(std::vector<lost_place>& places, tile_pos tile, int radius, bot_time now)
+{
+	std::erase_if(places, [now](const lost_place& place) { return reached(now, place.until_ms); });
+	return std::any_of(places.begin(), places.end(), [tile, radius](const lost_place& place)
+	{
+		return std::max(std::abs(tile.x - place.tile.x), std::abs(tile.y - place.tile.y)) <= radius;
+	});
+}
+
+bool loss_loop(std::vector<bot_time>& times, bot_time now, bot_time window_ms, int count)
+{
+	std::erase_if(times, [now, window_ms](bot_time at) { return now - at > window_ms; });
+	return static_cast<int>(times.size()) >= count;
+}
+
 prey_check check_prey(const npc_info& npc, const monster_stats* learned, const fighter& me, int distance, int others_max_damage)
 {
 	prey_check check;

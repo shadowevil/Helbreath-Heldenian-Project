@@ -397,6 +397,15 @@ struct hunt_settings
 	bool sheathe_between_fights = true;
 	int sheathe_idle_ms = 4000;           // idle (no fight, no hit) this long before the weapon goes away, times 1 + caution (500..120000)
 	double sheathe_share = 0.7;           // about this share of bots sheathe: those with sociability at least 1 - share (0..1)
+	// Prey on the way (HH-0700): see bot_tasks_hunt.h's Detours remark
+	int detour_from_spot_tiles = 15;      // farther than this from the spot's rectangle, prey is a detour (0..500)
+	double detour_value_floor = 0.6;      // a detour's prey is taken only at this share of the spot's prey's value at the same distance or
+	                                      // more, unless it attacks the bot (0..1; 0 takes any)
+	int view_edge_tiles = 1;              // no prey this many tiles inside the edge of the server's view (+-12 x +-9), unless it attacks (0..5)
+	int lost_place_tiles = 6;             // prey that went out of sight: none within this many tiles of where it was last seen ... (0..20)
+	int lost_place_cooldown_ms = 120000;  // ... for this long, unless it attacks (0..600000; 0 off)
+	int lost_loop_count = 4;              // targets lost out of sight with no swing within lost_loop_window_ms that make it ask (2..50)
+	int lost_loop_window_ms = 60000;      // (5000..600000)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker

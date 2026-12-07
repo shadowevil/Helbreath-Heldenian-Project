@@ -298,6 +298,13 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("sheathe_between_fights", s.sheathe_between_fights, false, true);
 	visit("sheathe_idle_ms", s.sheathe_idle_ms, 500, 120000);
 	visit("sheathe_share", s.sheathe_share, 0.0, 1.0);
+	visit("detour_from_spot_tiles", s.detour_from_spot_tiles, 0, 500);
+	visit("detour_value_floor", s.detour_value_floor, 0.0, 1.0);
+	visit("view_edge_tiles", s.view_edge_tiles, 0, 5);
+	visit("lost_place_tiles", s.lost_place_tiles, 0, 20);
+	visit("lost_place_cooldown_ms", s.lost_place_cooldown_ms, 0, 600000);
+	visit("lost_loop_count", s.lost_loop_count, 2, 50);
+	visit("lost_loop_window_ms", s.lost_loop_window_ms, 5000, 600000);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>

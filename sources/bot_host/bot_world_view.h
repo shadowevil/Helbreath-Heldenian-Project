@@ -114,6 +114,8 @@ public:
 	static constexpr bot_time death_memory_ms = 30000;
 	static constexpr bot_time sign_run_gap_ms = 5000;   // player signs this far apart start a new run (bot_planner courtesy_ms)
 	static constexpr std::size_t max_tile_items = 12;   // a server tile's stack (tile.h m_item)
+	static constexpr int interest_x = 12;               // the server's interest round the bot (entity_stream.h in_interest: x +-12, y +-9)
+	static constexpr int interest_y = 9;
 
 	/// <summary>An NPC's step from one tile to another, measured against the bot's tile self: nearer adds to its closing run (and stamps
 	/// it now), farther ends the run, the same distance leaves it (HH-0686).</summary>

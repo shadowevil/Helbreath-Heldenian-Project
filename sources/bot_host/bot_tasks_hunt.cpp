@@ -199,6 +199,9 @@ void hunt_task::forget_area(task_context& context)
 	m_loot_tile.reset();
 	m_ignored.clear();
 	m_fought_ms.clear();
+	m_lost_places.clear();
+	m_losses.clear();
+	m_detour_slips.clear();
 	// The packs of the last place are not here (a death or another map)
 	m_wary_until_ms = 0;
 	m_crowded_since_ms.reset();
@@ -815,6 +818,29 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	const std::vector<pack_npc>& pack = pack_of(context, now);
 	const threat_count threat = count_threat(pack, from);
 	const std::vector<double> break_out = boxed ? break_out_scores(pack, from) : std::vector<double>{};
+	// On the way to the spot (HH-0700: 8.6 min of slimes and cats behind a fence 120 tiles short of it), prey must be worth the detour
+	const hunt_settings& hunt_rules = context.config.hunt;
+	const bool detour = !m_defend && !boxed && on_the_way(nav.map_name() == m_spot.map, tiles_from_spot(m_spot, from), hunt_rules.detour_from_spot_tiles);
+	// Walking to the spot is no want of prey; standing short of it (no walk, another map) is (HH-0700 review)
+	if (detour && m_phase == phase::roam && nav.status() == task_status::running) m_prey_seen_ms = now;
+	const npc_info* spot_prey = detour ? context.data.npc(m_spot.npc_config_id) : nullptr;
+	// The spot's prey fought as the candidates are: by its best spell for a caster, its weapon record set aside
+	fighter spot_mine = me;
+	const monster_stats* spot_learned = spot_prey ? context.brain.knowledge().monster(m_spot.npc_config_id) : nullptr;
+	monster_stats spot_cast_record;
+	if (const auto by_cast = spot_prey && by_spell ? spell_fighter(magic, context.data, character, *spot_prey, me, cast_cycle, potion_mp,
+		magic.area_spells) : std::nullopt)
+	{
+		spot_mine = by_cast->me;
+		if (spot_learned)
+		{
+			spot_cast_record = *spot_learned;
+			spot_cast_record.swings_to_kill = 0.0;
+			spot_learned = &spot_cast_record;
+		}
+	}
+	const wits wit = context.brain.mind();
+	int lost_skipped = 0;
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const bool attacker = attacks_me(*npc, from, now, attacker_window_ms);   // one it left for place or HP may still hit it: that one it may answer
@@ -834,6 +860,17 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile)) continue;
 		// In a hostile unit's zone, or next to it: its approach tile would be (HH-0695). One hitting the bot is still answered
 		if (!attacker && in_hazard(nav.hazards(), npc->tile, 1)) continue;
+		// At the edge of view, or near where a target went out of sight (HH-0700): it is lost at the first step away. One hitting the bot
+		// is still answered
+		if (!attacker && !m_defend && !boxed)
+		{
+			if (near_view_edge(from, npc->tile, hunt_rules.view_edge_tiles)) continue;
+			if (near_lost_place(m_lost_places, npc->tile, hunt_rules.lost_place_tiles, now))
+			{
+				++lost_skipped;   // prey it waits on, not a want of prey (a lost slime in its own spot's pen must not end the hunt)
+				continue;
+			}
+		}
 		if (!grid->statically_reachable(from, npc->tile)) continue;
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info) continue;
@@ -858,6 +895,12 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
 		if (!(check.score.eligible || boxed) || player_engaged(engagement_of(context, *npc), now)) continue;
+		if (detour && !attacker && spot_prey)
+		{
+			const double spot_value = check_prey(*spot_prey, spot_learned, spot_mine, distance, others).score.value;
+			if (!worth_detour(check.score.value, spot_value, hunt_rules.detour_value_floor) && !detour_slip(context, wit, *npc, check.score.value,
+				spot_value)) continue;
+		}
 		// One hitting the bot is fought back first, when it can be beaten (a player turns on what attacks them)
 		const auto record = m_damage_record.find(npc->config_id);
 		const double hurts = record != m_damage_record.end() ? damage_record_factor(record->second.first, record->second.second) : 1.0;
@@ -906,15 +949,15 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	}
 	if (!best)
 	{
-		// Prey it is too hurt for: resting, not a want of prey. Prey it passes over for packs is a want of prey: a spot of nothing else ends
-		if (held_back > 0) m_prey_seen_ms = now;
+		// Prey it is too hurt for, or waits on near a lost place: not a want of prey. Prey it passes over for packs is a want of prey: a
+		// spot of nothing else ends
+		if (prey_waits(held_back, lost_skipped)) m_prey_seen_ms = now;
 		return false;
 	}
 	// A slip takes a worse monster it could fight instead (HH-0688): the next-best for a bright bot, any of them for a new player
 	// (worse_pick). Each passed the same prey checks, so it is never one it must not take, and while anything attacks the bot only another
 	// attacker (slip_target_scores). It goes by the values before the pack's discount (HH-0686), so a slip may pull a monster from inside a
 	// pack
-	const wits wit = context.brain.mind();
 	const std::vector<double> slip_scores = slip_target_scores(raw_values, attacking);
 	std::optional<std::size_t> other;
 	if (runner_up(slip_scores, chosen) && wit.slips(context.random)) other = wit.worse_pick(slip_scores, chosen, context.random);
@@ -943,6 +986,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_target = best->id;
 	m_target_config = best->config_id;
 	m_target_life = best->life;
+	m_target_tile = best->tile;
 	m_target_picked_ms = now;
 	m_target_since_ms = now;
 	m_walk_target_tile.reset();
@@ -1023,6 +1067,51 @@ void hunt_task::drop_target(task_context& context, bot_time now, bot_time ignore
 	m_pause_until_ms = std::min(m_pause_until_ms, now + 1500);   // look round briefly, then roam on
 }
 
+bool hunt_task::detour_slip(task_context& context, const wits& wit, const seen_entity& npc, double value, double spot_value)
+{
+	if (const auto rolled = m_detour_slips.find(npc.id); rolled != m_detour_slips.end() && rolled->second.first == npc.life)
+	{
+		return rolled->second.second;
+	}
+	// Rolls of monsters no longer in view, or whose id came back as another, are dropped (as m_ignored's are)
+	const world_view& view = context.session.navigation().view();
+	std::erase_if(m_detour_slips, [&view](const auto& entry)
+	{
+		const seen_entity* seen = view.find(entry.first);
+		return !seen || seen->life != entry.second.first;
+	});
+	const bool chases = wit.slips(context.random);
+	m_detour_slips[npc.id] = {npc.life, chases};
+	if (chases)
+	{
+		wit.note(context.session.account(), "detour", std::format("chases {} ({}, value {:.2f}) on the way, the spot's prey worth {:.2f} here",
+			npc_name(context.data, npc.config_id), npc.id, value, spot_value));
+	}
+	return chases;
+}
+
+void hunt_task::lose_target(task_context& context, bot_time now)
+{
+	const hunt_settings& rules = context.config.hunt;
+	// Only prey lost before a swing marks its place: one that runs off mid-fight says nothing about the prey round where it went
+	if (m_swings == 0)
+	{
+		if (rules.lost_place_cooldown_ms > 0) m_lost_places.push_back({m_target_tile, now + rules.lost_place_cooldown_ms});
+		m_losses.push_back(now);
+		if (loss_loop(m_losses, now, rules.lost_loop_window_ms, rules.lost_loop_count))
+		{
+			const tile_pos at = context.session.navigation().position();
+			ask(context.session.account(), "target_loop", [&]
+			{
+				return std::format("lost {} targets out of sight with no swing in {} s near ({},{}), the last at ({},{}), {} tiles from the spot {}: "
+					"is the prey behind a fence, at the edge of view, or not worth the walk?", m_losses.size(), rules.lost_loop_window_ms / 1000,
+					at.x, at.y, m_target_tile.x, m_target_tile.y, tiles_from_spot(m_spot, at), m_spot.key());
+			});
+		}
+	}
+	drop_target(context, now, ignore_lost_ms, give_up::lost, std::format("out of sight, last seen at ({},{})", m_target_tile.x, m_target_tile.y));
+}
+
 void hunt_task::update_approach(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
@@ -1034,9 +1123,10 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 	const seen_entity* target = nav.view().find(m_target);
 	if (!target)
 	{
-		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
+		lose_target(context, now);
 		return;
 	}
+	m_target_tile = target->tile;
 	if (wrapping_up(now))
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, "the hunt is ending");   // no new fight once it should stop
@@ -1111,9 +1201,10 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	const seen_entity* target = nav.view().find(m_target);
 	if (!target)
 	{
-		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
+		lose_target(context, now);
 		return;
 	}
+	m_target_tile = target->tile;
 	// Boxed in, the stop waits: leaving the target mid-ring stands it among the pack (HH-0697: each defence left one at 75 s)
 	if (grace_over(now) && nav.free_sides(now) > 0)
 	{
@@ -1205,7 +1296,11 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	const weapon_arm arm = weapon_of(context.data, session.character());
 	const bot_time interval = arm.swing_ms + random_between(context.random, swing_jitter_min_ms, swing_jitter_max_ms);
 	if (nav.attack(m_target, target->tile, interval) != motion_result::sent) return;
-	if (!m_first_swing_ms) m_first_swing_ms = now;
+	if (!m_first_swing_ms)
+	{
+		m_first_swing_ms = now;
+		m_losses.clear();   // it reached a target: no pick-and-lose loop (HH-0700 review)
+	}
 	m_last_swing_ms = now;
 	++m_swings;
 	hb::logger::debug<hb::log_channel::brain>("{}: swing {} at {} ({}) on ({},{}), next in {} ms", session.account(), m_swings,
@@ -1223,9 +1318,10 @@ void hunt_task::update_back_off(task_context& context, bot_time now)
 	const seen_entity* target = nav.view().find(m_target);
 	if (!target)
 	{
-		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
+		lose_target(context, now);
 		return;
 	}
+	m_target_tile = target->tile;
 	if (grace_over(now))
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
@@ -1690,7 +1786,11 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 		// A release at the target is a swing: kill credit and the courtesy count run from it
 		if (m_cast_at_target && m_target != 0)
 		{
-			if (!m_first_swing_ms) m_first_swing_ms = now;
+			if (!m_first_swing_ms)
+			{
+				m_first_swing_ms = now;
+				m_losses.clear();   // it reached a target: no pick-and-lose loop (HH-0700 review)
+			}
 			m_last_swing_ms = now;
 			++m_swings;
 			++m_casts;

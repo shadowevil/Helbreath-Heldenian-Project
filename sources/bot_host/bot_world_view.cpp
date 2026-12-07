@@ -17,8 +17,8 @@ namespace hb::bot_host
 
 namespace net = hb::shared::net;
 
-constexpr int view_radius_x = 13;   // the server's interest radius (entity_stream.h, x +-12, y +-9) plus a tile
-constexpr int view_radius_y = 10;
+constexpr int view_radius_x = world_view::interest_x + 1;   // the server's interest radius plus a tile
+constexpr int view_radius_y = world_view::interest_y + 1;
 
 /// <summary>Whether a dynamic object of this type sets the server's temporary move block (dynamic_object_manager.cpp).</summary>
 static bool dynamic_object_blocks(int type)

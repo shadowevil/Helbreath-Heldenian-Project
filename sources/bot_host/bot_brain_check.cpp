@@ -3431,6 +3431,123 @@ static void check_box_in(check_list& checks)
 		"charged", record.empty() ? std::string("none") : std::format("{:.0f} bad ends, {:.0f} deaths", record[0].bad_ends, record[0].deaths));
 }
 
+static void check_detours(check_list& checks, const game_data& data, const bot_config& config)
+{
+	// HH-0700 (live run: a level 41 warrior on its way to elvfarm's giant scorpions picked slimes and cats behind a fence near (77,213)
+	// every 2 s for 8.6 min, lost each out of sight, 0 kills)
+	const hunt_settings rules;
+	const npc_info* slime = data.npc(0);
+	const npc_info* cat = data.npc(2);
+	const npc_info* scorpion = data.npc(9);
+	if (!slime || !cat || !scorpion)
+	{
+		checks.expect(false, "detour: slime (0), cat (2) and giant scorpion (9) are in world.db");
+		return;
+	}
+	// Its bastard sword (2d8, swing speed 6) with a level 41 warrior's strength bonus, from weak to strong
+	double worst_share = 0.0;
+	bool floor_ok = true;
+	bool scorpion_ok = true;
+	for (const double damage : {9.0, 12.0, 16.0, 20.0})
+	{
+		for (const int swing_ms : {800, 1000, 1200})
+		{
+			const fighter warrior{41, 400, 400, damage, swing_ms, 0.5};
+			const auto value = [&warrior](const npc_info& npc, int distance) { return score_target(npc, nullptr, warrior, distance).value; };
+			// The logged picks: slime at 12, 9 and 7 tiles, cat at 12, 10 and 8; each against the spot's scorpion at the same distance
+			for (const auto& [npc, distance] : {std::pair{slime, 12}, std::pair{slime, 9}, std::pair{slime, 7}, std::pair{cat, 12},
+				std::pair{cat, 10}, std::pair{cat, 8}})
+			{
+				worst_share = std::max(worst_share, value(*npc, distance) / value(*scorpion, distance));
+				floor_ok = floor_ok && !worth_detour(value(*npc, distance), value(*scorpion, distance), rules.detour_value_floor);
+			}
+			scorpion_ok = scorpion_ok && worth_detour(value(*scorpion, 10), value(*scorpion, 10), rules.detour_value_floor);
+		}
+	}
+	checks.expect(floor_ok && scorpion_ok,
+		"detour: a level 41 warrior on its way to giant scorpions passes over the logged slimes and cats (below detour_value_floor of a "
+		"scorpion at the same distance); a scorpion on the way is worth it", std::format("best slime or cat share {:.2f}, floor {:.2f}",
+			worst_share, rules.detour_value_floor));
+	// Review item 1: on the way only on the spot's map (a door mid-hunt puts it elsewhere: no floor, and its no-prey clock runs)
+	checks.expect(on_the_way(true, 120, rules.detour_from_spot_tiles) && !on_the_way(true, rules.detour_from_spot_tiles, rules.detour_from_spot_tiles)
+		&& !on_the_way(false, 120, rules.detour_from_spot_tiles), "detour: prey is on the way only on the spot's map past detour_from_spot_tiles; "
+		"off the spot's map or at the spot it is not");
+	// Review item 2: prey skipped near a lost place (its own spot's pen) is waited on, not a want of prey; prey passed over for packs is
+	checks.expect(prey_waits(0, 1) && prey_waits(1, 0) && !prey_waits(0, 0), "detour: a scan that skipped prey near a lost place (or held "
+		"back for HP) is no want of prey, so a lost slime in its own spot's pen cannot end the hunt as no prey");
+	checks.expect(worth_detour(0.1, 0.0, 0.5) && worth_detour(0.1, 5.0, 0.0) && !worth_detour(2.4, 5.0, 0.5) && worth_detour(2.5, 5.0, 0.5),
+		"detour: no value for the spot's prey takes any; a floor of 0 takes any; the floor is a share of the spot's prey's value");
+
+	// The view edge: the 0.1 s loss picked a slime at dy -9 from (79,211); the server's view is +-12 x +-9
+	checks.expect(near_view_edge({79, 211}, {88, 202}, 1) && !near_view_edge({81, 210}, {91, 204}, 1) && !near_view_edge({79, 211}, {88, 202}, 0)
+		&& near_view_edge({79, 211}, {88, 201}, 0) && near_view_edge({79, 211}, {91, 205}, 1) && !near_view_edge({79, 211}, {90, 205}, 1),
+		"detour: prey within view_edge_tiles of the server's view edge (dy 9 with 1 edge tile, dx 12) is passed over; dy 8 or dx 11 is not");
+
+	// The lost place: one loss where the first slime was last seen covers every logged pick in that pen
+	std::vector<lost_place> places{{{85, 202}, 1000 + rules.lost_place_cooldown_ms}};
+	bool covered = true;
+	for (const tile_pos tile : {tile_pos{85, 200}, tile_pos{86, 201}, tile_pos{89, 203}, tile_pos{91, 204}, tile_pos{88, 202}, tile_pos{90, 204},
+		tile_pos{87, 203}})
+	{
+		covered = covered && near_lost_place(places, tile, rules.lost_place_tiles, 1000);
+	}
+	const bool outside = !near_lost_place(places, {92, 202}, rules.lost_place_tiles, 1000) && !near_lost_place(places, {85, 195}, rules.lost_place_tiles, 1000);
+	const bool expires = !near_lost_place(places, {85, 202}, rules.lost_place_tiles, 1000 + rules.lost_place_cooldown_ms) && places.empty();
+	checks.expect(covered && outside && expires, "detour: a target lost out of sight at (85,202) keeps the scan off every logged pick in that "
+		"pen (85..91, 200..204) for lost_place_cooldown_ms; prey 7 tiles off is not covered, and the place is dropped once its time runs out");
+
+	// The loop question: lost_loop_count losses with no swing inside lost_loop_window_ms
+	std::vector<bot_time> losses{0, 2000, 4000};
+	const bool three_quiet = !loss_loop(losses, 4000, rules.lost_loop_window_ms, rules.lost_loop_count);
+	losses.push_back(6000);
+	const bool four_ask = loss_loop(losses, 6000, rules.lost_loop_window_ms, rules.lost_loop_count);
+	const bool old_dropped = !loss_loop(losses, 4000 + rules.lost_loop_window_ms + 1, rules.lost_loop_window_ms, rules.lost_loop_count) && losses.size() == 1;
+	checks.expect(three_quiet && four_ask && old_dropped, "detour: 4 targets lost with no swing inside 60 s raise the loop question, 3 do not, "
+		"and losses older than the window are dropped");
+
+	// d-182: a slip chases a worthless detour now and then (rolled once a monster); intelligence 1 draws nothing
+	std::mt19937 random(7);
+	const std::mt19937 before = random;
+	const bool sharp_never = !wits{1.0, config.brain.intelligence}.slips(random) && random == before;
+	int dim_slips = 0;
+	for (int i = 0; i < 200; ++i) dim_slips += wits{0.0, config.brain.intelligence}.slips(random) ? 1 : 0;
+	checks.expect(sharp_never && dim_slips > 0 && dim_slips < 200, "detour: intelligence 1 never chases a worthless detour and draws nothing; "
+		"a new player's slip chases some", std::format("{} of 200 new-player rolls chase", dim_slips));
+}
+
+static void check_hunt_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: the HH-0700 hunt keys are range-checked; a bots.json without them loads the defaults
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"brain\": {\"seed\": 3}}");
+	const auto tuned = load("{\"hunt\": {\"detour_from_spot_tiles\": 30, \"detour_value_floor\": 0.3, \"view_edge_tiles\": 2, \"lost_place_tiles\": 4, "
+		"\"lost_place_cooldown_ms\": 0, \"lost_loop_count\": 6, \"lost_loop_window_ms\": 90000}}");
+	const auto bad_floor = load("{\"hunt\": {\"detour_value_floor\": 1.5}}");
+	const auto bad_edge = load("{\"hunt\": {\"view_edge_tiles\": 6}}");
+	const auto bad_count = load("{\"hunt\": {\"lost_loop_count\": 1}}");
+	const auto bad_window = load("{\"hunt\": {\"lost_loop_window_ms\": 1000}}");
+	const bool missing_ok = missing && missing->hunt.detour_from_spot_tiles == 15 && missing->hunt.detour_value_floor == 0.6
+		&& missing->hunt.view_edge_tiles == 1 && missing->hunt.lost_place_tiles == 6 && missing->hunt.lost_place_cooldown_ms == 120000
+		&& missing->hunt.lost_loop_count == 4 && missing->hunt.lost_loop_window_ms == 60000;
+	const bool tuned_ok = tuned && tuned->hunt.detour_from_spot_tiles == 30 && tuned->hunt.detour_value_floor == 0.3 && tuned->hunt.view_edge_tiles == 2
+		&& tuned->hunt.lost_place_tiles == 4 && tuned->hunt.lost_place_cooldown_ms == 0 && tuned->hunt.lost_loop_count == 6
+		&& tuned->hunt.lost_loop_window_ms == 90000;
+	checks.expect(missing_ok && tuned_ok && !bad_floor && !bad_edge && !bad_count && !bad_window, "hunt config: missing detour and lost-prey "
+		"keys keep their defaults, tuned keys are read; a floor past 1, 6 edge tiles, a loop count of 1 or a 1 s window fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 static void check_pack_config(check_list& checks, const std::filesystem::path& config_dir)
 {
 	// d-167: the pack keys are range-checked; a bots.json without them loads the defaults
@@ -3511,6 +3628,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_escape_threat(checks, *data);
 		check_hazards(checks, *data, config, maps);
 		check_pvp(checks, *data, config, config_dir);
+		check_detours(checks, *data, config);
 	}
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);
@@ -3538,6 +3656,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_pack(checks);
 	check_box_in(checks);
 	check_pack_config(checks, config_dir);
+	check_hunt_config(checks, config_dir);
 	check_escape_config(checks, config_dir);
 	check_hazard_config(checks, config_dir);
 	check_pvp_config(checks, config_dir);

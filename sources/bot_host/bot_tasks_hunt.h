@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "bot_intelligence.h"
 #include "bot_magic.h"
 #include "bot_pack.h"
 #include "bot_planner.h"
@@ -106,6 +107,13 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 ///   of. No roam, walk-away or back-off tile inside one, no target in one or next to it, no approach tile inside one; in one, or with one
 ///   closing on it, it leaves what it does and walks out (check_hazard), in a defence too. A flight counts as a pack break-off towards
 ///   leaving the spot (a fled visit).
+/// - Detours and lost prey (HH-0700, bots.json hunt): farther than detour_from_spot_tiles from the spot, prey worth less than
+///   detour_value_floor of the spot's prey at the same distance is passed over (worth_detour); on the spot's map only, and
+///   only its walk there is no want of prey. Prey skipped near a lost place is no want of prey either (prey_waits). No
+///   prey within view_edge_tiles of the edge of the server's view, and none within lost_place_tiles of where a target went out of sight
+///   before a swing for lost_place_cooldown_ms (near_lost_place). Each exempts what attacks the bot, a defence and a box-in. A slip (d-182) chases a
+///   worthless detour now and then, rolled once a monster; intelligence 1 draws nothing. lost_loop_count targets lost with no swing
+///   within lost_loop_window_ms raise a question (loss_loop).
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -230,6 +238,12 @@ private:
 	/// <summary>Leaves the target for ignore_ms (it is not scanned again until then, nor when it hits the bot unless
 	/// attacker_overrides(kind)) and goes back to looking.</summary>
 	void drop_target(task_context& context, bot_time now, bot_time ignore_ms, give_up::type kind, std::string_view why);
+	/// <summary>The target went out of sight (HH-0700): lost before any swing, where it was last seen becomes a lost place and the loss
+	/// counts towards the loop question; then drop_target.</summary>
+	void lose_target(task_context& context, bot_time now);
+	/// <summary>Whether a slip (d-182) chases prey not worth the detour (worth_detour): rolled once a monster (its id and life), so a
+	/// scan every 500 ms does not make a dim bot chase each one; intelligence 1 draws nothing and never does.</summary>
+	bool detour_slip(task_context& context, const wits& wit, const seen_entity& npc, double value, double spot_value);
 	void on_target_died(task_context& context, const seen_death& death, bot_time now);
 	/// <summary>The target's death, when one came after it was picked (an older death of its id was another monster's).</summary>
 	const seen_death* target_death(const world_view& view) const;
@@ -359,11 +373,16 @@ private:
 	std::optional<bot_time> m_hurt_since_ms;   // when scan first found it too hurt for prey, this run
 	std::optional<bot_time> m_idle_since_ms;   // between fights since (no target, no hit); cleared on an engage or a hit
 	std::map<std::uint16_t, ignore_entry> m_ignored;   // npc id -> left alone until
+	// Detours and lost prey (HH-0700)
+	std::vector<lost_place> m_lost_places;             // where targets went out of sight before a swing: no prey near them for a while
+	std::vector<bot_time> m_losses;                    // when targets were lost out of sight with no swing (loss_loop)
+	std::map<std::uint16_t, std::pair<std::uint32_t, bool>> m_detour_slips;   // npc id -> (its life, a slip chases it): rolled once a monster
 
 	// The target
 	std::uint16_t m_target = 0;
 	int m_target_config = -1;
 	std::uint32_t m_target_life = 0;
+	tile_pos m_target_tile;                       // where the target was last seen (a lost place)
 	bot_time m_target_picked_ms = 0;              // a death of its id from before this is another monster's (ids are reused)
 	bot_time m_target_since_ms = 0;               // the current approach's start
 	std::optional<tile_pos> m_walk_target_tile;   // where the target stood when the approach walk was planned
