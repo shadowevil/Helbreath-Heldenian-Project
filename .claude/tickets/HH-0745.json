@@ -1,7 +1,7 @@
 {
   "id": "HH-0745",
   "summary": "Server: attack spell cast from a no-attack tile is refused silently (no MP, no fizzle, no notice)",
-  "status": "open",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T23:01:38Z",
-  "updated": "2026-12-07T23:01:58Z",
+  "updated": "2026-12-07T23:02:06Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,6 +26,22 @@
       "author": "pm",
       "at": "2026-12-07T23:01:58Z",
       "body": "Your call: should the server tell the player why an attack spell did nothing on a no-attack tile (a notice, possibly a new client string), or stay silent as it may have been in 2.20? A debug log line will be added either way."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "The user decides notice or silence; then it is built with a debug log line",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User decision",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }
