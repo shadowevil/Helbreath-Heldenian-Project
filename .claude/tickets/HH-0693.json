@@ -1,0 +1,57 @@
+{
+  "id": "HH-0693",
+  "summary": "Bot escape stands still: attacker counted as threat 0, no flight leg, recall scroll unused",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T10:27:29Z",
+  "updated": "2026-12-07T10:27:35Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0686"
+    ]
+  },
+  "body": "A bot taking heavy damage started an escape that went nowhere and died standing still. bot-000008 was an Elvine warrior, level 37, on elvine (147,127). It drank 5 health potions in 4.5 s while losing about 20 HP a second. Then its plan logged `escape 1.00 (HP 55/233 under 29%, 0 health potions, 1 recall scrolls, threat 0)` and `fled 0 legs to elvine (147,127) at 55 HP`. It was killed 2.7 s later by `npc.yw_aresden.name` (npc config 93). Seen 2026-12-07 at intelligence 1.0, so it is not a deliberate mistake.\n\n| fact | value | status |\n|---|---|---|\n| HP loss before escape | about 20 HP/s over 4.5 s | measured (log) |\n| threat logged at escape | 0 | measured |\n| flight legs | 0 | measured |\n| recall scrolls carried | 1, not used | measured |\n| why threat was 0 | attacker not counted? (npc config 93, an Aresden guard-type unit in Elvine town) | unverified |\n| why 0 legs and no recall fallback | unknown | unverified |\n\nThe earlier no-path flee death (HH-0686 combined run 1) looks like the same family.\n\n**Done when:** a bot under attack always counts its attacker as a threat (any NPC that hit it in the last few seconds), and an escape that finds no flight leg reads its recall scroll, or keeps fighting or walking away when it has none, rather than standing. A brain-check case covers both. In a live run, no death log follows an escape with `0 legs` while the bot held a recall scroll.\n\nSource: HH-0688 A/B run, `.claude/scratch/pm/hh0688/ab2_int1.log` 04:07:41-04:07:48, 2026-12-07.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "An escaping bot always gets away or fights on",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Count every recent attacker as a threat; no-leg escape reads recall or walks away",
+          "status": "active",
+          "started": "2026-12-07T10:27:35Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build, brain-check, review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Live run: no 0-leg escape death while holding recall",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
