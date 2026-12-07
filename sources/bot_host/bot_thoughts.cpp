@@ -1,6 +1,7 @@
 // bot_thoughts.cpp: the thought stream's store, query and feeding calls. Notes: bot_thoughts.h.
 
 #include "bot_thoughts.h"
+#include "bot_reports.h"
 #include "log.h"
 #include <algorithm>
 #include <array>
@@ -420,6 +421,29 @@ thought_reply thought_stream::handle(std::string_view target, bot_time now, cons
 	return {200, std::format("saved {} thoughts to {}\n", count, file)};
 }
 
+std::vector<std::string> thought_stream::recent(std::string_view account, std::size_t count, std::size_t max_chars) const
+{
+	std::vector<std::string> lines;
+	if (count == 0) return lines;
+	const std::lock_guard lock(m_mutex);
+	const auto found = m_bots.find(account);
+	if (found == m_bots.end()) return lines;
+	const thought_ring& ring = found->second.ring;
+	std::size_t skip = ring.size() > count ? ring.size() - count : 0;
+	ring.for_each([&](const thought& entry)
+	{
+		if (skip > 0)
+		{
+			--skip;
+			return;
+		}
+		std::string line = std::format("{}: {}", thought_kind_name(entry.kind), entry.text);
+		if (line.size() > max_chars) line.resize(max_chars);
+		lines.push_back(std::move(line));
+	});
+	return lines;
+}
+
 void thought_stream::clear()
 {
 	const std::lock_guard lock(m_mutex);
@@ -448,6 +472,7 @@ void report_candidate(std::string_view account, std::string_view topic, std::str
 	int level)
 {
 	hb::logger::detail::write(static_cast<int>(channel), level, std::format("{}: report candidate: {}", account, fact));
+	file_report(account, topic, fact, question);
 	ask(account, std::format("report:{}", topic), [&] { return std::format("{} - {}?", fact, question); });
 }
 

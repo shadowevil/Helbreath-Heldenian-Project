@@ -147,6 +147,8 @@ public:
 	thought_reply query(const thought_query& filter, bot_time now) const;
 	/// <summary>The online bots, one line each with its latest thought.</summary>
 	thought_reply bots() const;
+	/// <summary>The bot's newest count thoughts as "kind: text", oldest first, each cut at max_chars (a report's context, HH-0735).</summary>
+	std::vector<std::string> recent(std::string_view account, std::size_t count, std::size_t max_chars) const;
 	/// <summary>Every matching thought (no limit, oldest first) as text lines, for a save; the count in out_count. Copied under the
 	/// lock, formatted after it, so the bots wait only for the copy.</summary>
 	std::string render_all(const thought_query& filter, bot_time now, std::size_t& out_count) const;
@@ -228,8 +230,8 @@ void ask(std::string_view account, std::string_view topic, text_maker&& make_tex
 	stream.add(account, thought_kind::question, text, now_ms(), unix_ms_now());
 }
 
-/// <summary>A report candidate: logged at level on channel as "account: report candidate: fact" (always, as before), and asked as
-/// "fact - question?" (throttled on topic).</summary>
+/// <summary>A report candidate: logged at level on channel as "account: report candidate: fact" (always, as before), filed as a report
+/// (bot_reports.h, its kind from the topic) and asked as "fact - question?" (throttled on topic).</summary>
 void report_candidate(std::string_view account, std::string_view topic, std::string_view fact, std::string_view question,
 	hb::log_channel channel = hb::log_channel::brain, int level = hb::logger::level::warn);
 

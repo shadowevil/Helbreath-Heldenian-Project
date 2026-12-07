@@ -62,6 +62,12 @@ void check_shared(check_list& checks, const std::filesystem::path& config_dir);
 /// <summary>HH-0699's bots.json shared keys: all written with defaults, tuned keys read, bad values refused.</summary>
 void check_shared_config(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0735's checks (bot_reports_check.cpp): the report key and file names, repeat merging, bounds, throttled writes, a reload,
+/// the detectors' gates and norms, in scratch folders under config_dir/brain-check-reports.</summary>
+void check_reports(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0735's bots.json reports keys: written, read and range-checked (d-167).</summary>
+void check_report_config(check_list& checks, const std::filesystem::path& config_dir);
+
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>
 /// <tags>brain, self test, brain check</tags>

@@ -5,6 +5,7 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_map.h"
+#include "bot_reports.h"
 #include "bot_routes.h"
 #include "bot_spots.h"
 #include "bot_survival.h"
@@ -347,6 +348,7 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_visit_since_ms = now;
 	m_visit_exp = context.data.total_exp(character.level, character.exp);
 	m_visit_kills = m_kill_count;
+	m_visit_gold = character.gold();
 	m_visit_potions = count_for(context.data, character, item_use::health);
 	m_visit_found_prey = false;
 	m_visit_boxed = false;
@@ -366,6 +368,9 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 	const bool died = end == visit_end::died;
 	m_visit_since_ms.reset();
 	m_death_exp.reset();
+	const std::uint64_t gold_now = character.gold();
+	note_visit_rates(context.session.account(), character.level, m_spot.map, seconds / 60.0, exp,   // the spot's map: a fled bot is elsewhere
+		gold_now > m_visit_gold ? static_cast<double>(gold_now - m_visit_gold) : 0.0);
 	// A ring closed (or nearly) round it there: a bad end however well it paid (HH-0697: 55k exp/h and a death in the next visit)
 	context.brain.note_spot_visit(m_spot, seconds, exp, m_kill_count - m_visit_kills, died ? 1 : 0, potions,
 		m_visit_found_prey && end == visit_end::normal && !m_visit_boxed, died || end == visit_end::fled || m_visit_boxed);

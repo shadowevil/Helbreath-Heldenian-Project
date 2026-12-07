@@ -42,6 +42,8 @@ struct population_settings
 	int logins_per_minute = 10;            // also spaces the logins evenly (the staggered start)
 	int relogin_cooldown_seconds = 60;     // a bot that logged out waits this long before it may log in again
 	int drain_minutes = 15;                // at shutdown, how long the bots get to leave through a building before they log out where they stand
+	int max_catch_up_ticks = 2;            // ticks the host's loop may run late and still catch up; past it the deadline restarts (0..50,
+	                                       // HH-0721)
 };
 
 /// <summary>One weighted behaviour type, with the maps and level range it plays in.</summary>
@@ -757,11 +759,41 @@ struct movement_settings
 	int no_path_tries = 15;                 // failed searches, a second apart, before the walk fails
 };
 
-/// <summary>Where the bot reports go (d-156).</summary>
-/// <tags>bots.json, reports</tags>
+/// <summary>The bot reports (d-156, d-174, HH-0735, bot_reports.h): every report candidate becomes one deduped JSON file per finding in
+/// dir, and the detectors' switches and thresholds. Each ranged key has its range; a value outside it fails the load (d-167).</summary>
+/// <tags>bots.json, reports, detectors</tags>
 struct report_settings
 {
 	std::string dir = "reports";   // relative to the config folder unless absolute
+	bool enabled = true;           // off: candidates only reach the log, as before
+	int flush_seconds = 5;         // changed reports are written this often, never on every repeat (1..600)
+	int max_files = 300;           // report files kept; past it a new finding is only logged (old files stay) (10..10000)
+	int max_examples = 3;          // the newest examples kept per report (1..20)
+	int thought_lines = 4;         // the bot's newest thoughts kept with each example (0..20)
+	int max_bots_listed = 40;      // bot names written per report (bot_count counts them all) (1..1000)
+	int repeat_window_seconds = 600;   // a detector's repeats count within this window, per bot (10..86400)
+	// Unexpected server refusals by reason; the stat, citizenship, cast and tower refusals are filed by the brain already
+	bool detect_refusals = true;
+	int refusal_repeats = 3;       // the same refusal this often for one bot inside the window makes a report (1..100)
+	std::vector<std::string> ignore_refusals{"recall_restricted", "study_failed", "blocked_entity", "too_fast", "bad_origin", "held"};
+	                               // known rules: the recall lock, the tower's notices (the brain's "tower" report), a body in the way,
+	                               // timing, a desync the next step corrects, Hold Object
+	// Requests the server never answered (a motion, a teleport)
+	bool detect_unanswered = true;
+	int unanswered_repeats = 3;    // (1..100)
+	// A step the tile map calls open that the server refuses as terrain (the client and server map data differ)
+	bool detect_terrain = true;
+	int terrain_repeats = 2;       // per map over every bot inside the window (1..100)
+	// Balance (d-174): a hunting visit's exp or gold per hour far above the norm of the visits at the same level band this run
+	bool detect_balance = true;
+	int balance_level_band = 10;           // levels per band (1..200)
+	double balance_min_minutes = 5.0;      // shorter visits are neither judged nor counted (0.5..120)
+	double balance_warmup_minutes = 30.0;  // no visit is judged this long after the host starts; the norms fill meanwhile (0..1440)
+	int balance_min_samples = 10;          // visits in the band before one is judged (2..10000)
+	double balance_exp_ratio = 4.0;        // a visit above this many times the band's median exp/h is reported (1.5..100)
+	double balance_gold_ratio = 4.0;       // and the same for gold/h (1.5..100)
+	double balance_min_exp_per_hour = 1000.0;    // exp/h below this is never judged (0..100000000)
+	double balance_min_gold_per_hour = 2000.0;   // gold/h below this is never judged (0..10000000)
 };
 
 /// <summary>The whole of bots.json.</summary>

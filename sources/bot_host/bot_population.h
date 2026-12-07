@@ -5,6 +5,7 @@
 
 #include "bot_brain.h"
 #include "bot_config.h"
+#include "bot_reports.h"
 #include "bot_session.h"
 #include "bot_shared.h"
 #include "bot_tasks.h"
@@ -87,6 +88,10 @@ class bot_population
 public:
 	/// <summary>shared_dir: where the faction pool files go (bots.json shared.dir, resolved).</summary>
 	bot_population(const session_context& context, const std::filesystem::path& log_dir, const std::filesystem::path& shared_dir);
+	/// <summary>Takes its locator back from the report book.</summary>
+	~bot_population();
+	bot_population(const bot_population&) = delete;
+	bot_population& operator=(const bot_population&) = delete;
 
 	/// <summary>The faction pools; nullptr when shared.enabled is off.</summary>
 	shared_store* shared() { return m_shared.get(); }
@@ -117,6 +122,9 @@ public:
 	void log_summary() const;
 
 private:
+	/// <summary>Where the bot playing account is, for a report (bot_reports.h); nullopt for an account not in this population.</summary>
+	std::optional<report_where> locate(std::string_view account) const;
+
 	struct counts
 	{
 		int logging_in = 0;

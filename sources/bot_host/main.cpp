@@ -28,6 +28,7 @@
 #include "bot_names.h"
 #include "bot_net.h"
 #include "bot_population.h"
+#include "bot_reports.h"
 #include "bot_session.h"
 #include "bot_spots.h"
 #include "bot_thought_server.h"
@@ -55,6 +56,27 @@ constexpr bot_time once_stay_ms = 30000;
 constexpr bot_time walk_test_limit_ms = 15 * 60 * 1000;   // the walk test logs out after this whatever happened
 constexpr int walk_test_steps = 25;
 constexpr auto tick = std::chrono::milliseconds(20);
+
+/// <summary>Paces the host's loop on a deadline (HH-0721): each wait ends one tick after the last deadline, so the time an update takes
+/// is not added to the tick. A loop more than max_catch_up_ticks late restarts the deadline from now instead of rushing to catch up.</summary>
+/// <tags>bot host, tick, pacing</tags>
+class tick_pacer
+{
+public:
+	explicit tick_pacer(int max_catch_up_ticks) : m_max_late(tick * max_catch_up_ticks) {}
+
+	void wait()
+	{
+		const auto now = std::chrono::steady_clock::now();
+		m_deadline += tick;
+		if (now - m_deadline > m_max_late) m_deadline = now;
+		std::this_thread::sleep_until(m_deadline);
+	}
+
+private:
+	std::chrono::steady_clock::duration m_max_late;
+	std::chrono::steady_clock::time_point m_deadline = std::chrono::steady_clock::now();
+};
 
 /// <summary>The command line.</summary>
 struct options
@@ -211,6 +233,7 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 
 	bool reached_game = false;
 	bot_time in_game_since = 0;
+	tick_pacer next_tick(config.population.max_catch_up_ticks);
 	while (!session.finished())
 	{
 		session.update();
@@ -224,7 +247,8 @@ static int run_once(const bot_config& config, const std::vector<std::string>& na
 		{
 			session.request_logout();
 		}
-		std::this_thread::sleep_for(tick);
+		reports().flush_if_due(unix_ms_now());
+		next_tick.wait();
 	}
 
 	net.shutdown();   // lets the closing game connection flush and send its FIN
@@ -259,6 +283,7 @@ static int run_wave(const bot_config& config, const std::vector<std::string>& na
 	const bot_time started = now_ms();
 	const bot_time drain_ms = static_cast<bot_time>(std::clamp(config.population.drain_minutes, 1, 24 * 60)) * 60000;
 
+	tick_pacer next_tick(config.population.max_catch_up_ticks);
 	while (!population.draining() || !population.empty())
 	{
 		population.update();
@@ -270,7 +295,8 @@ static int run_wave(const bot_config& config, const std::vector<std::string>& na
 		}
 		// A second signal forces at once; so does the end of the drain time (force_logout is idempotent)
 		if (population.draining() && (s_stop_requests > 1 || now - population.drain_started_ms() >= drain_ms)) population.force_logout();
-		std::this_thread::sleep_for(tick);
+		reports().flush_if_due(unix_ms_now());
+		next_tick.wait();
 	}
 
 	net.shutdown();   // lets the closing game connections flush and send their FIN
@@ -331,6 +357,9 @@ static int run(int argc, char** argv)
 
 	const std::filesystem::path reports_dir = resolve_config_path(config_dir, config->reports.dir);
 	std::filesystem::create_directories(reports_dir, ec);
+	// The report book (HH-0735): the files already there load, and every way out of run() writes the last changes
+	reports().configure(config->reports, reports_dir);
+	const report_flush_guard flush_reports;
 
 	const int number = parsed->bot_number.value_or(config->accounts.start);
 	if (parsed->once && number >= 1000000)

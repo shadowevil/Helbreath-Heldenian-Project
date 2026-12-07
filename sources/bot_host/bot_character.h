@@ -212,6 +212,9 @@ private:
 	void on_notice(const char* data, std::size_t size);
 	void on_item_positions(const char* data, std::size_t size);
 	void on_counted(int& counter, const char* data, std::size_t size, std::uint16_t code);
+	/// <summary>on_counted for a refusal the bot's own judgement should have avoided (no gold, too heavy, not sellable): also a bot_bug
+	/// refusal for the report detector (bot_reports.h note_refusal).</summary>
+	void on_refused(int& counter, const char* data, std::size_t size, std::uint16_t code, std::string_view reason);
 
 	/// <summary>Puts a gained item where the client would: into its stack, else the first empty slot; -1 when the bag is full.</summary>
 	int place(const item_slot& item, bool may_merge);

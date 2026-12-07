@@ -7,6 +7,7 @@
 #include "bot_log_channels.h"
 #include "bot_perf.h"
 #include "bot_planner.h"
+#include "bot_reports.h"
 #include "bot_tasks_hunt.h"
 #include "bot_thoughts.h"
 #include "game/action/action_result.h"
@@ -145,6 +146,34 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	hb::logger::log("Population: {} bots (accounts {}..{}), target {}..{} over {} min, jitter {}, {} logins a minute; CSV {}", bots,
 		accounts.start, accounts.start + bots - 1, wave.min, wave.max, wave.period_minutes, wave.jitter, wave.logins_per_minute,
 		csv_file.string());
+	reports().set_locator([this](std::string_view account) { return locate(account); });
+}
+
+bot_population::~bot_population()
+{
+	reports().set_locator({});
+}
+
+std::optional<report_where> bot_population::locate(std::string_view account) const
+{
+	for (const auto& agent : m_agents)
+	{
+		if (agent->brain->knowledge().account() != account) continue;
+		report_where where;
+		where.build = std::string(build_name(agent->brain->build()));
+		if (agent->task) where.task = std::format("{} ({})", agent->task->name(), agent->task->phase_name());
+		if (agent->session)
+		{
+			const bot_session& session = *agent->session;
+			where.character = session.character_name();
+			where.map = session.navigation().map_name();
+			where.x = session.navigation().position().x;
+			where.y = session.navigation().position().y;
+			where.level = session.character().level;
+		}
+		return where;
+	}
+	return std::nullopt;
 }
 
 void bot_population::update()
@@ -221,6 +250,8 @@ void bot_population::on_agent_fault(bot_agent& agent, bot_time now, const std::s
 		{
 			hb::logger::error<hb::log_channel::sessions>("bot {}: report candidate: handling its fault threw as well; the session is dropped "
 				"and the bot benched for an hour", agent.number);
+			file_report(agent.brain->knowledge().account(), "fault_handling", "handling its fault threw as well; the session is dropped and "
+				"the bot benched for an hour", "is this a bug in the fault handling");
 		}
 		catch (...)
 		{
@@ -514,6 +545,8 @@ void bot_population::drop_task(bot_agent& agent, bot_time now, bool losing_fight
 			{
 				hb::logger::error<hb::log_channel::sessions>("bot {}: report candidate: its {} task threw while dropped: {}", agent.number,
 					agent.task->name(), failure.what());
+				file_report(agent.brain->knowledge().account(), "abandon_throw", std::format("its {} task threw while dropped: {}",
+					agent.task->name(), failure.what()), "is this a bug in that task's abandon");
 			}
 			catch (...)
 			{

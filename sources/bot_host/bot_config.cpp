@@ -498,6 +498,36 @@ static void for_each_thought_key(settings_type& s, visitor&& visit)
 	visit("save_cooldown_seconds", s.save_cooldown_seconds, 1, 3600);
 }
 
+/// <summary>The report keys with their ranges (d-167, HH-0735), in one place for writing, reading and checking. dir and ignore_refusals
+/// are read on their own.</summary>
+/// <tags>bots.json, reports</tags>
+template <typename settings_type, typename visitor>
+static void for_each_report_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("flush_seconds", s.flush_seconds, 1, 600);
+	visit("max_files", s.max_files, 10, 10000);
+	visit("max_examples", s.max_examples, 1, 20);
+	visit("thought_lines", s.thought_lines, 0, 20);
+	visit("max_bots_listed", s.max_bots_listed, 1, 1000);
+	visit("repeat_window_seconds", s.repeat_window_seconds, 10, 86400);
+	visit("detect_refusals", s.detect_refusals, false, true);
+	visit("refusal_repeats", s.refusal_repeats, 1, 100);
+	visit("detect_unanswered", s.detect_unanswered, false, true);
+	visit("unanswered_repeats", s.unanswered_repeats, 1, 100);
+	visit("detect_terrain", s.detect_terrain, false, true);
+	visit("terrain_repeats", s.terrain_repeats, 1, 100);
+	visit("detect_balance", s.detect_balance, false, true);
+	visit("balance_level_band", s.balance_level_band, 1, 200);
+	visit("balance_min_minutes", s.balance_min_minutes, 0.5, 120.0);
+	visit("balance_warmup_minutes", s.balance_warmup_minutes, 0.0, 1440.0);
+	visit("balance_min_samples", s.balance_min_samples, 2, 10000);
+	visit("balance_exp_ratio", s.balance_exp_ratio, 1.5, 100.0);
+	visit("balance_gold_ratio", s.balance_gold_ratio, 1.5, 100.0);
+	visit("balance_min_exp_per_hour", s.balance_min_exp_per_hour, 0.0, 100000000.0);
+	visit("balance_min_gold_per_hour", s.balance_min_gold_per_hour, 0.0, 10000000.0);
+}
+
 /// <summary>The performance-line keys with their ranges (d-167, HH-0716), in one place for writing, reading and checking.</summary>
 /// <tags>bots.json, performance</tags>
 template <typename settings_type, typename visitor>
@@ -661,6 +691,10 @@ static ordered_json to_json(const bot_config& config)
 	for_each_thought_key(config.thoughts, [&thoughts](const char* name, const auto& field, auto, auto) { thoughts[name] = field; });
 	ordered_json perf = ordered_json::object();
 	for_each_perf_key(config.perf, [&perf](const char* name, const auto& field, auto, auto) { perf[name] = field; });
+	ordered_json reports = ordered_json::object();
+	reports["dir"] = config.reports.dir;
+	for_each_report_key(config.reports, [&reports](const char* name, const auto& field, auto, auto) { reports[name] = field; });
+	reports["ignore_refusals"] = config.reports.ignore_refusals;
 	ordered_json shared = ordered_json::object();
 	shared["dir"] = config.shared.dir;
 	for_each_shared_key(config.shared, [&shared](const char* name, const auto& field, auto, auto) { shared[name] = field; });
@@ -687,6 +721,7 @@ static ordered_json to_json(const bot_config& config)
 			{"logins_per_minute", config.population.logins_per_minute},
 			{"relogin_cooldown_seconds", config.population.relogin_cooldown_seconds},
 			{"drain_minutes", config.population.drain_minutes},
+			{"max_catch_up_ticks", config.population.max_catch_up_ticks},
 		}},
 		{"behaviours", behaviours},
 		{"logout", {
@@ -705,9 +740,7 @@ static ordered_json to_json(const bot_config& config)
 			{"formulas_dir", config.world.formulas_dir},
 		}},
 		{"movement", movement},
-		{"reports", {
-			{"dir", config.reports.dir},
-		}},
+		{"reports", reports},
 		{"brain", {
 			{"seed", config.brain.seed},
 			{"builds", {
@@ -794,6 +827,7 @@ static bot_config from_json(const ordered_json& root)
 	read_key(population, "logins_per_minute", config.population.logins_per_minute);
 	read_key(population, "relogin_cooldown_seconds", config.population.relogin_cooldown_seconds);
 	read_key(population, "drain_minutes", config.population.drain_minutes);
+	read_key(population, "max_catch_up_ticks", config.population.max_catch_up_ticks);
 
 	if (root.contains("behaviours"))
 	{
@@ -845,6 +879,10 @@ static bot_config from_json(const ordered_json& root)
 
 	// Every bad ranged key from here on is named, then the load fails once
 	std::string bad;
+	if (config.population.max_catch_up_ticks < 0 || config.population.max_catch_up_ticks > 50)
+	{
+		bad += std::format("population.max_catch_up_ticks = {} is outside 0..50", config.population.max_catch_up_ticks);
+	}
 	for_each_wander_detour_key(config.wander, [&wander, &bad](const char* name, auto& field, auto low, auto high)
 	{
 		read_key(wander, name, field);
@@ -1030,6 +1068,8 @@ static bot_config from_json(const ordered_json& root)
 		bad += std::format("{}thoughts.default_lines is above max_reply_lines", bad.empty() ? "" : "; ");
 	}
 	read_section("perf", config.perf, [](auto& s, auto&& visit) { for_each_perf_key(s, visit); });
+	const ordered_json reports = read_section("reports", config.reports, [](auto& s, auto&& visit) { for_each_report_key(s, visit); });
+	read_key(reports, "ignore_refusals", config.reports.ignore_refusals);
 	const ordered_json shared = read_section("shared", config.shared, [](auto& s, auto&& visit) { for_each_shared_key(s, visit); });
 	read_key(shared, "dir", config.shared.dir);
 	if (config.shared.dir.empty()) bad += std::format("{}shared.dir is empty", bad.empty() ? "" : "; ");

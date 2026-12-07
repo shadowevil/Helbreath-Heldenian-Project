@@ -400,6 +400,7 @@ private:
 	std::optional<bot_time> m_visit_since_ms;          // the open visit's start
 	std::uint64_t m_visit_exp = 0;                      // total exp then
 	int m_visit_kills = 0;                              // m_kill_count then
+	std::uint64_t m_visit_gold = 0;                     // gold then (the balance detector, HH-0735)
 	int m_visit_potions = 0;                            // health potions held then
 	bool m_visit_found_prey = false;
 	std::optional<std::uint64_t> m_death_exp;          // total exp when a death in the visit was first seen (before its loss)

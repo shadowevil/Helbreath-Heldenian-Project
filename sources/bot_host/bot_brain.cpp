@@ -7,6 +7,7 @@
 #include "bot_party.h"
 #include "bot_planner.h"
 #include "bot_pvp.h"
+#include "bot_reports.h"
 #include "bot_routes.h"
 #include "bot_session.h"
 #include "bot_spots.h"
@@ -282,6 +283,9 @@ void bot_brain::follow_stat_request(const bot_session& session, bot_time now)
 	const std::string fact = std::format("stat request {} {} (pool now {}, {}); refusal {} of {} this session", describe_added(request.added),
 		refused ? "refused" : "unanswered", character.stat_points, character.stats.describe(), m_stat_refusals, max_stat_refusals);
 	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
+	const std::string did = std::format("asked to add {}", describe_added(request.added));
+	file_report(m_knowledge.account(), report_input{report_kind::game_bug, "refused:stat", fact, "is this rule known", did,
+		refused ? "SettingFailed" : std::format("no answer within {} ms", stat_answer_timeout_ms), {}});
 	if (m_stat_refusals >= m_config.thoughts.refusals_to_ask)
 	{
 		ask(m_knowledge.account(), "refused:stat", [&] { return std::format("Refused {} times by the server: {} - is this rule known?",
@@ -308,6 +312,8 @@ void bot_brain::note_citizenship_refused(const task_context& context, std::strin
 	const std::string fact = std::format("citizenship request on {} not granted ({}; level {}, location {}); refusal {} in a row, next try in {} "
 		"min", context.session.navigation().map_name(), why, character.level, character.location, record.refusals, backoff / 60);
 	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
+	file_report(m_knowledge.account(), report_input{report_kind::game_bug, "refused:citizenship", fact, "is this rule known",
+		std::format("asked for citizenship on {} at level {}", context.session.navigation().map_name(), character.level), why, {}});
 	if (record.refusals >= m_config.thoughts.refusals_to_ask)
 	{
 		ask(m_knowledge.account(), "refused:citizenship", [&] { return std::format("Refused {} times by the server: {} - is this rule known?",

@@ -4,6 +4,7 @@
 #include "bot_clock.h"
 #include "bot_log_channels.h"
 #include "bot_perf.h"
+#include "bot_reports.h"
 #include "entity/action_id.h"
 #include "game/action/action_result.h"
 #include "game/action/action_timing.h"
@@ -449,6 +450,8 @@ void navigator::update(bot_time now)
 			motion_reply_timeout_ms);
 		// A swing or pickup has no navigator task to fail (finish() ignores it then): log it here
 		if (m_pending_kind != motion_kind::step) hb::logger::warn<hb::log_channel::sessions>("{}: {}", m_owner, why);
+		note_unanswered(m_owner, motion_kind_name(m_pending_kind), std::format("{} from ({},{}) to ({},{}) on {}", motion_kind_name(m_pending_kind),
+			m_pos.x, m_pos.y, m_pending_target.x, m_pending_target.y, m_map_name));
 		finish(task_status::failed, why);
 	}
 	if (m_teleport_in_flight)
@@ -457,6 +460,7 @@ void navigator::update(bot_time now)
 		const bool unclaimed = m_status != task_status::running && m_door_phase == door_phase::approved;
 		if (unclaimed || reached(now, m_teleport_since_ms + arrival_timeout_ms))
 		{
+			if (!unclaimed) note_unanswered(m_owner, "teleport", std::format("took the door from {} to {}", m_map_name, m_dest_map));
 			m_teleport_in_flight = false;
 			finish(task_status::failed, "no answer to the teleport");
 		}
@@ -478,6 +482,7 @@ void navigator::update(bot_time now)
 		case door_phase::awaiting_auth:
 			if (reached(now, m_phase_since_ms + teleport_auth_timeout_ms))
 			{
+				note_unanswered(m_owner, "teleport_request", std::format("asked to take the door from {} to {}", m_map_name, m_dest_map));
 				m_teleport_in_flight = false;
 				finish(task_status::failed, "no answer to the teleport request");
 			}
@@ -809,10 +814,23 @@ void navigator::on_motion_reject(const char* data, std::size_t size, bot_time no
 		++m_total_stats.rejected[reason];
 	}
 	const bool was_step = m_pending_kind == motion_kind::step;
+	const std::string_view reason_name = action::to_string(static_cast<action::motion_reject::type>(reason));
 	hb::logger::log<hb::log_channel::sessions>("{}: {} ({},{}) -> ({},{}) refused: {}, server tile ({},{}), wait {} ms", m_owner,
-		motion_kind_name(m_pending_kind),
-		sent_from.x, sent_from.y, refused_target.x, refused_target.y, action::to_string(static_cast<action::motion_reject::type>(reason)),
-		m_pos.x, m_pos.y, wait_ms);
+		motion_kind_name(m_pending_kind), sent_from.x, sent_from.y, refused_target.x, refused_target.y, reason_name, m_pos.x, m_pos.y, wait_ms);
+	if (reason == action::motion_reject::blocked_terrain)
+	{
+		// The step was planned on the tile map: a tile it calls open that the server calls terrain is a map data mismatch
+		if (was_step && m_grid && m_grid->walkable(refused_target.x, refused_target.y))
+		{
+			note_terrain_refused(m_owner, m_map_name, sent_from.x, sent_from.y, refused_target.x, refused_target.y);
+		}
+	}
+	else if (refusal_watched(reason_name))   // too_fast and blocked_entity come often and are ignored by default: no formatting for them
+	{
+		note_refusal(m_owner, report_kind::game_bug, reason_name, std::format("{} ({},{}) -> ({},{}) on {}", motion_kind_name(m_pending_kind),
+			sent_from.x, sent_from.y, refused_target.x, refused_target.y, m_map_name), std::format("ResponseMotionReject {}, wait {} ms",
+			reason_name, wait_ms));
+	}
 
 	switch (reason)
 	{

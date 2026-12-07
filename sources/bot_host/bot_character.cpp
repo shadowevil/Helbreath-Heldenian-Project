@@ -4,6 +4,7 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_planner.h"
+#include "bot_reports.h"
 #include "bot_wire.h"
 #include "game/magic_types.h"
 #include "item/item_enums.h"
@@ -164,10 +165,10 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::SettingFailed:          on_counted(m_character.settings_failed, data, size, code); return;
 	case net::Notify::MagicStudyFail:         on_counted(m_character.study_failed, data, size, code); return;
 	case net::Notify::SpellInterrupted:       on_counted(m_character.spells_interrupted, data, size, code); return;
-	case net::Notify::CannotCarryMoreItem:    on_counted(m_character.cannot_carry, data, size, code); return;
-	case net::Notify::NotEnoughGold:          on_counted(m_character.not_enough_gold, data, size, code); return;
+	case net::Notify::CannotCarryMoreItem:    on_refused(m_character.cannot_carry, data, size, code, "cannot_carry"); return;
+	case net::Notify::NotEnoughGold:          on_refused(m_character.not_enough_gold, data, size, code, "not_enough_gold"); return;
 	case net::Notify::ItemSold:               on_counted(m_character.items_sold, data, size, code); return;
-	case net::Notify::CannotSellItem:         on_counted(m_character.cannot_sell, data, size, code); return;
+	case net::Notify::CannotSellItem:         on_refused(m_character.cannot_sell, data, size, code, "cannot_sell"); return;
 	case net::Notify::CannotRepairItem:       on_counted(m_character.cannot_repair, data, size, code); return;
 	case net::Notify::RepairItemPrice:        on_repair_quote(data, size); return;
 	case net::Notify::ItemRepaired:           on_item_repaired(data, size); return;
@@ -296,6 +297,12 @@ void character_parser::on_charged_teleport(std::uint16_t code, const char* data,
 	if (code != net::MsgType::Reject) return;
 	++m_character.charged_refused;
 	m_character.charged_refusal = reply->reason;
+	// Reasons 1-7 are documented rules the bot should have checked first (level, hunter, neutral, criminal, side, gold, heldenian): its
+	// own fault. Any other reason is one the server should not send
+	const int reason = reply->reason;
+	note_refusal(m_account, reason >= 1 && reason <= 7 ? report_kind::bot_bug : report_kind::game_bug, std::format("charged_teleport_{}", reason),
+		std::format("asked for a charged teleport at level {} with {} gold", m_character.level, m_character.gold()),
+		std::format("ResponseChargedTeleport Reject, reason {}", reason));
 }
 
 void character_parser::on_retrieve_item(std::uint16_t code, const char* data, std::size_t size)
@@ -303,6 +310,7 @@ void character_parser::on_retrieve_item(std::uint16_t code, const char* data, st
 	if (code == net::MsgType::Reject)
 	{
 		++m_character.retrieves_refused;
+		note_refusal(m_account, report_kind::game_bug, "retrieve", "asked the warehouse for an item", "ResponseRetrieveItem Reject");
 		return;
 	}
 	const auto* retrieved = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(data, size);
@@ -452,7 +460,12 @@ void character_parser::on_item_count(const char* data, std::size_t size)
 	if (slot < 0) return malformed(net::MsgId::Notify, net::Notify::set_item_count, size);
 	item_slot& item = m_character.bag[static_cast<std::size_t>(slot)];
 	if (!item.empty()) item.count = notify->count;
-	if (notify->notify == hb::net::item_count_reply::use_refused) ++m_character.uses_refused;
+	if (notify->notify == hb::net::item_count_reply::use_refused)
+	{
+		++m_character.uses_refused;
+		note_refusal(m_account, report_kind::bot_bug, "use_refused", std::format("used the item in bag slot {} ({} HP, {} MP)", slot,
+			m_character.hp, m_character.mp), "set_item_count use_refused: the use would do nothing, the item stays (d-131)");
+	}
 }
 
 void character_parser::on_item_depleted(const char* data, std::size_t size)
@@ -615,10 +628,12 @@ void character_parser::on_notice(const char* data, std::size_t size)
 	else if (key == "notice.recall.restricted")
 	{
 		++m_character.recalls_refused;
+		note_refusal(m_account, report_kind::game_bug, "recall_restricted", "read a recall scroll", key);   // ignored by default
 	}
 	else if (key == "notice.magic_study.insufficient_gold_or_intelligence" || key == "notice.magic_study.failed")
 	{
 		++m_character.study_failed;   // the server sends no MagicStudyFail, only these (magic_manager.cpp request_study_magic_handler)
+		note_refusal(m_account, report_kind::game_bug, "study_failed", "asked the tower to teach a spell", key);   // ignored by default
 	}
 }
 
@@ -632,6 +647,15 @@ void character_parser::on_counted(int& counter, const char* data, std::size_t si
 {
 	if (!hb::net::PacketCast<hb::net::PacketHeader>(data, size)) return malformed(net::MsgId::Notify, code, size);
 	++counter;
+}
+
+void character_parser::on_refused(int& counter, const char* data, std::size_t size, std::uint16_t code, std::string_view reason)
+{
+	const int before = counter;
+	on_counted(counter, data, size, code);
+	if (counter == before) return;
+	note_refusal(m_account, report_kind::bot_bug, reason, std::format("a request at level {} with {} gold", m_character.level,
+		m_character.gold()), std::format("notify 0x{:04X} ({})", code, reason));
 }
 
 int character_parser::place(const item_slot& item, bool may_merge)
