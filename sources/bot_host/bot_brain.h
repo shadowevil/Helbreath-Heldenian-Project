@@ -13,6 +13,7 @@
 #include "bot_social.h"
 #include "bot_survival.h"
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -98,6 +99,9 @@ public:
 	/// <summary>What a cast came to: counted; max_failed_casts unpaid (refused) releases in a row back casting off for
 	/// cast_backoff_seconds (logged as a report candidate). A fizzle is the cast chance at work: counted, never a refusal.</summary>
 	void note_cast(cast_outcome outcome, bot_time now);
+	/// <summary>The share of its recent answered casts (the last magic.interrupt_window_casts) that a hit cut off, with the prior
+	/// (interrupt_share, HH-0739): what a precast backs off by and the kill-time estimate counts.</summary>
+	double cast_interrupt_share() const;
 	/// <summary>The spell to buy at the tower on an errand: next_spell_to_learn, affordable from its carried and banked gold past what its
 	/// supplies would cost (can_afford_spell; the errand pays the supplies first), a tower in its town, no refusal within
 	/// magic.study_backoff_minutes. nullopt otherwise.</summary>
@@ -386,6 +390,7 @@ private:
 	bot_time m_hands_release_ms = 0;
 	std::vector<int> m_refused_gear;              // cast gear item ids the server refused to equip; kept for the run (not reset at login)
 	int m_unpaid_in_row = 0;
+	std::deque<bool> m_recent_casts;              // the last answered casts, true for one a hit cut off (HH-0739)
 	bot_time m_cast_backoff_until_ms = 0;
 	std::optional<bot_time> m_study_refused_ms;
 

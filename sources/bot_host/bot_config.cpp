@@ -195,6 +195,16 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("cast_backoff_seconds", s.cast_backoff_seconds, 0, 3600);
 	visit("kite_after_interrupts", s.kite_after_interrupts, 0, 20);
 	visit("kite_tiles", s.kite_tiles, 1, 8);
+	visit("interrupt_window_casts", s.interrupt_window_casts, 1, 100);
+	visit("interrupt_prior_share", s.interrupt_prior_share, 0.0, 1.0);
+	visit("interrupt_prior_casts", s.interrupt_prior_casts, 0, 100);
+	visit("interrupt_back_off_share", s.interrupt_back_off_share, 0.0, 1.0);
+	visit("interrupt_back_off_tiles", s.interrupt_back_off_tiles, 0, 5);
+	visit("closing_tiles_per_second", s.closing_tiles_per_second, 0.0, 10.0);
+	visit("precast_step_back_max", s.precast_step_back_max, 0, 20);
+	visit("no_attack_exit_tiles", s.no_attack_exit_tiles, 2, 20);
+	visit("no_attack_exit_max", s.no_attack_exit_max, 1, 10);
+	visit("min_landed_share", s.min_landed_share, 0.05, 1.0);
 	visit("area_spells", s.area_spells, false, true);
 	visit("area_clearance_tiles", s.area_clearance_tiles, 0, 5);
 	visit("resume_casting_mp_share", s.resume_casting_mp_share, 0.0, 1.0);

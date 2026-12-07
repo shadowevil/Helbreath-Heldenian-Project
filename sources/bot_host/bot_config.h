@@ -267,6 +267,17 @@ struct magic_settings
 	int cast_backoff_seconds = 60;         // that while
 	int kite_after_interrupts = 2;         // casts cut off by hits in a row before it steps back from what hits it (0: never)
 	int kite_tiles = 3;                    // how far it steps back
+	// Interrupts (HH-0739): a hit during the precast cuts the cast off, so a precast waits for a clear field
+	int interrupt_window_casts = 8;        // the last this many answered casts give the interrupt share
+	double interrupt_prior_share = 0.2;    // the share assumed before it has casts of its own ...
+	int interrupt_prior_casts = 4;         // ... counted as this many casts
+	double interrupt_back_off_share = 0.3; // at or above this share it keeps interrupt_back_off_tiles more tiles from monsters
+	int interrupt_back_off_tiles = 2;
+	double closing_tiles_per_second = 1.5; // how fast a monster closing in covers tiles (a precast waits when one would arrive within it)
+	int precast_step_back_max = 4;         // steps back in a row for a clear precast before it casts anyway (a monster it cannot outrun)
+	int no_attack_exit_tiles = 8;          // a no-attack tile is left for one this many steps off at most (attack spells are dropped there)
+	int no_attack_exit_max = 2;            // walks off a no-attack tile on one target before it is given up
+	double min_landed_share = 0.3;         // the kill-time estimate never counts fewer than this share of casts as uninterrupted
 	bool area_spells = true;               // area spells (energy bolt, fire ball) when no player or other monster stands in reach of the area
 	int area_clearance_tiles = 1;          // tiles past the area that must be clear too
 	double resume_casting_mp_share = 0.35; // a mage fighting with its weapon puts it away and casts again from this share of its MP

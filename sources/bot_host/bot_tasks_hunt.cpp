@@ -502,7 +502,7 @@ void hunt_task::resume_travel(task_context& context, bot_time now)
 }
 
 bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun,
-	int clear_tiles, const leg_bounds& bounds)
+	int clear_tiles, const leg_bounds& bounds, const map_info* keep_out)
 {
 	navigator& nav = context.session.navigation();
 	const map_grid* grid = context.world.maps.get(nav.map_name());
@@ -513,7 +513,7 @@ bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_fro
 		[&](tile_pos tile)
 		{
 			return !in_danger(m_zones, map, tile) && !near_any(tile, shun, clear_tiles) && bounds.keeps(from, tile)
-				&& standable(*grid, nav, from, tile);   // standable: no hazard tile
+				&& !attack_spell_refused_at(keep_out, tile) && standable(*grid, nav, from, tile);   // standable: no hazard tile
 		});
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
 	for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
@@ -1002,7 +1002,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	// A caster scores each monster by its best spell for it (HH-0668)
 	const magic_settings& magic = context.config.magic;
 	const bool by_spell = context.brain.casting(session, now);
-	const bot_time cast_cycle = cast_cycle_ms(magic, nav.cast_frames_ms());
+	const bot_time cast_cycle = landed_cast_cycle_ms(magic, cast_cycle_ms(magic, nav.cast_frames_ms()), context.brain.cast_interrupt_share());
 	const int potion_mp = by_spell ? mana_in_potions(context.data, character) : 0;
 
 	const tile_pos from = nav.position();
@@ -1286,6 +1286,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
 	m_shield_tried = false;
 	m_interrupts_in_row = 0;
+	m_precast_step_backs = 0;
+	m_no_attack_exits = 0;
 	m_spell_roll_cast = -1;
 	m_weaker_casts = 0;
 	m_hold_until_ms.reset();
@@ -2030,6 +2032,32 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		return;
 	}
 	if (!m_caster.free_hands(session, magic, context.data, now) || !nav.motion_ready(now)) return;
+	// The server drops an attack spell cast from a no-attack tile without a word (HH-0739): off it first, or this target is given up
+	const map_info* map = context.data.world().find_map(nav.map_name());
+	if (attack_spell_refused_at(map, from))
+	{
+		if (++m_no_attack_exits > magic.no_attack_exit_max
+			|| !walk_away(context, target.tile, 2, magic.no_attack_exit_tiles, travel_pace::approach, {}, 0, {}, map))
+		{
+			drop_target(context, now, ignore_gave_up_ms, give_up::lost, "no tile to cast from outside a no-attack area");
+		}
+		return;
+	}
+	// A precast with a monster next to it, or closing in within the precast, is cut off by its first hit (HH-0739): step back first
+	if (m_precast_step_backs < magic.precast_step_back_max)
+	{
+		const std::vector<pack_npc> others = pack_without_own_target(pack_of(context, now), target.id, from, m_cast_distance);
+		if (const auto threat = precast_threat(magic, others, from, context.brain.cast_interrupt_share(), nav.cast_frames_ms()))
+		{
+			++m_precast_step_backs;
+			if (walk_away(context, *threat, magic.kite_tiles, magic.kite_tiles + magic.kite_slack_tiles, travel_pace::flee, {}, 0, {}, map))
+			{
+				hb::logger::debug<hb::log_channel::brain>("{}: steps back from ({},{}) before casting at {} ({}): its hit would cut the cast off",
+					session.account(), threat->x, threat->y, npc_name(context.data, m_target_config), m_target);
+				return;
+			}
+		}
+	}
 	const bot_character& character = session.character();
 	if (!m_shield_tried)
 	{
@@ -2073,6 +2101,7 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	if (!follow_target_hits(context, target, seen, dry_limit, now)) return;
 	if (!m_caster.begin(session, context.data, choice->magic_id, target.tile, target.id, now)) return;
 	m_cast_at_target = true;
+	m_no_attack_exits = 0;
 	if (choice->magic_id != best_choice->magic_id)
 	{
 		const magic_info* best_spell = context.data.magic(best_choice->magic_id);

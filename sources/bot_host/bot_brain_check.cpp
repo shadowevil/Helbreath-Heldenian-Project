@@ -2266,6 +2266,65 @@ static void check_magic_formulas(check_list& checks, const game_data& data, cons
 	checks.expect(sure == 7 && even == 14 && novice_missile == 13 && hopeless == 140,
 		"magic: the dry-cast give-up allows the fizzles and resists its chances expect (dry_cast_hits / landing chance, floor 0.05)",
 		std::format("sure {}, even {}, novice missile {}, hopeless {}", sure, even, novice_missile, hopeless));
+
+	// HH-0739: a precast waits for a clear field; the no-attack tile test; the estimate counts the casts a hit cuts off
+	magic_settings safe = settings;
+	safe.closing_tiles_per_second = 1.5;
+	safe.interrupt_back_off_share = 0.3;
+	safe.interrupt_back_off_tiles = 2;
+	safe.interrupt_prior_share = 0.2;
+	safe.interrupt_prior_casts = 4;
+	safe.min_landed_share = 0.3;
+	const tile_pos self{50, 50};
+	const auto npc_at = [](int x, int y, bool attacking, bool closing)
+	{
+		pack_npc npc;
+		npc.tile = {x, y};
+		npc.attacking = attacking;
+		npc.closing = closing;
+		return npc;
+	};
+	const bot_time precast = 1408;   // 2 tiles of walking at 1.5 tiles a second
+	checks.expect(!precast_threat(safe, {}, self, 0.0, precast) && !precast_threat(safe, {npc_at(52, 50, false, false)}, self, 0.0, precast),
+		"precast: an empty field and an idle monster 2 tiles off do not stop a cast");
+	const auto adjacent = precast_threat(safe, {npc_at(51, 50, false, false)}, self, 0.0, precast);
+	checks.expect(adjacent && adjacent->x == 51, "precast: an adjacent monster, even an idle one, stops the cast");
+	checks.expect(precast_threat(safe, {npc_at(53, 50, false, true)}, self, 0.0, precast).has_value()
+		&& !precast_threat(safe, {npc_at(54, 50, false, true)}, self, 0.0, precast),
+		"precast: a monster closing in stops it when it arrives within the precast (3 tiles off yes, 4 tiles off no)");
+	checks.expect(precast_threat(safe, {npc_at(53, 50, true, false)}, self, 0.0, precast).has_value(), "precast: an attacker within the precast stops it");
+	const auto nearest = precast_threat(safe, {npc_at(53, 50, false, true), npc_at(51, 51, false, false)}, self, 0.0, precast);
+	checks.expect(nearest && nearest->x == 51 && nearest->y == 51, "precast: the nearest monster that would cut it off is named");
+	checks.expect(!precast_threat(safe, {npc_at(53, 50, false, false)}, self, 0.1, precast)
+		&& precast_threat(safe, {npc_at(53, 50, false, false)}, self, 0.5, precast).has_value(),
+		"precast: a mage cut off often keeps 2 more tiles from any monster (idle one 3 tiles off: cast at 10 %, wait at 50 %)");
+
+	// Own target (HH-0739 review): a closing target at its cast distance is not fled from; nearer than that, or any other monster, it is
+	std::vector<pack_npc> own_and_other{npc_at(53, 50, false, true), npc_at(50, 54, false, true)};
+	own_and_other[0].id = 7;
+	own_and_other[1].id = 8;
+	const auto kept = pack_without_own_target(own_and_other, 7, self, 3);
+	checks.expect(kept.size() == 1 && kept[0].id == 8 && !precast_threat(safe, pack_without_own_target({own_and_other[0]}, 7, self, 3), self, 0.5, precast),
+		"precast: the target at its cast distance is no threat, even at a high interrupt share");
+	checks.expect(pack_without_own_target(own_and_other, 7, self, 4).size() == 2 && pack_without_own_target(own_and_other, 9, self, 3).size() == 2,
+		"precast: the target nearer than its cast distance, and any other monster, stay in the pack");
+
+	checks.expect(interrupt_share(safe, 0, 0) == 0.2 && interrupt_share(safe, 8, 8) > 0.7 && interrupt_share(safe, 0, 100) < 0.01,
+		"interrupt share: the prior with no casts, then what the casts say",
+		std::format("{:.2f} {:.2f} {:.2f}", interrupt_share(safe, 0, 0), interrupt_share(safe, 8, 8), interrupt_share(safe, 0, 100)));
+	const bot_time cycle = 1588;
+	checks.expect(landed_cast_cycle_ms(safe, cycle, 0.0) == cycle && landed_cast_cycle_ms(safe, cycle, 0.5) == cycle * 2
+		&& landed_cast_cycle_ms(safe, cycle, 0.99) == static_cast<bot_time>(std::llround(cycle / 0.3)),
+		"estimate: the cast cycle is counted over the casts a hit leaves uncut, never past min_landed_share",
+		std::format("{} {} {}", landed_cast_cycle_ms(safe, cycle, 0.0), landed_cast_cycle_ms(safe, cycle, 0.5), landed_cast_cycle_ms(safe, cycle, 0.99)));
+
+	map_info area_map;
+	area_map.no_attack.push_back({166, 142, 8, 6});   // aresden's area 4: x 166-174, y 142-148
+	checks.expect(attack_spell_refused_at(&area_map, {172, 144}) && attack_spell_refused_at(&area_map, {174, 148})
+		&& !attack_spell_refused_at(&area_map, {175, 144}) && !attack_spell_refused_at(&area_map, {172, 149}) && !attack_spell_refused_at(nullptr, {172, 144}),
+		"no-attack tile: inside a rect (edges inclusive) refused, outside or with no map row allowed");
+	const map_info* aresden = data.world().find_map("aresden");
+	checks.expect(aresden && attack_spell_refused_at(aresden, {172, 144}), "no-attack tile: aresden (172,144) from world.db is refused");
 }
 
 static void check_magic_learning(check_list& checks, const game_data& data, const magic_settings& settings)

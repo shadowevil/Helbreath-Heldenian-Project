@@ -98,6 +98,7 @@ void bot_brain::on_login()
 	m_next_loadout_ms = 0;
 	m_hands_release_slot = -1;
 	m_unpaid_in_row = 0;
+	m_recent_casts.clear();
 	m_cast_backoff_until_ms = 0;
 	m_study_refused_ms.reset();
 	m_next_attack_check_ms = 0;
@@ -1164,7 +1165,8 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
 
 	// A caster is judged by its spells against each kind at its full MP, not by its weapon (HH-0687)
-	input.by_spell = caster_fit(m_config.magic, m_data, character, input.me, cast_cycle_ms(m_config.magic, nav.cast_frames_ms()),
+	input.by_spell = caster_fit(m_config.magic, m_data, character, input.me,
+		landed_cast_cycle_ms(m_config.magic, cast_cycle_ms(m_config.magic, nav.cast_frames_ms()), cast_interrupt_share()),
 		is_caster(m_data, character, m_knowledge.build()));
 
 	// The whole world's spots (HH-0669), ranked
@@ -1358,8 +1360,19 @@ void bot_brain::update_loadout(bot_session& session, bool fighting, bot_time now
 	}
 }
 
+double bot_brain::cast_interrupt_share() const
+{
+	const int interrupted = static_cast<int>(std::count(m_recent_casts.begin(), m_recent_casts.end(), true));
+	return interrupt_share(m_config.magic, interrupted, static_cast<int>(m_recent_casts.size()));
+}
+
 void bot_brain::note_cast(cast_outcome outcome, bot_time now)
 {
+	if (outcome == cast_outcome::landed || outcome == cast_outcome::fizzled || outcome == cast_outcome::interrupted)
+	{
+		m_recent_casts.push_back(outcome == cast_outcome::interrupted);
+		while (static_cast<int>(m_recent_casts.size()) > m_config.magic.interrupt_window_casts) m_recent_casts.pop_front();
+	}
 	switch (outcome)
 	{
 	case cast_outcome::landed:      ++m_counters.casts_landed; m_unpaid_in_row = 0; break;

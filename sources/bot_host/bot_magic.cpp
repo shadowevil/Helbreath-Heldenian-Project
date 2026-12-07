@@ -4,6 +4,7 @@
 #include "bot_character.h"
 #include "bot_errands.h"
 #include "bot_game_data.h"
+#include "bot_pvp.h"
 #include "bot_session.h"
 #include "bot_survival.h"
 #include "bot_tasks.h"
@@ -133,6 +134,53 @@ bot_time cast_cycle_ms(const magic_settings& settings, bot_time cast_frames_ms)
 {
 	const bot_time jitter = (settings.release_jitter_min_ms + settings.release_jitter_max_ms) / 2;
 	return std::max(cast_frames_ms + jitter, release_gap(settings));
+}
+
+double interrupt_share(const magic_settings& settings, int interrupted, int casts)
+{
+	const double prior_casts = std::max(settings.interrupt_prior_casts, 0);
+	const double total = std::max(casts, 0) + prior_casts;
+	if (total <= 0.0) return 0.0;
+	return std::clamp((std::max(interrupted, 0) + settings.interrupt_prior_share * prior_casts) / total, 0.0, 1.0);
+}
+
+bot_time landed_cast_cycle_ms(const magic_settings& settings, bot_time cast_cycle, double share)
+{
+	const double uncut = std::max(1.0 - std::clamp(share, 0.0, 1.0), settings.min_landed_share);
+	return static_cast<bot_time>(std::llround(static_cast<double>(cast_cycle) / uncut));
+}
+
+std::optional<tile_pos> precast_threat(const magic_settings& settings, const std::vector<pack_npc>& pack, tile_pos self, double share, bot_time precast_ms)
+{
+	const int walked = static_cast<int>(std::floor(static_cast<double>(precast_ms) / 1000.0 * settings.closing_tiles_per_second));
+	const int extra = share >= settings.interrupt_back_off_share ? settings.interrupt_back_off_tiles : 0;
+	std::optional<tile_pos> nearest;
+	int nearest_distance = 0;
+	for (const pack_npc& npc : pack)
+	{
+		const int distance = chebyshev(self, npc.tile);
+		const int arrives_within = (npc.closing || npc.attacking ? walked : 0) + extra;
+		if (distance - 1 > arrives_within || (nearest && distance >= nearest_distance)) continue;
+		nearest = npc.tile;
+		nearest_distance = distance;
+	}
+	return nearest;
+}
+
+std::vector<pack_npc> pack_without_own_target(const std::vector<pack_npc>& pack, std::uint16_t target_id, tile_pos self, int cast_distance)
+{
+	std::vector<pack_npc> others;
+	others.reserve(pack.size());
+	for (const pack_npc& npc : pack)
+	{
+		if (npc.id != target_id || chebyshev(self, npc.tile) < cast_distance) others.push_back(npc);
+	}
+	return others;
+}
+
+bool attack_spell_refused_at(const map_info* map, tile_pos tile)
+{
+	return map && in_no_attack(*map, tile);
 }
 
 bool knows_spell(const bot_character& character, int id)

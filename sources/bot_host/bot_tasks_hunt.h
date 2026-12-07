@@ -211,9 +211,10 @@ private:
 		const std::vector<tile_pos>& shun = {}, int clear_tiles = 0);
 	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone, clear_tiles from shun and none
 	/// that bounds refuses (a few tries); false when none could start. Only the walk away from hits passes bounds (m_walk_bounds,
-	/// HH-0712): the walk out of a hostile unit's zone and a kite stay unbounded, as standing under a guard's fire is worse.</summary>
+	/// HH-0712): the walk out of a hostile unit's zone and a kite stay unbounded, as standing under a guard's fire is worse. With keep_out
+	/// (HH-0739) no tile in that map's no-attack areas.</summary>
 	bool walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun = {},
-		int clear_tiles = 0, const leg_bounds& bounds = {});
+		int clear_tiles = 0, const leg_bounds& bounds = {}, const map_info* keep_out = nullptr);
 	/// <summary>Breaks off the fight on low HP (should_retreat) and walks away from the target.</summary>
 	void retreat(task_context& context, bot_time now, tile_pos from_target);
 	/// <summary>Forgets kills, loot and ignored monsters: after a death or on another map they name other things.</summary>
@@ -477,6 +478,8 @@ private:
 	bool m_shield_tried = false;      // the shield draw was made for this target
 	int m_cast_distance = 1;          // drawn per target
 	int m_interrupts_in_row = 0;
+	int m_precast_step_backs = 0;     // HH-0739: steps back for a clear precast on this target, all its casts (magic.precast_step_back_max)
+	int m_no_attack_exits = 0;        // HH-0739: walks off a no-attack tile on this target; one past magic.no_attack_exit_max gives it up
 	int m_spell_roll_cast = -1;       // HH-0688: the release (m_casts) the slip below was rolled for: one roll a cast, -1 none yet
 	int m_weaker_casts = 0;           // releases, this one included, that go out with a weaker spell than the best (a slip's run)
 

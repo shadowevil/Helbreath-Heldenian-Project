@@ -10,6 +10,7 @@
 #include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_map.h"
+#include "bot_pack.h"
 #include "bot_planner.h"
 #include <cstdint>
 #include <optional>
@@ -25,6 +26,7 @@ class game_data;
 struct bot_character;
 struct item_info;
 struct magic_info;
+struct map_info;
 struct npc_info;
 
 /// <summary>The fixed ids a mage's errands and escapes look for (magic_configs).</summary>
@@ -102,6 +104,32 @@ int dry_cast_limit(const magic_settings& settings, double landing_chance);
 /// <summary>The time one cast takes, precast to precast: the cast's frames plus the release jitter on average, never below the release
 /// gap. What a fight by spell is timed by.</summary>
 bot_time cast_cycle_ms(const magic_settings& settings, bot_time cast_frames_ms);
+
+/// <summary>The share of casts a hit cuts off (HH-0739): interrupted of casts answered in the window, blended with interrupt_prior_share
+/// counted as interrupt_prior_casts casts so a few casts do not swing it. 0..1.</summary>
+/// <tags>magic, interrupt</tags>
+double interrupt_share(const magic_settings& settings, int interrupted, int casts);
+
+/// <summary>The cast cycle a kill-time estimate counts (HH-0739): cast_cycle over the share of casts a hit leaves uncut, never over
+/// 1 / min_landed_share. A cast a hit cut off adds a cycle and does no damage.</summary>
+/// <tags>magic, interrupt, estimate</tags>
+bot_time landed_cast_cycle_ms(const magic_settings& settings, bot_time cast_cycle, double share);
+
+/// <summary>The monster that would cut a precast off (HH-0739): one next to the caster, or one closing in or attacking that arrives within
+/// the precast (precast_ms x closing_tiles_per_second tiles of walking); with interrupt_back_off_tiles more tiles for any monster when
+/// the interrupt share is at or above interrupt_back_off_share. The nearest such one's tile, nullopt when the field is clear.</summary>
+/// <tags>magic, interrupt, precast</tags>
+std::optional<tile_pos> precast_threat(const magic_settings& settings, const std::vector<pack_npc>& pack, tile_pos self, double share, bot_time precast_ms);
+
+/// <summary>The pack a precast checks (HH-0739): without the target itself once the caster stands at its cast distance or farther. The
+/// target is what the cast is for; stepping back from it would only walk the caster out of its cast distance and back.</summary>
+/// <tags>magic, interrupt, precast</tags>
+std::vector<pack_npc> pack_without_own_target(const std::vector<pack_npc>& pack, std::uint16_t target_id, tile_pos self, int cast_distance);
+
+/// <summary>Whether an attack spell cast from this tile is refused (HH-0739): the tile is in a no-attack area of the map (the server drops
+/// a damage spell silently there, magic_manager.cpp player_magic_power). False without a map row.</summary>
+/// <tags>magic, no-attack, world.db</tags>
+bool attack_spell_refused_at(const map_info* map, tile_pos tile);
 
 /// <summary>Whether the character knows a spell id (its magic mastery list).</summary>
 bool knows_spell(const bot_character& character, int id);
