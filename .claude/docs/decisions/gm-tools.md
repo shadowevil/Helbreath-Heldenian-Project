@@ -7,6 +7,7 @@
 - d-177 /spectate refuses a target of a higher admin rank than the GM. Before changing who a GM may spectate.
 - d-181 Spectating stays read-only for now; later GM item actions (remove, take, unequip, equip, adjust quantity) come from a right-click context menu, each behind a confirmation dialog. Before adding any GM action on a watched player.
 - d-183 A GM viewer still sees the GM tag on an invisible GM in the online list. Before changing how GMs are tagged or listed.
+- d-185 The /online list gets a right-click menu: whisper and ignore for players, every GM action on a player for GMs. Before changing the online list or adding a player-targeted action.
 - d-180 Bare /spectate starts on the first watchable player; spectating turns on admin invis; the action bar stays, with the cycle dialog above it. Before changing /spectate.
 
 ## d-177 /spectate refuses higher ranks
@@ -37,3 +38,10 @@
 - Quote: "Also when showing invisible as a GM - it should still show the GM tag" (with a screenshot of the /online list showing "ShadowEvil (invisible)" with no tag).
 - Decided: where a GM viewer is shown an admin-invisible GM (the /online list), the GM tag still appears before the name, alongside "(invisible)". Players still never see an invisible GM. Refines the HH-0676 rule that the tag shows only while the GM is visible.
 - Recorded in: HH-0691.
+
+## d-185 /online right-click menu for players and GMs
+
+- Date: 2026-12-06.
+- Quote: "Regarding the /online command - we will also want to eventually add the right click context menu for GM's and players. So players can right click to whisper or ignore. GM's will want the ability to ban, teleport, kick and any other GM ability toward a player".
+- Decided: later, right-clicking a player in the /online list opens the UI kit context menu (d-181): players get whisper and ignore; GMs get ban, teleport, kick and every other GM ability that targets a player.
+- Recorded in: HH-0692 (backlog, blocked by HH-0685).

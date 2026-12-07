@@ -1,0 +1,27 @@
+{
+  "id": "HH-0692",
+  "summary": "/online: right-click menu - whisper and ignore for players, GM actions (ban, teleport, kick, ...) for GMs",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "backlog",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T04:27:29Z",
+  "updated": "2026-12-07T04:27:29Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0685"
+    ],
+    "relates_to": [
+      "HH-0676"
+    ]
+  },
+  "body": "The user, 2026-12-06 (d-185): \"Regarding the /online command - we will also want to eventually add the right click context menu for GM's and players. So players can right click to whisper or ignore. GM's will want the ability to ban, teleport, kick and any other GM ability toward a player\".\n\nAdd a right-click context menu to the /online list (HH-0676):\n- Players: whisper (opens a whisper to that player) and ignore.\n- GMs: ban, teleport, kick and every other GM ability that targets a player (find them in the server's GM commands), each gated by the GM's admin rank exactly as the command is.\n\nUses the reusable UI kit context menu (d-181, built in HH-0685); that control is a prerequisite. Today a GM's left click on a row opens the /goto teleport question (HH-0676); how the menu and that click coexist, and which actions need a confirmation dialog, are open for the user when this is scheduled.\n\n**Done when:** right-clicking a row in /online shows the player menu for players and the GM menu for GMs in GM mode, each action works through the existing command path, and nothing a rank may not do is offered.\n\nSource: user request, 2026-12-06.\n"
+}
