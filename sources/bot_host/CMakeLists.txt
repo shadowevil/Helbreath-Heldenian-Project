@@ -42,6 +42,9 @@ set(BOT_HOST_SOURCES
     bot_social.cpp
     bot_social_check.cpp
     bot_trade.cpp
+    bot_thoughts.cpp
+    bot_thoughts_check.cpp
+    bot_thought_server.cpp
     bot_path.cpp
     bot_population.cpp
     bot_routes.cpp

@@ -4,6 +4,8 @@
 
 Contents: Files - How to Include - Channel Behavior - Server Channels - Client Channels - Initialization / Shutdown.
 
+- `bot-thoughts.md` - the bot host's thought stream (`think()` feeds memory and the log; `thoughts.py` reads it); read before adding a bot reasoning line or reading a live run's bot behaviour.
+
 Shared logging system in `sources/dependencies/shared/log/`. Uses `std::format` and multi-channel file output.
 
 **Client and Server targets only.** The `shared/` library itself must not depend on or use the logging system — it has no knowledge of backends or channels. If diagnostic output is needed in Shared code, use `std::printf` or standard I/O (`<cstdio>`, `<iostream>`).

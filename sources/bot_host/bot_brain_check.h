@@ -49,6 +49,12 @@ void check_pvp(check_list& checks, const game_data& data, const bot_config& conf
 /// <summary>HH-0672's bots.json keys: defaults written, tuned keys read, bad values refused.</summary>
 void check_pvp_config(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0698's checks (bot_thoughts_check.cpp): the ring, the query filter and cursor, bounded replies, the routes, question
+/// throttling and choice lines, then the endpoint on a port the system picks (a few loopback requests, a save under config_dir, removed).</summary>
+void check_thoughts(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0698's bots.json keys: defaults written, tuned keys read, bad values refused.</summary>
+void check_thought_config(check_list& checks, const std::filesystem::path& config_dir);
+
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>
 /// <tags>brain, self test, brain check</tags>

@@ -17,6 +17,7 @@
 #include "bot_tasks_survival.h"
 #include "bot_tasks_errand.h"
 #include "bot_tasks_town.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
 #include <chrono>
@@ -134,7 +135,8 @@ void bot_brain::on_character_known(const bot_session& session, bot_time now)
 		hb::logger::log<hb::log_channel::brain>("{}: build {} ({}; personality {})", m_knowledge.account(), build_name(shown),
 			session.created_character() ? "created by it" : "inferred from the character's stats", build_name(m_knowledge.traits().build));
 	}
-	hb::logger::log<hb::log_channel::brain>("{}: '{}' known: {}", m_knowledge.account(), session.character_name(), character.summary());
+	thoughts().set_character(m_knowledge.account(), session.character_name());
+	think(thought_kind::plan, m_knowledge.account(), std::format("'{}' known: {}", session.character_name(), character.summary()));
 	settle_plan();
 	m_seen_level = character.level;
 	m_was_traveller = character.location == "NONE";
@@ -165,8 +167,8 @@ void bot_brain::record_citizenship(const bot_session& session)
 		if (!character.location.empty() && character.location != "NONE" && !m_odd_location_warned)
 		{
 			m_odd_location_warned = true;
-			hb::logger::warn<hb::log_channel::brain>("{}: report candidate: the character's location is '{}', neither NONE nor a town",
-				m_knowledge.account(), character.location);
+			report_candidate(m_knowledge.account(), "odd_location", std::format("the character's location is '{}', neither NONE nor a town",
+				character.location), "did a citizenship request on the wrong map set it");
 		}
 		return;
 	}
@@ -239,8 +241,8 @@ void bot_brain::send_stat_batch(bot_session& session, bot_time now)
 	if (added.total() <= 0)
 	{
 		m_stat_refusals = max_stat_refusals;
-		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {} points but no stat can take one (cap {}: {})", m_knowledge.account(),
-			pool, character.max_stat_value, character.stats.describe());
+		report_candidate(m_knowledge.account(), "stat_cap", std::format("{} points but no stat can take one (cap {}: {})", pool,
+			character.max_stat_value, character.stats.describe()), "is the stat plan or the server's max_stat_value wrong");
 		return;
 	}
 	if (!session.send_level_up_settings(added)) return;   // left the game this tick: due again at once next time
@@ -268,9 +270,14 @@ void bot_brain::follow_stat_request(const bot_session& session, bot_time now)
 	if (!refused && !reached(now, request.sent_ms + stat_answer_timeout_ms)) return;
 	++m_stat_refusals;
 	++m_knowledge.progress().refused;
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: stat request {} {} (pool now {}, {}); refusal {} of {} this session",
-		m_knowledge.account(), describe_added(request.added), refused ? "refused" : "unanswered", character.stat_points, character.stats.describe(),
-		m_stat_refusals, max_stat_refusals);
+	const std::string fact = std::format("stat request {} {} (pool now {}, {}); refusal {} of {} this session", describe_added(request.added),
+		refused ? "refused" : "unanswered", character.stat_points, character.stats.describe(), m_stat_refusals, max_stat_refusals);
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
+	if (m_stat_refusals >= m_config.thoughts.refusals_to_ask)
+	{
+		ask(m_knowledge.account(), "refused:stat", [&] { return std::format("Refused {} times by the server: {} - is this rule known?",
+			m_stat_refusals, fact); });
+	}
 	m_stat_request.reset();
 	// The pool the refusal re-sent is the server's: the next batch is planned from it, after a pause
 	m_spend_at_ms = now + stat_refusal_backoff_ms * m_stat_refusals;
@@ -289,9 +296,14 @@ void bot_brain::note_citizenship_refused(const task_context& context, std::strin
 	const std::int64_t backoff = std::min(citizenship_backoff_s << std::clamp(record.refusals - 1, 0, 10), citizenship_backoff_max_s);
 	record.retry_after_unix = unix_seconds() + backoff;
 	const bot_character& character = context.session.character();
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: citizenship request on {} not granted ({}; level {}, location {}); refusal {} "
-		"in a row, next try in {} min", m_knowledge.account(), context.session.navigation().map_name(), why, character.level, character.location,
-		record.refusals, backoff / 60);
+	const std::string fact = std::format("citizenship request on {} not granted ({}; level {}, location {}); refusal {} in a row, next try in {} "
+		"min", context.session.navigation().map_name(), why, character.level, character.location, record.refusals, backoff / 60);
+	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
+	if (record.refusals >= m_config.thoughts.refusals_to_ask)
+	{
+		ask(m_knowledge.account(), "refused:citizenship", [&] { return std::format("Refused {} times by the server: {} - is this rule known?",
+			record.refusals, fact); });
+	}
 	m_knowledge.save(m_knowledge_dir);
 }
 
@@ -322,7 +334,17 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const npc_info* info = m_data.npc(npc->config_id);
-		if (!info || !hostile_unit(*info, own_side, criminal)) continue;
+		if (!info)
+		{
+			// The throttle is checked before the question is put together: this runs every hazard_refresh_ms
+			ask(m_knowledge.account(), "unknown_npc", [&]
+			{
+				return std::format("Sees NPC config {} (id {}) at ({},{}) on {} that world.db does not know, so it cannot judge it - is world.db "
+					"behind the server?", npc->config_id, npc->id, npc->tile.x, npc->tile.y, nav.map_name());
+			});
+			continue;
+		}
+		if (!hostile_unit(*info, own_side, criminal)) continue;
 		const int radius = hazard_reach(*info, rules.margin_tiles, rules.keep_out_of_notice);
 		auto read = std::find_if(m_hazard_reads.begin(), m_hazard_reads.end(), [npc](const hazard_read& known)
 		{
@@ -334,8 +356,8 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 			const wits wit = mind();
 			const int judged = judged_radius(radius, std::min(info->attack_range + 1, radius), wit, m_random);
 			if (judged != radius) wit.note(m_knowledge.account(), "hazard", std::format("reads the zone of {} ({}) as {} tiles, not {}", info->name, npc->id, judged, radius));
-			hb::logger::debug<hb::log_channel::brain>("{}: sees {} ({}) at ({},{}), hostile: keeps {} tiles off", m_knowledge.account(), info->name,
-				npc->id, npc->tile.x, npc->tile.y, judged);
+			think(thought_kind::hazard, m_knowledge.account(), std::format("sees {} ({}) at ({},{}), hostile: keeps {} tiles off", info->name, npc->id,
+				npc->tile.x, npc->tile.y, judged), hb::logger::level::debug);
 			m_hazard_reads.push_back({npc->id, npc->life, judged, now});
 			read = m_hazard_reads.end() - 1;
 		}
@@ -358,8 +380,8 @@ bool bot_brain::hazard_step_aside(const bot_session& session, const bot_task& ta
 	if (!zone) return false;
 	m_step_aside_after_ms = now + m_config.hazard.step_aside_cooldown_ms;
 	const npc_info* info = m_data.npc(zone->config_id);
-	hb::logger::log<hb::log_channel::brain>("{}: leaves its {} task: {} ({}) at ({},{}) is {}; steps aside", m_knowledge.account(), name,
-		info ? info->name : "a hostile unit", zone->id, zone->centre.x, zone->centre.y, zone->closing ? "closing in" : "too near");
+	think(thought_kind::hazard, m_knowledge.account(), std::format("leaves its {} task: {} ({}) at ({},{}) is {}; steps aside", name,
+		info ? info->name : "a hostile unit", zone->id, zone->centre.x, zone->centre.y, zone->closing ? "closing in" : "too near"));
 	return true;
 }
 
@@ -422,6 +444,16 @@ std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
 	const std::string reason = std::format("HP {}/{} under {:.0f}%, {} health potions, {} recall scrolls, threat {}", view.hp, view.max_hp,
 		thresholds().flee_hp * 100.0, view.health_items, view.recall_items, view.threat);
 	log_decision(context, std::format("escape 1.00 ({})", reason));
+	// HP for many more rounds of what hits it: perhaps a fight it could have won (HH-0698)
+	const int rounds = m_config.thoughts.beatable_rounds;
+	if (view.threat > 0 && view.hp >= rounds * view.threat)
+	{
+		ask(m_knowledge.account(), "escape_beatable", [&]
+		{
+			return std::format("Fled at HP {}/{} from a threat of {} a round (HP for {} rounds, {} health potions, caution {:.2f}): could it have won "
+				"that fight?", view.hp, view.max_hp, view.threat, view.hp / view.threat, view.health_items, m_knowledge.traits().caution);
+		});
+	}
 	return std::make_unique<survival_task>(context, survival_task::mode::escape, reason);
 }
 
@@ -485,8 +517,8 @@ void bot_brain::note_player_attacks(const task_context& context, bot_time now)
 	}
 	m_attack_noted[attacker->name] = now;
 	add_to_grudge(attacker->name, &grudge_record::attacks);
-	hb::logger::log<hb::log_channel::brain>("{}: pvp: attacked by {} ({}); grudge weight {:.2f}", m_knowledge.account(), attacker->name,
-		attacker->side, grudge_of(attacker->name));
+	think(thought_kind::pvp, m_knowledge.account(), std::format("pvp: attacked by {} ({}); grudge weight {:.2f}", attacker->name, attacker->side,
+		grudge_of(attacker->name)));
 }
 
 std::unique_ptr<bot_task> bot_brain::pvp_step(task_context& context, bot_task& task, bool leaving, const invite_board& bots, bot_time now)
@@ -525,6 +557,14 @@ std::unique_ptr<bot_task> bot_brain::answer_attack(task_context& context, const 
 	if (may_escape_again(false, false, std::nullopt, m_last_escape_ms, now))
 	{
 		log_decision(context, std::format("pvp answer: runs ({})", why));
+		if (reading.odds >= 1.0)
+		{
+			ask(m_knowledge.account(), "pvp_ran_stronger", [&]
+			{
+				return std::format("Ran from {} though its odds were {:.2f} (above even, under its line of {:.2f}; aggression {:.2f}, caution {:.2f}): "
+					"could it have won?", attacker.name, reading.odds, line, traits.aggression, traits.caution);
+			});
+		}
 		return escape_task(context);
 	}
 	// Cornered (an escape just ran): it fights back where the rules let it, else it bears it and its task's own answer walks it off
@@ -553,6 +593,9 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 	double best_line = 0.0;
 	double best_grudge = 0.0;
 	const seen_entity* shunned = nullptr;
+	// The players weighed and their odds over their line, for the choice thought when it attacks (HH-0698)
+	std::vector<const seen_entity*> weighed;
+	std::vector<double> margins;
 	for (const seen_entity* player : context.session.navigation().view().players())
 	{
 		if (player->name.empty()) continue;
@@ -567,6 +610,8 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 		}
 		const pvp_reading reading = read_odds(context, *player, now);
 		const double line = start_line(settings, traits.aggression, traits.caution, grudge);
+		weighed.push_back(player);
+		margins.push_back(reading.odds / line);
 		if (!best || reading.odds / line > best_reading.odds / best_line)
 		{
 			best = player;
@@ -586,6 +631,10 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 			const std::string why = std::format("{} ({}{}), odds {:.2f} against a line of {:.2f} ({}), grudge {:.2f}", best->name, best->side,
 				best->pk ? ", a criminal" : "", odds, best_line, describe_reading(best_reading), best_grudge);
 			log_decision(context, std::format("pvp 1.00 (attacks {})", why));
+			const auto picked = std::find(weighed.begin(), weighed.end(), best);
+			think_choice(m_knowledge.account(), "pvp target", margins, static_cast<std::size_t>(picked - weighed.begin()),
+				[&weighed](std::size_t i) { return std::format("{} ({})", weighed[i]->name, weighed[i]->side); },
+				"scores are odds over its start line", "would the other have been the safer fight");
 			return std::make_unique<pvp_task>(context, *best, pvp_task::kind::start, why);
 		}
 		if (shuns(best_grudge)) shunned = best;
@@ -595,8 +644,8 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 		const auto avoided = m_avoided.find(shunned->name);
 		if (avoided != m_avoided.end() && !reached(now, avoided->second)) return nullptr;
 		m_avoided[shunned->name] = now + static_cast<bot_time>(settings.target_cooldown_seconds) * 1000;
-		hb::logger::log<hb::log_channel::brain>("{}: pvp: leaves its hunt: {} ({}) is here, grudge {:.2f}, and it would not fight them",
-			m_knowledge.account(), shunned->name, shunned->side, grudge_of(shunned->name));
+		think(thought_kind::pvp, m_knowledge.account(), std::format("pvp: leaves its hunt: {} ({}) is here, grudge {:.2f}, and it would not fight "
+			"them", shunned->name, shunned->side, grudge_of(shunned->name)));
 		task.request_stop();
 	}
 	return nullptr;
@@ -621,22 +670,21 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 	auto& deaths = m_knowledge.deaths();
 	deaths.push_back({last->map, last->tile.x, last->tile.y, last->killer, last->level, m_knowledge.play_seconds(), config, unix_seconds()});
 	forget_old_deaths(deaths, m_knowledge.play_seconds());
-	hb::logger::log<hb::log_channel::brain>("{}: died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered", m_knowledge.account(),
-		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size());
+	think(thought_kind::fight, m_knowledge.account(), std::format("died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered",
+		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size()));
 	if (last->by_player)
 	{
 		// A player killed it (HH-0672): a loss in its grudge against them
 		add_to_grudge(last->killer, &grudge_record::kills);
-		hb::logger::log<hb::log_channel::brain>("{}: pvp: a grudge against {} (weight {:.2f})", m_knowledge.account(), last->killer,
-			grudge_of(last->killer));
+		think(thought_kind::pvp, m_knowledge.account(), std::format("pvp: a grudge against {} (weight {:.2f})", last->killer, grudge_of(last->killer)));
 	}
 	// Dead on the way out of a spot (an escape dropped the visit, then the walk away killed it): the spot pays for it
 	if (!m_visit_open && m_last_visit
 		&& died_leaving(m_config.travel, m_last_visit->spot, last->map, unix_seconds() - m_last_visit->closed_unix)
 		&& charge_death(m_knowledge.spots(), m_last_visit->spot, m_last_visit->bad))
 	{
-		hb::logger::log<hb::log_channel::brain>("{}: the death is charged to spot {}, left {} s before", m_knowledge.account(),
-			m_last_visit->spot.key(), unix_seconds() - m_last_visit->closed_unix);
+		think(thought_kind::spot, m_knowledge.account(), std::format("the death is charged to spot {}, left {} s before", m_last_visit->spot.key(),
+			unix_seconds() - m_last_visit->closed_unix));
 	}
 	m_last_visit.reset();
 	m_knowledge.save(m_knowledge_dir);
@@ -664,8 +712,8 @@ std::unique_ptr<bot_task> bot_brain::make_survival(task_context& context, bool l
 	if (view.hunger == 0 && view.food_items == 0 && view.hp < view.max_hp * limits.rest_below_hp && !m_starving_warned)
 	{
 		m_starving_warned = true;
-		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: starving (hunger 0, no food) at {}/{} HP: it cannot regenerate until it eats",
-			m_knowledge.account(), view.hp, view.max_hp);
+		report_candidate(m_knowledge.account(), "starving", std::format("starving (hunger 0, no food) at {}/{} HP: it cannot regenerate until it eats",
+			view.hp, view.max_hp), "should it have bought food sooner or left its hunt for town");
 	}
 	return nullptr;
 }
@@ -899,10 +947,9 @@ void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double
 		m_spot.learned_exp_per_hour = measured;
 		m_spot.visits = visits;
 	}
-	hb::logger::log<hb::log_channel::brain>("{}: spot {} visit: {:.1f} min, {:.0f} exp ({:.0f}/h), {} kills, {} deaths, {} potions{}; measured there "
-		"{:.0f}/h over {:.2f} h in {} visits, {:.1f} bad ends", m_knowledge.account(), key, seconds / 60.0, exp,
-		seconds > 0.0 ? exp / seconds * 3600.0 : 0.0, kills, deaths, potions, bad_end ? ", ended badly" : "", measured, hours, visits,
-		learned ? learned->bad_ends : 0.0);
+	think(thought_kind::spot, m_knowledge.account(), std::format("spot {} visit: {:.1f} min, {:.0f} exp ({:.0f}/h), {} kills, {} deaths, {} potions{}; "
+		"measured there {:.0f}/h over {:.2f} h in {} visits, {:.1f} bad ends", key, seconds / 60.0, exp, seconds > 0.0 ? exp / seconds * 3600.0 : 0.0,
+		kills, deaths, potions, bad_end ? ", ended badly" : "", measured, hours, visits, learned ? learned->bad_ends : 0.0));
 	m_knowledge.save(m_knowledge_dir);
 }
 
@@ -910,8 +957,8 @@ void bot_brain::note_william(bool ok, std::string_view dest, std::string_view wh
 {
 	if (ok) return;
 	m_william_after_ms = now_ms() + static_cast<bot_time>(m_config.travel.william_backoff_minutes) * 60000;
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: William trip to {} failed ({}); no other for {} min", m_knowledge.account(), dest,
-		why, m_config.travel.william_backoff_minutes);
+	report_candidate(m_knowledge.account(), "william", std::format("William trip to {} failed ({}); no other for {} min", dest, why,
+		m_config.travel.william_backoff_minutes), "is the teleport list or its gold rule not what the bot expects");
 }
 
 std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wander_score, std::string_view note)
@@ -981,21 +1028,34 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	{
 		// Once per no_spot_warning_ms at warn (it holds until the bot levels or moves); the repeats on debug
 		const bot_time now = now_ms();
-		const auto line = std::format("{}: report candidate: no reachable hunting spot from {} at level {} ({} spots known)",
-			m_knowledge.account(), nav.map_name(), level, spots.size());
+		const auto fact = std::format("no reachable hunting spot from {} at level {} ({} spots known)", nav.map_name(), level, spots.size());
 		if (reached(now, m_next_no_spot_warning_ms))
 		{
 			m_next_no_spot_warning_ms = now + no_spot_warning_ms;
-			hb::logger::warn<hb::log_channel::brain>("{}", line);
+			report_candidate(m_knowledge.account(), "no_spot", fact, "does a level band, avoid_maps or the depth rules leave it nowhere to hunt");
 		}
 		else
 		{
-			hb::logger::debug<hb::log_channel::brain>("{}", line);
+			hb::logger::debug<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
 		}
 		return nullptr;
 	}
 	const spot_rank& rank = ranks[*choice];
 	const hunting_spot& spot = spots[rank.index];
+	if (thoughts().enabled())
+	{
+		// The ranking as a choice (HH-0698); the plan line below carries the why
+		std::vector<double> scores;
+		scores.reserve(ranks.size());
+		for (const spot_rank& option : ranks) scores.push_back(option.eligible ? option.score : -1.0);
+		const auto other = runner_up(scores, *choice);
+		const std::string hint = other ? std::format("route cost {} against {}: is the farther one worth the walk", rank.route_cost,
+			ranks[*other].route_cost) : std::string();
+		think_choice(m_knowledge.account(), "spot", scores, *choice, [&](std::size_t i)
+		{
+			return std::format("{} ({:.0f} exp/h)", spots[ranks[i].index].key(), ranks[i].estimate);
+		}, "", hint);
+	}
 	const spot_stats* learned = learned_at(m_knowledge.spots(), spot);
 	m_spot = {spot.key(), rank.estimate, learned && learned->seconds > 0.0 ? learned->exp / learned->seconds * 3600.0 : 0.0, rank.learned_hours,
 		rank.visits};
@@ -1143,8 +1203,9 @@ void bot_brain::note_cast(cast_outcome outcome, bot_time now)
 	if (m_unpaid_in_row < m_config.magic.max_failed_casts) return;
 	m_unpaid_in_row = 0;
 	m_cast_backoff_until_ms = now + static_cast<bot_time>(m_config.magic.cast_backoff_seconds) * 1000;
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {} releases in a row went unanswered (no MP, no fizzle: refused); fights with its weapon "
-		"for {} s", m_knowledge.account(), m_config.magic.max_failed_casts, m_config.magic.cast_backoff_seconds);
+	report_candidate(m_knowledge.account(), "casts_unpaid", std::format("{} releases in a row went unanswered (no MP, no fizzle: refused); fights "
+		"with its weapon for {} s", m_config.magic.max_failed_casts, m_config.magic.cast_backoff_seconds),
+		"is the server refusing these casts for a rule the bot does not know");
 }
 
 std::optional<int> bot_brain::spell_to_learn(const bot_session& session, std::string_view home_town) const
@@ -1178,8 +1239,8 @@ void bot_brain::note_spell_study(bool learned, int magic_id, bot_time now)
 		return;
 	}
 	m_study_refused_ms = now;
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: the wizard tower refused {} (or did not answer); no other spell for {} min",
-		m_knowledge.account(), name, m_config.magic.study_backoff_minutes);
+	report_candidate(m_knowledge.account(), "tower", std::format("the wizard tower refused {} (or did not answer); no other spell for {} min", name,
+		m_config.magic.study_backoff_minutes), "is a requirement of this spell (INT, gold, the list) missing from the bot's rule");
 }
 
 void bot_brain::note_items(int picked_up, int left)
@@ -1196,10 +1257,14 @@ std::unique_ptr<bot_task> bot_brain::recovery_task(task_context& context, bot_ti
 
 void bot_brain::log_decision(const task_context& context, std::string_view scores) const
 {
-	if (!m_config.brain.decision_log) return;
+	thought_stream& stream = thoughts();
+	const bool to_log = m_config.brain.decision_log && (!stream.enabled() || stream.settings().to_log);
+	if (!to_log && !stream.enabled()) return;
 	const bot_character& character = context.session.character();
-	hb::logger::log<hb::log_channel::brain>("{} plan: {} (level {}, {}, {}, gold {})", m_knowledge.account(), scores, character.level,
-		build_name(m_knowledge.build()), context.session.navigation().map_name(), character.gold());
+	const std::string text = std::format("{} (level {}, {}, {}, gold {})", scores, character.level, build_name(m_knowledge.build()),
+		context.session.navigation().map_name(), character.gold());
+	keep_thought(thought_kind::plan, m_knowledge.account(), text);
+	if (to_log) hb::logger::log<hb::log_channel::brain>("{} plan: {}", m_knowledge.account(), text);
 }
 
 } // namespace hb::bot_host

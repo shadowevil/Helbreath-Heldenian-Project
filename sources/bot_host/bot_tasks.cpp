@@ -6,6 +6,7 @@
 #include "bot_log_channels.h"
 #include "bot_survival.h"
 #include "bot_tasks_hunt.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
 #include <array>
@@ -680,8 +681,9 @@ void logout_task::fall_back(task_context& context, const std::string& why)
 {
 	if (step_out_first(context)) return;
 	const navigator& nav = context.session.navigation();
-	hb::logger::warn<hb::log_channel::sessions>("{}: report candidate: could not log out in a building of {} ({}); logging out on {} ({},{})",
-		context.session.account(), context.home_town, why, nav.map_name(), nav.position().x, nav.position().y);
+	report_candidate(context.session.account(), "logout_outside", std::format("could not log out in a building of {} ({}); logging out on {} ({},{})",
+		context.home_town, why, nav.map_name(), nav.position().x, nav.position().y), "is a listed building unreachable from here",
+		hb::log_channel::sessions);
 	context.session.request_logout();
 	m_phase = phase::logging_out;
 }

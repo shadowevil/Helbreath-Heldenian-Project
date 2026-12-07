@@ -7,6 +7,7 @@
 #include "bot_log_channels.h"
 #include "bot_planner.h"
 #include "bot_tasks_hunt.h"
+#include "bot_thoughts.h"
 #include "game/action/action_result.h"
 #include "log.h"
 #include <algorithm>
@@ -210,8 +211,8 @@ void bot_population::handle_agent_fault(bot_agent& agent, bot_time now, const st
 	agent.faults.push_back(now);
 	const std::string account = agent.brain->knowledge().account();
 	const std::string task = agent.task ? std::format("{} ({})", agent.task->name(), agent.task->phase_name()) : "none";
-	hb::logger::error<hb::log_channel::sessions>("{}: report candidate: exception in its update (task {}): {}; the task is dropped "
-		"(fault {} in the last hour)", account, task, what, agent.faults.size());
+	report_candidate(account, "exception", std::format("exception in its update (task {}): {}; the task is dropped (fault {} in the last hour)", task,
+		what, agent.faults.size()), "is this a bug in that task", hb::log_channel::sessions, hb::logger::level::error);
 	drop_task(agent, now);
 	agent.next_task_at_ms.reset();
 	if (!agent.session)
@@ -390,13 +391,14 @@ void bot_population::on_task_failed(bot_agent& agent, bot_time now)
 	++m_task_failures[std::format("{}: {}", agent.task->name(), agent.task->failure())];
 	++agent.task_failures;
 	agent.next_task_at_ms = now + std::min<bot_time>(task_retry_ms * agent.task_failures, task_retry_max_ms);
-	hb::logger::warn<hb::log_channel::sessions>("{}: {} task failed ({} in a row): {}", session.account(), agent.task->name(),
-		agent.task_failures, agent.task->failure());
+	think(thought_kind::plan, session.account(), std::format("{} task failed ({} in a row): {}", agent.task->name(), agent.task_failures,
+		agent.task->failure()), hb::logger::level::warn, hb::log_channel::sessions);
 	if (agent.task_failures == max_task_failures && !agent.leaving)
 	{
 		// One line, then the bot leaves the proper way instead of failing on and on
-		hb::logger::warn<hb::log_channel::sessions>("{}: report candidate: {} tasks failed in a row on {}; the bot leaves", session.account(),
-			agent.task_failures, session.navigation().map_name());
+		report_candidate(session.account(), "task_failures", std::format("{} tasks failed in a row on {} ({},{}), the last {}: {}; the bot leaves",
+			agent.task_failures, session.navigation().map_name(), session.navigation().position().x, session.navigation().position().y,
+			agent.task->name(), agent.task->failure()), "why does this task keep failing here", hb::log_channel::sessions);
 		agent.leaving = true;
 	}
 }
@@ -412,11 +414,13 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 	}
 	catch (const std::exception& failure)
 	{
-		hb::logger::error<hb::log_channel::sessions>("{}: report candidate: its brain threw at logout: {}", session.account(), failure.what());
+		report_candidate(session.account(), "logout_throw", std::format("its brain threw at logout: {}", failure.what()), "is this a bug in the "
+			"brain's logout save", hb::log_channel::sessions, hb::logger::level::error);
 	}
 	catch (...)
 	{
-		hb::logger::error<hb::log_channel::sessions>("{}: report candidate: its brain threw at logout (not a std::exception)", session.account());
+		report_candidate(session.account(), "logout_throw", "its brain threw at logout (not a std::exception)", "is this a bug in the brain's logout "
+			"save", hb::log_channel::sessions, hb::logger::level::error);
 	}
 	const int cooldown_s = std::clamp(m_context.config.population.relogin_cooldown_seconds, 0, 86400);
 	if (session.current_state() == bot_session::state::done)
@@ -432,17 +436,10 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 			const auto listed = town_buildings(m_context.config, agent.home_town);
 			const bool inside = std::find(listed.begin(), listed.end(), session.logout_map()) != listed.end();
 			++(inside ? m_logouts_inside : m_logouts_outside)[session.logout_map()];
-			const auto line = std::format("{}: left on {} ({}), home {}, after {:.1f} s untouched, online {} s, deaths {}", session.account(),
+			think(thought_kind::plan, session.account(), std::format("left on {} ({}), home {}, after {:.1f} s untouched, online {} s, deaths {}",
 				session.logout_map(), inside ? "a listed building" : "NOT a listed building", agent.home_town, session.logout_stood_ms() / 1000.0,
-				(now - *agent.online_since_ms) / 1000, session.deaths());
-			if (inside)
-			{
-				hb::logger::log<hb::log_channel::sessions>("{}", line);
-			}
-			else
-			{
-				hb::logger::warn<hb::log_channel::sessions>("{}", line);
-			}
+				(now - *agent.online_since_ms) / 1000, session.deaths()), inside ? hb::logger::level::log : hb::logger::level::warn,
+				hb::log_channel::sessions);
 		}
 	}
 	else
@@ -497,6 +494,14 @@ void bot_population::drop_task(bot_agent& agent, bot_time now, bool losing_fight
 
 void bot_population::clear_session(bot_agent& agent) noexcept
 {
+	try
+	{
+		thoughts().set_online(agent.brain->knowledge().account(), false);   // its ring is kept (HH-0698)
+	}
+	catch (...)
+	{
+		// Only the online flag of /bots is lost; clearing the session below must go on
+	}
 	agent.session.reset();
 	agent.task.reset();
 	agent.leaving = false;
@@ -576,6 +581,10 @@ void bot_population::log_in(bot_agent& agent, bot_time now)
 		agent.faults.clear();
 	}
 	agent.brain->on_login();
+	const std::string& account = agent.brain->knowledge().account();
+	thoughts().set_online(account, true);
+	keep_thought(thought_kind::plan, account, std::format("logs in (session {}, home town {})", agent.brain->knowledge().sessions(),
+		agent.home_town));
 	agent.session = std::make_unique<bot_session>(m_context, agent.number, agent.brain->build());
 	agent.session->start();
 	m_login_times.push_back(now);

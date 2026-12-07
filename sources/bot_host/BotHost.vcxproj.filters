@@ -23,6 +23,9 @@
     <ClCompile Include="bot_social.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_social_check.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_trade.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_thoughts.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_thoughts_check.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_thought_server.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_path.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_population.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_routes.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -75,6 +78,8 @@
     <ClInclude Include="bot_party.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_social.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_trade.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_thoughts.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_thought_server.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_path.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_population.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_routes.h"><Filter>Source Files</Filter></ClInclude>

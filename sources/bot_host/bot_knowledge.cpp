@@ -4,6 +4,7 @@
 #include "bot_clock.h"
 #include "bot_log_channels.h"
 #include "json.hpp"
+#include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
 #include <exception>
@@ -224,8 +225,8 @@ static void read_key(const json& root, std::string_view key, const std::string& 
 	}
 	catch (const std::exception& failure)
 	{
-		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: brain file key '{}' cannot be read ({}); it is dropped", account, key,
-			failure.what());
+		report_candidate(account, "brain_file", std::format("brain file key '{}' cannot be read ({}); it is dropped", key, failure.what()),
+			"was the brain file edited by hand or written by another version");
 	}
 }
 
@@ -333,8 +334,8 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 			m_plan = plan_from_json(entry);
 			if (!m_plan)
 			{
-				hb::logger::warn<hb::log_channel::brain>("{}: report candidate: the stat plan in the brain file cannot be used; a new one is chosen",
-					m_account);
+				report_candidate(m_account, "brain_file", "the stat plan in the brain file cannot be used; a new one is chosen",
+					"was the brain file edited by hand or written by another version");
 			}
 		});
 		read_key(root, "stat_progress", m_account, [this](const json& entry)
@@ -369,8 +370,8 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 		// Timestamped, so a second bad file never replaces the first one kept for the report
 		aside += std::format(".corrupt-{}", unix_seconds());
 		std::filesystem::rename(file, aside, ec);
-		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: brain file {} is unreadable ({}); moved to {}, starting fresh", m_account,
-			file.string(), failure.what(), ec ? "nowhere (rename failed)" : aside.filename().string());
+		report_candidate(m_account, "brain_file", std::format("brain file {} is unreadable ({}); moved to {}, starting fresh", file.string(),
+			failure.what(), ec ? "nowhere (rename failed)" : aside.filename().string()), "was the brain file edited by hand or written by another version");
 		return false;
 	}
 	hb::logger::log<hb::log_channel::brain>("{}: brain file read: build {}, {} sessions, {:.0f} s played, last level {}, stat plan {} ({} "

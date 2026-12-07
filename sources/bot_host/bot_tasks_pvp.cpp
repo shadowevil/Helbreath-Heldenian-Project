@@ -6,6 +6,7 @@
 #include "bot_log_channels.h"
 #include "bot_planner.h"
 #include "bot_survival.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
 #include <cstdlib>
@@ -157,8 +158,8 @@ task_result pvp_task::finish(task_context& context, bot_time now, bool won, std:
 	m_caster.abandon(context.session);
 	navigator& nav = context.session.navigation();
 	if (nav.status() == task_status::running) nav.cancel();
-	hb::logger::log<hb::log_channel::brain>("{}: pvp with {} ends after {:.1f} s, {} swings: {}", context.session.account(), m_name,
-		(now - m_started_ms) / 1000.0, m_swings, why);
+	think(thought_kind::pvp, context.session.account(), std::format("pvp with {} ends after {:.1f} s, {} swings: {}", m_name,
+		(now - m_started_ms) / 1000.0, m_swings, why));
 	note_end(context, won, now);
 	return task_result::finished;
 }
@@ -179,7 +180,7 @@ task_result pvp_task::update(task_context& context, bot_time now)
 		m_approach_since_ms = now;
 		m_next_odds_ms = now + context.config.pvp.scan_ms;
 		m_cast_distance = random_between(context.random, context.config.magic.cast_distance_min, context.config.magic.cast_distance_max);
-		hb::logger::log<hb::log_channel::brain>("{}: pvp: {} {} ({})", session.account(), answering() ? "answers" : "attacks", m_name, m_reason);
+		think(thought_kind::pvp, session.account(), std::format("pvp: {} {} ({})", answering() ? "answers" : "attacks", m_name, m_reason));
 	}
 	if (session.deaths() != m_seen_deaths) return finish(context, now, false, "it died");
 	if (m_caster.active())
@@ -211,8 +212,8 @@ task_result pvp_task::update(task_context& context, bot_time now)
 		const bool mine = landed || killing_swing;
 		if (!mine) return finish(context, now, false, "someone else's blow killed it");
 		note_end(context, true, now);
-		hb::logger::log<hb::log_channel::brain>("{}: pvp: killed {} on {} ({},{}) after {} swings", session.account(), m_name, nav.map_name(),
-			death->tile.x, death->tile.y, m_swings);
+		think(thought_kind::pvp, session.account(), std::format("pvp: killed {} on {} ({},{}) after {} swings", m_name, nav.map_name(),
+			death->tile.x, death->tile.y, m_swings));
 		m_caster.abandon(session);
 		m_death_tile = death->tile;
 		m_death_ms = death->at_ms;

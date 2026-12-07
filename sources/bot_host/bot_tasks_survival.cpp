@@ -5,6 +5,7 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_survival.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
 #include <format>
@@ -46,6 +47,15 @@ task_result survival_task::update(task_context& context, bot_time now)
 	if (session.current_state() != bot_session::state::in_game) return task_result::running;
 	if (session.deaths() != m_seen_deaths)
 	{
+		if (m_mode == mode::escape)
+		{
+			ask(session.account(), "escape_died", [&]
+			{
+				return std::format("Died during its escape on {} after {:.0f} s and {} flight legs{} (it fled at: {}): should it have fled sooner, "
+					"drunk, recalled or fought back?", session.navigation().map_name(), (now - m_started_ms) / 1000.0, m_flee_legs,
+					m_recall_tries > 0 ? std::format(", {} recall tries", m_recall_tries) : std::string(), m_reason);
+			});
+		}
 		finish(context, now, "it died (the restart heals)");
 		return task_result::finished;
 	}
@@ -82,9 +92,9 @@ void survival_task::begin(task_context& context, bot_time now)
 	m_checked_hp = session.hp();
 	m_zones = danger_zones(context.data, {session.navigation().map_name()}, character.level, character.max_hp);
 	m_hits.reset(session);
-	hb::logger::log<hb::log_channel::brain>("{}: {} on {} ({},{}) at {}/{} HP{}: {}", session.account(), m_mode == mode::escape ? "escapes"
+	think(thought_kind::escape, session.account(), std::format("{} on {} ({},{}) at {}/{} HP{}: {}", m_mode == mode::escape ? "escapes"
 		: m_mode == mode::logout_rest ? "rests before logging out" : "rests", session.navigation().map_name(), session.navigation().position().x,
-		session.navigation().position().y, session.hp(), character.max_hp, character.poisoned ? ", poisoned" : "", m_reason);
+		session.navigation().position().y, session.hp(), character.max_hp, character.poisoned ? ", poisoned" : "", m_reason));
 	if (m_mode == mode::escape)
 	{
 		m_last_hit_ms = now;   // it was attacked just now: the recall waits from here at least
@@ -165,13 +175,17 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	// off while the hits come from something it cannot see
 	if (m_flee_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
 	const navigator& nav = context.session.navigation();
-	const auto away = flee_from(nav.position(), last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms),
-		nearest_monster(context, 4), hit_lately(now));
+	const auto attacker = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms);
+	const auto nearest = nearest_monster(context, 4);
+	const auto away = flee_from(nav.position(), attacker, nearest, hit_lately(now));
 	if (!away) return false;
 	if (walk_away(context, *away, flee_distance))
 	{
 		++m_flee_legs;
 		m_phase = phase::flee;
+		keep_thought(thought_kind::escape, context.session.account(), std::format("flight leg {}: runs {}+ tiles from ({},{}) away from {} at ({},{})",
+			m_flee_legs, flee_distance, nav.position().x, nav.position().y, attacker ? "its attacker" : nearest ? "the nearest monster"
+			: "the unseen hits", away->x, away->y));
 		return true;
 	}
 	// Boxed in (no tile to run to): the tile search waits escape.leg_retry_ms rather than run every tick; a step in flight is no box
@@ -187,8 +201,8 @@ void survival_task::update_flee(task_context& context, bot_time now)
 	const bool pressed = hit_lately(now) || nearest_monster(context, 3);
 	if (pressed && flee_leg(context, now)) return;
 	m_phase = phase::recall;
-	hb::logger::log<hb::log_channel::brain>("{}: fled {} legs to {} ({},{}) at {} HP", context.session.account(), m_flee_legs, nav.map_name(),
-		nav.position().x, nav.position().y, context.session.hp());
+	think(thought_kind::escape, context.session.account(), std::format("fled {} legs to {} ({},{}) at {} HP", m_flee_legs, nav.map_name(),
+		nav.position().x, nav.position().y, context.session.hp()));
 }
 
 void survival_task::update_recall(task_context& context, bot_time now)
@@ -202,8 +216,8 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		{
 			m_recalled = true;
 			context.brain.note_recall();
-			hb::logger::log<hb::log_channel::brain>("{}: recalled to {} ({},{}) at {} HP", session.account(), nav.map_name(), nav.position().x,
-				nav.position().y, session.hp());
+			think(thought_kind::escape, session.account(), std::format("recalled to {} ({},{}) at {} HP", nav.map_name(), nav.position().x,
+				nav.position().y, session.hp()));
 			m_zones = danger_zones(context.data, {nav.map_name()}, character.level, character.max_hp);
 			settle(context, now);
 			return;
@@ -211,8 +225,16 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		const bool refused = character.uses_refused > m_refused_before || character.recalls_refused > m_restricted_before;
 		if (!refused && !reached(now, *m_recall_sent_ms + recall_answer_ms)) return;
 		m_recall_sent_ms.reset();
-		hb::logger::log<hb::log_channel::brain>("{}: recall {} (try {} of {})", session.account(), refused ? "refused" : "unanswered", m_recall_tries,
-			max_recall_tries);
+		think(thought_kind::escape, session.account(), std::format("recall {} (try {} of {})", refused ? "refused" : "unanswered", m_recall_tries,
+			max_recall_tries));
+		if (refused && m_recall_tries >= context.config.thoughts.refusals_to_ask)
+		{
+			ask(session.account(), "refused:recall", [&]
+			{
+				return std::format("Recall refused {} times by the server on {} at {} HP, waiting out a {} ms lock after each hit: is this rule known?",
+					m_recall_tries, nav.map_name(), session.hp(), m_recall_wait_ms);
+			});
+		}
 		if (m_recall_tries >= max_recall_tries)
 		{
 			settle(context, now);
@@ -230,8 +252,8 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	const bool by_spell = !scroll && can_cast_recall(context);
 	if (!scroll && !by_spell)
 	{
-		hb::logger::log<hb::log_channel::brain>("{}: no recall scroll{}; rests where it fled to", session.account(),
-			knows_spell(character, spell_id::recall) ? " (it knows the recall spell but cannot cast it now)" : "");
+		think(thought_kind::escape, session.account(), std::format("no recall scroll{}; rests where it fled to",
+			knows_spell(character, spell_id::recall) ? " (it knows the recall spell but cannot cast it now)" : ""));
 		settle(context, now);
 		return;
 	}
@@ -253,15 +275,15 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		if (!m_caster.begin(session, context.data, spell_id::recall, nav.position(), nav.view().own_id(), now)) return;
 		++m_recall_tries;
 		m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
-		hb::logger::log<hb::log_channel::brain>("{}: casts the recall spell at {} HP, {} MP (try {})", session.account(), session.hp(), character.mp,
-			m_recall_tries);
+		think(thought_kind::escape, session.account(), std::format("casts the recall spell at {} HP, {} MP (try {})", session.hp(), character.mp,
+			m_recall_tries));
 		return;
 	}
 	if (!context.brain.survival().use_recall(session, context.data, now)) return;   // a potion's answer is still out: next tick
 	++m_recall_tries;
 	m_recall_sent_ms = now;
 	m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
-	hb::logger::log<hb::log_channel::brain>("{}: reads a recall scroll at {} HP (try {})", session.account(), session.hp(), m_recall_tries);
+	think(thought_kind::escape, session.account(), std::format("reads a recall scroll at {} HP (try {})", session.hp(), m_recall_tries));
 }
 
 void survival_task::settle(task_context& context, bot_time now)
@@ -312,8 +334,8 @@ void survival_task::start_rest(task_context& context, bot_time now)
 	session.set_combat_mode(false);   // a resting player puts the weapon away
 	if (!first_rest) return;   // once a task: a rest resumed after a defence or a settle says nothing new (HH-0666 review)
 	const navigator& nav = session.navigation();
-	hb::logger::log<hb::log_channel::brain>("{}: rests on {} ({},{}) from {}/{} HP, hunger {}{}", session.account(), nav.map_name(), nav.position().x,
-		nav.position().y, session.hp(), session.character().max_hp, session.character().hunger, session.character().poisoned ? ", poisoned" : "");
+	think(thought_kind::escape, session.account(), std::format("rests on {} ({},{}) from {}/{} HP, hunger {}{}", nav.map_name(), nav.position().x,
+		nav.position().y, session.hp(), session.character().max_hp, session.character().hunger, session.character().poisoned ? ", poisoned" : ""));
 }
 
 bool survival_task::rested(const task_context& context) const
@@ -344,7 +366,9 @@ void survival_task::update_rest(task_context& context, bot_time now)
 	const bot_time limit = m_mode == mode::logout_rest ? logout_rest_limit_ms : rest_limit_ms;
 	if (reached(now, *m_rest_started_ms + limit))
 	{
-		finish(context, now, std::format("{} min up", limit / 60000));
+		const std::string why = std::format("{} min up", limit / 60000);
+		ask_failed_escape(context, now, why);
+		finish(context, now, why);
 		return;
 	}
 	if (reached(now, m_next_check_ms))
@@ -355,7 +379,9 @@ void survival_task::update_rest(task_context& context, bot_time now)
 		// A poisoned bot resting for its logout waits for the cure (a chance every tick), whatever its HP does
 		if (m_stalls >= max_stalls && !(m_mode == mode::logout_rest && session.character().poisoned))
 		{
-			finish(context, now, std::format("its HP does not come back (hunger {}: regeneration stops at 0 until it eats)", session.character().hunger));
+			const std::string why = std::format("its HP does not come back (hunger {}: regeneration stops at 0 until it eats)", session.character().hunger);
+			ask_failed_escape(context, now, why);
+			finish(context, now, why);
 			return;
 		}
 	}
@@ -397,8 +423,8 @@ void survival_task::update_cast(task_context& context, bot_time now)
 	if (m_phase != phase::recall || m_recall_sent_ms) return;
 	if (m_recall_tries >= max_recall_tries)
 	{
-		hb::logger::log<hb::log_channel::brain>("{}: recall spell {} (try {} of {})", context.session.account(), cast_outcome_name(outcome), m_recall_tries,
-			max_recall_tries);
+		think(thought_kind::escape, context.session.account(), std::format("recall spell {} (try {} of {})", cast_outcome_name(outcome), m_recall_tries,
+			max_recall_tries));
 		settle(context, now);
 		return;
 	}
@@ -417,10 +443,23 @@ void survival_task::finish(task_context& context, bot_time now, std::string_view
 {
 	m_caster.abandon(context.session);
 	const bot_session& session = context.session;
-	hb::logger::log<hb::log_channel::brain>("{}: {} over after {:.0f} s: {} ({} HP{}{}{})", session.account(), name(),
-		(now - m_started_ms) / 1000.0, why, session.hp(), m_phase == phase::rest ? std::format(", from {}", m_hp_at_rest) : std::string(),
-		m_mode == mode::escape ? std::format(", {} flight legs", m_flee_legs) : std::string(), m_recalled ? ", recalled" : "");
+	think(thought_kind::escape, session.account(), std::format("{} over after {:.0f} s: {} ({} HP{}{}{})", name(), (now - m_started_ms) / 1000.0,
+		why, session.hp(), m_phase == phase::rest ? std::format(", from {}", m_hp_at_rest) : std::string(),
+		m_mode == mode::escape ? std::format(", {} flight legs", m_flee_legs) : std::string(), m_recalled ? ", recalled" : ""));
 	m_phase = phase::done;
+}
+
+void survival_task::ask_failed_escape(const task_context& context, bot_time now, std::string_view why) const
+{
+	if (m_mode != mode::escape) return;
+	const bot_session& session = context.session;
+	ask(session.account(), "escape_failed", [&]
+	{
+		return std::format("Its escape on {} ended at {}/{} HP after {:.0f} s and {} flight legs{}{}: {} (it fled at: {}) - should it have recalled, "
+			"drunk, eaten or left the map instead?", session.navigation().map_name(), session.hp(), session.character().max_hp,
+			(now - m_started_ms) / 1000.0, m_flee_legs, m_recall_tries > 0 ? std::format(", {} recall tries", m_recall_tries) : std::string(),
+			m_recalled ? ", recalled" : "", why, m_reason);
+	});
 }
 
 } // namespace hb::bot_host

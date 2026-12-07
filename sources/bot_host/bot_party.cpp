@@ -8,6 +8,7 @@
 #include "bot_pack.h"
 #include "bot_tasks.h"
 #include "bot_wire.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include "net_constants.h"
 #include "net_messages.h"
@@ -275,7 +276,7 @@ bool party_driver::ask(social_tick& tick, std::string_view name, std::string_vie
 	m_asked[key] = tick.now;
 	m_pending = ask_out{std::string(name), tick.now, party.refusals(), to_invitee};
 	if (to_invitee) m_invite.reset();   // its hold stays on for the ask
-	hb::logger::log<hb::log_channel::brain>("{}: party: asks to join {} ({})", tick.account(), name, why);
+	think(thought_kind::social, tick.account(), std::format("party: asks to join {} ({})", name, why));
 	return true;
 }
 
@@ -290,7 +291,7 @@ void party_driver::leave(social_tick& tick, std::string_view why)
 	if ((!party.in_party() && !m_pending) || m_leave_sent) return;
 	tick.session.leave_party();   // also withdraws a pending ask (party_manager.cpp)
 	m_leave_sent = party.in_party();   // an ask withdrawn is done at once; a party left waits for the server's word
-	hb::logger::log<hb::log_channel::brain>("{}: party: {} ({})", tick.account(), party.in_party() ? "leaves its party" : "withdraws its ask", why);
+	think(thought_kind::social, tick.account(), std::format("party: {} ({})", party.in_party() ? "leaves its party" : "withdraws its ask", why));
 	m_pending.reset();
 }
 
@@ -343,7 +344,7 @@ void party_driver::answer_queries(social_tick& tick)
 	}
 	tick.session.answer_party(accept);
 	m_answered[ascii_lower(m_query->name)] = tick.now;
-	hb::logger::log<hb::log_channel::brain>("{}: party: {} {}'s ask", tick.account(), accept ? "accepts" : "declines", m_query->name);
+	think(thought_kind::social, tick.account(), std::format("party: {} {}'s ask", accept ? "accepts" : "declines", m_query->name));
 	if (accept && m_party_spot.empty()) m_party_spot = tick.spot;
 	m_query.reset();
 }
@@ -354,7 +355,7 @@ void party_driver::follow_ask(social_tick& tick)
 	const party_state& party = tick.session.social().party;
 	if (party.in_party())
 	{
-		hb::logger::log<hb::log_channel::brain>("{}: party: joined {}'s party", tick.account(), m_pending->name);
+		think(thought_kind::social, tick.account(), std::format("party: joined {}'s party", m_pending->name));
 		m_party_spot = tick.spot;
 		m_pending.reset();
 		return;
@@ -483,8 +484,8 @@ bool party_driver::start_invite(social_tick& tick, const std::string& name)
 	if (tick.invites) tick.invites->claim(name, tick.now);   // and one from the whole host per invite_target_cooldown_seconds
 	m_invite = party_invite{name, tick.social.hold_until(), false, tick.social.hold_until(), hold_before};
 	++m_misses.invites;
-	hb::logger::log<hb::log_channel::brain>("{}: party: invites {} (puts its weapon away, waits {} s for their ask)", tick.account(), name,
-		tick.config.party.invite_wait_seconds);
+	think(thought_kind::social, tick.account(), std::format("party: invites {} (puts its weapon away, waits {} s for their ask)", name,
+		tick.config.party.invite_wait_seconds));
 	return true;
 }
 

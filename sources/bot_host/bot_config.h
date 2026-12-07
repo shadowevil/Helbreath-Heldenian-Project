@@ -577,6 +577,29 @@ struct trade_settings
 	double value_slip_share = 0.1;         // a slip misjudges a price by up to this share (the floors still hold) (0..0.5)
 };
 
+/// <summary>The thought stream (HH-0698, bot_thoughts.h): each bot's reasoning, choices and questions kept in memory and served on
+/// 127.0.0.1 for live tuning; written to disk only by a save. Each key has its range; a value outside it fails the load.</summary>
+/// <tags>bots.json, thoughts, endpoint</tags>
+/// <remarks>The endpoint listens on 127.0.0.1 only, like the server's bot socket (d-149); the client bridges use 8891-8898 and the agent
+/// tooling's tests 8899, so the default sits beside the server's bot port instead.</remarks>
+struct thought_settings
+{
+	bool enabled = true;                  // off: no thought is kept and no endpoint opens (the log lines stay)
+	bool to_log = true;                   // the thoughts fed from brain log lines still go to the log (report candidates always do)
+	int buffer_size = 500;                // thoughts kept per bot, the oldest out first (20..5000)
+	int port = 9911;                      // the endpoint's port on 127.0.0.1 (1024..65535)
+	double close_share = 0.05;            // a runner-up scoring within this share of the pick is asked about (0..0.5)
+	int question_repeat_seconds = 300;    // one question per bot and topic this often (10..86400)
+	int beatable_rounds = 8;              // an escape with HP for this many rounds of its threat is asked about (1..100)
+	int refusals_to_ask = 2;              // server refusals in a row before a question (1..20)
+	int max_connections = 4;              // endpoint connections at once; more are closed at once (1..64)
+	int default_lines = 100;              // lines a query returns without limit= (1..20000)
+	int max_reply_lines = 1000;           // the most limit= may ask for (10..20000)
+	int max_reply_kb = 256;               // a reply is cut at this size (16..8192)
+	int request_timeout_ms = 3000;        // a connection that sends no whole request this long is closed (200..60000)
+	int save_cooldown_seconds = 30;       // one /save this often; another inside it is refused (429) (1..3600)
+};
+
 /// <summary>A whole-number range in bots.json, [min, max].</summary>
 /// <tags>bots.json, range</tags>
 struct count_range
@@ -644,6 +667,7 @@ struct bot_config
 	chat_settings chat;
 	party_settings party;
 	trade_settings trade;
+	thought_settings thoughts;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

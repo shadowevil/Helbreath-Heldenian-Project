@@ -30,6 +30,8 @@
 #include "bot_population.h"
 #include "bot_session.h"
 #include "bot_spots.h"
+#include "bot_thought_server.h"
+#include "bot_thoughts.h"
 #include "bot_walk_test.h"
 #include "log.h"
 #include "version.h"
@@ -241,6 +243,9 @@ static int run_wave(const bot_config& config, const std::vector<std::string>& na
 	net_service net;
 	const session_context context{config, names, std::move(secret), net, world, data, knowledge_dir, chat};
 	bot_population population(context, log_dir);
+	// The thought stream's endpoint (HH-0698): 127.0.0.1 only; a port it cannot have is a warning, the run goes on
+	thought_server thought_endpoint(thoughts(), log_dir);
+	if (config.thoughts.enabled) thought_endpoint.start();
 #ifndef NDEBUG
 	if (parsed.inject_fault)
 	{
@@ -314,6 +319,7 @@ static int run(int argc, char** argv)
 	// Settings first, so a first run writes them even when the secret is not there yet
 	auto config = load_or_create_config(config_dir);
 	if (!config) return 1;
+	thoughts().configure(config->thoughts);
 	const auto names = load_or_create_names(config_dir);
 	if (!names) return 1;
 	const auto chat = load_or_create_chat_book(config_dir);

@@ -443,6 +443,27 @@ static void for_each_trade_key(settings_type& s, visitor&& visit)
 	visit("value_slip_share", s.value_slip_share, 0.0, 0.5);
 }
 
+/// <summary>The thought stream keys with their ranges (d-167, HH-0698), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, thoughts</tags>
+template <typename settings_type, typename visitor>
+static void for_each_thought_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("to_log", s.to_log, false, true);
+	visit("buffer_size", s.buffer_size, 20, 5000);
+	visit("port", s.port, 1024, 65535);
+	visit("close_share", s.close_share, 0.0, 0.5);
+	visit("question_repeat_seconds", s.question_repeat_seconds, 10, 86400);
+	visit("beatable_rounds", s.beatable_rounds, 1, 100);
+	visit("refusals_to_ask", s.refusals_to_ask, 1, 20);
+	visit("max_connections", s.max_connections, 1, 64);
+	visit("default_lines", s.default_lines, 1, 20000);
+	visit("max_reply_lines", s.max_reply_lines, 10, 20000);
+	visit("max_reply_kb", s.max_reply_kb, 16, 8192);
+	visit("request_timeout_ms", s.request_timeout_ms, 200, 60000);
+	visit("save_cooldown_seconds", s.save_cooldown_seconds, 1, 3600);
+}
+
 /// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
 /// The [min, max] keys are for_each_movement_range.</summary>
 /// <tags>bots.json, movement</tags>
@@ -547,6 +568,8 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json trade = ordered_json::object();
 	for_each_trade_key(config.trade, [&trade](const char* name, const auto& field, auto, auto) { trade[name] = field; });
 	trade["rarity_source"] = config.trade.rarity_source;
+	ordered_json thoughts = ordered_json::object();
+	for_each_thought_key(config.thoughts, [&thoughts](const char* name, const auto& field, auto, auto) { thoughts[name] = field; });
 
 	return {
 		{"server", {
@@ -613,6 +636,7 @@ static ordered_json to_json(const bot_config& config)
 		{"chat", chat},
 		{"party", party},
 		{"trade", trade},
+		{"thoughts", thoughts},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -896,6 +920,11 @@ static bot_config from_json(const ordered_json& root)
 	if (config.trade.rarity_rare_drop >= config.trade.rarity_common_drop)
 	{
 		bad += std::format("{}trade.rarity_rare_drop is not below rarity_common_drop", bad.empty() ? "" : "; ");
+	}
+	read_section("thoughts", config.thoughts, [](auto& s, auto&& visit) { for_each_thought_key(s, visit); });
+	if (config.thoughts.default_lines > config.thoughts.max_reply_lines)
+	{
+		bad += std::format("{}thoughts.default_lines is above max_reply_lines", bad.empty() ? "" : "; ");
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

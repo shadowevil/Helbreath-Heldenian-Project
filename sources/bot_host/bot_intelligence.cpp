@@ -1,10 +1,10 @@
 // bot_intelligence.cpp: the mistake curve. Notes: bot_intelligence.h.
 
 #include "bot_intelligence.h"
-#include "bot_log_channels.h"
-#include "log.h"
+#include "bot_thoughts.h"
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <vector>
 
 namespace hb::bot_host
@@ -68,7 +68,7 @@ std::optional<std::size_t> wits::worse_pick(std::span<const double> scores, std:
 
 void wits::note(std::string_view account, std::string_view kind, std::string_view detail) const
 {
-	hb::logger::debug<hb::log_channel::brain>("{}: mistake {} (intelligence {:.2f}): {}", account, kind, intelligence, detail);
+	think(thought_kind::mistake, account, std::format("mistake {} (intelligence {:.2f}): {}", kind, intelligence, detail), hb::logger::level::debug);
 }
 
 std::optional<std::size_t> nth_best(std::span<const double> scores, std::size_t chosen, std::size_t depth)

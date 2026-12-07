@@ -7,6 +7,7 @@
 #include "bot_wire.h"
 #include "game/magic_types.h"
 #include "item/item_enums.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
@@ -637,6 +638,14 @@ int character_parser::place(const item_slot& item, bool may_merge)
 {
 	auto& bag = m_character.bag;
 	const item_info* info = m_data.item(item.item_id);
+	if (!info)
+	{
+		ask(m_account, "unknown_item", [&]
+		{
+			return std::format("Gained item {} (count {}) that world.db does not know, so it cannot use, value or stack it - is world.db behind "
+				"the server?", item.item_id, item.count);
+		});
+	}
 	if (may_merge && info && info->stackable)
 	{
 		const auto stack = std::find_if(bag.begin(), bag.end(), [&item](const item_slot& slot) { return slot.item_id == item.item_id; });
@@ -679,8 +688,8 @@ void character_parser::malformed(std::uint32_t msg_id, std::uint16_t code, std::
 	// Main thread only: one line per message type for the whole run, however many bots receive it
 	static std::set<std::pair<std::uint32_t, std::uint16_t>> logged;
 	if (!logged.insert({msg_id, code}).second) return;
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: message 0x{:08X}/0x{:04X} of {} bytes cannot be read; ignored (logged once)",
-		m_account, msg_id, code, size);
+	report_candidate(m_account, "unread_message", std::format("message 0x{:08X}/0x{:04X} of {} bytes cannot be read; ignored (logged once)", msg_id,
+		code, size), "has the server's message changed shape (protocol)");
 }
 
 } // namespace hb::bot_host

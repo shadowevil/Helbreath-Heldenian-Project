@@ -111,6 +111,9 @@ private:
 	/// <summary>Whether the rest's goal is met: the HP share, and for a logout no poison.</summary>
 	bool rested(const task_context& context) const;
 	void finish(task_context& context, bot_time now, std::string_view why);
+	/// <summary>An escape's rest that gave up (time up, HP not coming back) ends without the HP it fled for: asks the thought stream
+	/// whether it should have got away another way (HH-0698). Nothing for a rest that is not an escape's.</summary>
+	void ask_failed_escape(const task_context& context, bot_time now, std::string_view why) const;
 	/// <summary>Drives a cast out (the recall spell, a heal): its release starts the recall's answer wait; a recall that went nowhere
 	/// before its release spent a try (max_recall_tries, then it settles) and waits the recall lock out again. Every outcome goes to the brain.</summary>
 	void update_cast(task_context& context, bot_time now);

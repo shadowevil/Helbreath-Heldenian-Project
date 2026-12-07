@@ -241,7 +241,8 @@ private:
 	personality social_traits() const;
 	void on_character_known(const bot_session& session, bot_time now);
 	void note(const bot_session& session, bot_time now);
-	/// <summary>One line on the brain log: the goal scores of a choice (the chosen first) and the bot's state.</summary>
+	/// <summary>A plan thought (HH-0698): the goal scores of a choice (the chosen first) and the bot's state; the same line on the brain
+	/// log when brain.decision_log and thoughts.to_log are set.</summary>
 	void log_decision(const task_context& context, std::string_view scores) const;
 	/// <summary>A hunt at the spot bot_spots rank_spots and pick_spot choose from the whole catalogue (HH-0669: the exp per hour it
 	/// expects there, learned over its sessions, danger, curiosity, level band, depth), or first a William trip (william_task) when

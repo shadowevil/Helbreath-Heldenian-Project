@@ -10,6 +10,7 @@
 #include "bot_survival.h"
 #include "bot_wire.h"
 #include "item/item_enums.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
@@ -447,8 +448,8 @@ void trade_driver::update(social_tick& tick)
 		// The swap guard: the revision it valued, never simply the latest
 		tick.session.confirm_exchange(m_valued_revision);
 		m_confirmed = true;
-		hb::logger::log<hb::log_channel::brain>("{}: trade: confirms {}'s trade at revision {} ({}: takes {:.0f}, gives {:.0f})", tick.account(),
-			m_partner, m_valued_revision, verdict_name(m_verdict), m_view.theirs, m_view.mine);
+		think(thought_kind::social, tick.account(), std::format("trade: confirms {}'s trade at revision {} ({}: takes {:.0f}, gives {:.0f})",
+			m_partner, m_valued_revision, verdict_name(m_verdict), m_view.theirs, m_view.mine));
 	}
 }
 
@@ -506,8 +507,8 @@ void trade_driver::on_closed(social_tick& tick, bool completed)
 			m_cancelling ? " (by the bot)" : "");
 		return;
 	}
-	hb::logger::log<hb::log_channel::brain>("{}: trade: completed with {} ({}: took {:.0f}, gave {:.0f})", tick.account(), m_partner,
-		verdict_name(m_verdict), m_view.theirs, m_view.mine);
+	think(thought_kind::social, tick.account(), std::format("trade: completed with {} ({}: took {:.0f}, gave {:.0f})", m_partner,
+		verdict_name(m_verdict), m_view.theirs, m_view.mine));
 	if (m_sale_offered) tick.social.withdraw_sale();
 	if (m_purchase_offered) tick.social.bought();
 	tell_partner(tick, m_verdict == trade_verdict::gift ? "trade.thanks_gift" : "trade.thanks_deal");
@@ -627,7 +628,7 @@ void trade_driver::decline(social_tick& tick, std::string_view group, std::strin
 	m_cancelling = true;
 	m_confirm_at_ms.reset();
 	m_cooldown[ascii_lower(m_partner)] = tick.now + static_cast<bot_time>(tick.config.trade.partner_cooldown_seconds) * 1000;
-	hb::logger::log<hb::log_channel::brain>("{}: trade: declines {}'s trade ({})", tick.account(), m_partner, why);
+	think(thought_kind::social, tick.account(), std::format("trade: declines {}'s trade ({})", m_partner, why));
 	tell_partner(tick, group);
 }
 

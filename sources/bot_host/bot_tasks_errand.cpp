@@ -6,6 +6,7 @@
 #include "bot_log_channels.h"
 #include "bot_planner.h"
 #include "item/item_enums.h"
+#include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
 #include <format>
@@ -249,11 +250,11 @@ void errand_task::plan(task_context& context)
 
 	std::string stops;
 	for (const stop s : m_stops) stops += std::format("{}{}", stops.empty() ? "" : ", ", stop_name(s));
-	hb::logger::log<hb::log_channel::brain>("{}: errand ({}): {}; {} to sell, supplies ~{} gold, {}{}, gold {} carried + {} banked", context.session.account(),
+	think(thought_kind::errand, context.session.account(), std::format("errand ({}): {}; {} to sell, supplies ~{} gold, {}{}, gold {} carried + {} banked",
 		m_reason, stops.empty() ? "no stops" : stops, sells, m_supply_estimate,
 		offer ? std::format("upgrade {} ~{} gold{}", context.data.item(offer->item_id)->name, offer->total(), offer->manual_id ? " with its manual" : "")
 			: repair_slot >= 0 ? std::format("repair ~{} gold", repair_cost) : std::string("no weapon work"),
-		spell ? std::format(", spell {} {} gold", spell->name, spell->gold_cost) : std::string(), carried, banked);
+		spell ? std::format(", spell {} {} gold", spell->name, spell->gold_cost) : std::string(), carried, banked));
 }
 
 void errand_task::begin_stop(task_context& context)
@@ -903,10 +904,10 @@ task_result errand_task::finish(task_context& context, bool ok, std::string_view
 	const bot_character& character = context.session.character();
 	settle(character);
 	const item_info* weapon = context.data.item(equipped_weapon(context.data, character));
-	hb::logger::log<hb::log_channel::brain>("{}: errand {} ({}): sold {} items for {} gold, bought {} for {} gold, banked {} gold and {} items, "
-		"repaired {}, equipped {}, manuals {}; {} of {} stops failed; gold {}, weapon {}", context.session.account(), ok ? "done" : "failed", why,
+	think(thought_kind::errand, context.session.account(), std::format("errand {} ({}): sold {} items for {} gold, bought {} for {} gold, banked {} "
+		"gold and {} items, repaired {}, equipped {}, manuals {}; {} of {} stops failed; gold {}, weapon {}", ok ? "done" : "failed", why,
 		m_totals.items_sold, m_totals.sold_gold, m_totals.items_bought, m_totals.spent_gold, m_totals.banked_gold, m_totals.items_banked,
-		m_totals.repaired, m_totals.equipped, m_totals.skills_read, m_failed_stops, m_stops.size(), character.gold(), weapon ? weapon->name : "fists");
+		m_totals.repaired, m_totals.equipped, m_totals.skills_read, m_failed_stops, m_stops.size(), character.gold(), weapon ? weapon->name : "fists"));
 	context.brain.note_errand(ok, m_totals, context.session, now_ms());
 	if (ok) return task_result::finished;
 	m_failure = std::format("errand: {}", why);
