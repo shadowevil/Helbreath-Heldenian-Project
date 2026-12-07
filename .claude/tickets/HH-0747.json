@@ -1,0 +1,24 @@
+{
+  "id": "HH-0747",
+  "summary": "One precise-sleep path: client precise_sleep_until vs new sleep_until_precise (d-049)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-12-07T23:13:33Z",
+  "updated": "2026-12-07T23:13:33Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0742"
+    ]
+  },
+  "body": "HH-0742 added `hb::shared::platform::sleep_until_precise` (`sources/dependencies/shared/util/sleep_until_precise.h/.cpp`): a high-resolution waitable timer on Windows and `clock_nanosleep` on Linux, used by the server and bot host loops. The client already has its own spin-based `hb::shared::util::precise_sleep_until` (`precise_sleep.h`) and `hb::platform::set_timer_resolution` (`platform_headers.h:270`). That makes two precise-sleep paths, against d-049 (no parallel paths). The new one also sits in `util/` under a `platform` namespace.\n\n**Done when:** the client frame pacing uses the one shared function (or a documented reason keeps a spin for its sub-ms frame timing), the old helper is removed, and the namespace and folder match.\n\nSource: HH-0742 review, 2026-12-07.\n"
+}
