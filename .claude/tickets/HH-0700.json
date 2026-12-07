@@ -1,7 +1,7 @@
 {
   "id": "HH-0700",
   "summary": "Travelling bot loops for minutes on trivial prey at the view edge (pick, out of sight, travel, repeat)",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T14:30:28Z",
-  "updated": "2026-12-07T15:32:53Z",
+  "updated": "2026-12-07T15:42:56Z",
   "links": {
     "commits": [],
     "files": [],
@@ -40,15 +40,15 @@
         {
           "id": "S2",
           "title": "Build, brain-check, review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T15:30:47Z",
-          "done": null
+          "done": "2026-12-07T15:42:55Z"
         },
         {
           "id": "S3",
           "title": "Live: no 0-kill pick/lose loop over a few minutes",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-07T15:42:56Z",
           "done": null
         }
       ]
