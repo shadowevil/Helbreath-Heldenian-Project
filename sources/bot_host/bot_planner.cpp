@@ -200,6 +200,43 @@ bool attacker_overrides(give_up::type why)
 	return why == give_up::lost || why == give_up::retreat || why == give_up::ending || why == give_up::pack;
 }
 
+leave_hold leave_entry_hold(bool boxed, bool override_allowed, bool cooling)
+{
+	if (boxed) return leave_hold::soft;
+	if (!override_allowed) return leave_hold::hard;
+	return cooling ? leave_hold::soft : leave_hold::none;
+}
+
+std::optional<std::pair<std::size_t, bool>> pick_with_holds(const std::vector<double>& values, const std::vector<bool>& held,
+	const std::vector<bool>& adjacent)
+{
+	bool held_open = false;
+	for (std::size_t i = 0; i < values.size(); ++i) held_open = held_open || (held[i] && values[i] >= 0.0);
+	for (const bool held_pass : {false, true})
+	{
+		std::optional<std::size_t> best;
+		for (std::size_t i = 0; i < values.size(); ++i)
+		{
+			if (held[i] != held_pass || values[i] < 0.0 || (!held_pass && held_open && !adjacent[i])) continue;
+			if (!best || values[i] > values[*best]) best = i;
+		}
+		if (best) return std::pair{*best, held_pass};
+	}
+	return std::nullopt;
+}
+
+std::vector<double> break_out_without_left(std::vector<double> scores, const std::vector<bool>& left)
+{
+	bool fresh_open = false;
+	for (std::size_t i = 0; i < scores.size(); ++i) fresh_open = fresh_open || (!left[i] && scores[i] >= 0.0);
+	if (!fresh_open) return scores;
+	for (std::size_t i = 0; i < scores.size(); ++i)
+	{
+		if (left[i]) scores[i] = -1.0;
+	}
+	return scores;
+}
+
 bool own_landed_hit(int swings, int swings_at_last_hit, bool others_hitting)
 {
 	return swings > swings_at_last_hit && !others_hitting;

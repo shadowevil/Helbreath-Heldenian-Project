@@ -291,6 +291,9 @@ static void for_each_pack_key(settings_type& s, visitor&& visit)
 	visit("summary_seconds", s.summary_seconds, 10, 86400);
 	visit("box_in_free_sides", s.box_in_free_sides, 0, 7);
 	visit("box_in_min_adjacent", s.box_in_min_adjacent, 1, 8);
+	visit("leave_cooldown_ms", s.leave_cooldown_ms, 1000, 600000);
+	visit("leave_cooldown_pack_ms", s.leave_cooldown_pack_ms, 1000, 600000);
+	visit("boxed_recall_seconds", s.boxed_recall_seconds, 0, 600);
 }
 
 /// <summary>The hunt keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking.</summary>

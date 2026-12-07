@@ -388,6 +388,12 @@ struct pack_settings
 	// fights the attacker with the least HP left to open one. A late walk-out (a slip) waits as a late back-off does
 	int box_in_free_sides = 2;               // free sides at or below which it walks out (0..7; 0: only a closed ring is acted on)
 	int box_in_min_adjacent = 3;             // ... with this many attackers next to it or more (1..8)
+	// Leaves and boxes (HH-0736): a monster it just left is not taken again while a fresh one stands next to it, and a monster that
+	// hits it is not answered for this long after a leave unless nothing else stands next to it. Boxed in with no side opening, it
+	// reads a recall scroll
+	int leave_cooldown_ms = 20000;           // after any leave (1000..600000)
+	int leave_cooldown_pack_ms = 45000;      // after a pack leave: a ring closing, a pack aggroed (1000..600000)
+	int boxed_recall_seconds = 30;           // boxed in (no free side) this long, it reads a recall scroll; 0: never (0..600)
 };
 
 /// <summary>The hunt between fights (HH-0670): a player puts the weapon away while walking or waiting at a spot, and draws it to fight.

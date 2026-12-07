@@ -176,6 +176,43 @@ namespace give_up
 /// <tags>planner, combat, give up</tags>
 bool attacker_overrides(give_up::type why);
 
+/// <summary>What a live leave entry does to a monster in the scan (HH-0736): hard holds skip it; soft holds let it through every filter
+/// and take it only when nothing else passes them (pick_with_holds).</summary>
+/// <tags>planner, hunt, give up</tags>
+enum class leave_hold
+{
+	none,   // the entry gives way: the monster is an ordinary candidate
+	soft,   // boxed in, or a hitter within the leave's cooldown: a candidate of last resort
+	hard,   // left alone
+};
+
+/// <summary>The leave hold for a monster it left: boxed in, any neighbour is a way out, but a left one only as the last resort (it was
+/// re-picked every 30 ms before); a monster that hits it overrides an entry that allows it, but within the leave's cooldown only as the
+/// last resort.</summary>
+/// <tags>planner, hunt, give up</tags>
+leave_hold leave_entry_hold(bool boxed, bool override_allowed, bool cooling);
+
+/// <summary>The pick among candidates by value (values below 0 are closed): the best of those no leave entry holds, else the best held
+/// one (HH-0736). While a held one is open, a candidate not next to the bot does not pass it: the bot fights what is at it rather than
+/// walk away under its hits. The index, and whether it is a held one; nullopt when none is open.</summary>
+/// <tags>planner, hunt, give up</tags>
+std::optional<std::pair<std::size_t, bool>> pick_with_holds(const std::vector<double>& values, const std::vector<bool>& held,
+	const std::vector<bool>& adjacent);
+
+/// <summary>The break-out scores with every monster it left closed (-1) while another next to it is open: a weakest-first repick takes a
+/// fresh neighbour, and the left one only when it is all there is (HH-0736).</summary>
+/// <tags>planner, hunt, give up</tags>
+std::vector<double> break_out_without_left(std::vector<double> scores, const std::vector<bool>& left);
+
+/// <summary>A break-out pick (boxed in) of a monster it left starts its fight clock afresh: the stored time of the leave would end the
+/// fight at once on fight_overrun (HH-0736). Erases the monster's entry in fought.</summary>
+/// <tags>planner, hunt, give up</tags>
+template <typename ignored_map, typename fought_map, typename id_type>
+void restart_fight_clock(bool boxed, const ignored_map& ignored, fought_map& fought, id_type id)
+{
+	if (boxed && ignored.contains(id)) fought.erase(id);
+}
+
 /// <summary>Whether a rise in the target's damage entries may be the bot's own landed hit, which should wear its weapon (an equip's
 /// confirmation, bot_session::note_landed_hit): it swung since the last rise, and nobody else (a player's signs, damage beyond its own
 /// swings) hit the target in the courtesy window.</summary>

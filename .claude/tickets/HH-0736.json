@@ -1,7 +1,7 @@
 {
   "id": "HH-0736",
   "summary": "Bots: a boxed-in bot re-picks the target it just left, every 30 ms (overrun loop)",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "high",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:27Z",
-  "updated": "2026-12-07T22:48:53Z",
+  "updated": "2026-12-07T22:55:00Z",
   "links": {
     "commits": [],
     "files": [],
@@ -67,14 +67,14 @@
     {
       "id": "G3",
       "title": "Every new constant is a bots.json key with a default (d-167); brain checks cover the boxed case",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "bots.json keys with defaults, brain checks, build, review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T22:55:00Z",
+          "done": "2026-12-07T22:55:00Z"
         }
       ]
     }

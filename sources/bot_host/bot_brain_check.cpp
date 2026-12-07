@@ -389,6 +389,60 @@ static void check_retreat(check_list& checks)
 	checks.expect(should_retreat(30, 48, 0.0, 16), "retreat: below two of the monster's best hits, whatever the share");
 }
 
+static void check_leave_hold(check_list& checks)
+{
+	// HH-0736: bot-000019, boxed in by an attack_dummy it had left on fight_overrun, re-picked it every 30 ms (437 report candidates in 3 min)
+	checks.expect(leave_entry_hold(true, false, false) == leave_hold::soft && leave_entry_hold(true, true, true) == leave_hold::soft,
+		"leave hold: boxed in, a monster it left is a candidate of last resort, never an ordinary one (no re-pick loop)");
+	checks.expect(leave_entry_hold(false, false, false) == leave_hold::hard && leave_entry_hold(false, false, true) == leave_hold::hard,
+		"leave hold: not boxed, an entry that gives way to no attacker holds");
+	checks.expect(leave_entry_hold(false, true, false) == leave_hold::none,
+		"leave hold: past the cooldown a monster that hits it overrides an entry that allows it, as before");
+	checks.expect(leave_entry_hold(false, true, true) == leave_hold::soft,
+		"leave hold: within the cooldown a hitter is taken only when nothing else passes the filters");
+	// The scan's pick: a fresh candidate beats a held one; the held one is taken only when every fresh one was filtered out
+	const std::vector<double> boxed_values{0.4, 0.9};
+	checks.expect(pick_with_holds(boxed_values, {true, false}, {true, true}) == std::pair<std::size_t, bool>{1, false}
+		&& pick_with_holds(boxed_values, {false, true}, {true, true}) == std::pair<std::size_t, bool>{0, false},
+		"leave hold: boxed in with a fresh neighbour that passes the filters, that one is taken, whichever is the stronger");
+	const std::vector<double> only_held{0.4};
+	checks.expect(pick_with_holds(only_held, {true}, {true}) == std::pair<std::size_t, bool>{0, true},
+		"leave hold: boxed in and the only fresh neighbour filtered out (a player has it, a danger zone), the held one is taken");
+	checks.expect(pick_with_holds({-1.0, 0.5}, {false, false}, {true, true}) == std::pair<std::size_t, bool>{1, false}
+		&& !pick_with_holds({}, {}, {}) && !pick_with_holds({-1.0}, {true}, {true}),
+		"leave hold: closed values (below 0) are never taken, held or not, and nothing to pick is none");
+	// A held hitter at its side is not passed over for a candidate several tiles off, which the bot would walk to under its hits
+	checks.expect(pick_with_holds({0.4, 0.9}, {true, false}, {true, false}) == std::pair<std::size_t, bool>{0, true}
+		&& pick_with_holds({0.4, 0.9}, {true, false}, {true, true}) == std::pair<std::size_t, bool>{1, false}
+		&& pick_with_holds({-1.0, 0.9}, {true, false}, {true, false}) == std::pair<std::size_t, bool>{1, false},
+		"leave hold: a held hitter next to it beats a fresh candidate not next to it, loses to one next to it, and a closed one holds nothing");
+	// The weakest-first repick: a monster it left is not the weakest while another is next to it, and is when it is all there is
+	const std::vector<double> dummy_scores{50.0, 0.2};   // the left dummy has the best 1/hp_left score
+	const auto fresh_pick = break_out_target(break_out_without_left(dummy_scores, {true, false}));
+	const auto lone_pick = break_out_target(break_out_without_left({50.0, -1.0}, {true, false}));
+	checks.expect(fresh_pick == std::size_t{1} && lone_pick == std::size_t{0}
+		&& break_out_target(break_out_without_left(dummy_scores, {false, false})) == std::size_t{0},
+		"leave hold: the weakest-first repick passes over a monster it left for a fresh neighbour, and takes it when nothing else is next to it");
+	// The break-out pick starts the fight clock afresh: the stored time of an overrun leave ends the next tick, a fresh one does not
+	constexpr double slow_kill_s = 11.4;
+	const bot_time stored_ms = 200000;
+	checks.expect(fight_overrun(stored_ms, slow_kill_s) && !fight_overrun(0, slow_kill_s) && !fight_overrun(5000, slow_kill_s),
+		"leave hold: a break-out pick with its fight clock reset is no overrun at once (200 s stored, 0 s fresh)");
+	// The call the scan makes at a pick: boxed with a left monster, its stored fight time goes; otherwise it stays
+	const std::map<std::uint16_t, int> left_alone{{7, 1}};
+	std::map<std::uint16_t, int> fought{{7, 114000}, {8, 5000}};
+	restart_fight_clock(false, left_alone, fought, std::uint16_t{7});
+	checks.expect(fought.contains(7), "leave hold: a pick that is not boxed in keeps the stored fight time of a monster it left");
+	restart_fight_clock(true, left_alone, fought, std::uint16_t{8});
+	checks.expect(fought.contains(8), "leave hold: a boxed pick of a monster it never left keeps its fight time");
+	restart_fight_clock(true, left_alone, fought, std::uint16_t{7});
+	checks.expect(!fought.contains(7) && fought.contains(8),
+		"leave hold: a boxed break-out pick of a monster it left erases its stored fight time, and only its");
+	const pack_settings pack;
+	checks.expect(pack.leave_cooldown_pack_ms > pack.leave_cooldown_ms && pack.boxed_recall_seconds > 0,
+		"leave hold: the cooldown after a pack leave is longer, and the boxed recall is on by default");
+}
+
 static void check_fight_overrun(check_list& checks)
 {
 	// The HH-0664 live run: slime 11436, 2.2 s expected, 2540 swings over 33 min; rabbit 12600, 4.0 s expected, killed in 14.1 s
@@ -4178,7 +4232,15 @@ static void check_pack_config(check_list& checks, const std::filesystem::path& c
 	const auto crossed = load("{\"pack\": {\"back_off_min_tiles\": 5, \"back_off_max_tiles\": 3}}");
 	const auto bad_radius = load("{\"pack\": {\"closing_radius_tiles\": 0}}");
 	const auto bad_share = load("{\"pack\": {\"disengage_min_threat_share\": -0.1}}");
+	const auto leave_tuned = load("{\"pack\": {\"leave_cooldown_ms\": 5000, \"leave_cooldown_pack_ms\": 9000, \"boxed_recall_seconds\": 0}}");
+	const auto bad_cooldown = load("{\"pack\": {\"leave_cooldown_ms\": 10}}");
+	const auto bad_recall = load("{\"pack\": {\"boxed_recall_seconds\": 601}}");
 	const pack_settings defaults;
+	checks.expect(missing && missing->pack.leave_cooldown_ms == 20000 && missing->pack.leave_cooldown_pack_ms == 45000
+		&& missing->pack.boxed_recall_seconds == 30 && leave_tuned && leave_tuned->pack.leave_cooldown_ms == 5000
+		&& leave_tuned->pack.leave_cooldown_pack_ms == 9000 && leave_tuned->pack.boxed_recall_seconds == 0 && !bad_cooldown && !bad_recall,
+		"pack config: the leave cooldowns and the boxed recall keep their defaults (20000, 45000, 30) when missing, are read when set, and "
+		"a cooldown under 1000 ms or a recall wait past 600 s fails the load");
 	const bool missing_ok = missing && missing->pack.max_adjacent_base == defaults.max_adjacent_base
 		&& missing->pack.disengage_base == defaults.disengage_base && missing->pack.hold_ms == defaults.hold_ms
 		&& missing->pack.box_in_free_sides == 2 && missing->pack.box_in_min_adjacent == 3;
@@ -4262,6 +4324,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_courtesy(checks);
 	check_retreat(checks);
 	check_fight_overrun(checks);
+	check_leave_hold(checks);
 	check_give_ups(checks);
 	check_walk_away(checks);
 	check_pack(checks);

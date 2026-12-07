@@ -153,6 +153,13 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	// A back-off's hold at the wall or corridor tile it chose for its few sides is left alone
 	const bool at_ground = m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::loot
 		|| m_phase == phase::pause || (m_phase == phase::roam && session.navigation().status() != task_status::running);
+	if (!at_ground)
+	{
+		// A walk or a wait is no box: the recall's clock starts over, and a later box-in gets its own read
+		m_boxed_since_ms.reset();
+		m_boxed_recalled = false;
+	}
+	if (at_ground && check_boxed_recall(context, now)) return task_result::running;
 	if (at_ground && check_box_in(context, now)) return task_result::running;
 
 	switch (m_phase)
@@ -184,9 +191,13 @@ bool hunt_task::grace_over(bot_time now)
 
 void hunt_task::give_up_unkillable(task_context& context, bot_time now, tile_pos tile)
 {
-	report_candidate(context.session.account(), "unkillable", std::format("{} ({}) at ({},{}) not dead after {:.0f} s of fighting (expected {:.1f} "
-		"s); left, not taken again for {} min", npc_name(context.data, m_target_config), m_target, tile.x, tile.y, fought_ms(now) / 1000.0,
-		m_expected_kill_s, unkillable_ignore_ms / 60000), "does it heal, or is the kill-time estimate wrong for it");
+	const auto earlier = m_ignored.find(m_target);
+	if (earlier == m_ignored.end() || earlier->second.life != m_target_life || !earlier->second.overrun_noted)   // once an entry's life (HH-0736)
+	{
+		report_candidate(context.session.account(), "unkillable", std::format("{} ({}) at ({},{}) not dead after {:.0f} s of fighting (expected "
+			"{:.1f} s); left, not taken again for {} min", npc_name(context.data, m_target_config), m_target, tile.x, tile.y,
+			fought_ms(now) / 1000.0, m_expected_kill_s, unkillable_ignore_ms / 60000), "does it heal, or is the kill-time estimate wrong for it");
+	}
 	drop_target(context, now, unkillable_ignore_ms, give_up::overrun, "it does not die");
 	roam(context, now, tile, retreat_distance);
 }
@@ -1004,6 +1015,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	{
 		const seen_entity* npc = nullptr;
 		target_score score;
+		bool adjacent = false;
+		bool held = false;   // held by a leave entry that gives way only when nothing else passes the filters
 	};
 	std::vector<candidate> candidates;
 	std::vector<double> raw_values;   // before the pack's discount: what a slip goes by (it may pull from inside a pack)
@@ -1057,15 +1070,24 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	{
 		const bool attacker = attacks_me(*npc, from, now, attacker_window_ms);   // one it left for place or HP may still hit it: that one it may answer
 		if (npc->config_id < 0) continue;
+		bool held_by_entry = false;
 		// Such a hitter skips the place, detour and pack checks below
 		const bool hitter = wrap_up_hitter(hitters_only, attacker, hit_me_lately(*npc, now, attacker_window_ms));
 		if (const auto ignored = m_ignored.find(npc->id); ignored != m_ignored.end())
 		{
 			if (ignored->second.life != npc->life) m_ignored.erase(ignored);   // its id came back as another monster
-			else if (!(attacker && ignored->second.attacker_overrides) && !boxed)
+			else
 			{
-				if (hitter) reject_hitter(*npc, "left alone after a give-up", -1.0, false);
-				continue;   // ringed, any of them is a way out
+				// A soft hold (boxed in, or a hitter within the leave's cooldown) goes through every filter below and is taken only when
+				// nothing else passes them: the filters are the scan's own, not a prediction of them (HH-0736)
+				const leave_hold hold = leave_entry_hold(boxed, attacker && ignored->second.attacker_overrides,
+					!reached(now, ignored->second.cooldown_until_ms));
+				held_by_entry = hold == leave_hold::soft;
+				if (hold == leave_hold::hard)
+				{
+					if (hitter) reject_hitter(*npc, "left alone after a give-up", -1.0, false);
+					continue;
+				}
 			}
 		}
 		if (hitters_only && !hitter) continue;
@@ -1154,7 +1176,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const double value = boxed ? way_out : check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
 		const bool weighed = !m_defend && !boxed && !hitter && in_pack != pack.end();
 		const pack_neighbours around = weighed ? neighbours_of(pack, *in_pack, pack_rules) : pack_neighbours{};
-		candidates.push_back({npc, check.score});
+		candidates.push_back({npc, check.score, distance <= 1, held_by_entry});
 		raw_values.push_back(value);
 		attacking.push_back(attacker);
 		neighbour_counts.push_back(around.count);
@@ -1165,21 +1187,23 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	const std::vector<double> values = pack_values(raw_values, neighbour_counts, pulls, exempt, pack_rules);
 	std::size_t chosen = 0;   // best's place in candidates
 	int pack_rejected = 0;
-	for (std::size_t i = 0; i < values.size(); ++i)
+	std::vector<bool> held_flags;
+	std::vector<bool> adjacent_flags;
+	for (const candidate& each : candidates)
 	{
-		if (values[i] < 0.0)
-		{
-			++pack_rejected;
-			continue;
-		}
-		if (!best || values[i] > best_value)
-		{
-			chosen = i;
-			best = candidates[i].npc;
-			best_score = candidates[i].score;
-			best_value = values[i];
-		}
+		held_flags.push_back(each.held);
+		adjacent_flags.push_back(each.adjacent);
 	}
+	bool best_held = false;
+	if (const auto pick = pick_with_holds(values, held_flags, adjacent_flags))
+	{
+		chosen = pick->first;
+		best_held = pick->second;
+		best = candidates[chosen].npc;
+		best_score = candidates[chosen].score;
+		best_value = values[chosen];
+	}
+	for (std::size_t i = 0; i < values.size(); ++i) pack_rejected += values[i] < 0.0 && !candidates[i].held ? 1 : 0;
 	if (pack_rejected > 0)
 	{
 		++m_pack_rejects;
@@ -1204,7 +1228,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	// pack
 	const std::vector<double> slip_scores = slip_target_scores(raw_values, attacking);
 	std::optional<std::size_t> other;
-	if (runner_up(slip_scores, chosen) && wit.slips(context.random)) other = wit.worse_pick(slip_scores, chosen, context.random);
+	if (!best_held && runner_up(slip_scores, chosen) && wit.slips(context.random)) other = wit.worse_pick(slip_scores, chosen, context.random);
+	if (other && candidates[*other].held) other.reset();   // a slip never takes what a leave entry holds
 	if (other)
 	{
 		const bool packed = values[*other] < 0.0 || neighbour_counts[*other] > 0;
@@ -1227,6 +1252,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 			: std::format("values after the pack discount, {} passed over for a pack", pack_rejected), "");
 	}
 
+	restart_fight_clock(boxed, m_ignored, m_fought_ms, best->id);
 	m_target = best->id;
 	m_target_config = best->config_id;
 	m_target_life = best->life;
@@ -1297,11 +1323,21 @@ void hunt_task::drop_target(task_context& context, bot_time now, bot_time ignore
 	if (m_target != 0)
 	{
 		close_fight_pack(context);
-		m_ignored[m_target] = ignore_entry{now + ignore_ms, attacker_overrides(kind), m_target_life};
+		const pack_settings& pack_rules = context.config.pack;
+		const bot_time cooldown_ms = kind == give_up::pack ? pack_rules.leave_cooldown_pack_ms : pack_rules.leave_cooldown_ms;
+		// The entry lasts at least its cooldown, or the cooldown would end with it (HH-0736)
+		const auto earlier = m_ignored.find(m_target);
+		const bool repeat_overrun = kind == give_up::overrun && earlier != m_ignored.end() && earlier->second.life == m_target_life
+			&& earlier->second.overrun_noted;
+		m_ignored[m_target] = ignore_entry{now + std::max(ignore_ms, cooldown_ms), attacker_overrides(kind), now + cooldown_ms,
+			kind == give_up::overrun, m_target_life};
 		m_fought_ms[m_target] = fought_time{m_target_life, fought_ms(now)};   // fight_overrun counts every fight with the same monster
 		if (kind == give_up::courtesy) context.brain.note_courtesy();
-		think(thought_kind::target, context.session.account(), std::format("left {} ({}) after {} swings: {}", npc_name(context.data, m_target_config),
-			m_target, m_swings, why), kind == give_up::courtesy ? hb::logger::level::log : hb::logger::level::debug);
+		if (!repeat_overrun)   // boxed in with only it next to it, each overrun leaves it again: told once while its entry lasts
+		{
+			think(thought_kind::target, context.session.account(), std::format("left {} ({}) after {} swings: {}", npc_name(context.data,
+				m_target_config), m_target, m_swings, why), kind == give_up::courtesy ? hb::logger::level::log : hb::logger::level::debug);
+		}
 	}
 	m_target = 0;
 	navigator& nav = context.session.navigation();
@@ -1508,10 +1544,19 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	if (!boxed) m_box_repicked = false;
 	else if (!std::exchange(m_box_repicked, true))
 	{
-		const auto weakest = break_out_target(break_out_scores(pack, nav.position()));
+		// A monster it left is the weakest only when it is all there is: the fresh target is not swapped for it (HH-0736)
+		std::vector<bool> left;
+		for (const pack_npc& other : pack) left.push_back(m_ignored.contains(other.id));
+		const auto weakest = break_out_target(break_out_without_left(break_out_scores(pack, nav.position()), left));
 		if (weakest && pack[*weakest].id != m_target)
 		{
+			// The target it turns from is no monster it left: no entry for it, or both would be held and the scan would take the dummy
+			const std::uint16_t turned_from = m_target;
+			const auto entry = m_ignored.find(turned_from);
+			const std::optional<ignore_entry> before = entry != m_ignored.end() ? std::optional<ignore_entry>(entry->second) : std::nullopt;
 			drop_target(context, now, ignore_lost_ms, give_up::pack, "boxed in: the weakest next to it first");
+			if (before) m_ignored[turned_from] = *before;
+			else m_ignored.erase(turned_from);
 			scan(context, now);
 			return;
 		}
@@ -1833,6 +1878,27 @@ bool hunt_task::check_box_in(task_context& context, bot_time now)
 		else count_flight_if_walked(nav);
 		m_box_counted = true;
 	}
+	return true;
+}
+
+bool hunt_task::check_boxed_recall(task_context& context, bot_time now)
+{
+	const int wait_s = context.config.pack.boxed_recall_seconds;
+	if (context.session.navigation().free_sides(now) > 0)
+	{
+		m_boxed_since_ms.reset();
+		m_boxed_recalled = false;
+		return false;
+	}
+	if (!m_boxed_since_ms) m_boxed_since_ms = now;
+	if (wait_s <= 0 || m_boxed_recalled || !reached(now, *m_boxed_since_ms + static_cast<bot_time>(wait_s) * 1000) || !reached(now, m_boxed_retry_ms))
+		return false;
+	bot_session& session = context.session;
+	if (!context.brain.can_recall(session)) return false;
+	m_boxed_retry_ms = now + context.config.escape.leg_retry_ms;
+	if (!context.brain.survival().use_recall(session, context.data, now)) return false;
+	m_boxed_recalled = true;   // one read an episode
+	think(thought_kind::fight, session.account(), std::format("boxed in for {} s with no side opening: reads a recall scroll", wait_s));
 	return true;
 }
 

@@ -334,6 +334,9 @@ private:
 	/// slip waits first, rolled once an episode), in a defence too; true when it did. Boxed in (no side free) it fights on and the scan
 	/// takes the attacker with the least HP left. Builds the pack only when the free sides are few.</summary>
 	bool check_box_in(task_context& context, bot_time now);
+	/// <summary>Boxed in (no free side) for boxed_recall_seconds, whatever stands round it: reads a recall scroll once an episode (HH-0736).
+	/// True when the read went out.</summary>
+	bool check_boxed_recall(task_context& context, bot_time now);
 	/// <summary>Whether a box-in episode is open (a ring closing or closed round it, not yet quiet): a defence is held open meanwhile.</summary>
 	bool ringed() const { return m_box_since_ms.has_value() || m_box_closed; }
 	/// <summary>An episode's first box-in: the thought, and the bad end it costs the spot (the open visit, else bot_brain::note_box_in).</summary>
@@ -369,6 +372,8 @@ private:
 	{
 		bot_time until_ms = 0;
 		bool attacker_overrides = false;
+		bot_time cooldown_until_ms = 0;   // until then a monster that hits it does not override the entry while another stands next to it (HH-0736)
+		bool overrun_noted = false;       // left on fight_overrun: reported and thought about once while the entry lasts (HH-0736)
 		std::uint32_t life = 0;   // seen_entity.life: a reused id (another monster) is not left alone
 	};
 	/// <summary>Time spent fighting a monster on earlier picks, for the life of its id it was.</summary>
@@ -499,6 +504,9 @@ private:
 	bot_time m_next_reject_log_ms = 0;
 	// Box-ins (HH-0697)
 	std::optional<bot_time> m_box_since_ms;            // the box-in episode's start: its late slip is rolled then
+	std::optional<bot_time> m_boxed_since_ms;          // no free side since (HH-0736): the recall rule's clock
+	bool m_boxed_recalled = false;                     // the recall went out this episode
+	bot_time m_boxed_retry_ms = 0;                     // a refused read is tried again after the escape's leg_retry_ms
 	std::optional<bot_time> m_box_quiet_ms;            // since when the ring is open again (the episode ends closing_memory_ms later)
 	bot_time m_box_wait_ms = 0;                        // the late slip's wait from the episode's start (0: on time)
 	bot_time m_box_retry_ms = 0;                       // no walk out before this, after one could not start
