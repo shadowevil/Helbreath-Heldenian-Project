@@ -21,8 +21,6 @@ namespace hb::bot_host
 constexpr int roam_tile_tries = 40;
 constexpr int walk_away_slack = 3;               // walking away outside the spot looks this much past the distance it wants
 constexpr std::size_t walk_away_tries = 5;      // ... and tries this many of the tiles it found
-constexpr int swing_jitter_min_ms = 40;     // a player's click never lands on the exact frame (HH-0655 plan section 3)
-constexpr int swing_jitter_max_ms = 250;
 constexpr int pickup_jitter_min_ms = 120;
 constexpr int pickup_jitter_max_ms = 450;
 constexpr bot_time replan_spacing_ms = 400;
@@ -136,6 +134,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
 	if (m_caster.holding() && m_phase != phase::fight) return task_result::running;   // a heal stands still to its release
 	log_pack_summary(context, now, false);
+	settle_flight(context, now);
 	if (m_leave_after_flight && session.navigation().status() != task_status::running)
 	{
 		// The packs drove it off: a bad visit (fled), so the spot does not look well hunted; then it wraps up as on a stop
@@ -148,6 +147,11 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	// Travel too (HH-0695): a unit closing on a bot on its way to the spot is walked away from before it strikes
 	const bool watching = m_phase != phase::ending && m_phase != phase::starting;
 	if (watching && check_hazard(context, now)) return task_result::running;
+	// A ring closing round it (HH-0697): wherever it fights or stands at the spot, never on a walk already under way
+	// A back-off's hold at the wall or corridor tile it chose for its few sides is left alone
+	const bool at_ground = m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::loot
+		|| m_phase == phase::pause || (m_phase == phase::roam && session.navigation().status() != task_status::running);
+	if (at_ground && check_box_in(context, now)) return task_result::running;
 
 	switch (m_phase)
 	{
@@ -202,8 +206,13 @@ void hunt_task::forget_area(task_context& context)
 	m_crowd_quiet_ms.reset();
 	m_pack_quiet_ms.reset();
 	m_hold_until_ms.reset();
+	m_box_since_ms.reset();
+	m_box_quiet_ms.reset();
+	m_box_closed = false;
+	m_box_counted = false;
 	m_fight_max_adjacent = 0;
 	m_leave_after_flight = false;   // a death or a door ended the flight: no fled visit for it
+	m_flight_pending = false;
 	m_hazard_walk = false;
 }
 
@@ -306,6 +315,7 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_visit_kills = m_kill_count;
 	m_visit_potions = count_for(context.data, character, item_use::health);
 	m_visit_found_prey = false;
+	m_visit_boxed = false;
 	context.brain.note_visit_open();
 	return true;
 }
@@ -322,8 +332,9 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 	const bool died = end == visit_end::died;
 	m_visit_since_ms.reset();
 	m_death_exp.reset();
+	// A ring closed (or nearly) round it there: a bad end however well it paid (HH-0697: 55k exp/h and a death in the next visit)
 	context.brain.note_spot_visit(m_spot, seconds, exp, m_kill_count - m_visit_kills, died ? 1 : 0, potions,
-		m_visit_found_prey && end == visit_end::normal, died || end == visit_end::fled);
+		m_visit_found_prey && end == visit_end::normal && !m_visit_boxed, died || end == visit_end::fled || m_visit_boxed);
 }
 
 void hunt_task::abandon(task_context& context, bot_time now, bool losing_fight)
@@ -473,7 +484,9 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 	maybe_sheathe(context, now);
 	if (nav.status() == task_status::running)
 	{
-		if (wrapping_up(now) && !nav.busy()) nav.cancel();   // a stop does not wait for a plain walk
+		// A stop does not wait for a plain walk; a flight (a break-off, a walk out of a ring) runs out first, or the hunt ends where the
+		// pack stands (HH-0697: the leave's wrap-up cancelled a break-off 31 ms in, and the bot was boxed in where it stopped)
+		if (wrapping_up(now) && !nav.busy() && nav.pace() != travel_pace::flee) nav.cancel();
 		return;
 	}
 	if (take_hit(context) && !wrapping_up(now))
@@ -481,7 +494,8 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 		on_hit_idle(context, now);
 		return;
 	}
-	if ((m_defend || wrapping_up(now)) && !nav.busy())   // a defence ends once it has walked away untouched
+	// A defence ends once it has walked away untouched, never while a ring holds round it (HH-0697 review: a walk-out that failed)
+	if ((m_defend || wrapping_up(now)) && !nav.busy() && !(m_defend && ringed()))
 	{
 		m_phase = phase::ending;
 		return;
@@ -492,7 +506,8 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 void hunt_task::update_pause(task_context& context, bot_time now)
 {
 	check_leave(context, now);
-	if (wrapping_up(now))
+	const bool held = m_defend && ringed();   // a ringed defence stays open (HH-0697 review)
+	if (wrapping_up(now) && !held)
 	{
 		if (!context.session.navigation().busy()) m_phase = phase::ending;
 		return;
@@ -504,8 +519,8 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 	}
 	if (m_defend)
 	{
-		// Nothing hits it now (the attacker is dead or left behind): the defence is over
-		if (!context.session.navigation().busy()) m_phase = phase::ending;
+		// Nothing hits it now (the attacker is dead or left behind): the defence is over, once no ring holds round it
+		if (!context.session.navigation().busy() && !held) m_phase = phase::ending;
 		return;
 	}
 	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
@@ -599,6 +614,8 @@ bool hunt_task::check_hazard(task_context& context, bot_time now)
 	{
 		if (nav.status() == task_status::running) return true;   // walking out: no scan, no fight until it is out
 		m_hazard_walk = false;
+		// A walk out that took no step (HH-0697 review): the next try waits, rather than a new walk and thought every tick
+		if (!flight_walked(nav.task_stats().steps_confirmed)) m_hazard_retry_ms = now + context.config.escape.leg_retry_ms;
 	}
 	if (!reached(now, m_hazard_retry_ms)) return false;
 	const hazard_settings& rules = context.config.hazard;
@@ -626,8 +643,23 @@ bool hunt_task::check_hazard(task_context& context, bot_time now)
 	think(thought_kind::hazard, session.account(), std::format("keeps out of {} ({}) at ({},{}): {} tiles off, its zone {} tiles{}; walks away",
 		npc_name(context.data, zone.config_id), zone.id, zone.centre.x, zone.centre.y, chebyshev(from, zone.centre), zone.radius,
 		zone.closing ? ", closing in" : ""));
-	if (flight->counts) note_flight(context, now);   // driven off again and again, it leaves the spot as after the packs' break-offs
+	if (flight->counts) count_flight_if_walked(nav);   // driven off again and again, it leaves the spot as after the packs' break-offs
 	return true;
+}
+
+void hunt_task::count_flight_if_walked(const navigator& nav)
+{
+	m_flight_pending = true;
+	m_flight_serial = nav.task_serial();
+}
+
+void hunt_task::settle_flight(const task_context& context, bot_time now)
+{
+	const navigator& nav = context.session.navigation();
+	if (!m_flight_pending || (nav.task_serial() == m_flight_serial && nav.status() == task_status::running)) return;
+	m_flight_pending = false;
+	// Replaced by another task, its steps are unknown: not counted (a flight that went nowhere never drives it off the spot)
+	if (nav.task_serial() == m_flight_serial && flight_walked(nav.task_stats().steps_confirmed)) note_flight(context, now);
 }
 
 void hunt_task::note_flight(const task_context& context, bot_time now)
@@ -725,7 +757,9 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	check_weapon(context, now);
 	std::erase_if(m_ignored, [now](const auto& entry) { return reached(now, entry.second.until_ms); });
 	if (!reached(now, m_too_fast_rest_until_ms)) return false;   // the server's swing budget refills first
-	if (too_hurt(context))
+	// Boxed in (HH-0697): the attacker next to it with the least HP left is the way out, however hurt it is and whatever it is worth
+	const bool boxed = nav.free_sides(now) == 0;
+	if (too_hurt(context) && !boxed)
 	{
 		m_prey_seen_ms = now;   // resting is not a want of prey
 		if (!m_hurt_since_ms) m_hurt_since_ms = now;
@@ -738,7 +772,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		return false;
 	}
 	// Broke off from a pack a moment ago (HH-0686): it re-engages later, but answers anything hitting it now
-	const bool wary = !m_defend && !reached(now, m_wary_until_ms);
+	const bool wary = !m_defend && !boxed && !reached(now, m_wary_until_ms);
 	if (wary) m_prey_seen_ms = now;   // no want of prey
 
 	const bot_character& character = session.character();
@@ -778,8 +812,9 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	const int threat_now = threat_round(context.session, context.data, now, attacker_window_ms);
 	// The pack round the bot (HH-0686): the edge of a group first, and no pull that brings a pack it would break off from
 	const pack_settings& pack_rules = context.config.pack;
-	const std::vector<pack_npc> pack = pack_of(context, now);
+	const std::vector<pack_npc>& pack = pack_of(context, now);
 	const threat_count threat = count_threat(pack, from);
+	const std::vector<double> break_out = boxed ? break_out_scores(pack, from) : std::vector<double>{};
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const bool attacker = attacks_me(*npc, from, now, attacker_window_ms);   // one it left for place or HP may still hit it: that one it may answer
@@ -787,11 +822,15 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (const auto ignored = m_ignored.find(npc->id); ignored != m_ignored.end())
 		{
 			if (ignored->second.life != npc->life) m_ignored.erase(ignored);   // its id came back as another monster
-			else if (!(attacker && ignored->second.attacker_overrides)) continue;
+			else if (!(attacker && ignored->second.attacker_overrides) && !boxed) continue;   // ringed, any of them is a way out
 		}
 		if ((m_defend || wary) && !attacker) continue;   // a defence (or a break-off's cooldown) answers what hits it, nothing else
 		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end()) continue;   // wandered out
 		const int distance = chebyshev(from, npc->tile);
+		const auto in_pack = std::find_if(pack.begin(), pack.end(), [npc](const pack_npc& other) { return other.id == npc->id; });
+		// Ringed, only what is next to it: a break_out_scores candidate
+		const double way_out = boxed && in_pack != pack.end() ? break_out[static_cast<std::size_t>(in_pack - pack.begin())] : -1.0;
+		if (boxed && way_out < 0.0) continue;
 		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile)) continue;
 		// In a hostile unit's zone, or next to it: its approach tile would be (HH-0695). One hitting the bot is still answered
 		if (!attacker && in_hazard(nav.hazards(), npc->tile, 1)) continue;
@@ -818,16 +857,15 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		}
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
-		if (!check.score.eligible || player_engaged(engagement_of(context, *npc), now)) continue;
+		if (!(check.score.eligible || boxed) || player_engaged(engagement_of(context, *npc), now)) continue;
 		// One hitting the bot is fought back first, when it can be beaten (a player turns on what attacks them)
 		const auto record = m_damage_record.find(npc->config_id);
 		const double hurts = record != m_damage_record.end() ? damage_record_factor(record->second.first, record->second.second) : 1.0;
 		// A kind that killed it lately is worth less while the memory lasts (HH-0666)
 		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
 			context.brain.knowledge().play_seconds()), me.caution);
-		const double value = check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
-		const auto in_pack = std::find_if(pack.begin(), pack.end(), [npc](const pack_npc& other) { return other.id == npc->id; });
-		const bool weighed = !m_defend && !attacker && in_pack != pack.end();
+		const double value = boxed ? way_out : check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
+		const bool weighed = !m_defend && !boxed && !attacker && in_pack != pack.end();
 		const pack_neighbours around = weighed ? neighbours_of(pack, *in_pack, pack_rules) : pack_neighbours{};
 		candidates.push_back({npc, check.score});
 		raw_values.push_back(value);
@@ -897,7 +935,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		{
 			return std::format("{} ({}) {} tiles", npc_name(context.data, candidates[i].npc->config_id), candidates[i].npc->id,
 				chebyshev(from, candidates[i].npc->tile));
-		}, other ? std::string("a slip: values before the pack discount")
+		}, boxed ? std::string("boxed in: 1 / HP left of each attacker next to it, the weakest opens a way out")
+			: other ? std::string("a slip: values before the pack discount")
 			: std::format("values after the pack discount, {} passed over for a pack", pack_rejected), "");
 	}
 
@@ -1013,7 +1052,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		retreat(context, now, target->tile);
 		return;
 	}
-	if (const auto pack = pack_of(context, now); check_disengage(context, pack, threat_now(context, pack, now), now)) return;
+	if (const auto& pack = pack_of(context, now); check_disengage(context, pack, threat_now(context, pack, now), now)) return;
 	if (reached(now, m_target_since_ms + approach_timeout_ms))
 	{
 		drop_target(context, now, ignore_gave_up_ms, give_up::lost, std::format("not reached in {} s", approach_timeout_ms / 1000));
@@ -1075,7 +1114,8 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
 		return;
 	}
-	if (grace_over(now))
+	// Boxed in, the stop waits: leaving the target mid-ring stands it among the pack (HH-0697: each defence left one at 75 s)
+	if (grace_over(now) && nav.free_sides(now) > 0)
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
 		return;
@@ -1112,14 +1152,29 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		++m_hits_taken;
 	}
 	m_last_hp = session.hp();
-	if (should_retreat_now(context, *target, now))
+	// Boxed in there is nowhere to retreat to (HH-0697): it fights its way out (the escape, if HP runs low, breaks out the same way)
+	if (should_retreat_now(context, *target, now) && nav.free_sides(now) > 0)
 	{
 		retreat(context, now, target->tile);
 		return;
 	}
-	const std::vector<pack_npc> pack = pack_of(context, now);   // once a tick
+	const std::vector<pack_npc>& pack = pack_of(context, now);   // once a tick
 	const threat_count threat = threat_now(context, pack, now);
-	if (check_disengage(context, pack, threat, now) || check_back_off(context, pack, threat, now)) return;
+	// Boxed in (HH-0697 review): no back-off walk can start, and the target should be the weakest next to it (checked once a box-in;
+	// a slip's pick then stands)
+	const bool boxed = nav.free_sides(now) == 0;
+	if (!boxed) m_box_repicked = false;
+	else if (!std::exchange(m_box_repicked, true))
+	{
+		const auto weakest = break_out_target(break_out_scores(pack, nav.position()));
+		if (weakest && pack[*weakest].id != m_target)
+		{
+			drop_target(context, now, ignore_lost_ms, give_up::pack, "boxed in: the weakest next to it first");
+			scan(context, now);
+			return;
+		}
+	}
+	if (check_disengage(context, pack, threat, now) || (!boxed && check_back_off(context, pack, threat, now))) return;
 	// Refusals since this target was picked (the run resets to 0 on a confirmed motion, below the baseline)
 	if (const int refused = std::max(nav.consecutive_too_fast() - m_too_fast_at_pick, 0); refused >= too_fast_give_up)
 	{
@@ -1181,7 +1236,7 @@ void hunt_task::update_back_off(task_context& context, bot_time now)
 		retreat(context, now, target->tile);
 		return;
 	}
-	const std::vector<pack_npc> pack = pack_of(context, now);   // once a tick
+	const std::vector<pack_npc>& pack = pack_of(context, now);   // once a tick
 	if (check_disengage(context, pack, threat_now(context, pack, now), now)) return;
 	// A ringed bot's walk keeps retrying its blocked way: a short step gets hold_ms, then it fights where it stands
 	const bot_time step_deadline_ms = m_target_since_ms + context.config.pack.hold_ms;
@@ -1205,18 +1260,40 @@ void hunt_task::update_back_off(task_context& context, bot_time now)
 	m_phase = phase::approach;
 }
 
-std::vector<pack_npc> hunt_task::pack_of(const task_context& context, bot_time now) const
+std::vector<pack_npc> pack_in_view(const task_context& context, bot_time now)
+{
+	std::vector<pack_npc> pack;
+	fill_pack(context, now, pack);
+	return pack;
+}
+
+void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>& pack)
 {
 	const navigator& nav = context.session.navigation();
 	const tile_pos self = nav.position();
-	std::vector<pack_npc> pack;
+	pack.clear();
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info || !is_prey(*info)) continue;   // a guard or a shopkeeper is never part of a pack
-		pack.push_back({npc->id, npc->tile, info->max_damage, attacks_me(*npc, self, now, context.config.escape.attacker_memory_ms), closing_in(*npc, self, now, context.config.pack)});
+		const int hp_left = std::max((info->hp_min + info->hp_max) / 2 - npc->damage_taken, 1);
+		pack.push_back({npc->id, npc->tile, info->max_damage, hunt_task::attacks_me(*npc, self, now, context.config.escape.attacker_memory_ms),
+			closing_in(*npc, self, now, context.config.pack), hp_left});
 	}
-	return pack;
+}
+
+const std::vector<pack_npc>& hunt_task::pack_of(const task_context& context, bot_time now)
+{
+	// Read once a tick (the box-in check, the fight and the scan share it), into a buffer that keeps its capacity
+	const tile_pos self = context.session.navigation().position();
+	if (!m_pack_read || m_pack_ms != now || m_pack_self != self)
+	{
+		fill_pack(context, now, m_pack);
+		m_pack_read = true;
+		m_pack_ms = now;
+		m_pack_self = self;
+	}
+	return m_pack;
 }
 
 bool hunt_task::episode_quiet(std::optional<bot_time>& quiet_since, bool condition, const task_context& context, bot_time now) const
@@ -1245,8 +1322,9 @@ threat_count hunt_task::threat_now(const task_context& context, const std::vecto
 
 bool hunt_task::check_disengage(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now)
 {
-	// Not in a defence, nor again in the cooldown: what still hits it then is fought (the scan lets attackers through)
-	if (m_defend || !reached(now, m_wary_until_ms)) return false;
+	// Not in a defence, nor again in the cooldown: what still hits it then is fought (the scan lets attackers through); nor boxed in,
+	// where no walk can start and the break-out fight is the way (HH-0697)
+	if (m_defend || !reached(now, m_wary_until_ms) || context.session.navigation().free_sides(now) == 0) return false;
 	const pack_settings& rules = context.config.pack;
 	const bot_session& session = context.session;
 	const double caution = context.brain.knowledge().traits().caution;
@@ -1293,7 +1371,7 @@ bool hunt_task::check_disengage(task_context& context, const std::vector<pack_np
 	}
 	roam(context, now, threat.centre, rules.disengage_tiles, others, rules.disengage_clear_tiles);
 	if (m_phase != phase::roam && !others.empty() && rules.disengage_clear_tiles > 0) roam(context, now, threat.centre, rules.disengage_tiles);
-	note_flight(context, now);   // too many packs here: it leaves the spot
+	if (m_phase == phase::roam) count_flight_if_walked(context.session.navigation());   // too many packs here: it leaves the spot
 	return true;
 }
 
@@ -1353,6 +1431,73 @@ bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc
 	m_target_since_ms = now;   // the step back gets hold_ms (update_back_off)
 	m_phase = phase::back_off;
 	return true;
+}
+
+bool hunt_task::check_box_in(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	const pack_settings& rules = context.config.pack;
+	const int free = nav.free_sides(now);
+	// Open ground (the common case) builds no pack: the free sides alone clear it
+	std::optional<threat_count> threat;
+	if (free <= rules.box_in_free_sides) threat = count_threat(pack_of(context, now), nav.position());
+	const bool boxed = threat && free == 0 && threat->adjacent > 0;
+	// Once the ring has closed, any side that opens (its weakest attacker killed) is the way out, however few stand next to it now
+	const bool opened = threat && m_box_closed && free > 0 && threat->adjacent > 0;
+	const bool risk = threat && (box_in_risk(free, *threat, rules) || opened);
+	if (episode_quiet(m_box_quiet_ms, boxed || risk, context, now))
+	{
+		m_box_since_ms.reset();
+		m_box_closed = false;
+		m_box_counted = false;
+	}
+	if (boxed) m_box_closed = true;
+	if (!boxed && !risk) return false;
+	const bot_session& session = context.session;
+	if (!m_box_since_ms)
+	{
+		// One decision an episode: a slip walks out late, as a late back-off waits (HH-0688 sizes; d-182, no key of its own)
+		m_box_since_ms = now;
+		const wits wit = context.brain.mind();
+		m_box_wait_ms = risk && wit.slips(context.random) ? static_cast<bot_time>(rules.back_off_cooldown_ms * wit.grow(0.5, 2.0)) : 0;
+		if (m_box_wait_ms > 0)
+		{
+			wit.note(session.account(), "box_in", std::format("waits {} ms with {} of 8 sides free and {} attackers next to it", m_box_wait_ms,
+				free, threat->adjacent));
+		}
+		note_box_in(context, free, *threat);
+	}
+	// Ringed: no walk can start; the scan takes the attacker with the least HP left, whose death opens a side
+	if (boxed || nav.busy() || m_caster.holding() || !reached(now, m_box_retry_ms) || !reached(now, *m_box_since_ms + m_box_wait_ms)) return false;
+	m_box_retry_ms = now + context.config.escape.leg_retry_ms;
+	if (m_target != 0) drop_target(context, now, ignore_gave_up_ms, give_up::pack, "a ring is closing round it");
+	else if (nav.status() == task_status::running) nav.cancel();
+	roam(context, now, threat->centre, rules.disengage_tiles);
+	if (m_phase != phase::roam) return false;   // no tile to walk to: tried again leg_retry_ms later
+	m_wary_until_ms = now + rules.disengage_cooldown_ms;
+	const tile_pos at = nav.position();
+	think(thought_kind::fight, session.account(), std::format("pack: walks out of a closing ring at ({},{}): {} of 8 sides free, {} attackers next "
+		"to it, {} closing", at.x, at.y, free, threat->adjacent, threat->closing));
+	if (!m_defend)
+	{
+		// Rings again and again: it leaves the spot. The episode's first try counts at once, so walk-outs that go nowhere still drive it off
+		if (box_in_flight_counts(!m_box_counted, 0)) note_flight(context, now);
+		else count_flight_if_walked(nav);
+		m_box_counted = true;
+	}
+	return true;
+}
+
+void hunt_task::note_box_in(task_context& context, int free, const threat_count& threat)
+{
+	const bot_session& session = context.session;
+	const navigator& nav = session.navigation();
+	think(thought_kind::fight, session.account(), std::format("pack: {} at {} ({},{}): {} of 8 sides free, {} attackers next to it, {} closing",
+		free == 0 ? "boxed in; fights the weakest next to it to open a way out" : "nearly boxed in", nav.map_name(), nav.position().x,
+		nav.position().y, free, threat.adjacent, threat.closing));
+	// A spot that rings it is a bad one: the open visit ends badly, or (a defence, a visit closed) the last spot on this map pays
+	if (m_visit_since_ms) m_visit_boxed = true;
+	else context.brain.note_box_in(nav.map_name(), nav.position());
 }
 
 void hunt_task::log_pack_summary(const task_context& context, bot_time now, bool force)

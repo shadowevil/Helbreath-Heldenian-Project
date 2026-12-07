@@ -286,6 +286,8 @@ static void for_each_pack_key(settings_type& s, visitor&& visit)
 	visit("disengage_leave_count", s.disengage_leave_count, 1, 20);
 	visit("disengage_window_seconds", s.disengage_window_seconds, 10, 3600);
 	visit("summary_seconds", s.summary_seconds, 10, 86400);
+	visit("box_in_free_sides", s.box_in_free_sides, 0, 7);
+	visit("box_in_min_adjacent", s.box_in_min_adjacent, 1, 8);
 }
 
 /// <summary>The hunt keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking.</summary>

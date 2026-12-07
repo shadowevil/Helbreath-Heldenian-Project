@@ -182,6 +182,15 @@ void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learn
 /// <tags>spots, learning, death</tags>
 bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, bool visit_ended_badly);
 
+/// <summary>The steps from a tile to a spot's rectangle (diagonals one step); 0 inside it.</summary>
+/// <tags>spots, distance</tags>
+int tiles_from_spot(const hunting_spot& spot, tile_pos tile);
+
+/// <summary>A box-in after a visit closed well (HH-0697: a defence ringed on the spot's map) charged to that spot's record: one bad end
+/// more, nothing else. False when the bot has no record of the spot.</summary>
+/// <tags>spots, learning, box-in</tags>
+bool charge_bad_end(std::vector<spot_stats>& learned, const hunting_spot& spot);
+
 /// <summary>Whether a death is the last visited spot's to pay for (charge_death): on the spot's own map, at most bad_end_seconds after
 /// the visit closed. A death on another map is the trip's, not the spot it came from.</summary>
 /// <tags>spots, learning, death</tags>

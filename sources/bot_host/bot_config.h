@@ -376,6 +376,12 @@ struct pack_settings
 	int disengage_leave_count = 3;           // this many break-offs ... (1..20)
 	int disengage_window_seconds = 300;      // ... within this long and it leaves the spot (10..3600)
 	int summary_seconds = 300;               // the debug line of attackers-next-to-it counts comes this often, and at a hunt's end (10..86400)
+	// Box-ins (HH-0697): a bot whose free sides (of the 8 round it, walkable and not stood on) fall this low with attackers next to it
+	// walks out through one before the ring closes, in a defence too (and through any side that opens once a ring has closed); the
+	// visit then counts as a bad end. Boxed in (none free) it
+	// fights the attacker with the least HP left to open one. A late walk-out (a slip) waits as a late back-off does
+	int box_in_free_sides = 2;               // free sides at or below which it walks out (0..7; 0: only a closed ring is acted on)
+	int box_in_min_adjacent = 3;             // ... with this many attackers next to it or more (1..8)
 };
 
 /// <summary>The hunt between fights (HH-0670): a player puts the weapon away while walking or waiting at a spot, and draws it to fight.

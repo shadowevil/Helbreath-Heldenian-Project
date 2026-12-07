@@ -36,6 +36,10 @@ namespace hb::bot_host
 ///   progress_check_ms apart (two regeneration ticks of 15 s): after max_stalls checks without, it gives up (hunger 0 stops all
 ///   regeneration until it eats, regen_manager.cpp). Bounded by rest_limit_ms (logout_rest_limit_ms before a logout) from the first
 ///   rest's start. A monster hitting it is answered (hit_answer), then it settles again.
+/// - Boxed in (HH-0697): no free side of the 8 round it (navigator::free_sides), a leg that took no step under the hits (the navigator
+///   fails a flight with no first step at once), or its legs spent while still hit. It breaks out: it swings at the attacker next to it
+///   with the least HP left (bot_pack break_out_scores) and runs once a side opens (more free than when it began, or its target died or
+///   left); it recalls instead once the recall lock runs out. A leg that walked no step is no contact broken.
 /// - Cornered (no flight leg, waiting out the recall lock): a monster hitting it is answered (hit_answer) rather than stood under; a
 ///   new escape replaces this one only after may_escape_again (it broke contact and rested; never within escape_cooldown_ms).
 /// - A death ends it (the restart heals). A stop request ends a plain rest at once and an escape once it settles or rests (the flight
@@ -56,11 +60,14 @@ public:
 	std::string_view name() const override { return m_mode == mode::escape ? "escape" : "rest"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
-	bool busy_fighting() const override { return m_phase == phase::flee || m_hits.active(); }
-	/// <summary>Whether it is running now (starting, fleeing or recalling); a stop request waits until it settles or rests.</summary>
-	bool running_away() const { return m_phase == phase::starting || m_phase == phase::flee || m_phase == phase::recall; }
-	/// <summary>Whether the escape got away: a flight leg walked, or a recall taken.</summary>
-	bool broke_contact() const { return m_flee_legs > 0 || m_recalled; }
+	bool busy_fighting() const override { return m_phase == phase::flee || m_phase == phase::break_out || m_hits.active(); }
+	/// <summary>Whether it is running now (starting, fleeing, breaking out or recalling); a stop request waits until it settles or rests.</summary>
+	bool running_away() const
+	{
+		return m_phase == phase::starting || m_phase == phase::flee || m_phase == phase::break_out || m_phase == phase::recall;
+	}
+	/// <summary>Whether the escape got away: a flight leg that took a step (HH-0697: a leg boxed in walks none), or a recall taken.</summary>
+	bool broke_contact() const { return m_legs_walked > 0 || m_recalled; }
 	/// <summary>When its rest began, while it rests; nullopt otherwise.</summary>
 	std::optional<bot_time> resting_since() const { return m_phase == phase::rest ? m_rest_started_ms : std::nullopt; }
 
@@ -83,6 +90,7 @@ private:
 	{
 		starting,
 		flee,
+		break_out,   // boxed in (HH-0697): fights the attacker next to it with the least HP left until a side opens
 		recall,
 		settle,
 		rest,
@@ -98,6 +106,18 @@ private:
 	/// escape.leg_retry_ms.</summary>
 	bool flee_leg(task_context& context, bot_time now);
 	void update_flee(task_context& context, bot_time now);
+	/// <summary>Boxed in (HH-0697): a free side opened, it runs through it (a flight leg, at once); the recall lock ran out, it recalls;
+	/// else it swings at the attacker next to it with the least HP left (break_out_scores; a slip takes another, wits::worse_pick), chosen
+	/// again when that one dies or leaves, or takes no damage in hunt_task::max_dry_swings swings (break_out_after_dry). Bounded by
+	/// escape_limit_ms.</summary>
+	void update_break_out(task_context& context, bot_time now);
+	/// <summary>Starts the break-out from where it stands (no leg spent): its free sides now are the bar a side opening must pass.</summary>
+	void start_break_out(task_context& context, bot_time now);
+	/// <summary>Whether a break-out has something to strike: a monster next to it (break_out_target). A guard or boss alone next to it
+	/// is not one; the old path (recall, defence, rest) takes it then.</summary>
+	bool break_out_possible(const task_context& context, bot_time now) const;
+	/// <summary>Leaves the break-out for a flight leg now (why goes to the thought stream).</summary>
+	void run_from_break_out(task_context& context, bot_time now, std::string_view why);
 	void update_recall(task_context& context, bot_time now);
 	/// <summary>A leg off from the nearest monster within rest_clearance, or the rest when none is near (or the legs are spent).</summary>
 	void settle(task_context& context, bot_time now);
@@ -130,8 +150,18 @@ private:
 	std::optional<bot_time> m_last_hit_ms;      // the recall lock's start: a hit, or a refused recall (wait it out again)
 	std::optional<bot_time> m_last_damage_ms;   // a real hit only (hit_lately)
 	bot_time m_started_ms = 0;
-	int m_flee_legs = 0;
-	bot_time m_next_leg_try_ms = 0;              // boxed in: no leg is tried before this (escape.leg_retry_ms)
+	int m_flee_legs = 0;                         // legs started
+	int m_legs_walked = 0;                       // of them, legs that took a step (broke_contact)
+	bool m_leg_open = false;                     // a leg's walk runs: counted in m_legs_walked when it ends having stepped
+	bot_time m_next_leg_try_ms = 0;              // no tile to flee to: no leg is tried before this (escape.leg_retry_ms)
+	// Break-out (HH-0697)
+	std::uint16_t m_break_target = 0;            // the attacker it swings at, 0 before the choice
+	int m_break_swings = 0;
+	int m_break_dry = 0;                         // swings at the target since its damage_taken last rose (hunt_task::max_dry_swings)
+	int m_break_damage_seen = 0;                 // the target's damage_taken then
+	std::uint16_t m_break_skip = 0;              // the target left dry: the next choice passes it over (break_out_after_dry)
+	int m_break_free = 0;                        // free sides when it began (the lowest since): more than that is a side opened
+	int m_break_outs = 0;                        // times it was boxed in this escape
 	int m_settle_legs = 0;
 	// Recall
 	std::optional<bot_time> m_recall_sent_ms;

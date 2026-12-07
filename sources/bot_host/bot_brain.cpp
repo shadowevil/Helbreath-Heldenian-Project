@@ -953,6 +953,25 @@ void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double
 	m_knowledge.save(m_knowledge_dir);
 }
 
+void bot_brain::note_box_in(std::string_view map, tile_pos tile)
+{
+	// Ringed in a defence by the spot it just left (HH-0697: three errand defences at elvbrk22 after a visit closed well): that spot pays
+	// one bad end, once; only within bad_end_seconds of the close and spot_reach_tiles of the spot, as a death on the way out
+	if (m_visit_open || !m_last_visit || m_last_visit->bad) return;
+	const hunting_spot& spot = m_last_visit->spot;
+	if (!died_leaving(m_config.travel, spot, map, unix_seconds() - m_last_visit->closed_unix)
+		|| tiles_from_spot(spot, tile) > m_config.travel.spot_reach_tiles)
+	{
+		return;
+	}
+	if (!charge_bad_end(m_knowledge.spots(), spot)) return;
+	m_last_visit->bad = true;
+	if (m_last_good_spot == m_last_visit->spot.key()) m_last_good_spot.clear();
+	think(thought_kind::spot, m_knowledge.account(), std::format("a ring closed round it on {}: spot {} counts a bad end", map,
+		m_last_visit->spot.key()));
+	m_knowledge.save(m_knowledge_dir);
+}
+
 void bot_brain::note_william(bool ok, std::string_view dest, std::string_view why)
 {
 	if (ok) return;

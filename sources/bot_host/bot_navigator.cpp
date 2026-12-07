@@ -367,6 +367,7 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	m_kind = kind;
 	++m_task_serial;
 	m_failed_by_hazard = false;
+	m_fail_without_first_step = false;
 	m_gait.start_task(pace);
 	m_status = task_status::running;
 	m_failure.clear();
@@ -522,11 +523,21 @@ bool navigator::plan(bot_time now)
 	m_path_shuns_hazards = steps && std::none_of(steps->begin(), steps->end(), [this](tile_pos tile) { return in_hazard(m_hazards, tile); });
 	if (!steps || steps->empty())
 	{
+		// An escape leg that has not taken its first step (HH-0697, fail_without_first_step): standing through the retries under the hits
+		// killed bots, so it fails at once and the escape fights its way out (boxed in, or a free side that leads nowhere). The goal is not
+		// refused: it was never the problem. Every other walk keeps its retries
+		const int free = free_sides(now);
+		if (m_fail_without_first_step && m_task_stats.steps_confirmed == 0)
+		{
+			finish(task_status::failed, std::format("no first step from ({},{}): {} of 8 sides free", m_pos.x, m_pos.y, free));
+			return false;
+		}
 		// Players and NPCs move on: try again a little later before giving up, and then refuse this goal for a while
 		if (++m_failed_plans > m_settings.no_path_tries)
 		{
 			if (m_kind == task_kind::walk) m_failed_goals.remember(m_map_name, m_goals.front(), now);
-			finish(task_status::failed, std::format("no path from ({},{}) after {} tries", m_pos.x, m_pos.y, m_failed_plans));
+			finish(task_status::failed, std::format("no path from ({},{}) after {} tries, {} of 8 sides free", m_pos.x, m_pos.y, m_failed_plans,
+				free));
 		}
 		m_retry_at_ms = now + no_path_retry_ms;
 		return false;
@@ -543,6 +554,22 @@ bool navigator::plan(bot_time now)
 	m_path_next = 0;
 	count(&motion_stats::plans);
 	return true;
+}
+
+int navigator::free_sides(bot_time now) const
+{
+	if (!m_grid) return 0;
+	int free = 0;
+	for (int dy = -1; dy <= 1; ++dy)
+	{
+		for (int dx = -1; dx <= 1; ++dx)
+		{
+			const int x = m_pos.x + dx;
+			const int y = m_pos.y + dy;
+			if ((dx != 0 || dy != 0) && m_grid->walkable(x, y) && !m_view.blocked(x, y, now)) ++free;
+		}
+	}
+	return free;
 }
 
 void navigator::take_wrong_turn(std::vector<tile_pos>& steps, const tile_filter& blocked, std::size_t expansions)

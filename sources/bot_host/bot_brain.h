@@ -212,6 +212,10 @@ public:
 	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
 	/// it died or fled there (bad_end_weight).</summary>
 	void note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well, bool bad_end);
+	/// <summary>A ring closed (or nearly) round it at tile with no visit open (a defence, HH-0697): on the map of the last closed visit
+	/// that counted no bad end, within travel.bad_end_seconds of its close and travel.spot_reach_tiles of the spot (tiles_from_spot), that
+	/// spot counts one now (charge_bad_end) and loses the last-spot bonus; else nothing.</summary>
+	void note_box_in(std::string_view map, tile_pos tile);
 	/// <summary>A hunt opened a visit at its spot: a death from now is that visit's, not the last closed one's.</summary>
 	void note_visit_open() { m_visit_open = true; }
 	/// <summary>A William trip ended: on a failure no other for travel.william_backoff_minutes (logged as a report candidate).</summary>

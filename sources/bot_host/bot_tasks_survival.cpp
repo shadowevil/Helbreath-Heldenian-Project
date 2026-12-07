@@ -5,6 +5,7 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_survival.h"
+#include "bot_tasks_hunt.h"
 #include "bot_thoughts.h"
 #include "log.h"
 #include <algorithm>
@@ -31,12 +32,13 @@ std::string_view survival_task::phase_name() const
 {
 	switch (m_phase)
 	{
-	case phase::starting: return "starting";
-	case phase::flee:     return "flee";
-	case phase::recall:   return "recall";
-	case phase::settle:   return "settle";
-	case phase::rest:     return "rest";
-	case phase::done:     return "done";
+	case phase::starting:  return "starting";
+	case phase::flee:      return "flee";
+	case phase::break_out: return "break out";
+	case phase::recall:    return "recall";
+	case phase::settle:    return "settle";
+	case phase::rest:      return "rest";
+	case phase::done:      return "done";
 	}
 	return "unknown";
 }
@@ -51,9 +53,10 @@ task_result survival_task::update(task_context& context, bot_time now)
 		{
 			ask(session.account(), "escape_died", [&]
 			{
-				return std::format("Died during its escape on {} after {:.0f} s and {} flight legs{} (it fled at: {}): should it have fled sooner, "
-					"drunk, recalled or fought back?", session.navigation().map_name(), (now - m_started_ms) / 1000.0, m_flee_legs,
-					m_recall_tries > 0 ? std::format(", {} recall tries", m_recall_tries) : std::string(), m_reason);
+				return std::format("Died during its escape on {} after {:.0f} s and {} flight legs ({} walked){}{} (it fled at: {}): should it have "
+					"fled sooner, drunk, recalled or fought back?", session.navigation().map_name(), (now - m_started_ms) / 1000.0, m_flee_legs,
+					m_legs_walked, m_recall_tries > 0 ? std::format(", {} recall tries", m_recall_tries) : std::string(),
+					m_break_outs > 0 ? std::format(", boxed in {} times ({} break-out swings)", m_break_outs, m_break_swings) : std::string(), m_reason);
 			});
 		}
 		finish(context, now, "it died (the restart heals)");
@@ -74,12 +77,13 @@ task_result survival_task::update(task_context& context, bot_time now)
 	}
 	switch (m_phase)
 	{
-	case phase::flee:     update_flee(context, now); break;
-	case phase::recall:   update_recall(context, now); break;
-	case phase::settle:   update_settle(context, now); break;
-	case phase::rest:     update_rest(context, now); break;
+	case phase::flee:      update_flee(context, now); break;
+	case phase::break_out: update_break_out(context, now); break;
+	case phase::recall:    update_recall(context, now); break;
+	case phase::settle:    update_settle(context, now); break;
+	case phase::rest:      update_rest(context, now); break;
 	case phase::starting:
-	case phase::done:     break;
+	case phase::done:      break;
 	}
 	return m_phase == phase::done ? task_result::finished : task_result::running;
 }
@@ -171,17 +175,31 @@ bool survival_task::walk_away(task_context& context, tile_pos away_from, int min
 
 bool survival_task::flee_leg(task_context& context, bot_time now)
 {
+	// Boxed in (HH-0697): no leg can take a step, and standing through the walk's retries under the hits killed bots; it fights a side
+	// open instead (a step in flight is no box: its answer may move it)
+	const navigator& nav = context.session.navigation();
+	if (!nav.busy() && nav.free_sides(now) == 0)
+	{
+		if (break_out_possible(context, now))
+		{
+			start_break_out(context, now);
+			return true;
+		}
+		m_next_leg_try_ms = now + context.config.escape.leg_retry_ms;   // ringed by what it does not strike: the old path (recall, rest)
+		return false;
+	}
 	// From whatever hit it, next to it or from range (HH-0693: a war unit shoots from 3 tiles), else the nearest monster, else any way
 	// off while the hits come from something it cannot see
 	if (m_flee_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
-	const navigator& nav = context.session.navigation();
 	const auto attacker = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms);
 	const auto nearest = nearest_monster(context, 4);
 	const auto away = flee_from(nav.position(), attacker, nearest, hit_lately(now));
 	if (!away) return false;
 	if (walk_away(context, *away, flee_distance))
 	{
+		context.session.navigation().fail_without_first_step();   // no standing through retries under the hits: it breaks out
 		++m_flee_legs;
+		m_leg_open = true;
 		m_phase = phase::flee;
 		keep_thought(thought_kind::escape, context.session.account(), std::format("flight leg {}: runs {}+ tiles from ({},{}) away from {} at ({},{})",
 			m_flee_legs, flee_distance, nav.position().x, nav.position().y, attacker ? "its attacker" : nearest ? "the nearest monster"
@@ -197,12 +215,161 @@ void survival_task::update_flee(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
 	if (nav.status() == task_status::running || nav.busy()) return;
+	if (std::exchange(m_leg_open, false))
+	{
+		// A leg that took no step under the hits (the navigator fails such a flight at once): boxed in, or its free side leads nowhere;
+		// it fights its way out rather than pick leg after leg that goes nowhere (HH-0697)
+		if (flight_walked(nav.task_stats().steps_confirmed)) ++m_legs_walked;
+		else
+		{
+			m_next_leg_try_ms = now + context.config.escape.leg_retry_ms;   // no leg after leg every tick (HH-0697 review)
+			if (hit_lately(now) && break_out_possible(context, now))
+			{
+				start_break_out(context, now);
+				return;
+			}
+		}
+	}
 	// Still hit, or something close: another leg; else stand and wait out the recall lock
 	const bool pressed = hit_lately(now) || nearest_monster(context, 3);
 	if (pressed && flee_leg(context, now)) return;
 	m_phase = phase::recall;
-	think(thought_kind::escape, context.session.account(), std::format("fled {} legs to {} ({},{}) at {} HP", m_flee_legs, nav.map_name(),
-		nav.position().x, nav.position().y, context.session.hp()));
+	think(thought_kind::escape, context.session.account(), std::format("fled {} legs ({} walked) to {} ({},{}) at {} HP", m_flee_legs, m_legs_walked,
+		nav.map_name(), nav.position().x, nav.position().y, context.session.hp()));
+}
+
+void survival_task::start_break_out(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (nav.status() == task_status::running) nav.cancel();   // a leg planned before the ring closed
+	if (std::exchange(m_leg_open, false) && nav.task_stats().steps_confirmed > 0) ++m_legs_walked;
+	m_phase = phase::break_out;
+	m_break_target = 0;
+	m_break_skip = 0;
+	m_break_free = nav.free_sides(now);
+	++m_break_outs;
+	context.brain.note_box_in(nav.map_name(), nav.position());   // the spot it just left, nearby, pays a bad end
+	think(thought_kind::escape, context.session.account(), std::format("boxed in on {} ({},{}) at {} HP: {} of 8 sides free and no step to take; "
+		"fights its way out (box-in {} this escape)", nav.map_name(), nav.position().x, nav.position().y, context.session.hp(), m_break_free,
+		m_break_outs));
+}
+
+void survival_task::run_from_break_out(task_context& context, bot_time now, std::string_view why)
+{
+	const navigator& nav = context.session.navigation();
+	think(thought_kind::escape, context.session.account(), std::format("{} at ({},{}) after {} swings; runs", why, nav.position().x,
+		nav.position().y, m_break_swings));
+	m_break_target = 0;
+	m_phase = phase::flee;
+	flee_leg(context, now);   // none found: update_flee tries again or turns to the recall; a leg with no step breaks out again
+}
+
+void survival_task::update_break_out(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	if (nav.busy()) return;   // a swing's answer first
+	// A side opened (more free than when it began, or its target died or left): through it at once, no rescan, no loot
+	const int free = nav.free_sides(now);
+	const seen_entity* target = m_break_target != 0 ? nav.view().find(m_break_target) : nullptr;
+	const bool target_gone = m_break_target != 0 && (!target || chebyshev(target->tile, nav.position()) != 1);
+	if (free > 0 && (free > m_break_free || target_gone))
+	{
+		m_next_leg_try_ms = 0;
+		run_from_break_out(context, now, "a side opened");
+		return;
+	}
+	m_break_free = std::min(m_break_free, free);   // a ring closing further lowers the bar
+	// Untouched for the server's recall lock (rare in a ring): the scroll or spell is the way out (update_recall)
+	const bool can_recall = count_for(context.data, session.character(), item_use::recall) > 0 || can_cast_recall(context);
+	if (can_recall && m_last_hit_ms && reached(now, *m_last_hit_ms + m_recall_wait_ms))
+	{
+		m_phase = phase::recall;
+		return;
+	}
+	if (reached(now, m_started_ms + escape_limit_ms))
+	{
+		settle(context, now);   // bounded as the flight and recall are
+		return;
+	}
+	// No damage entry on its target in max_dry_swings swings (it misses, or the monster absorbs): another one next to it
+	if (target && !target_gone)
+	{
+		if (target->damage_taken > m_break_damage_seen)
+		{
+			m_break_damage_seen = target->damage_taken;
+			m_break_dry = 0;
+		}
+		else if (m_break_dry >= hunt_task::max_dry_swings)
+		{
+			m_break_skip = m_break_target;
+			m_break_target = 0;
+			target = nullptr;
+		}
+	}
+	if (!target || target_gone)
+	{
+		// Chosen again only when that one died, left or went dry: the pack is read then, not every tick
+		const std::vector<pack_npc> pack = pack_in_view(context, now);
+		const std::vector<double> scores = break_out_scores(pack, nav.position());
+		const auto skipped = std::find_if(pack.begin(), pack.end(), [this](const pack_npc& npc) { return npc.id == m_break_skip; });
+		const auto best = skipped == pack.end() ? break_out_target(scores)
+			: break_out_after_dry(scores, static_cast<std::size_t>(skipped - pack.begin()), m_break_dry, hunt_task::max_dry_swings);
+		m_break_target = 0;
+		m_break_dry = 0;
+		m_break_skip = 0;
+		if (!best)
+		{
+			// Nothing to strike next to it (players, town NPCs): with a side free it tries a leg now and then, else it waits for the lock
+			if (free > 0 && reached(now, m_next_leg_try_ms))
+			{
+				run_from_break_out(context, now, "no monster next to it");
+				m_next_leg_try_ms = now + context.config.escape.leg_retry_ms;
+			}
+			return;
+		}
+		std::size_t chosen = *best;
+		const wits wit = context.brain.mind();
+		if (wit.slips(context.random))
+		{
+			if (const auto other = wit.worse_pick(scores, chosen, context.random))
+			{
+				wit.note(session.account(), "break_out", std::format("swings at {} ({} HP left) instead of {} ({} HP left)", pack[*other].id,
+					pack[*other].hp_left, pack[chosen].id, pack[chosen].hp_left));
+				chosen = *other;
+			}
+		}
+		if (thoughts().enabled())
+		{
+			think_choice(session.account(), "break_out", scores, chosen, [&](std::size_t i)
+			{
+				const seen_entity* npc = nav.view().find(pack[i].id);
+				const npc_info* info = npc ? context.data.npc(npc->config_id) : nullptr;
+				return std::format("{} ({}) {} HP left", info ? info->name : std::string("?"), pack[i].id, pack[i].hp_left);
+			}, "boxed in: 1 / HP left of each attacker next to it, the weakest opens a side first", "");
+		}
+		m_break_target = pack[chosen].id;
+		target = nav.view().find(m_break_target);
+		if (!target) return;
+		m_break_damage_seen = target->damage_taken;
+	}
+	if (session.character().combat_mode != true)
+	{
+		session.set_combat_mode(true);   // the server ignores a swing outside it
+		return;
+	}
+	if (!nav.motion_ready(now)) return;
+	const bot_time interval = weapon_of(context.data, session.character()).swing_ms + random_between(context.random,
+		hunt_task::swing_jitter_min_ms, hunt_task::swing_jitter_max_ms);
+	if (nav.attack(m_break_target, target->tile, interval) != motion_result::sent) return;
+	++m_break_swings;
+	++m_break_dry;
+}
+
+bool survival_task::break_out_possible(const task_context& context, bot_time now) const
+{
+	const navigator& nav = context.session.navigation();
+	return break_out_target(break_out_scores(pack_in_view(context, now), nav.position())).has_value();
 }
 
 void survival_task::update_recall(task_context& context, bot_time now)
@@ -246,6 +413,14 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	// Hit again (next to it, from range or by something unseen; HH-0693): run on rather than stand under attack, the recall lock cannot
 	// run out under hits; never while a defence runs, which would resume against a gone target after the leg (HH-0666 review)
 	if (runs_again(hit_lately(now), m_hits.active()) && flee_leg(context, now)) return;
+	// Its legs spent and still hit by a monster it can strike (HH-0697): the break-out fights the weakest next to it, however hurt (a
+	// defence would not); a guard or boss next to it takes the old path below
+	if (hit_lately(now) && m_flee_legs >= max_flee_legs && !m_hits.active() && !reached(now, m_started_ms + escape_limit_ms)
+		&& break_out_possible(context, now))
+	{
+		start_break_out(context, now);
+		return;
+	}
 	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up)
 	if (m_hits.update(context, name(), now) == hit_answer::result::defending) return;
 	const bool scroll = count_for(context.data, character, item_use::recall) > 0;
@@ -445,7 +620,8 @@ void survival_task::finish(task_context& context, bot_time now, std::string_view
 	const bot_session& session = context.session;
 	think(thought_kind::escape, session.account(), std::format("{} over after {:.0f} s: {} ({} HP{}{}{})", name(), (now - m_started_ms) / 1000.0,
 		why, session.hp(), m_phase == phase::rest ? std::format(", from {}", m_hp_at_rest) : std::string(),
-		m_mode == mode::escape ? std::format(", {} flight legs", m_flee_legs) : std::string(), m_recalled ? ", recalled" : ""));
+		m_mode == mode::escape ? std::format(", {} flight legs ({} walked), boxed in {} times", m_flee_legs, m_legs_walked, m_break_outs)
+		: std::string(), m_recalled ? ", recalled" : ""));
 	m_phase = phase::done;
 }
 

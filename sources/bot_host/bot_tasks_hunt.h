@@ -25,6 +25,13 @@ namespace hb::bot_host
 bool sheathe_now(const hunt_settings& settings, double sociability, double caution, std::optional<bot_time> idle_since_ms, bot_time now,
 	const threat_count& threat, bool in_danger_zone);
 
+/// <summary>The prey monsters in view as the pack rules read them (HH-0686): attacking, closing, and the HP each has left (HH-0697);
+/// the escape's break-out reads it too.</summary>
+/// <tags>hunt, pack, threat</tags>
+std::vector<pack_npc> pack_in_view(const task_context& context, bot_time now);
+/// <summary>pack_in_view into out (cleared first, its capacity kept).</summary>
+void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>& out);
+
 /// <summary>Hunts at one spot for a while: travels there, roams it, fights the best monster in view with the plain swing, picks up what
 /// its own kills drop, and goes on until its time is up.</summary>
 /// <tags>bot task, hunt, combat, loot</tags>
@@ -89,6 +96,12 @@ bool sheathe_now(const hunt_settings& settings, double sociability, double cauti
 ///   mistake size (wits): a late back-off (half the cooldown for a bright bot, up to twice it for a new player), closing monsters not
 ///   counted (missed_closers, rolled when the pack first reaches the limit), a target slip that takes a worse target by its value without
 ///   the pack's discount (wits::worse_pick), which may pull from inside a pack, and a slow look round after a kill (m_dawdle_ms).
+/// - Box-ins (HH-0697, bots.json pack box_in_*): with few sides free round it (navigator::free_sides) and a ring closing (box_in_risk)
+///   it leaves its target and walks out (check_box_in), in a defence too, never while it holds at a back-off tile; once a ring has
+///   closed, through any side that opens. A flight's walk is never cancelled by the wrap-up. Boxed in (no side free) the scan takes only
+///   the attacker next to it with the least HP left, however hurt the bot is (break_out_scores); the fight neither retreats, breaks off
+///   nor stops for the wrap-up's grace. Either makes the visit a bad end; with no visit open the last spot on the map pays
+///   (bot_brain::note_box_in).
 /// - Hostile units (HH-0695, bots.json hazard): a war unit or guard that would attack it on sight (hostile_unit) is a zone it keeps out
 ///   of. No roam, walk-away or back-off tile inside one, no target in one or next to it, no approach tile inside one; in one, or with one
 ///   closing on it, it leaves what it does and walks out (check_hazard), in a defence too. A flight counts as a pack break-off towards
@@ -117,6 +130,10 @@ public:
 	/// <summary>Whether a monster next to the bot swung at its tile in the last memory_ms (escape.attacker_memory_ms).</summary>
 	static bool attacks_me(const seen_entity& npc, tile_pos self, bot_time now, bot_time memory_ms);
 
+	static constexpr int swing_jitter_min_ms = 40;   // a player's click never lands on the exact frame (HH-0655 plan section 3); the
+	static constexpr int swing_jitter_max_ms = 250;  // escape's break-out swings so too (HH-0697)
+	static constexpr int max_dry_swings = 12;        // swings with no new damage entry before the target is left (the break-out's too)
+
 private:
 	enum class phase : std::uint8_t
 	{
@@ -132,7 +149,6 @@ private:
 	};
 
 	static constexpr int max_target_range = 15;
-	static constexpr int max_dry_swings = 12;
 	static constexpr int too_fast_give_up = 3;   // swing refusals in a row before the target is left (the server cuts off past 10)
 	static constexpr int retreat_distance = 6;
 	static constexpr double attacker_bonus = 3.0;              // a monster hitting the bot scores this much more
@@ -179,6 +195,10 @@ private:
 	/// <summary>A break-off or hazard flight counted: disengage_leave_count of them within disengage_window_seconds and it leaves the spot
 	/// once the walk away is done (m_leave_after_flight, a fled visit).</summary>
 	void note_flight(const task_context& context, bot_time now);
+	/// <summary>The walk just started is a flight that counts (note_flight) once it ends, and only if it took a step (HH-0697 review).</summary>
+	void count_flight_if_walked(const navigator& nav);
+	/// <summary>Every tick: a counted flight whose walk ended is noted when it took a step; one replaced by another task is not.</summary>
+	void settle_flight(const task_context& context, bot_time now);
 	/// <summary>The bot's HP is below its caution share: it does not take a new target until it has some back.</summary>
 	bool too_hurt(const task_context& context) const;
 	/// <summary>should_retreat against the target's best hit plus the rest of the threat round the bot (threat_round: every other monster
@@ -237,8 +257,8 @@ private:
 	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
 	void abandon_cast(task_context& context);
 
-	/// <summary>The prey monsters in view as the pack rules read them (HH-0686).</summary>
-	std::vector<pack_npc> pack_of(const task_context& context, bot_time now) const;
+	/// <summary>The prey monsters in view as the pack rules read them (HH-0686), read once a tick (fill_pack into m_pack).</summary>
+	const std::vector<pack_npc>& pack_of(const task_context& context, bot_time now);
 	/// <summary>The threat of this tick's pack round the bot; it also samples the attackers next to it for the summary.</summary>
 	threat_count threat_now(const task_context& context, const std::vector<pack_npc>& pack, bot_time now);
 	/// <summary>Breaks off when a pack aggroed (should_disengage, its slip rolled once a pack episode), to a tile clear of the monsters
@@ -249,6 +269,14 @@ private:
 	/// <summary>Whether an episode whose condition is gone has been quiet closing_memory_ms (quiet_since is stamped on the first quiet
 	/// tick); true ends it, so a flickering count rolls its slip once.</summary>
 	bool episode_quiet(std::optional<bot_time>& quiet_since, bool condition, const task_context& context, bot_time now) const;
+	/// <summary>A ring closing round it (HH-0697, box_in_risk): leaves its target and walks disengage_tiles out through a free side (a
+	/// slip waits first, rolled once an episode), in a defence too; true when it did. Boxed in (no side free) it fights on and the scan
+	/// takes the attacker with the least HP left. Builds the pack only when the free sides are few.</summary>
+	bool check_box_in(task_context& context, bot_time now);
+	/// <summary>Whether a box-in episode is open (a ring closing or closed round it, not yet quiet): a defence is held open meanwhile.</summary>
+	bool ringed() const { return m_box_since_ms.has_value() || m_box_closed; }
+	/// <summary>An episode's first box-in: the thought, and the bad end it costs the spot (the open visit, else bot_brain::note_box_in).</summary>
+	void note_box_in(task_context& context, int free, const threat_count& threat);
 	/// <summary>The pack summary line, every summary_seconds or when forced (the hunt's end); counts restart after it.</summary>
 	void log_pack_summary(const task_context& context, bot_time now, bool force);
 	/// <summary>The current fight's largest count of attackers next to it, on debug when 2 or more; the count restarts.</summary>
@@ -390,9 +418,24 @@ private:
 	bot_time m_next_sample_ms = 0;
 	bot_time m_next_summary_ms = 0;
 	bot_time m_next_reject_log_ms = 0;
+	// Box-ins (HH-0697)
+	std::optional<bot_time> m_box_since_ms;            // the box-in episode's start: its late slip is rolled then
+	std::optional<bot_time> m_box_quiet_ms;            // since when the ring is open again (the episode ends closing_memory_ms later)
+	bot_time m_box_wait_ms = 0;                        // the late slip's wait from the episode's start (0: on time)
+	bot_time m_box_retry_ms = 0;                       // no walk out before this, after one could not start
+	bool m_box_closed = false;                         // the episode reached no free side: any side that opens is walked through
+	bool m_box_repicked = false;                       // boxed in, the fight's target was checked against break_out_target once
+	bool m_box_counted = false;                        // the episode's first walk out was counted (box_in_flight_counts)
+	std::vector<pack_npc> m_pack;                      // pack_of's tick: the pack, and the tick and tile it was read at
+	bool m_pack_read = false;
+	bot_time m_pack_ms = 0;
+	tile_pos m_pack_self;
+	bool m_visit_boxed = false;                        // a ring closed (or nearly) round it in the open visit: a bad end
 
 	// Hostile units (HH-0695)
 	bool m_hazard_walk = false;                        // walking out of a hostile unit's zone (check_hazard)
+	bool m_flight_pending = false;                     // a counted flight's walk runs (count_flight_if_walked)
+	std::uint32_t m_flight_serial = 0;                 // its navigator task serial
 	bot_time m_hazard_retry_ms = 0;                    // no new try to walk out before this, after one could not start
 
 	// Loot

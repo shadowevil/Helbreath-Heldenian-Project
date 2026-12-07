@@ -17,6 +17,7 @@
 #include "bot_spots.h"
 #include "bot_stat_plan.h"
 #include "bot_survival.h"
+#include "bot_tasks_hunt.h"
 #include "bot_tasks_survival.h"
 #include "bot_wire.h"
 #include "bot_world_view.h"
@@ -3310,6 +3311,126 @@ static void check_pack(check_list& checks)
 		std::format("{} of 1000 missed at 0.0", slow_missed));
 }
 
+static void check_box_in(check_list& checks)
+{
+	// HH-0697 (live run: a bot ringed by attack dummies in elvbrk22 stood 28 s through two flights of 0 steps and died): on made-up states
+	const pack_settings rules;
+	const tile_pos self{80, 76};
+	const auto ringed = [](int adjacent, int closing)
+	{
+		threat_count threat;
+		threat.adjacent = adjacent;
+		threat.closing = closing;
+		return threat;
+	};
+	// The walk-out: 2 free sides or fewer with 3 attackers next to it or more, closers or not (the live run's states after each kill:
+	// 7 next to it and 0 closing, 6 and 1, and 3 next to it with 15 closing); not in open ground, not with 2 attackers, and never with
+	// none free (that is boxed in: the break-out's business)
+	const bool logged_ok = box_in_risk(1, ringed(7, 0), rules) && box_in_risk(2, ringed(6, 1), rules) && box_in_risk(2, ringed(3, 15), rules);
+	const bool risk_ok = !box_in_risk(3, ringed(5, 9), rules) && !box_in_risk(2, ringed(2, 9), rules) && !box_in_risk(0, ringed(8, 9), rules)
+		&& !box_in_risk(8, ringed(0, 0), rules);
+	pack_settings strict = rules;
+	strict.box_in_free_sides = 0;
+	checks.expect(logged_ok && risk_ok && !box_in_risk(1, ringed(7, 9), strict), "box-in: it walks out at 2 free sides or fewer with 3 attackers "
+		"next to it or more (the live run's 7+0, 6+1 and 3+15 states); never in open ground, with 2 attackers, or once the ring is closed; "
+		"box_in_free_sides 0 acts only on a closed ring");
+
+	// The break-out target: of the eight round it, the one with the least HP left (its tile frees first), a tie to the weaker hitter;
+	// never one two tiles away however weak
+	std::vector<pack_npc> ring;
+	for (int dy = -1; dy <= 1; ++dy)
+	{
+		for (int dx = -1; dx <= 1; ++dx)
+		{
+			if (dx == 0 && dy == 0) continue;
+			ring.push_back({static_cast<std::uint16_t>(ring.size() + 1), {self.x + dx, self.y + dy}, 3, true, false, 55});
+		}
+	}
+	ring[5].hp_left = 12;                                       // half dead already
+	ring.push_back({50, {self.x + 2, self.y}, 3, false, true, 1});   // two tiles off: closing, nearly dead
+	const std::vector<double> scores = break_out_scores(ring, self);
+	const auto pick = break_out_target(scores);
+	std::vector<pack_npc> tied = ring;
+	tied[5].hp_left = 55;
+	tied[2].max_damage = 1;   // the weaker hitter of an even ring
+	const auto tie_pick = break_out_target(break_out_scores(tied, self));
+	const auto none = break_out_target(break_out_scores({{60, {self.x + 3, self.y}, 3, true, false, 5}}, self));
+	checks.expect(pick == std::size_t{5} && scores[8] < 0.0 && tie_pick == std::size_t{2} && !none, "box-in: the break-out takes the attacker next "
+		"to it with the least HP left, a tie to the weaker hitter; nothing two tiles off; none when nothing is next to it",
+		pick ? std::format("pick {} ({} HP left)", ring[*pick].id, ring[*pick].hp_left) : "no pick");
+
+	// Review item 1: only a flight that took a step counts towards leaving the spot; one with none waits for its retry
+	checks.expect(flight_walked(1) && flight_walked(9) && !flight_walked(0), "box-in: a flight counts towards leaving the spot only when it took a "
+		"step; one that took none counts nothing and waits leg_retry_ms");
+	checks.expect(box_in_flight_counts(true, 0) && box_in_flight_counts(true, 3) && box_in_flight_counts(false, 1) && !box_in_flight_counts(false, 0),
+		"box-in: a ring episode's first walk out counts towards leaving the spot even with 0 steps; later ones only when they took a step");
+
+	// Review item 2: a guard or boss next to it is no pack monster (pack_in_view takes prey only), so a ring of them alone gives no
+	// break-out target and the escape keeps its old path (recall, defence, escape_limit_ms)
+	const std::vector<pack_npc> no_prey;
+	const std::vector<pack_npc> far_prey{{70, {self.x + 2, self.y + 2}, 3, true, true, 5}};
+	checks.expect(!break_out_target(break_out_scores(no_prey, self)) && !break_out_target(break_out_scores(far_prey, self)),
+		"box-in: with no monster next to it (a guard or boss is no prey) there is no break-out; the escape takes the old path");
+
+	// Review item 5: a target that took no damage in max_dry_swings swings is passed over for the next weakest; under the limit the best
+	// stands; with no other next to it, the same one
+	constexpr int dry_limit = hunt_task::max_dry_swings;
+	const auto stays = break_out_after_dry(scores, 5, dry_limit - 1, dry_limit);
+	const auto moves = break_out_after_dry(scores, 5, dry_limit, dry_limit);
+	const std::vector<double> lone{-1.0, 0.02};
+	const auto alone = break_out_after_dry(lone, 1, dry_limit + 18, dry_limit);
+	checks.expect(stays == std::size_t{5} && moves && *moves != 5 && scores[*moves] >= 0.0 && alone == std::size_t{1}, "box-in: the break-out "
+		"leaves a target with no damage in max_dry_swings swings for the next weakest next to it; under the limit the weakest stands; alone, "
+		"the same one", moves ? std::format("after {} dry swings: {}", dry_limit, ring[*moves].id) : "none");
+
+	// Review item 3: a box-in charges the last spot only near it (spot_reach_tiles of its rectangle)
+	hunting_spot room;
+	room.x = 57;
+	room.y = 32;
+	room.width = 53;
+	room.height = 78;
+	checks.expect(tiles_from_spot(room, {80, 76}) == 0 && tiles_from_spot(room, {40, 32}) == 17 && tiles_from_spot(room, {120, 120}) == 11,
+		"box-in: the distance to a spot is 0 inside its rectangle and the larger axis gap outside it");
+
+	// Intelligence (d-182): at 1.0 the break-out never slips and draws nothing; at 0.0 a slip takes another attacker next to it, never
+	// the one two tiles off
+	const intelligence_settings curve;
+	std::mt19937 random(31);
+	const std::mt19937 before = random;
+	const wits sharp{1.0, curve};
+	int sharp_slips = 0;
+	for (int i = 0; i < 1000; ++i) sharp_slips += sharp.slips(random) ? 1 : 0;
+	checks.expect(sharp_slips == 0 && random == before, "box-in intelligence: at 1.0 no slip and nothing drawn");
+	const wits slow{0.0, curve};
+	int slow_slips = 0;
+	bool slips_adjacent = true;
+	for (int i = 0; i < 1000; ++i)
+	{
+		if (!slow.slips(random)) continue;
+		const auto other = slow.worse_pick(scores, *pick, random);
+		if (!other) continue;
+		++slow_slips;
+		slips_adjacent = slips_adjacent && *other != std::size_t{8} && *other != *pick;
+	}
+	checks.expect(slow_slips > 0 && slips_adjacent, "box-in intelligence: at 0.0 a slip now and then swings at another attacker next to it, never "
+		"at one two tiles off", std::format("{} slips of 1000 at 0.0", slow_slips));
+
+	// Spot memory: a box-in after a visit closed well charges that spot one bad end and nothing else; a spot never visited is not charged
+	travel_settings travel;
+	hunting_spot spot;
+	spot.map = "elvbrk22";
+	spot.x = 57;
+	spot.y = 32;
+	std::vector<spot_stats> record;
+	learn_visit(travel, record, spot, 1044.0, 15988.0, 162, 0, 0, false, 0);
+	hunting_spot elsewhere = spot;
+	elsewhere.map = "elvbrk21";
+	const bool charged = charge_bad_end(record, spot) && std::abs(record[0].bad_ends - 1.0) < 1e-9 && record[0].deaths == 0.0
+		&& record[0].visits == 1 && !charge_bad_end(record, elsewhere);
+	checks.expect(charged, "box-in: a ring after a good visit charges its spot one bad end (no death, no visit); a spot never visited is not "
+		"charged", record.empty() ? std::string("none") : std::format("{:.0f} bad ends, {:.0f} deaths", record[0].bad_ends, record[0].deaths));
+}
+
 static void check_pack_config(check_list& checks, const std::filesystem::path& config_dir)
 {
 	// d-167: the pack keys are range-checked; a bots.json without them loads the defaults
@@ -3326,19 +3447,23 @@ static void check_pack_config(check_list& checks, const std::filesystem::path& c
 	};
 	const auto missing = load("{\"brain\": {\"seed\": 3}}");
 	const auto tuned = load("{\"pack\": {\"max_adjacent_base\": 4.0, \"back_off_max_tiles\": 6, \"disengage_leave_count\": 5, \"edge_weight\": 1.5, "
-		"\"idle_neighbour_weight\": 0.25, \"disengage_clear_tiles\": 6}}");
+		"\"idle_neighbour_weight\": 0.25, \"disengage_clear_tiles\": 6, \"box_in_free_sides\": 3, \"box_in_min_adjacent\": 4}}");
 	const auto bad_weight = load("{\"pack\": {\"idle_neighbour_weight\": 1.5}}");
+	const auto bad_sides = load("{\"pack\": {\"box_in_free_sides\": 8}}");
+	const auto bad_adjacent = load("{\"pack\": {\"box_in_min_adjacent\": 0}}");
 	const auto crossed = load("{\"pack\": {\"back_off_min_tiles\": 5, \"back_off_max_tiles\": 3}}");
 	const auto bad_radius = load("{\"pack\": {\"closing_radius_tiles\": 0}}");
 	const auto bad_share = load("{\"pack\": {\"disengage_min_threat_share\": -0.1}}");
 	const pack_settings defaults;
 	const bool missing_ok = missing && missing->pack.max_adjacent_base == defaults.max_adjacent_base
-		&& missing->pack.disengage_base == defaults.disengage_base && missing->pack.hold_ms == defaults.hold_ms;
+		&& missing->pack.disengage_base == defaults.disengage_base && missing->pack.hold_ms == defaults.hold_ms
+		&& missing->pack.box_in_free_sides == 2 && missing->pack.box_in_min_adjacent == 3;
 	const bool tuned_ok = tuned && tuned->pack.max_adjacent_base == 4.0 && tuned->pack.back_off_max_tiles == 6 && tuned->pack.disengage_leave_count == 5
-		&& tuned->pack.edge_weight == 1.5 && tuned->pack.idle_neighbour_weight == 0.25 && tuned->pack.disengage_clear_tiles == 6;
-	checks.expect(missing_ok && tuned_ok && !crossed && !bad_radius && !bad_share && !bad_weight, "pack config: missing keys keep their defaults, "
-		"tuned keys are read; a back-off minimum above its maximum, a closing radius of 0, a negative threat share or an idle weight past 1 fail "
-		"the load");
+		&& tuned->pack.edge_weight == 1.5 && tuned->pack.idle_neighbour_weight == 0.25 && tuned->pack.disengage_clear_tiles == 6
+		&& tuned->pack.box_in_free_sides == 3 && tuned->pack.box_in_min_adjacent == 4;
+	checks.expect(missing_ok && tuned_ok && !crossed && !bad_radius && !bad_share && !bad_weight && !bad_sides && !bad_adjacent, "pack config: "
+		"missing keys keep their defaults (box_in_free_sides 2, box_in_min_adjacent 3), tuned keys are read; a back-off minimum above its "
+		"maximum, a closing radius of 0, a negative threat share, an idle weight past 1, 8 free sides or 0 attackers fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -3411,6 +3536,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_give_ups(checks);
 	check_walk_away(checks);
 	check_pack(checks);
+	check_box_in(checks);
 	check_pack_config(checks, config_dir);
 	check_escape_config(checks, config_dir);
 	check_hazard_config(checks, config_dir);

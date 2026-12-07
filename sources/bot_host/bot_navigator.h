@@ -236,6 +236,14 @@ public:
 	bool on_map() const { return m_grid != nullptr; }
 	const std::string& map_name() const { return m_map_name; }
 	tile_pos position() const { return m_pos; }
+	/// <summary>The pace of the current (or last) task: a flight is never cancelled by a hunt's wrap-up (HH-0697).</summary>
+	travel_pace pace() const { return m_gait.pace(); }
+	/// <summary>The bot's free sides (HH-0697): of the 8 tiles round it, those walkable and not blocked now (an entity, a refusal).
+	/// 0 is boxed in.</summary>
+	int free_sides(bot_time now) const;
+	/// <summary>The running walk fails at its first failed search while it has taken no step ("no first step"), instead of retrying
+	/// no_path_tries times (HH-0697: the escape's legs only; it fights its way out). Cleared by the next task.</summary>
+	void fail_without_first_step() { m_fail_without_first_step = true; }
 	/// <summary>Whether a step or teleport is still waiting on the server.</summary>
 	bool busy() const;
 	/// <summary>When the bot last moved or teleported (bot clock), 0 before that.</summary>
@@ -339,6 +347,7 @@ private:
 	std::vector<hazard_zone> m_hazards;   // the hostile units' zones (set_hazards); kept across tasks and maps until the next set
 	bool m_path_shuns_hazards = false;    // m_path was clear of m_hazards when planned: a unit stepping onto it calls for a new plan
 	bool m_failed_by_hazard = false;      // failed_by_hazard(); cleared with each task
+	bool m_fail_without_first_step = false;   // fail_without_first_step(); cleared with each task
 	std::uint32_t m_task_serial = 0;
 	bot_time m_task_started_ms = 0;
 	bot_time m_phase_since_ms = 0;

@@ -402,6 +402,21 @@ bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, bo
 	return true;
 }
 
+int tiles_from_spot(const hunting_spot& spot, tile_pos tile)
+{
+	const int dx = std::max({spot.x - tile.x, 0, tile.x - (spot.x + spot.width - 1)});
+	const int dy = std::max({spot.y - tile.y, 0, tile.y - (spot.y + spot.height - 1)});
+	return std::max(dx, dy);
+}
+
+bool charge_bad_end(std::vector<spot_stats>& learned, const hunting_spot& spot)
+{
+	const auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
+	if (found == learned.end()) return false;
+	found->bad_ends += 1.0;
+	return true;
+}
+
 bool died_leaving(const travel_settings& settings, const hunting_spot& spot, std::string_view death_map, std::int64_t seconds_since_close)
 {
 	return death_map == spot.map && seconds_since_close >= 0 && seconds_since_close <= settings.bad_end_seconds;

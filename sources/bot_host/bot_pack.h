@@ -27,6 +27,7 @@ struct pack_npc
 	int max_damage = 0;
 	bool attacking = false;   // next to the bot and swung at it lately (hunt_task::attacks_me)
 	bool closing = false;     // closing_in: walking at the bot
+	int hp_left = 1;          // its kind's average HP less the damage seen on it, at least 1 (HH-0697: the weakest opens a ring first)
 };
 
 /// <summary>The threat round the bot now: the attackers next to it, the monsters closing in, the sums of their best hits and where
@@ -109,6 +110,37 @@ std::optional<tile_pos> back_off_tile(tile_pos self, const std::vector<tile_pos>
 
 /// <summary>The open sides of a tile: those of its 8 neighbours open says can be stood on.</summary>
 int open_sides(tile_pos tile, const std::function<bool(tile_pos)>& open);
+
+/// <summary>Whether a flight's walk got anywhere (HH-0697 review): it took a confirmed step. Only such a flight counts towards leaving the
+/// spot (disengage_leave_count); one that took none makes the next try wait escape.leg_retry_ms.</summary>
+/// <tags>hunt, pack, flight</tags>
+constexpr bool flight_walked(int steps_confirmed) { return steps_confirmed > 0; }
+
+/// <summary>Whether a walk out of a closing ring counts towards leaving the spot (HH-0697): the episode's first try counts at once, walked
+/// or not (rings whose walk-outs keep going nowhere still drive it off the spot); later tries count only when they took a step.</summary>
+/// <tags>hunt, pack, flight</tags>
+constexpr bool box_in_flight_counts(bool first_of_episode, int steps_confirmed) { return first_of_episode || flight_walked(steps_confirmed); }
+
+/// <summary>Whether the bot is about to be boxed in (HH-0697): some of its 8 sides still free, box_in_free_sides or fewer, with
+/// box_in_min_adjacent or more attackers next to it (the live run's refills came with 0 or 1 closing, so closers are not required). 0
+/// free sides is boxed in already (break_out_scores), not this. The hunt does not ask it while it holds at a back-off tile.</summary>
+/// <tags>hunt, pack, box-in</tags>
+bool box_in_risk(int free_sides, const threat_count& threat, const pack_settings& settings);
+
+/// <summary>The break-out scores of a boxed-in bot (HH-0697), parallel to pack: 1 / hp_left for a monster next to it (the one with the
+/// least HP left dies first and frees its tile), less a hair per point of its best hit so a tie goes to the weaker hitter; -1 for one not
+/// next to it (no candidate). The chosen is the best; wits::worse_pick takes a slip's from the same scores.</summary>
+/// <tags>hunt, pack, box-in, escape</tags>
+std::vector<double> break_out_scores(const std::vector<pack_npc>& pack, tile_pos self);
+
+/// <summary>The best of break_out_scores (ties to the lower index); nullopt when nothing is next to the bot.</summary>
+/// <tags>hunt, pack, box-in, escape</tags>
+std::optional<std::size_t> break_out_target(const std::vector<double>& scores);
+
+/// <summary>The break-out's next target after current went dry (HH-0697 review): the best (break_out_target) while dry_swings is under
+/// dry_limit (hunt_task::max_dry_swings), else the best of the other candidates; current again when there is no other.</summary>
+/// <tags>hunt, pack, box-in, escape</tags>
+std::optional<std::size_t> break_out_after_dry(const std::vector<double>& scores, std::size_t current, int dry_swings, int dry_limit);
 
 /// <summary>The slip of a break-off decision (HH-0688): closing monsters not counted, rolled once when the pack first reaches the limit;
 /// one for a bright bot, up to every one closing for a new player (wits::count). 0 without a roll when nothing is closing (there is none

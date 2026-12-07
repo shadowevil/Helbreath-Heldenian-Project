@@ -172,6 +172,43 @@ std::optional<tile_pos> back_off_tile(tile_pos self, const std::vector<tile_pos>
 	return best;
 }
 
+bool box_in_risk(int free_sides, const threat_count& threat, const pack_settings& settings)
+{
+	return free_sides > 0 && free_sides <= settings.box_in_free_sides && threat.adjacent >= settings.box_in_min_adjacent;
+}
+
+std::vector<double> break_out_scores(const std::vector<pack_npc>& pack, tile_pos self)
+{
+	// A hit's worth of HP outweighs any best hit, so the damage only breaks ties: geometry of the choice, not a behaviour knob
+	constexpr double damage_tie_break = 1e-6;
+	std::vector<double> scores(pack.size(), -1.0);
+	for (std::size_t i = 0; i < pack.size(); ++i)
+	{
+		if (steps_between(pack[i].tile, self) != 1) continue;
+		scores[i] = std::max(1.0 / std::max(pack[i].hp_left, 1) - damage_tie_break * pack[i].max_damage, 0.0);
+	}
+	return scores;
+}
+
+std::optional<std::size_t> break_out_target(const std::vector<double>& scores)
+{
+	std::optional<std::size_t> best;
+	for (std::size_t i = 0; i < scores.size(); ++i)
+	{
+		if (scores[i] >= 0.0 && (!best || scores[i] > scores[*best])) best = i;
+	}
+	return best;
+}
+
+std::optional<std::size_t> break_out_after_dry(const std::vector<double>& scores, std::size_t current, int dry_swings, int dry_limit)
+{
+	if (dry_swings < dry_limit || current >= scores.size()) return break_out_target(scores);
+	std::vector<double> others = scores;
+	others[current] = -1.0;
+	const auto other = break_out_target(others);
+	return other ? other : std::optional<std::size_t>(current);
+}
+
 int missed_closers(const wits& mind, std::mt19937& random, const threat_count& threat)
 {
 	if (threat.closing <= 0 || !mind.slips(random)) return 0;
