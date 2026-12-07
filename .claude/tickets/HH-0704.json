@@ -1,7 +1,7 @@
 {
   "id": "HH-0704",
   "summary": "Rest walk after an escape heads back toward the attacker",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T17:34:07Z",
-  "updated": "2026-12-07T17:34:07Z",
+  "updated": "2026-12-07T18:31:24Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "5e6c669e"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -23,5 +25,89 @@
       "HH-0702"
     ]
   },
-  "body": "After an escape with no recall scroll, the bot \"rests where it fled to\", but the first walk of the rest went back toward the attacker it had just fled. From the HH-0702 live run (2026-12-07, `.claude/scratch/pm/hh0702/live1.log`, bot-000009, a level 41 warrior on dglv2, measured):\n\n- 11:29:47: it escapes from (236,326) at 46/257 HP, threat 15, with 0 potions and 0 scrolls.\n- It flees 2 legs to (226,316) and arrives at 13 HP.\n- 11:29:51: \"no recall scroll; rests where it fled to\", then \"walk to (232,326) from (226,316), flee\". That walk heads back toward (236,326).\n- 11:29:55: the walk is cancelled at (230,323), and a stone golem kills it.\n\n| fact | value | status |\n|---|---|---|\n| distance from the escape start to the rest walk's target | about 4 tiles (232,326 vs 236,326) | measured |\n| distance from the flee end to the escape start | about 14 tiles | measured |\n| why the rest walk picks a tile toward the attacker | - | unverified |\n\nThis was the only death in that run.\n\n**Done when:**\n- The rest walk after an escape never takes a tile closer to the known attacker, or to the escape's start, than the place the bot fled to.\n- The walk keeps its distance from the attacker, or the bot stays put.\n- A brain-check covers the tile choice.\n\nSource: HH-0702 live run, 2026-12-07.\n"
+  "body": "After an escape with no recall scroll, the bot \"rests where it fled to\", but the first walk of the rest went back toward the attacker it had just fled. From the HH-0702 live run (2026-12-07, `.claude/scratch/pm/hh0702/live1.log`, bot-000009, a level 41 warrior on dglv2, measured):\n\n- 11:29:47: it escapes from (236,326) at 46/257 HP, threat 15, with 0 potions and 0 scrolls.\n- It flees 2 legs to (226,316) and arrives at 13 HP.\n- 11:29:51: \"no recall scroll; rests where it fled to\", then \"walk to (232,326) from (226,316), flee\". That walk heads back toward (236,326).\n- 11:29:55: the walk is cancelled at (230,323), and a stone golem kills it.\n\n| fact | value | status |\n|---|---|---|\n| distance from the escape start to the rest walk's target | about 4 tiles (232,326 vs 236,326) | measured |\n| distance from the flee end to the escape start | about 14 tiles | measured |\n| why the rest walk picks a tile toward the attacker | - | unverified |\n\nThis was the only death in that run.\n\n**Done when:**\n- The rest walk after an escape never takes a tile closer to the known attacker, or to the escape's start, than the place the bot fled to.\n- The walk keeps its distance from the attacker, or the bot stays put.\n- A brain-check covers the tile choice.\n\nSource: HH-0702 live run, 2026-12-07.\n\n**Committed, 2026-12-07:** after two Opus review rounds (final PASS). Live run follows the HH-0703 run, with the same exe.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-07T18:18:49Z",
+      "body": "Editor: checkpoint 9c5e7836. Cause: survival_task::settle (bot_tasks_survival.cpp, the monster/zone leg) called walk_away(monster.value_or(own tile), 9) with nothing tying it to the attacker. walk_away_tiles shuffles any tile 9+ steps from that point, so a zone with no monster in sight sent the bot any way, back toward the attacker included. last_attacker had lapsed by then (attacker_memory_ms 3000 < 4.5 s since the last hit). Fix: escape_threat (the last attacker it fled from, else the escape's start; both cleared by a recall) and keeps_distance (bot_survival) filter every settle leg (both walk_away predicates, hazard flight included) and the rest shuffle. A zone settle walks away from the threat. When no tile keeps its distance, it rests where it stands. No new keys (no constants), no new random draws. Hitters remark wrapped. Windows and WSL Debug builds clean (measured); brain-check 562/562 (measured, 4 new). Unverified: which settle branch fired live (a monster within 7, or in_zone), a path that dips closer on the way, live behaviour. Not committed."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-07T18:30:35Z",
+      "body": "Editor, review fixes (checkpoint 9c5e7836, same guard). F1: the zone settle leg measures from monster or own tile again (settle_away_from), keeps_distance alone turns it from the threat. F2: settle_away_from is a pure helper with a check; the full-leg check passes what settle passes and asserts full length; a new walled-pocket case with the attacker 3 tiles off forces the relaxed search (31 tiles, all keep distance); the corridor message reads \"no leg found\". F3: m_fled_from comment says the attacker's tile when last read. F5: m_threat_map ties both tiles to a map; rest_threat returns nothing off it, note_fled_from drops a start on another map; the recall still clears both. F6: the Hitters bullet is fully rewrapped, no over-long lines (and the survival Rest remark too). Windows and WSL Debug builds clean (measured); brain-check 564/564 from a fresh folder (measured, deleted after). Not committed."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find why the post-escape rest walk heads back toward the attacker",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace settle() and walk_away() in bot_tasks_survival.cpp",
+          "status": "done",
+          "started": "2026-12-07T18:18:30Z",
+          "done": "2026-12-07T18:18:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Confirm against live1.log bot-000009",
+          "status": "done",
+          "started": "2026-12-07T18:18:30Z",
+          "done": "2026-12-07T18:18:30Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Settle legs and rest shuffles keep their distance from the escape's threat",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Pure anchor helper and keeps-distance predicate in bot_survival",
+          "status": "done",
+          "started": "2026-12-07T18:18:30Z",
+          "done": "2026-12-07T18:18:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Apply in settle walk_away and the rest shuffle",
+          "status": "done",
+          "started": "2026-12-07T18:18:31Z",
+          "done": "2026-12-07T18:18:31Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain-check the tile choice",
+          "status": "done",
+          "started": "2026-12-07T18:18:31Z",
+          "done": "2026-12-07T18:18:31Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build Windows and Linux bot host",
+          "status": "done",
+          "started": "2026-12-07T18:18:31Z",
+          "done": "2026-12-07T18:18:31Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Wrap the Hitters remark in bot_tasks_hunt.h (HH-0703 nit)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Wrap the line to the block width",
+          "status": "done",
+          "started": "2026-12-07T18:18:31Z",
+          "done": "2026-12-07T18:18:31Z"
+        }
+      ]
+    }
+  ]
 }
