@@ -1,7 +1,7 @@
 {
   "id": "HH-0744",
   "summary": "Bots: shared pools stay read-only up to 10 min after every bot host restart (lock has no pid check)",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T22:37:43Z",
-  "updated": "2026-12-07T22:37:43Z",
+  "updated": "2026-12-07T22:39:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,42 @@
       "HH-0735"
     ]
   },
-  "body": "After every bot host restart, both shared pools (aresden, elvine) come up read-only for up to 10 minutes. The killed host's lock files look live, so the new host reads the pools but never writes them.\n\n| Fact | Value |\n|---|---|\n| Host start | 16:30:29 (measured, bothost.log) |\n| Warning | `Shared pool aresden: ... is held by another host (a live lock); this host reads the pool but never writes it, and tries for the lock every 120 s` (and elvine) |\n| Lock files | `game/bot_server/bots/shared/{aresden,elvine}.json.lock`, heartbeat 16:28, token from the stopped host, not taken over at 16:37 (measured) |\n| Stale rule | `shared.lock_stale_seconds` 600, `bot_config.h:691`; `read_lock` in `bot_shared.cpp:811` judges by heartbeat age only, with no pid (as of 2026-12-07) |\n\nCause (derived): the recycle stops the host with TaskStop, so it never removes its lock. With no pid check, the lock is trusted until it is 600 s old. HH-0735 hit the same problem in the reports lock and fixed it with `process_alive(pid)` from `bot_platform.h`.\n\n**Done when:** the shared lock records the pid and a lock whose process is gone is taken at once (Windows and Linux alike, d-194); a brain check covers it; after a recycle the log shows the pool writable within one try.\n\nSource: 10-minute digest review, 2026-12-07 16:37.\n"
+  "body": "After every bot host restart, both shared pools (aresden, elvine) come up read-only for up to 10 minutes. The killed host's lock files look live, so the new host reads the pools but never writes them.\n\n| Fact | Value |\n|---|---|\n| Host start | 16:30:29 (measured, bothost.log) |\n| Warning | `Shared pool aresden: ... is held by another host (a live lock); this host reads the pool but never writes it, and tries for the lock every 120 s` (and elvine) |\n| Lock files | `game/bot_server/bots/shared/{aresden,elvine}.json.lock`, heartbeat 16:28, token from the stopped host, not taken over at 16:37 (measured) |\n| Stale rule | `shared.lock_stale_seconds` 600, `bot_config.h:691`; `read_lock` in `bot_shared.cpp:811` judges by heartbeat age only, with no pid (as of 2026-12-07) |\n\nCause (derived): the recycle stops the host with TaskStop, so it never removes its lock. With no pid check, the lock is trusted until it is 600 s old. HH-0735 hit the same problem in the reports lock and fixed it with `process_alive(pid)` from `bot_platform.h`.\n\n**Done when:** the shared lock records the pid and a lock whose process is gone is taken at once (Windows and Linux alike, d-194); a brain check covers it; after a recycle the log shows the pool writable within one try.\n\nSource: 10-minute digest review, 2026-12-07 16:37.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "A shared pool lock whose process is gone is taken at once, on Windows and Linux alike",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Record the pid in the shared lock; read_lock uses process_alive",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Brain check, build, review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "After a recycle the log shows the pools writable within one try",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Live check after the next recycle",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
