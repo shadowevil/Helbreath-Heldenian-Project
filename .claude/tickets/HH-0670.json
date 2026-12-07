@@ -1,7 +1,7 @@
 {
   "id": "HH-0670",
   "summary": "Bot brain B8: party, trade and chat",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:34Z",
-  "updated": "2026-12-07T03:05:22Z",
+  "updated": "2026-12-07T05:05:12Z",
   "links": {
     "commits": [],
     "files": [
@@ -40,6 +40,48 @@
           "status": "done",
           "started": "2026-12-07T00:01:23Z",
           "done": "2026-12-07T00:07:12Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Build party, trade and chat",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Chat: shouts from bot-chat.json and replies",
+          "status": "active",
+          "started": "2026-12-07T05:05:12Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Party: invite, accept, the accepter leads, shared spots",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Trade: gifts and fair deals valued by usefulness and rarity",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Build, brain-check, review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Live check with a real player and bot pairs",
+          "status": "pending",
+          "started": null,
+          "done": null
         }
       ]
     }
