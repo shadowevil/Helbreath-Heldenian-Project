@@ -1,7 +1,7 @@
 {
   "id": "HH-0740",
   "summary": "Bots: pick-then-abandon churn (69% of leaves at 0 swings) and chasing prey far from the spot",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:29Z",
-  "updated": "2026-12-07T23:37:19Z",
+  "updated": "2026-12-07T23:48:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,28 +25,28 @@
     {
       "id": "G1",
       "title": "0-swing leave share and far chases both fall on the bot server",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Never pick a monster another player has or whose pack is already aggroed; re-check before the approach",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:48:12Z",
+          "done": "2026-12-07T23:48:12Z"
         },
         {
           "id": "S2",
           "title": "Leash: spot radius plus hunt.leash_tiles; back to the spot centre after repeated out-of-sight leaves",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:48:13Z",
+          "done": "2026-12-07T23:48:13Z"
         },
         {
           "id": "S3",
           "title": "Crowding: spread bots across spots when a spot is full of players",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:48:13Z",
+          "done": "2026-12-07T23:48:13Z"
         },
         {
           "id": "S4",
