@@ -227,5 +227,6 @@ The PascalCase struct name is **only** for packed protocol structures. All other
 
 ## 13. Platform-specific code (d-194)
 
-- New code uses the C++ standard library and no OS calls (CLAUDE.md cross-platform rules).
-- Exception: where the standard library cannot do the job well (the first case is a precise sleep for the 20 ms tick), the OS call lives in one small platform file behind a portable function, compiled only on its platform: the Windows version under a Windows check, the standard C++ or POSIX version elsewhere. Callers never see an `#ifdef` or an OS type.
+- Windows and Linux run the same without compromise (user, 2026-12-07: "It's not baring Windows calls, it just bars making Windows drift from Linux port"). Prefer the C++ standard library; where it cannot do the job equally well on both (the first case is a precise sleep for the 20 ms tick), OS calls are allowed.
+- Every OS call lives in one small platform file behind a portable function, with an equivalent implementation for each platform (same behaviour and precision), each compiled only on its platform. Callers never see an `#ifdef` or an OS type.
+- Barred: a feature, fix or quality on one platform only. Both builds must compile and behave alike.

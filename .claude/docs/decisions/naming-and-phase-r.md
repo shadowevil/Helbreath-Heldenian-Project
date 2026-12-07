@@ -15,7 +15,7 @@
 - d-091 Long functions and large switches are split into small named functions; case bodies hold no inline logic. Before writing or growing a long function or switch.
 - d-092 No unnamed (anonymous) namespaces; helpers live in their subsystem's named namespace and files. Before writing a file-local helper.
 - d-095 Former unnamed namespaces become real subsystem namespaces, not `inline namespace <file>_detail`. Before naming a helper's namespace.
-- d-194 Platform-specific code is allowed only behind a portable interface, compiled per platform (Windows only when Windows is detected); the precise tick wait is the first case. Before adding any OS-specific call.
+- d-194 Windows and Linux run the same without compromise: OS-specific code is allowed behind a portable interface with an equivalent implementation for each platform, so neither drifts from the other. Before adding any OS-specific call.
 
 ## d-009 Files and folders are snake_case
 
@@ -109,4 +109,5 @@
 - Date: 2026-12-07.
 - Quote: "Do both, make it only happen when Windows is detected" (asked whether to allow a Windows-specific call for exact 20 ms ticks or keep the server portable).
 - Decided: keep the portable deadline loop and add a precise wait for Windows. OS-specific code is allowed only inside a small platform file behind a portable interface, compiled only on that platform (Windows code under a Windows check, the standard C++ or POSIX version elsewhere). Everything else stays free of OS calls, as the cross-platform rules say.
+- Clarified the same day: "Ideally we should make sure that linux and Windows can run the same without compromise. It's not baring Windows calls, it just bars making Windows drift from Linux port". The aim of the cross-platform rules is parity: an OS call is fine when every platform gets an equivalent implementation with the same behaviour and precision; what is barred is a feature, fix or quality that one platform has and the other lacks.
 - Recorded in: HH-0742; `.claude/docs/coding-standards/language-use.md` section 13.
