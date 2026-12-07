@@ -1,7 +1,7 @@
 {
   "id": "HH-0738",
   "summary": "Bots: escapes with no recall rest where they fled on a monster map and get killed",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:24:27Z",
+  "updated": "2026-12-07T23:31:31Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,28 +25,28 @@
     {
       "id": "G1",
       "title": "Deaths during escape fall on the bot server",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "With no recall, walk toward town or the map exit, away from monsters, before resting (distance key)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:31:13Z",
+          "done": "2026-12-07T23:31:13Z"
         },
         {
           "id": "S2",
           "title": "Never stand and defend below a bots.json HP share while resting",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:31:13Z",
+          "done": "2026-12-07T23:31:13Z"
         },
         {
           "id": "S3",
           "title": "Fix the died-during-escape question text to name the real causes",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:31:14Z",
+          "done": "2026-12-07T23:31:14Z"
         },
         {
           "id": "S4",
