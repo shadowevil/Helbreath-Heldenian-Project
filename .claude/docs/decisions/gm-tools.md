@@ -6,6 +6,7 @@
 
 - d-177 /spectate refuses a target of a higher admin rank than the GM. Before changing who a GM may spectate.
 - d-181 Spectating stays read-only for now; later GM item actions (remove, take, unequip, equip, adjust quantity) come from a right-click context menu, each behind a confirmation dialog. Before adding any GM action on a watched player.
+- d-183 A GM viewer still sees the GM tag on an invisible GM in the online list. Before changing how GMs are tagged or listed.
 - d-180 Bare /spectate starts on the first watchable player; spectating turns on admin invis; the action bar stays, with the cycle dialog above it. Before changing /spectate.
 
 ## d-177 /spectate refuses higher ranks
@@ -29,3 +30,10 @@
 - Decided: for now spectating changes nothing on the watched player (the local view moves of d-180 send nothing). Later, GM actions on a watched player's items (remove with a reason, move to the GM's bag, unequip, equip) open from a right-click context menu, always a right click, and each runs only after a confirmation dialog.
 - Then, the same day: "Also adjust quantity such as gold, potion etc..." - the menu also offers adjusting a stack's quantity (gold, potions and other stacked items), behind the same confirmation. And: "The context menu should be part of the UI kit though so make sure it's done right" - the right-click context menu is built as a general, reusable control of the UI kit (CControls, `cc::`, drawn with the standard kit art), not a one-off inside the spectate code; the GM item menu is its first user.
 - Recorded in: HH-0679 (now), HH-0685 (the later menu).
+
+## d-183 Invisible GMs keep the GM tag for GM viewers
+
+- Date: 2026-12-06.
+- Quote: "Also when showing invisible as a GM - it should still show the GM tag" (with a screenshot of the /online list showing "ShadowEvil (invisible)" with no tag).
+- Decided: where a GM viewer is shown an admin-invisible GM (the /online list), the GM tag still appears before the name, alongside "(invisible)". Players still never see an invisible GM. Refines the HH-0676 rule that the tag shows only while the GM is visible.
+- Recorded in: HH-0691.

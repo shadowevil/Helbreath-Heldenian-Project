@@ -1,0 +1,47 @@
+{
+  "id": "HH-0691",
+  "summary": "Online list: an invisible GM still shows the GM tag to GM viewers",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T04:18:56Z",
+  "updated": "2026-12-07T04:19:21Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0676"
+    ]
+  },
+  "body": "The user, 2026-12-06, on the /online list (screenshot: \"ShadowEvil (invisible)\" under Elvine, no GM tag): \"Also when showing invisible as a GM - it should still show the GM tag\". Today (HH-0676) the GM tag shows before a GM's name only while GM mode is on and the GM is visible; a GM viewer sees an admin-invisible GM as \"Name (invisible)\" without the tag.\n\nWanted: where a GM viewer is shown an invisible GM (the /online list), the GM tag still appears before the name, with \"(invisible)\" as now. Players still never see invisible GMs. Decision d-183.\n\n**Done when:** a GM viewing /online sees an invisible GM with the GM tag and \"(invisible)\", checked in a client screenshot.\n\nSource: user request with screenshot, 2026-12-06.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "GM viewers see the tag on invisible GMs (d-183)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Edit, build, review",
+          "status": "active",
+          "started": "2026-12-07T04:19:21Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Client screenshot check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

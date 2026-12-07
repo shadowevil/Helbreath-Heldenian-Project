@@ -1,0 +1,47 @@
+{
+  "id": "HH-0690",
+  "summary": "Hotkeys tab: key fields right-aligned, key text centred",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T04:15:24Z",
+  "updated": "2026-12-07T04:15:31Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0681"
+    ]
+  },
+  "body": "The user, 2026-12-06, on the System menu Hotkeys tab (screenshot): \"the hotkey input fields should be floating right with the input content centered\". Today the key fields sit at a fixed x a little right of the labels' column, with the key text left-aligned in them.\n\n**Done when:** each key field is right-aligned in its row (against the pane's right edge, clear of the scrollbar) and its text is centred, checked in a client screenshot.\n\nSource: user request, 2026-12-06.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix and check in the client",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Edit, build, review",
+          "status": "active",
+          "started": "2026-12-07T04:15:31Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Client screenshot check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
